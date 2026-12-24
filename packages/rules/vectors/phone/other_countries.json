@@ -1,0 +1,64 @@
+{
+  "description": "A number in international form is matched against every registered country. Local forms use the default country.",
+  "rule": "normalise_phone",
+  "cases": [
+    {
+      "name": "romanian local",
+      "input": {
+        "text": "0712345678",
+        "default_country": "RO"
+      },
+      "expected": "+40712345678"
+    },
+    {
+      "name": "romanian international from kenya",
+      "input": {
+        "text": "+40712345678",
+        "default_country": "KE"
+      },
+      "expected": "+40712345678"
+    },
+    {
+      "name": "kenyan international from romania",
+      "input": {
+        "text": "+254712345678",
+        "default_country": "RO"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "foreign number without plus is not guessed",
+      "input": {
+        "text": "40712345678",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "romanian landline",
+      "input": {
+        "text": "0212345678",
+        "default_country": "RO"
+      },
+      "expected": null
+    },
+    {
+      "name": "country that is not registered",
+      "input": {
+        "text": "+447911123456",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "unknown default country",
+      "input": {
+        "text": "0712345678",
+        "default_country": "ZZ"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

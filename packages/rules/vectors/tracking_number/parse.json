@@ -1,0 +1,104 @@
+{
+  "description": "Returns the plain thirteen digits, or null.",
+  "rule": "parse_tracking_number",
+  "cases": [
+    {
+      "name": "plain",
+      "input": {
+        "text": "4829150736120"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "grouped with spaces",
+      "input": {
+        "text": "4829 1507 3612 0"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "grouped with hyphens",
+      "input": {
+        "text": "4829-1507-3612-0"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "published Damm example, zero padded",
+      "input": {
+        "text": "0000000005724"
+      },
+      "expected": "0000000005724"
+    },
+    {
+      "name": "wrong check digit",
+      "input": {
+        "text": "4829150736121"
+      },
+      "expected": null
+    },
+    {
+      "name": "one digit mistyped",
+      "input": {
+        "text": "4829450736120"
+      },
+      "expected": null
+    },
+    {
+      "name": "neighbouring digits swapped",
+      "input": {
+        "text": "4892150736120"
+      },
+      "expected": null
+    },
+    {
+      "name": "too short",
+      "input": {
+        "text": "482915073612"
+      },
+      "expected": null
+    },
+    {
+      "name": "too long",
+      "input": {
+        "text": "48291507361200"
+      },
+      "expected": null
+    },
+    {
+      "name": "empty",
+      "input": {
+        "text": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "letter",
+      "input": {
+        "text": "A829150736120"
+      },
+      "expected": null
+    },
+    {
+      "name": "trailing newline",
+      "input": {
+        "text": "4829150736120\n"
+      },
+      "expected": null
+    },
+    {
+      "name": "arabic-indic digits",
+      "input": {
+        "text": "\u0664\u0668\u0662\u0669\u0661\u0665\u0660\u0667\u0663\u0666\u0661\u0662\u0660"
+      },
+      "expected": null
+    },
+    {
+      "name": "kenyan phone number is not a tracking number",
+      "input": {
+        "text": "254712345678"
+      },
+      "expected": null
+    }
+  ]
+}

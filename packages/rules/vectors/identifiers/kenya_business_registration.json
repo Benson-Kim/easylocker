@@ -1,0 +1,117 @@
+{
+  "description": "Shapes only, newer and older registry styles.",
+  "rule": "normalise_identifier",
+  "confidence": "unverified",
+  "cases": [
+    {
+      "name": "private company",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "PVT-AB12CDE"
+      },
+      "expected": "PVT-AB12CDE"
+    },
+    {
+      "name": "business name",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "BN-7XYZ123"
+      },
+      "expected": "BN-7XYZ123"
+    },
+    {
+      "name": "limited liability partnership",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "llp-ab12cd"
+      },
+      "expected": "LLP-AB12CD"
+    },
+    {
+      "name": "older company number",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "CPR/2010/12345"
+      },
+      "expected": "CPR/2010/12345"
+    },
+    {
+      "name": "older business name",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "BN/2015/123456"
+      },
+      "expected": "BN/2015/123456"
+    },
+    {
+      "name": "oldest company number",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "C.12345"
+      },
+      "expected": "C.12345"
+    },
+    {
+      "name": "unknown prefix",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "XYZ-AB12CDE"
+      },
+      "expected": null
+    },
+    {
+      "name": "no prefix",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "123456"
+      },
+      "expected": null
+    },
+    {
+      "name": "empty",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "two-digit year",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "CPR/10/12345"
+      },
+      "expected": null
+    },
+    {
+      "name": "KRA PIN by mistake",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "P051234567X"
+      },
+      "expected": null
+    }
+  ]
+}

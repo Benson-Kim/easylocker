@@ -1,0 +1,455 @@
+{
+  "description": "Payloads that do not parse, movements the event table does not list, and broken signatures or hash chains.",
+  "rule": "judge_event",
+  "cases": [
+    {
+      "name": "payload did not parse",
+      "input": {
+        "event": null,
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_seen": false
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "delivery": null
+          },
+          "grant": null,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "MALFORMED",
+        "flags": []
+      }
+    },
+    {
+      "name": "unknown kind",
+      "input": {
+        "event": {
+          "kind": "TELEPORT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_seen": false
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "delivery": null
+          },
+          "grant": null,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "MALFORMED",
+        "flags": []
+      }
+    },
+    {
+      "name": "rider to rider is not a listed movement",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "RIDER",
+            "id": "r2"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_seen": false
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "delivery": null
+          },
+          "grant": null,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "MALFORMED",
+        "flags": []
+      }
+    },
+    {
+      "name": "kind does not match its holders",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_seen": false
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "delivery": null
+          },
+          "grant": null,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "MALFORMED",
+        "flags": []
+      }
+    },
+    {
+      "name": "manual event between unlisted holders",
+      "input": {
+        "event": {
+          "kind": "MANUAL",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "SELLER",
+            "id": "s1"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_seen": false
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "READY",
+            "holder": {
+              "kind": "SELLER",
+              "id": "s1"
+            },
+            "delivery": null
+          },
+          "grant": null,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "MALFORMED",
+        "flags": []
+      }
+    },
+    {
+      "name": "from and to are the same holder",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_seen": false
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "delivery": null
+          },
+          "grant": null,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "MALFORMED",
+        "flags": []
+      }
+    },
+    {
+      "name": "bad signature flags the device",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": false,
+          "prev_hash_matches": true,
+          "sequence_seen": false
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "delivery": null
+          },
+          "grant": null,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "BAD_SIGNATURE",
+        "flags": ["FLAG_DEVICE"]
+      }
+    },
+    {
+      "name": "broken hash chain flags the device",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": false,
+          "sequence_seen": false
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "delivery": null
+          },
+          "grant": null,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "BROKEN_CHAIN",
+        "flags": ["FLAG_DEVICE"]
+      }
+    }
+  ]
+}

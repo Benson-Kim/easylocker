@@ -1,0 +1,29 @@
+{
+  "description": "The last four digits of an E.164 number.",
+  "rule": "phone_suffix",
+  "cases": [
+    {
+      "name": "kenyan",
+      "input": {
+        "e164": "+254712345678"
+      },
+      "expected": "5678"
+    },
+    {
+      "name": "leading zeros kept",
+      "input": {
+        "e164": "+254712340007"
+      },
+      "expected": "0007"
+    },
+    {
+      "name": "not normalised",
+      "input": {
+        "e164": "0712345678"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

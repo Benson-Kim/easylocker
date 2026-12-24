@@ -1,0 +1,45 @@
+{
+  "description": "Twelve random digits, then a Damm check digit. `draws` are the values the random source returns, in order.",
+  "rule": "generate_tracking_number",
+  "cases": [
+    {
+      "name": "ordinary",
+      "input": {
+        "draws": [4, 8, 2, 9, 1, 5, 0, 7, 3, 6, 1, 2]
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "leading zeros are kept",
+      "input": {
+        "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 7, 2]
+      },
+      "expected": "0000000005724"
+    },
+    {
+      "name": "all zeros",
+      "input": {
+        "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "expected": "0000000000000"
+    },
+    {
+      "name": "draw above the range",
+      "input": {
+        "draws": [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "negative draw",
+      "input": {
+        "draws": [-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

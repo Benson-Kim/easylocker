@@ -1,0 +1,150 @@
+{
+  "description": "Kenyan mobile numbers to E.164. Landlines are refused because they cannot receive a code.",
+  "rule": "normalise_phone",
+  "cases": [
+    {
+      "name": "local 07",
+      "input": {
+        "text": "0712345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "local 01",
+      "input": {
+        "text": "0110345678",
+        "default_country": "KE"
+      },
+      "expected": "+254110345678"
+    },
+    {
+      "name": "without the leading zero",
+      "input": {
+        "text": "712345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "country code without plus",
+      "input": {
+        "text": "254712345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "E.164 unchanged",
+      "input": {
+        "text": "+254712345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "double zero prefix",
+      "input": {
+        "text": "00254712345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "spaces and hyphens",
+      "input": {
+        "text": " 0712-345 678 ",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "trunk zero kept in brackets",
+      "input": {
+        "text": "+254 (0)712 345 678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "no-break spaces from a contact card",
+      "input": {
+        "text": "+254\u00a0712\u00a0345\u00a0678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "too short",
+      "input": {
+        "text": "071234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "too long",
+      "input": {
+        "text": "07123456789",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "landline",
+      "input": {
+        "text": "0201234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "empty",
+      "input": {
+        "text": "",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "letters",
+      "input": {
+        "text": "07I2345678",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "trailing newline",
+      "input": {
+        "text": "0712345678\n",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "plus in the middle",
+      "input": {
+        "text": "0712+345678",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "double plus",
+      "input": {
+        "text": "++254712345678",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "arabic-indic digits",
+      "input": {
+        "text": "\u0660\u0667\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668",
+        "default_country": "KE"
+      },
+      "expected": null
+    }
+  ]
+}

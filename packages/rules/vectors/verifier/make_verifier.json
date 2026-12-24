@@ -1,0 +1,172 @@
+{
+  "description": "HMAC-SHA-256 under the device key over four lines joined by a line feed: easylocker/handover-code/v1, grant id, phone suffix (empty when the grant has none), code. Expected values were computed with OpenSSL.",
+  "rule": "make_verifier",
+  "cases": [
+    {
+      "name": "recipient code with phone suffix",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "482915",
+        "phone_suffix": "5678"
+      },
+      "expected": "1b4a9510de4f99cfe42011d8485af3279921bef8e9f780631b74b3120facaf7b"
+    },
+    {
+      "name": "code without phone suffix",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "482915",
+        "phone_suffix": null
+      },
+      "expected": "a5245a5056184e5a492de3ab8af3ae261087cec6f48e57b11d1aac91ef026a49"
+    },
+    {
+      "name": "another grant",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "9a7c6e50-1b2d-4c3f-a4e5-f60718293a4b",
+        "code": "482915",
+        "phone_suffix": "5678"
+      },
+      "expected": "d8069810405a32d3a2878a482563e62433dc94a09975746d52805661a825d880"
+    },
+    {
+      "name": "another device key",
+      "input": {
+        "device_key_hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "482915",
+        "phone_suffix": "5678"
+      },
+      "expected": "703ccc15e7bce559f3f0d39057c1c8582e6f21f6f7a28c3e4cd383a7b905b5ff"
+    },
+    {
+      "name": "leading zeros matter",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "000001",
+        "phone_suffix": "0000"
+      },
+      "expected": "e8d9e71d797df3314d6bf7dd4ea12660e107ebe49ccee149714b7aa3d78c741f"
+    },
+    {
+      "name": "shortest code",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "1234",
+        "phone_suffix": "5678"
+      },
+      "expected": "563cac41cffdd1f2800591555a2f4a35f271566ef42db77d606d571e7c1f8b76"
+    },
+    {
+      "name": "longest code",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "1234567890",
+        "phone_suffix": "5678"
+      },
+      "expected": "f8fdc650fc7a98b9897cc71b4daad68189f5796ca192afc427e3f4503318e16e"
+    },
+    {
+      "name": "key too short",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "482915",
+        "phone_suffix": "5678"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "code too short",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "123",
+        "phone_suffix": "5678"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "code too long",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "12345678901",
+        "phone_suffix": "5678"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "code with a letter",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "48291a",
+        "phone_suffix": "5678"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "code with a line feed",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "482915\n",
+        "phone_suffix": "5678"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "suffix of three digits",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "482915",
+        "phone_suffix": "567"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "empty suffix is not the same as none",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+        "code": "482915",
+        "phone_suffix": ""
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "grant id in upper case",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant_id": "3F2B8C1E-5D47-4A90-8B6E-0C1D2E3F4A5B",
+        "code": "482915",
+        "phone_suffix": "5678"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

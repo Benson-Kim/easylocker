@@ -1,0 +1,60 @@
+{
+  "description": "The later event arrives first, and is judged again.",
+  "rule": "rejudge_pending_event",
+  "cases": [
+    {
+      "name": "rider 2's transfer applies once the desk is the holder",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "desk"
+          },
+          "to_holder": {
+            "kind": "RIDER",
+            "id": "r2"
+          },
+          "handover_id": "h2",
+          "grant_id": null,
+          "occurred_at_ms": 1798106400000
+        },
+        "received_at_ms": 1798106400000,
+        "now_ms": 1798113600000,
+        "context": {
+          "device": {
+            "id": "phone-r2",
+            "status": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r2",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_HUB",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "desk"
+            },
+            "delivery": null
+          },
+          "grant": null,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": []
+      }
+    }
+  ]
+}

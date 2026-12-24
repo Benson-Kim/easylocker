@@ -1,0 +1,97 @@
+{
+  "description": "Two to ten digits, the last a check digit, with an optional RO prefix that is removed.",
+  "rule": "normalise_identifier",
+  "confidence": "unverified",
+  "cases": [
+    {
+      "name": "plain",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "14399840"
+      },
+      "expected": "14399840"
+    },
+    {
+      "name": "with prefix",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "RO 14399840"
+      },
+      "expected": "14399840"
+    },
+    {
+      "name": "lower-case prefix",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "ro14399840"
+      },
+      "expected": "14399840"
+    },
+    {
+      "name": "shortest",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "19"
+      },
+      "expected": "19"
+    },
+    {
+      "name": "wrong check digit",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "14399841"
+      },
+      "expected": null
+    },
+    {
+      "name": "leading zero",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "014399840"
+      },
+      "expected": null
+    },
+    {
+      "name": "one digit",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "1"
+      },
+      "expected": null
+    },
+    {
+      "name": "eleven digits",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "12345678901"
+      },
+      "expected": null
+    },
+    {
+      "name": "prefix only",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "RO"
+      },
+      "expected": null
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "description": "Asking for an unregistered combination is a caller error, not an invalid identifier.",
+  "rule": "normalise_identifier",
+  "cases": [
+    {
+      "name": "unknown country",
+      "input": {
+        "country": "ZZ",
+        "party_type": "individual",
+        "kind": "KRA_PIN",
+        "value": "A123456789B"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "kind from another country",
+      "input": {
+        "country": "KE",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "1800101221144"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "kind for another party type",
+      "input": {
+        "country": "KE",
+        "party_type": "individual",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "PVT-AB12CDE"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "description": "Thirteen digits: sex and century, birth date, county, serial, check digit. The county is not checked. All numbers are made up.",
+  "rule": "normalise_identifier",
+  "confidence": "unverified",
+  "cases": [
+    {
+      "name": "published sample",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "1800101221144"
+      },
+      "expected": "1800101221144"
+    },
+    {
+      "name": "remainder ten becomes one",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "1900101400081"
+      },
+      "expected": "1900101400081"
+    },
+    {
+      "name": "29 February 2000",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "5000229400019"
+      },
+      "expected": "5000229400019"
+    },
+    {
+      "name": "29 February 1900 did not exist",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "1000229400011"
+      },
+      "expected": null
+    },
+    {
+      "name": "resident with either century",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "7000229400012"
+      },
+      "expected": "7000229400012"
+    },
+    {
+      "name": "wrong check digit",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "1800101221145"
+      },
+      "expected": null
+    },
+    {
+      "name": "month thirteen",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "1801301221142"
+      },
+      "expected": null
+    },
+    {
+      "name": "31 April",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "1800431221141"
+      },
+      "expected": null
+    },
+    {
+      "name": "first digit zero",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "0800101221142"
+      },
+      "expected": null
+    },
+    {
+      "name": "too short",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "180010122114"
+      },
+      "expected": null
+    },
+    {
+      "name": "letters",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "18001012211AB"
+      },
+      "expected": null
+    }
+  ]
+}

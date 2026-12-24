@@ -1,0 +1,60 @@
+{
+  "description": "Two shops claim one parcel, and nothing explains the second claim.",
+  "rule": "rejudge_pending_event",
+  "cases": [
+    {
+      "name": "shop X's receipt becomes a conflict",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shopx"
+          },
+          "handover_id": "hx",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "received_at_ms": 1798131600000,
+        "now_ms": 1798304400000,
+        "context": {
+          "device": {
+            "id": "shopx-1",
+            "status": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shopx",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "delivery": null
+          },
+          "grant": null,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "NOT_HOLDER",
+        "flags": []
+      }
+    }
+  ]
+}
