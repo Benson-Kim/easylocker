@@ -19,3 +19,4 @@
 | [0015](0015-compliance-records-gate-activation.md) | D15 Compliance records gate activation |
 | [0016](0016-launch-scale.md) | H40 Launch scale: city |
 | [0017](0017-unclaimed-goods.md) | H61 Unclaimed goods: hold, then dispose on legal advice |
+| [0018](0018-payment-methods.md) | Payment methods: M-Pesa, Airtel Money, bank or PesaLink, crypto |

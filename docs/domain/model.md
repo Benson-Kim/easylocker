@@ -167,7 +167,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 ## 8. Money
 
-**payment** **v** — `subject_kind text` (parcel, invoice, fee_topup), `subject_id uuid I`, `direction text` (in, out), `kind text` (platform_fee, storage_extension, subscription, site_rent, penalty, refund), `amount num`, `currency`, `method text` (mpesa_stk, mpesa_paybill, bank_transfer, card), `status text`, `provider text`, `provider_reference text?` (**U** with provider), `idempotency_key text U`, `payer_phone text?`, `refund_of →?`, `unknown_since ts?`. Check: `amount > 0`. No kind for pay-on-delivery exists.
+**payment** **v** — `subject_kind text` (parcel, invoice, fee_topup), `subject_id uuid I`, `direction text` (in, out), `kind text` (platform_fee, storage_extension, subscription, site_rent, penalty, refund), `amount num`, `currency`, `method text` (mpesa_stk, mpesa_paybill, airtel_money, bank_transfer, pesalink, crypto, card), `status text`, `provider text`, `provider_reference text?` (**U** with provider), `idempotency_key text U`, `payer_phone text?`, `refund_of →?`, `unknown_since ts?`. Check: `amount > 0`. No kind for pay-on-delivery exists.
 
 **payment_event** **A** — `payment_id →?`, `provider text`, `provider_event_id text` (**U** with provider), `raw json`, `received_at ts`, `applied bool`.
 
