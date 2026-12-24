@@ -18,6 +18,8 @@ import type { SignInWorkflow } from "./useSignIn";
 function RefusalNotice({ refusal, method }: { refusal: SignInRefusal; method: SignInMethod }) {
   const { t } = useLanguage();
   const format = useTimeFormat();
+  const withWait = (body: string, until: number | null) =>
+    until === null ? body : `${body} ${t("signIn.waitUntil", { time: format.time(until) })}`;
   switch (refusal.kind) {
     case "field":
       return null;
@@ -27,7 +29,7 @@ function RefusalNotice({ refusal, method }: { refusal: SignInRefusal; method: Si
           tone="failed"
           Icon={CloseCircleFilled}
           title={t(`signIn.wrong.${method}.title`)}
-          body={t(`signIn.wrong.${method}.body`)}
+          body={withWait(t(`signIn.wrong.${method}.body`), refusal.until)}
         />
       );
     case "expired":
@@ -67,11 +69,12 @@ function RefusalNotice({ refusal, method }: { refusal: SignInRefusal; method: Si
           tone="failed"
           Icon={CloseCircleFilled}
           title={t("signIn.broken.title")}
-          body={
+          body={withWait(
             refusal.reference
               ? `${t("error.support")} ${t("sync.refused.reference", { reference: formatReference(refusal.reference) })}`
-              : t("error.supportNoReference")
-          }
+              : t("error.supportNoReference"),
+            refusal.until,
+          )}
         />
       );
   }

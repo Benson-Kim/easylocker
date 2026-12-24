@@ -390,6 +390,7 @@ export const en = {
   "signIn.tooMany.title": "Too many tries",
   "signIn.tooMany.until": "Sign-in is stopped for now. Try again at {time}.",
   "signIn.tooMany.later": "Sign-in is stopped for now. Try again in a few minutes.",
+  "signIn.waitUntil": "Wait until {time} before you try again.",
   "signIn.broken.title": "We could not sign you in",
 
   "parcels.column.date": "When",

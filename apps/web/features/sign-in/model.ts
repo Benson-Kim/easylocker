@@ -36,12 +36,12 @@ export function problemsIn(values: SignInValues, fields: readonly SignInField[])
 }
 
 export type SignInRefusal =
-  | { kind: "wrong" }
+  | { kind: "wrong"; until: number | null }
   | { kind: "expired" }
   | { kind: "tooMany"; until: number | null; reference: string | null }
   | { kind: "field"; field: SignInField }
   | { kind: "unreachable" }
-  | { kind: "broken"; reference: string | null };
+  | { kind: "broken"; until: number | null; reference: string | null };
 
 const badField: Readonly<Record<string, SignInField>> = {
   invalid_email: "email",
@@ -49,17 +49,25 @@ const badField: Readonly<Record<string, SignInField>> = {
   unknown_country: "phone",
 };
 
+const MINUTE = 60_000;
+
+/** Times are shown to the minute, so a wait is rounded up: trying at the time shown has to work. */
+const shownUntil = (retryAt: number | null) =>
+  retryAt === null ? null : Math.ceil(retryAt / MINUTE) * MINUTE;
+
 /**
  * An unknown account, a wrong secret, a locked account and a disabled one all arrive as the same
  * answer and stay the same here. Telling them apart would tell a stranger who has an account.
+ * Any of the answers may ask the person to wait.
  */
 export function refusalOf({ problem }: MutationFailure): SignInRefusal {
-  const { status, code, reference, retryAt } = problem;
+  const { status, code, reference } = problem;
+  const until = shownUntil(problem.retryAt);
   if (code === "unreachable") return { kind: "unreachable" };
-  if (status === 401) return { kind: "wrong" };
-  if (status === 429) return { kind: "tooMany", until: retryAt, reference };
+  if (status === 401) return { kind: "wrong", until };
+  if (status === 429) return { kind: "tooMany", until, reference };
   const field = Object.hasOwn(badField, code) ? badField[code] : undefined;
-  return field ? { kind: "field", field } : { kind: "broken", reference };
+  return field ? { kind: "field", field } : { kind: "broken", until, reference };
 }
 
 export function refusalIn(state: MutationState): SignInRefusal | null {

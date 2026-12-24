@@ -10,7 +10,6 @@ from devdb.callers import Caller
 from devdb.places import HOSTING, SELLING, SIZE, Places, rule, terms_of
 
 from app.features.capacity.wiring import capacity_commands
-from app.features.pricing.domain.quoting import QuoteRequest
 from app.features.pricing.wiring import parcel_quotes
 from app.shared.access import Permission
 from app.shared.errors import AppError
@@ -67,7 +66,8 @@ def test_the_same_question_gets_the_same_answer(places: Places) -> None:
     answers = [places.seller().get(DOOR).json() for _ in range(3)]
 
     assert answers[0]["options"]
-    assert answers[0] == answers[1] == answers[2]
+    assert answers[0]["options"] == answers[1]["options"] == answers[2]["options"]
+    assert len({answer["quote_id"] for answer in answers}) == 3
 
 
 def test_a_point_quote_uses_its_terms_and_a_full_point_never_appears(places: Places) -> None:
@@ -77,8 +77,9 @@ def test_a_point_quote_uses_its_terms_and_a_full_point_never_appears(places: Pla
     query = f"/quotes?from_area=Nairobi+CBD&location_id={location}&{SIZED}"
     assert total(places, query) == ["135.00"]
 
+    parcel = places.parcel()
     places.run(
-        lambda uow: capacity_commands(uow).reserve(uuid4(), UUID(location), ParcelSize(**SIZE))
+        lambda uow: capacity_commands(uow).reserve(parcel, UUID(location), ParcelSize(**SIZE))
     )
 
     quote = places.seller().get(query).json()
@@ -265,32 +266,51 @@ def test_a_quote_needs_the_right_to_book(places: Places) -> None:
     assert places.person(SELLING).get(DOOR).status_code == 200
 
 
-def chosen(places: Places, option_id: str, request: QuoteRequest) -> str:
+def chosen(places: Places, option_id: str) -> tuple[bool, str] | str:
+    """Whether the option still stands, and what it costs now."""
     try:
-        option = places.run(
-            lambda uow: parcel_quotes(uow.session, uow.context.now()).chosen(request, option_id)
+        found = places.run(
+            lambda uow: parcel_quotes(uow.session, uow.context.now()).chosen(option_id)
         )
     except AppError as error:
         return error.code
-    return str(option.total.amount)
+    return found.stands, str(found.option.total.amount)
 
 
 def test_a_booking_prices_again_and_refuses_what_changed(places: Places) -> None:
     with_fee(places)
     carrier = places.host()
-    card = places.publish(carrier, [rule("door", "100.00")])
+    places.publish(carrier, [rule("door", "100.00")])
     option = places.seller().get(DOOR).json()["options"][0]["id"]
-    asked = QuoteRequest("Nairobi CBD", ParcelSize(**SIZE), to_area="Nairobi CBD")
-    heavier = QuoteRequest("Nairobi CBD", ParcelSize(300, 200, 100, 4000), to_area="Nairobi CBD")
 
-    assert chosen(places, option, asked) == "110.00"
-    assert chosen(places, option, heavier) == "quote_changed"
+    assert chosen(places, option) == (True, "110.00")
     places.clock.advance(timedelta(minutes=29))
-    assert chosen(places, option, asked) == "110.00"
-    send(carrier, card, "retire")
-    assert chosen(places, option, asked) == "quote_changed"
+    assert chosen(places, option) == (True, "110.00")
+    dearer = places.publish(carrier, [rule("door", "120.00")])
+    assert chosen(places, option) == (False, "130.00")
+    send(carrier, dearer, "retire")
+    assert chosen(places, option) == "quote_changed"
     places.clock.advance(timedelta(minutes=1))
-    assert chosen(places, option, asked) == "quote_expired"
+    assert chosen(places, option) == "quote_expired"
+
+
+def test_the_new_price_has_an_id_that_stands(places: Places) -> None:
+    with_fee(places)
+    carrier = places.host()
+    places.publish(carrier, [rule("door", "100.00")])
+    option = places.seller().get(DOOR).json()["options"][0]["id"]
+    places.clock.advance(timedelta(minutes=1))
+    places.publish(carrier, [rule("door", "120.00")])
+
+    def again(option_id: str) -> Any:
+        return places.run(
+            lambda uow: parcel_quotes(uow.session, uow.context.now()).chosen(option_id)
+        )
+
+    new = again(option)
+
+    assert (new.stands, str(new.quoted_total.amount)) == (False, "110.00")
+    assert again(new.option.id).stands
 
 
 def test_a_booking_notices_changed_point_terms(places: Places) -> None:
@@ -299,10 +319,9 @@ def test_a_booking_notices_changed_point_terms(places: Places) -> None:
     location = places.ready()["id"]
     query = f"/quotes?from_area=Nairobi+CBD&location_id={location}&{SIZED}"
     option = places.seller().get(query).json()["options"][0]["id"]
-    asked = QuoteRequest("Nairobi CBD", ParcelSize(**SIZE), location_id=UUID(location))
-    assert chosen(places, option, asked) == "130.00"
+    assert chosen(places, option) == (True, "130.00")
 
     staff = places.operations()
     staff.send("PUT", f"/locations/{location}/terms", terms_of(1, commission="21.00"))
 
-    assert chosen(places, option, asked) == "quote_changed"
+    assert chosen(places, option) == (False, "131.00")

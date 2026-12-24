@@ -12,7 +12,7 @@ from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.saved_recipient import SavedRecipient
-from app.features.parcels.domain.values import TrackingNumber
+from app.features.parcels.domain.values import Destination, DestinationKind, TrackingNumber
 from app.shared.scope import Scope
 from easylocker_rules import CustodyEvent, ParcelSize
 
@@ -27,6 +27,14 @@ class QuoteAlreadyBookedError(Exception):
 
 class PhoneAlreadySavedError(Exception):
     pass
+
+
+class OtherDestinationError(Exception):
+    """The quote is for another place than the booking names."""
+
+
+class NoRouteError(Exception):
+    """No hub can move the parcel between the two areas."""
 
 
 class ParcelRepository(Protocol):
@@ -58,6 +66,8 @@ class Addresses(Protocol):
 
     def is_owned(self, scope: Scope, address_id: UUID) -> bool: ...
 
+    def get_owned(self, scope: Scope, address_id: UUID) -> Address | None: ...
+
 
 class SavedRecipients(Protocol):
     def add(self, recipient: SavedRecipient, now: datetime) -> None:
@@ -86,12 +96,26 @@ class NewPrice:
     after: Money
 
 
+@dataclass(frozen=True)
+class Goal:
+    """Where the booking sends the parcel. The area is the server's, from its own record of the
+    address or the location."""
+
+    destination: Destination
+    area: str
+
+
 class Quotes(Protocol):
     def chosen_option(
-        self, quote_id: str, option_id: str, *, seller_organisation_id: str, now: datetime
+        self,
+        quote_id: str,
+        option_id: str,
+        *,
+        seller_organisation_id: str,
+        goal: Goal,
     ) -> ChosenOption | NewPrice | None:
-        """The server's own copy. A client sends ids, never prices. None when this seller has no
-        such quote. An expired quote whose price still stands comes back as it was."""
+        """Priced by the server. A client sends ids, never prices. None when there is no such
+        quote. Raises `OtherDestinationError`, or `NoRouteError`."""
 
 
 class Capacity(Protocol):
@@ -122,10 +146,16 @@ class LocationCard:
     host_organisation_id: str
     opening_hours: tuple[OpeningHours, ...] = ()
 
+    @property
+    def serves_as(self) -> DestinationKind | None:
+        """A staffed desk hands parcels over as a point does. Nobody collects from a hub."""
+        kinds: dict[str, DestinationKind] = {"POINT": "POINT", "DESK": "POINT", "LOCKER": "LOCKER"}
+        return kinds.get(self.kind)
+
 
 class Locations(Protocol):
     def cards(self, location_ids: Collection[str]) -> Mapping[str, LocationCard]:
-        """Unknown ids are left out. One query, however many are asked for."""
+        """Unknown ids are left out. The number of queries does not grow with the ids."""
 
 
 class Sellers(Protocol):

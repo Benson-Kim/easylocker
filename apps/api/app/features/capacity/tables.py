@@ -28,7 +28,7 @@ class CapacityHoldRow(Identified, Guarded, Updated, Base):
         Index(None, "expires_at", postgresql_where=HELD),
     )
 
-    parcel_id: Mapped[UUID]
+    parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))
     location_id: Mapped[UUID] = mapped_column(ForeignKey("location.id"))
     compartment_id: Mapped[UUID | None]
     kind: Mapped[str] = mapped_column(Text)

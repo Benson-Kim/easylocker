@@ -27,6 +27,7 @@ Description = Annotated[str, Field(min_length=1, max_length=200), AfterValidator
 Note = Annotated[str, Field(max_length=500), AfterValidator(_printable)]
 AddressText = Annotated[str, Field(min_length=3, max_length=500), AfterValidator(_printable)]
 Landmark = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_printable)]
+Area = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_printable)]
 SearchText = Annotated[str, Field(max_length=120), AfterValidator(_printable)]
 Version = Annotated[int, Field(ge=1, le=2_147_483_646, strict=True)]
 Millimetres = Annotated[int, Field(ge=1, le=5_000, strict=True)]

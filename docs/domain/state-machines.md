@@ -188,7 +188,7 @@ Offline keypad pickups produce device events without a server command; the comma
 
 ## 15. Organisation and rider
 
-Organisation: `PENDING → ACTIVE ⇄ SUSPENDED → CLOSED`. A seller is `ACTIVE` on phone verification with low limits; limits rise with KYC review.
+Organisation: `PENDING → ACTIVE ⇄ SUSPENDED → CLOSED`; `PENDING → CLOSED` when a seller is rejected, which frees its tax number. A seller becomes `ACTIVE` when operations approves it. Each decision carries a reason and is kept in `organisation_decision`. A suspended seller cannot book, and its parcels continue. Limits that rise with KYC review do not exist yet.
 
 Rider: `APPLIED → VETTED → ACTIVE ⇄ SUSPENDED → LEFT`. Freelance and employed riders reach `ACTIVE` only while the platform's courier licence record is current (ADR 0014).
 

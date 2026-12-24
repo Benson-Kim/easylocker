@@ -1,4 +1,4 @@
-import type { QuotedOptionItem } from "@easylocker/contracts";
+import type {} from "@easylocker/contracts";
 
 import type { ApiClient } from "../../lib/api/client";
 import { ApiFailure } from "../../lib/api/failure";
@@ -11,7 +11,6 @@ import {
   type BookingRequest,
   ORGANISATION_CHANGED,
   type PriceChange,
-  type QuoteReference,
   type SavedRecipient,
   type ServiceCode,
 } from "./port";
@@ -27,14 +26,6 @@ const services = {
 
 type RecipientDto = Omit<Awaited<ReturnType<ApiClient["saveRecipient"]>>, "as_of">;
 type BookingDto = Parameters<ApiClient["bookParcel"]>[0];
-
-/**
- * The quote answer names an option with one `id`, while a booking wants a quote and an option.
- * Until both sides agree, this is the only place that turns one into the other.
- */
-function quoteReference(option: QuotedOptionItem): QuoteReference {
-  return { quoteId: option.id, optionId: option.id };
-}
 
 function savedRecipient({ id, version, name, phone, email }: RecipientDto): SavedRecipient {
   return { id, version, name, phone, email };
@@ -97,7 +88,7 @@ export function bookingAdapter(api: ApiClient, organisationId: string, clock: Cl
       return {
         asOf: Date.parse(answer.as_of),
         options: answer.options.map((option) => ({
-          quote: quoteReference(option),
+          quote: { quoteId: answer.quote_id, optionId: option.id },
           service: services[option.service],
           total: moneyFromApi(option.total.amount, option.total.currency),
           lines: option.lines.map(({ kind, amount }) => ({
@@ -173,8 +164,8 @@ export function bookingAdapter(api: ApiClient, organisationId: string, clock: Cl
           key,
         ),
       ),
-    enterAddress: async ({ text, landmark }, key) =>
-      (await api.enterAddress({ text, landmark }, key)).id,
+    enterAddress: async ({ area, text, landmark }, key) =>
+      (await api.enterAddress({ area, text, landmark }, key)).id,
     book: async (request, key) => {
       await requireOrganisation(api, organisationId, clock);
       const { id, tracking_number, price } = await api.bookParcel(bookingBody(request), key);

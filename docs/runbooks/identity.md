@@ -67,6 +67,21 @@ The answer to a failed sign-in is the same for a wrong password, an unknown acco
 
 A person can be locked out by someone else who keeps guessing. The lock ends by itself after 15 minutes, and tries during it do not make it longer.
 
+## Sellers
+
+Only `operations` decides. A `system_admin` who needs to can give someone that role. `GET /sellers` lists those who wait, oldest first.
+
+| Step | From | To |
+|---|---|---|
+| `approve` | pending | active |
+| `reject` | pending | closed; the tax number can be registered again |
+| `suspend` | active | suspended; no new bookings, existing parcels continue |
+| `reinstate` | suspended | active |
+
+Every step needs a reason and the version that was on the screen. Nobody can decide about an organisation they belong to. Reasons are kept in `organisation_decision` and not in the audit entry, so do not look for them there. The seller is not told: call them.
+
+Documents can be listed and accepted or rejected. There is no way to upload one yet, and approval does not depend on them. Once a seller is approved, its tax number cannot be changed.
+
 ## Not built yet
 
 - Old `session` and `login_code` rows are never deleted.

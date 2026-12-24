@@ -399,6 +399,7 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "signIn.tooMany.title": "Umejaribu mara nyingi mno",
   "signIn.tooMany.until": "Kuingia kumesimama kwa sasa. Jaribu tena saa {time}.",
   "signIn.tooMany.later": "Kuingia kumesimama kwa sasa. Jaribu tena baada ya dakika chache.",
+  "signIn.waitUntil": "Subiri hadi saa {time} kabla ya kujaribu tena.",
   "signIn.broken.title": "Hatukuweza kukuingiza",
 
   "parcels.column.date": "Lini",

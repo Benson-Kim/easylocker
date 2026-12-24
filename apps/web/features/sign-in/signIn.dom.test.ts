@@ -93,6 +93,18 @@ describe("with a password", () => {
     expect(await screen.findByText(/Try again at 14:30/)).toBeTruthy();
   });
 
+  test.each([
+    [401, "sign_in_failed", /email or password is not right/],
+    [403, "try_later", /could not sign you in/],
+  ])("a %d that asks to wait says until when, rounded up", async (status, code, title) => {
+    const retryAt = Date.parse("2026-12-24T11:29:10Z");
+    port.withPassword.mockRejectedValue(refused(status, code, { retryAt }));
+    open();
+    await tryPassword();
+    expect(await screen.findByText(title)).toBeTruthy();
+    expect(screen.getByText(/Wait until 14:30/)).toBeTruthy();
+  });
+
   test("no network is not called a wrong password", async () => {
     port.withPassword.mockRejectedValue(lost());
     open();

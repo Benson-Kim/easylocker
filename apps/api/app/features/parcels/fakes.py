@@ -1,5 +1,4 @@
-"""Stand-ins for what other features supply. Every value lives in memory and is lost on restart.
-`app/partners.py` uses them in local and test environments until the real adapters arrive."""
+"""What other features supply, held in memory, for tests of parcels alone."""
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
@@ -11,7 +10,14 @@ from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.quote import ChosenOption, LegPlan, PriceLine, RuleVersion
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.values import Destination, Place, parcel_size
-from app.features.parcels.ports import LocationCard, NewPrice, OpeningHours, RiderCard
+from app.features.parcels.ports import (
+    Goal,
+    LocationCard,
+    NewPrice,
+    OpeningHours,
+    OtherDestinationError,
+    RiderCard,
+)
 from easylocker_rules import ParcelSize
 
 _NAMES = UUID("6f1a3c52-0a51-4f7b-9d44-0f2f7a5d1c10")
@@ -64,9 +70,12 @@ class FakeQuotes:
     offered: dict[tuple[str, str, str], ChosenOption | NewPrice] = field(default_factory=dict)
 
     def chosen_option(
-        self, quote_id: str, option_id: str, *, seller_organisation_id: str, now: datetime
+        self, quote_id: str, option_id: str, *, seller_organisation_id: str, goal: Goal
     ) -> ChosenOption | NewPrice | None:
-        return self.offered.get((seller_organisation_id, quote_id, option_id))
+        found = self.offered.get((seller_organisation_id, quote_id, option_id))
+        if isinstance(found, ChosenOption) and found.destination != goal.destination:
+            raise OtherDestinationError
+        return found
 
     def offer(
         self, seller_id: str, destination: Destination, now: datetime, *, total: int = 250

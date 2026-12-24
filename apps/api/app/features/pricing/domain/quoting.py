@@ -1,20 +1,26 @@
+import binascii
 import json
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from decimal import Decimal
 from enum import Enum
 from functools import reduce
 from hashlib import sha256
 from operator import add
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from app.features.pricing.domain.rates import Leg, LegKind, Rate, Service, best_rate
+from app.features.pricing.domain.rates import HEAVIEST_G, Leg, LegKind, Rate, Service, best_rate
 from app.shared.areas import area_key
 from app.shared.errors import Conflict, ValidationFailed
 from app.shared.money import Money
 from easylocker_rules import ParcelSize, fit_problems
 
 POINT_HANDLING = "point_handling"
+DIGEST_LENGTH = 64
+LONGEST_AREA = 200
+LONGEST_MM = 10_000
 
 
 class DestinationKind(str, Enum):
@@ -107,8 +113,24 @@ class MissingOption:
 
 @dataclass(frozen=True)
 class Quote:
+    """quote_id names one asking. It is stored nowhere: a booking keeps it, so that one asking
+    books one parcel."""
+
     options: tuple[QuotedOption, ...] = ()
     missing: tuple[MissingOption, ...] = ()
+    quote_id: UUID = field(default_factory=uuid4, compare=False)
+
+
+@dataclass(frozen=True)
+class ChosenAgain:
+    """An option a client chose, priced again. When it does not stand, option is what the same
+    choice costs now, under its own id."""
+
+    option: QuotedOption
+    stands: bool
+    quoted_total: Money
+    from_area: str
+    to_area: str
 
 
 @dataclass(frozen=True)
@@ -229,12 +251,24 @@ def _option(
     expires_at: datetime,
 ) -> QuotedOption:
     fee = next(line for line in lines if line.kind == LegKind.PLATFORM_FEE.value)
+    total = reduce(add, (line.amount for line in lines))
+    asked = AskedOption(
+        QuoteRequest(
+            from_area=request.from_area,
+            size=request.size,
+            to_area=request.to_area if goal.place is None else None,
+            location_id=goal.location_id,
+        ),
+        service,
+        expires_at,
+        total,
+    )
     return QuotedOption(
-        id=_option_id(request, goal, service, lines, expires_at),
+        id=_digest(request, goal, service, lines) + asked.encoded(),
         destination_kind=goal.kind,
         location_id=goal.location_id,
         service=service,
-        total=reduce(add, (line.amount for line in lines)),
+        total=total,
         platform_fee=fee.amount,
         lines=lines,
         size=request.size,
@@ -242,15 +276,11 @@ def _option(
     )
 
 
-def _option_id(
-    request: QuoteRequest,
-    goal: _Goal,
-    service: Service,
-    lines: tuple[PriceLine, ...],
-    expires_at: datetime,
+def _digest(
+    request: QuoteRequest, goal: _Goal, service: Service, lines: tuple[PriceLine, ...]
 ) -> str:
     """Names everything the price depends on, so the booking finds the same option again only
-    when nothing changed. It is not a secret and proves nothing: the server prices again."""
+    when nothing changed."""
     size = request.size
     facts = [
         area_key(request.from_area),
@@ -271,30 +301,90 @@ def _option_id(
             for line in lines
         ],
     ]
-    digest = sha256(json.dumps(facts, separators=(",", ":")).encode()).hexdigest()
-    return f"{int(expires_at.timestamp())}-{digest}"
+    return sha256(json.dumps(facts, separators=(",", ":")).encode()).hexdigest()
 
 
 def expiry(now: datetime, valid_for: timedelta) -> datetime:
     return (now + valid_for).replace(microsecond=0)
 
 
-def expiry_of(option_id: str, now: datetime, valid_for: timedelta) -> datetime:
-    """Reads the end of a quote back from an option id, and refuses one that is over or that this
-    server cannot have given."""
-    moment, _, digest = option_id.partition("-")
-    if len(digest) != 64 or not (moment.isascii() and moment.isdigit()) or len(moment) > 11:
-        raise ValidationFailed("That is not an option of a quote.", code="invalid_quote_option")
-    expires_at = datetime.fromtimestamp(int(moment), now.tzinfo)
-    if expires_at > now + valid_for:
-        raise ValidationFailed("That is not an option of a quote.", code="invalid_quote_option")
-    if expires_at <= now:
-        raise Conflict("The quote is no longer valid. Ask for a new one.", code="quote_expired")
-    return expires_at
+@dataclass(frozen=True)
+class AskedOption:
+    """What an option id says was asked. A client could write one, so it proves nothing: the
+    server prices the question again and never charges the total found here."""
+
+    request: QuoteRequest
+    service: Service
+    expires_at: datetime
+    total: Money
+
+    def encoded(self) -> str:
+        request, size = self.request, self.request.size
+        facts = [
+            int(self.expires_at.timestamp()),
+            request.from_area,
+            request.to_area,
+            str(request.location_id) if request.location_id else None,
+            self.service.value,
+            [size.length_mm, size.width_mm, size.height_mm, size.weight_g],
+            str(self.total.amount),
+            self.total.currency,
+        ]
+        raw = json.dumps(facts, separators=(",", ":"), ensure_ascii=False)
+        return urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+    @classmethod
+    def read(cls, option_id: str, now: datetime, valid_for: timedelta) -> "AskedOption":
+        """Refuses an option that is over, or that this server cannot have given."""
+        asked = cls._decoded(option_id[DIGEST_LENGTH:], now)
+        if asked is None or asked.expires_at > now + valid_for:
+            raise ValidationFailed("That is not an option of a quote.", code="invalid_quote_option")
+        if asked.expires_at <= now:
+            raise Conflict("The quote is no longer valid. Ask for a new one.", code="quote_expired")
+        return asked
+
+    @classmethod
+    def _decoded(cls, encoded: str, now: datetime) -> "AskedOption | None":
+        try:
+            raw = urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+            moment, from_area, to_area, location_id, service, sides, amount, currency = json.loads(
+                raw
+            )
+            asked = cls(
+                QuoteRequest(
+                    from_area,
+                    ParcelSize(*sides),
+                    to_area,
+                    UUID(location_id) if location_id is not None else None,
+                ),
+                Service(service),
+                datetime.fromtimestamp(moment, now.tzinfo),
+                Money(Decimal(amount), currency),
+            )
+            areas = [from_area] if to_area is None else [from_area, to_area]
+            size = asked.request.size
+            storable = (
+                all(len(area) <= LONGEST_AREA and "\0" not in area for area in areas)
+                and size.sorted_sides()[-1] <= LONGEST_MM
+                and size.weight_g <= HEAVIEST_G
+            )
+            one_goal = (to_area is None) != (location_id is None)
+            return asked if storable and one_goal and asked.encoded() == encoded else None
+        except (
+            ArithmeticError,
+            AttributeError,
+            OSError,
+            RecursionError,
+            TypeError,
+            ValidationFailed,
+            ValueError,
+            binascii.Error,
+        ):
+            return None
 
 
-def pick(quote: Quote, option_id: str) -> QuotedOption:
+def pick(quote: Quote, service: Service) -> QuotedOption:
     for option in quote.options:
-        if option.id == option_id:
+        if option.service is service:
             return option
     raise Conflict("The price has changed. Ask for a new quote.", code="quote_changed")

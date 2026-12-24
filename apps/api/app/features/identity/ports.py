@@ -1,12 +1,12 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
-from app.features.identity.domain.limits import Limit
+from app.features.identity.domain.document import Document, StoredObject
 from app.features.identity.domain.login_code import LoginCode
 from app.features.identity.domain.membership import Membership
-from app.features.identity.domain.organisation import Organisation, SealedTaxId
+from app.features.identity.domain.organisation import Decision, Organisation, SealedTaxId
 from app.features.identity.domain.roles import Role
 from app.features.identity.domain.session import Session
 from app.features.identity.domain.user import User
@@ -68,6 +68,38 @@ class Organisations(Protocol):
     def save(self, scope: Scope, organisation: Organisation, expected_version: int) -> None: ...
 
 
+@dataclass(frozen=True)
+class RecordedDecision:
+    id: UUID
+    organisation_id: UUID
+    organisation_version: int
+    decision: Decision
+    reason: str = field(repr=False)
+    decided_by: UUID
+    created_at: datetime
+
+
+class DecisionLog(Protocol):
+    def add(self, decision: RecordedDecision) -> None:
+        """The rows can never be changed or removed."""
+
+
+class Documents(Protocol):
+    def add(self, document: Document) -> None: ...
+
+    def find_locked(self, organisation_id: UUID, document_id: UUID) -> Document | None: ...
+
+    def save(self, document: Document, expected_version: int) -> None: ...
+
+
+class DocumentStore(Protocol):
+    """Where the files are. The adapter needs a timeout; a store that is down raises
+    Unavailable."""
+
+    def describe(self, object_key: str) -> StoredObject | None:
+        """What was received under this key. None when nothing was."""
+
+
 class Memberships(Protocol):
     def add(self, membership: Membership) -> None: ...
 
@@ -127,11 +159,6 @@ class TaxIds(Protocol):
     def seal(self, organisation_id: UUID, country: str, tax_id: TaxId) -> SealedTaxId: ...
 
     def masked(self, organisation_id: UUID, sealed: SealedTaxId) -> str: ...
-
-
-class RateLimiter(Protocol):
-    def wait_for(self, limit: Limit, who: str) -> timedelta | None:
-        """Counts one attempt, or returns how long to wait when the limit is reached."""
 
 
 @dataclass(frozen=True)
