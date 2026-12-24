@@ -17,6 +17,7 @@ regexes = [
   '''^[^@]*@(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:/|$)''',
   '''^[^@:]*://CHANGE_ME:CHANGE_ME@''',
   '''^[^@:]*://[^@:]*:<[a-z_-]+>@''',
+  '''^[^@:]*://u:hunter2@h(?:/|$)''',
 ]
 
 [[rules]]
@@ -41,3 +42,11 @@ regexes = [
   '''^bde95350dfaea39d285497858805783c8825fe3b03f912a1c24d29f34ea4d195$''',
 ]
 paths = ['''^packages/rules/vectors/signed_event/sign_(?:ed25519|p256)\.json$''']
+
+[[allowlists]]
+description = "Random ids in generated field-app event logs, flagged only because the field name contains key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+paths = ['''^apps/field/fixtures/[a-z0-9-]+\.jsonl$''']

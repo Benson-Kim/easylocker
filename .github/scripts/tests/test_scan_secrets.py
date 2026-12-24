@@ -155,4 +155,10 @@ def test_another_key_in_the_same_vector_file_is_still_found(repository: Reposito
 def test_the_exception_holds_exactly_the_two_published_keys() -> None:
     text = (REPOSITORY / ".gitleaks.toml").read_text()
     assert re.findall(r"[0-9a-f]{64}", text) == [published_key(name) for name in SIGNING_VECTORS]
-    assert len(re.findall(r"^\[\[allowlists\]\]$", text, re.MULTILINE)) == 1
+    assert len(re.findall(r"^\[\[allowlists\]\]$", text, re.MULTILINE)) == 2
+
+
+def test_a_key_in_a_field_app_event_log_is_still_found(repository: Repository) -> None:
+    other = "".join(random.choices("0123456789abcdef", k=64))  # noqa: S311
+    repository.write("apps/field/fixtures/planted.jsonl", vector(other))
+    assert repository.scan() == (1, {"apps/field/fixtures/planted.jsonl"})

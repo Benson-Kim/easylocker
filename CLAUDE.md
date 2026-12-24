@@ -23,6 +23,7 @@ firmware          Locker controller
 
 - `make install` installs from the lockfiles.
 - `make up` checks that Postgres and Redis from `.env` are reachable. Services run natively on development machines; `make up-docker` is the container alternative.
+- `make db-start` and `make db-stop` run a private local Postgres for development and tests.
 - `make check` runs format, lint, types, import rules and tests for every app. It must pass before work is called done.
 - `make migrate` is the only way migrations run. Startup never migrates.
 
