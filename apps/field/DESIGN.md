@@ -99,7 +99,15 @@ A signing key that never leaves the hardware needs a native module, and on many 
 
 ## Wire format
 
-The shapes are the simulator's at `466fb47`, checked against its output in `fixtures/`. `docs/reviews/U8-review-deep.md` asks for changes (signed text body, algorithm and key id, `acknowledged_hash`). When they are settled, `wire/` changes and the fixtures are made again; the log and the queue should not need to.
+The shapes are the simulator's at `466fb47`, checked against its output in `fixtures/`. **The envelope is not final.** It is due to gain `v`, `alg` (`ed25519` or `p256`) and `key_id`, a fixed key order and stricter values, with shared vectors in `packages/rules/vectors/`.
+
+| What changes                                                 | Where                                                                               |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Canonical form, signed bytes, hash, text form of a signature | `wire/envelope.ts` only                                                             |
+| New fields of the event                                      | `wire/deviceEvent.ts`                                                               |
+| The algorithm                                                | A `Signer` or `SignatureVerifier`, chosen in `pairing.ts`. A message never picks it |
+
+An event already on a phone must be sent as it was signed. Before the first real device, a change of format only needs new fixtures. After that, the reader must accept both.
 
 Until the answer carries the hash of the acknowledged event, one loss stays possible. A phone restored from an old copy that has already written past the server's number is told its new events are held, while the server has quarantined them.
 

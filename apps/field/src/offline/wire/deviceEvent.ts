@@ -1,16 +1,6 @@
-import { isSignedBy } from "../crypto";
-import type { Signer } from "../ports";
-import { digest, framed, type JsonObject } from "./canonicalJson";
-import {
-  type Check,
-  hasExactly,
-  HEX_32_BYTES,
-  HEX_64_BYTES,
-  isRecord,
-  isText,
-  isWhole,
-  matches,
-} from "./shape";
+import type { SignatureVerifier, Signer } from "../ports";
+import { digest, isSignatureText, isSignedBy, type JsonObject, sign } from "./envelope";
+import { type Check, hasExactly, HEX_32_BYTES, isRecord, isText, isWhole, matches } from "./shape";
 
 const EVENT_DOMAIN = "easylocker/device-event/v1";
 export const GENESIS_HASH = "0".repeat(64);
@@ -35,7 +25,7 @@ const isEvent: Check = hasExactly({
   occurred_at_ms: isWhole(0),
   idempotency_key: isText,
   prev_hash: matches(HEX_32_BYTES),
-  signature: matches(HEX_64_BYTES),
+  signature: isSignatureText,
 });
 
 export function parseEvent(value: unknown): DeviceEvent | null {
@@ -48,7 +38,7 @@ function bodyOf({ signature, ...body }: DeviceEvent): EventBody {
 }
 
 export async function signEvent(body: EventBody, signer: Signer): Promise<DeviceEvent> {
-  return { ...body, signature: await signer.sign(framed(EVENT_DOMAIN, body)) };
+  return { ...body, signature: await sign(EVENT_DOMAIN, body, signer) };
 }
 
 /** Leaves the signature out, so signing the same event twice cannot fork the chain. */
@@ -56,6 +46,6 @@ export function eventHash(event: DeviceEvent): string {
   return digest(EVENT_DOMAIN, bodyOf(event));
 }
 
-export function isEventSignedBy(event: DeviceEvent, publicKey: string): boolean {
-  return isSignedBy(publicKey, framed(EVENT_DOMAIN, bodyOf(event)), event.signature);
+export function isEventSignedBy(event: DeviceEvent, verifier: SignatureVerifier): boolean {
+  return isSignedBy(verifier, EVENT_DOMAIN, bodyOf(event), event.signature);
 }

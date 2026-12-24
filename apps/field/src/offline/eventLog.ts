@@ -2,7 +2,7 @@ import { OfflineError } from "./errors";
 import type { Clock, DurableStore, RecordTransaction, Signer } from "./ports";
 import { EVENT_KEYS, EVENTS, everyRecord, readState, sequenceKey, writeState } from "./records";
 import { NEW_STANDING, readStanding, requireMayRecord, writeStanding } from "./standing";
-import { canonicalJson, digest, type JsonObject } from "./wire/canonicalJson";
+import { canonicalJson, digest, type JsonObject } from "./wire/envelope";
 import {
   type DeviceEvent,
   eventHash,
@@ -252,7 +252,7 @@ export class EventLog {
         signer,
       ),
     );
-    if (event === null || !isEventSignedBy(event, signer.publicKey)) {
+    if (event === null || !isEventSignedBy(event, signer)) {
       throw new OfflineError("SIGNING_FAILED", "the event could not be signed");
     }
     return event;
@@ -286,7 +286,7 @@ async function inspect(tx: RecordTransaction, options: EventLogOptions): Promise
       event.sequence === sequence &&
       event.prev_hash === tail.hash;
     const isNewToHead = sequence >= head.sequence;
-    if (!fits || (isNewToHead && !isEventSignedBy(event, signer.publicKey))) {
+    if (!fits || (isNewToHead && !isEventSignedBy(event, signer))) {
       return damaged("EVENT_ALTERED", sequence);
     }
     keys.set(event.idempotency_key, record.key);

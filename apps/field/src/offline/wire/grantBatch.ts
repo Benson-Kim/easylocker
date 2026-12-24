@@ -1,13 +1,12 @@
 import type { ArmedGrant, GrantPurpose } from "@easylocker/rules";
 
-import { isSignedBy } from "../crypto";
-import { framed } from "./canonicalJson";
+import type { SignatureVerifier } from "../ports";
+import { isSignatureText, isSignedBy } from "./envelope";
 import { type HolderRef, isHolder } from "./holder";
 import {
   type Check,
   hasExactly,
   HEX_32_BYTES,
-  HEX_64_BYTES,
   isListOf,
   isOneOf,
   isText,
@@ -69,16 +68,16 @@ const isBatch = hasExactly({
   batch_sequence: isWhole(1),
   arm: isListOf(isGrant),
   revoke: isListOf(matches(GRANT_ID)),
-  signature: matches(HEX_64_BYTES),
+  signature: isSignatureText,
 });
 
 export function parseGrantBatch(value: unknown): GrantBatch | null {
   return isBatch(value) ? (value as GrantBatch) : null;
 }
 
-export function isGrantBatchSignedBy(batch: GrantBatch, publicKey: string): boolean {
+export function isGrantBatchSignedBy(batch: GrantBatch, verifier: SignatureVerifier): boolean {
   const { signature, ...body } = batch;
-  return isSignedBy(publicKey, framed(GRANT_BATCH_DOMAIN, body), signature);
+  return isSignedBy(verifier, GRANT_BATCH_DOMAIN, body, signature);
 }
 
 export function toArmedGrant(grant: GrantRecord): ArmedGrant {

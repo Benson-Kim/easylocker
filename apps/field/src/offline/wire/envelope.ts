@@ -1,5 +1,14 @@
 import { sha256Hex } from "../crypto";
 import { OfflineError } from "../errors";
+import type { Signer, SignatureVerifier } from "../ports";
+import { type Check, HEX_64_BYTES, matches } from "./shape";
+
+/** The message types that are signed or hashed. The domain keeps them apart. */
+export type Domain =
+  | "easylocker/device-event/v1"
+  | "easylocker/grant-batch/v1"
+  /** On this device only: the checksum of a stored event. */
+  | "easylocker-field/stored-event/v1";
 
 export type JsonValue =
   string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue };
@@ -37,11 +46,27 @@ export function canonicalJson(value: JsonValue): string {
   return encode(value);
 }
 
-/** The bytes that are hashed and signed. The domain keeps message types apart. */
-export function framed(domain: string, body: JsonObject): Uint8Array {
+/** The bytes that are hashed and signed. */
+export function framed(domain: Domain, body: JsonObject): Uint8Array {
   return new TextEncoder().encode(`${domain}\n${canonicalJson(body)}`);
 }
 
-export function digest(domain: string, body: JsonObject): string {
+export function digest(domain: Domain, body: JsonObject): string {
   return sha256Hex(framed(domain, body));
+}
+
+/** The one text form of a signature. */
+export const isSignatureText: Check = matches(HEX_64_BYTES);
+
+export function sign(domain: Domain, body: JsonObject, signer: Signer): Promise<string> {
+  return signer.sign(framed(domain, body));
+}
+
+export function isSignedBy(
+  verifier: SignatureVerifier,
+  domain: Domain,
+  body: JsonObject,
+  signature: string,
+): boolean {
+  return isSignatureText(signature) && verifier.accepts(framed(domain, body), signature);
 }

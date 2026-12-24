@@ -4,7 +4,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import type { HmacSha256 } from "@easylocker/rules";
 
-import type { RandomSource, Signer } from "./ports";
+import type { RandomSource, SignatureVerifier, Signer } from "./ports";
 
 export const SEED_BYTES = 32;
 
@@ -17,19 +17,25 @@ export function sha256Hex(message: Uint8Array): string {
 
 export const nobleHmacSha256: HmacSha256 = async (key, message) => hmac(sha256, key, message);
 
-export function ed25519Signer(seed: Uint8Array): Signer {
+export function ed25519Verifier(publicKey: string): SignatureVerifier {
   return {
-    publicKey: bytesToHex(ed25519.getPublicKey(seed)),
-    sign: async (message) => bytesToHex(ed25519.sign(message, seed)),
+    publicKey,
+    accepts: (message, signature) => {
+      try {
+        const [signed, key] = [hexToBytes(signature), hexToBytes(publicKey)];
+        return ed25519.verify(signed, message, key, { zip215: false });
+      } catch {
+        return false;
+      }
+    },
   };
 }
 
-export function isSignedBy(publicKey: string, message: Uint8Array, signature: string): boolean {
-  try {
-    return ed25519.verify(hexToBytes(signature), message, hexToBytes(publicKey), { zip215: false });
-  } catch {
-    return false;
-  }
+export function ed25519Signer(seed: Uint8Array): Signer {
+  return {
+    ...ed25519Verifier(bytesToHex(ed25519.getPublicKey(seed))),
+    sign: async (message) => bytesToHex(ed25519.sign(message, seed)),
+  };
 }
 
 /** A version 4 UUID, for idempotency keys and batch ids. */

@@ -1,7 +1,7 @@
 import type { VerifierState, VerifierStateStore } from "@easylocker/rules";
 
 import { OfflineError } from "./errors";
-import type { DurableStore, RecordTransaction } from "./ports";
+import type { DurableStore, RecordTransaction, SignatureVerifier } from "./ports";
 import { everyRecord, GRANTS, readState, writeState } from "./records";
 import { requireMayRecord } from "./standing";
 import { type GrantRecord, isGrantBatchSignedBy, parseGrantBatch } from "./wire/grantBatch";
@@ -84,7 +84,7 @@ export async function correctLatestTimeSeen(
 
 export interface GrantVaultOptions {
   readonly deviceId: string;
-  readonly platformPublicKey: string;
+  readonly platform: SignatureVerifier;
   readonly store: DurableStore;
 }
 
@@ -94,9 +94,9 @@ export class GrantVault {
 
   /** Store a batch and return the highest batch number held. A repeat changes nothing. */
   accept(message: unknown): Promise<number> {
-    const { deviceId, platformPublicKey, store } = this.options;
+    const { deviceId, platform, store } = this.options;
     const batch = parseGrantBatch(message);
-    if (batch?.device_id !== deviceId || !isGrantBatchSignedBy(batch, platformPublicKey)) {
+    if (batch?.device_id !== deviceId || !isGrantBatchSignedBy(batch, platform)) {
       const refusal = "the grant batch is not for this device or not genuine";
       return Promise.reject(new OfflineError("BATCH_REFUSED", refusal));
     }

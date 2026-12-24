@@ -8,7 +8,7 @@ import type { FieldRecord } from "../recorder";
 import { DEFAULT_SETTINGS, type FieldSettings } from "../settings";
 import type { DeviceEvent } from "../wire/deviceEvent";
 import { eventHash, GENESIS_HASH, isEventSignedBy } from "../wire/deviceEvent";
-import { framed } from "../wire/canonicalJson";
+import { framed } from "../wire/envelope";
 import type { GrantBatch, GrantRecord } from "../wire/grantBatch";
 import { type Movement, NO_CIRCUMSTANCES } from "../wire/payloads";
 import {
@@ -137,9 +137,9 @@ export class TestPhone {
   async provenEvents(): Promise<readonly DeviceEvent[]> {
     const core = await this.restart();
     if (core.log.health.state !== "SOUND") throw new Error("the log is damaged");
-    const publicKey = ed25519Signer(
+    const signer = ed25519Signer(
       Uint8Array.from(Buffer.from(this.keys.values.get("signing_seed") ?? "", "hex")),
-    ).publicKey;
+    );
     const stored = [...this.disk.records]
       .filter(([address]) => address.startsWith("events\u0000"))
       .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -150,7 +150,7 @@ export class TestPhone {
         previous === null
           ? event.sequence > 1 || event.prev_hash === GENESIS_HASH
           : event.sequence === previous.sequence + 1 && event.prev_hash === eventHash(previous);
-      if (!follows || !isEventSignedBy(event, publicKey)) throw new Error("the chain is broken");
+      if (!follows || !isEventSignedBy(event, signer)) throw new Error("the chain is broken");
       previous = event;
     }
     return stored;

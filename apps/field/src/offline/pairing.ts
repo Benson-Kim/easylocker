@@ -1,7 +1,13 @@
-import { ed25519Signer, fromHex, SEED_BYTES, toHex } from "./crypto";
+import { ed25519Signer, ed25519Verifier, fromHex, SEED_BYTES, toHex } from "./crypto";
 import { OfflineError } from "./errors";
 import { createLog, readQueue } from "./eventLog";
-import type { DurableStore, RandomSource, SecureKeyStore, Signer } from "./ports";
+import type {
+  DurableStore,
+  RandomSource,
+  SecureKeyStore,
+  SignatureVerifier,
+  Signer,
+} from "./ports";
 import { hasExactly, HEX_32_BYTES, isText, matches } from "./wire/shape";
 
 const SIGNING_SEED = "signing_seed";
@@ -17,7 +23,7 @@ export interface Registration {
 
 export interface Pairing {
   readonly deviceId: string;
-  readonly platformPublicKey: string;
+  readonly platform: SignatureVerifier;
   readonly verifierKey: Uint8Array;
   readonly signer: Signer;
 }
@@ -75,7 +81,8 @@ export async function loadPairing(keys: SecureKeyStore): Promise<Pairing | null>
   const signer = await readSigner(keys);
   if (stored === null || signer === null) return null;
   const { deviceId, platformPublicKey, verifierKey } = JSON.parse(stored) as Registration;
-  return { deviceId, platformPublicKey, verifierKey: fromHex(verifierKey), signer };
+  const platform = ed25519Verifier(platformPublicKey);
+  return { deviceId, platform, verifierKey: fromHex(verifierKey), signer };
 }
 
 /**

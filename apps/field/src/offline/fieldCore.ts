@@ -44,9 +44,9 @@ export class FieldCore {
     const { store, clock, transport, timer, random, settings = DEFAULT_SETTINGS } = options;
     const pairing = await loadPairing(options.keys);
     if (pairing === null) throw new OfflineError("NOT_PAIRED", "this device is not paired");
-    const { deviceId, signer, verifierKey, platformPublicKey } = pairing;
+    const { deviceId, signer, verifierKey, platform } = pairing;
     const log = await EventLog.open({ deviceId, signer, store, clock });
-    const grants = new GrantVault({ deviceId, platformPublicKey, store });
+    const grants = new GrantVault({ deviceId, platform, store });
     const status = new StatusFeed({ store, clock, health: log.health, caps: settings.caps });
     await status.refresh();
     return new FieldCore(

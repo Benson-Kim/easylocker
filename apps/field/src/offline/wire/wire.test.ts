@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { ed25519Signer, fromHex, toHex } from "../crypto";
 import { encoding, readScenario, SCENARIOS, seedsOf } from "../testing/simulator";
 import { ed25519 as native } from "../testing/nativeEd25519";
-import { canonicalJson, framed, type JsonValue } from "./canonicalJson";
+import { canonicalJson, framed, type JsonValue } from "./envelope";
 import { eventHash, isEventSignedBy, parseEvent, signEvent, type DeviceEvent } from "./deviceEvent";
 import { isGrantBatchSignedBy, parseGrantBatch } from "./grantBatch";
 import { isPayloadOf } from "./payloads";
@@ -33,7 +33,7 @@ test.each(SCENARIOS)("every signature in %s", async (name) => {
       const signer = ed25519Signer(fromHex(seedsOf(event.device_id).signing_seed));
       const { signature, body } = withoutSignature(event);
       const isGenuine = (await signEvent(body, signer)).signature === signature;
-      expect(isEventSignedBy(event, signer.publicKey)).toBe(isGenuine);
+      expect(isEventSignedBy(event, signer)).toBe(isGenuine);
       if (name !== "log-tampered") expect(isGenuine).toBe(true);
       if (name !== "malformed-event") expect(isPayloadOf(event.kind, event.payload)).toBe(true);
       events += 1;
@@ -45,9 +45,9 @@ test.each(SCENARIOS)("every signature in %s", async (name) => {
 test("a tampered event and a malformed payload in the scenarios are noticed", () => {
   const events = (name: "log-tampered" | "malformed-event") =>
     readScenario(name).flatMap((line) => (line.type === "batch" ? line.batch.events : []));
-  const publicKeyOf = ({ device_id }: DeviceEvent) =>
-    ed25519Signer(fromHex(seedsOf(device_id).signing_seed)).publicKey;
-  expect(events("log-tampered").some((event) => !isEventSignedBy(event, publicKeyOf(event)))).toBe(
+  const signerOf = ({ device_id }: DeviceEvent) =>
+    ed25519Signer(fromHex(seedsOf(device_id).signing_seed));
+  expect(events("log-tampered").some((event) => !isEventSignedBy(event, signerOf(event)))).toBe(
     true,
   );
   expect(events("malformed-event").some(({ kind, payload }) => !isPayloadOf(kind, payload))).toBe(
@@ -61,7 +61,7 @@ test("grant batches from the simulator are genuine, and changed ones are not", (
   );
   expect(batches.length).toBeGreaterThan(3);
   for (const batch of batches) {
-    const key = ed25519Signer(fromHex(seedsOf(batch.device_id).platform_seed)).publicKey;
+    const key = ed25519Signer(fromHex(seedsOf(batch.device_id).platform_seed));
     expect(parseGrantBatch(batch)).toEqual(batch);
     expect(isGrantBatchSignedBy(batch, key)).toBe(true);
     const later = batch.arm.map((grant) => ({
@@ -94,4 +94,24 @@ test("an event with a field too many or too few is not an event", () => {
   expect(parseEvent({ ...event, prev_hash: undefined })).toBeNull();
   expect(parseEvent([event])).toBeNull();
   expect(parseEvent(null)).toBeNull();
+});
+
+test("the algorithm comes with the key, and the event never picks it", async () => {
+  const event = encoding.events[0]?.wire as DeviceEvent;
+  const { body } = withoutSignature(event);
+  const seen: string[] = [];
+  const other = {
+    publicKey: "another kind of key",
+    sign: async () => "ab".repeat(64),
+    accepts: (message: Uint8Array, signature: string) => {
+      seen.push(toHex(message));
+      return signature === "ab".repeat(64);
+    },
+  };
+  const signed = await signEvent(body, other);
+  expect(isEventSignedBy(signed, other)).toBe(true);
+  expect(isEventSignedBy(event, other)).toBe(false);
+  expect(seen[0]).toBe(encoding.events[0]?.signed_bytes_hex);
+  const upperCase = { ...signed, signature: signed.signature.toUpperCase() };
+  expect(isEventSignedBy(upperCase, { ...other, accepts: () => true })).toBe(false);
 });

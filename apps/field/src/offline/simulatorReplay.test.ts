@@ -25,8 +25,8 @@ async function simulatedPhone(deviceId: string) {
   const clock = new FakeClock();
   await store.transaction((tx) => createLog(tx, { deviceId, publicKey: signer.publicKey }));
   const log = await EventLog.open({ deviceId, signer, store, clock });
-  const platformPublicKey = ed25519Signer(fromHex(platform_seed)).publicKey;
-  const vault = new GrantVault({ deviceId, platformPublicKey, store });
+  const platform = ed25519Signer(fromHex(platform_seed));
+  const vault = new GrantVault({ deviceId, platform, store });
   const desk = new CodeDesk({ verifierKey: fromHex(mac_seed), store, clock, log });
   return { log, vault, desk, clock };
 }

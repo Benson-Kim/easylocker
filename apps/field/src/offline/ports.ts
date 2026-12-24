@@ -36,9 +36,15 @@ export interface SecureKeyStore {
   remove(name: string): Promise<void>;
 }
 
-export interface Signer {
+/** One public key with its algorithm. Nothing outside the implementation names the algorithm. */
+export interface SignatureVerifier {
   /** Lower-case hexadecimal. */
   readonly publicKey: string;
+  /** False for anything but a genuine signature. It never throws. */
+  accepts(message: Uint8Array, signature: string): boolean;
+}
+
+export interface Signer extends SignatureVerifier {
   sign(message: Uint8Array): Promise<string>;
 }
 
