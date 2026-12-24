@@ -63,7 +63,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -148,7 +149,8 @@
             "consumed": true,
             "consumed_handover_id": "h2",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -233,7 +235,8 @@
             "consumed": true,
             "consumed_handover_id": "h2",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": {
