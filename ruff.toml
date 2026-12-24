@@ -1,6 +1,6 @@
 line-length = 100
 target-version = "py310"
-extend-exclude = ["sim", "prototype", "apps/api/migrations/versions"]
+extend-exclude = ["sim", "prototype", "docs", "apps/api/migrations/versions"]
 
 [lint]
 select = ["E", "F", "I", "B", "UP", "S", "SIM", "PT", "RUF"]
