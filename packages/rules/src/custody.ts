@@ -32,17 +32,19 @@ const HOLDER_KINDS = [
   "OPERATOR",
 ] as const;
 const SIDES = ["RELEASING", "RECEIVING"] as const;
+const MOVEMENT_KINDS = [
+  "COLLECT",
+  "TRANSFER",
+  "DEPOSIT",
+  "HANDOVER",
+  "PUT_BACK",
+  "RETURN",
+  "RETURN_HANDOVER",
+  "TAKE_CUSTODY",
+] as const;
 
 export type HolderKind = (typeof HOLDER_KINDS)[number];
-export type MovementKind =
-  | "COLLECT"
-  | "TRANSFER"
-  | "DEPOSIT"
-  | "HANDOVER"
-  | "PUT_BACK"
-  | "RETURN"
-  | "RETURN_HANDOVER"
-  | "TAKE_CUSTODY";
+export type MovementKind = (typeof MOVEMENT_KINDS)[number];
 export type EventKind = MovementKind | "MANUAL";
 export type LegKind = (typeof LEG_KINDS)[number];
 export type Side = (typeof SIDES)[number];
@@ -101,7 +103,7 @@ export interface Receipt {
   readonly prevHashMatches: boolean;
   readonly sequenceStatus: SequenceStatus;
   readonly receivedAtMs: number;
-  /** `effectiveTimeMs` of the stored event at `sequence - 1`. */
+  /** The `effectiveTimeMs` stored with the event at `sequence - 1`. */
   readonly previousEffectiveAtMs: number | null;
 }
 
@@ -136,6 +138,8 @@ export interface Grant {
 
 /** The already applied event that carries the judged event's handoverId, if any. */
 export interface AppliedHandover {
+  /** The kind the event was recorded with, so MANUAL stays MANUAL. */
+  readonly kind: EventKind;
   readonly handoverId: string;
   readonly parcelId: string;
   readonly deviceId: string;
@@ -198,7 +202,10 @@ const CLOSED_TO_DELIVERY: ReadonlySet<ParcelState> = new Set([
   "IN_CUSTODY",
   "RETURNING",
 ]);
+const KEYED_FROM_PAPER: ReadonlySet<MovementKind> = new Set(["COLLECT", "TRANSFER", "RETURN"]);
+const PROVED_BY_CODE_ALONE: ReadonlySet<MovementKind> = new Set(["HANDOVER", "RETURN_HANDOVER"]);
 const KNOWN = {
+  eventKinds: new Set<string>([...MOVEMENT_KINDS, "MANUAL"]),
   parcelStates: new Set<string>(PARCEL_STATES),
   deviceStatuses: new Set<string>(DEVICE_STATUSES),
   sequenceStatuses: new Set<string>(SEQUENCE_STATUSES),
@@ -303,6 +310,10 @@ function routeOf(
   return findRoute(kind, fromHolder.kind, toHolder.kind);
 }
 
+function mayStandFor({ kind }: CustodyEvent, movement: MovementKind): boolean {
+  return kind !== "MANUAL" || KEYED_FROM_PAPER.has(movement);
+}
+
 function requireServerHolder(holder: Holder): void {
   requireId(holder.id);
   requireMember(holder.kind, KNOWN.holderKinds);
@@ -375,6 +386,7 @@ function requireContext(context: CustodyContext): void {
     requireServerHolder(appliedHandover.fromHolder);
     requireServerHolder(appliedHandover.toHolder);
     requireMember(appliedHandover.reportedBy, KNOWN.sides);
+    requireMember(appliedHandover.kind, KNOWN.eventKinds);
   }
 }
 
@@ -410,11 +422,11 @@ function reportingSide(
   return null;
 }
 
-function isCompletedBy(applied: AppliedHandover, event: CustodyEvent, device: Device): boolean {
-  const other = applied.reportedBy === "RELEASING" ? applied.toHolder : applied.fromHolder;
+/** A MANUAL event does not name its movement, so it matches any kind. */
+function isReportedAgainBy(applied: AppliedHandover, event: CustodyEvent, device: Device): boolean {
   return (
     applied.deviceId !== device.id &&
-    speaksFor(device, other) &&
+    (applied.kind === event.kind || applied.kind === "MANUAL" || event.kind === "MANUAL") &&
     applied.handoverId === event.handoverId &&
     applied.parcelId === event.parcelId &&
     sameHolder(applied.fromHolder, event.fromHolder) &&
@@ -444,6 +456,24 @@ function isInTime(grant: Grant, effectiveMs: number, receivedMs: number, skewMs:
   );
 }
 
+/** A code spent twice on a recipient or seller is never a repeat: it must reach support. */
+function judgeRepeat(
+  event: CustodyEvent,
+  movement: MovementKind,
+  { appliedHandover: applied, device }: CustodyContext,
+): Decision | null {
+  if (
+    applied === null ||
+    PROVED_BY_CODE_ALONE.has(movement) ||
+    !mayStandFor(event, movement) ||
+    !isReportedAgainBy(applied, event, device)
+  ) {
+    return null;
+  }
+  const reporter = applied.reportedBy === "RELEASING" ? applied.fromHolder : applied.toHolder;
+  return decide("DUPLICATE", null, speaksFor(device, reporter) ? [] : ["CONFIRMS_PAIR"]);
+}
+
 function credentialProblem(
   event: CustodyEvent,
   { movement, credential }: Route,
@@ -451,6 +481,7 @@ function credentialProblem(
   receipt: Receipt,
   { grant, paperCodeValid, settings }: CustodyContext,
 ): Reason | null {
+  if (!mayStandFor(event, movement)) return "BAD_GRANT";
   if (event.grantId === null) {
     const paperMissing = event.kind === "MANUAL" && !paperCodeValid;
     return credential.required || paperMissing ? "BAD_GRANT" : null;
@@ -493,13 +524,9 @@ function forbids(parcel: Parcel, movement: MovementKind): boolean {
   return movement === "COLLECT" && parcel.state === "BOOKED" && parcel.paymentOutstanding;
 }
 
-function stateProblem(
-  movement: MovementKind,
-  parcel: Parcel,
-  legKind: LegKind | null,
-): Reason | null {
+function stateForbids(movement: MovementKind, parcel: Parcel, legKind: LegKind | null): boolean {
   const offReturnLeg = movement === "RETURN" && legKind !== "RETURN";
-  return offReturnLeg || forbids(parcel, movement) ? "WRONG_STATE" : null;
+  return offReturnLeg || forbids(parcel, movement);
 }
 
 function judgeReported(
@@ -509,26 +536,21 @@ function judgeReported(
   receipt: Receipt,
   context: CustodyContext,
 ): Decision {
-  const { device, parcel, grant, appliedHandover, settings } = context;
+  const { parcel, grant, settings } = context;
   const { movement } = matched;
-  if (event.occurredAtMs > receipt.receivedAtMs + settings.clockSkewMs) {
+  if (isAhead(event.occurredAtMs, receipt, settings.clockSkewMs)) {
     return decide("CONFLICT", "BAD_TIME");
   }
   if (parcel === null) return decide("PENDING");
-  if (
-    isPaired(movement) &&
-    appliedHandover !== null &&
-    isCompletedBy(appliedHandover, event, device)
-  ) {
-    return decide("DUPLICATE", null, ["CONFIRMS_PAIR"]);
-  }
-  const effectiveMs = effectiveTimeMs(event.occurredAtMs, receipt.previousEffectiveAtMs);
+  const repeat = judgeRepeat(event, movement, context);
+  if (repeat !== null) return repeat;
+  const effectiveMs = notBeforePrevious(event.occurredAtMs, receipt);
   const refusal =
     credentialProblem(event, matched, effectiveMs, receipt, context) ??
-    terminalProblem(event, movement, effectiveMs, parcel, context) ??
-    stateProblem(movement, parcel, context.legKind);
+    terminalProblem(event, movement, effectiveMs, parcel, context);
   if (refusal !== null) return decide("CONFLICT", refusal);
   if (!sameHolder(event.fromHolder, parcel.holder)) return decide("PENDING");
+  if (stateForbids(movement, parcel, context.legKind)) return decide("CONFLICT", "WRONG_STATE");
   if (isPaired(movement) && reportedBy === "RELEASING" && event.grantId === null) {
     return decide("APPLY", null, ["UNCONFIRMED"]);
   }
@@ -554,14 +576,29 @@ function judgeMovement(event: CustodyEvent, receipt: Receipt, context: CustodyCo
   };
 }
 
+function isAhead(occurredAtMs: number, receipt: Receipt, clockSkewMs: number): boolean {
+  return occurredAtMs > receipt.receivedAtMs + clockSkewMs;
+}
+
+function notBeforePrevious(occurredAtMs: number, receipt: Receipt): number {
+  return Math.max(occurredAtMs, receipt.previousEffectiveAtMs ?? occurredAtMs);
+}
+
+/**
+ * The device's effective time after this event, to store with it whatever its outcome.
+ *
+ * A time too far ahead of receipt leaves it where it was, which is null before any usable time.
+ */
 export function effectiveTimeMs(
   occurredAtMs: number,
-  previousEffectiveAtMs: number | null,
-): number {
+  receipt: Receipt,
+  clockSkewMs: number,
+): number | null {
+  requireReceipt(receipt);
   requireInteger(occurredAtMs);
-  if (previousEffectiveAtMs === null) return occurredAtMs;
-  requireInteger(previousEffectiveAtMs);
-  return Math.max(occurredAtMs, previousEffectiveAtMs);
+  requireInteger(clockSkewMs);
+  if (isAhead(occurredAtMs, receipt, clockSkewMs)) return receipt.previousEffectiveAtMs;
+  return notBeforePrevious(occurredAtMs, receipt);
 }
 
 /** Judge what every device event shares, custody or not. Null means it may be used. */
