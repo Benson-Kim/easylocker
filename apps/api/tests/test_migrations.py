@@ -18,6 +18,9 @@ from app.shared.database import APPEND_ONLY
 from app.shared.schema_revision import REQUIRED_REVISION, SchemaState, schema_state
 from app.shared.settings import Settings
 
+RESERVED: set[int] = set()
+"""Numbers another branch has taken and not merged yet."""
+
 
 def app_connection(database: Database) -> psycopg.Connection:
     return psycopg.connect(database.app_url.replace("+psycopg", ""), autocommit=True)
@@ -95,7 +98,9 @@ def test_revisions_are_numbered_in_order() -> None:
     numbers = sorted(schema.revisions())
 
     assert all(re.fullmatch(r"\d{4}", number) for number in numbers)
-    assert [int(number) for number in numbers] == list(range(1, len(numbers) + 1))
+    taken = [int(number) for number in numbers]
+    assert not RESERVED & set(taken), "this number is no longer free: take it out of RESERVED"
+    assert sorted([*taken, *RESERVED]) == list(range(1, len(taken) + len(RESERVED) + 1))
 
 
 @pytest.mark.parametrize(
@@ -172,7 +177,14 @@ def test_every_append_only_model_is_protected_in_the_database(database: Database
 def test_required_append_only_tables_are_marked() -> None:
     marked = {table.name for table in metadata.tables.values() if table.info.get(APPEND_ONLY)}
 
-    assert marked >= {"audit_entry", "parcel_event"}
+    assert marked >= {
+        "audit_entry",
+        "opening_exception",
+        "opening_hours",
+        "parcel_event",
+        "rate_rule",
+        "setting",
+    }
 
 
 def test_replica_mode_does_not_skip_the_append_only_guard(fresh_database: Database) -> None:

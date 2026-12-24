@@ -14,6 +14,7 @@ source_modules =
 forbidden_modules =
     app.features
     app.consumers
+    app.jobs
     app.main
     app.models
     worker
@@ -51,6 +52,9 @@ source_modules =
     app.shared.outcomes
     app.shared.ports
     app.shared.request_context
+    app.shared.access
+    app.shared.areas
+    app.shared.money
     app.shared.retry
     app.shared.scope
     app.shared.secret
@@ -85,8 +89,10 @@ source_modules =
     devdb.sample.wiring
     devdb.sample.consumers
     app.consumers
+    app.jobs
     app.shared.consumers
     app.shared.dead_letters
+    app.shared.jobs
     app.shared.uow
 forbidden_modules =
     fastapi
@@ -187,4 +193,27 @@ source_modules =
 forbidden_modules =
     app.features.payments
     app.features.access_grants
+    app.features.unlock_commands
+
+[importlinter:contract:places-and-prices-build-on-each-other]
+name = Pricing builds on capacity, capacity on locations, locations on settings
+type = layers
+layers =
+    app.features.pricing
+    app.features.capacity
+    app.features.locations
+    app.features.settings
+
+[importlinter:contract:places-and-prices-know-no-parcel]
+name = Settings, locations, capacity and pricing do not import the features that use them
+type = forbidden
+source_modules =
+    app.features.settings
+    app.features.locations
+    app.features.capacity
+    app.features.pricing
+forbidden_modules =
+    app.features.access_grants
+    app.features.parcels
+    app.features.payments
     app.features.unlock_commands

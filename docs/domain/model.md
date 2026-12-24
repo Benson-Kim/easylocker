@@ -82,9 +82,9 @@ erDiagram
 
 ## 3. Places
 
-**location** **v** — `organisation_id →` (host), `kind text` (point, desk, hub, locker), `code text` (**U** per organisation), `name text`, `address text`, `landmark text?`, `position geo I`, `plus_code text?`, `timezone text`, `status text` (planned, active, offline, fault, draining, inactive, suspended), `capabilities json` (takes_counter_payment, checks_id, has_printer, inspection_allowed), `max_parcel dims+weight`, `contract_id →?`, `placement_start date?`, `placement_end date?`, `last_contact_at ts?`.
+**location** **v** — `organisation_id →` (host), `kind text` (point, desk, hub, locker), `code text` (**U** per organisation), `name text`, `address text`, `landmark text?`, `area text`, `area_key text` (for comparing), `position geo I`, `plus_code text?`, `timezone text`, `status text` (planned, active, offline, fault, draining, inactive, suspended), `capabilities json` (takes_counter_payment, checks_id, has_printer, inspection_allowed), `max_parcel dims+weight`, `contract_id →?`, `placement_start date?`, `placement_end date?`, `last_contact_at ts?`, `schedule_version int`.
 
-**opening_hours** — `location_id →`, `weekday int`, `opens time`, `closes time`. **opening_exception** — `location_id →`, `on_date date`, `closed bool`, `opens time?`, `closes time?`.
+**opening_hours** **A** — `location_id →`, `schedule_version int`, `weekday int`, `opens time`, `closes time`. **opening_exception** **A** — `location_id →`, `schedule_version int`, `on_date date`, `closed bool`, `opens time?`, `closes time?`. A change adds a whole new set. Only the location's current `schedule_version` counts.
 
 **point_terms** **v** — `location_id → U`, `commission_per_parcel num`, `currency`, `max_parcels int`, `max_hold_days int`, `effective_from date`.
 
@@ -100,9 +100,9 @@ erDiagram
 
 ## 4. Commercial
 
-**rate_card** **v** — `organisation_id →` (carrier, rider group, point host, or operator for the markup), `name text`, `currency`, `status text` (draft, published, retired), `effective_from ts`, `effective_to ts?`.
+**rate_card** **v** — `organisation_id →` (carrier, rider group, point host, or operator for the markup), `kind text` (party, platform), `name text`, `currency`, `rules_version int`, `status text` (draft, published, retired), `effective_from ts?` (set when published), `effective_to ts?`. Partial **U** `(organisation_id, kind) where status = 'published' and effective_to is null`.
 
-**rate_rule** — `rate_card_id →`, `leg_kind text` (collect, line_haul, door, point_handling, locker_handling, return), `service text` (same_day, next_day, standard), `zone_from text?`, `zone_to text?`, `weight_from_g int`, `weight_to_g int`, `price num`, `payee_organisation_id →`.
+**rate_rule** **A** — `rate_card_id →`, `rules_version int`, `leg_kind text` (collect, line_haul, door, locker_handling, return, platform_fee; point handling is priced by `point_terms`), `service text` (same_day, next_day, standard), `zone_from text?`, `zone_to text?` (each with a `_key` for comparing), `weight_from_g int` (excluded), `weight_to_g int` (included), `price num`, `payee_organisation_id →` (always the card's organisation).
 
 **contract** **v** — `number text U`, `organisation_id →`, `kind text` (site_purchase, site_lease, point_hosting, carrier_service, seller_plan, rider_employment), `status text`, `signed_at ts?`, `signer_name text?`, `signed_document_id →?`, `signed_file_sha256 bytes?`, `terminates_on date?`.
 
@@ -200,7 +200,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **maintenance_ticket** **v** — `subject_kind text` (location, compartment, device, vehicle), `subject_id uuid`, `kind text`, `status text`, `assignee_user_id →?`, `auto bool`, `opened_reason text`.
 
-**setting** **A** — `key text`, `scope_kind text?`, `scope_id uuid?`, `value json`, `effective_from ts`, `changed_by →`. Current value is the latest row at or before now for the narrowest scope. Known keys are a typed registry in code; unknown keys are refused.
+**setting** **A** — `name text`, `scope_kind text?`, `scope_id uuid?`, `value json`, `effective_from ts`, `revision int` (**U** with name and scope), `changed_by →`. Current value is the latest row at or before now for the narrowest scope. Known keys are a typed registry in code; unknown keys are refused.
 
 **country_rule** — `country char(2)`, `kind text` (identifier, retention, unclaimed_goods, message_footer), `rule json`, `effective_from date`.
 

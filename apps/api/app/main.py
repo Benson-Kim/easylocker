@@ -5,10 +5,14 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 
 from app.consumers import CONSUMERS
+from app.features.capacity.router import router as capacity_router
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
+from app.features.locations.router import router as locations_router
 from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
+from app.features.pricing.router import router as pricing_router
+from app.features.settings.router import router as settings_router
 from app.partners import parcel_partners
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
@@ -24,7 +28,14 @@ from app.shared.uow import Transactions
 
 logger = logging.getLogger(__name__)
 
-FEATURE_ROUTERS: Sequence[APIRouter] = (identity_router, *PARCEL_ROUTERS)
+FEATURE_ROUTERS: Sequence[APIRouter] = (
+    identity_router,
+    settings_router,
+    locations_router,
+    capacity_router,
+    pricing_router,
+    *PARCEL_ROUTERS,
+)
 
 
 def create_app(

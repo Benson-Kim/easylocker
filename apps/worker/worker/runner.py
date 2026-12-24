@@ -9,6 +9,7 @@ from uuid import UUID
 
 from app.shared.clock import Clock
 from app.shared.consumers import LEASE, Consumers, Lane
+from app.shared.jobs import Job
 from app.shared.logs import log_event
 from app.shared.uow import Transactions
 from worker.delivery import LaneWorker
@@ -54,6 +55,7 @@ class Runner:
         stuck_after: timedelta = STUCK_AFTER,
         wind_down: timedelta = WIND_DOWN,
         abort: Callable[[int], object] = os._exit,
+        jobs: Sequence[Job] = (),
     ) -> None:
         self._lanes = lanes
         self._stuck_after = stuck_after.total_seconds()
@@ -61,7 +63,7 @@ class Runner:
         self._abort = abort
         self._stopping = threading.Event()
         self._reported: set[tuple[UUID, float]] = set()
-        self._housekeeping = Housekeeping(transactions, consumers, clock)
+        self._housekeeping = Housekeeping(transactions, consumers, clock, jobs=jobs)
         self._workers = [
             LaneWorker(transactions, consumers, clock, lane=lane, budget=budget, share=share)
             for lane in lanes

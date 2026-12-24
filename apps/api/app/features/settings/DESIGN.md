@@ -1,0 +1,28 @@
+# Settings: design
+
+Values operations may change without a release. The known names are a typed registry in `domain/registry.py`. A name that is not there is refused.
+
+## How a value is found
+
+`SettingValues.value(key, at, placement)` returns the newest row at or before `at`, for the narrowest scope that has one: location, then organisation, then platform, then the default in the registry. A key says which scopes it allows.
+
+Rows are only ever added. `revision` counts the changes of one name in one scope. A client sends the revision it saw as `version`. A unique constraint on name, scope and revision makes two changes at the same time end as one success and one 409.
+
+## Invariants
+
+| Rule | Held by |
+|---|---|
+| Unknown names and values outside the rule are refused | `known`, `SettingKey.parse` |
+| A setting never changes in the past | `SettingChange.after` |
+| A stale change is refused (I43) | `SettingChange.after`, unique revision |
+| History is kept | Append-only table |
+
+## Adding a setting
+
+Add a `SettingKey` to the registry. Leave `in_use` False until code reads it. Clients see the flag, so nobody turns a switch that does nothing. Today only the reservation time, the quote currency and the quote validity are in use. The others wait for the feature that enforces them.
+
+## Limits on purpose
+
+- Only staff whose permission reaches every organisation can read or change settings. Hosts have no screen for them.
+- A scope is an organisation or a location. A country scope waits for the second country.
+- A scope id is not checked against the location or organisation, so a mistyped id gives a value nobody reads.

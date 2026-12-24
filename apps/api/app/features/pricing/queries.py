@@ -1,0 +1,242 @@
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, and_, or_, select, true
+from sqlalchemy.orm import Session
+
+from app.features.capacity.queries import OpenDestinations
+from app.features.locations.queries import BookableLocation, LocationKind
+from app.features.pricing.domain.quoting import (
+    DestinationKind,
+    Handling,
+    Quote,
+    QuotedOption,
+    QuotedPlace,
+    QuoteRequest,
+    compose,
+    expiry,
+    expiry_of,
+    pick,
+)
+from app.features.pricing.domain.rate_card import CardStatus
+from app.features.pricing.domain.rates import CardKind, LegKind, Rate, RuleTerms
+from app.features.pricing.policy import PricingPolicy
+from app.features.pricing.tables import RateCardRow, RateRuleRow, to_rate, to_terms
+from app.features.settings.queries import (
+    PRICING_CURRENCY,
+    PRICING_QUOTE_VALID_MINUTES,
+    SqlSettingValues,
+)
+from app.shared.areas import area_key
+from app.shared.errors import NotFound
+from app.shared.pagination import Page, PageRequest, fetch_page
+from app.shared.request_context import Actor
+from app.shared.tenancy import Reach, within
+
+__all__ = ["Quote", "QuoteRequest", "QuotedOption", "RateCardQueries", "SqlParcelQuotes"]
+
+DESTINATION_OF = {
+    LocationKind.POINT: DestinationKind.POINT,
+    LocationKind.DESK: DestinationKind.POINT,
+    LocationKind.LOCKER: DestinationKind.LOCKER,
+}
+"""A staffed desk hands parcels over as a point does."""
+
+
+@dataclass(frozen=True)
+class RateCardFilter:
+    status: CardStatus | None = None
+    kind: CardKind | None = None
+
+
+@dataclass(frozen=True)
+class NumberedRule:
+    id: UUID
+    terms: RuleTerms
+
+
+@dataclass(frozen=True)
+class RateCardDetails:
+    id: UUID
+    organisation_id: UUID
+    kind: str
+    name: str
+    currency: str
+    status: str
+    effective_from: datetime | None
+    effective_to: datetime | None
+    rules_version: int
+    version: int
+    created_at: datetime
+    updated_at: datetime
+    rules: list[NumberedRule]
+
+
+def _in_force(at: datetime) -> ColumnElement[bool]:
+    return and_(
+        RateCardRow.status == CardStatus.PUBLISHED.value,
+        RateCardRow.effective_from <= at,
+        or_(RateCardRow.effective_to.is_(None), RateCardRow.effective_to > at),
+    )
+
+
+class RateCardQueries:
+    def __init__(self, session: Session, policy: PricingPolicy) -> None:
+        self._session = session
+        self._policy = policy
+
+    def page(self, actor: Actor, wanted: RateCardFilter, request: PageRequest) -> Page[RateCardRow]:
+        statement = select(RateCardRow)
+        if wanted.status:
+            statement = statement.where(RateCardRow.status == wanted.status.value)
+        if wanted.kind:
+            statement = statement.where(RateCardRow.kind == wanted.kind.value)
+        return fetch_page(
+            self._session,
+            within(statement, RateCardRow, self._policy.read(actor)),
+            request,
+            created_at=RateCardRow.created_at,
+            row_id=RateCardRow.id,
+        )
+
+    def one(self, actor: Actor, card_id: UUID) -> RateCardDetails:
+        return self._details(card_id, self._policy.read(actor))
+
+    def published(self, actor: Actor, at: datetime, request: PageRequest) -> Page[RateCardRow]:
+        """The cards in force, for anyone who may book."""
+        self._policy.quote(actor)
+        return fetch_page(
+            self._session,
+            within(select(RateCardRow), RateCardRow, _in_force(at)),
+            request,
+            created_at=RateCardRow.created_at,
+            row_id=RateCardRow.id,
+        )
+
+    def published_one(self, actor: Actor, card_id: UUID, at: datetime) -> RateCardDetails:
+        self._policy.quote(actor)
+        return self._details(card_id, _in_force(at))
+
+    def _details(self, card_id: UUID, reach: Reach) -> RateCardDetails:
+        row = self._session.scalars(
+            within(select(RateCardRow).where(RateCardRow.id == card_id), RateCardRow, reach)
+        ).one_or_none()
+        if row is None:
+            raise NotFound("Rate card not found.")
+        rules = self._session.scalars(
+            within(select(RateRuleRow), RateRuleRow, RateRuleRow.rate_card_id == row.id)
+            .where(RateRuleRow.rules_version == row.rules_version)
+            .order_by(
+                RateRuleRow.leg_kind,
+                RateRuleRow.service,
+                RateRuleRow.zone_from_key,
+                RateRuleRow.zone_to_key,
+                RateRuleRow.weight_from_g,
+            )
+        )
+        return RateCardDetails(
+            id=row.id,
+            organisation_id=row.organisation_id,
+            kind=row.kind,
+            name=row.name,
+            currency=row.currency,
+            status=row.status,
+            effective_from=row.effective_from,
+            effective_to=row.effective_to,
+            rules_version=row.rules_version,
+            version=row.version,
+            created_at=row.created_at,
+            updated_at=row.updated_at,
+            rules=[NumberedRule(rule.id, to_terms(rule, row.currency)) for rule in rules],
+        )
+
+
+class SqlParcelQuotes:
+    """Implements ParcelQuotes, and answers the quote route."""
+
+    def __init__(
+        self,
+        session: Session,
+        now: datetime,
+        settings: SqlSettingValues,
+        destinations: OpenDestinations,
+        policy: PricingPolicy,
+    ) -> None:
+        self._session = session
+        self._now = now
+        self._settings = settings
+        self._destinations = destinations
+        self._policy = policy
+
+    def quote(self, actor: Actor, request: QuoteRequest) -> Quote:
+        self._policy.quote(actor)
+        return self._priced(request, expiry(self._now, self._valid_for()))
+
+    def chosen(self, request: QuoteRequest, option_id: str) -> QuotedOption:
+        expires_at = expiry_of(option_id, self._now, self._valid_for())
+        return pick(self._priced(request, expires_at), option_id)
+
+    def _valid_for(self) -> timedelta:
+        minutes = self._settings.value(PRICING_QUOTE_VALID_MINUTES, self._now)
+        return timedelta(minutes=minutes)
+
+    def _priced(self, request: QuoteRequest, expires_at: datetime) -> Quote:
+        currency = self._settings.value(PRICING_CURRENCY, self._now)
+        place = self._place(request.location_id)
+        areas = {area_key(request.from_area)}
+        areas |= {area_key(area) for area in (request.to_area, place and place.area) if area}
+        rates = self._rates(areas, request.size.weight_g, currency)
+        return compose(request, place, rates, currency, expires_at)
+
+    def _place(self, location_id: UUID | None) -> QuotedPlace | None:
+        if location_id is None:
+            return None
+        found = self._destinations.find(location_id, self._now)
+        return as_quoted(found) if found else None
+
+    def _rates(self, areas: set[str], weight_g: int, currency: str) -> Sequence[Rate]:
+        """Every rule in force that could price this parcel between these areas."""
+        statement = (
+            select(RateRuleRow)
+            .join(
+                RateCardRow,
+                and_(
+                    RateCardRow.id == RateRuleRow.rate_card_id,
+                    RateCardRow.rules_version == RateRuleRow.rules_version,
+                ),
+            )
+            .where(
+                RateCardRow.currency == currency,
+                RateRuleRow.leg_kind != LegKind.RETURN.value,
+                RateRuleRow.weight_from_g < weight_g,
+                RateRuleRow.weight_to_g >= weight_g,
+                or_(RateRuleRow.zone_from_key.is_(None), RateRuleRow.zone_from_key.in_(areas)),
+                or_(RateRuleRow.zone_to_key.is_(None), RateRuleRow.zone_to_key.in_(areas)),
+            )
+        )
+        statement = within(
+            within(statement, RateCardRow, _in_force(self._now)), RateRuleRow, true()
+        )
+        return [to_rate(row, currency) for row in self._session.scalars(statement)]
+
+
+def as_quoted(place: BookableLocation) -> QuotedPlace:
+    kind = DESTINATION_OF[place.kind]
+    handling = None
+    if place.terms and kind is DestinationKind.POINT:
+        handling = Handling(
+            payee_organisation_id=place.organisation_id,
+            commission=place.terms.commission,
+            terms_id=place.terms.id,
+            version=place.terms.version,
+        )
+    return QuotedPlace(
+        id=place.id,
+        kind=kind,
+        organisation_id=place.organisation_id,
+        area=place.area,
+        max_parcel=place.max_parcel,
+        handling=handling,
+    )
