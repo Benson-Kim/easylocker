@@ -117,7 +117,8 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
 
     assert [item["name"] for item in items] == list(REGISTRY)
     used = {item["name"] for item in items if item["in_use"]}
-    assert used == {HOURS, "pricing.currency", "pricing.quote_valid_minutes"}
+    custody = {name for name in REGISTRY if name.startswith("custody.")}
+    assert used == {HOURS, "pricing.currency", "pricing.quote_valid_minutes"} | custody
 
 
 def test_history_is_kept_and_paged(places: Places) -> None:

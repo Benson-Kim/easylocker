@@ -1,0 +1,174 @@
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Protocol
+from uuid import UUID
+
+from app.features.custody.domain.chain import AccessRecord, ChainLink
+from app.features.custody.domain.exception import CustodyException
+from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
+from app.features.custody.domain.outcome import EventOutcome
+from easylocker_rules import AppliedHandover, CustodyEvent, CustodySettings, Decision, Grant, Holder
+from easylocker_rules import Parcel as RuleParcel
+from easylocker_rules.custody import LegKind
+
+
+class MovementRefusedError(Exception):
+    """A business rule of the parcel said no. A person must decide."""
+
+    def __init__(self, refusal: str) -> None:
+        super().__init__(refusal)
+        self.refusal = refusal
+
+
+class ApplyFaultError(Exception):
+    """Our own code or data is at fault. The event stays unapplied and nobody is blamed."""
+
+
+@dataclass(frozen=True)
+class CustodyRules:
+    rule: CustodySettings
+    gap_alert: timedelta
+    paper_max_age: timedelta
+    unconfirmed_alert: timedelta
+
+
+@dataclass(frozen=True)
+class DoorEvidence:
+    """What the controller's own door events say about one hand-off."""
+
+    compartment_id: str
+    opened: bool
+    closed: bool
+    item_inside: bool | None
+
+
+@dataclass(frozen=True)
+class Evidence:
+    door: DoorEvidence | None = None
+    approver_ids: tuple[str, ...] = ()
+    reason: str = ""
+
+
+class LockedParcel(Protocol):
+    """One parcel, held until the transaction ends. Each command saves and records itself."""
+
+    @property
+    def holder(self) -> Holder: ...
+
+    def for_rule(self) -> RuleParcel: ...
+
+    def leg_kind(self, leg_id: str | None) -> LegKind | None: ...
+
+    def apply(
+        self,
+        event: CustodyEvent,
+        decision: Decision,
+        *,
+        device_id: UUID,
+        effective_at: datetime,
+        evidence: Evidence,
+        cause_id: UUID,
+    ) -> None:
+        """Raises MovementRefusedError or ApplyFaultError. The caller rolls back either."""
+
+    def confirm(self, event: CustodyEvent, decision: Decision, *, cause_id: UUID) -> None:
+        """Raises ApplyFaultError."""
+
+
+class Parcels(Protocol):
+    def lock(self, parcel_id: UUID) -> LockedParcel | None:
+        """None while the server does not know the parcel."""
+
+
+class Grants(Protocol):
+    """The access grants. Every call joins the caller's transaction."""
+
+    def for_event(self, grant_id: UUID, device_id: UUID, handover_id: UUID) -> Grant | None:
+        """Locks the grant. None when it does not exist, or when this device never had it and the
+        code was not typed online for this hand-off."""
+
+    def consume(
+        self, grant_id: UUID, device_id: UUID, handover_id: UUID, effective_at: datetime
+    ) -> None:
+        """For a hand-off that already happened, so it never refuses. A grant already consumed by
+        this hand-off stays as it is. If the grant was replaced, its replacement is revoked."""
+
+    def revoke_all_on(self, device_id: UUID) -> int:
+        """Every live grant that was sent to this device. Harmless when repeated."""
+
+
+class PaperCodes(Protocol):
+    def is_printed(self, code: str, handover_id: UUID, parcel_id: UUID) -> bool:
+        """Whether a manifest carries this code for this parcel on this hand-off."""
+
+
+class Compartments(Protocol):
+    def of_controller(self, location_id: UUID) -> frozenset[str]:
+        """The compartments that the controller at this location speaks for."""
+
+
+class EventLog(Protocol):
+    """What devices sent. Rows are added and never changed. The device's row is locked."""
+
+    def held(self, device_id: UUID, acknowledged_through: int, entries: Sequence[Entry]) -> Held:
+        """The numbers and hashes the entries name, and every number behind a gap."""
+
+    def add(self, events: Sequence[StoredEvent]) -> None:
+        """With an outcome row for each, as received."""
+
+    def add_stray(self, stray: StrayEntry) -> bool:
+        """False when the same entry is already kept."""
+
+    def at(self, device_id: UUID, sequence: int) -> StoredEvent | None: ...
+
+    def first_behind(self, device_id: UUID, sequence: int) -> StoredEvent | None:
+        """The held event with the lowest number above this one."""
+
+    def add_gap(self, gap: ClosedGap) -> None: ...
+
+    def door_events(
+        self, device_id: UUID, sequences: Collection[int]
+    ) -> Mapping[int, tuple[str, str]]:
+        """Kind and compartment of each door event among these numbers that was accepted."""
+
+
+class Outcomes(Protocol):
+    def of(self, event_id: UUID) -> EventOutcome: ...
+
+    def event(self, event_id: UUID) -> StoredEvent: ...
+
+    def save(self, outcome: EventOutcome) -> None: ...
+
+    def lock_parcel(self, parcel_id: UUID) -> None:
+        """Keeps every judgement about one parcel apart, also while the server does not know it."""
+
+    def waiting(self, parcel_id: UUID) -> Sequence[tuple[StoredEvent, EventOutcome]]:
+        """Pending events for a parcel, in the order the server received them."""
+
+    def applied_handover(self, handover_id: UUID, parcel_id: UUID) -> AppliedHandover | None:
+        """The newest applied event that carries this hand-over id."""
+
+    def applied_event(self, handover_id: UUID, parcel_id: UUID) -> EventOutcome | None:
+        """The outcome of that same event."""
+
+
+class Chain(Protocol):
+    def add(self, link: ChainLink) -> None: ...
+
+    def log_access(self, record: AccessRecord) -> None: ...
+
+
+class Exceptions(Protocol):
+    def add(self, exception: CustodyException) -> bool:
+        """False when the same alert was raised before."""
+
+    def lock(self, exception_id: UUID) -> CustodyException | None: ...
+
+    def lock_gap(self, device_id: UUID, first_missing: int) -> CustodyException | None: ...
+
+    def save(self, exception: CustodyException, expected_version: int) -> None: ...
+
+
+class RulesInForce(Protocol):
+    def at(self, moment: datetime) -> CustodyRules: ...

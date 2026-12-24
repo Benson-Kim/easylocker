@@ -217,3 +217,47 @@ forbidden_modules =
     app.features.parcels
     app.features.payments
     app.features.unlock_commands
+
+[importlinter:contract:custody-builds-on-devices]
+name = Custody builds on devices, devices on locations and settings
+type = layers
+layers =
+    app.features.custody
+    app.features.devices
+    app.features.locations
+    app.features.settings
+
+[importlinter:contract:custody-and-parcels-are-independent]
+name = Custody and devices reach parcels, grants, payments and doors only through ports
+type = forbidden
+source_modules =
+    app.features.custody
+    app.features.devices
+forbidden_modules =
+    app.features.access_grants
+    app.features.capacity
+    app.features.parcels
+    app.features.payments
+    app.features.unlock_commands
+
+[importlinter:contract:parcels-know-no-device]
+name = Parcels, grants, payments, unlock commands and capacity do not import custody or devices
+type = forbidden
+source_modules =
+    app.features.access_grants
+    app.features.capacity
+    app.features.parcels
+    app.features.payments
+    app.features.unlock_commands
+forbidden_modules =
+    app.features.custody
+    app.features.devices
+
+[importlinter:contract:signatures-come-from-the-shared-rule]
+name = Custody checks signatures only with the shared rule
+type = forbidden
+source_modules =
+    app.features.custody
+forbidden_modules =
+    cryptography
+allow_indirect_imports = True

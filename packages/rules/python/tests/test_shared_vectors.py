@@ -1,6 +1,7 @@
 import json
 from collections.abc import Callable, Iterator
 from dataclasses import asdict
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -152,6 +153,24 @@ def _credential(data: dict[str, Any]) -> dict[str, Any] | None:
     return asdict(credential) | {"reporters": list(credential.reporters)}
 
 
+def _canonical(data: dict[str, Any]) -> dict[str, Any]:
+    text = rules.canonical_json(rules.read_json(data["json"]))
+    return {"canonical": text.decode(), "sha256": sha256(text).hexdigest()}
+
+
+def _read_event(data: dict[str, Any]) -> dict[str, Any]:
+    key = rules.PublicKey.from_hex(data["alg"], data["public_key"])
+    try:
+        event = rules.read_event(rules.read_json(data["event_json"]))
+    except rules.InvalidRuleInputError:
+        event = None
+    if event is None:
+        return {"accepted": False, "reason": "MALFORMED", "hash": None}
+    if not event.is_signed_by(key):
+        return {"accepted": False, "reason": "BAD_SIGNATURE", "hash": None}
+    return {"accepted": True, "reason": None, "hash": event.hash}
+
+
 RUNNERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "fit_problems": _fit,
     "generate_tracking_number": _generate,
@@ -168,6 +187,8 @@ RUNNERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "credential_for": _credential,
     "judge_event": _judge,
     "rejudge_pending_event": _rejudge,
+    "canonical_json": _canonical,
+    "read_event": _read_event,
 }
 
 
@@ -200,3 +221,28 @@ def test_vector(rule: str, case: dict[str, Any]) -> None:
 def test_every_rule_has_vectors_and_no_file_is_empty() -> None:
     assert {content["rule"] for _, content in _our_files()} == set(RUNNERS)
     assert all(content["cases"] for _, content in _vector_files())
+
+
+def test_every_published_key_is_known() -> None:
+    published = {
+        case["expected"]["key_id"]
+        for _, content in _vector_files()
+        if content["rule"] == "sign_event"
+        for case in content["cases"]
+    }
+    assert published == rules.PUBLISHED_TEST_KEY_IDS
+
+
+@pytest.mark.parametrize(
+    ("alg", "text"),
+    [
+        ("ed25519", "ab" * 31),
+        ("ed25519", "AB" * 32),
+        ("p256", "04" + "00" * 64),
+        ("p256", "ab" * 32),
+        ("none", "ab" * 32),
+    ],
+)
+def test_an_unusable_public_key_is_refused(alg: Any, text: str) -> None:
+    with pytest.raises(rules.InvalidRuleInputError):
+        rules.PublicKey.from_hex(alg, text)

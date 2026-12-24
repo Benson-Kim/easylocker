@@ -10,7 +10,7 @@ from fastapi.routing import APIRoute
 from app.features.identity.domain.roles import RULES, OrganisationKind, Role, access_of
 from app.main import FEATURE_ROUTERS
 from app.shared.access import Permission
-from app.shared.http.access import PUBLIC, SIGNED_IN, access_rule
+from app.shared.http.access import DEVICE, PUBLIC, SIGNED_IN, access_rule
 
 ROUTES = {
     "POST /sign-in/password": PUBLIC,
@@ -68,10 +68,24 @@ ROUTES = {
     "PUT /rate-cards/{card_id}": "rate_cards.manage",
     "POST /rate-cards/{card_id}/publish": "rate_cards.manage",
     "POST /rate-cards/{card_id}/retire": "rate_cards.manage",
+    "POST /devices": "devices.pair",
+    "GET /devices": "devices.read",
+    "GET /devices/{device_id}": "devices.read",
+    "POST /devices/{device_id}/approve": "devices.manage",
+    "POST /devices/{device_id}/suspend": "devices.manage",
+    "POST /devices/{device_id}/reactivate": "devices.manage",
+    "POST /devices/{device_id}/revoke": "devices.manage",
+    "POST /device-events": DEVICE,
+    "POST /devices/{device_id}/close-gap": "device_events.review",
+    "GET /custody-exceptions": "custody_exceptions.read",
+    "GET /custody-exceptions/{exception_id}": "custody_exceptions.read",
+    "POST /custody-exceptions/{exception_id}/review": "custody_exceptions.resolve",
+    "POST /custody-exceptions/{exception_id}/escalate": "custody_exceptions.resolve",
+    "POST /custody-exceptions/{exception_id}/resolve": "custody_exceptions.resolve",
 }
 """Who may call each route. A new route is added here, so its rule is a decision someone made."""
 
-GUARDED = [route for route, rule in ROUTES.items() if rule not in {PUBLIC, SIGNED_IN}]
+GUARDED = [route for route, rule in ROUTES.items() if rule not in {PUBLIC, SIGNED_IN, DEVICE}]
 
 
 def rules_of(dependant: Dependant) -> Iterator[str]:

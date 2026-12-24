@@ -11,6 +11,7 @@ from app.shared.http.actor import CurrentPerson
 ACCESS_RULE = "access_rule"
 PUBLIC = "public"
 SIGNED_IN = "signed_in"
+DEVICE = "device"
 
 
 def _declared(check: Callable[..., None], rule: str) -> Any:
@@ -42,6 +43,15 @@ def open_to_everyone() -> Any:
         return None
 
     return _declared(check, PUBLIC)
+
+
+def signed_by_a_device() -> Any:
+    """The event intake of the route proves the sender. This only declares it."""
+
+    def check() -> None:
+        return None
+
+    return _declared(check, DEVICE)
 
 
 def access_rule(dependency: object) -> str | None:

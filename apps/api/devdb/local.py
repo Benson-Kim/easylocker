@@ -57,7 +57,9 @@ def start() -> None:
         f"REQUEST_HASH_KEYS=1:{saved_key('request-hash-key')}\n"
         f"LOGIN_CODE_KEYS=1:{saved_key('login-code-key')}\n"
         f"TAX_ID_KEYS=1:{saved_key('tax-id-key')}\n"
-        f"TAX_ID_INDEX_KEY=1:{saved_key('tax-id-index-key')}\n",
+        f"TAX_ID_INDEX_KEY=1:{saved_key('tax-id-index-key')}\n"
+        f"DEVICE_VERIFIER_KEYS=1:{saved_key('device-verifier-key')}\n"
+        f"PLATFORM_SIGNING_KEY=1:{saved_key('platform-signing-key')}\n",
     )
     print(f"postgres on 127.0.0.1:{cluster.port}; connection settings in .local/db.env")
 

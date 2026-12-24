@@ -99,6 +99,8 @@ def _bare_environment(monkeypatch) -> None:
         "LOGIN_CODE_KEYS",
         "TAX_ID_KEYS",
         "TAX_ID_INDEX_KEY",
+        "DEVICE_VERIFIER_KEYS",
+        "PLATFORM_SIGNING_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
 

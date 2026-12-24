@@ -1,0 +1,311 @@
+import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from functools import partial
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.features.custody.adapters import (
+    RulesFromSettings,
+    SqlChain,
+    SqlEventLog,
+    SqlExceptions,
+    SqlOutcomes,
+)
+from app.features.custody.commands.alerts import Alerts
+from app.features.custody.commands.applier import Applier, Tools
+from app.features.custody.commands.intake import Placed, ReceiveBatch
+from app.features.custody.commands.movements import Movements
+from app.features.custody.commands.support import SupportCommands
+from app.features.custody.domain.log import Entry
+from app.features.custody.policy import CustodyPolicy
+from app.features.custody.ports import (
+    ApplyFaultError,
+    Compartments,
+    CustodyRules,
+    Grants,
+    PaperCodes,
+    Parcels,
+    RulesInForce,
+)
+from app.features.custody.queries import (
+    ExceptionQueries,
+    SyncQueries,
+    parcels_to_recheck,
+    unconfirmed_since,
+)
+from app.features.devices.commands import Device
+from app.features.devices.queries import KnownDevices
+from app.features.devices.wiring import device_logs
+from app.features.settings.queries import SqlSettingValues
+from app.shared.clock import Clock
+from app.shared.jobs import Job, job_context
+from app.shared.logs import log_event
+from app.shared.uow import Transactions, UnitOfWork
+
+logger = logging.getLogger(__name__)
+
+JUDGED_AT_ONCE = 500
+DUE_AT_ONCE = 100
+
+InOneTransaction = Callable[[Callable[[UnitOfWork], Any]], Any]
+
+
+@dataclass(frozen=True)
+class CustodyPartners:
+    """What other features supply. Each is made for the transaction it joins, so the parcel, the
+    grant and the event commit together."""
+
+    parcels: Callable[[UnitOfWork], Parcels]
+    grants: Callable[[Session], Grants]
+    papers: Callable[[Session], PaperCodes]
+    compartments: Callable[[Session], Compartments]
+
+
+@dataclass(frozen=True)
+class SyncAnswer:
+    acknowledged_through: int
+    conflict_at: int | None
+    device_status: str
+    results: Sequence[Placed]
+
+
+def _report_fault(event_id: UUID, fault: ApplyFaultError) -> None:
+    log_event(
+        logger,
+        logging.ERROR,
+        "custody.apply_failed",
+        failure=fault,
+        device_event_id=str(event_id),
+    )
+
+
+def _rules(uow: UnitOfWork) -> RulesFromSettings:
+    return RulesFromSettings(SqlSettingValues(uow.session))
+
+
+def _known_device(session: Session) -> Callable[[UUID], Device]:
+    known = KnownDevices(session)
+    return lambda device_id: known.find([device_id])[device_id]
+
+
+def _movements(uow: UnitOfWork, partners: CustodyPartners) -> Movements:
+    session = uow.session
+    return Movements(
+        SqlEventLog(session),
+        SqlOutcomes(session),
+        SqlChain(session),
+        partners.grants(session),
+        partners.papers(session),
+        partners.compartments(session),
+        session.begin_nested,
+    )
+
+
+def receive_batch(uow: UnitOfWork) -> ReceiveBatch:
+    session = uow.session
+    return ReceiveBatch(uow.context, device_logs(uow), SqlEventLog(session), SqlExceptions(session))
+
+
+@dataclass(frozen=True)
+class RulesAtStart:
+    """Reads the settings once, so that one run judges all its events by the same rules."""
+
+    rules: CustodyRules
+
+    def at(self, moment: datetime) -> CustodyRules:
+        return self.rules
+
+
+def applier(
+    uow: UnitOfWork, partners: CustodyPartners, rules: RulesInForce | None = None
+) -> Applier:
+    session = uow.session
+    return Applier(
+        uow.context,
+        Tools(
+            devices=device_logs(uow),
+            known_devices=_known_device(session),
+            parcels=partners.parcels(uow),
+            log=SqlEventLog(session),
+            outcomes=SqlOutcomes(session),
+            chain=SqlChain(session),
+            exceptions=SqlExceptions(session),
+            movements=_movements(uow, partners),
+            rules=rules or _rules(uow),
+            savepoint=session.begin_nested,
+            report_fault=_report_fault,
+        ),
+    )
+
+
+def support_commands(uow: UnitOfWork, partners: CustodyPartners) -> SupportCommands:
+    session = uow.session
+    return SupportCommands(
+        uow.context,
+        device_logs(uow),
+        _known_device(session),
+        partners.parcels(uow),
+        SqlEventLog(session),
+        SqlOutcomes(session),
+        SqlChain(session),
+        SqlExceptions(session),
+        _movements(uow, partners),
+        applier(uow, partners),
+        _rules(uow),
+        uow.audit,
+        CustodyPolicy(),
+    )
+
+
+def alerts(uow: UnitOfWork, partners: CustodyPartners) -> Alerts:
+    session = uow.session
+    return Alerts(
+        uow.context,
+        device_logs(uow),
+        SqlEventLog(session),
+        SqlOutcomes(session),
+        SqlExceptions(session),
+        partners.grants(session),
+        _rules(uow),
+    )
+
+
+def exception_queries(session: Session) -> ExceptionQueries:
+    return ExceptionQueries(session, CustodyPolicy())
+
+
+def sync(
+    in_one: InOneTransaction,
+    partners: CustodyPartners,
+    device_id: UUID,
+    entries: Sequence[Entry],
+) -> SyncAnswer:
+    """Stores the batch in one transaction, then judges each event in its own. Every step may stop
+    halfway: what is stored stays stored, and a resend or the job goes on from there."""
+    placed: list[Placed] = in_one(lambda uow: receive_batch(uow).run(device_id, entries))
+    judge_waiting(in_one, partners, device_id)
+    return in_one(lambda uow: _answer(uow, device_id, placed))  # type: ignore[no-any-return]
+
+
+def _answer(uow: UnitOfWork, device_id: UUID, placed: Sequence[Placed]) -> SyncAnswer:
+    device = KnownDevices(uow.session).find([device_id])[device_id]
+    fresh = [item.number for item in placed if item.outcome is None and item.number]
+    became = SyncQueries(uow.session).results(device_id, fresh)
+    results = [
+        item
+        if item.outcome is not None or item.number is None
+        else Placed(item.number, became[item.number].outcome, became[item.number].reason)
+        for item in placed
+    ]
+    clashes = [item.number for item in placed if item.clashes and item.number]
+    return SyncAnswer(
+        device.log.acknowledged_through,
+        min(clashes, default=None),
+        device.status.value.upper(),
+        results,
+    )
+
+
+def judge_waiting(in_one: InOneTransaction, partners: CustodyPartners, device_id: UUID) -> int:
+    """A fault of ours stops this device's log here, says so, and is tried again by the job."""
+    rules = RulesAtStart(in_one(lambda uow: _rules(uow).at(uow.context.now())))
+    for judged in range(JUDGED_AT_ONCE):
+        try:
+            if not in_one(lambda uow: applier(uow, partners, rules).judge_next(device_id)):
+                return judged
+        except ApplyFaultError as fault:
+            log_event(
+                logger,
+                logging.ERROR,
+                "custody.log_stopped",
+                failure=fault,
+                device_id=str(device_id),
+            )
+            return judged
+    return JUDGED_AT_ONCE
+
+
+def custody_jobs(partners: Callable[[], CustodyPartners]) -> list[Job]:
+    """`partners` is asked when a job runs, because jobs are declared before settings are read."""
+
+    def judge(transactions: Transactions, clock: Clock) -> int:
+        in_one = _as_job(transactions, clock)
+        devices = _each_device(transactions, KnownDevices.with_unjudged_events)
+        return sum(judge_waiting(in_one, partners(), device_id) for device_id in devices)
+
+    def recheck(transactions: Transactions, clock: Clock) -> int:
+        def due(uow: UnitOfWork) -> list[UUID]:
+            window = _rules(uow).at(clock.now()).rule.pending_window_ms
+            ended = clock.now() - timedelta(milliseconds=window)
+            return parcels_to_recheck(uow.session, ended, DUE_AT_ONCE)
+
+        def one(uow: UnitOfWork, parcel_id: UUID) -> int:
+            return applier(uow, partners()).recheck(parcel_id)
+
+        return _each(_as_job(transactions, clock), due, one)
+
+    def alert_gaps(transactions: Transactions, clock: Clock) -> int:
+        def waiting(uow: UnitOfWork) -> list[UUID]:
+            return _each_device(transactions, KnownDevices.waiting_behind_a_gap)
+
+        def one(uow: UnitOfWork, device_id: UUID) -> int:
+            return alerts(uow, partners()).gap(device_id)
+
+        return _each(_as_job(transactions, clock), waiting, one)
+
+    def alert_unconfirmed(transactions: Transactions, clock: Clock) -> int:
+        def due(uow: UnitOfWork) -> list[UUID]:
+            before = clock.now() - _rules(uow).at(clock.now()).unconfirmed_alert
+            return unconfirmed_since(uow.session, before, DUE_AT_ONCE)
+
+        def one(uow: UnitOfWork, event_id: UUID) -> int:
+            return alerts(uow, partners()).unconfirmed(event_id)
+
+        return _each(_as_job(transactions, clock), due, one)
+
+    return [
+        Job("custody.judge_waiting", judge),
+        Job("custody.recheck_pending", recheck),
+        Job("custody.alert_gaps", alert_gaps),
+        Job("custody.alert_unconfirmed", alert_unconfirmed),
+    ]
+
+
+def _as_job(transactions: Transactions, clock: Clock) -> InOneTransaction:
+    def run(work: Callable[[UnitOfWork], Any]) -> Any:
+        with transactions.begin(job_context(clock)) as uow:
+            return work(uow)
+
+    return run
+
+
+def _each(
+    in_one: InOneTransaction,
+    due: Callable[[UnitOfWork], list[UUID]],
+    work: Callable[[UnitOfWork, UUID], int],
+) -> int:
+    """One transaction for each record, so that one of them cannot undo the others."""
+    changed = 0
+    for record_id in in_one(due):
+        changed += in_one(partial(_call, work, record_id))
+    return changed
+
+
+def _call(work: Callable[[UnitOfWork, UUID], int], record_id: UUID, uow: UnitOfWork) -> int:
+    return work(uow, record_id)
+
+
+def _each_device(
+    transactions: Transactions, page: Callable[[KnownDevices, UUID | None, int], list[UUID]]
+) -> list[UUID]:
+    found: list[UUID] = []
+    after: UUID | None = None
+    with transactions.sessions() as session:
+        while ids := page(KnownDevices(session), after, DUE_AT_ONCE):
+            found += ids
+            after = ids[-1]
+    return found

@@ -8,7 +8,7 @@ Pure rules that more than one runtime needs, written once in Python (`python/eas
 
 - Keys are snake case; the TypeScript suite converts them. Times are whole milliseconds since 1970 UTC.
 - `runtimes` lists who must pass the file, and each suite runs only the files that name it. The firmware needs only `custody/`, `verifier/` and `signed_event/`.
-- `signed_event/` fixes the bytes of a signed device event. The device simulator and the field app run it, because the packages here hold no signing code. The format is described in `apps/device-sim/README.md`. The private keys in `sign_ed25519.json` and `sign_p256.json` are public. Never pair either of them with any server.
+- `signed_event/` fixes the bytes of a signed device event. `signed_event.py` holds the receiving side in Python: reading, hashing and verifying, never signing. The device simulator and the field app keep their own code, which signs too, and all of them run these vectors. The format is described in `apps/device-sim/README.md`. The private keys in `sign_ed25519.json` and `sign_p256.json` are public. Never pair either of them with any server.
 - An expected value of `{"error": "INVALID_INPUT"}` means the caller broke the contract and the rule raises `InvalidRuleInputError`.
 - A case with `"layer": "parse"` cannot be written in a typed runtime such as C. That runtime skips it and must refuse the same input while parsing.
 - `"confidence": "unverified"` marks a format not confirmed by an official source.
@@ -46,6 +46,12 @@ To change a rule, change its vector first, watch both suites fail, then change b
 - Fill `locked_at_ms` with the server time of the lock and `sent_to_device` for the device that reports the event, not for any other device that holds the grant.
 - Pass the kind of the event's leg as `leg_kind`, or `null` when the event names no known leg.
 - The rule does not judge: door events for `DEPOSIT`, the item being inside for `PUT_BACK`, the two approvers and reason for `TAKE_CUSTODY`, the signed booking for a drop-off, or payment.
+
+**Signed events**
+- Read each event of a batch with `read_event`. `None` means `MALFORMED`: keep it as it came.
+- Take the algorithm and key from the registration and pass them as a `PublicKey`. Refuse one that `is_published`.
+- Check that the event's `device_id` is the device's own. The signature check does not.
+- `hash` leaves the signature out. Compare it, never the raw bytes, to tell a resend from a clash.
 
 **Identifiers**
 - `recognised: false` means warn, never refuse.

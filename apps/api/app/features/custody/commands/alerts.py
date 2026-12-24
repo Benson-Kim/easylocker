@@ -1,0 +1,78 @@
+from uuid import UUID
+
+from app.features.custody.domain.exception import CustodyException, ExceptionKind
+from app.features.custody.ports import EventLog, Exceptions, Grants, Outcomes, RulesInForce
+from app.features.devices.commands import DeviceLogs
+from app.shared.request_context import RequestContext
+
+
+class Alerts:
+    """Tells support about what will not settle by itself."""
+
+    def __init__(
+        self,
+        context: RequestContext,
+        devices: DeviceLogs,
+        log: EventLog,
+        outcomes: Outcomes,
+        exceptions: Exceptions,
+        grants: Grants,
+        rules: RulesInForce,
+    ) -> None:
+        self._context = context
+        self._devices = devices
+        self._log = log
+        self._outcomes = outcomes
+        self._exceptions = exceptions
+        self._grants = grants
+        self._rules = rules
+
+    def gap(self, device_id: UUID) -> bool:
+        """Raised once for each gap, when an event has waited too long behind it."""
+        now = self._context.now()
+        held = self._devices.lock(device_id).log
+        behind = self._log.first_behind(device_id, held.acknowledged_through)
+        if behind is None or behind.sequence == held.acknowledged_through + 1:
+            return False
+        if now - behind.received_at < self._rules.at(now).gap_alert:
+            return False
+        return self._exceptions.add(
+            CustodyException.open(
+                ExceptionKind.SEQUENCE_GAP,
+                now,
+                device_id=device_id,
+                first_missing=held.acknowledged_through + 1,
+                last_missing=behind.sequence - 1,
+            )
+        )
+
+    def unconfirmed(self, event_id: UUID) -> bool:
+        """The releasing side stays liable. Someone asks the other side what it received."""
+        outcome = self._outcomes.of(event_id)
+        if not outcome.awaiting_confirmation or outcome.parcel_id is None:
+            return False
+        return self._exceptions.add(
+            CustodyException.open(
+                ExceptionKind.UNCONFIRMED,
+                self._context.now(),
+                parcel_id=outcome.parcel_id,
+                device_id=self._outcomes.event(event_id).device_id,
+                device_event_ids=(event_id,),
+            )
+        )
+
+    def key_lost(self, device_id: UUID, *, lost: bool, first: int | None, last: int | None) -> None:
+        """A retired phone's codes stop working, and what it never sent is written down. Losing a
+        key is not treated as fraud."""
+        self._grants.revoke_all_on(device_id)
+        if not lost:
+            return
+        self._exceptions.add(
+            CustodyException.open(
+                ExceptionKind.MISSING_EVENTS,
+                self._context.now(),
+                device_id=device_id,
+                first_missing=first,
+                last_missing=last,
+            )
+        )

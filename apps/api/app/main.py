@@ -6,6 +6,10 @@ from fastapi import APIRouter, FastAPI
 
 from app.consumers import CONSUMERS
 from app.features.capacity.router import router as capacity_router
+from app.features.custody.router import router as custody_router
+from app.features.custody.wiring import CustodyPartners
+from app.features.devices.router import router as devices_router
+from app.features.devices.wiring import build_registry
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
 from app.features.locations.router import router as locations_router
@@ -13,7 +17,7 @@ from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import router as settings_router
-from app.partners import parcel_partners
+from app.partners import custody_partners, parcel_partners
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -35,6 +39,8 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     capacity_router,
     pricing_router,
     *PARCEL_ROUTERS,
+    devices_router,
+    custody_router,
 )
 
 
@@ -45,6 +51,7 @@ def create_app(
     routers: Sequence[APIRouter] = FEATURE_ROUTERS,
     consumers: Consumers = CONSUMERS,
     partners: ParcelPartners | None = None,
+    custody: CustodyPartners | None = None,
     authenticate: Authenticate | None = None,
 ) -> FastAPI:
     @asynccontextmanager
@@ -56,6 +63,7 @@ def create_app(
         transactions = Transactions(build_sessions(engine), consumers)
         identity = build_identity(active, time)
         app.state.identity = identity
+        app.state.devices = build_registry(active)
         app.state.kernel = Kernel(
             settings=active,
             engine=engine,
@@ -65,6 +73,9 @@ def create_app(
             authenticate=authenticate or identity.authenticator(transactions, time),
         )
         app.state.parcel_partners = partners or parcel_partners(
+            in_development=active.in_development
+        )
+        app.state.custody_partners = custody or custody_partners(
             in_development=active.in_development
         )
         if active.in_development:

@@ -1,6 +1,9 @@
 /** Service */
 export type Service = "same_day" | "next_day" | "standard";
 
+/** Ruling */
+export type Ruling = "accepted" | "rejected" | "noted";
+
 /**
  * Role
  * In order of precedence: the first role a person holds is the one history records.
@@ -17,6 +20,14 @@ export type Role =
   | "rider"
   | "point_staff";
 
+/** RevocationReason */
+export type RevocationReason =
+  | "KEY_LOST"
+  | "REPORTED_LOST"
+  | "RETIRED"
+  | "COMPROMISED"
+  | "PAIRING_REJECTED";
+
 /**
  * Permission
  * Everything a person can be allowed to do. A feature adds its own here, and identity says
@@ -29,7 +40,12 @@ export type Permission =
   | "compliance.read"
   | "contracts.read"
   | "custody_exceptions.read"
+  | "custody_exceptions.resolve"
   | "dashboard.read"
+  | "device_events.review"
+  | "devices.manage"
+  | "devices.pair"
+  | "devices.read"
   | "invoices.read"
   | "locations.maintain"
   | "locations.manage"
@@ -109,8 +125,49 @@ export type LegKind =
   | "return"
   | "platform_fee";
 
+/**
+ * KeyProtection
+ * Where the signing key lives, in the device's own words.
+ */
+export type KeyProtection =
+  | "STRONGBOX"
+  | "TEE"
+  | "SECURE_HARDWARE"
+  | "KEYSTORE_SOFTWARE"
+  | "APP_MEMORY";
+
 /** HoldKind */
 export type HoldKind = "reserved" | "occupied" | "evidence";
+
+/** ExceptionStatus */
+export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
+
+/** ExceptionKind */
+export type ExceptionKind =
+  | "not_holder"
+  | "grant_reused"
+  | "bad_grant"
+  | "revoked_device"
+  | "device_not_active"
+  | "wrong_device"
+  | "after_terminal"
+  | "wrong_state"
+  | "bad_time"
+  | "quarantined"
+  | "unconfirmed"
+  | "contents_unknown"
+  | "sequence_gap"
+  | "missing_events";
+
+/** DeviceStatus */
+export type DeviceStatus = "registered" | "active" | "suspended" | "revoked";
+
+/** DeviceKind */
+export type DeviceKind =
+  | "field_phone"
+  | "desk"
+  | "locker_controller"
+  | "operations";
 
 /** DestinationKind */
 export type DestinationKind = "door" | "point" | "locker";
@@ -180,6 +237,38 @@ export interface AgreedTermsItem {
   max_hold_days: number;
   /** Max Parcels */
   max_parcels: number;
+}
+
+/** BatchAnswer */
+export interface BatchAnswer {
+  /**
+   * Acknowledged Through
+   * Every number up to it is held. Only these may be deleted from the device.
+   */
+  acknowledged_through: number;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Batch Id */
+  batch_id: string;
+  /**
+   * Conflict At
+   * The lowest number at which the server holds a different event. The device stops and keeps its log. Null when there is none.
+   */
+  conflict_at: number | null;
+  /**
+   * Device Id
+   * @format uuid
+   */
+  device_id: string;
+  /** Device Status */
+  device_status: string;
+  /** Results */
+  results: SentEventResult[];
+  /** Server Time Ms */
+  server_time_ms: number;
 }
 
 /**
@@ -297,6 +386,29 @@ export interface Clash {
   values: Record<string, any>;
   /** Version */
   version: number;
+}
+
+/** CloseGapRequest */
+export interface CloseGapRequest {
+  /**
+   * First Missing
+   * @min 1
+   * @max 9007199254740991
+   */
+  first_missing: number;
+  /**
+   * Last Missing
+   * @min 1
+   * @max 9007199254740991
+   */
+  last_missing: number;
+  /**
+   * Reason
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  reason: string;
 }
 
 /** CodeRequestView */
@@ -460,6 +572,156 @@ export interface DestinationWeekday {
   weekday: number;
 }
 
+/** DeviceItem */
+export interface DeviceItem {
+  /**
+   * Acknowledged Through
+   * Every number up to it is held. Lower than last_sequence when one is missing.
+   */
+  acknowledged_through: number;
+  /** Algorithm */
+  algorithm: "ed25519" | "p256";
+  /** App Version */
+  app_version: string | null;
+  /** Battery Pct */
+  battery_pct: number | null;
+  /** Where the signing key lives, in the device's own words. */
+  claimed_protection: KeyProtection;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Flag Reason */
+  flag_reason: string | null;
+  /** Flagged At */
+  flagged_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: DeviceKind;
+  /** Last Contact At */
+  last_contact_at: string | null;
+  /**
+   * Last Sequence
+   * The highest event number held.
+   */
+  last_sequence: number;
+  /** Location Id */
+  location_id: string | null;
+  /** Model */
+  model: string | null;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Replaces Device Id */
+  replaces_device_id: string | null;
+  revocation_reason: RevocationReason | null;
+  /** Revoked At */
+  revoked_at: string | null;
+  /** Revoked At Sequence */
+  revoked_at_sequence: number | null;
+  status: DeviceStatus;
+  /** User Id */
+  user_id: string | null;
+  verified_protection: KeyProtection | null;
+  /** Version */
+  version: number;
+}
+
+/** DevicePageView */
+export interface DevicePageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: DeviceItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** DeviceStep */
+export interface DeviceStep {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** DeviceView */
+export interface DeviceView {
+  /**
+   * Acknowledged Through
+   * Every number up to it is held. Lower than last_sequence when one is missing.
+   */
+  acknowledged_through: number;
+  /** Algorithm */
+  algorithm: "ed25519" | "p256";
+  /** App Version */
+  app_version: string | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Battery Pct */
+  battery_pct: number | null;
+  /** Where the signing key lives, in the device's own words. */
+  claimed_protection: KeyProtection;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Flag Reason */
+  flag_reason: string | null;
+  /** Flagged At */
+  flagged_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: DeviceKind;
+  /** Last Contact At */
+  last_contact_at: string | null;
+  /**
+   * Last Sequence
+   * The highest event number held.
+   */
+  last_sequence: number;
+  /** Location Id */
+  location_id: string | null;
+  /** Model */
+  model: string | null;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Replaces Device Id */
+  replaces_device_id: string | null;
+  revocation_reason: RevocationReason | null;
+  /** Revoked At */
+  revoked_at: string | null;
+  /** Revoked At Sequence */
+  revoked_at_sequence: number | null;
+  status: DeviceStatus;
+  /** User Id */
+  user_id: string | null;
+  verified_protection: KeyProtection | null;
+  /** Version */
+  version: number;
+}
+
 /** ErrorBody */
 export interface ErrorBody {
   error: ErrorDetail;
@@ -495,6 +757,116 @@ export interface ErrorDetail {
   reference: string;
 }
 
+/** ExceptionItem */
+export interface ExceptionItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Detail
+   * The rule that refused the event.
+   */
+  detail: string | null;
+  /** Device Id */
+  device_id: string | null;
+  /** First Missing */
+  first_missing: number | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: ExceptionKind;
+  /** Last Missing */
+  last_missing: number | null;
+  /** Parcel Id */
+  parcel_id: string | null;
+  /** Resolution */
+  resolution: string | null;
+  /** Resolved At */
+  resolved_at: string | null;
+  /** Resolved By */
+  resolved_by: string | null;
+  /** Reviewer Id */
+  reviewer_id: string | null;
+  ruling: Ruling | null;
+  status: ExceptionStatus;
+  /** Version */
+  version: number;
+}
+
+/** ExceptionPageView */
+export interface ExceptionPageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: ExceptionItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** ExceptionStep */
+export interface ExceptionStep {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** ExceptionView */
+export interface ExceptionView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Detail
+   * The rule that refused the event.
+   */
+  detail: string | null;
+  /** Device Id */
+  device_id: string | null;
+  /** Events */
+  events: ReportedEventView[];
+  /** First Missing */
+  first_missing: number | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: ExceptionKind;
+  /** Last Missing */
+  last_missing: number | null;
+  /** Parcel Id */
+  parcel_id: string | null;
+  /** Resolution */
+  resolution: string | null;
+  /** Resolved At */
+  resolved_at: string | null;
+  /** Resolved By */
+  resolved_by: string | null;
+  /** Reviewer Id */
+  reviewer_id: string | null;
+  ruling: Ruling | null;
+  status: ExceptionStatus;
+  /** Version */
+  version: number;
+}
+
 /** FieldProblem */
 export interface FieldProblem {
   /** Kind */
@@ -503,6 +875,24 @@ export interface FieldProblem {
   location: (string | number)[];
   /** Message */
   message: string;
+}
+
+/** GapClosed */
+export interface GapClosed {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Device Id
+   * @format uuid
+   */
+  device_id: string;
+  /** First Missing */
+  first_missing: number;
+  /** Last Missing */
+  last_missing: number;
 }
 
 /**
@@ -633,6 +1023,17 @@ export interface InvitationView {
   organisation_name: string;
   /** In order of precedence: the first role a person holds is the one history records. */
   role: Role;
+}
+
+/** KeyModel */
+export interface KeyModel {
+  /** Alg */
+  alg: "ed25519" | "p256";
+  /**
+   * Publickey
+   * @pattern ^([0-9a-f]{64}|[0-9a-f]{130})$
+   */
+  publicKey: string;
 }
 
 /**
@@ -1105,6 +1506,29 @@ export interface OccupancyView {
   version: number;
 }
 
+/** OldDeviceModel */
+export interface OldDeviceModel {
+  /** Alg */
+  alg: "ed25519" | "p256";
+  /**
+   * Deviceid
+   * @format uuid
+   */
+  deviceId: string;
+  /**
+   * Keyid
+   * @pattern ^[0-9a-f]{32}$
+   */
+  keyId: string;
+  /**
+   * Lastsequence
+   * Null when the old log is gone as well.
+   */
+  lastSequence: number | null;
+  /** Reason */
+  reason: "KEY_LOST";
+}
+
 /** OpeningHoursView */
 export interface OpeningHoursView {
   /** Closes */
@@ -1192,6 +1616,25 @@ export interface OrganisationView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/** Pairing */
+export interface Pairing {
+  /** Appversion */
+  appVersion?: string | null;
+  /** Where the signing key lives, in the device's own words. */
+  claimedProtection: KeyProtection;
+  key: KeyModel;
+  /** @default "field_phone" */
+  kind?: DeviceKind;
+  /**
+   * Locationid
+   * The device speaks for this location, not for the person.
+   */
+  locationId?: string | null;
+  /** Model */
+  model?: string | null;
+  replaces: OldDeviceModel | null;
 }
 
 /** ParcelItem */
@@ -1460,6 +1903,14 @@ export interface PinRequest {
    * @max 180
    */
   longitude: number;
+}
+
+/** PlatformKey */
+export interface PlatformKey {
+  /** Alg */
+  alg: "ed25519" | "p256";
+  /** Publickey */
+  publicKey: string;
 }
 
 /** PointTermsView */
@@ -1910,6 +2361,21 @@ export interface RecipientView {
   version: number;
 }
 
+/**
+ * Registration
+ * Exactly what the field app expects, so nothing may be added here.
+ */
+export interface Registration {
+  /**
+   * Deviceid
+   * @format uuid
+   */
+  deviceId: string;
+  platformKey: PlatformKey;
+  /** Verifierkey */
+  verifierKey: string;
+}
+
 /** Removal */
 export interface Removal {
   /**
@@ -1920,8 +2386,80 @@ export interface Removal {
   version: number;
 }
 
+/** ReportedEventView */
+export interface ReportedEventView {
+  /**
+   * Device Id
+   * @format uuid
+   */
+  device_id: string;
+  /** Facts */
+  facts: Record<string, any> | null;
+  /** Flags */
+  flags: string[];
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Kind */
+  kind: string | null;
+  /**
+   * Occurred At
+   * The device's clock, which may be wrong.
+   */
+  occurred_at: string | null;
+  /** Reason */
+  reason: string | null;
+  /**
+   * Received At
+   * @format date-time
+   */
+  received_at: string;
+  /** Sequence */
+  sequence: number | null;
+  /** State */
+  state: string;
+}
+
+/** Resolution */
+export interface Resolution {
+  /**
+   * Resolution
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  resolution: string;
+  /** accepted applies the refused event now, rejected leaves the chain as it is, and noted ends anything else, such as a quarantined event. */
+  ruling: Ruling;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** ReturnRequest */
 export interface ReturnRequest {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** RevokeDevice */
+export interface RevokeDevice {
+  /**
+   * After Sequence
+   * Events after this number go to review. By default the last one held.
+   */
+  after_sequence?: number | null;
+  /** Reason */
+  reason: "REPORTED_LOST" | "RETIRED" | "COMPROMISED";
   /**
    * Version
    * @min 1
@@ -2041,6 +2579,16 @@ export interface SentCode {
    * @maxLength 32
    */
   phone: string;
+}
+
+/** SentEventResult */
+export interface SentEventResult {
+  /** Outcome */
+  outcome: string;
+  /** Reason */
+  reason: string | null;
+  /** Sequence */
+  sequence: number | null;
 }
 
 /** SentPassword */
@@ -2539,6 +3087,154 @@ export namespace Addresses {
   }
 }
 
+export namespace CustodyExceptions {
+  /**
+   * No description
+   * @tags custody
+   * @name ListExceptionsCustodyExceptionsGet
+   * @summary List Exceptions
+   * @request GET:/custody-exceptions
+   * @secure
+   */
+  export namespace ListExceptionsCustodyExceptionsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: ExceptionStatus | null;
+      /** Kind */
+      kind?: ExceptionKind | null;
+      /** Device Id */
+      device_id?: string | null;
+      /** Parcel Id */
+      parcel_id?: string | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExceptionPageView;
+  }
+
+  /**
+   * No description
+   * @tags custody
+   * @name ReadExceptionCustodyExceptionsExceptionIdGet
+   * @summary Read Exception
+   * @request GET:/custody-exceptions/{exception_id}
+   * @secure
+   */
+  export namespace ReadExceptionCustodyExceptionsExceptionIdGet {
+    export type RequestParams = {
+      /**
+       * Exception Id
+       * @format uuid
+       */
+      exceptionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExceptionView;
+  }
+
+  /**
+   * No description
+   * @tags custody
+   * @name EscalateExceptionCustodyExceptionsExceptionIdEscalatePost
+   * @summary Escalate Exception
+   * @request POST:/custody-exceptions/{exception_id}/escalate
+   * @secure
+   */
+  export namespace EscalateExceptionCustodyExceptionsExceptionIdEscalatePost {
+    export type RequestParams = {
+      /**
+       * Exception Id
+       * @format uuid
+       */
+      exceptionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ExceptionStep;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ExceptionView;
+  }
+
+  /**
+   * @description Final. The decision is added to the parcel's chain, and no earlier entry changes.
+   * @tags custody
+   * @name ResolveExceptionCustodyExceptionsExceptionIdResolvePost
+   * @summary Resolve Exception
+   * @request POST:/custody-exceptions/{exception_id}/resolve
+   * @secure
+   */
+  export namespace ResolveExceptionCustodyExceptionsExceptionIdResolvePost {
+    export type RequestParams = {
+      /**
+       * Exception Id
+       * @format uuid
+       */
+      exceptionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Resolution;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ExceptionView;
+  }
+
+  /**
+   * No description
+   * @tags custody
+   * @name ReviewExceptionCustodyExceptionsExceptionIdReviewPost
+   * @summary Review Exception
+   * @request POST:/custody-exceptions/{exception_id}/review
+   * @secure
+   */
+  export namespace ReviewExceptionCustodyExceptionsExceptionIdReviewPost {
+    export type RequestParams = {
+      /**
+       * Exception Id
+       * @format uuid
+       */
+      exceptionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ExceptionStep;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ExceptionView;
+  }
+}
+
 export namespace Destinations {
   /**
    * No description
@@ -2592,6 +3288,297 @@ export namespace Destinations {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = DestinationList;
+  }
+}
+
+export namespace DeviceEvents {
+  /**
+   * @description Takes a batch from a device's log. Sending it again changes nothing. A batch without events says that the device is alive. When the service is busy it answers 503 for the whole batch, and the device sends it again.
+   * @tags custody
+   * @name ReceiveDeviceEventsDeviceEventsPost
+   * @summary Receive Device Events
+   * @request POST:/device-events
+   */
+  export namespace ReceiveDeviceEventsDeviceEventsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = {
+      /**
+       * Batch Id
+       * @minLength 1
+       * @maxLength 200
+       * @pattern ^[\x20-\x7e]+$
+       */
+      batch_id: string;
+      /**
+       * Device Id
+       * @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$
+       */
+      device_id: string;
+      /**
+       * Events
+       * Signed device events, as packages/rules/vectors/signed_event fixes them.
+       * @maxItems 100
+       */
+      events: any[];
+      /**
+       * Sent At Ms
+       * @min 0
+       * @max 9007199254740991
+       */
+      sent_at_ms: number;
+    };
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * Over 'easylocker/device-request/v1', a new line, 'sync', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.
+       */
+      "device-signature"?: string | null;
+    };
+    export type ResponseBody = BatchAnswer;
+  }
+}
+
+export namespace Devices {
+  /**
+   * No description
+   * @tags devices
+   * @name ListDevicesDevicesGet
+   * @summary List Devices
+   * @request GET:/devices
+   * @secure
+   */
+  export namespace ListDevicesDevicesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Kind */
+      kind?: DeviceKind | null;
+      /** Status */
+      status?: DeviceStatus | null;
+      /**
+       * Flagged
+       * @default false
+       */
+      flagged?: boolean;
+      /**
+       * Silent Hours
+       * Active, but not heard from for so long.
+       */
+      silent_hours?: number | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = DevicePageView;
+  }
+
+  /**
+   * @description Registers a device key. The request is signed with that key, and the same key sent again by the same person returns the same device. The first device of a person or location works at once. Any other one, and every replacement, waits until someone else approves it.
+   * @tags devices
+   * @name PairDeviceDevicesPost
+   * @summary Pair Device
+   * @request POST:/devices
+   * @secure
+   */
+  export namespace PairDeviceDevicesPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = Pairing;
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * @pattern ^[0-9a-f]{128}$
+       */
+      "device-signature": string;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = Registration;
+  }
+
+  /**
+   * No description
+   * @tags devices
+   * @name ReadDeviceDevicesDeviceIdGet
+   * @summary Read Device
+   * @request GET:/devices/{device_id}
+   * @secure
+   */
+  export namespace ReadDeviceDevicesDeviceIdGet {
+    export type RequestParams = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      deviceId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = DeviceView;
+  }
+
+  /**
+   * @description Never by the person who paired it or uses it. A replacement retires the old record in the same step, and what the old phone still held is refused from then on.
+   * @tags devices
+   * @name ApproveDeviceDevicesDeviceIdApprovePost
+   * @summary Approve Device
+   * @request POST:/devices/{device_id}/approve
+   * @secure
+   */
+  export namespace ApproveDeviceDevicesDeviceIdApprovePost {
+    export type RequestParams = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      deviceId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DeviceStep;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DeviceView;
+  }
+
+  /**
+   * @description Gives up on numbers that will never come, so the events behind them are judged. It cannot be undone: a missing event that arrives later is only kept for review.
+   * @tags custody
+   * @name CloseGapDevicesDeviceIdCloseGapPost
+   * @summary Close Gap
+   * @request POST:/devices/{device_id}/close-gap
+   * @secure
+   */
+  export namespace CloseGapDevicesDeviceIdCloseGapPost {
+    export type RequestParams = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      deviceId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = CloseGapRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = GapClosed;
+  }
+
+  /**
+   * No description
+   * @tags devices
+   * @name ReactivateDeviceDevicesDeviceIdReactivatePost
+   * @summary Reactivate Device
+   * @request POST:/devices/{device_id}/reactivate
+   * @secure
+   */
+  export namespace ReactivateDeviceDevicesDeviceIdReactivatePost {
+    export type RequestParams = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      deviceId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DeviceStep;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DeviceView;
+  }
+
+  /**
+   * @description Final. Events the device numbered after the revocation point go to review and move nothing.
+   * @tags devices
+   * @name RevokeDeviceDevicesDeviceIdRevokePost
+   * @summary Revoke Device
+   * @request POST:/devices/{device_id}/revoke
+   * @secure
+   */
+  export namespace RevokeDeviceDevicesDeviceIdRevokePost {
+    export type RequestParams = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      deviceId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RevokeDevice;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DeviceView;
+  }
+
+  /**
+   * No description
+   * @tags devices
+   * @name SuspendDeviceDevicesDeviceIdSuspendPost
+   * @summary Suspend Device
+   * @request POST:/devices/{device_id}/suspend
+   * @secure
+   */
+  export namespace SuspendDeviceDevicesDeviceIdSuspendPost {
+    export type RequestParams = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      deviceId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DeviceStep;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DeviceView;
   }
 }
 

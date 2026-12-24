@@ -72,6 +72,9 @@ RULES = MappingProxyType(
             Permission.COMPLIANCE_READ,
             Permission.CUSTODY_EXCEPTIONS_READ,
             Permission.DASHBOARD_READ,
+            Permission.DEVICES_MANAGE,
+            Permission.DEVICES_PAIR,
+            Permission.DEVICES_READ,
             Permission.LOCATIONS_MANAGE,
             Permission.LOCATIONS_OPERATE,
             Permission.LOCATIONS_READ,
@@ -94,6 +97,11 @@ RULES = MappingProxyType(
         Role.SUPPORT: _staff(
             Permission.CASES_READ,
             Permission.CLAIMS_READ,
+            Permission.CUSTODY_EXCEPTIONS_READ,
+            Permission.CUSTODY_EXCEPTIONS_RESOLVE,
+            Permission.DEVICES_MANAGE,
+            Permission.DEVICES_READ,
+            Permission.DEVICE_EVENTS_REVIEW,
             Permission.NOTIFICATIONS_READ,
             Permission.ORGANISATIONS_READ,
             Permission.PARCELS_READ,
@@ -116,6 +124,8 @@ RULES = MappingProxyType(
         ),
         Role.SELLER_ADMIN: _member(
             {OrganisationKind.SELLER},
+            Permission.DEVICES_MANAGE,
+            Permission.DEVICES_READ,
             Permission.NOTIFICATIONS_READ,
             Permission.ORGANISATIONS_READ,
             Permission.ORGANISATIONS_UPDATE,
@@ -142,6 +152,8 @@ RULES = MappingProxyType(
         ),
         Role.CARRIER_DISPATCHER: _member(
             {OrganisationKind.CARRIER},
+            Permission.DEVICES_MANAGE,
+            Permission.DEVICES_READ,
             Permission.MANIFESTS_DISPATCH,
             Permission.MANIFESTS_READ,
             Permission.NOTIFICATIONS_READ,
@@ -153,10 +165,12 @@ RULES = MappingProxyType(
         ),
         Role.RIDER: _member(
             {OrganisationKind.SELLER, OrganisationKind.CARRIER, OrganisationKind.OPERATOR},
+            Permission.DEVICES_PAIR,
             Permission.NOTIFICATIONS_READ,
         ),
         Role.POINT_STAFF: _member(
             {OrganisationKind.POINT_HOST},
+            Permission.DEVICES_PAIR,
             Permission.LOCATIONS_OPERATE,
             Permission.LOCATIONS_READ,
             Permission.NOTIFICATIONS_READ,

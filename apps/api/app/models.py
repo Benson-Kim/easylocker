@@ -1,4 +1,6 @@
 from app.features.capacity import tables as capacity
+from app.features.custody import tables as custody
+from app.features.devices import tables as devices
 from app.features.identity import tables as identity
 from app.features.locations import tables as locations
 from app.features.parcels import tables as parcels
@@ -10,6 +12,8 @@ from app.shared.database import Base
 __all__ = [
     "audit",
     "capacity",
+    "custody",
+    "devices",
     "idempotency",
     "identity",
     "locations",
