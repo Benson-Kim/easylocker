@@ -1,4 +1,4 @@
-import { requireFlag, requireInteger, requireMember } from "./checks";
+import { requireFlag, requireId, requireInteger, requireMember, requireOptionalId } from "./checks";
 
 const PARCEL_STATES = [
   "BOOKED",
@@ -22,9 +22,18 @@ const PARCEL_STATES = [
 const DEVICE_STATUSES = ["REGISTERED", "ACTIVE", "SUSPENDED", "REVOKED"] as const;
 const SEQUENCE_STATUSES = ["NEW", "SAME_EVENT", "DIFFERENT_EVENT"] as const;
 const PURPOSES = ["COLLECT", "TRANSFER", "DEPOSIT", "HANDOVER", "RETURN", "SERVICE"] as const;
+const LEG_KINDS = ["COLLECT", "LINE_HAUL", "FINAL", "RETURN"] as const;
+const HOLDER_KINDS = [
+  "SELLER",
+  "RIDER",
+  "LOCATION",
+  "COMPARTMENT",
+  "RECIPIENT",
+  "OPERATOR",
+] as const;
 const SIDES = ["RELEASING", "RECEIVING"] as const;
 
-export type HolderKind = "SELLER" | "RIDER" | "LOCATION" | "COMPARTMENT" | "RECIPIENT" | "OPERATOR";
+export type HolderKind = (typeof HOLDER_KINDS)[number];
 export type MovementKind =
   | "COLLECT"
   | "TRANSFER"
@@ -35,6 +44,7 @@ export type MovementKind =
   | "RETURN_HANDOVER"
   | "TAKE_CUSTODY";
 export type EventKind = MovementKind | "MANUAL";
+export type LegKind = (typeof LEG_KINDS)[number];
 export type Side = (typeof SIDES)[number];
 export type GrantPurpose = (typeof PURPOSES)[number];
 export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
@@ -140,10 +150,11 @@ export interface CustodySettings {
   readonly pendingWindowMs: number;
 }
 
-/** `parcel` is null while the server does not know the parcel. */
+/** `parcel` is null while the server does not know it. `legKind` is that of the event's leg. */
 export interface CustodyContext {
   readonly device: Device;
   readonly parcel: Parcel | null;
+  readonly legKind: LegKind | null;
   readonly grant: Grant | null;
   readonly paperCodeValid: boolean;
   readonly appliedHandover: AppliedHandover | null;
@@ -193,6 +204,8 @@ const KNOWN = {
   sequenceStatuses: new Set<string>(SEQUENCE_STATUSES),
   purposes: new Set<string>(PURPOSES),
   sides: new Set<string>(SIDES),
+  legKinds: new Set<string>(LEG_KINDS),
+  holderKinds: new Set<string>(HOLDER_KINDS),
 };
 
 function route(
@@ -277,13 +290,38 @@ function sameHolder(a: Holder, b: Holder): boolean {
   return a.kind === b.kind && a.id === b.id;
 }
 
-/** A MANUAL event is judged as the movement its holders describe. */
-function routeOf({ kind, fromHolder, toHolder }: CustodyEvent): Route | undefined {
+/** A MANUAL event is judged as the movement its holders and leg describe. */
+function routeOf(
+  { kind, fromHolder, toHolder }: CustodyEvent,
+  legKind: LegKind | null,
+): Route | undefined {
   if (sameHolder(fromHolder, toHolder)) return undefined;
+  if (kind === "MANUAL" && legKind === "RETURN") {
+    const onReturnLeg = findRoute("RETURN", fromHolder.kind, toHolder.kind);
+    if (onReturnLeg !== undefined) return onReturnLeg;
+  }
   return findRoute(kind, fromHolder.kind, toHolder.kind);
 }
 
+function requireServerHolder(holder: Holder): void {
+  requireId(holder.id);
+  requireMember(holder.kind, KNOWN.holderKinds);
+}
+
+function requireEvent(event: CustodyEvent): void {
+  requireId(event.fromHolder.id);
+  requireId(event.toHolder.id);
+  requireId(event.parcelId);
+  requireId(event.handoverId);
+  requireOptionalId(event.legId);
+  requireOptionalId(event.grantId);
+  requireInteger(event.occurredAtMs);
+}
+
 function requireDevice(device: Device): void {
+  requireId(device.id);
+  requireOptionalId(device.riderId);
+  requireOptionalId(device.locationId);
   requireMember(device.statusAtReceipt, KNOWN.deviceStatuses);
   requireFlag(device.isOperations);
   if (device.revokedAtSequence !== null) requireInteger(device.revokedAtSequence);
@@ -305,12 +343,23 @@ function requireContext(context: CustodyContext): void {
   requireInteger(settings.clockSkewMs);
   requireInteger(settings.disputeWindowMs);
   requireInteger(settings.pendingWindowMs);
+  if (context.legKind !== null) requireMember(context.legKind, KNOWN.legKinds);
   if (parcel !== null) {
+    requireServerHolder(parcel.holder);
     requireMember(parcel.state, KNOWN.parcelStates);
     requireFlag(parcel.paymentOutstanding);
-    if (parcel.delivery !== null) requireInteger(parcel.delivery.effectiveAtMs);
+    if (parcel.delivery !== null) {
+      requireId(parcel.delivery.deviceId);
+      requireServerHolder(parcel.delivery.fromHolder);
+      requireInteger(parcel.delivery.effectiveAtMs);
+    }
   }
   if (grant !== null) {
+    requireId(grant.id);
+    requireId(grant.parcelId);
+    requireOptionalId(grant.legId);
+    requireOptionalId(grant.boundRiderId);
+    requireOptionalId(grant.consumedHandoverId);
     requireMember(grant.purpose, KNOWN.purposes);
     requireInteger(grant.notBeforeMs);
     requireInteger(grant.expiresAtMs, grant.notBeforeMs + 1);
@@ -319,7 +368,14 @@ function requireContext(context: CustodyContext): void {
     requireFlag(grant.revoked);
     requireFlag(grant.locked);
   }
-  if (appliedHandover !== null) requireMember(appliedHandover.reportedBy, KNOWN.sides);
+  if (appliedHandover !== null) {
+    requireId(appliedHandover.handoverId);
+    requireId(appliedHandover.parcelId);
+    requireId(appliedHandover.deviceId);
+    requireServerHolder(appliedHandover.fromHolder);
+    requireServerHolder(appliedHandover.toHolder);
+    requireMember(appliedHandover.reportedBy, KNOWN.sides);
+  }
 }
 
 function standingProblem(device: Device, sequence: number): Reason | null {
@@ -437,6 +493,15 @@ function forbids(parcel: Parcel, movement: MovementKind): boolean {
   return movement === "COLLECT" && parcel.state === "BOOKED" && parcel.paymentOutstanding;
 }
 
+function stateProblem(
+  movement: MovementKind,
+  parcel: Parcel,
+  legKind: LegKind | null,
+): Reason | null {
+  const offReturnLeg = movement === "RETURN" && legKind !== "RETURN";
+  return offReturnLeg || forbids(parcel, movement) ? "WRONG_STATE" : null;
+}
+
 function judgeReported(
   event: CustodyEvent,
   matched: Route,
@@ -461,7 +526,7 @@ function judgeReported(
   const refusal =
     credentialProblem(event, matched, effectiveMs, receipt, context) ??
     terminalProblem(event, movement, effectiveMs, parcel, context) ??
-    (forbids(parcel, movement) ? "WRONG_STATE" : null);
+    stateProblem(movement, parcel, context.legKind);
   if (refusal !== null) return decide("CONFLICT", refusal);
   if (!sameHolder(event.fromHolder, parcel.holder)) return decide("PENDING");
   if (isPaired(movement) && reportedBy === "RELEASING" && event.grantId === null) {
@@ -472,7 +537,7 @@ function judgeReported(
 }
 
 function judgeMovement(event: CustodyEvent, receipt: Receipt, context: CustodyContext): Decision {
-  const matched = routeOf(event);
+  const matched = routeOf(event, context.legKind);
   if (matched === undefined) return decide("QUARANTINED", "MALFORMED");
   const reportedBy = reportingSide(event, matched.credential, context.device);
   const decision =
@@ -521,8 +586,9 @@ export function judgeEvent(
 ): Decision {
   requireReceipt(receipt);
   requireContext(context);
-  if (event !== null) requireInteger(event.occurredAtMs);
-  if (event === null || routeOf(event) === undefined) return decide("QUARANTINED", "MALFORMED");
+  if (event !== null) requireEvent(event);
+  if (event === null || routeOf(event, context.legKind) === undefined)
+    return decide("QUARANTINED", "MALFORMED");
   return judgeEnvelope(receipt, context.device) ?? judgeMovement(event, receipt, context);
 }
 
@@ -535,7 +601,7 @@ export function rejudgePendingEvent(
 ): Decision {
   requireReceipt(receipt);
   requireContext(context);
-  requireInteger(event.occurredAtMs);
+  requireEvent(event);
   requireInteger(nowMs);
   const decision = judgeMovement(event, receipt, context);
   const windowOver = nowMs - receipt.receivedAtMs >= context.settings.pendingWindowMs;

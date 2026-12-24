@@ -3,7 +3,13 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Literal, get_args
 
-from easylocker_rules.checks import require_flag, require_integer, require_member
+from easylocker_rules.checks import (
+    require_flag,
+    require_id,
+    require_integer,
+    require_member,
+    require_optional_id,
+)
 
 HolderKind = Literal["SELLER", "RIDER", "LOCATION", "COMPARTMENT", "RECIPIENT", "OPERATOR"]
 MovementKind = Literal[
@@ -20,6 +26,7 @@ EventKind = MovementKind | Literal["MANUAL"]
 Side = Literal["RELEASING", "RECEIVING"]
 GrantPurpose = Literal["COLLECT", "TRANSFER", "DEPOSIT", "HANDOVER", "RETURN", "SERVICE"]
 DeviceStatus = Literal["REGISTERED", "ACTIVE", "SUSPENDED", "REVOKED"]
+LegKind = Literal["COLLECT", "LINE_HAUL", "FINAL", "RETURN"]
 SequenceStatus = Literal["NEW", "SAME_EVENT", "DIFFERENT_EVENT"]
 ParcelState = Literal[
     "BOOKED",
@@ -143,6 +150,12 @@ class Holder:
     kind: HolderKind
     id: str
 
+    def __post_init__(self) -> None:
+        require_id(self.id)
+
+    def require_known_kind(self) -> None:
+        require_member(self.kind, get_args(HolderKind))
+
 
 @dataclass(frozen=True)
 class CustodyEvent:
@@ -156,15 +169,20 @@ class CustodyEvent:
     occurred_at_ms: int
 
     def __post_init__(self) -> None:
+        require_id(self.parcel_id)
+        require_id(self.handover_id)
+        require_optional_id(self.leg_id)
+        require_optional_id(self.grant_id)
         require_integer(self.occurred_at_ms)
 
-    def movement(self) -> MovementKind | None:
-        """A MANUAL event is judged as the movement its holders describe."""
+    def movement(self, leg_kind: LegKind | None) -> MovementKind | None:
+        """A MANUAL event is judged as the movement its holders and leg describe."""
         ends = self.from_holder.kind, self.to_holder.kind
         if self.from_holder == self.to_holder:
             return None
         if self.kind == "MANUAL":
-            return _movement_between(*ends)
+            is_return = leg_kind == "RETURN" and ("RETURN", *ends) in _CREDENTIALS
+            return "RETURN" if is_return else _movement_between(*ends)
         return self.kind if (self.kind, *ends) in _CREDENTIALS else None
 
 
@@ -179,6 +197,9 @@ class Device:
     is_operations: bool = False
 
     def __post_init__(self) -> None:
+        require_id(self.id)
+        require_optional_id(self.rider_id)
+        require_optional_id(self.location_id)
         require_member(self.status_at_receipt, get_args(DeviceStatus))
         require_flag(self.is_operations)
         if self.revoked_at_sequence is not None:
@@ -237,6 +258,8 @@ class Delivery:
     effective_at_ms: int
 
     def __post_init__(self) -> None:
+        require_id(self.device_id)
+        self.from_holder.require_known_kind()
         require_integer(self.effective_at_ms)
 
 
@@ -249,6 +272,7 @@ class Parcel:
 
     def __post_init__(self) -> None:
         require_member(self.state, get_args(ParcelState))
+        self.holder.require_known_kind()
         require_flag(self.payment_outstanding)
 
     def forbids(self, movement: MovementKind) -> bool:
@@ -273,6 +297,11 @@ class Grant:
     locked: bool = False
 
     def __post_init__(self) -> None:
+        require_id(self.id)
+        require_id(self.parcel_id)
+        require_optional_id(self.leg_id)
+        require_optional_id(self.bound_rider_id)
+        require_optional_id(self.consumed_handover_id)
         require_member(self.purpose, get_args(GrantPurpose))
         require_integer(self.not_before_ms)
         require_integer(self.expires_at_ms, minimum=self.not_before_ms + 1)
@@ -317,6 +346,10 @@ class AppliedHandover:
     to_holder: Holder
 
     def __post_init__(self) -> None:
+        for value in (self.handover_id, self.parcel_id, self.device_id):
+            require_id(value)
+        self.from_holder.require_known_kind()
+        self.to_holder.require_known_kind()
         require_member(self.reported_by, get_args(Side))
 
     def is_completed_by(self, event: CustodyEvent, device: Device) -> bool:
@@ -344,10 +377,11 @@ class CustodySettings:
 
 @dataclass(frozen=True)
 class CustodyContext:
-    """`parcel` is None while the server does not know the parcel."""
+    """`parcel` is None while the server does not know it. `leg_kind` is that of the event's leg."""
 
     device: Device
     parcel: Parcel | None
+    leg_kind: LegKind | None
     grant: Grant | None
     paper_code_valid: bool
     applied_handover: AppliedHandover | None
@@ -355,6 +389,8 @@ class CustodyContext:
 
     def __post_init__(self) -> None:
         require_flag(self.paper_code_valid)
+        if self.leg_kind is not None:
+            require_member(self.leg_kind, get_args(LegKind))
 
 
 @dataclass(frozen=True)
@@ -373,7 +409,7 @@ def effective_time_ms(occurred_at_ms: int, previous_effective_at_ms: int | None)
     if previous_effective_at_ms is None:
         return occurred_at_ms
     require_integer(previous_effective_at_ms)
-    return max(occurred_at_ms, previous_effective_at_ms)
+    return int(max(occurred_at_ms, previous_effective_at_ms))
 
 
 def judge_envelope(receipt: Receipt, device: Device) -> Decision | None:
@@ -392,7 +428,7 @@ def judge_envelope(receipt: Receipt, device: Device) -> Decision | None:
 
 def judge_event(event: CustodyEvent | None, receipt: Receipt, context: CustodyContext) -> Decision:
     """Judge a newly received event. `event` is None when its payload did not parse."""
-    if event is None or event.movement() is None:
+    if event is None or event.movement(context.leg_kind) is None:
         return Decision("QUARANTINED", "MALFORMED")
     return judge_envelope(receipt, context.device) or _judge_movement(event, receipt, context)
 
@@ -410,7 +446,7 @@ def rejudge_pending_event(
 
 
 def _judge_movement(event: CustodyEvent, receipt: Receipt, context: CustodyContext) -> Decision:
-    movement = event.movement()
+    movement = event.movement(context.leg_kind)
     if movement is None:
         return Decision("QUARANTINED", "MALFORMED")
     credential = _CREDENTIALS[movement, event.from_holder.kind, event.to_holder.kind]
@@ -459,7 +495,7 @@ def _judge_reported(
     refusal = (
         _credential_problem(event, movement, credential, effective_ms, receipt, context)
         or _terminal_problem(event, movement, effective_ms, parcel, context)
-        or ("WRONG_STATE" if parcel.forbids(movement) else None)
+        or _state_problem(movement, parcel, context.leg_kind)
     )
     if refusal is not None:
         return Decision("CONFLICT", refusal)
@@ -492,6 +528,13 @@ def _credential_problem(
     ):
         return "BAD_GRANT"
     return "GRANT_REUSED" if grant.spent_for(event, movement) else None
+
+
+def _state_problem(
+    movement: MovementKind, parcel: Parcel, leg_kind: LegKind | None
+) -> Reason | None:
+    off_return_leg = movement == "RETURN" and leg_kind != "RETURN"
+    return "WRONG_STATE" if off_return_leg or parcel.forbids(movement) else None
 
 
 def _terminal_problem(

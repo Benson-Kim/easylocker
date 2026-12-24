@@ -50,6 +50,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -127,6 +128,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -204,6 +206,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -281,6 +284,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -358,6 +362,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -435,6 +440,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -512,6 +518,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -589,6 +596,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -666,6 +674,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -743,6 +752,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -820,6 +830,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -897,6 +908,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "RETURN",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -981,6 +993,7 @@
               "effective_at_ms": 1798110000000
             }
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -1058,6 +1071,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": {
             "id": "g1",
             "parcel_id": "p1",
@@ -1148,6 +1162,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {

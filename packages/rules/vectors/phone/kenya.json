@@ -405,6 +405,17 @@
       "expected": null
     },
     {
+      "name": "missing text",
+      "layer": "parse",
+      "input": {
+        "text": null,
+        "default_country": "KE"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
       "name": "letters",
       "input": {
         "text": "07I2345678",

@@ -82,6 +82,16 @@
       "expected": null
     },
     {
+      "name": "missing text",
+      "layer": "parse",
+      "input": {
+        "text": null
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
       "name": "letter",
       "input": {
         "text": "A829150736120"

@@ -1,4 +1,4 @@
-import { requireFlag, requireInteger } from "./checks";
+import { requireFlag, requireInteger, requireString } from "./checks";
 import { InvalidRuleInputError } from "./errors";
 
 export type HmacSha256 = (key: Uint8Array, message: Uint8Array) => Promise<Uint8Array>;
@@ -84,6 +84,7 @@ function requireKey(deviceKey: Uint8Array): void {
 }
 
 function requireTerms(terms: GrantTerms): void {
+  requireString(terms.grantId);
   if (!GRANT_ID.test(terms.grantId)) throw new InvalidRuleInputError("malformed grant id");
   requireInteger(terms.notBeforeMs);
   requireInteger(terms.expiresAtMs, terms.notBeforeMs + 1);
@@ -92,7 +93,13 @@ function requireTerms(terms: GrantTerms): void {
 
 function requireGrant(grant: ArmedGrant): void {
   requireTerms(grant.terms);
+  requireString(grant.verifier);
   if (!VERIFIER.test(grant.verifier)) throw new InvalidRuleInputError("malformed verifier");
+}
+
+function requireEntry(entry: CodeEntry): void {
+  requireString(entry.code);
+  if (entry.phoneSuffix !== null) requireString(entry.phoneSuffix);
 }
 
 function requireState(state: VerifierState): void {
@@ -191,6 +198,7 @@ export async function makeVerifier(
 ): Promise<string> {
   requireKey(deviceKey);
   requireTerms(terms);
+  requireEntry(entry);
   if (!isWellFormed(entry)) {
     throw new InvalidRuleInputError("malformed code or phone suffix");
   }
@@ -213,6 +221,7 @@ export async function verifyHandoverCode(
 ): Promise<Verification> {
   requireKey(deviceKey);
   requireGrant(grant);
+  requireEntry(entry);
   const seen = seenAt(state, nowMs);
   const { grantId } = grant.terms;
   const refusal = refusalFor(seen, grant.terms);
@@ -241,6 +250,7 @@ export async function verifyKeypadEntry(
 ): Promise<KeypadVerification> {
   requireKey(deviceKey);
   grants.forEach(requireGrant);
+  requireEntry(entry);
   requireInteger(limit.maxMisses, 1);
   requireInteger(limit.lockoutMs, 1);
   if (new Set(grants.map(({ terms }) => terms.grantId)).size !== grants.length) {

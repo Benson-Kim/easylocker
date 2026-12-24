@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal
 
+from easylocker_rules.checks import require_string
 from easylocker_rules.errors import InvalidRuleInputError
 from easylocker_rules.text import ascii_upper, clean_pasted
 
@@ -133,4 +134,5 @@ def normalise_identifier(
     validator = _validators(country, party_type).get(kind)
     if validator is None:
         raise InvalidRuleInputError("this party type does not use this kind of identifier")
+    require_string(value)
     return validator(ascii_upper(clean_pasted(value)))

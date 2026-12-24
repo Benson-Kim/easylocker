@@ -44,6 +44,16 @@
       }
     },
     {
+      "name": "missing number",
+      "layer": "parse",
+      "input": {
+        "e164": null
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
       "name": "not normalised",
       "input": {
         "e164": "0712345678"

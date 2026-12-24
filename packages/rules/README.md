@@ -33,7 +33,7 @@ To change a rule, change its vector first, watch both suites fail, then change b
 - Never log a `CodeEntry`, a verifier or a device key.
 
 **Custody**
-- Validate each payload before building the event, and pass `null` when it does not parse. TypeScript cannot tell `1.0` from `1`.
+- Validate each payload before building the event, and pass `null` when it does not parse. Both languages take `1.0` as `1`, because JavaScript cannot tell them apart.
 - Present one device's events in sequence order and hold back anything after a gap.
 - `prev_hash_matches` compares with the stored event at `sequence - 1`. Comparing with the newest event would flag honest resends.
 - `status_at_receipt` is the device's status when the event arrived, not when it is judged. Keep the receipt with a pending event and pass it again.
@@ -41,8 +41,8 @@ To change a rule, change its vector first, watch both suites fail, then change b
 - Fill `CustodyContext` under the parcel's row lock. Look up `applied_handover` by `handover_id` and parcel, and store the decision's `reported_by` with each applied event.
 - Judge pending events again in server receipt order until none changes.
 - On `CONFIRMS_PAIR`, mark the first event confirmed. On `UNCONFIRMED`, start the alert timer.
-- The rule does not judge: whether `RETURN` is on a return leg, door events for `DEPOSIT`, the item being inside for `PUT_BACK`, the two approvers and reason for `TAKE_CUSTODY`, the signed booking for a drop-off, or payment.
-- `MANUAL` on a return leg between a rider and a location is reported as `TRANSFER`. The leg says which it is.
+- Pass the kind of the event's leg as `leg_kind`, or `null` when the event names no known leg.
+- The rule does not judge: door events for `DEPOSIT`, the item being inside for `PUT_BACK`, the two approvers and reason for `TAKE_CUSTODY`, the signed booking for a drop-off, or payment.
 
 **Identifiers**
 - `recognised: false` means warn, never refuse.
@@ -62,6 +62,7 @@ To change a rule, change its vector first, watch both suites fail, then change b
 | Bound rider | Must be one of the event's two holders |
 | `PUT_BACK` on another device, to another holder or too late | `AFTER_TERMINAL` |
 | Reused sequence number | Reason `SEQUENCE_REUSED` |
+| `RETURN` off a return leg | `WRONG_STATE`, also when the event names no known leg. A `MANUAL` event on a return leg is judged as a `RETURN` |
 | Pair of `TRANSFER` and `RETURN` | The kinds are not compared, because a keyed event may name either |
 
 ## Open question

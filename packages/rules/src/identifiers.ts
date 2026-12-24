@@ -1,3 +1,4 @@
+import { requireString } from "./checks";
 import { InvalidRuleInputError } from "./errors";
 import { asciiUpper, cleanPasted } from "./text";
 
@@ -124,5 +125,6 @@ export function normaliseIdentifier(
   if (validator === undefined) {
     throw new InvalidRuleInputError("this party type does not use this kind of identifier");
   }
+  requireString(value);
   return validator(asciiUpper(cleanPasted(value)));
 }

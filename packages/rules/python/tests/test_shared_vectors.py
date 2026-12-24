@@ -107,6 +107,7 @@ def _context(data: dict[str, Any]) -> rules.CustodyContext:
     return rules.CustodyContext(
         device=_device(data["device"]),
         parcel=_parcel(data["parcel"]) if data["parcel"] else None,
+        leg_kind=data["leg_kind"],
         grant=rules.Grant(**data["grant"]) if data["grant"] else None,
         paper_code_valid=data["paper_code_valid"],
         applied_handover=rules.AppliedHandover(**_with_holders(applied)) if applied else None,

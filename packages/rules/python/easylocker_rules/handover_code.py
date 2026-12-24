@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Literal
 
-from easylocker_rules.checks import require_flag, require_integer
+from easylocker_rules.checks import require_flag, require_integer, require_string
 from easylocker_rules.errors import InvalidRuleInputError
 
 VerifyOutcome = Literal[
@@ -32,6 +32,7 @@ class GrantTerms:
     attempt_limit: int
 
     def __post_init__(self) -> None:
+        require_string(self.grant_id)
         if not _GRANT_ID.fullmatch(self.grant_id):
             raise InvalidRuleInputError("malformed grant id")
         require_integer(self.not_before_ms)
@@ -45,6 +46,7 @@ class ArmedGrant:
     verifier: str = field(repr=False)
 
     def __post_init__(self) -> None:
+        require_string(self.verifier)
         if not _VERIFIER.fullmatch(self.verifier):
             raise InvalidRuleInputError("malformed verifier")
 
@@ -53,6 +55,11 @@ class ArmedGrant:
 class CodeEntry:
     code: str = field(repr=False)
     phone_suffix: str | None = field(repr=False)
+
+    def __post_init__(self) -> None:
+        require_string(self.code)
+        if self.phone_suffix is not None:
+            require_string(self.phone_suffix)
 
     def is_well_formed(self) -> bool:
         return bool(_CODE.fullmatch(self.code)) and (
@@ -152,9 +159,9 @@ def _mac(device_key: bytes, terms: GrantTerms, entry: CodeEntry) -> str:
     lines = (
         _DOMAIN,
         terms.grant_id,
-        str(terms.not_before_ms),
-        str(terms.expires_at_ms),
-        str(terms.attempt_limit),
+        str(int(terms.not_before_ms)),
+        str(int(terms.expires_at_ms)),
+        str(int(terms.attempt_limit)),
         entry.phone_suffix or "",
         entry.code,
     )

@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from easylocker_rules.checks import require_string
 from easylocker_rules.errors import InvalidRuleInputError
 from easylocker_rules.text import clean_pasted
 
@@ -39,6 +40,7 @@ PHONE_COUNTRIES: Mapping[str, PhoneCountry] = MappingProxyType(
 
 
 def normalise_phone(text: str, default_country: str) -> str | None:
+    require_string(text)
     home = PHONE_COUNTRIES.get(default_country)
     if home is None:
         raise InvalidRuleInputError("no phone rule is registered for this country")
@@ -56,6 +58,7 @@ def normalise_phone(text: str, default_country: str) -> str | None:
 
 
 def phone_suffix(e164: str) -> str:
+    require_string(e164)
     if not _E164.fullmatch(e164):
         raise InvalidRuleInputError("the phone number is not in E.164 form")
     return e164[-SUFFIX_DIGITS:]

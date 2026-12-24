@@ -51,6 +51,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
@@ -112,6 +113,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
@@ -173,6 +175,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
@@ -234,6 +237,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
@@ -295,6 +299,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
@@ -356,6 +361,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
@@ -417,6 +423,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": {
             "id": "g1",
             "parcel_id": "p1",
@@ -491,6 +498,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": {
             "id": "g1",
             "parcel_id": "p1",
@@ -565,6 +573,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": {
             "id": "g1",
             "parcel_id": "p1",
@@ -639,6 +648,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": {
             "id": "g1",
             "parcel_id": "p1",
@@ -713,6 +723,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": {
             "id": "g1",
             "parcel_id": "p1",
@@ -787,6 +798,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": {
             "id": "g1",
             "parcel_id": "p1",
@@ -861,6 +873,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": {
             "id": "g1",
             "parcel_id": "p1",
@@ -875,6 +888,713 @@
             "revoked": false,
             "locked": false
           },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing parcel_id",
+      "layer": "parse",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": null,
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing handover_id",
+      "layer": "parse",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": null,
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "empty handover id",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "grant id given as a number",
+      "layer": "parse",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": 7,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing holder id on the event",
+      "layer": "parse",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": null
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "desk-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "desk",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing holder id on the parcel",
+      "layer": "parse",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": null
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing device id",
+      "layer": "parse",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": null,
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "unknown holder kind on the parcel",
+      "layer": "parse",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "rider",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing grant parcel",
+      "layer": "parse",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": {
+            "id": "g1",
+            "parcel_id": null,
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing parcel on the applied half",
+      "layer": "parse",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": {
+            "handover_id": "h1",
+            "parcel_id": null,
+            "device_id": "phone-r1",
+            "reported_by": "RELEASING",
+            "from_holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "to_holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            }
+          },
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "unknown leg kind",
+      "layer": "parse",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "return",
+          "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
@@ -935,6 +1655,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": {
@@ -1009,6 +1730,7 @@
             "payment_outstanding": null,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1070,6 +1792,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": null,
           "applied_handover": null,
@@ -1138,6 +1861,7 @@
               "effective_at_ms": null
             }
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1199,6 +1923,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1260,6 +1985,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1321,6 +2047,7 @@
             "payment_outstanding": false,
             "delivery": null
           },
+          "leg_kind": "LINE_HAUL",
           "grant": null,
           "paper_code_valid": false,
           "applied_handover": null,

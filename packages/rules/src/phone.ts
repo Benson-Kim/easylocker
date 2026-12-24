@@ -1,3 +1,4 @@
+import { requireString } from "./checks";
 import { InvalidRuleInputError } from "./errors";
 import { cleanPasted } from "./text";
 
@@ -29,6 +30,7 @@ function fromInternational(country: PhoneCountry, digits: string): string | null
 }
 
 export function normalisePhone(text: string, defaultCountry: string): string | null {
+  requireString(text);
   const home = PHONE_COUNTRIES.get(defaultCountry);
   if (home === undefined) {
     throw new InvalidRuleInputError("no phone rule is registered for this country");
@@ -47,6 +49,7 @@ export function normalisePhone(text: string, defaultCountry: string): string | n
 }
 
 export function phoneSuffix(e164: string): string {
+  requireString(e164);
   if (!/^\+[1-9][0-9]{7,14}$/.test(e164)) {
     throw new InvalidRuleInputError("the phone number is not in E.164 form");
   }

@@ -260,6 +260,19 @@
       "expected": null
     },
     {
+      "name": "missing value",
+      "layer": "parse",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": null
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
       "name": "only spaces",
       "input": {
         "country": "KE",

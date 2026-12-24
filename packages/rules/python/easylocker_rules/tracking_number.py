@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable
 
-from easylocker_rules.errors import InvalidRuleInputError
+from easylocker_rules.checks import require_integer, require_string
 from easylocker_rules.text import clean_pasted
 
 RANDOM_DIGITS = 12
@@ -33,13 +33,14 @@ def _damm(digits: str) -> int:
 def generate_tracking_number(random_below: Callable[[int], int]) -> str:
     """`random_below(n)` must return a cryptographically random integer in [0, n)."""
     drawn = [random_below(10) for _ in range(RANDOM_DIGITS)]
-    if any(type(digit) is not int or not 0 <= digit <= 9 for digit in drawn):
-        raise InvalidRuleInputError("the random source returned a value outside its range")
-    body = "".join(str(digit) for digit in drawn)
+    for digit in drawn:
+        require_integer(digit, maximum=9)
+    body = "".join(str(int(digit)) for digit in drawn)
     return f"{body}{_damm(body)}"
 
 
 def parse_tracking_number(text: str) -> str | None:
+    require_string(text)
     compact = _SEPARATORS.sub("", clean_pasted(text))
     if not _FORMAT.fullmatch(compact) or _damm(compact) != 0:
         return None

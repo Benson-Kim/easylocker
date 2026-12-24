@@ -731,6 +731,7 @@
                       "required": [
                         "device",
                         "parcel",
+                        "leg_kind",
                         "grant",
                         "paper_code_valid",
                         "applied_handover",
@@ -809,6 +810,7 @@
                             }
                           ]
                         },
+                        "leg_kind": {},
                         "grant": {
                           "anyOf": [
                             {
@@ -996,6 +998,7 @@
                       "required": [
                         "device",
                         "parcel",
+                        "leg_kind",
                         "grant",
                         "paper_code_valid",
                         "applied_handover",
@@ -1074,6 +1077,7 @@
                             }
                           ]
                         },
+                        "leg_kind": {},
                         "grant": {
                           "anyOf": [
                             {

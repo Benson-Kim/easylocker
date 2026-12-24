@@ -43,7 +43,7 @@ def _checker(store: MemoryStore) -> HandoverCodeChecker:
     return HandoverCodeChecker(KEY, store, lambda: 2_000, KeypadLimit(3, 60_000))
 
 
-@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 2_000.0, True, None])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 2_000.5, True, None])
 def test_numbers_that_json_cannot_carry_are_refused(bad: Any) -> None:
     with pytest.raises(InvalidRuleInputError):
         verify_handover_code(KEY, GRANT, RIGHT, VerifierState(), bad)
@@ -51,6 +51,11 @@ def test_numbers_that_json_cannot_carry_are_refused(bad: Any) -> None:
         GrantTerms(TERMS.grant_id, 1_000, bad, 5)
     with pytest.raises(InvalidRuleInputError):
         GrantUse(failed_attempts=bad)
+
+
+def test_a_whole_float_gives_the_same_verifier_as_an_integer() -> None:
+    same = GrantTerms(TERMS.grant_id, 1_000.0, 9_000.0, 5.0)  # type: ignore[arg-type]
+    assert make_verifier(KEY, same, RIGHT) == GRANT.verifier
 
 
 def test_codes_and_verifiers_do_not_appear_in_repr() -> None:
