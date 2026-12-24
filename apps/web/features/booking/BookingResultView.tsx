@@ -14,15 +14,22 @@ import type { BookingResult } from "./useBooking";
 
 export interface BookingResultViewProps {
   result: BookingResult;
+  /** The point the seller chose to take it to. */
+  dropOff: string | null;
   onAnother: () => void;
   onDiscard: () => void;
 }
 
-export function BookingResultView({ result, onAnother, onDiscard }: BookingResultViewProps) {
+export function BookingResultView({
+  result,
+  dropOff,
+  onAnother,
+  onDiscard,
+}: BookingResultViewProps) {
   const { t } = useLanguage();
   const toList = <ButtonLink href={pages.parcels.path}>{t("parcel.back")}</ButtonLink>;
   if (result.kind === "booked") {
-    const { parcelId, trackingNumber, total } = result.receipt;
+    const { parcelId, trackingNumber, total, needsContentsCheck } = result.receipt;
     return (
       <StateMessage
         Icon={CheckCircleFilled}
@@ -39,7 +46,8 @@ export function BookingResultView({ result, onAnother, onDiscard }: BookingResul
         <p>{t("parcels.column.code")}</p>
         <p className={styles.strong}>{formatTrackingNumber(trackingNumber)}</p>
         <p>{t("book.done.price", { total: formatMoney(total) })}</p>
-        <p>{t("book.done.next")}</p>
+        <p>{t(needsContentsCheck ? "book.done.leaveOpen" : "book.done.pack")}</p>
+        <p>{dropOff ? t("book.done.takeTo", { place: dropOff }) : t("book.done.rider")}</p>
       </StateMessage>
     );
   }

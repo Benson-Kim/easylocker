@@ -29,6 +29,9 @@ export function useSignIn({ port, onSignedIn }: SignInOptions) {
   const [problems, setProblems] = useState<SignInProblems>({});
   /** Set once a code was asked for. Null while the person still has to give a phone number. */
   const [codeEndsAt, setCodeEndsAt] = useState<number | null>(null);
+  /** Staff: the password was right, and a code is on its way to the phone we know. */
+  const [isStaffCodeSent, setIsStaffCodeSent] = useState(false);
+  const [isPasswordNeeded, setIsPasswordNeeded] = useState(false);
   const [isDone, setIsDone] = useState(false);
 
   const done = () => {
@@ -36,8 +39,16 @@ export function useSignIn({ port, onSignedIn }: SignInOptions) {
     setValues(emptyValues);
     onSignedIn();
   };
-  const password = useMutation(port.withPassword, done);
-  const code = useMutation(port.withCode, done);
+  const password = useMutation(port.withPassword, (answer) => {
+    if (answer === "signedIn") return done();
+    setIsStaffCodeSent(true);
+    setValues((before) => ({ ...before, code: "" }));
+  });
+  const code = useMutation(port.withCode, (answer) => {
+    if (answer === "signedIn") return done();
+    startAgain("password");
+    setIsPasswordNeeded(true);
+  });
   const request = useMutation(port.requestCode, ({ validForSeconds }) => {
     setCodeEndsAt(clock() + validForSeconds * 1000);
     setValues((before) => ({ ...before, code: "" }));
@@ -50,7 +61,8 @@ export function useSignIn({ port, onSignedIn }: SignInOptions) {
   const refusal: SignInRefusal | null =
     refusalIn(step.state) ??
     (isWaitingForCode ? refusalIn(request.state) : null) ??
-    (isExpired ? { kind: "expired" } : null);
+    (isExpired ? { kind: "expired" } : null) ??
+    (isPasswordNeeded && step.state.kind === "idle" ? { kind: "passwordNeeded" } : null);
 
   const accept = (fields: readonly SignInField[]) => {
     const found = problemsIn(values, fields);
@@ -64,8 +76,29 @@ export function useSignIn({ port, onSignedIn }: SignInOptions) {
     request.reset();
   };
 
+  const startAgain = (next: SignInMethod) => {
+    resetAll();
+    setCodeEndsAt(null);
+    setIsStaffCodeSent(false);
+    setIsPasswordNeeded(false);
+    setValues((before) => ({ ...before, code: "" }));
+    setMethod(next);
+  };
+  const sendPassword = (fields: readonly SignInField[]) => {
+    if (!accept(fields)) return;
+    const email = values.email.trim();
+    void password.run({
+      email,
+      password: values.password,
+      ...(fields.includes("code") ? { code: digitsOf(values.code) } : {}),
+    });
+  };
+
   return {
     method,
+    /** What the person typed last, and so what a refusal is about. */
+    proof: isStaffCodeSent ? ("phone" as const) : method,
+    isStaffCodeSent,
     values,
     problems: refusal?.kind === "field" ? serverProblem(refusal.field, problems) : problems,
     refusal,
@@ -77,11 +110,8 @@ export function useSignIn({ port, onSignedIn }: SignInOptions) {
         Object.fromEntries(Object.entries(before).filter(([name]) => name !== field)),
       );
     },
-    choose: (next: SignInMethod) => {
-      resetAll();
-      setCodeEndsAt(null);
-      setMethod(next);
-    },
+    choose: startAgain,
+    askForStaffCode: () => sendPassword(["email", "password"]),
     changePhone: () => {
       resetAll();
       setCodeEndsAt(null);
@@ -91,10 +121,7 @@ export function useSignIn({ port, onSignedIn }: SignInOptions) {
     },
     submit: () => {
       if (method === "password") {
-        const { email, password: secret } = values;
-        if (accept(["email", "password"])) {
-          void password.run({ email: email.trim(), password: secret });
-        }
+        sendPassword(isStaffCodeSent ? ["email", "password", "code"] : ["email", "password"]);
       } else if (!isWaitingForCode) {
         if (accept(["phone"])) void request.run(values.phone.trim());
       } else if (accept(["code"])) {

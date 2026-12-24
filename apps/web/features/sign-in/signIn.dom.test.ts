@@ -14,6 +14,8 @@ import {
   showPage,
   type,
 } from "../../lib/testing/page";
+import { createApiClient } from "../../lib/api/client";
+import { signInAdapter } from "./adapter";
 import type { SignInPort } from "./port";
 import { SignIn } from "./SignIn";
 
@@ -30,8 +32,8 @@ const submit = () => press(button(/^(Sign in|Send a code)$/));
 
 beforeEach(() => {
   vi.resetAllMocks();
-  port.withPassword.mockResolvedValue({});
-  port.withCode.mockResolvedValue({});
+  port.withPassword.mockResolvedValue("signedIn");
+  port.withCode.mockResolvedValue("signedIn");
   port.requestCode.mockResolvedValue({ validForSeconds: 300 });
 });
 afterEach(() => {
@@ -203,5 +205,67 @@ describe("with a phone and a code", () => {
     expect(field("Phone number")).toBeTruthy();
     fireEvent.submit(document.querySelector("form") as HTMLFormElement);
     expect(port.requestCode).not.toHaveBeenCalled();
+  });
+});
+
+describe("platform staff", () => {
+  test("a right password asks for a code, and both are sent together under a new key", async () => {
+    port.withPassword.mockResolvedValueOnce("codeNeeded");
+    open();
+    await tryPassword();
+    expect(await screen.findByText(/Your password is right/)).toBeTruthy();
+    expect(onSignedIn).not.toHaveBeenCalled();
+    type("Code from the SMS", "123 456");
+    await submit();
+    const [first, second] = port.withPassword.mock.calls;
+    expect(second?.[0]).toEqual({
+      email: "a@example.com",
+      password: "a wrong secret",
+      code: "123456",
+    });
+    expect(second?.[1]).not.toBe(first?.[1]);
+    expect(onSignedIn).toHaveBeenCalledTimes(1);
+  });
+
+  test("a wrong code is called a wrong code, and a new one can be asked for", async () => {
+    port.withPassword
+      .mockResolvedValueOnce("codeNeeded")
+      .mockRejectedValueOnce(refused(401, "sign_in_failed"))
+      .mockResolvedValueOnce("codeNeeded");
+    open();
+    await tryPassword();
+    type("Code from the SMS", "000000");
+    await submit();
+    expect(await screen.findByText(/code is not right, or it has expired/)).toBeTruthy();
+    await press(button("Send a new code"));
+    expect(port.withPassword.mock.calls[2]?.[0]).not.toHaveProperty("code");
+    expect(field("Code from the SMS").value).toBe("");
+    await press(button("Start again"));
+    expect(field("Email").value).toBe("a@example.com");
+  });
+
+  test("a code alone leads to the password, and says why", async () => {
+    port.withCode.mockResolvedValue("passwordNeeded");
+    open();
+    await reachCode();
+    type("Code from the SMS", "123456");
+    await submit();
+    expect(await screen.findByText("Sign in with your email and password")).toBeTruthy();
+    expect(field("Password")).toBeTruthy();
+    expect(onSignedIn).not.toHaveBeenCalled();
+  });
+
+  test("the adapter turns only these two refusals into a next step", async () => {
+    const answering = (code: string) => {
+      const body = { error: { code, message: code, reference: "E7K4MQ29", fields: [] } };
+      const fetch = async () => Response.json(body, { status: 401 });
+      return signInAdapter(createApiClient({ fetch, clock: () => 0 }));
+    };
+    const secret = { email: "a@example.com", password: "x" };
+    const code = { phone: "0712 000 111", code: "123456" };
+    expect(await answering("code_needed").withPassword(secret, "k")).toBe("codeNeeded");
+    expect(await answering("password_needed").withCode(code, "k")).toBe("passwordNeeded");
+    await expect(answering("sign_in_failed").withPassword(secret, "k")).rejects.toThrow();
+    await expect(answering("code_needed").withCode(code, "k")).rejects.toThrow();
   });
 });

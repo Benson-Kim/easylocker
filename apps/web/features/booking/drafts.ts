@@ -10,6 +10,13 @@ export interface Attempt {
   confirmedAt: number;
 }
 
+export interface DraftRefusal {
+  code: string;
+  reference: string | null;
+  /** The numbers and names the explanation needs. Drafts of older pages have none. */
+  details?: Readonly<Record<string, unknown>>;
+}
+
 export interface Draft {
   id: string;
   /** Sent with the booking, however often it is sent. */
@@ -21,7 +28,7 @@ export interface Draft {
   savedAt: number;
   /** Set from the moment the person confirms until the server answers. */
   attempt: Attempt | null;
-  refusal: { code: string; reference: string | null } | null;
+  refusal: DraftRefusal | null;
 }
 
 export type DraftState = "needsPrice" | "noReply" | "refused";
@@ -52,11 +59,7 @@ export function newDraft(newKey: NewKey, now: number, form: BookingForm = emptyF
 }
 
 /** The refused key belongs to the refused request, so the corrected one gets its own. */
-export function afterRefusal(
-  draft: Draft,
-  refusal: NonNullable<Draft["refusal"]>,
-  newKey: NewKey,
-): Draft {
+export function afterRefusal(draft: Draft, refusal: DraftRefusal, newKey: NewKey): Draft {
   return { ...draft, attempt: null, refusal, key: newKey() };
 }
 

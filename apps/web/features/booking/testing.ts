@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 
 import { emptyForm, type BookingForm } from "./model";
-import type { BookingPort, Place, Quote, SavedRecipient } from "./port";
+import type { BookingPort, CollectionAddress, Place, Quote, SavedRecipient } from "./port";
 
 export const doorForm: BookingForm = {
   ...emptyForm,
@@ -13,6 +13,8 @@ export const doorForm: BookingForm = {
   heightCm: "10",
   weightKg: "2",
   contents: "Two dresses",
+  declaredValue: "3000",
+  refusedGoods: { listVersion: 1, contains: [] },
   acceptsRule: true,
   fromArea: "Westlands",
   toArea: "Thika",
@@ -65,11 +67,30 @@ export function place(id: string, limit: "big" | "small" = "big"): Place {
   };
 }
 
-export const receipt = { parcelId: "p1", trackingNumber: "4821709355128", total: kes(250) };
+export const collection: CollectionAddress = {
+  version: 2,
+  area: "Westlands",
+  text: "Shop 4",
+  landmark: null,
+};
+
+export const receipt = {
+  parcelId: "p1",
+  trackingNumber: "4821709355128",
+  total: kes(250),
+  needsContentsCheck: false,
+};
 
 /** A server that says yes to everything. A test replaces the one answer it is about. */
 export function fakeBookingPort() {
   return {
+    areas: vi.fn<BookingPort["areas"]>(async () => ["Westlands", "Thika", "Nairobi CBD"]),
+    refusedGoods: vi.fn<BookingPort["refusedGoods"]>(async () => ({
+      version: 1,
+      categories: ["CASH", "MEDICINES"],
+    })),
+    collectionAddress: vi.fn<BookingPort["collectionAddress"]>(async () => collection),
+    setCollectionAddress: vi.fn<BookingPort["setCollectionAddress"]>(async () => undefined),
     quote: vi.fn<BookingPort["quote"]>(async () => quoteOf()),
     places: vi.fn<BookingPort["places"]>(async () => ({
       asOf: Date.now(),

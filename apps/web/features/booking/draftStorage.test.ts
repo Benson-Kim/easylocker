@@ -24,6 +24,15 @@ describe("drafts on this device", () => {
     expect(later.countElsewhere(elsewhere)).toBe(1);
   });
 
+  test("a draft of an older page is kept, with the newer questions still open", () => {
+    const storage = fakeStorage();
+    const { refusedGoods, isDroppedOff, dropOff, ...older } = doorForm;
+    expect([refusedGoods, isDroppedOff, dropOff]).not.toContain(undefined);
+    storage.setItem("booking-drafts:1:p:o", JSON.stringify([{ ...draft(), form: older }]));
+    const [found] = deviceDrafts(() => storage, new EventTarget()).list(owner);
+    expect(found?.form).toEqual({ ...doorForm, refusedGoods: null });
+  });
+
   test("signing out removes one person's drafts everywhere and nobody else's", () => {
     const store = deviceDrafts(() => fakeStorage(), new EventTarget());
     const shared = fakeStorage();

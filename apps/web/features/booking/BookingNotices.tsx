@@ -4,15 +4,17 @@ import { CloseCircleFilled, DisconnectOutlined, SwapOutlined } from "@ant-design
 
 import { Notice } from "../../components/Notice";
 import { formatReference } from "../../lib/format/reference";
+import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { refusalFor } from "./refusals";
+import { explanationOf } from "./refusals";
 import type { BookingWorkflow } from "./useBooking";
 
 /** Why nothing was booked, and what changed. It stays until the next try. */
 export function BookingNotices({ workflow }: { workflow: BookingWorkflow }) {
   const { online, refusal, priceChange } = workflow;
   const { t } = useLanguage();
+  const format = useTimeFormat();
   const offline = online ? null : (
     <Notice
       tone="attention"
@@ -38,13 +40,10 @@ export function BookingNotices({ workflow }: { workflow: BookingWorkflow }) {
     );
   }
   if (!refusal) return offline;
-  const known = refusalFor(refusal.code);
   const isUnsent = refusal.code === "not_sent";
   const why = isUnsent
     ? t("book.notSent.body")
-    : known
-      ? t(known.message)
-      : refusal.message || t("book.refused.unknown");
+    : (explanationOf(refusal, { t, format }) ?? (refusal.message || t("book.refused.unknown")));
   const reference = refusal.reference
     ? t("sync.refused.reference", { reference: formatReference(refusal.reference) })
     : "";

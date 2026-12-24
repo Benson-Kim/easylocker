@@ -9,6 +9,8 @@ import type {
   DestinationKind,
   QuoteOption,
   QuoteRequest,
+  RefusedGoodsAnswer,
+  RefusedGoodsList,
   SavedRecipient,
   ServiceCode,
 } from "./port";
@@ -27,7 +29,13 @@ export interface BookingForm {
   contents: string;
   declaredValue: string;
   acceptsRule: boolean;
+  /** Null until the person has answered. */
+  refusedGoods: RefusedGoodsAnswer | null;
+  /** The area of the seller's collection address. Nobody types it. */
   fromArea: string;
+  /** True when the seller takes the parcel to a point instead of waiting for a rider. */
+  isDroppedOff: boolean;
+  dropOff: ChosenPlace | null;
   kind: DestinationKind;
   toArea: string;
   address: string;
@@ -50,7 +58,10 @@ export const emptyForm: BookingForm = {
   contents: "",
   declaredValue: "",
   acceptsRule: false,
+  refusedGoods: null,
   fromArea: "",
+  isDroppedOff: false,
+  dropOff: null,
   kind: "DOOR",
   toArea: "",
   address: "",
@@ -62,7 +73,7 @@ export const emptyForm: BookingForm = {
 
 export const SECTIONS = ["recipient", "parcel", "destination", "service"] as const;
 export type Section = (typeof SECTIONS)[number];
-export type Field = Exclude<keyof BookingForm, "saved" | "kind">;
+export type Field = Exclude<keyof BookingForm, "saved" | "kind" | "isDroppedOff">;
 export type FieldProblems = Partial<Record<Field, MessageKey>>;
 
 export const fieldsOf: Record<Section, readonly Field[]> = {
@@ -74,9 +85,10 @@ export const fieldsOf: Record<Section, readonly Field[]> = {
     "weightKg",
     "contents",
     "declaredValue",
+    "refusedGoods",
     "acceptsRule",
   ],
-  destination: ["fromArea", "toArea", "address", "landmark", "place"],
+  destination: ["fromArea", "dropOff", "toArea", "address", "landmark", "place"],
   service: ["service", "payOnDelivery"],
 };
 
@@ -102,6 +114,7 @@ const MM_PER_CM = 10;
 const G_PER_KG = 1000;
 const LONGEST_MM = 5_000;
 const HEAVIEST_G = 1_000_000;
+const SHORTEST_ADDRESS = 3;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 const side = (text: string) => within(typedMeasure(text, MM_PER_CM), LONGEST_MM);
@@ -130,7 +143,33 @@ const isBlank = (text: string) => text.trim() === "";
 /** Nobody can pay the seller at a locker, because no person hands the parcel over there. */
 export const allowsPayOnDelivery = (kind: DestinationKind) => kind !== "LOCKER";
 
-const checks: Record<Field, (form: BookingForm) => MessageKey | null> = {
+/** What the server decides and the form is checked against. Null while it is not known. */
+export interface BookingRules {
+  areas: readonly string[] | null;
+  goods: RefusedGoodsList | null;
+}
+const nothingKnown: BookingRules = { areas: null, goods: null };
+
+/** The server ignores case and spacing in the name of an area. */
+const areaKey = (name: string) => name.trim().split(/\s+/).join(" ").toLowerCase();
+
+export function isKnownArea(name: string, { areas }: BookingRules): boolean {
+  return areas === null || areas.some((area) => areaKey(area) === areaKey(name));
+}
+
+/** An answer to an older list says nothing about the newest one. */
+export function currentAnswer(
+  { refusedGoods }: BookingForm,
+  { goods }: BookingRules,
+): RefusedGoodsAnswer | null {
+  return refusedGoods && (goods === null || goods.version === refusedGoods.listVersion)
+    ? refusedGoods
+    : null;
+}
+
+type Check = (form: BookingForm, rules: BookingRules) => MessageKey | null;
+
+const checks: Record<Field, Check> = {
   name: ({ name }) => (isBlank(name) ? "book.problem.name" : null),
   phone: ({ phone }) => (phoneOf(phone) === null ? "book.problem.phone" : null),
   phoneAgain: ({ phone, phoneAgain }) =>
@@ -142,13 +181,26 @@ const checks: Record<Field, (form: BookingForm) => MessageKey | null> = {
   heightCm: ({ heightCm }) => (side(heightCm) === null ? "book.problem.side" : null),
   weightKg: ({ weightKg }) => (weight(weightKg) === null ? "book.problem.weight" : null),
   contents: ({ contents }) => (isBlank(contents) ? "book.problem.contents" : null),
-  declaredValue: ({ declaredValue }) =>
-    !isBlank(declaredValue) && typedAmount(declaredValue) === null ? "book.problem.amount" : null,
+  declaredValue: ({ declaredValue }) => {
+    if (isBlank(declaredValue)) return "book.problem.declaredValue";
+    return typedAmount(declaredValue) === null ? "book.problem.amount" : null;
+  },
+  refusedGoods: (form, rules) => {
+    const answer = currentAnswer(form, rules);
+    if (!answer) return "book.problem.refusedGoods";
+    return answer.contains.length > 0 ? "book.problem.containsRefused" : null;
+  },
   acceptsRule: ({ acceptsRule }) => (acceptsRule ? null : "book.problem.acceptsRule"),
   fromArea: ({ fromArea }) => (isBlank(fromArea) ? "book.problem.fromArea" : null),
-  toArea: ({ kind, toArea }) => (kind === "DOOR" && isBlank(toArea) ? "book.problem.toArea" : null),
+  dropOff: ({ isDroppedOff, dropOff }) =>
+    isDroppedOff && !dropOff ? "book.problem.dropOff" : null,
+  toArea: ({ kind, toArea }, rules) => {
+    if (kind !== "DOOR") return null;
+    if (isBlank(toArea)) return "book.problem.toArea";
+    return isKnownArea(toArea, rules) ? null : "book.problem.unknownArea";
+  },
   address: ({ kind, address }) =>
-    kind === "DOOR" && address.trim().length < 3 ? "book.problem.address" : null,
+    kind === "DOOR" && address.trim().length < SHORTEST_ADDRESS ? "book.problem.address" : null,
   landmark: () => null,
   place: (form) => {
     if (form.kind === "DOOR") return null;
@@ -162,12 +214,27 @@ const checks: Record<Field, (form: BookingForm) => MessageKey | null> = {
       : null,
 };
 
-export function problemsIn(form: BookingForm, sections: readonly Section[]): FieldProblems {
+export function problemsIn(
+  form: BookingForm,
+  sections: readonly Section[],
+  rules: BookingRules = nothingKnown,
+): FieldProblems {
   const problems: FieldProblems = {};
   for (const field of sections.flatMap((section) => fieldsOf[section])) {
-    const problem = checks[field](form);
+    const problem = checks[field](form, rules);
     if (problem) problems[field] = problem;
   }
+  return problems;
+}
+
+export type AddressValues = Record<"area" | "text" | "landmark", string>;
+export type AddressProblems = Partial<Record<keyof AddressValues, MessageKey>>;
+
+export function addressProblems({ area, text }: AddressValues, rules: BookingRules) {
+  const problems: AddressProblems = {};
+  if (isBlank(area)) problems.area = "book.problem.fromArea";
+  else if (!isKnownArea(area, rules)) problems.area = "book.problem.unknownArea";
+  if (text.trim().length < SHORTEST_ADDRESS) problems.text = "book.problem.address";
   return problems;
 }
 
@@ -176,7 +243,10 @@ export function hasProblems(problems: FieldProblems): boolean {
 }
 
 /** Null until the form says enough to ask for a price. */
-export function quoteRequestOf(form: BookingForm): QuoteRequest | null {
+export function quoteRequestOf(
+  form: BookingForm,
+  rules: BookingRules = nothingKnown,
+): QuoteRequest | null {
   const size = sizeOf(form);
   const fromArea = form.fromArea.trim();
   if (!size || fromArea === "") return null;
@@ -186,7 +256,7 @@ export function quoteRequestOf(form: BookingForm): QuoteRequest | null {
       : null;
   }
   const area = form.toArea.trim();
-  return area === "" ? null : { fromArea, size, to: { area } };
+  return area === "" || !isKnownArea(area, rules) ? null : { fromArea, size, to: { area } };
 }
 
 export function bookingRequest(
@@ -196,7 +266,10 @@ export function bookingRequest(
 ): BookingRequest {
   const size = sizeOf(form);
   const destinationId = form.kind === "DOOR" ? addressId : (form.place?.id ?? null);
-  if (!size || !destinationId) throw new Error("The booking is not complete");
+  const declaredValue = typedAmount(form.declaredValue);
+  const { refusedGoods } = form;
+  if (!size || !destinationId || declaredValue === null || !refusedGoods)
+    throw new Error("The booking is not complete");
   return {
     quote: option.quote,
     destination: { kind: form.kind, id: destinationId },
@@ -208,10 +281,16 @@ export function bookingRequest(
     },
     size,
     contents: form.contents.trim(),
-    declaredValue: isBlank(form.declaredValue) ? null : typedAmount(form.declaredValue),
+    declaredValue,
+    refusedGoods,
+    dropOffId: dropOffOf(form)?.id ?? null,
     acceptsRule: form.acceptsRule,
     payOnDelivery: payOnDeliveryOf(form),
   };
+}
+
+export function dropOffOf({ isDroppedOff, dropOff }: BookingForm): ChosenPlace | null {
+  return isDroppedOff ? dropOff : null;
 }
 
 export function payOnDeliveryOf(form: BookingForm): string {
@@ -264,7 +343,7 @@ export function settleRecipient(
 }
 
 export function isStarted(form: BookingForm): boolean {
-  // The collection area is filled in from last time, so it says nothing about this booking.
+  // The collection area is filled in by itself, so it says nothing about this booking.
   const typed = { ...form, fromArea: emptyForm.fromArea };
   return JSON.stringify(typed) !== JSON.stringify(emptyForm);
 }

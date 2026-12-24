@@ -40,6 +40,7 @@ export function problemsIn(values: SignInValues, fields: readonly SignInField[])
 export type SignInRefusal =
   | { kind: "wrong"; until: number | null }
   | { kind: "expired" }
+  | { kind: "passwordNeeded" }
   | { kind: "tooMany"; until: number | null; reference: string | null }
   | { kind: "field"; field: SignInField }
   | { kind: "unreachable" }

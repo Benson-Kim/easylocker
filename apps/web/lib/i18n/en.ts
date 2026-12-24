@@ -391,6 +391,12 @@ export const en = {
   "signIn.tooMany.until": "Sign-in is stopped for now. Try again at {time}.",
   "signIn.tooMany.later": "Sign-in is stopped for now. Try again in a few minutes.",
   "signIn.waitUntil": "Wait until {time} before you try again.",
+  "signIn.staffCodeSent":
+    "Your password is right. We have sent a code to your phone. Type it to finish signing in.",
+  "signIn.startAgain": "Start again",
+  "signIn.passwordNeeded.title": "Sign in with your email and password",
+  "signIn.passwordNeeded.body":
+    "Your account needs both. After your password we send you a new code.",
   "signIn.broken.title": "We could not sign you in",
 
   "parcels.column.date": "When",
@@ -462,6 +468,20 @@ export const en = {
   "parcel.action.unknown.title": "We do not know if this went through",
   "parcel.action.unknown.body":
     "No answer came back. Checking again is safe: it is done once at most.",
+  "parcel.contentsCheck.title": "Do not seal this parcel yet",
+  "parcel.contentsCheck.body": "Whoever takes it from you has to see what is inside first.",
+  "parcel.place.title": "Your place at {place}",
+  "parcel.place.body":
+    "We keep a place for a limited time after you book. If the parcel is still with you, you can keep a place again.",
+  "parcel.place.keep": "Keep a place",
+  "parcel.place.done.title": "A place is kept until {when}",
+  "parcel.place.done.body": "Hand the parcel over before then.",
+  "parcel.action.placeFull.title": "This place is full",
+  "parcel.action.placeFull.body":
+    "The parcel is still booked. Try again later, or cancel it and book it to another place.",
+  "parcel.action.placeClosed.title": "This place takes no parcels at the moment",
+  "parcel.action.placeClosed.body":
+    "The parcel is still booked. Try again later, or cancel it and book it to another place.",
   "parcel.action.broken.title": "This did not work",
   "parcel.action.broken.body":
     "Nothing has changed. If it still fails, tell support this reference.",
@@ -545,7 +565,7 @@ export const en = {
   "book.height": "Height, cm",
   "book.weight": "Weight, kg",
   "book.contents": "What is inside?",
-  "book.declaredValue": "What is it worth, in shillings? If you want",
+  "book.declaredValue": "What is it worth, in shillings?",
   "book.acceptsRule":
     "It contains nothing that is not allowed, such as weapons, drugs, cash or anything that can burn or explode.",
   "book.fromArea": "Where do we collect it?",
@@ -576,7 +596,7 @@ export const en = {
   "book.service.loading": "Getting the price…",
   "book.service.failed": "We could not get the price.",
   "book.service.until": "These prices hold until {time}.",
-  "book.missing.no_rate": "We do not serve this route yet.",
+  "book.missing.no_rate": "Not offered on this route yet.",
   "book.missing.location_unavailable": "This place cannot take parcels right now.",
   "book.missing.parcel_too_big": "The parcel is too big or too heavy.",
   "book.payOnDelivery": "Amount the recipient pays you, if any",
@@ -604,7 +624,8 @@ export const en = {
   "book.refused.alreadyBooked":
     "This price was already used for a booking. Look in your parcels before you book again.",
   "book.refused.address": "We could not use this address. Check it and try again.",
-  "book.refused.noRoute": "We cannot move a parcel between these two areas yet.",
+  "book.refused.noRoute":
+    "We have no route between these two areas yet. Choose a place in another area.",
   "book.refused.placeClosed": "This place has stopped taking parcels. Choose another.",
   "book.refused.placeFull": "This place is full. Choose another.",
   "book.refused.mustPrepay":
@@ -625,17 +646,89 @@ export const en = {
   "book.problem.contents": "Say what is inside.",
   "book.problem.amount": "Type an amount, such as 1500.",
   "book.problem.acceptsRule": "Tick this to go on.",
-  "book.problem.fromArea": "Type the area we collect it from.",
+  "book.problem.fromArea": "Set the area we collect it from.",
   "book.problem.toArea": "Type the recipient’s area.",
   "book.problem.address": "Type the address.",
   "book.problem.landmark": "Make this shorter.",
   "book.problem.place": "Choose a place.",
   "book.problem.tooBig": "The parcel is too big for this place.",
   "book.problem.service": "Choose a service.",
+  "refusedGoods.CASH": "Cash",
+  "refusedGoods.MEDICINES": "Medicines",
+  "refusedGoods.ALCOHOL": "Alcohol",
+  "refusedGoods.TOBACCO": "Tobacco",
+  "refusedGoods.PERISHABLES": "Food or other things that go bad",
+  "book.refusedGoods": "Does it hold any of these?",
+  "book.refusedGoods.none": "None of these",
+  "book.refusedGoods.label": "Goods we do not carry",
+  "book.refusedGoods.loading": "Loading the list…",
+  "book.refusedGoods.failed": "We could not load the list of goods we do not carry.",
+  "book.refusedGoods.offline": "You are offline. You answer this before the booking is sent.",
+  "book.declaredValue.hint": "We need this for every parcel. It is not what the recipient pays.",
+  "book.collection.none":
+    "You have no collection address yet. Set it once, and every parcel is picked up there.",
+  "book.collection.noneAskAdmin":
+    "Your organisation has no collection address yet. Ask an administrator of your organisation to set it.",
+  "book.collection.loading": "Loading your collection address…",
+  "book.collection.failed": "We could not load your collection address.",
+  "book.collection.offline":
+    "You are offline. We check your collection address before the booking is sent.",
+  "book.collection.set": "Set the collection address",
+  "book.collection.change": "Change the collection address",
+  "book.collection.save": "Save for all parcels",
+  "book.collection.area": "Area we collect from",
+  "book.collection.text": "Address we collect from",
+  "book.collection.landmark": "Something near it, if it helps",
+  "book.collection.changed":
+    "Someone else has just changed this address. The one above is the newest. Save again to use yours.",
+  "book.collection.notSaved": "We could not save this address. Check it and try again.",
+  "book.handOver": "How do we get it from you?",
+  "book.handOver.rider": "A rider collects it from you",
+  "book.handOver.self": "You take it to a pickup point",
+  "book.handOver.self.hint":
+    "Someone there sees the contents before it is sealed. The price stays the same.",
+  "book.handOver.at": "You take it to {place}",
+  "book.handOver.area": "Area to take it to",
+  "book.missing.no_route":
+    "We have no route from {from} to {to} yet, so there is no price. Choose a place in another area.",
+  "book.refused.collectionNeeded":
+    "Set the address we collect your parcels from, then confirm again.",
+  "book.refused.pickupMoved":
+    "Your collection address is in another area than this price. We are getting a new price. Check it, then confirm again.",
+  "book.refused.pickupMoved.areas":
+    "The price was for a pickup in {quoted}, but your collection address is now in {now}. We are getting a new price. Check it, then confirm again.",
+  "book.refused.dailyLimit":
+    "You have reached the number of parcels you can book in a day. This one is saved here. Book it tomorrow, or ask support to raise your limit.",
+  "book.refused.dailyLimit.until":
+    "New sellers can book {limit} parcels a day, and you have reached that. This one is saved here. Book it from {when}, or ask support to raise your limit.",
+  "book.refused.valueTooHigh":
+    "This is worth more than you can send for now. Send something of lower value, or ask support to raise your limit.",
+  "book.refused.valueTooHigh.most":
+    "For now you can send parcels worth up to {most}. Send something of lower value, or ask support to raise your limit.",
+  "book.refused.staffedPoint":
+    "Someone at a pickup point has to see the contents first. Take the parcel to a point yourself, or send it to one.",
+  "book.refused.staffedPoint.first":
+    "A new seller’s first {count} parcels pass a pickup point, where someone sees the contents. Take this one to a point yourself, or send it to one.",
+  "book.refused.dropOffClosed":
+    "The point you chose takes no parcels at the moment. Choose another.",
+  "book.refused.goods":
+    "We do not carry this: {goods}. Take it out of the parcel, then tick “None of these”.",
+  "book.refused.goodsListChanged":
+    "The list of goods we do not carry has changed. Read it and answer again.",
+  "book.problem.declaredValue": "Say what the parcel is worth.",
+  "book.problem.refusedGoods": "Answer this to go on.",
+  "book.problem.containsRefused": "We do not carry these goods. Take them out of the parcel first.",
+  "book.problem.unknownArea":
+    "We do not serve that area. Pick one from the list that opens as you type.",
+  "book.problem.dropOff": "Choose the point you take it to.",
+  "book.done.pack": "Close the parcel and write this code on it.",
+  "book.done.leaveOpen":
+    "Write this code on the parcel, but do not seal it yet. Whoever takes it from you has to see what is inside first.",
+  "book.done.rider": "We will tell you when a rider is coming.",
+  "book.done.takeTo": "Take it to {place}.",
   "book.done.title": "The parcel is booked",
   "book.done.open": "Open the parcel",
   "book.done.price": "Total {total}",
-  "book.done.next": "Pack it and write this code on it. We will tell you when a rider is coming.",
   "book.saved.title": "Saved on this device only",
   "book.saved.body": "This is not a booking yet. It has no price and no code.",
   "book.saved.next":

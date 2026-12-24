@@ -39,6 +39,7 @@ function BookingPage({ draftId }: { draftId: string | null }) {
       access={{
         canPick: permissions.includes("recipients.read"),
         canSave: permissions.includes("recipients.manage"),
+        canSetCollection: permissions.includes("organisations.update"),
       }}
       onAnother={() => {
         setRound((count) => count + 1);

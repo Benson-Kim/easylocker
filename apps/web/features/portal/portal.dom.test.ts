@@ -105,6 +105,10 @@ const api = vi.fn<typeof fetch>(async (input, init) => {
     server.signedIn = false;
     return json(200, {});
   }
+  if (pathname === "/refused-goods") {
+    return json(200, { as_of: new Date().toISOString(), list_version: 1, categories: ["CASH"] });
+  }
+  if (pathname === "/collection-address") return problem(404, "not_found");
   return json(200, { as_of: new Date().toISOString(), items: [], next_cursor: null });
 });
 

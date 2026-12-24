@@ -1,6 +1,11 @@
 "use client";
 
-import { ClockCircleOutlined, CloseCircleFilled, DisconnectOutlined } from "@ant-design/icons";
+import {
+  ClockCircleOutlined,
+  CloseCircleFilled,
+  DisconnectOutlined,
+  LockOutlined,
+} from "@ant-design/icons";
 import { Button, Input } from "antd";
 import { type SyntheticEvent, useEffect, useEffectEvent, useRef } from "react";
 
@@ -39,6 +44,15 @@ function RefusalNotice({ refusal, method }: { refusal: SignInRefusal; method: Si
           Icon={ClockCircleOutlined}
           title={t("signIn.expired.title")}
           body={t("signIn.expired.body")}
+        />
+      );
+    case "passwordNeeded":
+      return (
+        <Notice
+          tone="attention"
+          Icon={LockOutlined}
+          title={t("signIn.passwordNeeded.title")}
+          body={t("signIn.passwordNeeded.body")}
         />
       );
     case "tooMany":
@@ -141,10 +155,15 @@ function PhoneField({ workflow }: { workflow: SignInWorkflow }) {
 
 function CodeField({ workflow }: { workflow: SignInWorkflow }) {
   const { t } = useLanguage();
-  const { values, problems, change, askForCode, changePhone, isBusy } = workflow;
+  const { values, problems, isStaffCodeSent, isBusy } = workflow;
+  const { change, choose, askForCode, askForStaffCode, changePhone } = workflow;
   return (
     <>
-      <p role="status">{t("signIn.codeSent", { phone: values.phone.trim() })}</p>
+      <p role="status">
+        {isStaffCodeSent
+          ? t("signIn.staffCodeSent")
+          : t("signIn.codeSent", { phone: values.phone.trim() })}
+      </p>
       <Field label={t("signIn.code")} problem={problems.code && t(problems.code)}>
         {(control) => (
           <Input
@@ -160,11 +179,14 @@ function CodeField({ workflow }: { workflow: SignInWorkflow }) {
         )}
       </Field>
       <div className={styles.choices}>
-        <Button disabled={isBusy} onClick={askForCode}>
+        <Button disabled={isBusy} onClick={isStaffCodeSent ? askForStaffCode : askForCode}>
           {t("signIn.newCode")}
         </Button>
-        <Button disabled={isBusy} onClick={changePhone}>
-          {t("signIn.changePhone")}
+        <Button
+          disabled={isBusy}
+          onClick={isStaffCodeSent ? () => choose("password") : changePhone}
+        >
+          {t(isStaffCodeSent ? "signIn.startAgain" : "signIn.changePhone")}
         </Button>
       </div>
     </>
@@ -174,7 +196,17 @@ function CodeField({ workflow }: { workflow: SignInWorkflow }) {
 const METHODS = ["password", "phone"] as const;
 
 export function SignInView(workflow: SignInWorkflow) {
-  const { method, refusal, isWaitingForCode, isBusy, change, choose, submit } = workflow;
+  const {
+    method,
+    proof,
+    refusal,
+    isWaitingForCode,
+    isStaffCodeSent,
+    isBusy,
+    change,
+    choose,
+    submit,
+  } = workflow;
   const { t } = useLanguage();
   const action =
     method === "phone" && !isWaitingForCode ? t("signIn.sendCode") : t("signIn.submit");
@@ -213,13 +245,13 @@ export function SignInView(workflow: SignInWorkflow) {
             </Button>
           ))}
         </div>
-        {refusal ? <RefusalNotice refusal={refusal} method={method} /> : null}
+        {refusal ? <RefusalNotice refusal={refusal} method={proof} /> : null}
         {/* POST, so a submit before the page is ready never puts a password in the address bar. */}
         <form ref={form} method="post" noValidate className={styles.form} onSubmit={onSubmit}>
-          {method === "password" ? (
-            <PasswordFields workflow={workflow} />
-          ) : isWaitingForCode ? (
+          {isWaitingForCode || isStaffCodeSent ? (
             <CodeField workflow={workflow} />
+          ) : method === "password" ? (
+            <PasswordFields workflow={workflow} />
           ) : (
             <PhoneField workflow={workflow} />
           )}
@@ -227,7 +259,7 @@ export function SignInView(workflow: SignInWorkflow) {
             {action}
           </Button>
         </form>
-        {method === "password" ? (
+        {method === "password" && !isStaffCodeSent ? (
           <div className={styles.form}>
             <p>{t("signIn.forgotten.body")}</p>
             <Button disabled={isBusy} onClick={() => choose("phone")}>

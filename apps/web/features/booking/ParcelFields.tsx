@@ -8,6 +8,7 @@ import { formatSides, formatWeight } from "../../lib/format/parcel";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
 import { emptyForm, PRESET_IDS, presetOf, presets, sizeOf } from "./model";
+import { RefusedGoodsFields } from "./RefusedGoodsFields";
 import type { BookingWorkflow } from "./useBooking";
 
 const measures = [
@@ -83,6 +84,7 @@ export function ParcelFields({ workflow }: { workflow: BookingWorkflow }) {
       </Field>
       <Field
         label={t("book.declaredValue")}
+        hint={t("book.declaredValue.hint")}
         problem={problems.declaredValue && t(problems.declaredValue)}
       >
         {(control) => (
@@ -95,6 +97,7 @@ export function ParcelFields({ workflow }: { workflow: BookingWorkflow }) {
           />
         )}
       </Field>
+      <RefusedGoodsFields workflow={workflow} />
       <div>
         <Checkbox
           checked={form.acceptsRule}

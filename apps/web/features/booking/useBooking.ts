@@ -7,9 +7,10 @@ import { intentAfter, intentFor, newIdempotencyKey } from "../../lib/api/intent"
 import type { Problem } from "../../lib/api/problem";
 import { useClock } from "../../lib/clock/ClockProvider";
 import { priceChangeOf } from "./adapter";
-import { type Draft, draftState, isKeySpent, newDraft } from "./drafts";
+import { type Draft, type DraftRefusal, draftState, isKeySpent, newDraft } from "./drafts";
 import {
   type BookingForm,
+  type BookingRules,
   bookingRequest,
   type FieldProblems,
   hasProblems,
@@ -27,6 +28,7 @@ import {
   type Receipt,
 } from "./port";
 import { fieldProblemsFrom, refusalFor, sectionOf } from "./refusals";
+import { useBookingRules } from "./useBookingRules";
 import type { Outbox } from "./useOutbox";
 import { useQuote } from "./useQuote";
 
@@ -40,9 +42,7 @@ export type BookingResult =
   | { kind: "saved"; isKept: boolean };
 
 /** Why the last try did not book anything. */
-export interface BookingRefusal {
-  code: string;
-  reference: string | null;
+export interface BookingRefusal extends DraftRefusal {
   /** The server's own words, for a code this page does not know. */
   message: string;
 }
@@ -69,7 +69,7 @@ export interface BookingOptions {
 export function useBooking(options: BookingOptions) {
   const { port, outbox, online, initial, collectionArea, onWork, onSessionLost } = options;
   const clock = useClock();
-  const [draft, setDraft] = useState<Draft>(() => {
+  const [held, setDraft] = useState<Draft>(() => {
     if (initial) return initial;
     const fresh = newDraft(newIdempotencyKey, clock());
     return { ...fresh, form: { ...fresh.form, fromArea: collectionArea.read() } };
@@ -85,8 +85,16 @@ export function useBooking(options: BookingOptions) {
   const [isSending, setIsSending] = useState(false);
   const [ownResult, setOwnResult] = useState<BookingResult | null>(null);
 
+  const known = useBookingRules(port, online);
+  const { areas, goods, collection } = known;
+  const rules = useMemo<BookingRules>(() => ({ areas, goods }), [areas, goods]);
+  const fromArea = collection === undefined ? held.form.fromArea : (collection?.area ?? "");
+  const draft = useMemo<Draft>(
+    () => (held.form.fromArea === fromArea ? held : { ...held, form: { ...held.form, fromArea } }),
+    [held, fromArea],
+  );
   const { form } = draft;
-  const request = useMemo(() => quoteRequestOf(form), [form]);
+  const request = useMemo(() => quoteRequestOf(form, rules), [form, rules]);
   const quote = useQuote({ ask: port.quote, request, online });
   const offered =
     quote.state.kind === "ready"
@@ -137,7 +145,12 @@ export function useBooking(options: BookingOptions) {
   /** Shows what is wrong and goes to the first place it can be fixed. */
   const isAccepted = (sections: readonly Section[]): boolean => {
     const checked = online ? sections : sections.filter((section) => section !== "service");
-    const found = problemsIn(form, checked);
+    const found = problemsIn(form, checked, rules);
+    if (!online) {
+      // These can only be answered online, and are asked for before the draft is sent.
+      if (collection === undefined) delete found.fromArea;
+      if (goods === null) delete found.refusedGoods;
+    }
     setProblems(found);
     const first = sectionOf(found);
     if (first) {
@@ -148,16 +161,17 @@ export function useBooking(options: BookingOptions) {
   };
 
   const refuse = (problem: Problem) => {
-    const { code, reference, message } = problem;
+    const { code, reference, message, details } = problem;
     if (code === ORGANISATION_CHANGED || problem.status === 401) onSessionLost();
-    const known = refusalFor(code);
+    const answer = refusalFor(code);
     const found = fieldProblemsFrom(problem.fields);
-    if (known?.field) found[known.field] = known.message;
+    if (answer?.field) found[answer.field] = answer.message;
     setProblems(found);
-    setRefusal({ code, reference, message });
+    setRefusal({ code, reference, message, details });
     const changed = priceChangeOf(problem);
     setPriceChange(changed);
-    if (known?.needsNewPrice && !changed) quote.reload();
+    if (answer?.needsNewRules) known.reload();
+    if (answer?.needsNewPrice && !changed) quote.reload();
     const section = sectionOf(found);
     if (section) setStep(section);
     setCorrections((count) => count + 1);
@@ -222,6 +236,8 @@ export function useBooking(options: BookingOptions) {
   return {
     draft,
     form,
+    known,
+    rules,
     step,
     problems,
     refusal,
@@ -235,6 +251,10 @@ export function useBooking(options: BookingOptions) {
     isStored: stored !== null,
     change,
     setForm,
+    collectionMoved: () => {
+      setPriceChange(null);
+      known.reload();
+    },
     goTo: setStep,
     next: () => {
       if (step === "review") return;

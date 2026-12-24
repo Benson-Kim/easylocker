@@ -18,7 +18,15 @@ import { Booking } from "./Booking";
 import { type Draft, newDraft } from "./drafts";
 import { deviceDrafts } from "./draftStorage";
 import { emptyForm } from "./model";
-import { doorForm, fakeBookingPort, fakeStorage, place, quoteOf, saved } from "./testing";
+import {
+  collection,
+  doorForm,
+  fakeBookingPort,
+  fakeStorage,
+  place,
+  quoteOf,
+  saved,
+} from "./testing";
 import { useOutbox } from "./useOutbox";
 
 vi.mock("next/navigation", () => ({
@@ -34,6 +42,7 @@ const onWork = vi.fn();
 const onSessionLost = vi.fn();
 const collectionArea = { read: () => "", write: vi.fn() };
 
+let canSetCollection = true;
 let made = 0;
 const draftOf = (form = doorForm): Draft => newDraft(() => `draft-key-${(made += 1)}`, 1, form);
 
@@ -49,7 +58,7 @@ function Page({ initial, online = true }: { initial: Draft | null; online?: bool
     collectionArea,
     onWork,
     onSessionLost,
-    access: { canPick: true, canSave: true },
+    access: { canPick: true, canSave: true, canSetCollection },
     onAnother: () => setRound(round + 1),
     onDiscarded: vi.fn(),
   });
@@ -71,6 +80,7 @@ beforeEach(() => {
   store = deviceDrafts(() => storage, window);
   port = fakeBookingPort();
   setScreen("wide");
+  canSetCollection = true;
 });
 afterEach(cleanup);
 
@@ -147,7 +157,7 @@ describe("booking a parcel", () => {
 
   test("a service without a price says why", async () => {
     open();
-    expect(await screen.findByText(/Same day: We do not serve this route yet/)).toBeTruthy();
+    expect(await screen.findByText(/Same day: Not offered on this route yet/)).toBeTruthy();
   });
 
   test("a price that could not be loaded can be asked for again", async () => {
@@ -157,6 +167,127 @@ describe("booking a parcel", () => {
     port.quote.mockResolvedValue(quoteOf());
     await press(button("Try again"));
     expect(await screen.findByRole("radio", { name: /Next day/ })).toBeTruthy();
+  });
+});
+
+describe("what a seller must say and set first", () => {
+  const goods = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+
+  test("goods we do not carry stop the booking before anything is sent", async () => {
+    open(draftOf({ ...doorForm, refusedGoods: null }));
+    await screen.findByRole("checkbox", { name: "Cash" });
+    await press(button("Check the booking"));
+    expect(screen.getByText("Answer this to go on.")).toBeTruthy();
+    await press(goods("Medicines"));
+    expect(screen.getByText(/We do not carry this: Medicines/)).toBeTruthy();
+    await press(button("Check the booking"));
+    expect(screen.queryByText("Is everything right?")).toBeNull();
+    await press(goods("Medicines"));
+    expect(goods("None of these").checked).toBe(false);
+    await press(goods("None of these"));
+    await toReview();
+    expect(screen.getByText("Goods we do not carry")).toBeTruthy();
+    await press(button("Confirm booking"));
+    expect(port.book.mock.calls[0]?.[0]).toMatchObject({
+      declaredValue: "3000",
+      refusedGoods: { listVersion: 1, contains: [] },
+      dropOffId: null,
+    });
+  });
+
+  test("an answer to an older list has to be given again", async () => {
+    port.refusedGoods.mockResolvedValue({ version: 2, categories: ["CASH"] });
+    open();
+    await screen.findByRole("checkbox", { name: "Cash" });
+    expect(goods("None of these").checked).toBe(false);
+    await press(button("Check the booking"));
+    expect(screen.getByText("Answer this to go on.")).toBeTruthy();
+  });
+
+  test("the price starts at the collection address, whatever the draft remembered", async () => {
+    port.collectionAddress.mockResolvedValue({ ...collection, area: "Nairobi CBD" });
+    open();
+    await toReview();
+    expect(port.quote.mock.calls.at(-1)?.[0]).toMatchObject({ fromArea: "Nairobi CBD" });
+  });
+
+  test("an administrator sets a missing collection address on the spot", async () => {
+    port.collectionAddress.mockResolvedValue(null);
+    open();
+    const set = await screen.findByRole("button", { name: "Set the collection address" });
+    await press(button("Check the booking"));
+    await waitFor(() => expect(document.activeElement).toBe(set));
+    await press(set);
+    type("Area we collect from", "Atlantis");
+    type("Address we collect from", "Shop 4");
+    await press(button("Save for all parcels"));
+    expect(screen.getByText(/We do not serve that area/)).toBeTruthy();
+    expect(port.setCollectionAddress).not.toHaveBeenCalled();
+    type("Area we collect from", "westlands");
+    port.collectionAddress.mockResolvedValue(collection);
+    await press(button("Save for all parcels"));
+    expect(port.setCollectionAddress).toHaveBeenCalledWith(
+      { version: 0, area: "westlands", text: "Shop 4", landmark: null },
+      expect.any(String),
+    );
+    expect(await screen.findByText("Westlands, Shop 4")).toBeTruthy();
+  });
+
+  test("a colleague's newer collection address is shown before it is replaced", async () => {
+    port.setCollectionAddress.mockRejectedValueOnce(refused(409, "stale_version"));
+    open();
+    await press(await screen.findByRole("button", { name: "Change the collection address" }));
+    port.collectionAddress.mockResolvedValue({ ...collection, version: 3, text: "Shop 9" });
+    await press(button("Save for all parcels"));
+    expect(await screen.findByText("Westlands, Shop 9")).toBeTruthy();
+    expect(field("Address we collect from").value).toBe("Shop 4");
+    await press(button("Save for all parcels"));
+    expect(port.setCollectionAddress.mock.calls[1]?.[0]).toMatchObject({ version: 3 });
+  });
+
+  test("someone who may not set it is told whom to ask", async () => {
+    canSetCollection = false;
+    port.collectionAddress.mockResolvedValue(null);
+    open();
+    expect(await screen.findByText(/Ask an administrator of your organisation/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Set the collection address" })).toBeNull();
+  });
+
+  test("an area we do not serve is caught without asking for a price", async () => {
+    open(draftOf({ ...doorForm, toArea: "Atlantis" }));
+    await screen.findByText("Westlands, Shop 4");
+    await press(button("Check the booking"));
+    expect(screen.getByText(/We do not serve that area/)).toBeTruthy();
+  });
+
+  test("no route is explained with both areas", async () => {
+    port.quote.mockResolvedValue({
+      ...quoteOf(),
+      options: [],
+      missing: [{ service: null, reason: "no_route" }],
+    });
+    open();
+    expect(await screen.findByText(/We have no route from Westlands to Thika yet/)).toBeTruthy();
+  });
+
+  test("a parcel can be taken to a point, and then says so after booking", async () => {
+    port.book.mockResolvedValueOnce({
+      parcelId: "p1",
+      trackingNumber: "4821709355128",
+      total: { minor: 1, currency: "KES" },
+      needsContentsCheck: true,
+    });
+    open();
+    await press(screen.getByRole("radio", { name: /You take it to a pickup point/ }));
+    await press(button("Check the booking"));
+    expect(screen.getByText("Choose the point you take it to.")).toBeTruthy();
+    await press(await screen.findByRole("radio", { name: /Place b/ }));
+    await toReview();
+    expect(screen.getByText("You take it to Place b, Thika")).toBeTruthy();
+    await press(button("Confirm booking"));
+    expect(port.book.mock.calls[0]?.[0]).toMatchObject({ dropOffId: "b" });
+    expect(await screen.findByText(/do not seal it yet/)).toBeTruthy();
+    expect(screen.getByText("Take it to Place b.")).toBeTruthy();
   });
 });
 
@@ -192,6 +323,55 @@ describe("when the server says no", () => {
     const amount = field("Amount the recipient pays you, if any");
     expect(amount.getAttribute("aria-invalid")).toBe("true");
     await waitFor(() => expect(document.activeElement).toBe(amount));
+  });
+
+  test.each([
+    [
+      "daily_parcel_limit",
+      { limit: 10, booked: 10, resets_at: "2026-12-25T21:00:00+00:00" },
+      /can book 10 parcels a day.*from 26 December, 00:00/,
+    ],
+    [
+      "declared_value_too_high",
+      { maximum: { amount: "10000.00", currency: "KES" } },
+      /worth up to KES.10,000/,
+    ],
+    ["staffed_point_needed", { first_parcels: 3, handed_over: 0 }, /first 3 parcels pass a pickup/],
+    ["contents_refused", { categories: ["ALCOHOL", "CASH"] }, /do not carry this: Alcohol, Cash/],
+    [
+      "pickup_area_mismatch",
+      { quoted_area: "Westlands", collection_area: "Karen" },
+      /for a pickup in Westlands, but your collection address is now in Karen/,
+    ],
+    ["daily_parcel_limit", {}, /reached the number of parcels/],
+    ["drop_off_unavailable", {}, /point you chose takes no parcels/],
+  ])("%s says what to do next", async (code, details, words) => {
+    await refuse(refused(409, code, { details }));
+    expect((await screen.findAllByText(words)).length).toBeGreaterThan(0);
+    expect(kept()[0]).toMatchObject({ attempt: null, refusal: { code, details } });
+  });
+
+  test("a moved collection address asks for a price from there", async () => {
+    open();
+    await toReview();
+    port.book.mockRejectedValueOnce(refused(409, "pickup_area_mismatch"));
+    port.collectionAddress.mockResolvedValue({ ...collection, version: 3, area: "Nairobi CBD" });
+    await press(button("Confirm booking"));
+    await waitFor(() =>
+      expect(port.quote.mock.calls.at(-1)?.[0]).toMatchObject({ fromArea: "Nairobi CBD" }),
+    );
+  });
+
+  test("a list that changed is loaded again and asked again", async () => {
+    open();
+    await toReview();
+    port.book.mockRejectedValueOnce(refused(409, "refused_goods_list_changed"));
+    port.refusedGoods.mockResolvedValue({ version: 2, categories: ["CASH", "TOBACCO"] });
+    await press(button("Confirm booking"));
+    expect(await screen.findByRole("checkbox", { name: "Tobacco" })).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "None of these" }).checked).toBe(
+      false,
+    );
   });
 
   test("paused pay on delivery is a refusal, not something to keep asking", async () => {
@@ -257,6 +437,15 @@ describe("offline and unanswered", () => {
     expect(port.quote).not.toHaveBeenCalled();
   });
 
+  test("offline, what only the server knows is asked for later, not demanded now", async () => {
+    port.refusedGoods.mockRejectedValue(lost());
+    port.collectionAddress.mockRejectedValue(lost());
+    open(draftOf({ ...doorForm, refusedGoods: null, fromArea: "" }), false);
+    await press(button("Check the booking"));
+    await press(button("Save on this device"));
+    expect(kept()).toHaveLength(1);
+  });
+
   test("a saved draft is never sent by itself, even when the network is back", async () => {
     store.save(owner, draftOf());
     const view = open(kept()[0] ?? null, false);
@@ -301,6 +490,7 @@ describe("offline and unanswered", () => {
       parcelId: "p1",
       trackingNumber: "4821709355128",
       total: { minor: 1, currency: "KES" },
+      needsContentsCheck: false,
     } as never);
     expect(await screen.findByText("The parcel is booked")).toBeTruthy();
   });

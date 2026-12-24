@@ -3,8 +3,9 @@ import { moneyFromApi, typedAmount } from "../../lib/format/amount";
 import { formatSides, formatWeight, priceLineLabel } from "../../lib/format/parcel";
 import { formatMoney } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
-import { type BookingForm, payOnDeliveryOf, type Section, sizeOf } from "./model";
+import { type BookingForm, dropOffOf, payOnDeliveryOf, type Section, sizeOf } from "./model";
 import type { DestinationKind, QuoteOption } from "./port";
+import { namesOfGoods } from "./refusedGoods";
 
 type Words = Pick<Translator, "t">;
 const CURRENCY = "KES";
@@ -29,6 +30,7 @@ export interface ReviewPart {
 /** Everything that will be sent, in the order it was asked for. */
 export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }: Words) {
   const size = sizeOf(form);
+  const dropOff = dropOffOf(form);
   const payOnDelivery = moneyFromApi(payOnDeliveryOf(form), option?.total.currency ?? CURRENCY);
   const declared = typedAmount(form.declaredValue);
   const where =
@@ -62,11 +64,25 @@ export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }
               },
             ]
           : []),
+        ...(form.refusedGoods
+          ? [
+              {
+                label: t("book.refusedGoods.label"),
+                value: namesOfGoods(form.refusedGoods.contains, t) || t("book.refusedGoods.none"),
+              },
+            ]
+          : []),
       ],
     },
     {
       section: "destination",
       items: [
+        {
+          label: t("book.handOver"),
+          value: form.isDroppedOff
+            ? t("book.handOver.at", { place: joined(dropOff?.name, dropOff?.area) })
+            : t("book.handOver.rider"),
+        },
         { label: t("book.fromArea"), value: form.fromArea.trim() },
         { label: t(destinations[form.kind]), value: where },
       ],

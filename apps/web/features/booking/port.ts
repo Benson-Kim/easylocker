@@ -1,3 +1,4 @@
+import type { NotOffered, RefusedGoodsView } from "@easylocker/contracts";
 import type { ParcelSize } from "@easylocker/rules";
 
 import type { Money } from "../../lib/format/values";
@@ -44,6 +45,28 @@ export interface PlaceQuery {
   cursor: string | null;
 }
 
+export type RefusedGoods = RefusedGoodsView["categories"][number];
+
+/** What we do not carry. Each change of the list has a new version. */
+export interface RefusedGoodsList {
+  version: number;
+  categories: readonly RefusedGoods[];
+}
+
+export interface RefusedGoodsAnswer {
+  listVersion: number;
+  /** Empty when the parcel holds none of them. */
+  contains: readonly RefusedGoods[];
+}
+
+/** Where the seller's parcels are picked up. A price has to start in its area. */
+export interface CollectionAddress {
+  version: number;
+  area: string;
+  text: string;
+  landmark: string | null;
+}
+
 /** What the server needs to find the same price again. Only the adapter looks inside. */
 export interface QuoteReference {
   quoteId: string;
@@ -69,7 +92,7 @@ export interface QuoteOption {
   expiresAt: number;
 }
 
-export type MissingReason = "no_rate" | "location_unavailable" | "parcel_too_big";
+export type MissingReason = NotOffered;
 
 export interface Quote {
   asOf: number;
@@ -84,7 +107,10 @@ export interface BookingRequest {
   recipient: { name: string; phone: string; phoneAgain: string; email: string | null };
   size: ParcelSize;
   contents: string;
-  declaredValue: string | null;
+  declaredValue: string;
+  refusedGoods: RefusedGoodsAnswer;
+  /** A staffed point where the seller hands the parcel over. Null when a rider collects it. */
+  dropOffId: string | null;
   acceptsRule: boolean;
   payOnDelivery: string;
 }
@@ -93,6 +119,8 @@ export interface Receipt {
   parcelId: string;
   trackingNumber: string;
   total: Money;
+  /** Whoever takes the parcel has to see what is inside before it is sealed. */
+  needsContentsCheck: boolean;
 }
 
 export interface Page<Item> {
@@ -117,6 +145,13 @@ export interface RecipientChange {
 
 /** Every call rejects with ApiFailure. */
 export interface BookingPort {
+  /** Every area we serve, by its own name. */
+  areas: (signal: AbortSignal) => Promise<readonly string[]>;
+  refusedGoods: (signal: AbortSignal) => Promise<RefusedGoodsList>;
+  /** Null while there is none. */
+  collectionAddress: (signal: AbortSignal) => Promise<CollectionAddress | null>;
+  /** `version` is the one on screen, or 0 when there was none. */
+  setCollectionAddress: (address: CollectionAddress, key: string) => Promise<unknown>;
   quote: (request: QuoteRequest, signal: AbortSignal) => Promise<Quote>;
   places: (query: PlaceQuery, signal: AbortSignal) => Promise<Page<Place>>;
   recipients: (search: string, signal: AbortSignal) => Promise<Page<SavedRecipient>>;

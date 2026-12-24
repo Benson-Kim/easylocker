@@ -12,7 +12,7 @@ import { BookingNotices } from "./BookingNotices";
 import { BookingResultView } from "./BookingResultView";
 import { DestinationFields } from "./DestinationFields";
 import { DiscardButton } from "./DiscardButton";
-import { SECTIONS } from "./model";
+import { dropOffOf, SECTIONS } from "./model";
 import { ParcelFields } from "./ParcelFields";
 import type { BookingPort } from "./port";
 import { type RecipientAccess, RecipientFields } from "./RecipientFields";
@@ -25,7 +25,7 @@ const STEPS: readonly Step[] = [...SECTIONS, "review"];
 export interface BookingViewProps {
   workflow: BookingWorkflow;
   port: BookingPort;
-  access: RecipientAccess;
+  access: RecipientAccess & { canSetCollection: boolean };
   onAnother: () => void;
   onDiscarded: () => void;
 }
@@ -87,13 +87,26 @@ export function BookingView(props: BookingViewProps) {
     onDiscarded();
   };
   if (result) {
-    return <BookingResultView result={result} onAnother={onAnother} onDiscard={discard} />;
+    return (
+      <BookingResultView
+        result={result}
+        dropOff={dropOffOf(workflow.form)?.name ?? null}
+        onAnother={onAnother}
+        onDiscard={discard}
+      />
+    );
   }
 
   const content: Record<Step, ReactNode> = {
     recipient: <RecipientFields workflow={workflow} port={port} access={access} />,
     parcel: <ParcelFields workflow={workflow} />,
-    destination: <DestinationFields workflow={workflow} port={port} />,
+    destination: (
+      <DestinationFields
+        workflow={workflow}
+        port={port}
+        canSetCollection={access.canSetCollection}
+      />
+    ),
     service: <ServiceFields workflow={workflow} />,
     review: <ReviewFields workflow={workflow} />,
   };

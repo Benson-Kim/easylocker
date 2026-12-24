@@ -66,6 +66,9 @@ const parcel = (more: Partial<ParcelDetails> = {}): ParcelDetails => ({
   cancellation: null,
   canCancel: false,
   canRequestReturn: false,
+  needsContentsCheck: false,
+  isDroppedOff: false,
+  collectedFrom: "Westlands",
   ...more,
 });
 
@@ -73,15 +76,17 @@ const port = {
   load: vi.fn<ParcelDetailPort["load"]>(),
   cancel: vi.fn<ParcelDetailPort["cancel"]>(),
   requestReturn: vi.fn<ParcelDetailPort["requestReturn"]>(),
+  keepPlace: vi.fn<ParcelDetailPort["keepPlace"]>(),
 };
-const open = (online = true) =>
-  showPage(createElement(ParcelDetail, { port, parcelId: "p1", online }));
+const open = (online = true, canKeepPlace = true) =>
+  showPage(createElement(ParcelDetail, { port, parcelId: "p1", online, canKeepPlace }));
 
 beforeEach(() => {
   vi.resetAllMocks();
   port.load.mockResolvedValue(parcel());
   port.cancel.mockResolvedValue({});
   port.requestReturn.mockResolvedValue({});
+  port.keepPlace.mockResolvedValue({ keptUntil: Date.parse("2026-12-27T15:00:00Z") });
   setScreen("wide");
 });
 afterEach(cleanup);
@@ -176,6 +181,53 @@ describe("the parcel", () => {
     open(false);
     expect(await screen.findByText("This parcel may have moved since then")).toBeTruthy();
     expect(screen.getByText("Achieng Odhiambo")).toBeTruthy();
+  });
+});
+
+describe("before the parcel is handed over", () => {
+  test("a parcel whose contents must be seen says not to seal it, until it has left", async () => {
+    port.load.mockResolvedValue(parcel({ needsContentsCheck: true, isDroppedOff: true }));
+    open();
+    expect(await screen.findByText("Do not seal this parcel yet")).toBeTruthy();
+    expect(screen.getByText("You take it to a pickup point")).toBeTruthy();
+    cleanup();
+    port.load.mockResolvedValue(parcel({ needsContentsCheck: true, status: "IN_TRANSIT" }));
+    open();
+    await screen.findByText("Achieng Odhiambo");
+    expect(screen.queryByText("Do not seal this parcel yet")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Keep a place" })).toBeNull();
+  });
+
+  test("a place that ran out can be taken again, and says until when", async () => {
+    open();
+    await press(await screen.findByRole("button", { name: "Keep a place" }));
+    expect(port.keepPlace).toHaveBeenCalledWith({ parcelId: "p1" }, expect.any(String));
+    expect(await screen.findByText("A place is kept until 27 December, 18:00")).toBeTruthy();
+  });
+
+  test.each([
+    ["no_capacity", "This place is full"],
+    ["location_unavailable", "This place takes no parcels at the moment"],
+    ["not_possible_in_this_state", "This is no longer possible"],
+  ])("%s says what is left to do", async (code, title) => {
+    port.keepPlace.mockRejectedValue(refused(409, code));
+    open();
+    await press(await screen.findByRole("button", { name: "Keep a place" }));
+    expect(await screen.findByText(title)).toBeTruthy();
+  });
+
+  test("it is not offered for a door, nor to someone who may not book", async () => {
+    open(true, false);
+    await screen.findByText("Achieng Odhiambo");
+    expect(screen.queryByRole("button", { name: "Keep a place" })).toBeNull();
+    cleanup();
+    const address = { text: "House 9", landmark: null };
+    port.load.mockResolvedValue(
+      parcel({ destination: { kind: "DOOR", name: "House 9", address, place: null } }),
+    );
+    open();
+    await screen.findByText("Achieng Odhiambo");
+    expect(screen.queryByRole("button", { name: "Keep a place" })).toBeNull();
   });
 });
 

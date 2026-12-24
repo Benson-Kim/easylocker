@@ -61,6 +61,10 @@ export interface ParcelDetails {
   cancellation: { reason: CancelReason; note: string | null } | null;
   canCancel: boolean;
   canRequestReturn: boolean;
+  /** Whoever takes the parcel has to see what is inside before it is sealed. */
+  needsContentsCheck: boolean;
+  isDroppedOff: boolean;
+  collectedFrom: string | null;
 }
 
 export interface CancelRequest {
@@ -74,5 +78,7 @@ export interface CancelRequest {
 export interface ParcelDetailPort {
   load: (parcelId: string, signal: AbortSignal) => Promise<ParcelDetails>;
   cancel: (request: CancelRequest, key: string) => Promise<unknown>;
+  /** Takes a place at the point or locker again. Harmless while one is still kept. */
+  keepPlace: (request: { parcelId: string }, key: string) => Promise<{ keptUntil: number }>;
   requestReturn: (request: { parcelId: string; version: number }, key: string) => Promise<unknown>;
 }

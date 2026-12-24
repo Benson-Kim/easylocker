@@ -19,6 +19,7 @@ function Options({ workflow, quote }: { workflow: BookingWorkflow; quote: Quote 
   const labelId = useId();
   const problemId = useId();
   const { options, missing } = quote;
+  const to = form.kind === "DOOR" ? form.toArea.trim() : (form.place?.area ?? "");
   const soonest = options.length > 0 ? Math.min(...options.map((one) => one.expiresAt)) : null;
   return (
     <>
@@ -53,7 +54,10 @@ function Options({ workflow, quote }: { workflow: BookingWorkflow; quote: Quote 
       </Radio.Group>
       {missing.map(({ service, reason }) => (
         <p key={`${service}-${reason}`} className={styles.quiet}>
-          {[service ? `${t(`service.${service}`)}:` : "", t(`book.missing.${reason}`)]
+          {[
+            service ? `${t(`service.${service}`)}:` : "",
+            t(`book.missing.${reason}`, { from: form.fromArea, to }),
+          ]
             .join(" ")
             .trim()}
         </p>

@@ -51,6 +51,11 @@ function bookingBody(request: BookingRequest): BookingDto {
     },
     contents: request.contents,
     declared_value: request.declaredValue,
+    refused_goods: {
+      list_version: request.refusedGoods.listVersion,
+      contains: [...request.refusedGoods.contains],
+    },
+    drop_off_location_id: request.dropOffId,
     accepts_prohibited_items_rule: request.acceptsRule,
     pay_on_delivery: request.payOnDelivery,
   };
@@ -71,6 +76,28 @@ async function requireOrganisation(api: ApiClient, organisationId: string, clock
 
 export function bookingAdapter(api: ApiClient, organisationId: string, clock: Clock): BookingPort {
   return {
+    areas: async (signal) => (await api.areas(signal)).items.map(({ name }) => name),
+    refusedGoods: async (signal) => {
+      const { list_version, categories } = await api.refusedGoods(signal);
+      return { version: list_version, categories };
+    },
+    collectionAddress: async (signal) => {
+      try {
+        const { version, address } = await api.collectionAddress(signal);
+        const { area, text, landmark } = address;
+        return { version, area: area ?? "", text, landmark };
+      } catch (error) {
+        if (error instanceof ApiFailure && error.problem.code === "not_found") {
+          return null;
+        }
+        throw error;
+      }
+    },
+    setCollectionAddress: async ({ version, area, text, landmark }, key) => {
+      // Two writes under one intent: a repeat finds the same address again and points to it once.
+      const { id } = await api.enterAddress({ area, text, landmark }, `${key}-address`);
+      await api.setCollectionAddress({ version, address_id: id }, key);
+    },
     quote: async ({ fromArea, to, size }, signal) => {
       const answer = await api.quote(
         {
@@ -166,10 +193,14 @@ export function bookingAdapter(api: ApiClient, organisationId: string, clock: Cl
       (await api.enterAddress({ area, text, landmark }, key)).id,
     book: async (request, key) => {
       await requireOrganisation(api, organisationId, clock);
-      const { id, tracking_number, price } = await api.bookParcel(bookingBody(request), key);
+      const { id, tracking_number, price, contents_check_required } = await api.bookParcel(
+        bookingBody(request),
+        key,
+      );
       return {
         parcelId: id,
         trackingNumber: tracking_number,
+        needsContentsCheck: contents_check_required,
         total: moneyFromApi(price.total, price.currency),
       };
     },

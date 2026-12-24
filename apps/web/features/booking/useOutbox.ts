@@ -89,8 +89,9 @@ export function useOutbox({ store, book, owner, online }: OutboxOptions) {
             store.save(owner, draft);
             return { kind: "notLookedAt", problem };
           }
-          const { code, reference } = problem;
-          const refused = afterRefusal(confirmed, { code, reference }, newIdempotencyKey);
+          const { code, reference, details } = problem;
+          const refusal = { code, reference, details };
+          const refused = afterRefusal(confirmed, refusal, newIdempotencyKey);
           store.save(owner, refused);
           return { kind: "refused", problem, draft: refused };
         } finally {

@@ -87,6 +87,13 @@ function contentItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
       ? [{ label: t("parcel.declaredValue"), value: formatMoney(parcel.declaredValue) }]
       : []),
     { label: t("parcel.service"), value: t(`service.${parcel.service}`) },
+    {
+      label: t("book.handOver"),
+      value: t(parcel.isDroppedOff ? "book.handOver.self" : "book.handOver.rider"),
+    },
+    ...(parcel.collectedFrom && !parcel.isDroppedOff
+      ? [{ label: t("book.fromArea"), value: parcel.collectedFrom }]
+      : []),
   ];
 }
 
@@ -117,7 +124,13 @@ export interface ParcelScreen {
   cancelled: { reason: string; note: string | null } | null;
   canCancel: boolean;
   canRequestReturn: boolean;
+  needsContentsCheck: boolean;
+  /** The point or locker, while the seller still has the parcel and a place can run out. */
+  placeToKeep: string | null;
 }
+
+const WITH_SELLER = new Set(["BOOKED", "READY"]);
+const isStillWithSeller = ({ status }: ParcelDetails) => WITH_SELLER.has(status);
 
 export function parcelScreen(
   parcel: ParcelDetails,
@@ -149,12 +162,16 @@ export function parcelScreen(
     },
     canCancel: parcel.canCancel,
     canRequestReturn: parcel.canRequestReturn,
+    needsContentsCheck: parcel.needsContentsCheck && isStillWithSeller(parcel),
+    placeToKeep: place && isStillWithSeller(parcel) ? parcel.destination.name : null,
   };
 }
 
 export type ActionProblem =
   | { kind: "changed" }
   | { kind: "tooLate" }
+  | { kind: "placeFull" }
+  | { kind: "placeClosed" }
   | { kind: "unknown" }
   | { kind: "broken"; reference: string | null };
 
@@ -169,6 +186,8 @@ export function actionProblem(state: MutationState): ActionProblem | null {
   const { problem, isRefusal } = state.failure;
   if (!isRefusal) return { kind: "unknown" };
   if (problem.code === "stale_version") return { kind: "changed" };
+  if (problem.code === "no_capacity") return { kind: "placeFull" };
+  if (problem.code === "location_unavailable") return { kind: "placeClosed" };
   return TOO_LATE.has(problem.code)
     ? { kind: "tooLate" }
     : { kind: "broken", reference: problem.reference };

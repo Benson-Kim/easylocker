@@ -12,6 +12,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+/** A draft kept by an older version of this page has no answer yet to what was added since. */
+function withNewFields(value: unknown): unknown {
+  return isRecord(value) && isRecord(value.form)
+    ? { ...value, form: { ...emptyForm, ...value.form } }
+    : value;
+}
+
 function isDraft(value: unknown): value is Draft {
   if (!isRecord(value) || !isRecord(value.form)) return false;
   const { form } = value;
@@ -29,7 +36,7 @@ function isDraft(value: unknown): value is Draft {
 function parse(text: string | null): Draft[] {
   try {
     const stored: unknown = JSON.parse(text ?? "[]");
-    return Array.isArray(stored) ? stored.filter(isDraft) : [];
+    return Array.isArray(stored) ? stored.map(withNewFields).filter(isDraft) : [];
   } catch {
     return [];
   }

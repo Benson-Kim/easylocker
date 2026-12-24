@@ -23,7 +23,13 @@ const answers: Record<string, object> = {
   },
   "/api/session": { active_organisation_id: "seller" },
   "/api/addresses": { id: "address" },
-  "/api/parcels": { id: "p", tracking_number: "1", price: { total: "330.00", currency: "KES" } },
+  "/api/collection-address": { version: 4 },
+  "/api/parcels": {
+    id: "p",
+    tracking_number: "1",
+    price: { total: "330.00", currency: "KES" },
+    contents_check_required: true,
+  },
 };
 
 test("a booking names the quote, the whole option id and an address in the quoted area", async () => {
@@ -50,5 +56,43 @@ test("a booking names the quote, the whole option id and an address in the quote
   expect(sent("/api/parcels")).toMatchObject({
     quote_id: "quote-of-the-answer",
     option_id: "x".repeat(2_600),
+    declared_value: "3000",
+    refused_goods: { list_version: 1, contains: [] },
+    drop_off_location_id: null,
   });
+});
+
+const portWith = (fetch: typeof globalThis.fetch) =>
+  bookingAdapter(createApiClient({ fetch, clock: () => 0 }), "seller", () => 0);
+
+test("no collection address yet is an answer, any other failure is not", async () => {
+  const answer = (status: number, code: string) =>
+    portWith(async () =>
+      Response.json(
+        { error: { code, message: code, reference: "E7K4MQ29", fields: [] } },
+        { status },
+      ),
+    ).collectionAddress(new AbortController().signal);
+  expect(await answer(404, "not_found")).toBeNull();
+  await expect(answer(404, "not_forwarded")).rejects.toThrow();
+  await expect(answer(500, "internal")).rejects.toThrow();
+});
+
+test("setting the collection address enters it first, each write under its own key", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (url) => Response.json(answers[String(url)]));
+  const input = { version: 3, area: "Thika", text: "Shop 4", landmark: null };
+  await portWith(fetch).setCollectionAddress(input, "intent-key-0001");
+  const sent = fetch.mock.calls.map(([url, init]) => [
+    url,
+    new Headers(init?.headers).get("Idempotency-Key"),
+    JSON.parse(String(init?.body)) as unknown,
+  ]);
+  expect(sent).toEqual([
+    [
+      "/api/addresses",
+      "intent-key-0001-address",
+      { area: "Thika", text: "Shop 4", landmark: null },
+    ],
+    ["/api/collection-address", "intent-key-0001", { version: 3, address_id: "address" }],
+  ]);
 });

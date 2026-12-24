@@ -400,6 +400,12 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "signIn.tooMany.until": "Kuingia kumesimama kwa sasa. Jaribu tena saa {time}.",
   "signIn.tooMany.later": "Kuingia kumesimama kwa sasa. Jaribu tena baada ya dakika chache.",
   "signIn.waitUntil": "Subiri hadi saa {time} kabla ya kujaribu tena.",
+  "signIn.staffCodeSent":
+    "Nenosiri lako ni sahihi. Tumetuma msimbo kwenye simu yako. Uandike ili umalize kuingia.",
+  "signIn.startAgain": "Anza upya",
+  "signIn.passwordNeeded.title": "Ingia kwa barua pepe na nenosiri",
+  "signIn.passwordNeeded.body":
+    "Akaunti yako inahitaji vyote viwili. Baada ya nenosiri tutakutumia msimbo mpya.",
   "signIn.broken.title": "Hatukuweza kukuingiza",
 
   "parcels.column.date": "Lini",
@@ -470,6 +476,20 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "parcel.action.unknown.title": "Hatujui kama hii imefanikiwa",
   "parcel.action.unknown.body":
     "Hakuna jibu lililorudi. Kuangalia tena ni salama: inafanyika mara moja tu.",
+  "parcel.contentsCheck.title": "Usifunge kifurushi hiki bado",
+  "parcel.contentsCheck.body": "Anayekipokea kutoka kwako lazima aone kilichomo kwanza.",
+  "parcel.place.title": "Nafasi yako {place}",
+  "parcel.place.body":
+    "Tunakuwekea nafasi kwa muda mfupi baada ya kusajili. Kama kifurushi bado kiko kwako, unaweza kuwekewa nafasi tena.",
+  "parcel.place.keep": "Niwekee nafasi",
+  "parcel.place.done.title": "Nafasi imewekwa hadi {when}",
+  "parcel.place.done.body": "Kabidhi kifurushi kabla ya hapo.",
+  "parcel.action.placeFull.title": "Kituo hiki kimejaa",
+  "parcel.action.placeFull.body":
+    "Kifurushi bado kimesajiliwa. Jaribu tena baadaye, au ukifute na ukisajili kwenda kituo kingine.",
+  "parcel.action.placeClosed.title": "Kituo hiki hakipokei vifurushi kwa sasa",
+  "parcel.action.placeClosed.body":
+    "Kifurushi bado kimesajiliwa. Jaribu tena baadaye, au ukifute na ukisajili kwenda kituo kingine.",
   "parcel.action.broken.title": "Hii haikufanikiwa",
   "parcel.action.broken.body":
     "Hakuna kilichobadilika. Ikishindikana tena, waambie wahudumu namba hii.",
@@ -553,7 +573,7 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "book.height": "Kimo, cm",
   "book.weight": "Uzito, kg",
   "book.contents": "Ndani kuna nini?",
-  "book.declaredValue": "Kina thamani gani, kwa shilingi? Ukipenda",
+  "book.declaredValue": "Kina thamani gani, kwa shilingi?",
   "book.acceptsRule":
     "Hakina kitu kisichoruhusiwa, kama vile silaha, dawa za kulevya, pesa taslimu au kitu kinachoweza kuwaka au kulipuka.",
   "book.fromArea": "Tunakichukua wapi?",
@@ -585,7 +605,7 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "book.service.loading": "Tunatafuta bei…",
   "book.service.failed": "Hatukuweza kupata bei.",
   "book.service.until": "Bei hizi zinadumu hadi {time}.",
-  "book.missing.no_rate": "Bado hatuhudumii njia hii.",
+  "book.missing.no_rate": "Haipatikani kwenye njia hii bado.",
   "book.missing.location_unavailable": "Kituo hiki hakipokei vifurushi sasa.",
   "book.missing.parcel_too_big": "Kifurushi ni kikubwa au kizito mno.",
   "book.payOnDelivery": "Kiasi ambacho mpokeaji anakulipa, kama kipo",
@@ -610,7 +630,8 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "book.refused.alreadyBooked":
     "Bei hii tayari imetumika. Angalia vifurushi vyako kabla ya kutuma tena.",
   "book.refused.address": "Hatukuweza kutumia anwani hii. Iangalie na ujaribu tena.",
-  "book.refused.noRoute": "Bado hatuwezi kusafirisha kati ya maeneo haya mawili.",
+  "book.refused.noRoute":
+    "Bado hatuna njia kati ya maeneo haya mawili. Chagua mahali katika eneo lingine.",
   "book.refused.placeClosed": "Kituo hiki kimeacha kupokea vifurushi. Chagua kingine.",
   "book.refused.placeFull": "Kituo hiki kimejaa. Chagua kingine.",
   "book.refused.mustPrepay":
@@ -631,17 +652,88 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "book.problem.contents": "Eleza kilichomo.",
   "book.problem.amount": "Andika kiasi, kama vile 1500.",
   "book.problem.acceptsRule": "Weka alama hapa ili uendelee.",
-  "book.problem.fromArea": "Andika eneo tunalokichukulia.",
+  "book.problem.fromArea": "Weka eneo tunalokichukulia.",
   "book.problem.toArea": "Andika eneo la mpokeaji.",
   "book.problem.address": "Andika anwani.",
   "book.problem.landmark": "Fupisha maelezo haya.",
   "book.problem.place": "Chagua kituo.",
   "book.problem.tooBig": "Kifurushi ni kikubwa mno kwa kituo hiki.",
   "book.problem.service": "Chagua huduma.",
+  "refusedGoods.CASH": "Pesa taslimu",
+  "refusedGoods.MEDICINES": "Dawa",
+  "refusedGoods.ALCOHOL": "Pombe",
+  "refusedGoods.TOBACCO": "Tumbaku",
+  "refusedGoods.PERISHABLES": "Chakula au vitu vingine vinavyoharibika",
+  "book.refusedGoods": "Je, kina chochote kati ya hivi?",
+  "book.refusedGoods.none": "Hakuna kati ya hivi",
+  "book.refusedGoods.label": "Vitu tusivyosafirisha",
+  "book.refusedGoods.loading": "Tunapakia orodha…",
+  "book.refusedGoods.failed": "Hatukuweza kupakia orodha ya vitu tusivyosafirisha.",
+  "book.refusedGoods.offline": "Hauko mtandaoni. Utajibu hili kabla ya kutuma.",
+  "book.declaredValue.hint":
+    "Tunahitaji hili kwa kila kifurushi. Si kiasi ambacho mpokeaji analipa.",
+  "book.collection.none":
+    "Bado huna anwani ya kuchukulia. Iweke mara moja, na kila kifurushi kitachukuliwa hapo.",
+  "book.collection.noneAskAdmin":
+    "Shirika lako bado halina anwani ya kuchukulia. Mwombe msimamizi wa shirika lako aiweke.",
+  "book.collection.loading": "Tunapakia anwani yako ya kuchukulia…",
+  "book.collection.failed": "Hatukuweza kupakia anwani yako ya kuchukulia.",
+  "book.collection.offline":
+    "Hauko mtandaoni. Tutaangalia anwani yako ya kuchukulia kabla ya kutuma.",
+  "book.collection.set": "Weka anwani ya kuchukulia",
+  "book.collection.change": "Badilisha anwani ya kuchukulia",
+  "book.collection.save": "Hifadhi kwa vifurushi vyote",
+  "book.collection.area": "Eneo tunalochukulia",
+  "book.collection.text": "Anwani tunayochukulia",
+  "book.collection.landmark": "Kitu kilicho karibu nayo, kikisaidia",
+  "book.collection.changed":
+    "Mtu mwingine amebadilisha anwani hii sasa hivi. Iliyo juu ndiyo mpya zaidi. Hifadhi tena ili kutumia yako.",
+  "book.collection.notSaved": "Hatukuweza kuhifadhi anwani hii. Iangalie na ujaribu tena.",
+  "book.handOver": "Tunakipataje kutoka kwako?",
+  "book.handOver.rider": "Mwendeshaji anakuja kukichukua",
+  "book.handOver.self": "Unakipeleka mwenyewe kwenye kituo",
+  "book.handOver.self.hint": "Mtu wa hapo anaona kilichomo kabla hakijafungwa. Bei haibadiliki.",
+  "book.handOver.at": "Unakipeleka {place}",
+  "book.handOver.area": "Eneo la kukipeleka",
+  "book.missing.no_route":
+    "Bado hatuna njia kutoka {from} hadi {to}, kwa hivyo hakuna bei. Chagua mahali katika eneo lingine.",
+  "book.refused.collectionNeeded":
+    "Weka anwani tunayochukulia vifurushi vyako, kisha uthibitishe tena.",
+  "book.refused.pickupMoved":
+    "Anwani yako ya kuchukulia iko eneo tofauti na la bei hii. Tunatafuta bei mpya. Iangalie, kisha uthibitishe tena.",
+  "book.refused.pickupMoved.areas":
+    "Bei ilikuwa ya kuchukulia {quoted}, lakini anwani yako ya kuchukulia sasa iko {now}. Tunatafuta bei mpya. Iangalie, kisha uthibitishe tena.",
+  "book.refused.dailyLimit":
+    "Umefikia idadi ya vifurushi unavyoweza kusajili kwa siku. Hiki kimehifadhiwa hapa. Kisajili kesho, au uombe msaada wakuongezee kikomo.",
+  "book.refused.dailyLimit.until":
+    "Wauzaji wapya wanaweza kusajili vifurushi {limit} kwa siku, nawe umefikia hapo. Hiki kimehifadhiwa hapa. Kisajili kuanzia {when}, au uombe msaada wakuongezee kikomo.",
+  "book.refused.valueTooHigh":
+    "Thamani hii inazidi unayoweza kutuma kwa sasa. Tuma kitu cha thamani ndogo, au uombe msaada wakuongezee kikomo.",
+  "book.refused.valueTooHigh.most":
+    "Kwa sasa unaweza kutuma vifurushi vya thamani ya hadi {most}. Tuma kitu cha thamani ndogo, au uombe msaada wakuongezee kikomo.",
+  "book.refused.staffedPoint":
+    "Mtu kwenye kituo anapaswa kuona kilichomo kwanza. Kipeleke kwenye kituo mwenyewe, au ukitume kwenye kituo.",
+  "book.refused.staffedPoint.first":
+    "Vifurushi {count} vya kwanza vya muuzaji mpya hupitia kituo, ambapo mtu anaona kilichomo. Kipeleke hiki kwenye kituo mwenyewe, au ukitume kwenye kituo.",
+  "book.refused.dropOffClosed": "Kituo ulichochagua hakipokei vifurushi kwa sasa. Chagua kingine.",
+  "book.refused.goods":
+    "Hatusafirishi hiki: {goods}. Kitoe kwenye kifurushi, kisha uweke alama kwenye “Hakuna kati ya hivi”.",
+  "book.refused.goodsListChanged":
+    "Orodha ya vitu tusivyosafirisha imebadilika. Isome na ujibu tena.",
+  "book.problem.declaredValue": "Eleza thamani ya kifurushi.",
+  "book.problem.refusedGoods": "Jibu hili ili uendelee.",
+  "book.problem.containsRefused": "Hatusafirishi vitu hivi. Vitoe kwenye kifurushi kwanza.",
+  "book.problem.unknownArea":
+    "Hatuhudumii eneo hilo. Chagua moja kwenye orodha inayofunguka unapoandika.",
+  "book.problem.dropOff": "Chagua kituo unachokipeleka.",
+  "book.done.pack": "Funga kifurushi na uandike msimbo huu juu yake.",
+  "book.done.leaveOpen":
+    "Andika msimbo huu juu ya kifurushi, lakini usikifunge bado. Anayekipokea kutoka kwako lazima aone kilichomo kwanza.",
+  "book.done.rider": "Tutakuambia mwendeshaji akija.",
+  "book.done.takeTo": "Kipeleke {place}.",
   "book.done.title": "Kifurushi kimesajiliwa",
   "book.done.open": "Fungua kifurushi",
   "book.done.price": "Jumla {total}",
-  "book.done.next": "Kifunge na uandike msimbo huu juu yake. Tutakuambia mwendeshaji akija.",
   "book.saved.title": "Imehifadhiwa kwenye kifaa hiki tu",
   "book.saved.body": "Bado haijasajiliwa. Haina bei wala msimbo.",
   "book.saved.next":

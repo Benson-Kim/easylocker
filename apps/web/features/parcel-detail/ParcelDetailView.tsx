@@ -1,6 +1,11 @@
 "use client";
 
-import { CheckCircleFilled, ClockCircleOutlined, DisconnectOutlined } from "@ant-design/icons";
+import {
+  CheckCircleFilled,
+  ClockCircleOutlined,
+  DisconnectOutlined,
+  EyeOutlined,
+} from "@ant-design/icons";
 import { Button, Skeleton } from "antd";
 import { useRef } from "react";
 
@@ -17,6 +22,7 @@ import { pages } from "../../lib/navigation/entries";
 import type { ParcelScreen } from "./model";
 import { ParcelActionDialog } from "./ParcelActionDialog";
 import styles from "./ParcelDetail.module.css";
+import { ProblemNotice } from "./ProblemNotice";
 import { Timeline } from "./Timeline";
 import type { ParcelAction, ParcelDetailWorkflow } from "./useParcelDetail";
 
@@ -67,9 +73,17 @@ function PayOnDeliverySection({ amount }: { amount: string | null }) {
 
 function Facts({ screen }: { screen: ParcelScreen }) {
   const { t } = useLanguage();
-  const { deadline, failedAttempts, cancelled } = screen;
+  const { deadline, failedAttempts, cancelled, needsContentsCheck } = screen;
   return (
     <>
+      {needsContentsCheck ? (
+        <Notice
+          tone="attention"
+          Icon={EyeOutlined}
+          title={t("parcel.contentsCheck.title")}
+          body={t("parcel.contentsCheck.body")}
+        />
+      ) : null}
       {deadline ? (
         <Notice
           tone="attention"
@@ -90,8 +104,33 @@ function Facts({ screen }: { screen: ParcelScreen }) {
   );
 }
 
+/** The server does not say whether the place is still kept, so this is offered at any time. */
+function PlaceSection({ place, name }: { place: ParcelDetailWorkflow["place"]; name: string }) {
+  const { t } = useLanguage();
+  const { keptUntil, problem, isBusy, keep } = place;
+  return (
+    <Section title={t("parcel.place.title", { place: name })}>
+      <p>{t("parcel.place.body")}</p>
+      {keptUntil ? (
+        <Notice
+          tone="done"
+          Icon={CheckCircleFilled}
+          title={t("parcel.place.done.title", { when: keptUntil })}
+          body={t("parcel.place.done.body")}
+        />
+      ) : null}
+      {problem ? <ProblemNotice problem={problem} /> : null}
+      <div>
+        <Button loading={isBusy} onClick={keep}>
+          {t(problem?.kind === "unknown" ? "parcel.action.checkAgain" : "parcel.place.keep")}
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
 export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
-  const { state, screen, reload, online, staleAfter, done, dialog } = workflow;
+  const { state, screen, reload, online, staleAfter, done, place, dialog } = workflow;
   const { t } = useLanguage();
   const opener = useRef<HTMLElement | null>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -170,6 +209,9 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
             <Timeline entries={screen.timeline} hasEarlier={screen.hasEarlierHandoffs} />
           </Section>
           <RecipientSection screen={screen} />
+          {screen.placeToKeep && place.isOffered ? (
+            <PlaceSection place={place} name={screen.placeToKeep} />
+          ) : null}
         </div>
         <div className={styles.column}>
           <Section title={t("parcel.parcel")}>

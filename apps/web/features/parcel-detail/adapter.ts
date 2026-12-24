@@ -64,6 +64,9 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
     },
     canCancel: answer.can_cancel,
     canRequestReturn: answer.can_request_return,
+    needsContentsCheck: answer.contents_check_required,
+    isDroppedOff: answer.drop_off_location_id !== null,
+    collectedFrom: answer.pickup_area,
   };
 }
 
@@ -72,6 +75,9 @@ export function parcelDetailAdapter(api: ApiClient): ParcelDetailPort {
     load: async (parcelId, signal) => parcelDetails(await api.parcel(parcelId, signal)),
     cancel: ({ parcelId, version, reason, note }, key) =>
       api.cancelParcel(parcelId, { version, reason, ...(note ? { note } : {}) }, key),
+    keepPlace: async ({ parcelId }, key) => ({
+      keptUntil: Date.parse((await api.keepPlace(parcelId, key)).kept_until),
+    }),
     requestReturn: ({ parcelId, version }, key) => api.requestReturn(parcelId, { version }, key),
   };
 }

@@ -1,8 +1,12 @@
 import type { ApiFieldProblem } from "@easylocker/contracts";
 
-import type { MessageKey } from "../../lib/i18n/translate";
+import { moneyFromApi } from "../../lib/format/amount";
+import { formatMoney, type TimeFormat } from "../../lib/format/values";
+import type { MessageKey, Translator } from "../../lib/i18n/translate";
+import type { DraftRefusal } from "./drafts";
 import type { Field, FieldProblems, Section } from "./model";
 import { fieldsOf, SECTIONS } from "./model";
+import { namesOfGoods } from "./refusedGoods";
 
 interface Refusal {
   message: MessageKey;
@@ -10,10 +14,30 @@ interface Refusal {
   field?: Field;
   /** The price on screen no longer stands. */
   needsNewPrice?: boolean;
+  /** The collection address or the list of refused goods on screen no longer stands. */
+  needsNewRules?: boolean;
+  /** The same, with the numbers and names the server sent. Null when it sent none. */
+  explain?: (details: Details, words: Words) => string | null;
+}
+
+type Details = Readonly<Record<string, unknown>>;
+interface Words {
+  t: Translator["t"];
+  format: TimeFormat;
+}
+
+const textOf = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
+const countOf = (value: unknown) => (typeof value === "number" ? value : null);
+function amountOf(value: unknown): string | null {
+  const { amount, currency } = (value ?? {}) as Record<string, unknown>;
+  return typeof amount === "string" && typeof currency === "string"
+    ? formatMoney(moneyFromApi(amount, currency))
+    : null;
 }
 
 const priceGone: Refusal = { message: "book.refused.priceGone", needsNewPrice: true };
 const placeClosed: Refusal = { message: "book.refused.placeClosed", field: "place" };
+const dropOffClosed: Refusal = { message: "book.refused.dropOffClosed", field: "dropOff" };
 const address: Refusal = { message: "book.refused.address", field: "address" };
 
 const refusals: Readonly<Record<string, Refusal>> = {
@@ -24,6 +48,58 @@ const refusals: Readonly<Record<string, Refusal>> = {
   invalid_quote_option: priceGone,
   price_changed: { message: "book.refused.priceChanged", needsNewPrice: true },
   quote_already_booked: { message: "book.refused.alreadyBooked" },
+  collection_address_needed: { message: "book.refused.collectionNeeded", needsNewRules: true },
+  pickup_area_mismatch: {
+    message: "book.refused.pickupMoved",
+    needsNewPrice: true,
+    needsNewRules: true,
+    explain: ({ quoted_area, collection_area }, { t }) => {
+      const [quoted, now] = [textOf(quoted_area), textOf(collection_area)];
+      return quoted && now ? t("book.refused.pickupMoved.areas", { quoted, now }) : null;
+    },
+  },
+  daily_parcel_limit: {
+    message: "book.refused.dailyLimit",
+    explain: ({ limit, resets_at }, { t, format }) => {
+      const [count, at] = [countOf(limit), Date.parse(textOf(resets_at) ?? "")];
+      if (count === null || Number.isNaN(at)) return null;
+      const when = t("reference.at", { date: format.date(at), time: format.time(at) });
+      return t("book.refused.dailyLimit.until", { limit: count, when });
+    },
+  },
+  declared_value_needed: { message: "book.problem.declaredValue", field: "declaredValue" },
+  declared_value_too_high: {
+    message: "book.refused.valueTooHigh",
+    field: "declaredValue",
+    explain: ({ maximum }, { t }) => {
+      const most = amountOf(maximum);
+      return most && t("book.refused.valueTooHigh.most", { most });
+    },
+  },
+  staffed_point_needed: {
+    message: "book.refused.staffedPoint",
+    field: "dropOff",
+    explain: ({ first_parcels }, { t }) => {
+      const count = countOf(first_parcels);
+      return count === null ? null : t("book.refused.staffedPoint.first", { count });
+    },
+  },
+  drop_off_not_found: dropOffClosed,
+  drop_off_unavailable: dropOffClosed,
+  contents_refused: {
+    message: "book.problem.containsRefused",
+    field: "refusedGoods",
+    explain: ({ categories }, { t }) =>
+      Array.isArray(categories) && categories.length > 0
+        ? t("book.refused.goods", { goods: namesOfGoods(categories.map(String), t) })
+        : null,
+  },
+  refused_goods_list_changed: {
+    message: "book.refused.goodsListChanged",
+    field: "refusedGoods",
+    needsNewRules: true,
+  },
+  unknown_area: { message: "book.problem.unknownArea", field: "toArea" },
   address_not_found: address,
   address_without_area: address,
   no_route: { message: "book.refused.noRoute", field: "toArea" },
@@ -46,6 +122,12 @@ export function refusalFor(code: string): Refusal | null {
   return Object.hasOwn(refusals, code) ? (refusals[code] ?? null) : null;
 }
 
+/** Null for a code this page does not know. */
+export function explanationOf({ code, details }: DraftRefusal, words: Words): string | null {
+  const known = refusalFor(code);
+  return known && (known.explain?.(details ?? {}, words) ?? words.t(known.message));
+}
+
 const byLocation: Readonly<Record<string, { field: Field; message: MessageKey }>> = {
   "recipient.name": { field: "name", message: "book.problem.name" },
   "recipient.phone": { field: "phone", message: "book.problem.phone" },
@@ -59,6 +141,7 @@ const byLocation: Readonly<Record<string, { field: Field; message: MessageKey }>
   contents: { field: "contents", message: "book.problem.contents" },
   declared_value: { field: "declaredValue", message: "book.problem.amount" },
   pay_on_delivery: { field: "payOnDelivery", message: "book.problem.amount" },
+  refused_goods: { field: "refusedGoods", message: "book.problem.refusedGoods" },
   accepts_prohibited_items_rule: { field: "acceptsRule", message: "book.problem.acceptsRule" },
   text: { field: "address", message: "book.problem.address" },
   landmark: { field: "landmark", message: "book.problem.landmark" },

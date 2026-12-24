@@ -18,9 +18,11 @@ export interface ParcelDetailOptions {
   port: ParcelDetailPort;
   parcelId: string;
   online: boolean;
+  /** Whether this person may take a place again. The server decides in the end. */
+  canKeepPlace: boolean;
 }
 
-export function useParcelDetail({ port, parcelId, online }: ParcelDetailOptions) {
+export function useParcelDetail({ port, parcelId, online, canKeepPlace }: ParcelDetailOptions) {
   const messages = useLanguage();
   const format = useTimeFormat();
   const load = useCallback((signal: AbortSignal) => port.load(parcelId, signal), [port, parcelId]);
@@ -41,7 +43,10 @@ export function useParcelDetail({ port, parcelId, online }: ParcelDetailOptions)
 
   const current = open === "return" ? giveBack : cancel;
   const problem = actionProblem(current.state);
-  const mustReload = needsReload(problem);
+  const [keptUntil, setKeptUntil] = useState<number | null>(null);
+  const keep = useMutation(port.keepPlace, (kept) => setKeptUntil(kept.keptUntil));
+  const keepProblem = actionProblem(keep.state);
+  const mustReload = needsReload(problem) || needsReload(keepProblem);
   useEffect(() => {
     if (mustReload) reload();
   }, [mustReload, reload]);
@@ -64,6 +69,22 @@ export function useParcelDetail({ port, parcelId, online }: ParcelDetailOptions)
     online,
     staleAfter: online ? STALE_AFTER : undefined,
     done,
+    place: {
+      isOffered: canKeepPlace,
+      keptUntil:
+        keptUntil === null
+          ? null
+          : messages.t("reference.at", {
+              date: format.date(keptUntil),
+              time: format.time(keptUntil),
+            }),
+      problem: keepProblem,
+      isBusy: keep.state.kind === "running",
+      keep: () => {
+        setKeptUntil(null);
+        void keep.run({ parcelId });
+      },
+    },
     dialog: {
       open,
       problem,

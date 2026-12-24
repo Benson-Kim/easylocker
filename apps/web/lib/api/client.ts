@@ -1,9 +1,12 @@
 import type {
   Addresses,
+  Areas,
+  CollectionAddress,
   Destinations,
   Parcels,
   Quotes,
   Recipients,
+  RefusedGoods,
   Session,
   SignIn,
 } from "@easylocker/contracts";
@@ -132,6 +135,32 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
       ),
     bookParcel: (body: Parcels.BookParcelsPost.RequestBody, key: string) =>
       write<Parcels.BookParcelsPost.ResponseBody>("POST", "/parcels", key, body),
+
+    keepPlace: (parcelId: string, key: string) =>
+      write<Parcels.KeepPlaceParcelsParcelIdPlacePost.ResponseBody>(
+        "POST",
+        `/parcels/${id(parcelId)}/place`,
+        key,
+      ),
+
+    areas: (signal: AbortSignal) => read<Areas.ListAreasAreasGet.ResponseBody>("/areas", signal),
+    refusedGoods: (signal: AbortSignal) =>
+      read<RefusedGoods.ReadRefusedGoodsRefusedGoodsGet.ResponseBody>("/refused-goods", signal),
+    collectionAddress: (signal: AbortSignal) =>
+      read<CollectionAddress.ReadCollectionAddressCollectionAddressGet.ResponseBody>(
+        "/collection-address",
+        signal,
+      ),
+    setCollectionAddress: (
+      body: CollectionAddress.SetCollectionAddressCollectionAddressPut.RequestBody,
+      key: string,
+    ) =>
+      write<CollectionAddress.SetCollectionAddressCollectionAddressPut.ResponseBody>(
+        "PUT",
+        "/collection-address",
+        key,
+        body,
+      ),
 
     recipients: (query: Recipients.ListRecipientsRecipientsGet.RequestQuery, signal: AbortSignal) =>
       read<Recipients.ListRecipientsRecipientsGet.ResponseBody>("/recipients", signal, {

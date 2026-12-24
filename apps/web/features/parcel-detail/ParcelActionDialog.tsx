@@ -1,46 +1,15 @@
 "use client";
 
-import { CloseCircleFilled, QuestionCircleOutlined, SyncOutlined } from "@ant-design/icons";
 import { Button, Input, Radio } from "antd";
 import { useRef } from "react";
 
 import { Field } from "../../components/Field";
-import { Notice } from "../../components/Notice";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
-import { formatReference } from "../../lib/format/reference";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import type { ActionProblem } from "./model";
+import { ProblemNotice } from "./ProblemNotice";
 import styles from "./ParcelDetail.module.css";
 import { CANCEL_REASONS, type CancelReason } from "./port";
 import type { ParcelAction, ParcelDetailWorkflow } from "./useParcelDetail";
-
-function ProblemNotice({ problem }: { problem: ActionProblem }) {
-  const { t } = useLanguage();
-  const reference =
-    problem.kind === "broken" && problem.reference
-      ? t("sync.refused.reference", { reference: formatReference(problem.reference) })
-      : "";
-  const icons = {
-    changed: SyncOutlined,
-    tooLate: CloseCircleFilled,
-    unknown: QuestionCircleOutlined,
-    broken: CloseCircleFilled,
-  } as const;
-  const tones = {
-    changed: "attention",
-    tooLate: "failed",
-    unknown: "unknown",
-    broken: "failed",
-  } as const;
-  return (
-    <Notice
-      tone={tones[problem.kind]}
-      Icon={icons[problem.kind]}
-      title={t(`parcel.action.${problem.kind}.title`)}
-      body={`${t(`parcel.action.${problem.kind}.body`)} ${reference}`.trim()}
-    />
-  );
-}
 
 type Dialog = ParcelDetailWorkflow["dialog"];
 
