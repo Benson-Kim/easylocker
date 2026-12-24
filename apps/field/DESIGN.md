@@ -1,0 +1,127 @@
+# Field app: offline core
+
+Everything a phone needs to record a hand-over, check a code and sync later, with no screens. The core is plain TypeScript behind ports. It runs under Node, and nothing in it imports Expo or React Native.
+
+One rule shapes the rest: **a promise that resolves means the record is on disk.** If it rejects, the screen must not show success. Asking again with the same idempotency key is always safe.
+
+## Modules (`src/offline/`)
+
+| Module                         | Job                                                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `ports.ts`                     | What the core needs from the phone: store, key store, signer, clock, timer, random source, transport |
+| `wire/`                        | Signed messages, event bytes and hash, payload checks, batch, answer and grant batch shapes          |
+| `eventLog.ts`                  | The signed chain: append, start-up check and repair, reading what is unsent, retention               |
+| `standing.ts`                  | What the server last said: acknowledged through, device status, clock offset                         |
+| `grantVault.ts`                | Verifiers pushed by the platform, and the stored state of the shared code rule                       |
+| `codeDesk.ts`                  | Checks a code and records the hand-over it proves, in one transaction                                |
+| `syncQueue.ts`, `backoff.ts`   | Batches, answers, retries. The only place that retries                                               |
+| `statusFeed.ts`                | Subscribable snapshot for screens (fits `useSyncExternalStore`)                                      |
+| `pairing.ts`                   | Creates the keys and the empty log; refuses to unpair over unsent events                             |
+| `fieldCore.ts`                 | Wires the parts together. Screens talk to this                                                       |
+| `storage/sqliteRecordStore.ts` | The store port over any SQL connection. Tested under Node against real SQLite                        |
+| `adapters/`                    | Thin files for Expo and `fetch`. The Expo ones are type-checked, not run                             |
+| `testing/`                     | In-memory fakes with fault switches                                                                  |
+
+`wire`, `eventLog`, `codeDesk`, `syncQueue` and the rest depend on `ports.ts` only. `adapters/` depends on the core, never the reverse.
+
+## What is stored where
+
+| Data                                                                                                           | Place                                                      | Why                                                        |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
+| Events, idempotency keys, head, anchor, acknowledged number, device status, grants, attempt counts, used codes | One SQLite table, encrypted (SQLCipher)                    | They must change together, so they share one transaction   |
+| Signing key, verifier key, platform public key, device id, database key                                        | `expo-secure-store`: AES-GCM under an Android Keystore key | They must not leave the phone in a backup or a copied file |
+| Typed codes                                                                                                    | Nowhere                                                    | Never stored, logged or put in an error                    |
+
+Android backup is off (`allowBackup: false`). A restored copy would carry an old log and could reuse numbers.
+
+### Records in the store
+
+`collection`, `key`, `value` (JSON). Collections: `events` (zero-padded sequence), `event_keys` (idempotency key to sequence), `grants` (grant id), `state` (named values: `log`, `head`, `anchor`, `standing`, `codes`, `grant_feed`, `last_sync`).
+
+## How an event is written
+
+One exclusive transaction: look for the idempotency key, read the head, build and sign the event, check the signature against the paired public key, insert under the next number, insert the key, move the head, commit. The core keeps no copy of the head in memory, so two instances of the app on one store cannot take the same number.
+
+A code check adds two things to the same transaction: the attempt or the used mark, and the event. So a power cut cannot leave a code spent with no hand-over, or a wrong guess that was not counted.
+
+## Invariants
+
+| Invariant                                                                        | Enforced by                                                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| A reported event is on disk                                                      | Resolve only after commit; `synchronous=FULL`, read back when the store opens        |
+| A number is used once                                                            | Primary key on the sequence, exclusive transaction, head read from disk              |
+| The chain verifies                                                               | Signature checked before commit; hash chain and record checksum walked at start      |
+| Same key, one event                                                              | Primary key on the idempotency key; a different record under the same key is refused |
+| Unacknowledged events are never deleted                                          | Retention stops at the acknowledged number                                           |
+| A code works once on this device; attempts survive restart                       | Shared rule, its state saved in the same transaction                                 |
+| Only a checked code can produce `HANDOVER` or `RETURN_HANDOVER`, or name a grant | The recorder refuses both                                                            |
+
+## Failure modes
+
+| What fails                                                                                                    | What happens                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Power or storage fails before the commit                                                                      | Rejects. Nothing is stored. Same key again writes it                                                                                                                                      |
+| Power fails during or after the commit                                                                        | The caller sees an error or nothing. Same key again returns the stored event                                                                                                              |
+| Storage full                                                                                                  | `STORAGE_FULL`. Nothing is stored and no code outcome is shown. Unsent events are untouched                                                                                               |
+| Head or key index behind the events                                                                           | Repaired at start, after checking the signatures of the events the head had missed                                                                                                        |
+| Event altered, missing or out of order; last events gone; wrong key or device; log gone while the keys remain | Log is `DAMAGED`. Recording and code checks are refused. Intact events before the damage still sync                                                                                       |
+| Answer lost                                                                                                   | Same events sent again under a new batch id. The server keeps the first                                                                                                                   |
+| Answer for another batch or device, not in shape, or without `conflict_at`                                    | Counts as no answer                                                                                                                                                                       |
+| Server acknowledges less than before (restored from backup)                                                   | The phone sends again from there, as far back as it still has events. Older ones are flagged as missing                                                                                   |
+| Server acknowledges more than the phone ever wrote                                                            | `SERVER_KNOWS_MORE`: the storage is a copy or was restored. Recording, codes and sending stop until the phone is paired again                                                             |
+| Server holds a different event under one of our numbers (`conflict_at`)                                       | `SERVER_HOLDS_ANOTHER_EVENT`: the same stop. The log is kept, the acknowledged mark stays where it was, and the whole batch still counts as unsent, so `unpair` refuses to drop it unseen |
+| `SUSPENDED` or `REGISTERED`                                                                                   | Movements are still recorded and sent, because parcels are still in someone's hands. Codes are refused. Grants stay for a return to `ACTIVE`                                              |
+| `REVOKED`                                                                                                     | Verifiers are erased, recording and codes stop for good. Events already written are still sent, for review                                                                                |
+| Server refuses the batch (4xx)                                                                                | Not retried in this run. Shown as `REFUSED`. Events stay                                                                                                                                  |
+| Clock wrong                                                                                                   | `occurred_at` is the device clock as it is. The offset from server time is shown when it exceeds the skew allowance. Deletion never relies on the device clock                            |
+| Clock once ran ahead, so codes read as expired                                                                | The latest time seen is lowered to server time at the next answer                                                                                                                         |
+
+## Sync
+
+`sync()` sends one batch at a time from the acknowledged number, until nothing is waiting. A second call while one runs joins it, and the run looks once more before it ends. The acknowledged mark moves to the smaller of `acknowledged_through` and the last number in the answered batch, never further. A higher number may cover events this phone wrote while the answer was on its way, and a restored phone's events are not the ones the server holds. A lost answer moves nothing, so the same events go again and a clash in the lost answer is found the second time.
+
+Failures wait `random(0, min(cap, base * 2^n))`, or longer if the server says so. A run stops after a fixed number of retries. The next trigger (network back, app opened, new event, background task) starts a new run. The transport and the server client must not retry.
+
+## Retention
+
+An event may be deleted only once it is acknowledged, and the newest `minKept` always stay. Beyond that it goes when more than `maxKept` are held, or when it is older than `maxAgeMs` by server time. Only the oldest go, and the hash of the last one deleted is kept so the rest of the chain can still be checked. Keeping acknowledged events for a while lets a server restored from backup ask for them again.
+
+Grants and their attempt counts are deleted once they have been expired for `grantMemoryMs`, by server time.
+
+## Adapters on Android
+
+| Port           | Package                                      | What it gives                                                                                                  | What it does not                                                                                                                                    |
+| -------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Store          | `expo-sqlite` 58.0.20 with SQLCipher         | Atomic commits. In WAL mode with `synchronous=FULL` every commit is fsynced. Own connection, `BEGIN IMMEDIATE` | A phone whose flash lies about fsync can still lose the last commit. Expo's `withExclusiveTransactionAsync` uses a deferred `BEGIN` and is not used |
+| Keys           | `expo-secure-store` 58.0.4                   | Values encrypted with a Keystore AES key, written with `commit()`                                              | The signing key is decrypted into app memory to sign. Malware with root can take it                                                                 |
+| Random         | `expo-crypto` 58.0.9                         | The system's secure random source                                                                              |                                                                                                                                                     |
+| Signer, hashes | `@noble/curves` 2.5.2, `@noble/hashes` 2.5.1 | Ed25519, P-256 and SHA-256 in plain JavaScript, the same bytes everywhere                                      | Not hardware backed, not constant time in a JavaScript engine                                                                                       |
+| Transport      | `fetch`                                      | HTTPS only, abort on timeout                                                                                   | The sync route is not in the API contract yet, so the URL and headers are passed in                                                                 |
+
+A signing key that never leaves the hardware needs a native module, and on many Android 11 phones a P-256 key rather than Ed25519. The wire format allows it. It needs a second `Signer` and a choice at pairing.
+
+## Wire format
+
+Version 1, as the vectors in `packages/rules/vectors/signed_event/` fix it and the device simulator's README describes it. `wire/signedEventVectors.test.ts` runs every file that names `field_app`. Cases marked `"layer": "parse"` are skipped, because `JSON.parse` hides what they are about.
+
+| What                                                                | Where                                                           |
+| ------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Canonical form, `v`, `alg`, `key_id`, signed bytes, hash, signature | `wire/envelope.ts` only, for events and grant batches           |
+| `ed25519` and `p256`                                                | One table in `crypto.ts`                                        |
+| The key that a message must match                                   | `pairing.ts`: its own key, and the platform's key and algorithm |
+
+The phone signs with `ed25519`. It checks grant batches with whatever algorithm the platform's key was registered with. A message that names another algorithm or key is refused before its signature is looked at.
+
+`MANUAL` carries `stated_at_ms`, the time on the paper. Its `occurred_at_ms` is the time of keying, like every other event.
+
+An event already on a phone must be sent as it was signed. After the first real device, a new version means the reader must accept both.
+
+## Left for the screens
+
+- Create the idempotency key when a form opens and keep it until the form is done.
+- Show success only after `record` or `checkCode` resolves. On `ALREADY_USED` with `usedBySequence`, say that this phone already handed the parcel over.
+- Call `sync()` when the network returns, when the app opens, after each record, and from a background task. Record a `HEARTBEAT` now and then: with nothing to send, the phone does not learn that it was suspended.
+- Warn on `queueAlert`, a clock offset, `DAMAGED`, `STORAGE_FULL` and a stopped device. On the two stops that mean a restored copy, say that the unsent hand-overs need a person to look at them.
+- For a paper entry, ask for the time on the paper and put it in `stated_at_ms`.
+- Block sign-out while events wait. `unpair` refuses unless told the exact number to discard.
+- Expected-parcel lists, right-place checks, photos and the proxy's ID check.

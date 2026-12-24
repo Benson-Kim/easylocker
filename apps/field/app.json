@@ -5,6 +5,18 @@
     "version": "0.0.0",
     "orientation": "portrait",
     "platforms": ["android"],
-    "android": { "package": "ke.easylocker.field" }
+    "android": {
+      "package": "ke.easylocker.field",
+      "allowBackup": false
+    },
+    "plugins": [
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store"
+    ]
   }
 }
