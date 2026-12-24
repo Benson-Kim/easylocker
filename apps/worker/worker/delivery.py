@@ -23,6 +23,7 @@ logger = logging.getLogger("worker.outbox")
 
 MAX_LOST_CLAIMS = 5
 IDLE_WAIT = timedelta(seconds=1)
+LONGEST_WAIT_AFTER_FAILURES = timedelta(seconds=10)
 
 
 @dataclass(frozen=True)
@@ -65,9 +66,11 @@ class LaneWorker:
         self.running: Running | None = None
 
     def run(self, stop: threading.Event) -> None:
+        failures = 0
         while not stop.is_set():
             try:
                 busy = self.deliver_next()
+                failures = 0
             except Exception as error:
                 log_event(
                     logger,
@@ -77,8 +80,13 @@ class LaneWorker:
                     lane=self._lane.value,
                 )
                 busy = False
+                failures += 1
             if not busy:
-                stop.wait(self._idle_wait.total_seconds())
+                stop.wait(self._wait_after(failures).total_seconds())
+
+    def _wait_after(self, failures: int) -> timedelta:
+        wait: timedelta = self._idle_wait * 2 ** min(failures, 10)
+        return min(wait, LONGEST_WAIT_AFTER_FAILURES)
 
     def deliver_next(self) -> bool:
         claim = self._claim()

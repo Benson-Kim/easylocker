@@ -448,6 +448,46 @@ LaneWorker(Transactions(sessions, consumers), consumers, FrozenClock()).deliver_
 """
 
 
+def test_a_row_someone_else_has_locked_is_passed_over(sessions, clock, enqueue) -> None:
+    handler = Recorder()
+    sample = consumer(handler)
+    enqueue(sample, n=1)
+    enqueue(sample, n=2)
+    worker = worker_for(sessions, clock, sample)
+    oldest = every(sessions)[0].id
+    with sessions.begin() as operator:
+        operator.execute(
+            text("SELECT 1 FROM outbox WHERE id = :id FOR UPDATE"), {"id": oldest}
+        ).one()
+        assert worker.deliver_next()
+        assert not worker.deliver_next()
+
+    assert [message.payload["n"] for message in handler.messages] == [2]
+    assert worker.deliver_next()
+
+
+def test_a_delivery_that_could_not_be_recorded_is_repeated_with_the_same_id(
+    sessions, clock, enqueue, monkeypatch
+) -> None:
+    handler = Recorder()
+    sample = consumer(handler)
+    enqueue(sample)
+    worker = worker_for(sessions, clock, sample)
+
+    def lost(*_: object, **__: object) -> None:
+        raise ConnectionError
+
+    with monkeypatch.context() as broken:
+        broken.setattr(worker, "_settle", lost)
+        with pytest.raises(ConnectionError):
+            worker.deliver_next()
+    clock.advance(LEASE)
+    assert worker.deliver_next()
+
+    assert len(handler.messages) == 2
+    assert len({message.id for message in handler.messages}) == 1
+
+
 def kill_mid_delivery(url: str) -> None:
     process = subprocess.Popen(  # noqa: S603
         [sys.executable, "-c", KILLED_WORKER],
@@ -455,11 +495,14 @@ def kill_mid_delivery(url: str) -> None:
         stdout=subprocess.PIPE,
         text=True,
     )
+    give_up = threading.Timer(60, process.kill)
+    give_up.start()
     try:
         process.stdin.write(f"{url}\n")
         process.stdin.flush()
         assert process.stdout.readline() == "delivering\n"
     finally:
+        give_up.cancel()
         process.send_signal(signal.SIGKILL)
         process.communicate(timeout=10)
 

@@ -1,13 +1,12 @@
 import secrets
-import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path
 
 import pytest
 
 from devdb import sample_schema, schema
-from devdb.cluster import APP, OWNER, Cluster, Passwords
+from devdb.cluster import APP, OWNER, Cluster
+from devdb.throwaway import throwaway_cluster
 
 TEMPLATE = "migrated_template"
 SAMPLE_TEMPLATE = "sample_template"
@@ -29,21 +28,8 @@ class Database:
 
 @pytest.fixture(scope="session")
 def postgres_cluster() -> Iterator[Cluster]:
-    with tempfile.TemporaryDirectory(prefix="el-pg-") as directory:
-        root = Path(directory)
-        cluster = Cluster(
-            data_dir=root / "data",
-            port=54390,
-            passwords=Passwords(*(secrets.token_urlsafe(16) for _ in range(3))),
-            socket_dir=root,
-            durable=False,
-        )
-        cluster.initialise()
-        cluster.start()
-        try:
-            yield cluster
-        finally:
-            cluster.stop()
+    with throwaway_cluster() as cluster:
+        yield cluster
 
 
 @pytest.fixture

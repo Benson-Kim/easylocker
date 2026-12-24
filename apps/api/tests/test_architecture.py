@@ -1,6 +1,7 @@
 import ast
 import importlib
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from devdb.sample.consumers import SAMPLE_CONSUMERS
@@ -126,3 +127,75 @@ def test_every_declared_topic_has_a_consumer() -> None:
     sample = declared_topics("devdb.sample")
     assert len(sample) == 3
     assert all(SAMPLE_CONSUMERS.for_topic(topic.name) for topic in sample)
+
+
+MIGRATION_HELPERS = APP / "shared" / "table_access.py"
+SETTINGS = APP / "shared" / "settings.py"
+CLOCK = APP / "shared" / "clock.py"
+CLOCK_READS = {("datetime", "now"), ("datetime", "utcnow"), ("datetime", "today")}
+CLOCK_READS |= {("date", "today"), ("time", "time")}
+
+
+def reaches_migrations(source: str) -> bool:
+    """Whether running code could migrate, or see the owner's connection."""
+    for node in ast.walk(ast.parse(source)):
+        modules = imported_modules(node)
+        if any(name.split(".")[0] == "alembic" or "table_access" in name for name in modules):
+            return True
+        if any(name.endswith(".MigrationSettings") for name in modules):
+            return True
+        named = getattr(node, "attr", getattr(node, "id", None))
+        if named == "MigrationSettings":
+            return True
+        if isinstance(node, ast.Constant) and node.value in {"alembic", "alembic.command"}:
+            return True
+    return False
+
+
+def clock_reads(source: str) -> list[int]:
+    return [
+        node.lineno
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Attribute)
+        and (getattr(node.value, "attr", getattr(node.value, "id", "")), node.attr) in CLOCK_READS
+    ]
+
+
+def running_code() -> list[Path]:
+    return [path for root in (APP, WORKER) for path in root.rglob("*.py")]
+
+
+def test_running_code_cannot_migrate() -> None:
+    offenders = [
+        path.name
+        for path in running_code()
+        if path not in {MIGRATION_HELPERS, SETTINGS} and reaches_migrations(path.read_text())
+    ]
+    assert offenders == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import alembic.command",
+        "from alembic import command",
+        "from alembic.command import upgrade",
+        "def start():\n    from alembic import command as c",
+        "importlib.import_module('alembic.command')",
+        "from app.shared.settings import MigrationSettings",
+        "settings.MigrationSettings()",
+    ],
+)
+def test_the_migration_check_catches_violations(source: str) -> None:
+    assert reaches_migrations(source)
+
+
+def test_only_the_clock_reads_the_time() -> None:
+    offenders = [
+        f"{path.name}:{line}"
+        for path in (*running_code(), *SAMPLE.rglob("*.py"))
+        if path != CLOCK
+        for line in clock_reads(path.read_text())
+    ]
+    assert offenders == []
+    assert clock_reads(CLOCK.read_text())

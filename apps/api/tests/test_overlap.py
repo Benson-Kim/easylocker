@@ -45,6 +45,10 @@ def test_two_edits_that_both_read_version_one_have_one_winner(transactions, cont
     with transactions.begin(context) as uow:
         SqlNotes(uow.session).add(note)
 
+    def elsewhere(work, *arguments) -> None:
+        with ThreadPoolExecutor(1) as another_request:
+            another_request.submit(work, *arguments).result()
+
     def edit(title: str, before_saving: Callable[[], None]) -> None:
         with transactions.begin(context) as uow:
             notes = SqlNotes(uow.session)
@@ -54,7 +58,7 @@ def test_two_edits_that_both_read_version_one_have_one_winner(transactions, cont
             notes.save(scope, loaded, 1)
 
     with pytest.raises(StaleVersion):
-        edit("Loser", before_saving=lambda: edit("Winner", before_saving=lambda: None))
+        edit("Loser", before_saving=lambda: elsewhere(edit, "Winner", lambda: None))
 
     with transactions.begin(context) as uow:
         stored = SqlNotes(uow.session).find(scope, note.id)

@@ -240,3 +240,10 @@ def test_the_worker_process_starts_delivers_and_ends_on_sigterm(
         assert session.execute(text("SELECT note_id, topic FROM note_feed")).all() == [
             (note_id, "note.written")
         ]
+
+
+def test_a_worker_backs_off_while_the_database_is_down(sessions, clock) -> None:
+    worker = LaneWorker(Transactions(sessions, Consumers()), Consumers(), clock)
+
+    waits = [worker._wait_after(failures).total_seconds() for failures in (0, 1, 2, 3, 4, 5000)]
+    assert waits == [1, 2, 4, 8, 10, 10]

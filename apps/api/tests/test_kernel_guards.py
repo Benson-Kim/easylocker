@@ -16,6 +16,7 @@ from app.shared.scope import Scope
 from app.shared.secret import Secret
 from app.shared.sensitive import SensitiveValue
 from app.shared.tenancy import UnscopedAccess
+from app.shared.uow import NestedUnitOfWork
 
 
 @pytest.fixture
@@ -171,3 +172,20 @@ def test_a_later_event_ages_from_when_it_was_due(begin, context, query) -> None:
 def test_the_application_session_runs_in_utc(begin) -> None:
     with begin() as uow:
         assert uow.session.scalar(text("SHOW timezone")) == "UTC"
+
+
+def test_a_unit_of_work_cannot_be_opened_inside_another(begin, rows) -> None:
+    subject = Subject("note", uuid4())
+
+    def nest() -> None:
+        with begin() as outer:
+            outer.outbox.enqueue(NOTE_WRITTEN, {"n": 1}, subject=subject)
+            with begin() as inner:
+                inner.outbox.enqueue(NOTE_WRITTEN, {"n": 2}, subject=subject)
+
+    with pytest.raises(NestedUnitOfWork):
+        nest()
+    assert rows("outbox") == 0
+    with begin() as uow:
+        uow.outbox.enqueue(NOTE_WRITTEN, {"n": 3}, subject=subject)
+    assert rows("outbox") == 1

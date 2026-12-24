@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -7,6 +8,12 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.shared.audit import SqlAuditTrail
 from app.shared.outbox import Routes, SqlOutbox
 from app.shared.request_context import RequestContext
+
+_open: ContextVar[bool] = ContextVar("unit_of_work_open", default=False)
+
+
+class NestedUnitOfWork(Exception):
+    """A programming error: the inner one would commit even if the outer one rolled back."""
 
 
 class UnitOfWork:
@@ -26,5 +33,11 @@ class Transactions:
 
     @contextmanager
     def begin(self, context: RequestContext) -> Iterator[UnitOfWork]:
-        with self.sessions.begin() as session:
-            yield UnitOfWork(session, context, self.routes)
+        if _open.get():
+            raise NestedUnitOfWork("pass the open unit of work on instead of beginning another")
+        token = _open.set(True)
+        try:
+            with self.sessions.begin() as session:
+                yield UnitOfWork(session, context, self.routes)
+        finally:
+            _open.reset(token)

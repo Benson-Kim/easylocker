@@ -15,6 +15,8 @@ An administrator runs `apps/api/provision/roles.sql` once per database; its head
 
 `make db-start` creates and starts a private Postgres under `.local/` on 127.0.0.1 port 54390 and writes both connection settings, and `ENVIRONMENT=local`, to `.local/db.env`. Variables set in the shell win over that file, which is how CI keeps `ENVIRONMENT=ci`. That file takes precedence over `.env` while it exists. `make db-stop` stops the server, removes `db.env` and keeps the data. Set `DB_PORT` to use another port, on both commands. The ports of this machine's system clusters are refused.
 
+The addresses in `db.env` start with `postgresql+psycopg://`, which `psql` cannot read. It then falls back to the default server, which is not this one. Change the start to `postgresql://` before giving one to `psql`.
+
 ## Deploy order
 
 1. Take a backup, and know how to restore it.
@@ -61,6 +63,8 @@ A migration runs in one transaction, so a failure leaves the schema as it was. T
 
 ## Known limits
 
+- A second request with the same idempotency key waits up to 2 seconds for the first, then gets a 503. Sending it again is safe and returns the first response.
+- Readiness shares the connection pool with requests. When every connection is busy it answers 503 after 5 seconds, so give the probe a longer timeout than that. It does not check Redis, which nothing uses yet.
 - Free text can hold anything. Audit snapshots, outbox payloads and stored responses refuse fields with a sensitive name (code, token, phone, address and so on) and anything wrapped in `Secret`. They cannot tell that a field called `reason` contains a phone number. `audit_entry` is append-only, so such text cannot be removed by the application. Put changed field names and non-personal values in snapshots, not what people typed.
 - The application role can insert audit rows, so someone who controls the application could add false ones. It cannot change or remove existing rows.
 - An administrator can still disable the append-only trigger. Keep `MIGRATION_DATABASE_URL` away from the API and worker hosts.

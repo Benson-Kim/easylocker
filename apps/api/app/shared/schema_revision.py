@@ -20,6 +20,6 @@ def schema_state(engine: Engine) -> SchemaState:
             revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
     except SQLAlchemyError:
         return SchemaState.UNREACHABLE
-    if revision is None or int(revision) < REQUIRED_REVISION:
+    if not str(revision).isdecimal() or int(revision) < REQUIRED_REVISION:
         return SchemaState.BEHIND
     return SchemaState.READY

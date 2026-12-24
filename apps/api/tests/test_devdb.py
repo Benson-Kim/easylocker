@@ -1,3 +1,8 @@
+import signal
+import subprocess
+import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -32,5 +37,38 @@ def test_the_test_database_is_private_whatever_the_environment_says(database) ->
     assert database.cluster.socket_dir is not None
     assert "127.0.0.1" not in database.cluster.host
     sources = Path(cluster_module.__file__).parent
-    for name in ("cluster.py", "fixtures.py"):
+    for name in ("cluster.py", "fixtures.py", "throwaway.py"):
         assert "DATABASE_URL" not in (sources / name).read_text()
+
+
+ABANDONED = """
+import time
+from devdb.throwaway import throwaway_cluster
+
+with throwaway_cluster() as cluster:
+    print(cluster.socket_dir, flush=True)
+    time.sleep(120)
+"""
+
+
+@pytest.mark.parametrize("ending", [signal.SIGTERM, signal.SIGKILL])
+def test_a_killed_test_run_leaves_no_server_behind(ending: signal.Signals) -> None:
+    process = subprocess.Popen(  # noqa: S603
+        [sys.executable, "-c", ABANDONED], stdout=subprocess.PIPE, text=True
+    )
+    give_up = threading.Timer(100, process.kill)
+    give_up.start()
+    try:
+        root = Path(process.stdout.readline().strip())
+        assert root.name.startswith("el-pg-")
+        server = int((root / "data" / "postmaster.pid").read_text().splitlines()[0])
+    finally:
+        give_up.cancel()
+        process.send_signal(ending)
+        process.communicate(timeout=10)
+
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline and (root.exists() or Path(f"/proc/{server}").exists()):
+        time.sleep(0.1)
+    assert not root.exists()
+    assert not Path(f"/proc/{server}").exists()

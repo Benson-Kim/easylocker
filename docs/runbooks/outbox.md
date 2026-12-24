@@ -5,9 +5,10 @@ Notifications, provider calls and unlock commands leave through the `outbox` tab
 ## What a consumer can rely on
 
 - **At least once.** A message can arrive again after a crash or a lost lease. `Message.id` is the same every time. Give it to the provider as the deduplication key, and make the handler's own rows unique on it.
+- **Recording can fail after sending.** If the provider accepted the message but the worker could not record it, the message is sent again after the 60 second lease.
 - **Order only when asked for.** A consumer marked `ordered` gets one subject's events, across all of its topics, one at a time in the order they were written. This holds only if the command that writes the event holds the lock on that subject's row (`SELECT ... FOR UPDATE`). A new subject needs no lock.
 - **Its own retries.** Two consumers of one event do not affect each other.
-- **A deadline.** `Work.time_left()` says how long the handler has. Use it as the provider timeout. Never keep a transaction open during a provider call.
+- **A deadline.** `Work.time_left()` says how long the handler has. Use it as the provider timeout. Never keep a transaction open during a provider call. A handler that ignores its deadline is not interrupted: it is reported, and after 50 seconds the whole process exits.
 - **Who caused it.** `Message.actor` is the original actor. What the handler writes is recorded as the system, with the same request id.
 
 An event with no consumer is refused when it is written. Deploy a consumer together with its first event. A row for a consumer that the running worker does not know stays untouched until a worker that has it starts, so either half may be released first.
@@ -79,7 +80,7 @@ python -m worker.dead_letters skip <id> --operator <name> --reason "sent by hand
 | `worker.handler_overran` | A handler ignored its timeout | Fix the handler: it must pass its time left to the provider call |
 | `worker.handler_stuck` | A handler was still running 50 seconds into its 60 second lease. The process exits with code 70 | Let the supervisor restart it. The message is delivered again |
 | `worker.thread_died` | A lane lost a thread. The process exits with code 70 | Let the supervisor restart it |
-| `worker.loop_failed` | A claim or a settlement failed, usually because of the database | It keeps trying. Check the database |
+| `worker.loop_failed` | A claim or a settlement failed, usually because of the database | It keeps trying, waiting up to 10 seconds between tries. Check the database |
 | `outbox.on_dead_failed` | The consumer's `on_dead` failed. The message is dead, but nobody was told | Correct the affected record by hand |
 
 Run the worker under a supervisor that restarts it. On `SIGTERM` it finishes what it is delivering, for up to 35 seconds, so allow it 40.

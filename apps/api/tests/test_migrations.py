@@ -14,7 +14,7 @@ from app.main import create_app
 from app.models import metadata
 from app.shared import table_access
 from app.shared.database import APPEND_ONLY
-from app.shared.schema_revision import REQUIRED_REVISION
+from app.shared.schema_revision import REQUIRED_REVISION, SchemaState, schema_state
 from app.shared.settings import Settings
 
 
@@ -222,9 +222,11 @@ def test_app_start_does_not_migrate(empty_database: Database) -> None:
     assert functions(empty_database) == set()
 
 
-def test_app_start_never_invokes_the_migration_tool() -> None:
-    from app.shared.settings import REPOSITORY_ROOT
+@pytest.mark.parametrize("revision", ["abc123", ""])
+def test_an_unreadable_revision_is_not_ready(fresh_database: Database, revision: str) -> None:
+    with fresh_database.cluster.connect_admin(fresh_database.name) as connection:
+        connection.execute("UPDATE alembic_version SET version_num = %s", (revision,))
+    engine = create_engine(fresh_database.app_url)
 
-    sources = (REPOSITORY_ROOT / "apps" / "api" / "app").rglob("*.py")
-    offenders = [path.name for path in sources if "alembic.command" in path.read_text()]
-    assert offenders == []
+    assert schema_state(engine) is SchemaState.BEHIND
+    engine.dispose()
