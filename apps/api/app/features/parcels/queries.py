@@ -3,7 +3,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, TypeVar, cast
+from typing import Any, Literal, TypeVar, cast
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, bindparam, false, func, literal_column, select
@@ -54,6 +54,7 @@ class AddressCard:
     id: UUID
     text: str = field(repr=False)
     landmark: str | None = field(repr=False)
+    area: str | None = field(repr=False)
     pin_latitude: float | None = field(repr=False)
     pin_longitude: float | None = field(repr=False)
 
@@ -71,6 +72,7 @@ class DestinationCard:
 @dataclass(frozen=True)
 class ParcelSummary:
     id: UUID
+    organisation_id: UUID
     version: int
     created_at: datetime
     tracking_number: str
@@ -115,6 +117,7 @@ class ParcelDetail:
 @dataclass(frozen=True)
 class RecipientCard:
     id: UUID
+    organisation_id: UUID
     version: int
     created_at: datetime
     name: str = field(repr=False)
@@ -135,18 +138,29 @@ def _name_matches(name: Any, text: str) -> ColumnElement[bool]:
     )
 
 
-def _parcel_search(text: str, country: str) -> ColumnElement[bool]:
+SearchKind = Literal["tracking_number", "phone", "phone_suffix", "name"]
+
+
+def _parcel_search(text: str, country: str) -> tuple[SearchKind, ColumnElement[bool]]:
     """Reads the text as the most exact thing it can be: a tracking number, a phone number, the
     last four digits of one, or words of a name. Each has an index of its own."""
     tracking_number = parse_tracking_number(text)
     if tracking_number is not None:
-        return ParcelRow.tracking_number == tracking_number
+        return "tracking_number", ParcelRow.tracking_number == tracking_number
     phone = normalise_phone(text, country)
     if phone is not None:
-        return ParcelRow.recipient_phone == phone
+        return "phone", ParcelRow.recipient_phone == phone
     if _PHONE_SUFFIX.fullmatch(text):
-        return func.right(ParcelRow.recipient_phone, literal_column("4")) == text
-    return _name_matches(ParcelRow.recipient_name, text)
+        suffix = func.right(ParcelRow.recipient_phone, literal_column("4"))
+        return "phone_suffix", suffix == text
+    return "name", _name_matches(ParcelRow.recipient_name, text)
+
+
+def _recipient_search(text: str, country: str) -> tuple[SearchKind, ColumnElement[bool]]:
+    phone = normalise_phone(text, country)
+    if phone is not None:
+        return "phone", SavedRecipientRow.phone == phone
+    return "name", _name_matches(SavedRecipientRow.name, text)
 
 
 def _needs_attention() -> ColumnElement[bool]:
@@ -161,7 +175,7 @@ def _filtered(
     statement: Select[tuple[ParcelRow]], wanted: ParcelFilter, country: str
 ) -> Select[tuple[ParcelRow]]:
     if wanted.search:
-        statement = statement.where(_parcel_search(wanted.search, country))
+        statement = statement.where(_parcel_search(wanted.search, country)[1])
     if wanted.statuses:
         statement = statement.where(ParcelRow.status.in_(list(wanted.statuses)))
     if wanted.destination_kinds:
@@ -198,6 +212,9 @@ class ParcelQueries:
         self._country = country
         self._attempt_limit = attempt_limit
 
+    def search_kind(self, wanted: ParcelFilter) -> SearchKind | None:
+        return _parcel_search(wanted.search, self._country)[0] if wanted.search else None
+
     def page(self, actor: Actor, wanted: ParcelFilter, request: PageRequest) -> Page[ParcelSummary]:
         scope = self._policy.read_parcels(actor)
         page = fetch_page(
@@ -211,6 +228,7 @@ class ParcelQueries:
         summaries = [
             ParcelSummary(
                 id=row.id,
+                organisation_id=row.organisation_id,
                 version=row.version,
                 created_at=row.created_at,
                 tracking_number=row.tracking_number,
@@ -387,7 +405,12 @@ def _address_cards(
     )
     return {
         row.id: AddressCard(
-            row.id, row.free_text, row.landmark, row.pin_latitude, row.pin_longitude
+            row.id,
+            row.free_text,
+            row.landmark,
+            row.area,
+            row.pin_latitude,
+            row.pin_longitude,
         )
         for row in rows
     }
@@ -401,16 +424,14 @@ class RecipientQueries:
         self._policy = policy
         self._country = country
 
+    def search_kind(self, search: str | None) -> SearchKind | None:
+        return _recipient_search(search, self._country)[0] if search else None
+
     def page(self, actor: Actor, search: str | None, request: PageRequest) -> Page[RecipientCard]:
         scope = self._policy.read_recipients(actor)
         statement = within(select(SavedRecipientRow), SavedRecipientRow, scope)
         if search:
-            phone = normalise_phone(search, self._country)
-            statement = statement.where(
-                SavedRecipientRow.phone == phone
-                if phone is not None
-                else _name_matches(SavedRecipientRow.name, search)
-            )
+            statement = statement.where(_recipient_search(search, self._country)[1])
         page = fetch_page(
             self._session,
             statement,
@@ -440,6 +461,7 @@ class RecipientQueries:
         return [
             RecipientCard(
                 id=row.id,
+                organisation_id=row.organisation_id,
                 version=row.version,
                 created_at=row.created_at,
                 name=row.name,

@@ -68,16 +68,18 @@ def fetch_page(
     *,
     created_at: SQLColumnExpression[datetime],
     row_id: SQLColumnExpression[UUID],
+    oldest_first: bool = False,
 ) -> Page[Row]:
-    """Newest first. The statement selects one entity that carries created_at and id."""
+    """Newest first, unless asked otherwise. The statement selects one entity that carries
+    created_at and id."""
     if request.cursor is not None:
         after = Cursor.decode(request.cursor)
-        statement = statement.where(
-            tuple_(created_at, row_id) < tuple_(literal(after.created_at), literal(after.row_id))
-        )
+        here = tuple_(created_at, row_id)
+        there = tuple_(literal(after.created_at), literal(after.row_id))
+        statement = statement.where(here > there if oldest_first else here < there)
     limit = max(1, min(request.limit, MAX_LIMIT))
-    ordered = statement.order_by(created_at.desc(), row_id.desc()).limit(limit + 1)
-    rows = list(session.scalars(ordered))
+    order = (created_at, row_id) if oldest_first else (created_at.desc(), row_id.desc())
+    rows = list(session.scalars(statement.order_by(*order).limit(limit + 1)))
     visible = rows[:limit]
     more = len(rows) > limit
     next_cursor = Cursor(visible[-1].created_at, visible[-1].id).encode() if more else None

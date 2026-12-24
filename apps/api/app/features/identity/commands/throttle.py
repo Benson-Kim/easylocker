@@ -5,10 +5,8 @@ from app.features.identity.domain.limits import (
     CODES_TRIED_PER_ACCOUNT,
     PASSWORDS_PER_ACCOUNT,
     SIGN_INS_PER_ADDRESS,
-    Limit,
 )
-from app.features.identity.ports import RateLimiter
-from app.shared.errors import TooManyRequests
+from app.shared.limits import Limit, RateLimiter, count_attempt
 
 
 class SignInThrottle:
@@ -33,6 +31,4 @@ class SignInThrottle:
         self._count(CODE_REQUESTS_PER_ACCOUNT, phone)
 
     def _count(self, limit: Limit, who: str) -> None:
-        wait = self._limiter.wait_for(limit, who)
-        if wait is not None:
-            raise TooManyRequests(wait)
+        count_attempt(self._limiter, limit, who)

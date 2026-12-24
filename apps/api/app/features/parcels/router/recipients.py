@@ -8,7 +8,12 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from app.features.parcels.commands.recipients import EditRecipient, PhoneEntry, SaveRecipient
 from app.features.parcels.router.addresses import AddressItem
 from app.features.parcels.router.fields import Email, Name, Phone, SearchText, Version
-from app.features.parcels.wiring import recipient_queries, saved_recipients
+from app.features.parcels.wiring import (
+    recipient_queries,
+    saved_recipients,
+    show_recipient,
+    show_recipients,
+)
 from app.shared.access import Permission
 from app.shared.http.access import requires
 from app.shared.http.dependencies import Paging, RequestModel
@@ -91,11 +96,8 @@ REBUILT = Replay.rebuilt(
 def list_recipients(
     reads: SignedInReads, paging: Paging, search: Annotated[SearchText | None, Query()] = None
 ) -> Any:
-    actor = reads.context.actor
     wanted = (search or "").strip() or None
-    return reads.run(
-        lambda session: recipient_queries(session).page(actor, wanted, paging), view=RecipientPage
-    )
+    return reads.run_recorded(lambda uow: show_recipients(uow, wanted, paging), view=RecipientPage)
 
 
 @router.get(
@@ -104,10 +106,7 @@ def list_recipients(
     dependencies=[requires(Permission.RECIPIENTS_READ)],
 )
 def read_recipient(recipient_id: UUID, reads: SignedInReads) -> Any:
-    actor = reads.context.actor
-    return reads.run(
-        lambda session: recipient_queries(session).one(actor, recipient_id), view=RecipientView
-    )
+    return reads.run_recorded(lambda uow: show_recipient(uow, recipient_id), view=RecipientView)
 
 
 @router.post(

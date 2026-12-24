@@ -6,6 +6,8 @@ from uuid import UUID, uuid4, uuid5
 
 import pytest
 from devdb.callers import Caller, settings_for, stub_sign_in
+from devdb.limits import NoLimits
+from devdb.partners import stand_ins
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -23,7 +25,6 @@ from app.features.parcels.domain.values import Destination, TrackingNumber
 from app.features.parcels.fakes import LOCKER, POINT, FakePartners
 from app.features.parcels.tables import AddressRow
 from app.main import create_app
-from app.partners import stand_ins
 from app.shared.consumers import Consumers
 from app.shared.request_context import Actor, RequestContext
 from app.shared.scope import Scope
@@ -110,8 +111,12 @@ class Seller(Caller):
         assert response.status_code == 201, response.text
         return response.json()
 
-    def address(self, text: str = "Third floor, Moi Avenue") -> Any:
-        response = self.send("POST", "/addresses", {"text": text, "landmark": "Blue gate"})
+    def address(self, text: str = "Third floor, Moi Avenue", **changes: Any) -> Any:
+        response = self.send(
+            "POST",
+            "/addresses",
+            {"text": text, "landmark": "Blue gate", "area": "Nairobi CBD", **changes},
+        )
         assert response.status_code == 201, response.text
         return response.json()
 
@@ -137,9 +142,10 @@ def api(database, clock, fakes) -> FastAPI:
     return create_app(
         settings_for(database),
         clock,
-        consumers=Consumers(parcel_consumers(lambda: partners)),
+        consumers=Consumers(parcel_consumers(partners)),
         partners=partners,
         authenticate=signed_in_with_roles,
+        rate_limiter=NoLimits(),
     )
 
 

@@ -133,12 +133,12 @@ def test_the_operators_staff_read_every_sellers_parcels_and_change_none(
         assert staff.send(method, path.format(**belongings), sent).status_code == 403
 
 
-def test_a_carriers_dispatcher_sees_no_sellers_parcels_here(seller, belongings) -> None:
+def test_a_carriers_dispatcher_may_not_read_parcels_here(seller, belongings) -> None:
     dispatcher = seller.colleague("carrier_dispatcher")
     dispatcher.organisation_id = str(uuid4())
 
-    assert dispatcher.get("/parcels").json()["items"] == []
-    assert dispatcher.get(f"/parcels/{belongings['parcel']}").status_code == 404
+    assert dispatcher.get("/parcels").status_code == 403
+    assert dispatcher.get(f"/parcels/{belongings['parcel']}").status_code == 403
 
 
 def test_nobody_gets_in_without_signing_in(client, belongings) -> None:
