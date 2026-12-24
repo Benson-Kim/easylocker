@@ -14,6 +14,8 @@ After review. New work is in sections **R1-R11** (before the source list). Where
 - The platform should not collect or remit sellers' money at launch: Safaricom's terms reportedly bar it without consent, and it probably needs Central Bank authorisation (R4). Requirements D14-D15 are deferred.
 - The demand arithmetic now ends in a verdict: **owning a Nairobi locker fleet does not pay on present evidence** (R6).
 
+**Later correction (2026-12-24):** the M-Pesa facts in 7.4, section 13, R4 and R6, and the licence note in R1, were corrected from [research 11](11-provider-integration-dossier.md), which read Safaricom's own documentation.
+
 **Added:** regulator series (R1), informal-market estimate (R2), inspect-before-pay (R3), payment costs (R4), competitor profiles (R5), unit economics (R6), offline versus online (R7), field kit (R8), public review themes (R9), Africa update (R10), new sources (R11).
 
 ## 0. How to read this file
@@ -245,11 +247,14 @@ All rows are from news, blogs, a forum or company pages (see access limits). No 
 - No source found on KYC thresholds for locker use. Recommend phone-first, ID optional.
 
 ### 7.4 M-Pesa Daraja patterns
-- C2B: register validation and confirmation URLs per shortcode. With External Validation enabled, M-Pesa holds funds, calls your validation URL, you accept or reject; if your URL is unreachable the registered `response_type` (Completed or Cancelled) decides. Confirmation arrives after completion. [R S64, third-party SDK docs]
+First written from third-party notes; now checked against Safaricom's documentation. Field-level detail is in [research 11](11-provider-integration-dossier.md), section 1.
+
+- C2B: register validation and confirmation URLs per shortcode. With External Validation enabled, M-Pesa holds funds, calls your validation URL, you accept or reject; if your URL is unreachable the registered `response_type` (Completed or Cancelled) decides. Confirmation arrives after completion. Validation is off until Safaricom enables it, must be answered within about 8 seconds, and the payer's phone number arrives **masked**. [V, research 11]
 - Daraja callbacks are not signed, so deduplicate on transaction ID and verify by other means (IP allowlist, Transaction Status query). [R S64]
-- Reversal API covers C2B; asynchronous; amount must equal the original; identified by M-Pesa receipt ID and shortcode; result via callback URL. [R S64, third-party]
+- Reversal API covers C2B, not B2C; asynchronous; identified by M-Pesa receipt ID and shortcode; result via callback URL. [V, research 11] That the amount must equal the original is a third-party claim Safaricom's page does not state. [R S64]
 - Safaricom says a customer reversal update is shared within 2 hours; reversal does not refund transaction cost. [R S65]
-- **Not found**: the reversal time window, Paybill/Till limits, STK Push specifics, B2C rules for COD remittance. Check developer.safaricom.co.ke before design freeze.
+- Limits: KES 250,000 per transaction, KES 500,000 a day. STK push and B2C details are in research 11. [V]
+- **Not found**: the reversal time window, whether partial reversals are allowed, B2C rules for COD remittance. Ask Safaricom before design freeze.
 
 ### 7.5 COD remittance
 - Pick Up Mtaani lets sellers withdraw collected funds via "Pochi". [V S8]
@@ -455,7 +460,7 @@ None of these prices is observed; they are hypotheses to test in interviews.
 ## 13. Open questions that need a human
 
 1. Read X, Facebook seller groups, Instagram comments, TikTok and Reddit directly; this research could not.
-2. Obtain official M-Pesa Daraja documentation, limits and reversal window from developer.safaricom.co.ke.
+2. Ask Safaricom for the reversal window, rate limits and tariff. The API documentation and payment limits have been read (research 11).
 3. Visit Chui, ParcelPoint and Beba Beggie; count compartments in use (checklist R8.6).
 4. Obtain KPLC outage statistics and site-level outage logs for candidate hosts.
 5. Obtain County permit rules and rent quotes for specific sites.
@@ -500,7 +505,7 @@ Read from the quarterly Sector Statistics Reports themselves [V T1]. Financial y
 ### R1.2 What the statistic includes
 
 - "Source: CA, Operators' Returns": items reported by **licensed** operators; e-commerce volumes are stated as included. Posta is reported separately. Unlicensed operators are out (96 received cease notices in FY2024/25). No response rate or imputation method was found. [V T1]
-- October 2026 licence list: 55 international and 328 national courier licensees plus Posta. Roughly 80-90 national licensees look, **by name**, like saccos, shuttle or coach firms (2NK, Mololine, Super Metro and others), so bus parcels are in scope **if** those firms file. How many file is unknown. Boda and app platforms (Bolt, Uber, Little, Pick-Up Mtaani) also hold licences. A separate courier-hailing licence took effect on 29 July 2026. [V T2, T3]
+- October 2026 licence list: 55 international and 328 national courier licensees plus Posta. Roughly 80-90 national licensees look, **by name**, like saccos, shuttle or coach firms (2NK, Mololine, Super Metro and others), so bus parcels are in scope **if** those firms file. How many file is unknown. Boda and app platforms (Bolt, Uber, Little, Pick-Up Mtaani) also hold licences. A separate courier-hailing licence took effect on 29 July 2026. [V T2, T3] New courier regulations separately reportedly took effect on 20 September 2026. [R, research 11]
 
 ### R1.3 Revenue per parcel: cannot be derived
 
@@ -596,7 +601,7 @@ Publish exclusions (sealed, hygiene, food, software) before payment and limit re
 
 | Item | Who pays | Amount | Tag |
 |---|---|---|---|
-| Till (Buy Goods) | Merchant; customer free | 0.55%, cap 200. Free band **conflicts**: up to 500 from 7 Aug 2026 [R] or up to 200 [V, third party] | T14, T17 |
+| Till (Buy Goods) | Merchant; customer free | 0.55%, cap 200, free up to 500 since 7 Aug 2026 (was 200). Two third-party sources agree [V, research 11] | T14, T17 |
 | PayBill 1-100 | nobody | 0 | V T14 |
 | PayBill 101-500 | Buyer (Business Bouquet or Mgao) or operator (Customer Bouquet) | 5 (other sites say 7-8) | V / R |
 | PayBill 501-1,000 / 1,001-1,500 / 1,501-2,500 | by option | 10 / 15 / 20 | V |
@@ -608,15 +613,15 @@ Publish exclusions (sealed, hygiene, food, software) before payment and limit re
 | Airtel Money merchant fee | - | not found | - |
 
 ### R4.2 Reversals and timing
-- SMS 456 reverses person-to-person sends and own airtime only, within 24 hours; not Till or PayBill. For Till/PayBill the customer calls Safaricom, the business must agree, 3-7 business days. Merchant terms: a manifest error reversed within 72 hours [R]. Daraja has a reversal request for completed C2B or B2C. Whether fees are returned: not established. [V / R T18]
-- STK timeout is quoted anywhere from 30 seconds to 3 minutes and the maximum from 150,000 to 250,000; unconfirmed. Treat the callback as delayed and query status.
+- SMS 456 reverses person-to-person sends and own airtime only, within 24 hours; not Till or PayBill. For Till/PayBill the customer calls Safaricom, the business must agree, 3-7 business days. Merchant terms: a manifest error reversed within 72 hours [R]. Daraja's Reversal API covers completed C2B only; a B2C payout can only be reversed manually in the portal [V, research 11]. Whether fees are returned: not established. [V / R T18]
+- The maximum is KES 250,000 per transaction [V, research 11]. STK timeout is quoted anywhere from 30 seconds to 3 minutes; no official figure found. Treat the callback as delayed and query status.
 - Go-live needs a sandbox test, own shortcode, HTTPS callbacks and a settlement account; 1-10 business days (sources differ). [V / R]
 
 ### R4.3 Cost per parcel [I]
 
 | Model | Operator pays per parcel | Buyer pays extra |
 |---|---|---|
-| Operator collects **only its fee** (KES 50-150), Till | 0 (up to 0.8 if free band is 200) | 0 |
+| Operator collects **only its fee** (KES 50-150), Till | 0 | 0 |
 | Same, PayBill | 0 or 5 | 5 or 0 |
 | Operator collects item + fee by Till, remits by B2C: item KES 500 | 8-12 | 0 |
 | item KES 1,500 | 14-31 | 0 |
@@ -688,7 +693,7 @@ Sized to match the bill of materials in research 04, section 1.4 (24 doors, part
 | Support and technician share | 3,000 | assumption: one team per 30 units |
 | **Total fixed** | **21,150** | |
 
-Per parcel: 3 SMS at KES 0.8 = 2.4; payment charges 0.6; loss and dispute provision 3.0 = **6.0**. Revenue is the locker fee **net of 16% VAT**. A dedicated day-and-night guard would add about KES 38,000 a month (statutory minimums 18,047 and 20,134 [V T33]) and nearly triples the break-even.
+Per parcel: 3 SMS at KES 0.8 = 2.4; payment charges 0.6; loss and dispute provision 3.0 = **6.0**. The 0.6 predates the wider free band: by till, a fee up to KES 500 now costs nothing to collect, so the tables below are slightly pessimistic and were not recalculated. Revenue is the locker fee **net of 16% VAT**. A dedicated day-and-night guard would add about KES 38,000 a month (statutory minimums 18,047 and 20,134 [V T33]) and nearly triples the break-even.
 
 ### R6.3 Break-even
 
