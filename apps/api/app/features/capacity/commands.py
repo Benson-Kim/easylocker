@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from app.features.capacity.domain.hold import COUNTED, CapacityHold, Space
+from app.features.capacity.events import RESERVATION_EXPIRED
 from app.features.capacity.ports import (
     Arrival,
     DrainableLocations,
@@ -13,7 +14,7 @@ from app.features.capacity.ports import (
     ReservationTime,
 )
 from app.shared.errors import Conflict, NotFound
-from app.shared.ports import AuditRecord, AuditTrail, Subject
+from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 from easylocker_rules import ParcelSize
 
@@ -31,12 +32,14 @@ class CapacityCommands:
         spaces: HostedSpaces,
         reservation_time: ReservationTime,
         audit: AuditTrail,
+        outbox: Outbox,
     ) -> None:
         self._context = context
         self._holds = holds
         self._spaces = spaces
         self._reservation_time = reservation_time
         self._audit = audit
+        self._outbox = outbox
 
     def reserve(self, parcel_id: UUID, location_id: UUID, size: ParcelSize) -> datetime:
         now = self._context.now()
@@ -106,7 +109,16 @@ class CapacityCommands:
         expired = self._holds.expired_at(location_id, now)
         for hold in expired:
             self._release(hold, "capacity.expired", now)
+            self._outbox.enqueue(
+                RESERVATION_EXPIRED,
+                {"location_id": str(location_id)},
+                subject=Subject("parcel", hold.parcel_id),
+            )
         return len(expired)
+
+    def holds_place(self, parcel_id: UUID) -> bool:
+        current = self._holds.active_of(parcel_id)
+        return current is not None and not current.has_expired(self._context.now())
 
     def _repeated(self, current: CapacityHold, location_id: UUID) -> datetime:
         if current.location_id != location_id or current.expires_at is None:

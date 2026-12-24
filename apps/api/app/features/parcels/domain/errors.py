@@ -63,6 +63,18 @@ class ParcelDoesNotFitError(RefusedError):
         self.problems = problems
 
 
+class ContentsRefusedError(RefusedError):
+    def __init__(self, categories: tuple[str, ...]) -> None:
+        super().__init__(f"the parcel holds goods we do not carry: {', '.join(categories)}")
+        self.categories = categories
+
+
+class RefusedGoodsListChangedError(RefusedError):
+    def __init__(self, current: int) -> None:
+        super().__init__("the list of refused goods has changed")
+        self.current = current
+
+
 class IllegalTransitionError(RefusedError):
     subject = "subject"
 

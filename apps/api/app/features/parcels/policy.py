@@ -26,6 +26,14 @@ class ParcelPolicy:
     def manage_recipients(self, actor: Actor) -> Scope:
         return self._own_organisation(actor, Permission.RECIPIENTS_MANAGE)
 
+    def manage_collection_address(self, actor: Actor) -> Scope:
+        """It decides what every pickup of the seller costs, so its administrators choose it."""
+        return self._own_organisation(actor, Permission.ORGANISATIONS_UPDATE)
+
+    def manage_seller_limits(self, actor: Actor) -> None:
+        if not actor.scope_for(Permission.SELLER_LIMITS_MANAGE).everything:
+            raise Forbidden
+
     def may_cancel(self, actor: Actor) -> bool:
         return Permission.PARCELS_CANCEL in actor.access.permissions
 

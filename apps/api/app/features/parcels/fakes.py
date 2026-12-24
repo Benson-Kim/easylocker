@@ -2,7 +2,7 @@
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID, uuid4, uuid5
 
@@ -16,7 +16,9 @@ from app.features.parcels.ports import (
     NewPrice,
     OpeningHours,
     OtherDestinationError,
+    OtherPickupAreaError,
     RiderCard,
+    SellerRules,
 )
 from easylocker_rules import ParcelSize
 
@@ -34,6 +36,10 @@ HUB = known_id("hub")
 CARRIER = known_id("carrier")
 HOST = known_id("host")
 OPERATOR = known_id("operator")
+
+
+KEPT_UNTIL = datetime(2100, 1, 1, tzinfo=timezone.utc)
+PICKUP_AREA = "Nairobi CBD"
 
 
 def _hours() -> tuple[OpeningHours, ...]:
@@ -68,11 +74,20 @@ class FakeQuotes:
     """Quotes are put here with `offer`. Nobody can book without one."""
 
     offered: dict[tuple[str, str, str], ChosenOption | NewPrice] = field(default_factory=dict)
+    pickup_area: str = PICKUP_AREA
 
     def chosen_option(
-        self, quote_id: str, option_id: str, *, seller_organisation_id: str, goal: Goal
+        self,
+        quote_id: str,
+        option_id: str,
+        *,
+        seller_organisation_id: str,
+        pickup_area: str,
+        goal: Goal,
     ) -> ChosenOption | NewPrice | None:
         found = self.offered.get((seller_organisation_id, quote_id, option_id))
+        if found is not None and pickup_area != self.pickup_area:
+            raise OtherPickupAreaError(self.pickup_area)
         if isinstance(found, ChosenOption) and found.destination != goal.destination:
             raise OtherDestinationError
         return found
@@ -118,12 +133,15 @@ class FakeCapacity:
     room: dict[str, int] = field(default_factory=dict)
     held: dict[str, str] = field(default_factory=dict)
 
-    def reserve(self, parcel_id: str, location_id: str, size: ParcelSize) -> bool:
+    def reserve(self, parcel_id: str, location_id: str, size: ParcelSize) -> datetime | None:
         taken = sum(1 for held_at in self.held.values() if held_at == location_id)
-        if taken >= self.room.get(location_id, 1000):
-            return False
+        if parcel_id not in self.held and taken >= self.room.get(location_id, 1000):
+            return None
         self.held[parcel_id] = location_id
-        return True
+        return KEPT_UNTIL
+
+    def holds_place(self, parcel_id: str) -> bool:
+        return parcel_id in self.held
 
     def release(self, parcel_id: str) -> None:
         self.held.pop(parcel_id, None)
@@ -169,6 +187,29 @@ class FakeReturnLegs:
         )
 
 
+USUAL_RULES = SellerRules(
+    bookings_per_person_per_minute=30,
+    bookings_per_seller_per_minute=120,
+    prepay_refusals_per_day=5,
+    parcels_per_day=1000,
+    max_declared_value=Decimal("10000.00"),
+    staffed_first_parcels=0,
+)
+
+
+@dataclass
+class FakeRules:
+    """The same rules for every seller. The rule for a seller's first parcels is off."""
+
+    rules: SellerRules = USUAL_RULES
+
+    def of(self, seller_id: UUID | None) -> SellerRules:
+        return self.rules
+
+    def limits_version(self, seller_id: UUID) -> int:
+        return 0
+
+
 @dataclass(frozen=True)
 class FakePartners:
     quotes: FakeQuotes = field(default_factory=FakeQuotes)
@@ -177,3 +218,4 @@ class FakePartners:
     standings: FakeStandings = field(default_factory=FakeStandings)
     parties: FakeParties = field(default_factory=FakeParties)
     return_legs: FakeReturnLegs = field(default_factory=FakeReturnLegs)
+    rules: FakeRules = field(default_factory=FakeRules)

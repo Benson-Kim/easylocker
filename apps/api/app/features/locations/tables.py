@@ -5,10 +5,20 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CHAR, CheckConstraint, ForeignKey, Index, Numeric, Text, UniqueConstraint
+from sqlalchemy import (
+    CHAR,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Numeric,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.features.locations.domain.activation import ActivationRequest, RequestStatus
 from app.features.locations.domain.location import Location
 from app.features.locations.domain.schedule import (
     DayException,
@@ -88,6 +98,40 @@ class LocationRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         return ParcelSize(
             self.max_length_mm, self.max_width_mm, self.max_height_mm, self.max_weight_g
         )
+
+
+class ActivationRequestRow(Identified, Versioned, OrganisationOwned, Updated, Base):
+    """The reason is what a person typed, so it stays here and out of the audit trail."""
+
+    __tablename__ = "location_activation_request"
+    __table_args__ = (
+        one_of("status", *(status.value for status in RequestStatus), name="status"),
+        CheckConstraint("reason <> ''", name="reason"),
+        CheckConstraint("jsonb_array_length(waived) > 0", name="waived"),
+        CheckConstraint(
+            "(status IN ('approved', 'declined')) = (decided_by IS NOT NULL)"
+            " AND (decided_by IS NULL) = (decided_at IS NULL)",
+            name="decided",
+        ),
+        CheckConstraint("status <> 'approved' OR decided_by <> requested_by", name="two_people"),
+        Index(
+            "uq_location_activation_request_open",
+            "location_id",
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+        ),
+        Index(None, "status", "created_at", "id"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"))
+    location_id: Mapped[UUID] = mapped_column(ForeignKey("location.id"))
+    location_version: Mapped[int]
+    waived: Mapped[list[str]] = mapped_column(JSONB)
+    reason: Mapped[str] = mapped_column(Text)
+    requested_by: Mapped[UUID] = mapped_column(ForeignKey("user.id"))
+    status: Mapped[str] = mapped_column(Text)
+    decided_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    decided_at: Mapped[datetime | None]
 
 
 class OpeningHoursRow(Identified, Created, Base):
@@ -190,6 +234,24 @@ def to_location(row: LocationRow) -> Location:
         contract_id=row.contract_id,
         last_contact_at=row.last_contact_at,
         schedule_version=row.schedule_version,
+        version=row.version,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def to_request(row: ActivationRequestRow) -> ActivationRequest:
+    return ActivationRequest(
+        id=row.id,
+        organisation_id=row.organisation_id,
+        location_id=row.location_id,
+        location_version=row.location_version,
+        waived=tuple(row.waived),
+        reason=row.reason,
+        requested_by=row.requested_by,
+        status=RequestStatus(row.status),
+        decided_by=row.decided_by,
+        decided_at=row.decided_at,
         version=row.version,
         created_at=row.created_at,
         updated_at=row.updated_at,

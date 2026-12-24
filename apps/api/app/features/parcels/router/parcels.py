@@ -9,6 +9,7 @@ from app.features.parcels.commands.changes import CancelParcel, RequestReturn
 from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.domain.facts import CancelReason
 from app.features.parcels.domain.parcel import Parcel
+from app.features.parcels.domain.refused_goods import RefusedGoods, RefusedGoodsAnswer
 from app.features.parcels.domain.values import Destination, DestinationKind
 from app.features.parcels.queries import ParcelFilter
 from app.features.parcels.router.fields import (
@@ -22,12 +23,14 @@ from app.features.parcels.router.fields import (
     SearchText,
     Version,
 )
+from app.features.parcels.router.partners import Partners
 from app.features.parcels.router.recipients import PhoneRequest
 from app.features.parcels.router.views import (
     BookingReceipt,
     ParcelPage,
     ParcelStanding,
     ParcelView,
+    PlaceView,
     booking_receipt,
     parcel_answer,
 )
@@ -38,12 +41,13 @@ from app.features.parcels.wiring import (
     cancel_parcel,
     parcel_queries,
     request_return,
+    secure_place,
     show_parcel,
     show_parcels,
 )
 from app.shared.access import Permission
 from app.shared.http.access import requires
-from app.shared.http.dependencies import Paging, RequestModel
+from app.shared.http.dependencies import CurrentKernel, Paging, RequestModel
 from app.shared.http.reads import SignedInReads
 from app.shared.http.writes import Latest, SignedInWrites, Writes
 from app.shared.ports import Subject
@@ -53,16 +57,10 @@ from easylocker_rules.custody import ParcelState
 router = APIRouter(prefix="/parcels", tags=["parcels"])
 
 
-def connected_partners(request: Request) -> ParcelPartners:
-    partners: ParcelPartners = request.app.state.parcel_partners
-    return partners
-
-
 def current_throttle(request: Request) -> BookingThrottle:
     return booking_throttle(request.app.state.rate_limiter)
 
 
-Partners = Annotated[ParcelPartners, Depends(connected_partners)]
 Throttle = Annotated[BookingThrottle, Depends(current_throttle)]
 
 
@@ -103,6 +101,14 @@ class SizeRequest(RequestModel):
     weight_g: Grams
 
 
+class RefusedGoodsRequest(RequestModel):
+    """The seller's answer to the list from /refused-goods. contains is empty when the parcel
+    holds none of it."""
+
+    list_version: Annotated[int, Field(ge=1, le=1_000_000, strict=True)]
+    contains: Annotated[list[RefusedGoods], Field(max_length=20)]
+
+
 class NewBooking(RequestModel):
     quote_id: UUID
     option_id: Annotated[str, Field(min_length=1, max_length=2600, pattern=r"^[A-Za-z0-9_-]+$")]
@@ -111,6 +117,10 @@ class NewBooking(RequestModel):
     size: SizeRequest
     contents: Description
     declared_value: Amount | None = None
+    refused_goods: RefusedGoodsRequest
+    drop_off_location_id: UUID | None = Field(
+        default=None, description="A staffed point where you hand the parcel over yourself."
+    )
     accepts_prohibited_items_rule: Annotated[bool, Field(strict=True)]
     pay_on_delivery: Amount
 
@@ -129,6 +139,10 @@ class NewBooking(RequestModel):
             accepts_prohibited_items_rule=self.accepts_prohibited_items_rule,
             pay_on_delivery=self.pay_on_delivery,
             booked_via="PORTAL",
+            refused_goods=RefusedGoodsAnswer.of(
+                self.refused_goods.list_version, self.refused_goods.contains
+            ),
+            drop_off_location_id=self.drop_off_location_id,
         )
 
 
@@ -189,13 +203,25 @@ def read_parcel(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> An
     response_model=BookingReceipt,
     dependencies=[requires(Permission.PARCELS_BOOK)],
 )
-def book(sent: NewBooking, writes: SignedInWrites, partners: Partners, throttle: Throttle) -> Any:
+def book(
+    sent: NewBooking,
+    writes: SignedInWrites,
+    partners: Partners,
+    throttle: Throttle,
+    kernel: CurrentKernel,
+) -> Any:
     """Refused with `price_changed` when the price moved: `details` then holds the new quote_id
     and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when
     the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was
-    told that too often."""
+    told that too often.
+
+    A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and
+    `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the
+    categories, and `pickup_area_mismatch` the two areas."""
     command = sent.command()
-    throttle.booking(writes.context.actor)
+    actor, now = writes.context.actor, writes.context.now()
+    rules = kernel.read(lambda session: partners.rules(session, now).of(actor.organisation_id))
+    throttle.booking(actor, rules)
     return writes.run(
         lambda uow: booking_receipt(book_parcel(uow, partners, throttle).handle(command)),
         permit=lambda uow: book_parcel(uow, partners, throttle).permit(),
@@ -248,4 +274,19 @@ def ask_for_return(
         permit=lambda uow: request_return(uow, partners).permit(parcel_id),
         view=ParcelStanding,
         latest=_latest(writes, partners, parcel_id),
+    )
+
+
+@router.post(
+    "/{parcel_id}/place",
+    response_model=PlaceView,
+    dependencies=[requires(Permission.PARCELS_BOOK)],
+)
+def keep_place(parcel_id: UUID, writes: SignedInWrites, partners: Partners) -> Any:
+    """Takes the place at the pickup point or locker again after its reservation ran out.
+    Harmless while it is still kept. Refused with `no_capacity` when the place is full."""
+    return writes.run(
+        lambda uow: secure_place(uow, partners).for_seller(parcel_id),
+        permit=lambda uow: secure_place(uow, partners).permit(parcel_id),
+        view=PlaceView,
     )

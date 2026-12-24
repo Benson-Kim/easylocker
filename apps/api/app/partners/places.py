@@ -14,7 +14,7 @@ from app.features.locations.queries import (
 )
 from app.features.parcels.domain.facts import Arrival
 from app.features.parcels.domain.record import ParcelRecord
-from app.features.parcels.ports import LocationCard, OpeningHours
+from app.features.parcels.ports import LocationCard, OpeningHours, PlaceClosedError
 from app.features.settings.queries import (
     PICKUP_LOCKER_WINDOW_HOURS,
     PICKUP_STAFFED_WINDOW_HOURS,
@@ -36,14 +36,18 @@ class HeldPlaces:
     def __init__(self, commands: CapacityCommands) -> None:
         self._commands = commands
 
-    def reserve(self, parcel_id: str, location_id: str, size: ParcelSize) -> bool:
+    def reserve(self, parcel_id: str, location_id: str, size: ParcelSize) -> datetime | None:
         try:
-            self._commands.reserve(UUID(parcel_id), UUID(location_id), size)
+            return self._commands.reserve(UUID(parcel_id), UUID(location_id), size)
         except Conflict as refused:
             if refused.code == "location_full":
-                return False
+                return None
+            if refused.code == "location_not_accepting":
+                raise PlaceClosedError from None
             raise
-        return True
+
+    def holds_place(self, parcel_id: str) -> bool:
+        return self._commands.holds_place(UUID(parcel_id))
 
     def release(self, parcel_id: str) -> None:
         self._commands.release(UUID(parcel_id))

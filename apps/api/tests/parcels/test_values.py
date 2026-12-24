@@ -7,6 +7,7 @@ from app.features.parcels.domain import errors
 from app.features.parcels.domain.legs import Carrier, ParcelLeg, Route
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.quote import RuleVersion
+from app.features.parcels.domain.refused_goods import CURRENT_LIST, RefusedGoodsAnswer
 from app.features.parcels.domain.values import (
     ConfirmedPhone,
     DeclaredContents,
@@ -106,7 +107,11 @@ def test_contents_need_the_prohibited_items_acceptance(world):
     for accepted in (False, None, "yes"):
         with pytest.raises(errors.ProhibitedItemsNotAcceptedError):
             DeclaredContents.declare(
-                "shoes", None, accepts_prohibited_items_rule=accepted, now=world.now
+                "shoes",
+                None,
+                accepts_prohibited_items_rule=accepted,
+                refused_goods=RefusedGoodsAnswer.of(CURRENT_LIST, []),
+                now=world.now,
             )
     with pytest.raises(INVALID):
         DeclaredContents(" ", None, world.now)

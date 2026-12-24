@@ -1,10 +1,12 @@
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Literal, Protocol
 from uuid import UUID
 
 from app.features.parcels.domain.address import Address
+from app.features.parcels.domain.collection_address import CollectionAddress
 from app.features.parcels.domain.events import ParcelEvent
 from app.features.parcels.domain.facts import CustodyFacts, PaymentFacts
 from app.features.parcels.domain.money import Money
@@ -12,6 +14,7 @@ from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.saved_recipient import SavedRecipient
+from app.features.parcels.domain.seller_limits import SellerRecord
 from app.features.parcels.domain.values import Destination, DestinationKind, TrackingNumber
 from app.shared.scope import Scope
 from easylocker_rules import CustodyEvent, ParcelSize
@@ -33,8 +36,16 @@ class OtherDestinationError(Exception):
     """The quote is for another place than the booking names."""
 
 
-class NoRouteError(Exception):
-    """No hub can move the parcel between the two areas."""
+class OtherPickupAreaError(Exception):
+    """The quote starts in another area than the seller's collection address."""
+
+    def __init__(self, quoted_area: str) -> None:
+        super().__init__()
+        self.quoted_area = quoted_area
+
+
+class PlaceClosedError(Exception):
+    """The location takes no new parcels."""
 
 
 class ParcelRepository(Protocol):
@@ -48,6 +59,16 @@ class ParcelRepository(Protocol):
 
     def is_owned(self, scope: Scope, parcel_id: UUID) -> bool:
         """Takes no lock."""
+
+    def hold_bookings_of(self, seller_id: UUID) -> None:
+        """Until the transaction ends nobody else books for this seller, so that a count of
+        their parcels stays true. Take it before any location is locked."""
+
+    def booked_since(self, seller_id: UUID, moment: datetime) -> int:
+        """Leaves out the cancelled ones."""
+
+    def handed_over(self, seller_id: UUID, *, up_to: int) -> int:
+        """How many the seller has ever let go of. Stops counting at up_to."""
 
     def add(self, parcel: Parcel) -> None:
         """Raises `TrackingNumberTakenError` or `QuoteAlreadyBookedError`."""
@@ -67,6 +88,15 @@ class Addresses(Protocol):
     def is_owned(self, scope: Scope, address_id: UUID) -> bool: ...
 
     def get_owned(self, scope: Scope, address_id: UUID) -> Address | None: ...
+
+
+class CollectionAddresses(Protocol):
+    def of(self, seller_id: UUID) -> CollectionAddress | None: ...
+
+    def add(self, place: CollectionAddress, now: datetime) -> None:
+        """Raises StaleVersion when the seller already has one."""
+
+    def save(self, place: CollectionAddress, expected_version: int, now: datetime) -> None: ...
 
 
 class SavedRecipients(Protocol):
@@ -112,15 +142,20 @@ class Quotes(Protocol):
         option_id: str,
         *,
         seller_organisation_id: str,
+        pickup_area: str,
         goal: Goal,
     ) -> ChosenOption | NewPrice | None:
         """Priced by the server. A client sends ids, never prices. None when there is no such
-        quote. Raises `OtherDestinationError`, or `NoRouteError`."""
+        quote. Raises `OtherPickupAreaError` or `OtherDestinationError`."""
 
 
 class Capacity(Protocol):
-    def reserve(self, parcel_id: str, location_id: str, size: ParcelSize) -> bool:
-        """In the caller's transaction. False when the location has no room."""
+    def reserve(self, parcel_id: str, location_id: str, size: ParcelSize) -> datetime | None:
+        """In the caller's transaction. Returns until when the place is kept, or None when the
+        location has no room. A place that is still kept stays as it is, and one that ran out is
+        taken again. Raises `PlaceClosedError`."""
+
+    def holds_place(self, parcel_id: str) -> bool: ...
 
     def release(self, parcel_id: str) -> None:
         """Harmless when repeated, or when nothing is held."""
@@ -161,6 +196,58 @@ class Locations(Protocol):
 class Sellers(Protocol):
     def status(self, organisation_id: UUID) -> str | None:
         """`active` when the seller may do business. None when there is no such organisation."""
+
+    def is_seller(self, organisation_id: UUID) -> bool: ...
+
+    def in_good_standing_since(self, organisation_id: UUID) -> datetime | None:
+        """When it was approved, or last reinstated. None unless it is active."""
+
+
+@dataclass(frozen=True)
+class SellerRules:
+    bookings_per_person_per_minute: int
+    bookings_per_seller_per_minute: int
+    prepay_refusals_per_day: int
+    parcels_per_day: int
+    max_declared_value: Decimal
+    staffed_first_parcels: int
+
+
+class RulesOfSellers(Protocol):
+    def of(self, seller_id: UUID | None) -> SellerRules: ...
+
+    def limits_version(self, seller_id: UUID) -> int:
+        """0 while the seller has the limits everyone starts with."""
+
+
+@dataclass(frozen=True)
+class NewLimits:
+    parcels_per_day: int
+    max_declared_value: Decimal
+
+
+class LimitChanges(Protocol):
+    def change(self, seller_id: UUID, version: int, limits: NewLimits, reason: str) -> int:
+        """Returns the new version. Raises StaleVersion."""
+
+
+class SellerRecords(Protocol):
+    def of(self, seller_id: UUID) -> SellerRecord | None:
+        """None when there is no such seller."""
+
+
+@dataclass(frozen=True)
+class PlaceLost:
+    """For the seller: the place kept for this parcel was given up, and the parcel is still
+    booked."""
+
+    seller_id: UUID
+    parcel_id: UUID
+    tracking_number: str
+
+
+class SellerNotices(Protocol):
+    def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None: ...
 
 
 class RecipientStandings(Protocol):

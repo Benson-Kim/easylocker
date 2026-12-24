@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 from devdb.callers import Caller
 from devdb.places import HOSTING, SELLING, SIZE, Places, rule, terms_of
+from sqlalchemy import text
 
 from app.features.capacity.wiring import capacity_commands
 from app.features.pricing.wiring import parcel_quotes
@@ -252,9 +253,9 @@ def test_a_card_in_another_currency_is_not_published(places: Places) -> None:
 @pytest.mark.parametrize(
     "query",
     [
-        f"/quotes?from_area=CBD&{SIZED}",
-        "/quotes?from_area=CBD&to_area=CBD",
-        f"/quotes?from_area=%20&to_area=CBD&{SIZED}",
+        f"/quotes?from_area=Nairobi+CBD&{SIZED}",
+        "/quotes?from_area=Nairobi+CBD&to_area=Nairobi+CBD",
+        f"/quotes?from_area=%20&to_area=Nairobi+CBD&{SIZED}",
     ],
 )
 def test_incomplete_quote_requests_are_refused(places: Places, query: str) -> None:
@@ -325,3 +326,33 @@ def test_a_booking_notices_changed_point_terms(places: Places) -> None:
     staff.send("PUT", f"/locations/{location}/terms", terms_of(1, commission="21.00"))
 
     assert chosen(places, option) == (False, "131.00")
+
+
+@pytest.mark.parametrize(
+    "areas", ["from_area=Atlantis&to_area=Westlands", "from_area=Westlands&to_area=Atlantis"]
+)
+def test_an_area_that_is_not_listed_is_refused(places: Places, areas: str) -> None:
+    refused = places.seller().get(f"/quotes?{areas}&{SIZED}")
+
+    assert (refused.status_code, refused.json()["error"]["code"]) == (422, "unknown_area")
+
+
+@pytest.mark.parametrize("status", ["suspended", "closed"])
+def test_a_stopped_organisation_s_cards_price_nothing(places: Places, status: str) -> None:
+    with_fee(places)
+    carrier = places.host()
+    places.publish(carrier, [rule("door", "100.00")])
+    option = places.seller().get(DOOR).json()["options"][0]["id"]
+
+    def become(status: str) -> None:
+        with places.transactions.sessions.begin() as session:
+            session.execute(
+                text("UPDATE organisation SET status = :status WHERE id = :id"),
+                {"status": status, "id": carrier.organisation_id},
+            )
+
+    become(status)
+    assert total(places) == []
+    assert chosen(places, option) == "quote_changed"
+    become("active")
+    assert total(places) == ["110.00"]

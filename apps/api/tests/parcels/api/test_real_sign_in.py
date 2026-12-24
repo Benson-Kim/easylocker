@@ -30,6 +30,11 @@ def test_a_seller_books_once_approved_and_only_their_own_people_change_it(
     assert refusal(staff.send("POST", "/parcels", booking())) == (409, "seller_not_active")
     with database.cluster.connect_admin(database.name) as connection:
         connection.execute("UPDATE organisation SET status = 'active'")
+    address = done(staff.send("POST", "/addresses", {"text": "Shop 4", "area": "Nairobi CBD"}))
+    collect = {"version": 0, "address_id": address["id"]}
+    refused = staff.send("PUT", "/collection-address", collect)
+    assert refusal(refused) == (403, "missing_permission")
+    done(owner.send("PUT", "/collection-address", collect))
     path = f"/parcels/{done(staff.send('POST', '/parcels', booking()))['id']}"
     cancel = {"version": 1, "reason": "OTHER"}
 

@@ -4,12 +4,15 @@ from uuid import UUID, uuid4
 
 from app.features.parcels.commands import refusals
 from app.features.parcels.commands.journal import ParcelJournal
+from app.features.parcels.commands.new_sellers import FirstParcels, NewSellerLimits
+from app.features.parcels.commands.places import PlaceKeeper
 from app.features.parcels.commands.refusals import telling_the_person
 from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Booking, Parcel
 from app.features.parcels.domain.quote import ChosenOption
-from app.features.parcels.domain.record import BookedVia
+from app.features.parcels.domain.record import Acceptance, BookedVia
+from app.features.parcels.domain.refused_goods import RefusedGoodsAnswer
 from app.features.parcels.domain.values import (
     ConfirmedPhone,
     DeclaredContents,
@@ -20,20 +23,23 @@ from app.features.parcels.domain.values import (
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
     Addresses,
-    Capacity,
+    CollectionAddresses,
     Goal,
     Locations,
     NewPrice,
-    NoRouteError,
     OtherDestinationError,
+    OtherPickupAreaError,
     ParcelRepository,
     QuoteAlreadyBookedError,
     Quotes,
     RecipientStandings,
+    RulesOfSellers,
+    SellerRules,
     Sellers,
     TrackingNumbers,
     TrackingNumberTakenError,
 )
+from app.shared.areas import known_area
 from app.shared.errors import Forbidden, Unavailable
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
@@ -62,6 +68,8 @@ class BookParcel:
     accepts_prohibited_items_rule: bool
     pay_on_delivery: Decimal
     booked_via: BookedVia
+    refused_goods: RefusedGoodsAnswer
+    drop_off_location_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -69,10 +77,11 @@ class BookingPartners:
     """What booking asks of other features."""
 
     quotes: Quotes
-    capacity: Capacity
+    places: PlaceKeeper
     locations: Locations
     standings: RecipientStandings
     sellers: Sellers
+    rules: RulesOfSellers
 
 
 class BookParcelHandler:
@@ -82,6 +91,8 @@ class BookParcelHandler:
         policy: ParcelPolicy,
         parcels: ParcelRepository,
         addresses: Addresses,
+        collection_addresses: CollectionAddresses,
+        limits: NewSellerLimits,
         tracking_numbers: TrackingNumbers,
         partners: BookingPartners,
         journal: ParcelJournal,
@@ -93,6 +104,9 @@ class BookParcelHandler:
         self._policy = policy
         self._parcels = parcels
         self._addresses = addresses
+        self._collection_addresses = collection_addresses
+        self._limits = limits
+        self._first_parcels = FirstParcels(parcels, partners.locations)
         self._tracking_numbers = tracking_numbers
         self._partners = partners
         self._journal = journal
@@ -106,36 +120,63 @@ class BookParcelHandler:
         scope = self._policy.book(self._context.actor)
         if scope.organisation_id is None:
             raise Forbidden
-        self._require_active(scope.organisation_id)
-        seller_id = str(scope.organisation_id)
+        seller_id = scope.organisation_id
+        self._require_active(seller_id)
+        self._limits.hold(seller_id)
+        rules = self._partners.rules.of(seller_id)
         with telling_the_person():
+            area = self._pickup_area(scope, seller_id)
             goal = self._goal(command.destination, scope)
-            option = self._priced(command, goal, seller_id)
-            booking = self._booking(command, option, seller_id)
+            option = self._priced(command, area, goal, seller_id)
+            acceptance = self._acceptance(command, area, seller_id, rules)
+            booking = self._booking(command, option, acceptance, seller_id)
+            self._limits.require_allowed_value(
+                booking.contents.declared_value, rules, option.total.currency
+            )
+            self._limits.require_room_today(seller_id, rules, self._context.now())
             if not booking.expected_on_delivery.is_zero:
-                self._require_good_standing(booking.recipient.phone.e164, scope.organisation_id)
+                self._require_good_standing(booking.recipient.phone.e164, seller_id, rules)
             parcel = self._store(booking)
-        self._reserve(parcel)
+        self._partners.places.keep(parcel)
         self._journal.record("parcel.booked", parcel)
         return parcel
+
+    def _pickup_area(self, scope: Scope, seller_id: UUID) -> str:
+        place = self._collection_addresses.of(seller_id)
+        address = self._addresses.get_owned(scope, UUID(place.address_id)) if place else None
+        if address is None or address.area is None:
+            raise refusals.collection_address_needed()
+        return known_area(address.area).name
+
+    def _acceptance(
+        self, command: BookParcel, area: str, seller_id: UUID, rules: SellerRules
+    ) -> Acceptance:
+        drop_off = str(command.drop_off_location_id) if command.drop_off_location_id else None
+        if drop_off is not None:
+            self._first_parcels.require_open_point(drop_off)
+        needs_check = self._first_parcels.need_contents_seen(
+            seller_id, rules, command.destination, drop_off
+        )
+        return Acceptance(area, drop_off, needs_check)
 
     def _require_active(self, seller_id: UUID) -> None:
         status = self._partners.sellers.status(seller_id)
         if status != ACTIVE:
             raise refusals.seller_not_active(status)
 
-    def _priced(self, command: BookParcel, goal: Goal, seller_id: str) -> ChosenOption:
+    def _priced(self, command: BookParcel, area: str, goal: Goal, seller_id: UUID) -> ChosenOption:
         try:
             found = self._partners.quotes.chosen_option(
                 str(command.quote_id),
                 command.option_id,
-                seller_organisation_id=seller_id,
+                seller_organisation_id=str(seller_id),
+                pickup_area=area,
                 goal=goal,
             )
         except OtherDestinationError:
             raise refusals.destination_mismatch() from None
-        except NoRouteError:
-            raise refusals.no_route() from None
+        except OtherPickupAreaError as other:
+            raise refusals.pickup_area_mismatch(other.quoted_area, area) from None
         if found is None:
             raise refusals.quote_not_found()
         if isinstance(found, NewPrice):
@@ -158,19 +199,25 @@ class BookParcelHandler:
             raise refusals.location_unavailable(location)
         return Goal(destination, location.area)
 
-    def _require_good_standing(self, phone: str, seller_id: UUID) -> None:
-        self._throttle.standing_lookup(seller_id)
+    def _require_good_standing(self, phone: str, seller_id: UUID, rules: SellerRules) -> None:
+        self._throttle.standing_lookup(seller_id, rules)
         if self._partners.standings.must_prepay(phone):
-            self._throttle.prepay_refusal(seller_id)
+            self._throttle.prepay_refusal(seller_id, rules)
             raise refusals.recipient_must_prepay()
 
-    def _booking(self, command: BookParcel, option: ChosenOption, seller_id: str) -> Booking:
+    def _booking(
+        self,
+        command: BookParcel,
+        option: ChosenOption,
+        acceptance: Acceptance,
+        seller_id: UUID,
+    ) -> Booking:
         currency = option.total.currency
         declared = command.declared_value
         return Booking(
             parcel_id=str(uuid4()),
             tracking_number=self._tracking_numbers.next(),
-            seller_organisation_id=seller_id,
+            seller_organisation_id=str(seller_id),
             booked_via=command.booked_via,
             recipient=RecipientSnapshot(
                 command.recipient_name,
@@ -186,10 +233,12 @@ class BookParcelHandler:
                 command.contents,
                 Money(declared, currency) if declared is not None else None,
                 accepts_prohibited_items_rule=command.accepts_prohibited_items_rule,
+                refused_goods=command.refused_goods,
                 now=self._context.now(),
             ),
             option=option,
             expected_on_delivery=Money(command.pay_on_delivery, currency),
+            acceptance=acceptance,
         )
 
     def _store(self, booking: Booking) -> Parcel:
@@ -204,11 +253,3 @@ class BookParcelHandler:
             else:
                 return parcel
         raise Unavailable
-
-    def _reserve(self, parcel: Parcel) -> None:
-        """After the parcel is stored, because the hold points at it. A refusal undoes both."""
-        location_id = parcel.record.destination.location_id
-        if location_id is not None and not self._partners.capacity.reserve(
-            parcel.id, location_id, parcel.record.size
-        ):
-            raise refusals.no_capacity(location_id)

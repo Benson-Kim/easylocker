@@ -21,6 +21,7 @@ class SettingRow(Identified, Created, Base):
         one_of("scope_kind", "organisation", "location", name="scope_kind"),
         CheckConstraint("(scope_kind IS NULL) = (scope_id IS NULL)", name="scope_is_complete"),
         CheckConstraint("revision >= 1", name="revision"),
+        CheckConstraint("reason <> ''", name="reason"),
         UniqueConstraint(
             "name", "scope_kind", "scope_id", "revision", postgresql_nulls_not_distinct=True
         ),
@@ -34,3 +35,4 @@ class SettingRow(Identified, Created, Base):
     effective_from: Mapped[datetime]
     revision: Mapped[int]
     changed_by: Mapped[UUID] = mapped_column(ForeignKey("user.id"))
+    reason: Mapped[str | None] = mapped_column(Text)

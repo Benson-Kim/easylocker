@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -20,6 +20,7 @@ class ChangeSetting:
     value: Any
     version: int
     effective_from: datetime | None = None
+    reason: str | None = field(default=None, repr=False)
 
 
 def setting_subject(name: str, scope: SettingScope) -> Subject:
@@ -56,6 +57,7 @@ class SettingCommands:
             effective_from=command.effective_from,
             changed_by=self._person(),
             now=self._context.now(),
+            reason=command.reason,
         )
         self._changes.add(change)
         self._record(change)

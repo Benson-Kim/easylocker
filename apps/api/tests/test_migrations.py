@@ -18,7 +18,7 @@ from app.shared.database import APPEND_ONLY
 from app.shared.schema_revision import REQUIRED_REVISION, SchemaState, schema_state
 from app.shared.settings import Settings
 
-RESERVED: set[int] = set()
+RESERVED = {7, 8}
 """Numbers another branch has taken and not merged yet."""
 
 

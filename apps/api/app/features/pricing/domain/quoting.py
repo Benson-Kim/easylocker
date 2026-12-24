@@ -1,7 +1,7 @@
 import binascii
 import json
 from base64 import urlsafe_b64decode, urlsafe_b64encode
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -31,6 +31,7 @@ class DestinationKind(str, Enum):
 
 class NotOffered(str, Enum):
     NO_RATE = "no_rate"
+    NO_ROUTE = "no_route"
     LOCATION_UNAVAILABLE = "location_unavailable"
     PARCEL_TOO_BIG = "parcel_too_big"
 
@@ -131,6 +132,19 @@ class ChosenAgain:
     quoted_total: Money
     from_area: str
     to_area: str
+    route: "Route"
+
+
+@dataclass(frozen=True)
+class Route:
+    """The hubs that serve the two areas, and None for an area that no hub serves."""
+
+    origin_hub: UUID | None
+    goal_hub: UUID | None
+
+    @property
+    def between_hubs(self) -> bool:
+        return self.origin_hub != self.goal_hub
 
 
 @dataclass(frozen=True)
@@ -148,11 +162,13 @@ def compose(
     request: QuoteRequest,
     place: QuotedPlace | None,
     rates: Collection[Rate],
+    hubs: Mapping[str, UUID],
     currency: str,
     expires_at: datetime,
 ) -> Quote:
     """Prices every service to every destination asked for. An option with a leg nobody has a
-    rate for is left out with the reason, never priced as if that leg were free."""
+    rate for is left out with the reason, never priced as if that leg were free. hubs has the hub
+    that serves each area, by area key."""
     options: list[QuotedOption] = []
     missing: list[MissingOption] = []
     goals: list[_Goal] = []
@@ -169,8 +185,13 @@ def compose(
             goals.append(_Goal(place.kind, place.area, place))
     usable = [rate for rate in rates if rate.terms.price.currency == currency]
     for goal in goals:
+        legs = _legs(request.from_area, goal, route_between(request.from_area, goal.area, hubs))
+        if legs is None:
+            reason = NotOffered.NO_ROUTE
+            missing.append(MissingOption(goal.kind, goal.location_id, None, reason))
+            continue
         for service in Service:
-            lines = _lines(request, goal, service, usable, currency)
+            lines = _lines(request, goal, legs, service, usable, currency)
             if lines is None:
                 reason = NotOffered.NO_RATE
                 missing.append(MissingOption(goal.kind, goal.location_id, service, reason))
@@ -179,29 +200,43 @@ def compose(
     return Quote(tuple(options), tuple(missing))
 
 
-def _legs(origin: str, goal: _Goal) -> Iterator[Leg]:
-    """Across town one carrier takes the parcel all the way. Between areas it is collected, hauled
-    and, for a door, delivered."""
+def route_between(origin: str, goal: str, hubs: Mapping[str, UUID]) -> Route:
+    return Route(hubs.get(area_key(origin)), hubs.get(area_key(goal)))
+
+
+def _legs(origin: str, goal: _Goal, route: Route) -> tuple[Leg, ...] | None:
+    """What is paid for, or None when no hub can take the parcel on.
+
+    Within an area one carrier takes the parcel all the way. When one hub serves both areas
+    nothing is hauled between hubs, so nobody is paid for it: whoever collects the parcel takes
+    it to the point, or to the hub where the last carrier picks it up for a door.
+    """
     to_door = goal.kind is DestinationKind.DOOR
     if area_key(origin) == area_key(goal.area):
-        yield Leg(LegKind.DOOR if to_door else LegKind.COLLECT, origin, goal.area)
-        return
-    yield Leg(LegKind.COLLECT, origin, origin)
-    yield Leg(LegKind.LINE_HAUL, origin, goal.area)
-    if to_door:
-        yield Leg(LegKind.DOOR, goal.area, goal.area)
+        return (Leg(LegKind.DOOR if to_door else LegKind.COLLECT, origin, goal.area),)
+    if route.origin_hub is None or (to_door and route.goal_hub is None):
+        return None
+    door = Leg(LegKind.DOOR, goal.area, goal.area)
+    if not route.between_hubs:
+        if to_door:
+            return Leg(LegKind.COLLECT, origin, origin), door
+        return (Leg(LegKind.COLLECT, origin, goal.area),)
+    collected = Leg(LegKind.COLLECT, origin, origin)
+    hauled = Leg(LegKind.LINE_HAUL, origin, goal.area)
+    return (collected, hauled, door) if to_door else (collected, hauled)
 
 
 def _lines(
     request: QuoteRequest,
     goal: _Goal,
+    legs: Collection[Leg],
     service: Service,
     rates: Collection[Rate],
     currency: str,
 ) -> tuple[PriceLine, ...] | None:
     weight = request.size.weight_g
     origin = request.from_area
-    lines = [_priced(leg, best_rate(rates, leg, service, weight)) for leg in _legs(origin, goal)]
+    lines = [_priced(leg, best_rate(rates, leg, service, weight)) for leg in legs]
     if goal.kind is DestinationKind.LOCKER and goal.place:
         leg = Leg(LegKind.LOCKER_HANDLING, goal.area, goal.area)
         host = goal.place.organisation_id
@@ -387,4 +422,6 @@ def pick(quote: Quote, service: Service) -> QuotedOption:
     for option in quote.options:
         if option.service is service:
             return option
+    if any(missing.reason is NotOffered.NO_ROUTE for missing in quote.missing):
+        raise Conflict("Nobody can take a parcel to that area at the moment.", code="no_route")
     raise Conflict("The price has changed. Ask for a new quote.", code="quote_changed")

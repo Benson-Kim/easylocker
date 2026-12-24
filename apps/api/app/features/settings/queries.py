@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, TypeVar
@@ -8,17 +8,24 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.features.settings.domain.registry import (
+    BOOKINGS_PER_PERSON_PER_MINUTE,
+    BOOKINGS_PER_SELLER_PER_MINUTE,
+    BOOKINGS_PREPAY_REFUSALS_PER_DAY,
     CAPACITY_RESERVATION_HOURS,
     CUSTODY_CLOCK_SKEW_MINUTES,
     CUSTODY_GAP_ALERT_HOURS,
     CUSTODY_PAPER_MAX_AGE_DAYS,
     CUSTODY_PENDING_WINDOW_HOURS,
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
+    LOCATIONS_INTERIM_ACTIVATION,
     PICKUP_LOCKER_WINDOW_HOURS,
     PICKUP_STAFFED_WINDOW_HOURS,
     PRICING_CURRENCY,
     PRICING_QUOTE_VALID_MINUTES,
     REGISTRY,
+    SELLERS_MAX_DECLARED_VALUE,
+    SELLERS_PARCELS_PER_DAY,
+    SELLERS_STAFFED_FIRST_PARCELS,
     SettingKey,
     known,
 )
@@ -29,6 +36,9 @@ from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 
 __all__ = [
+    "BOOKINGS_PER_PERSON_PER_MINUTE",
+    "BOOKINGS_PER_SELLER_PER_MINUTE",
+    "BOOKINGS_PREPAY_REFUSALS_PER_DAY",
     "CAPACITY_RESERVATION_HOURS",
     "CUSTODY_CLOCK_SKEW_MINUTES",
     "CUSTODY_GAP_ALERT_HOURS",
@@ -36,12 +46,18 @@ __all__ = [
     "CUSTODY_PENDING_WINDOW_HOURS",
     "CUSTODY_UNCONFIRMED_ALERT_HOURS",
     "EVERYWHERE",
+    "LOCATIONS_INTERIM_ACTIVATION",
     "PICKUP_LOCKER_WINDOW_HOURS",
     "PICKUP_STAFFED_WINDOW_HOURS",
     "PRICING_CURRENCY",
     "PRICING_QUOTE_VALID_MINUTES",
+    "SELLERS_MAX_DECLARED_VALUE",
+    "SELLERS_PARCELS_PER_DAY",
+    "SELLERS_STAFFED_FIRST_PARCELS",
     "Placement",
+    "ScopeKind",
     "SettingQueries",
+    "SettingScope",
     "SqlSettingValues",
 ]
 
@@ -121,10 +137,28 @@ class SqlSettingValues:
 
     def value(self, key: SettingKey[T], at: datetime, placement: Placement = EVERYWHERE) -> T:
         found = self._changes.in_force([key.name], at, placement)
-        for scope in placement.narrowest_first():
-            if (key.name, scope) in found:
-                return key.parse(found[key.name, scope])
-        return key.parse(key.default)
+        return _narrowest(key, found, placement)
+
+    def values(
+        self, keys: Sequence[SettingKey[Any]], at: datetime, placement: Placement = EVERYWHERE
+    ) -> dict[str, Any]:
+        """Several settings by name, in one query."""
+        found = self._changes.in_force([key.name for key in keys], at, placement)
+        return {key.name: _narrowest(key, found, placement) for key in keys}
+
+    def revisions(self, keys: Sequence[SettingKey[Any]], scope: SettingScope) -> dict[str, int]:
+        """How often each was changed in exactly this scope."""
+        found = self._changes.revisions([key.name for key in keys], scope)
+        return {key.name: found.get(key.name, 0) for key in keys}
+
+
+def _narrowest(
+    key: SettingKey[T], found: Mapping[tuple[str, SettingScope], Any], placement: Placement
+) -> T:
+    for scope in placement.narrowest_first():
+        if (key.name, scope) in found:
+            return key.parse(found[key.name, scope])
+    return key.parse(key.default)
 
 
 class SettingQueries:

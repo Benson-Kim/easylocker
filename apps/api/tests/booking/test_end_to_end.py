@@ -18,6 +18,7 @@ CANCEL = {"version": 1, "reason": "OTHER"}
 def test_a_seller_registers_is_approved_books_and_cancels(market, query) -> None:
     location = market.place(commission="20.00")
     seller = market.service.seller(market.admin)
+    market.collect_from(seller)
     [waiting] = done(market.operations.get("/sellers"))["items"]
     assert (waiting["id"], waiting["status"]) == (seller.organisation_id, "pending")
     assert refusal(seller.send("POST", "/parcels", market.to_point(seller, location))) == (
@@ -182,13 +183,13 @@ def legs(query) -> list[tuple]:
 def test_a_parcel_to_another_area_goes_through_the_hubs(market, query) -> None:
     first, last = market.hub(CBD), market.hub(WESTLANDS)
     seller = market.seller()
-    address = done(
-        seller.send("POST", "/addresses", {"text": "Third floor", "area": " westlands"})
-    )["id"]
+    address = market.address(seller, " westlands")
     quote = market.quote(seller, to_area=WESTLANDS)
 
     door = {"kind": "DOOR", "address_id": address}
-    receipt = done(seller.send("POST", "/parcels", market.booking(quote, door)))
+    drop_off = market.place()
+    sent = market.booking(quote, door, drop_off_location_id=drop_off)
+    receipt = done(seller.send("POST", "/parcels", sent))
 
     assert receipt["price"]["total"] == "330.00"
     assert legs(query) == [
@@ -198,25 +199,37 @@ def test_a_parcel_to_another_area_goes_through_the_hubs(market, query) -> None:
     ]
 
 
-def test_one_hub_for_both_areas_needs_no_haul(market, query) -> None:
-    only, location = market.hub(CBD), market.place(area=WESTLANDS)
-    seller = market.seller()
-
-    done(seller.send("POST", "/parcels", market.to_point(seller, location)))
-
-    assert legs(query) == [
-        ("COLLECT", "SELLER", "LOCATION", seller.organisation_id, only, "100.00"),
-        ("FINAL", "LOCATION", "LOCATION", only, location, "70.00"),
-    ]
-
-
-def test_without_a_hub_there_is_no_route_to_another_area(market) -> None:
+def test_one_hub_for_both_areas_charges_no_haul_and_plans_none(market, query) -> None:
+    market.hub(CBD)
     location = market.place(area=WESTLANDS)
     seller = market.seller()
 
-    refused = seller.send("POST", "/parcels", market.to_point(seller, location))
+    receipt = done(seller.send("POST", "/parcels", market.to_point(seller, location)))
 
-    assert refusal(refused) == (409, "no_route")
+    assert receipt["price"]["total"] == "130.00"
+    assert legs(query) == [
+        ("FINAL", "SELLER", "LOCATION", seller.organisation_id, location, "100.00")
+    ]
+
+
+def test_areas_without_a_route_are_not_offered(market) -> None:
+    location = market.place(area=WESTLANDS)
+    seller = market.seller()
+
+    quote = market.quote(seller, location_id=location, to_area=WESTLANDS)
+
+    assert quote["options"] == []
+    assert {item["reason"] for item in quote["missing"]} == {"no_route"}
+
+
+def test_a_route_that_closed_after_the_quote_is_refused(market) -> None:
+    hub, location = market.hub(CBD), market.place(area=WESTLANDS)
+    seller = market.seller()
+    booking = market.to_point(seller, location)
+    version = done(market.operations.get(f"/locations/{hub}"))["version"]
+    done(market.operations.send("POST", f"/locations/{hub}/drain", {"version": version}))
+
+    assert refusal(seller.send("POST", "/parcels", booking)) == (409, "no_route")
 
 
 @pytest.mark.parametrize(
@@ -225,7 +238,7 @@ def test_without_a_hub_there_is_no_route_to_another_area(market) -> None:
 )
 def test_a_door_must_be_in_the_area_that_was_quoted(market, area, expected) -> None:
     seller = market.seller()
-    address = done(seller.send("POST", "/addresses", {"text": "Third floor", "area": area}))["id"]
+    address = market.address(seller, area)
     quote = market.quote(seller, to_area=CBD)
 
     door = {"kind": "DOOR", "address_id": address}

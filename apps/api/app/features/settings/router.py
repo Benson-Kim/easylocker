@@ -19,7 +19,12 @@ from app.shared.uow import UnitOfWork
 router = APIRouter(prefix="/settings", tags=["settings"])
 
 SettingName = Annotated[str, Path(max_length=80, pattern=r"^[a-z_]+\.[a-z_]+$")]
-SettingValue = Annotated[int, Field(strict=True)] | Annotated[str, Field(max_length=20)]
+SettingValue = (
+    Annotated[bool, Field(strict=True)]
+    | Annotated[int, Field(strict=True)]
+    | Annotated[str, Field(max_length=20)]
+)
+StoredValue = Annotated[bool, Field(strict=True)] | int | str
 
 
 class SettingUpdate(RequestModel):
@@ -51,10 +56,10 @@ class SettingItem(BaseModel):
     kind: str
     minimum: int | None
     maximum: int | None
-    default: int | str
+    default: StoredValue
     allowed_scopes: list[str]
     in_use: bool = Field(description="False when nothing reads this setting yet.")
-    value: int | str
+    value: StoredValue
     source: str = Field(description="default, platform, organisation or location.")
     version: int
 
@@ -72,10 +77,11 @@ class SettingChangeItem(BaseModel):
 
     id: UUID
     revision: int
-    value: int | str
+    value: StoredValue
     effective_from: datetime
     changed_by: UUID
     created_at: datetime
+    reason: str | None
 
 
 class SettingChangePage(ReadView):

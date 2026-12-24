@@ -97,6 +97,7 @@ def test_a_phone_is_saved_once_for_each_seller(seller, rival, rows) -> None:
 def test_a_repeated_save_and_address_happen_once_and_keep_no_personal_data(
     seller, rows, query
 ) -> None:
+    before = rows("address")
     body = {"name": "Achieng", "phone": {"number": "0712345678", "confirmation": "0712345678"}}
     for path, sent in (("/recipients", body), ("/addresses", {"text": "Moi Avenue"})):
         key = uuid4().hex
@@ -104,7 +105,7 @@ def test_a_repeated_save_and_address_happen_once_and_keep_no_personal_data(
         again = seller.send("POST", path, sent, key=key)
         assert (first.status_code, again.status_code) == (201, 201)
         assert again.json() == first.json()
-    assert (rows("saved_recipient"), rows("address")) == (1, 1)
+    assert (rows("saved_recipient"), rows("address") - before) == (1, 1)
     kept = str(query("SELECT response FROM idempotency_record"))
     kept += str(query("SELECT snapshot FROM audit_entry"))
     for private in ("Achieng", "712345678", "Moi Avenue"):
@@ -137,8 +138,9 @@ def test_recipients_are_paged_and_searched(seller, clock) -> None:
     ],
 )
 def test_an_unusable_address_is_refused(seller, rows, body) -> None:
+    before = rows("address")
     assert seller.send("POST", "/addresses", body).status_code == 422
-    assert rows("address") == 0
+    assert rows("address") == before
 
 
 def test_an_address_keeps_its_pin(seller) -> None:

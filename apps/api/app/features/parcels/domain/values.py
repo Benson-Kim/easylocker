@@ -10,6 +10,7 @@ from app.features.parcels.domain.errors import (
     ProhibitedItemsNotAcceptedError,
 )
 from app.features.parcels.domain.money import Money
+from app.features.parcels.domain.refused_goods import RefusedGoodsAnswer
 from easylocker_rules import (
     InvalidRuleInputError,
     ParcelSize,
@@ -107,6 +108,8 @@ class DeclaredContents:
     description: str = field(repr=False)
     declared_value: Money | None
     prohibited_items_accepted_at: datetime
+    refused_goods_version: int | None = None
+    """The list the seller answered. None on a parcel booked before there was one."""
 
     def __post_init__(self) -> None:
         require_text(self.description, "the contents description")
@@ -119,11 +122,13 @@ class DeclaredContents:
         declared_value: Money | None,
         *,
         accepts_prohibited_items_rule: bool,
+        refused_goods: RefusedGoodsAnswer,
         now: datetime,
     ) -> "DeclaredContents":
         if accepts_prohibited_items_rule is not True:
             raise ProhibitedItemsNotAcceptedError("the prohibited-items rule was not accepted")
-        return cls(description, declared_value, now)
+        refused_goods.require_none()
+        return cls(description, declared_value, now, refused_goods.list_version)
 
 
 @dataclass(frozen=True)

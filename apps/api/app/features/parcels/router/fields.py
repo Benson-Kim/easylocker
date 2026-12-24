@@ -25,6 +25,7 @@ Email = Annotated[
 ]
 Description = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_printable)]
 Note = Annotated[str, Field(max_length=500), AfterValidator(_printable)]
+Reason = Annotated[str, Field(min_length=1, max_length=1000), AfterValidator(_printable)]
 AddressText = Annotated[str, Field(min_length=3, max_length=500), AfterValidator(_printable)]
 Landmark = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_printable)]
 Area = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(_printable)]

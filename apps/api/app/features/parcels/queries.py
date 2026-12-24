@@ -14,10 +14,18 @@ from app.features.parcels.domain.return_request import ReturnGrounds
 from app.features.parcels.domain.transitions import ALLOWED_STATES
 from app.features.parcels.domain.values import DestinationKind
 from app.features.parcels.policy import ParcelPolicy
-from app.features.parcels.ports import LocationCard, Locations, Parties, RiderCard
+from app.features.parcels.ports import (
+    LocationCard,
+    Locations,
+    Parties,
+    RiderCard,
+    RulesOfSellers,
+    SellerRecords,
+)
 from app.features.parcels.tables import (
     NEEDS_ATTENTION,
     AddressRow,
+    CollectionAddressRow,
     ParcelEventRow,
     ParcelLegRow,
     ParcelRow,
@@ -471,3 +479,61 @@ class RecipientQueries:
             )
             for row in rows
         ]
+
+
+@dataclass(frozen=True)
+class CollectionAddressCard:
+    version: int
+    updated_at: datetime
+    address: AddressCard
+
+
+class CollectionAddressQueries:
+    def __init__(self, session: Session, policy: ParcelPolicy) -> None:
+        self._session = session
+        self._policy = policy
+
+    def own(self, actor: Actor) -> CollectionAddressCard:
+        scope = self._policy.book(actor)
+        found = within(select(CollectionAddressRow), CollectionAddressRow, scope)
+        row = self._session.scalars(_as_stored(found)).one_or_none()
+        if row is None:
+            raise NotFound("You have no collection address yet.")
+        cards = _address_cards(self._session, scope, [row.address_id])
+        return CollectionAddressCard(row.version, row.updated_at, cards[row.address_id])
+
+
+@dataclass(frozen=True)
+class SellerLimitsCard:
+    """delivered_parcels stops at the number that is needed."""
+
+    seller_id: UUID
+    version: int
+    parcels_per_day: int
+    max_declared_value: Decimal
+    in_good_standing_since: datetime | None
+    delivered_parcels: int
+    may_be_raised: bool
+
+
+class SellerLimitQueries:
+    def __init__(self, policy: ParcelPolicy, records: SellerRecords, rules: RulesOfSellers) -> None:
+        self._policy = policy
+        self._records = records
+        self._rules = rules
+
+    def one(self, actor: Actor, seller_id: UUID, now: datetime) -> SellerLimitsCard:
+        self._policy.manage_seller_limits(actor)
+        record = self._records.of(seller_id)
+        if record is None:
+            raise NotFound("Seller not found.")
+        rules = self._rules.of(seller_id)
+        return SellerLimitsCard(
+            seller_id=seller_id,
+            version=self._rules.limits_version(seller_id),
+            parcels_per_day=rules.parcels_per_day,
+            max_declared_value=rules.max_declared_value,
+            in_good_standing_since=record.in_good_standing_since,
+            delivered_parcels=record.delivered_parcels,
+            may_be_raised=record.may_have_limits_raised(now),
+        )

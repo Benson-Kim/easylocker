@@ -12,7 +12,7 @@ from app.features.devices.router import router as devices_router
 from app.features.devices.wiring import build_registry
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
-from app.features.locations.router import router as locations_router
+from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
 from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pricing.router import router as pricing_router
@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 FEATURE_ROUTERS: Sequence[APIRouter] = (
     identity_router,
     settings_router,
-    locations_router,
+    *LOCATION_ROUTERS,
     capacity_router,
     pricing_router,
     *PARCEL_ROUTERS,

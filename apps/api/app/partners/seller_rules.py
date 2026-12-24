@@ -1,0 +1,77 @@
+"""What each seller may do, kept as settings that can differ by seller."""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.features.parcels.ports import NewLimits, SellerRules
+from app.features.settings.commands import ChangeSetting, SettingCommands
+from app.features.settings.queries import (
+    BOOKINGS_PER_PERSON_PER_MINUTE,
+    BOOKINGS_PER_SELLER_PER_MINUTE,
+    BOOKINGS_PREPAY_REFUSALS_PER_DAY,
+    SELLERS_MAX_DECLARED_VALUE,
+    SELLERS_PARCELS_PER_DAY,
+    SELLERS_STAFFED_FIRST_PARCELS,
+    Placement,
+    ScopeKind,
+    SettingScope,
+    SqlSettingValues,
+)
+from app.shared.errors import StaleVersion
+
+LIMITS = (SELLERS_PARCELS_PER_DAY, SELLERS_MAX_DECLARED_VALUE)
+KEYS = (
+    BOOKINGS_PER_PERSON_PER_MINUTE,
+    BOOKINGS_PER_SELLER_PER_MINUTE,
+    BOOKINGS_PREPAY_REFUSALS_PER_DAY,
+    SELLERS_STAFFED_FIRST_PARCELS,
+    *LIMITS,
+)
+
+
+def _scope(seller_id: UUID) -> SettingScope:
+    return SettingScope(ScopeKind.ORGANISATION, seller_id)
+
+
+class RulesFromSettings:
+    def __init__(self, session: Session, now: datetime) -> None:
+        self._values = SqlSettingValues(session)
+        self._now = now
+
+    def of(self, seller_id: UUID | None) -> SellerRules:
+        found = self._values.values(KEYS, self._now, Placement(seller_id))
+        return SellerRules(
+            bookings_per_person_per_minute=found[BOOKINGS_PER_PERSON_PER_MINUTE.name],
+            bookings_per_seller_per_minute=found[BOOKINGS_PER_SELLER_PER_MINUTE.name],
+            prepay_refusals_per_day=found[BOOKINGS_PREPAY_REFUSALS_PER_DAY.name],
+            parcels_per_day=found[SELLERS_PARCELS_PER_DAY.name],
+            max_declared_value=found[SELLERS_MAX_DECLARED_VALUE.name],
+            staffed_first_parcels=found[SELLERS_STAFFED_FIRST_PARCELS.name],
+        )
+
+    def limits_version(self, seller_id: UUID) -> int:
+        return sum(self._values.revisions(LIMITS, _scope(seller_id)).values())
+
+
+class LimitsAsSettings:
+    """Both limits change together. Their version is how often either was changed, so a change
+    made through the settings counts as well."""
+
+    def __init__(self, values: SqlSettingValues, commands: SettingCommands) -> None:
+        self._values = values
+        self._commands = commands
+
+    def change(self, seller_id: UUID, version: int, limits: NewLimits, reason: str) -> int:
+        scope = _scope(seller_id)
+        revisions = self._values.revisions(LIMITS, scope)
+        if sum(revisions.values()) != version:
+            raise StaleVersion
+        wanted = {
+            SELLERS_PARCELS_PER_DAY.name: limits.parcels_per_day,
+            SELLERS_MAX_DECLARED_VALUE.name: f"{limits.max_declared_value:.2f}",
+        }
+        for name, value in wanted.items():
+            self._commands.change(ChangeSetting(name, scope, value, revisions[name], reason=reason))
+        return version + len(wanted)

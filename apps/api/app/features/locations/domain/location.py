@@ -20,6 +20,8 @@ ALLOWED_FROM: Mapping[LocationStatus, frozenset[LocationStatus]] = MappingProxyT
     }
 )
 ACTIVATED_FROM = frozenset({_S.PLANNED, _S.INACTIVE, _S.SUSPENDED})
+INTERIM_FROM = frozenset({_S.PLANNED, _S.INACTIVE})
+"""A suspended location had a record that lapsed. Only a new record opens it again."""
 
 
 @dataclass
@@ -100,6 +102,15 @@ class Location:
             )
         self.status = _S.ACTIVE
         self._touch(now)
+
+    def require_interim_activation(self) -> None:
+        if self.status not in INTERIM_FROM:
+            raise self._refused(_S.ACTIVE)
+
+    def activate_without_records(self, unmet: Collection[str], now: datetime) -> None:
+        """unmet leaves out the records two people agreed to go without."""
+        self.require_interim_activation()
+        self.activate(unmet, now)
 
     def lose_contact(self, now: datetime) -> None:
         self._enter(_S.OFFLINE, now)

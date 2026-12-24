@@ -88,6 +88,8 @@ erDiagram
 
 **opening_hours** **A** — `location_id →`, `schedule_version int`, `weekday int`, `opens time`, `closes time`. **opening_exception** **A** — `location_id →`, `schedule_version int`, `on_date date`, `closed bool`, `opens time?`, `closes time?`. A change adds a whole new set. Only the location's current `schedule_version` counts.
 
+**location_activation_request** **v** — `organisation_id →` (host), `location_id →` (**U** where open), `location_version int`, `waived json` (the records known to be missing), `reason text`, `requested_by →`, `status text` (open, approved, declined, lapsed), `decided_by →?` (never the requester when approved), `decided_at ts?`.
+
 **point_terms** **v** — `location_id → U`, `commission_per_parcel num`, `currency`, `max_parcels int`, `max_hold_days int`, `effective_from date`.
 
 **locker_unit** — `location_id → U`, `serial text U`, `capabilities json` (door_sensor, occupancy_sensor, camera, keypad, screen, offline_codes, battery_report), `battery_pct int?`, `on_mains bool?`, `payment_methods text[]` (replaces LOCKER_PAYMENT_METHOD).
@@ -97,6 +99,8 @@ erDiagram
 **compartment** **v** — `locker_unit_id →`, `number int` (**U** with unit), `compartment_type_id →`, `physical_state text` (in_service, out_of_service, door_fault), `low_reach bool`, `bus_address int`, `bus_channel int`.
 
 **address** — `organisation_id →` (who entered it, **U** with `id`), `free_text text`, `landmark text?`, `pin geo?`, `pin_confirmed_by text?` (recipient, seller; empty when nobody has), `plus_code text?`, `area text?`. Never edited: a correction is a new row.
+
+**seller_collection_address** **v** — `organisation_id → U`, `address_id →` (of the same organisation). Where the seller's parcels are picked up. Its area must be on the fixed list in `app/shared/areas.py`.
 
 **delivery_place** — `phone_hash bytes I`, `area text`, `position geo`, `confidence real`, `verified_handovers int`, `last_used_at ts`. **U** `(phone_hash, area)`. Written only from code-verified door handovers.
 
@@ -116,7 +120,7 @@ A deferred trigger checks that the detail row matches `contract.kind`.
 
 ## 5. Parcel
 
-**parcel** **v** — `tracking_number text U`, `seller_organisation_id → I`, `booked_via text` (portal, link, ussd, desk, api), `recipient_name text`, `recipient_phone text`, `recipient_phone_hash bytes I`, `recipient_email text?`, `length_mm`, `width_mm`, `height_mm`, `weight_g int`, `contents text`, `declared_value num?`, `prohibited_ack_at ts`, `service text`, `destination_kind text` (door, point, locker), `destination_location_id →?`, `destination_address_id →?`, `quote_id uuid U`, `price_total num`, `platform_fee num`, `currency`, `price_breakdown json` (label, amount, payee, rule version), `cod_expected num`, `status text I`, `holder_kind text`, `holder_id uuid` (the parcel's own id for the recipient), `unconfirmed_handoffs json`, `failed_attempts int`, `door_refused_at ts?`, `redirect_consent_at ts?`, `cancel_reason text?`, `cancel_note text?`, `pickup_deadline ts? I`, `deadline_paused interval`, `deadline_extensions int`, `delivered_at ts?`, `delivered_by_device_id uuid?`, `delivered_from_kind`, `delivered_from_id`, `delivered_from_status`, `dispute_reason text?`, `dispute_case_id uuid?`, `dispute_opened_at ts?`, `dispute_resume_status text?`, `dispute_arrived_at ts?`, `dispute_over_capacity bool?`, `in_custody_since ts?`, `custody_approval json?`, `disposal_approval json?`, `returned_at ts?`. `created_at` is when it was booked. The destination address belongs to the same organisation. `recipient_phone_hash` waits for its first reader and an index key. Enumerated values are stored in capitals, as the domain names them.
+**parcel** **v** — `tracking_number text U`, `seller_organisation_id → I`, `booked_via text` (portal, link, ussd, desk, api), `recipient_name text`, `recipient_phone text`, `recipient_phone_hash bytes I`, `recipient_email text?`, `length_mm`, `width_mm`, `height_mm`, `weight_g int`, `contents text`, `declared_value num?`, `prohibited_ack_at ts`, `refused_goods_version int?`, `pickup_area text?`, `drop_off_location_id uuid?`, `contents_check_required bool`, `service text`, `destination_kind text` (door, point, locker), `destination_location_id →?`, `destination_address_id →?`, `quote_id uuid U`, `price_total num`, `platform_fee num`, `currency`, `price_breakdown json` (label, amount, payee, rule version), `cod_expected num`, `status text I`, `holder_kind text`, `holder_id uuid` (the parcel's own id for the recipient), `unconfirmed_handoffs json`, `failed_attempts int`, `door_refused_at ts?`, `redirect_consent_at ts?`, `cancel_reason text?`, `cancel_note text?`, `pickup_deadline ts? I`, `deadline_paused interval`, `deadline_extensions int`, `delivered_at ts?`, `delivered_by_device_id uuid?`, `delivered_from_kind`, `delivered_from_id`, `delivered_from_status`, `dispute_reason text?`, `dispute_case_id uuid?`, `dispute_opened_at ts?`, `dispute_resume_status text?`, `dispute_arrived_at ts?`, `dispute_over_capacity bool?`, `in_custody_since ts?`, `custody_approval json?`, `disposal_approval json?`, `returned_at ts?`. `created_at` is when it was booked. The destination address belongs to the same organisation. `recipient_phone_hash` waits for its first reader and an index key. Enumerated values are stored in capitals, as the domain names them.
 
 Check: exactly one of `destination_location_id`, `destination_address_id`. Check: `cod_expected = 0` when `destination_kind = 'locker'`.
 
@@ -206,7 +210,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **maintenance_ticket** **v** — `subject_kind text` (location, compartment, device, vehicle), `subject_id uuid`, `kind text`, `status text`, `assignee_user_id →?`, `auto bool`, `opened_reason text`.
 
-**setting** **A** — `name text`, `scope_kind text?`, `scope_id uuid?`, `value json`, `effective_from ts`, `revision int` (**U** with name and scope), `changed_by →`. Current value is the latest row at or before now for the narrowest scope. Known keys are a typed registry in code; unknown keys are refused.
+**setting** **A** — `name text`, `scope_kind text?`, `scope_id uuid?`, `value json`, `effective_from ts`, `revision int` (**U** with name and scope), `changed_by →`, `reason text?`. Current value is the latest row at or before now for the narrowest scope. Known keys are a typed registry in code; unknown keys are refused.
 
 **country_rule** — `country char(2)`, `kind text` (identifier, retention, unclaimed_goods, message_footer), `rule json`, `effective_from date`.
 

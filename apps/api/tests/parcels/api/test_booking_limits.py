@@ -6,15 +6,20 @@ from devdb.clock import FrozenClock
 from fastapi.testclient import TestClient
 
 from app.features.parcels.commands.throttle import (
-    BOOKINGS_PER_PERSON,
-    BOOKINGS_PER_SELLER,
-    PREPAY_REFUSALS_PER_SELLER,
     BookingThrottle,
+    bookings_per_person,
+    bookings_per_seller,
+    prepay_refusals,
 )
+from app.features.parcels.fakes import FakeRules
 from app.shared.errors import TooManyRequests
 from app.shared.rate_limits import LocalRateLimiter
 from app.shared.request_context import Actor
 
+RULES = FakeRules().rules
+BOOKINGS_PER_PERSON = bookings_per_person(RULES)
+BOOKINGS_PER_SELLER = bookings_per_seller(RULES)
+PREPAY_REFUSALS_PER_SELLER = prepay_refusals(RULES)
 FLAGGED = {"number": "0799999999", "confirmation": "0799999999"}
 
 
@@ -79,6 +84,6 @@ def test_a_sellers_people_share_a_limit(clock) -> None:
     throttle = BookingThrottle(LocalRateLimiter(clock))
     seller = uuid4()
     for _ in range(BOOKINGS_PER_SELLER.count):
-        throttle.booking(Actor.person(uuid4(), seller))
+        throttle.booking(Actor.person(uuid4(), seller), RULES)
     with pytest.raises(TooManyRequests):
-        throttle.booking(Actor.person(uuid4(), seller))
+        throttle.booking(Actor.person(uuid4(), seller), RULES)

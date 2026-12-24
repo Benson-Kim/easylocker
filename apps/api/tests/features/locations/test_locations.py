@@ -75,6 +75,7 @@ def test_cross_organisation_matrix(places: Places) -> None:
     location = places.register(places.host())
     path = f"/locations/{location['id']}"
     everything = HOSTING | {
+        Permission.LOCATIONS_ACTIVATE,
         Permission.LOCATIONS_OPERATE,
         Permission.LOCATIONS_MAINTAIN,
         Permission.POINT_TERMS_MANAGE,
@@ -90,6 +91,7 @@ def test_cross_organisation_matrix(places: Places) -> None:
         ("PUT", f"{path}/opening-hours", {"version": 1, "weekly": EVERY_DAY, "exceptions": []}),
         ("PUT", f"{path}/terms", terms_of()),
         ("POST", f"{path}/activate", {"version": 1}),
+        ("POST", f"{path}/activation-requests", {"version": 1, "reason": "Mine"}),
         ("POST", f"{path}/drain", {"version": 1}),
         ("POST", f"{path}/report-fault", {"version": 1}),
         ("POST", f"{path}/clear-fault", {"version": 1}),
@@ -113,6 +115,7 @@ def test_a_host_cannot_do_what_operations_does(places: Places) -> None:
     for method, target, body in (
         ("PUT", "terms", terms_of(max_parcels=1000)),
         ("POST", "activate", {"version": 1}),
+        ("POST", "activation-requests", {"version": 1, "reason": "Open us"}),
         ("POST", "drain", {"version": 1}),
         ("POST", "report-fault", {"version": 1}),
     ):

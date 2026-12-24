@@ -27,6 +27,7 @@ def capacity_commands(uow: UnitOfWork) -> CapacityCommands:
         SpacesOfLocations(location_spaces(uow)),
         ReservationTimeFromSettings(SqlSettingValues(uow.session)),
         uow.audit,
+        uow.outbox,
     )
 
 

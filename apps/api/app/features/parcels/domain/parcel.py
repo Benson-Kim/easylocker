@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from types import MappingProxyType
@@ -56,6 +56,7 @@ from app.features.parcels.domain.movements import (
 )
 from app.features.parcels.domain.quote import ChosenOption, LegPlan, require_fit
 from app.features.parcels.domain.record import (
+    Acceptance,
     BookedVia,
     Cancellation,
     Dispute,
@@ -107,6 +108,7 @@ class Booking:
     contents: DeclaredContents
     option: ChosenOption
     expected_on_delivery: Money
+    acceptance: Acceptance = field(default_factory=Acceptance)
 
     def __post_init__(self) -> None:
         require_text(self.parcel_id, "a parcel id")
@@ -118,6 +120,13 @@ class Booking:
         if self.contents.declared_value is not None:
             _require_currency(self.contents.declared_value, currency)
         _require_payable_at(self.option.destination, self.expected_on_delivery)
+        if self.acceptance.contents_check_required and not self._passes_a_staffed_point:
+            raise InvalidParcelDataError("nobody could see the contents on this route")
+
+    @property
+    def _passes_a_staffed_point(self) -> bool:
+        to_a_point = self.option.destination.kind == "POINT"
+        return to_a_point or self.acceptance.drop_off_location_id is not None
 
 
 class Parcel:
@@ -151,6 +160,7 @@ class Parcel:
                 status="BOOKED",
                 holder=Holder("SELLER", booking.seller_organisation_id),
                 route=Route.planned(option.legs),
+                acceptance=booking.acceptance,
             )
         )
         parcel._events.append(
@@ -183,6 +193,11 @@ class Parcel:
     @property
     def holder(self) -> Holder:
         return self._record.holder
+
+    @property
+    def awaits_handover(self) -> bool:
+        """The seller still has it."""
+        return self._record.status in ("BOOKED", "READY")
 
     @property
     def liable_holder(self) -> Holder:
