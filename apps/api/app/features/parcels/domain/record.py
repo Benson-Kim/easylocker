@@ -102,6 +102,17 @@ class DoorRefusal:
 
 
 @dataclass(frozen=True)
+class Acceptance:
+    """How the seller hands the parcel over. contents_check_required means that whoever accepts
+    it has to see the contents before it is sealed. pickup_area is None only on a parcel booked
+    before it was stored."""
+
+    pickup_area: str | None = None
+    drop_off_location_id: str | None = None
+    contents_check_required: bool = False
+
+
+@dataclass(frozen=True)
 class ParcelRecord:
     """Everything that is stored about a parcel. Read it freely; only `Parcel` makes a new one."""
 
@@ -121,6 +132,7 @@ class ParcelRecord:
     status: ParcelState
     holder: Holder
     route: Route
+    acceptance: Acceptance = field(default_factory=Acceptance)
     unconfirmed: tuple[UnconfirmedHandoff, ...] = ()
     failed_attempts: int = 0
     door_refusal: DoorRefusal | None = None

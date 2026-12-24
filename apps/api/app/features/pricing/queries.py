@@ -7,10 +7,12 @@ from sqlalchemy import ColumnElement, and_, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.features.capacity.queries import OpenDestinations
+from app.features.identity.queries import stopped_organisations
 from app.features.locations.queries import (
     BookableLocation,
     LocationKind,
     SqlLocationsForBooking,
+    hubs_for,
 )
 from app.features.pricing.domain.quoting import (
     AskedOption,
@@ -22,9 +24,11 @@ from app.features.pricing.domain.quoting import (
     QuotedOption,
     QuotedPlace,
     QuoteRequest,
+    Route,
     compose,
     expiry,
     pick,
+    route_between,
 )
 from app.features.pricing.domain.rate_card import CardStatus
 from app.features.pricing.domain.rates import CardKind, LegKind, Rate, RuleTerms, Service
@@ -35,7 +39,7 @@ from app.features.settings.queries import (
     PRICING_QUOTE_VALID_MINUTES,
     SqlSettingValues,
 )
-from app.shared.areas import area_key
+from app.shared.areas import area_key, known_area
 from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
@@ -50,6 +54,7 @@ __all__ = [
     "QuoteRequest",
     "QuotedOption",
     "RateCardQueries",
+    "Route",
     "Service",
     "SqlParcelQuotes",
 ]
@@ -92,7 +97,9 @@ class RateCardDetails:
 
 
 def _in_force(at: datetime) -> ColumnElement[bool]:
+    """A card stops while its organisation is suspended, and counts again after that."""
     return and_(
+        RateCardRow.organisation_id.not_in(stopped_organisations()),
         RateCardRow.status == CardStatus.PUBLISHED.value,
         RateCardRow.effective_from <= at,
         or_(RateCardRow.effective_to.is_(None), RateCardRow.effective_to > at),
@@ -211,7 +218,12 @@ class SqlParcelQuotes:
             stands=stands,
             quoted_total=asked.total,
             from_area=asked.request.from_area,
-            to_area=place.area if place else asked.request.to_area or "",
+            to_area=_goal_area(asked.request, place),
+            route=route_between(
+                asked.request.from_area,
+                _goal_area(asked.request, place),
+                self._hubs(asked.request, place),
+            ),
         )
 
     def _valid_for(self) -> timedelta:
@@ -221,11 +233,18 @@ class SqlParcelQuotes:
     def _priced(
         self, request: QuoteRequest, place: QuotedPlace | None, expires_at: datetime
     ) -> Quote:
+        known_area(request.from_area)
+        if request.to_area is not None:
+            known_area(request.to_area)
         currency = self._settings.value(PRICING_CURRENCY, self._now)
         areas = {area_key(request.from_area)}
         areas |= {area_key(area) for area in (request.to_area, place and place.area) if area}
         rates = self._rates(areas, request.size.weight_g, currency)
-        return compose(request, place, rates, currency, expires_at)
+        return compose(request, place, rates, self._hubs(request, place), currency, expires_at)
+
+    def _hubs(self, request: QuoteRequest, place: QuotedPlace | None) -> dict[str, UUID]:
+        named = (request.from_area, request.to_area, place and place.area)
+        return hubs_for(self._session, [area for area in named if area])
 
     def _with_room(self, location_id: UUID | None) -> QuotedPlace | None:
         found = self._destinations.find(location_id, self._now) if location_id else None
@@ -259,6 +278,10 @@ class SqlParcelQuotes:
             within(statement, RateCardRow, _in_force(self._now)), RateRuleRow, true()
         )
         return [to_rate(row, currency) for row in self._session.scalars(statement)]
+
+
+def _goal_area(request: QuoteRequest, place: QuotedPlace | None) -> str:
+    return place.area if place else request.to_area or ""
 
 
 def as_quoted(place: BookableLocation) -> QuotedPlace:

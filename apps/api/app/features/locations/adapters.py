@@ -2,15 +2,17 @@ from datetime import datetime
 from uuid import UUID
 
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import column, table
 
+from app.features.locations.domain.activation import ActivationRequest, RequestStatus
 from app.features.locations.domain.location import Location
 from app.features.locations.domain.schedule import Schedule
 from app.features.locations.domain.terms import PointTerms
 from app.features.locations.tables import (
+    ActivationRequestRow,
     LocationRow,
     OpeningExceptionRow,
     OpeningHoursRow,
@@ -18,9 +20,11 @@ from app.features.locations.tables import (
     details_columns,
     terms_columns,
     to_location,
+    to_request,
     to_schedule,
     to_terms,
 )
+from app.features.settings.queries import LOCATIONS_INTERIM_ACTIVATION, SqlSettingValues
 from app.shared.errors import Conflict, NotFound, StaleVersion
 from app.shared.scope import Scope
 from app.shared.tenancy import within
@@ -190,9 +194,75 @@ class SqlTermsOfLocations:
         )
 
 
+class SqlActivationRequests:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, request: ActivationRequest) -> None:
+        self._session.add(
+            ActivationRequestRow(
+                id=request.id,
+                organisation_id=request.organisation_id,
+                location_id=request.location_id,
+                location_version=request.location_version,
+                waived=list(request.waived),
+                reason=request.reason,
+                requested_by=request.requested_by,
+                status=request.status.value,
+                version=request.version,
+                created_at=request.created_at,
+                updated_at=request.updated_at,
+            )
+        )
+        self._session.flush()
+
+    def find(self, scope: Scope, request_id: UUID) -> ActivationRequest | None:
+        return self._one(scope, ActivationRequestRow.id == request_id)
+
+    def open_for(self, location_id: UUID) -> ActivationRequest | None:
+        return self._one(
+            Scope.all_organisations(),
+            and_(
+                ActivationRequestRow.location_id == location_id,
+                ActivationRequestRow.status == RequestStatus.OPEN.value,
+            ),
+        )
+
+    def _one(self, scope: Scope, wanted: ColumnElement[bool]) -> ActivationRequest | None:
+        statement = within(
+            select(ActivationRequestRow).where(wanted), ActivationRequestRow, scope
+        ).execution_options(populate_existing=True)
+        row = self._session.scalars(statement).one_or_none()
+        return to_request(row) if row else None
+
+    def save(self, request: ActivationRequest, expected_version: int) -> None:
+        update_versioned(
+            self._session,
+            ActivationRequestRow,
+            request.id,
+            reach=Scope.all_organisations(),
+            expected_version=expected_version,
+            new_version=request.version,
+            values={
+                "status": request.status.value,
+                "decided_by": request.decided_by,
+                "decided_at": request.decided_at,
+                "updated_at": request.updated_at,
+            },
+        )
+
+
+class InterimActivationFromSettings:
+    def __init__(self, values: SqlSettingValues) -> None:
+        self._values = values
+
+    def is_allowed(self, at: datetime) -> bool:
+        return self._values.value(LOCATIONS_INTERIM_ACTIVATION, at)
+
+
 class NothingOnRecord:
     """Contracts, compliance records and devices have no tables yet, so nothing can be shown to
-    be in order and no location can be activated. Replace this when they do."""
+    be in order, and only two people together can open a location. Replace this when they do."""
 
     def unmet(self, location: Location, now: datetime) -> frozenset[str]:
         return frozenset({"active contract", "current compliance records"})

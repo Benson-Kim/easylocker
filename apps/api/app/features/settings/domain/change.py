@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -23,6 +23,7 @@ class SettingChange:
     revision: int
     changed_by: UUID
     created_at: datetime
+    reason: str | None = field(default=None, repr=False)
 
     @classmethod
     def after(
@@ -36,6 +37,7 @@ class SettingChange:
         effective_from: datetime | None,
         changed_by: UUID,
         now: datetime,
+        reason: str | None = None,
     ) -> "SettingChange":
         if expected_revision != latest_revision:
             raise StaleVersion
@@ -50,4 +52,4 @@ class SettingChange:
             )
         starts = effective_from or now
         revision = latest_revision + 1
-        return cls(uuid4(), key.name, scope, value, starts, revision, changed_by, now)
+        return cls(uuid4(), key.name, scope, value, starts, revision, changed_by, now, reason)

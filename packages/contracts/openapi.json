@@ -1,6 +1,254 @@
 {
   "components": {
     "schemas": {
+      "ActivationReason": {
+        "additionalProperties": false,
+        "description": "version is the location's. The request holds only while the location stays as it is.",
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "ActivationReason",
+        "type": "object"
+      },
+      "ActivationRequestItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location_id": {
+            "format": "uuid",
+            "title": "Location Id",
+            "type": "string"
+          },
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "requested_by": {
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          },
+          "still_applies": {
+            "description": "False once decided, or once the location changed.",
+            "title": "Still Applies",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "waived": {
+            "description": "The records that are missing.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Waived",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "location_id",
+          "location_name",
+          "waived",
+          "reason",
+          "status",
+          "still_applies",
+          "requested_by",
+          "created_at",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "ActivationRequestItem",
+        "type": "object"
+      },
+      "ActivationRequestPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActivationRequestItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "ActivationRequestPage",
+        "type": "object"
+      },
+      "ActivationRequestView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location_id": {
+            "format": "uuid",
+            "title": "Location Id",
+            "type": "string"
+          },
+          "location_name": {
+            "title": "Location Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "requested_by": {
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          },
+          "still_applies": {
+            "description": "False once decided, or once the location changed.",
+            "title": "Still Applies",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "waived": {
+            "description": "The records that are missing.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Waived",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "version",
+          "location_id",
+          "location_name",
+          "waived",
+          "reason",
+          "status",
+          "still_applies",
+          "requested_by",
+          "created_at",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "ActivationRequestView",
+        "type": "object"
+      },
       "ActorKind": {
         "enum": [
           "person",
@@ -180,6 +428,46 @@
         "title": "AgreedTermsItem",
         "type": "object"
       },
+      "AreaItem": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "town": {
+            "title": "Town",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "town"
+        ],
+        "title": "AreaItem",
+        "type": "object"
+      },
+      "AreaList": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AreaItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "items"
+        ],
+        "title": "AreaList",
+        "type": "object"
+      },
       "BookingReceipt": {
         "description": "Kept whole, so a repeated booking gets exactly the first answer. It has nothing personal\nin it for that reason.",
         "properties": {
@@ -187,6 +475,10 @@
             "format": "date-time",
             "title": "As Of",
             "type": "string"
+          },
+          "contents_check_required": {
+            "title": "Contents Check Required",
+            "type": "boolean"
           },
           "created_at": {
             "format": "date-time",
@@ -202,6 +494,18 @@
             "title": "Destination Kind",
             "type": "string"
           },
+          "drop_off_location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop Off Location Id"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -210,6 +514,17 @@
           "pay_on_delivery": {
             "title": "Pay On Delivery",
             "type": "string"
+          },
+          "pickup_area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Area"
           },
           "price": {
             "$ref": "#/components/schemas/PriceView"
@@ -265,7 +580,10 @@
           "service",
           "destination_kind",
           "price",
-          "pay_on_delivery"
+          "pay_on_delivery",
+          "pickup_area",
+          "drop_off_location_id",
+          "contents_check_required"
         ],
         "title": "BookingReceipt",
         "type": "object"
@@ -405,6 +723,35 @@
           "valid_for_seconds"
         ],
         "title": "CodeRequestView",
+        "type": "object"
+      },
+      "CollectionAddressView": {
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/AddressItem"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "version",
+          "updated_at",
+          "address"
+        ],
+        "title": "CollectionAddressView",
         "type": "object"
       },
       "DayExceptionItem": {
@@ -2103,6 +2450,19 @@
           "destination": {
             "$ref": "#/components/schemas/DestinationRequest"
           },
+          "drop_off_location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A staffed point where you hand the parcel over yourself.",
+            "title": "Drop Off Location Id"
+          },
           "option_id": {
             "maxLength": 2600,
             "minLength": 1,
@@ -2130,6 +2490,9 @@
           "recipient": {
             "$ref": "#/components/schemas/RecipientRequest"
           },
+          "refused_goods": {
+            "$ref": "#/components/schemas/RefusedGoodsRequest"
+          },
           "size": {
             "$ref": "#/components/schemas/SizeRequest"
           }
@@ -2141,10 +2504,34 @@
           "recipient",
           "size",
           "contents",
+          "refused_goods",
           "accepts_prohibited_items_rule",
           "pay_on_delivery"
         ],
         "title": "NewBooking",
+        "type": "object"
+      },
+      "NewCollectionAddress": {
+        "additionalProperties": false,
+        "description": "version is 0 when there is none yet.",
+        "properties": {
+          "address_id": {
+            "format": "uuid",
+            "title": "Address Id",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "address_id"
+        ],
+        "title": "NewCollectionAddress",
         "type": "object"
       },
       "NewLocation": {
@@ -2586,6 +2973,7 @@
       "NotOffered": {
         "enum": [
           "no_rate",
+          "no_route",
           "location_unavailable",
           "parcel_too_big"
         ],
@@ -3152,6 +3540,11 @@
             "title": "Contents",
             "type": "string"
           },
+          "contents_check_required": {
+            "description": "Whoever accepts the parcel must see the contents before it is sealed.",
+            "title": "Contents Check Required",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3183,6 +3576,18 @@
           "destination": {
             "$ref": "#/components/schemas/DestinationView"
           },
+          "drop_off_location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop Off Location Id"
+          },
           "failed_attempts": {
             "title": "Failed Attempts",
             "type": "integer"
@@ -3207,6 +3612,18 @@
             "title": "Pay On Delivery",
             "type": "string"
           },
+          "pickup_area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None on a parcel booked before it was stored.",
+            "title": "Pickup Area"
+          },
           "pickup_deadline": {
             "anyOf": [
               {
@@ -3224,6 +3641,17 @@
           },
           "recipient": {
             "$ref": "#/components/schemas/RecipientOnParcel"
+          },
+          "refused_goods_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused Goods Version"
           },
           "returned_at": {
             "anyOf": [
@@ -3297,6 +3725,10 @@
           "destination",
           "price",
           "pay_on_delivery",
+          "pickup_area",
+          "drop_off_location_id",
+          "contents_check_required",
+          "refused_goods_version",
           "failed_attempts",
           "pickup_deadline",
           "delivered_at",
@@ -3380,6 +3812,7 @@
           "custody_exceptions.read",
           "dashboard.read",
           "invoices.read",
+          "locations.activate",
           "locations.maintain",
           "locations.manage",
           "locations.operate",
@@ -3405,6 +3838,7 @@
           "recipients.read",
           "refunds.read",
           "riders.read",
+          "seller_limits.manage",
           "seller_money.read",
           "settings.manage",
           "settings.read",
@@ -3510,6 +3944,38 @@
           "longitude"
         ],
         "title": "PinRequest",
+        "type": "object"
+      },
+      "PlaceView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "kept_until": {
+            "format": "date-time",
+            "title": "Kept Until",
+            "type": "string"
+          },
+          "location_id": {
+            "format": "uuid",
+            "title": "Location Id",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "location_id",
+          "kept_until"
+        ],
+        "title": "PlaceView",
         "type": "object"
       },
       "PointTermsView": {
@@ -4510,6 +4976,74 @@
         "title": "RecipientView",
         "type": "object"
       },
+      "RefusedGoodsRequest": {
+        "additionalProperties": false,
+        "description": "The seller's answer to the list from /refused-goods. contains is empty when the parcel\nholds none of it.",
+        "properties": {
+          "contains": {
+            "items": {
+              "enum": [
+                "CASH",
+                "MEDICINES",
+                "ALCOHOL",
+                "TOBACCO",
+                "PERISHABLES"
+              ],
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Contains",
+            "type": "array"
+          },
+          "list_version": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "List Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "list_version",
+          "contains"
+        ],
+        "title": "RefusedGoodsRequest",
+        "type": "object"
+      },
+      "RefusedGoodsView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "categories": {
+            "items": {
+              "enum": [
+                "CASH",
+                "MEDICINES",
+                "ALCOHOL",
+                "TOBACCO",
+                "PERISHABLES"
+              ],
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "list_version": {
+            "description": "Send it with the answer when you book.",
+            "title": "List Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "list_version",
+          "categories"
+        ],
+        "title": "RefusedGoodsView",
+        "type": "object"
+      },
       "Removal": {
         "additionalProperties": false,
         "properties": {
@@ -4525,6 +5059,16 @@
         ],
         "title": "Removal",
         "type": "object"
+      },
+      "RequestStatus": {
+        "enum": [
+          "open",
+          "approved",
+          "declined",
+          "lapsed"
+        ],
+        "title": "RequestStatus",
+        "type": "string"
       },
       "ReturnRequest": {
         "additionalProperties": false,
@@ -4826,6 +5370,109 @@
           "created_at"
         ],
         "title": "SellerItem",
+        "type": "object"
+      },
+      "SellerLimitsChange": {
+        "additionalProperties": false,
+        "properties": {
+          "max_declared_value": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Max Declared Value"
+          },
+          "parcels_per_day": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Parcels Per Day",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "parcels_per_day",
+          "max_declared_value",
+          "reason"
+        ],
+        "title": "SellerLimitsChange",
+        "type": "object"
+      },
+      "SellerLimitsView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "delivered_parcels": {
+            "description": "Stops counting at the number that is needed.",
+            "title": "Delivered Parcels",
+            "type": "integer"
+          },
+          "in_good_standing_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Good Standing Since"
+          },
+          "max_declared_value": {
+            "title": "Max Declared Value",
+            "type": "string"
+          },
+          "may_be_raised": {
+            "description": "Whether the seller has earned higher limits.",
+            "title": "May Be Raised",
+            "type": "boolean"
+          },
+          "parcels_per_day": {
+            "title": "Parcels Per Day",
+            "type": "integer"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "seller_id",
+          "version",
+          "parcels_per_day",
+          "max_declared_value",
+          "in_good_standing_since",
+          "delivered_parcels",
+          "may_be_raised"
+        ],
+        "title": "SellerLimitsView",
         "type": "object"
       },
       "SellerPage": {
@@ -5156,12 +5803,26 @@
             "title": "Id",
             "type": "string"
           },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
           },
           "value": {
             "anyOf": [
+              {
+                "type": "boolean"
+              },
               {
                 "type": "integer"
               },
@@ -5178,7 +5839,8 @@
           "value",
           "effective_from",
           "changed_by",
-          "created_at"
+          "created_at",
+          "reason"
         ],
         "title": "SettingChangeItem",
         "type": "object"
@@ -5228,6 +5890,9 @@
           },
           "default": {
             "anyOf": [
+              {
+                "type": "boolean"
+              },
               {
                 "type": "integer"
               },
@@ -5283,6 +5948,9 @@
           },
           "value": {
             "anyOf": [
+              {
+                "type": "boolean"
+              },
               {
                 "type": "integer"
               },
@@ -5378,6 +6046,9 @@
           "value": {
             "anyOf": [
               {
+                "type": "boolean"
+              },
+              {
                 "type": "integer"
               },
               {
@@ -5417,6 +6088,9 @@
           },
           "default": {
             "anyOf": [
+              {
+                "type": "boolean"
+              },
               {
                 "type": "integer"
               },
@@ -5472,6 +6146,9 @@
           },
           "value": {
             "anyOf": [
+              {
+                "type": "boolean"
+              },
               {
                 "type": "integer"
               },
@@ -6074,6 +6751,374 @@
         ]
       }
     },
+    "/activation-requests": {
+      "get": {
+        "operationId": "list_activation_requests_activation_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RequestStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "location_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivationRequestPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Activation Requests",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/activation-requests/{request_id}": {
+      "get": {
+        "operationId": "read_activation_request_activation_requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivationRequestView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Activation Request",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/activation-requests/{request_id}/approve": {
+      "post": {
+        "operationId": "approve_activation_activation_requests__request_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivationRequestView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Approve Activation",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/activation-requests/{request_id}/decline": {
+      "post": {
+        "operationId": "decline_activation_activation_requests__request_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivationRequestView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Decline Activation",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
     "/addresses": {
       "post": {
         "description": "An address is never edited: enter a corrected one. Quotes, bookings and saved recipients\nrefer to it by id.",
@@ -6152,6 +7197,198 @@
         "summary": "Enter Address",
         "tags": [
           "recipients"
+        ]
+      }
+    },
+    "/areas": {
+      "get": {
+        "description": "The areas a quote and a collection address are checked against.",
+        "operationId": "list_areas_areas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AreaList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Areas",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/collection-address": {
+      "get": {
+        "operationId": "read_collection_address_collection_address_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionAddressView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Collection Address",
+        "tags": [
+          "selling"
+        ]
+      },
+      "put": {
+        "description": "Where your parcels are picked up. A quote has to start in its area.",
+        "operationId": "set_collection_address_collection_address_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCollectionAddress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionAddressView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Set Collection Address",
+        "tags": [
+          "selling"
         ]
       }
     },
@@ -7214,6 +8451,97 @@
           }
         ],
         "summary": "Activate Location",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/locations/{location_id}/activation-requests": {
+      "post": {
+        "description": "Asks to open a location whose contract, compliance or device is not on record. Someone\nelse has to approve it.",
+        "operationId": "request_activation_locations__location_id__activation_requests_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivationReason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivationRequestView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Request Activation",
         "tags": [
           "locations"
         ]
@@ -8792,7 +10120,7 @@
         ]
       },
       "post": {
-        "description": "Refused with `price_changed` when the price moved: `details` then holds the new quote_id\nand option_id, and the amounts before and after. Refused with `recipient_must_prepay` when\nthe recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was\ntold that too often.",
+        "description": "Refused with `price_changed` when the price moved: `details` then holds the new quote_id\nand option_id, and the amounts before and after. Refused with `recipient_must_prepay` when\nthe recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was\ntold that too often.\n\nA new seller also hears `daily_parcel_limit`, `declared_value_too_high` and\n`staffed_point_needed`. `details` then holds the limit. `contents_refused` names the\ncategories, and `pickup_area_mismatch` the two areas.",
         "operationId": "book_parcels_post",
         "parameters": [
           {
@@ -9025,6 +10353,87 @@
           }
         ],
         "summary": "Cancel",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/place": {
+      "post": {
+        "description": "Takes the place at the pickup point or locker again after its reservation ran out.\nHarmless while it is still kept. Refused with `no_capacity` when the place is full.",
+        "operationId": "keep_place_parcels__parcel_id__place_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Keep Place",
         "tags": [
           "parcels"
         ]
@@ -10320,6 +11729,219 @@
         "summary": "Edit Recipient",
         "tags": [
           "recipients"
+        ]
+      }
+    },
+    "/refused-goods": {
+      "get": {
+        "operationId": "read_refused_goods_refused_goods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedGoodsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Refused Goods",
+        "tags": [
+          "selling"
+        ]
+      }
+    },
+    "/seller-limits/{seller_id}": {
+      "get": {
+        "operationId": "read_seller_limits_seller_limits__seller_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerLimitsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Seller Limits",
+        "tags": [
+          "selling"
+        ]
+      },
+      "put": {
+        "description": "may_be_raised advises. It does not stop you, and the audit trail keeps what it said.",
+        "operationId": "change_seller_limits_seller_limits__seller_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerLimitsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerLimitsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Change Seller Limits",
+        "tags": [
+          "selling"
         ]
       }
     },

@@ -70,12 +70,21 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 
 | # | Invariant | Enforced by | Proved by | Prompt |
 |---|---|---|---|---|
-| I50 | A carrier, location, device or rider is active only with current compliance records | `activate` guard; daily job suspends on lapse | `test_expired_licence_suspends` | P12, P13 |
+| I50 | A carrier, location, device or rider is active only with current compliance records | `activate` guard; daily job suspends on lapse. While the setting `locations.interim_activation` is on, I56 may stand in for the missing records of a location | `test_expired_licence_suspends` | P12, P13 |
 | I51 | Platform-signed riders work only while the platform's licence is valid | `assign` guard on the operator's `courier_licence` record | `test_unlicensed_rider_unassignable` | P46 |
 | I52 | Contract detail matches contract kind | Deferred constraint trigger | `test_wrong_detail_refused_by_db` | P12 |
 | I53 | A contract ends only when its locations are inactive | Guard in `terminate`; otherwise `TERMINATION_SCHEDULED` | `test_termination_blocked` | P12 |
 | I54 | No overlapping shifts or vehicle use | Exclusion constraints | `test_overlap_refused_by_db` | P46 |
 | I55 | A point never holds more than its terms allow | I12 with limits from `point_terms` | `test_point_limit_stops_offers` | P14 |
+
+## Pilot rules
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I56 | A location opens without its records only when two different people agreed on it as it is now | `ActivationRequest.approve`; CHECK `two_people`; version of the location in the request | `test_nobody_approves_their_own_request`, `test_a_stale_approval_returns_409` | P15 |
+| I57 | A seller never books more parcels in a day than its limit | Count under a lock per seller that lasts until the booking commits | `test_bookings_at_the_same_moment_cannot_pass_the_daily_limit` | P15 |
+| I58 | A new seller's first parcels pass a person who can see the contents | `FirstParcels`; CHECK `contents_seen` | `test_the_first_parcels_pass_a_staffed_point_and_show_their_contents` | P15 |
+| I59 | No parcel is cancelled because its reservation ran out | Expiry touches only the hold; the seller is told through the outbox | `test_the_parcel_stays_booked_and_its_seller_is_told_once` | P15 |
 
 ## Messaging and sync
 

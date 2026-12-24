@@ -40,6 +40,18 @@ class WholeNumber:
 
 
 @dataclass(frozen=True)
+class Switch:
+    kind: str = "switch"
+    minimum: None = None
+    maximum: None = None
+
+    def parse(self, raw: Any) -> bool:
+        if type(raw) is not bool:
+            raise InvalidSettingValue("Send true or false.")
+        return raw
+
+
+@dataclass(frozen=True)
 class CurrencyCode:
     kind: str = "currency"
     minimum: None = None

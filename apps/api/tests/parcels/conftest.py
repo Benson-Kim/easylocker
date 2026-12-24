@@ -27,6 +27,7 @@ from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Booking, Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan, PriceLine, RuleVersion
 from app.features.parcels.domain.record import DeliveryRecord, Dispute
+from app.features.parcels.domain.refused_goods import CURRENT_LIST, RefusedGoodsAnswer
 from app.features.parcels.domain.values import (
     ConfirmedPhone,
     DeclaredContents,
@@ -161,7 +162,11 @@ class World:
             ),
             size=self.size,
             contents=DeclaredContents.declare(
-                "shoes", self.money(3000), accepts_prohibited_items_rule=True, now=self.now
+                "shoes",
+                self.money(3000),
+                accepts_prohibited_items_rule=True,
+                refused_goods=RefusedGoodsAnswer.of(CURRENT_LIST, []),
+                now=self.now,
             ),
             option=self.option(destination, direct=direct),
             expected_on_delivery=self.money(0),

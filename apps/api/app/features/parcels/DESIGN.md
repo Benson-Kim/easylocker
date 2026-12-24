@@ -78,11 +78,14 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 
 | Command | Refusals with a code of their own |
 |---|---|
-| `BookParcel` | `seller_not_active`, `quote_not_found`, `no_route`, `quote_expired`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `address_without_area`, `location_not_found`, `location_unavailable`, `no_capacity`, `recipient_must_prepay`, `pay_on_delivery_paused`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
+| `BookParcel` | `seller_not_active`, `quote_not_found`, `no_route`, `quote_expired`, `collection_address_needed`, `pickup_area_mismatch`, `daily_parcel_limit`, `declared_value_needed`, `declared_value_too_high`, `staffed_point_needed`, `drop_off_not_found`, `drop_off_unavailable`, `contents_refused`, `refused_goods_list_changed`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `address_without_area`, `location_not_found`, `location_unavailable`, `no_capacity`, `recipient_must_prepay`, `pay_on_delivery_paused`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
 | `CancelParcel` | `not_possible_in_this_state`, `stale_version` |
 | `RequestReturn` | `return_not_possible`, `return_already_planned`, `stale_version` |
 | `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |
 | `AddAddress` | |
+| `SetCollectionAddress` | `address_not_found`, `address_without_area`, `unknown_area`, `stale_version` |
+| `SecurePlace` | `no_capacity`, `location_unavailable`, `no_place_to_keep`, `not_possible_in_this_state` |
+| `ChangeSellerLimits` | `stale_version` |
 
 - Only an `active` organisation can book. A repeated booking key still returns its first answer after a suspension.
 - Booking reserves space after the parcel is stored, in the same transaction. A refusal undoes everything.
@@ -124,24 +127,45 @@ A quote knows areas and a parcel needs legs between places.
 
 - Within one area, one carrier goes from the seller to the destination.
 - Between areas, the parcel is collected to the hub of the first area. The haul ends at the point, or for a door at the hub of the second area.
-- The hub of an area is its oldest active one. An area without a hub uses the oldest active hub anywhere. With none, booking answers `no_route`.
-- When one hub serves both areas, there is no haul leg. Its price line stays, because the seller was quoted it.
+- The hub of an area is its oldest active one, else the oldest in the same town. Without one the quote does not offer the route. If the hub closes after the quote, booking answers `no_route`.
+- When one hub serves both areas, there is no haul leg and no charge for one.
 
-The routing unit replaces `hub_for` in locations and `BookableQuotes._route`.
+The quote and the legs use the same hubs, so what is charged is what is planned. The routing unit replaces `hubs_for` in locations.
 
 ### Checks on a quote
 
 - The option names its location, or its area for a door. Another destination is refused with `destination_mismatch`, before any price is shown.
 - A saved address needs an `area` before a parcel can go to it (`address_without_area`).
-- The pickup area is what the seller claimed when asking for the quote. The parcel does not store it, and nothing checks it against the seller's address.
+- The pickup area of the quote must be the area of the seller's collection address (`pickup_area_mismatch`). The parcel stores it.
 
 ## Limits on booking
+
+Every limit is a setting that can differ by seller. These are the defaults.
 
 | Limit | Count | Then |
 |---|---|---|
 | Bookings by a person | 30 a minute | `too_many_requests` |
 | Bookings by a seller | 120 a minute | `too_many_requests` |
 | Times a seller hears `recipient_must_prepay` | 5 a day | `pay_on_delivery_paused` for every pay-on-delivery booking, before the number is looked up |
+| Parcels a seller books | 10 a day, from midnight in Nairobi; cancelled ones do not count | `daily_parcel_limit` |
+| Declared value of a parcel | KES 10,000 | `declared_value_too_high`. An undeclared value is asked for |
+| First parcels through a staffed point | 3 | `staffed_point_needed` |
+
+`hold_bookings_of` takes a lock for the seller before anything is counted. Bookings of one seller therefore follow each other, and those of different sellers do not wait. The order is organisation, seller, location.
+
+Operations raise a seller's limits with a reason (`seller_limits.manage`). `GET /seller-limits/{id}` says whether the seller has earned it: 30 days since approval or the last reinstatement, and 30 delivered parcels. That is advice. Nothing changes by itself.
+
+## A new seller's first parcels
+
+Until a seller has handed over three parcels, each one goes to a point or is dropped off at one (`drop_off_location_id`). The parcel says `contents_check_required`, so that the point's screen can ask to see the contents before sealing. Parcels are counted when they are handed over. Otherwise a seller could book and cancel three.
+
+## Refused goods
+
+`domain/refused_goods.py` holds numbered lists. The seller answers the current one for each parcel, and the parcel stores its number. To change the list, add a new number. An answer to an old list is refused.
+
+## When a reservation runs out
+
+The parcel stays booked. A consumer of `capacity.reservation_expired` tells the seller, unless the parcel has moved on or has a place again. `POST /parcels/{id}/place` takes a place again. `secure_place(uow, partners).before_handover(parcel)` does the same for whoever applies a drop-off or a collection, on a parcel it has already locked.
 
 After the fifth refusal, flagged and clean numbers get the same answer. Bookings without pay on delivery go on. Bookings sent at the same moment can pass the check together, up to the limit per minute.
 
@@ -150,6 +174,11 @@ After the fifth refusal, flagged and clean numbers get the same answer. Bookings
 When staff list or open another organisation's parcels or saved recipients, `audit_entry` gets one row for each owner: `parcels.disclosed` or `saved_recipients.disclosed`, with the reader, the owner, the record ids and the kind of search. The text searched for and the data shown are never stored. The answer is sent only after the row is committed. If it cannot be kept, nothing is shown.
 
 ## Left out on purpose
+
+- No message provider is set up. In development the notice goes to the log. Elsewhere the worker does not start without one.
+- The custody applier does not call `before_handover` yet.
+- A drop-off point keeps no place for the parcel, and the pickup is still charged.
+- A seller cannot choose another destination when the place is full. They cancel and book again.
 
 - Correcting a phone, refusing before dispatch, the share link and photos have no command or route yet.
 - `destination_location_id` has no foreign key yet, nor have a leg's carrier and payee. Tests still book with invented ones.

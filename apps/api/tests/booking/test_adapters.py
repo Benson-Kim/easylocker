@@ -7,8 +7,9 @@ from sqlalchemy import event, text
 from sqlalchemy.exc import OperationalError
 
 from app.features.identity.queries import organisation_status
-from app.features.locations.queries import hub_for
+from app.features.locations.queries import hubs_for
 from app.partners import PARCEL_PARTNERS
+from app.shared.areas import area_key
 from app.shared.errors import Unavailable
 
 CBD, WESTLANDS = "Nairobi CBD", "Westlands"
@@ -55,23 +56,27 @@ def test_the_number_of_queries_does_not_grow_with_the_places(market, session) ->
     assert directory.cards([]) == {}
 
 
-def test_the_hub_is_the_oldest_active_one_of_the_area(market, session) -> None:
-    assert hub_for(session, CBD) is None
+def test_the_hub_is_the_oldest_active_one_of_the_area_or_its_town(market, session) -> None:
+    def hub(area: str) -> str | None:
+        found = hubs_for(session, [area]).get(area_key(area))
+        return str(found) if found else None
+
+    assert hub(CBD) is None
     first = market.hub(CBD)
     market.service.clock.advance(timedelta(minutes=1))
-    second, market_street = market.hub(WESTLANDS), market.place(area="Kisumu")
+    second = market.hub(WESTLANDS)
+    market.place(area="Kisumu")
     market.service.clock.advance(timedelta(minutes=1))
     market.hub(WESTLANDS)
 
-    assert str(hub_for(session, " nairobi  cbd")) == first
-    assert str(hub_for(session, WESTLANDS)) == second
-    assert str(hub_for(session, "Kisumu")) == first != market_street
+    assert (hub(" nairobi  cbd"), hub(WESTLANDS), hub("Kilimani")) == (first, second, first)
+    assert hub("Kisumu") is None
 
     version = done(market.operations.get(f"/locations/{second}"))["version"]
     drain = market.operations.send("POST", f"/locations/{second}/drain", {"version": version})
     assert done(drain)["status"] == "inactive"
     session.rollback()
-    assert str(hub_for(session, WESTLANDS)) != second
+    assert hub(WESTLANDS) not in (second, None)
 
 
 def test_organisations_have_names_and_riders_have_none_yet(market, session) -> None:

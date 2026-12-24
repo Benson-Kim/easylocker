@@ -19,6 +19,11 @@ class LocationPolicy:
     def operate(self, actor: Actor) -> Scope:
         return actor.scope_for(Permission.LOCATIONS_OPERATE)
 
+    def activate(self, actor: Actor) -> Scope:
+        """Apart from operate, so that a host's staff cannot reopen a location that operations
+        closed."""
+        return actor.scope_for(Permission.LOCATIONS_ACTIVATE)
+
     def maintain(self, actor: Actor) -> Scope:
         return actor.scope_for(Permission.LOCATIONS_MAINTAIN)
 

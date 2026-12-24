@@ -10,7 +10,7 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 
 | From | Command | Guard | To | Who | Events |
 |---|---|---|---|---|---|
-| — | `book` | Quote valid; fits the chosen option; contents declared and prohibited-items accepted; recipient phone confirmed | `BOOKED` | Seller, carrier desk (walk-in) | `ParcelBooked` |
+| — | `book` | Quote valid and from the area of the seller's collection address; fits the chosen option; contents and value declared; none of the refused goods; prohibited-items accepted; recipient phone confirmed; within the seller's limits; the first parcels pass a staffed point | `BOOKED` | Seller, carrier desk (walk-in) | `ParcelBooked` |
 | `BOOKED` | `confirm_fee` | Platform fee `PAID`, or seller's fee balance covers it | `READY` | Payment applier | `ParcelReady` |
 | `BOOKED`, `READY` | `cancel` | No custody event applied yet | `CANCELLED` | Seller, operations | `ParcelCancelled` |
 | `BOOKED`, `READY` | `recipient_refuse` | Before first custody event | `CANCELLED` | Recipient (link, USSD) | `ParcelRefusedBeforeDispatch` |
@@ -43,6 +43,7 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | any non-terminal | `decide_claim` | Claim approved as lost or damaged | `LOST` or `DAMAGED` | Claim approvers | `ParcelLost`, `ParcelDamaged` |
 
 Notes:
+- A reservation that runs out changes nothing on the parcel. The seller is told. A drop-off, a collection or the seller takes a place again, or hears `no_capacity` or `location_unavailable`.
 - `pickup_deadline` is set from the location kind's window in settings, in the location's time zone. Time while the location is closed, `OFFLINE` or in `FAULT` does not count.
 - A handover attempt that has started (code accepted) holds off `expire` for the grace period (C15).
 - Nothing sets `DELIVERED` except an applied `HANDOVER` custody event. Resolving a dispute never does.
@@ -150,6 +151,7 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 |---|---|---|---|---|
 | — | `register` | — | `PLANNED` | Operations, carrier admin |
 | `PLANNED`, `INACTIVE` | `activate` | Active contract; compliance records current; for lockers, device `ACTIVE` | `ACTIVE` | Operations |
+| `PLANNED`, `INACTIVE` | approve an activation request | Setting `locations.interim_activation` on; a different person asked, with a reason; the location is unchanged since; opening hours and terms exist | `ACTIVE` | Operations, second person |
 | `ACTIVE` | missed heartbeats, or device reports no uplink | — | `OFFLINE` | Health monitor |
 | `OFFLINE` | contact restored and events synced | — | `ACTIVE` | Health monitor |
 | `ACTIVE`, `OFFLINE` | `report_fault` | Hardware fault, tamper, power lost beyond battery | `FAULT` | Device, maintenance |
@@ -157,6 +159,8 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 | `ACTIVE`, `OFFLINE` | `drain` | — | `DRAINING` | Operations, contract termination |
 | `DRAINING` | last parcel leaves | — | `INACTIVE` | Automatic |
 | `ACTIVE` | compliance record lapses | — | `SUSPENDED` (no new parcels) | Daily job |
+
+An activation request moves `OPEN → APPROVED`, `DECLINED` or `LAPSED`. It lapses when someone asks again after the location changed. Only operations hold `locations.activate`, so whoever drains a point cannot reopen it.
 
 `ACTIVE` accepts new parcels. `OFFLINE` and `DRAINING` release and return parcels but accept none. `FAULT` does neither and pauses deadlines.
 

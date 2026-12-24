@@ -144,7 +144,7 @@ def delivered(api, clock, subject: Subject | None) -> tuple[Message, Work]:
 def test_the_space_of_a_cancelled_parcel_is_given_back_once(client, api, clock) -> None:
     fakes, parcel_id = FakePartners(), uuid4()
     fakes.capacity.held = {str(parcel_id): LOCKER, "other": LOCKER}
-    (consumer,) = parcel_consumers(stand_ins(fakes))
+    [consumer, _] = parcel_consumers(stand_ins(fakes))
     for _ in range(2):
         consumer.handle(*delivered(api, clock, Subject("parcel", parcel_id)))
 

@@ -10,12 +10,19 @@ from types import MappingProxyType
 from typing import Any, Generic, TypeVar
 
 from app.features.settings.domain.scopes import ScopeKind
-from app.features.settings.domain.values import Amount, CurrencyCode, ValueRule, WholeNumber
+from app.features.settings.domain.values import (
+    Amount,
+    CurrencyCode,
+    Switch,
+    ValueRule,
+    WholeNumber,
+)
 from app.shared.errors import NotFound
 
 T = TypeVar("T")
 
 PLATFORM_ONLY = frozenset({ScopeKind.PLATFORM})
+PER_ORGANISATION = frozenset({ScopeKind.PLATFORM, ScopeKind.ORGANISATION})
 DOWN_TO_LOCATION = frozenset(ScopeKind)
 
 
@@ -35,12 +42,43 @@ class SettingKey(Generic[T]):
         return self.rule.parse(raw)
 
 
+BOOKINGS_PER_PERSON_PER_MINUTE = SettingKey(
+    "bookings.per_person_per_minute",
+    "How many bookings one person may send in a minute.",
+    WholeNumber(1, 600),
+    30,
+    PER_ORGANISATION,
+    in_use=True,
+)
+BOOKINGS_PER_SELLER_PER_MINUTE = SettingKey(
+    "bookings.per_seller_per_minute",
+    "How many bookings all the people of one seller may send in a minute.",
+    WholeNumber(1, 6000),
+    120,
+    PER_ORGANISATION,
+    in_use=True,
+)
+BOOKINGS_PREPAY_REFUSALS_PER_DAY = SettingKey(
+    "bookings.prepay_refusals_per_day",
+    "How many bookings a seller may have refused in a day because the recipient must pay first.",
+    WholeNumber(1, 1000),
+    5,
+    PER_ORGANISATION,
+    in_use=True,
+)
 CAPACITY_RESERVATION_HOURS = SettingKey(
     "capacity.reservation_hours",
     "How long a place at a location is kept for a parcel that has not arrived.",
     WholeNumber(1, 24 * 14),
     24,
     DOWN_TO_LOCATION,
+    in_use=True,
+)
+LOCATIONS_INTERIM_ACTIVATION = SettingKey(
+    "locations.interim_activation",
+    "Whether two people may open a location before its contract and compliance are on record.",
+    Switch(),
+    True,
     in_use=True,
 )
 PRICING_CURRENCY = SettingKey(
@@ -58,8 +96,41 @@ PRICING_QUOTE_VALID_MINUTES = SettingKey(
     in_use=True,
 )
 
+SELLERS_MAX_DECLARED_VALUE = SettingKey(
+    "sellers.max_declared_value",
+    "The most a seller may declare one parcel to be worth, in the quote currency.",
+    Amount(),
+    "10000.00",
+    PER_ORGANISATION,
+    in_use=True,
+)
+SELLERS_PARCELS_PER_DAY = SettingKey(
+    "sellers.parcels_per_day",
+    "How many parcels a seller may book in one day.",
+    WholeNumber(1, 100_000),
+    10,
+    PER_ORGANISATION,
+    in_use=True,
+)
+SELLERS_STAFFED_FIRST_PARCELS = SettingKey(
+    "sellers.staffed_first_parcels",
+    "How many first parcels of a seller go through a staffed point that sees the contents."
+    " 0 turns the rule off.",
+    WholeNumber(0, 1000),
+    3,
+    PER_ORGANISATION,
+    in_use=True,
+)
+
 _KEYS: tuple[SettingKey[Any], ...] = (
+    BOOKINGS_PER_PERSON_PER_MINUTE,
+    BOOKINGS_PER_SELLER_PER_MINUTE,
+    BOOKINGS_PREPAY_REFUSALS_PER_DAY,
     CAPACITY_RESERVATION_HOURS,
+    LOCATIONS_INTERIM_ACTIVATION,
+    SELLERS_MAX_DECLARED_VALUE,
+    SELLERS_PARCELS_PER_DAY,
+    SELLERS_STAFFED_FIRST_PARCELS,
     PRICING_CURRENCY,
     PRICING_QUOTE_VALID_MINUTES,
     SettingKey(

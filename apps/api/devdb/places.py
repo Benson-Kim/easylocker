@@ -170,8 +170,8 @@ class Places:
         weekly: Any = None,
         **changes: Any,
     ) -> Any:
-        """An active location with opening hours and terms. No route can activate one yet,
-        because contracts and compliance records do not exist."""
+        """An active location with opening hours and terms. Its contract and
+        compliance records count as present, because nothing stores them yet."""
         location = self.register(host or self.host(), **changes)
         path, staff = f"/locations/{location['id']}", self.operations()
         hours = {"version": 1, "weekly": weekly or EVERY_DAY, "exceptions": []}

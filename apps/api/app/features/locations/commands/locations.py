@@ -1,16 +1,15 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
+from app.features.locations.commands.readiness import Readiness, local_date
 from app.features.locations.domain.location import Location
 from app.features.locations.domain.schedule import Schedule
 from app.features.locations.domain.terms import AgreedTerms, PointTerms
-from app.features.locations.domain.values import LocationDetails, LocationKind, zone_named
+from app.features.locations.domain.values import LocationDetails, LocationKind
 from app.features.locations.policy import LocationPolicy
 from app.features.locations.ports import (
-    ActivationRequirements,
     Locations,
     Schedules,
     TermsOfLocations,
@@ -19,7 +18,6 @@ from app.shared.errors import NotFound, ValidationFailed
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
-from easylocker_rules import ParcelSize
 
 
 @dataclass(frozen=True)
@@ -76,7 +74,7 @@ class LocationCommands:
         locations: Locations,
         schedules: Schedules,
         terms: TermsOfLocations,
-        requirements: ActivationRequirements,
+        readiness: Readiness,
         audit: AuditTrail,
         policy: LocationPolicy,
     ) -> None:
@@ -84,7 +82,7 @@ class LocationCommands:
         self._locations = locations
         self._schedules = schedules
         self._terms = terms
-        self._requirements = requirements
+        self._readiness = readiness
         self._audit = audit
         self._policy = policy
 
@@ -96,6 +94,9 @@ class LocationCommands:
 
     def permit_operate(self, location_id: UUID) -> None:
         self._require(self._policy.operate(self._context.actor), location_id)
+
+    def permit_activate(self, location_id: UUID) -> None:
+        self._require(self._policy.activate(self._context.actor), location_id)
 
     def permit_maintain(self, location_id: UUID) -> None:
         self._require(self._policy.maintain(self._context.actor), location_id)
@@ -144,7 +145,7 @@ class LocationCommands:
             terms = PointTerms.agree(location.id, command.agreed, now)
             self._terms.add(terms)
         else:
-            terms.revise(command.version, command.agreed, self._today(location), now)
+            terms.revise(command.version, command.agreed, local_date(self._context, location), now)
             self._terms.save(terms, command.version)
         subject = Subject("point_terms", location.id)
         self._audit.record(
@@ -153,10 +154,9 @@ class LocationCommands:
         return terms
 
     def activate(self, command: LocationStep) -> Location:
-        scope = self._policy.operate(self._context.actor)
+        scope = self._policy.activate(self._context.actor)
         location = self._load(scope, command.location_id, command.version)
-        now = self._context.now()
-        location.activate(self._unmet(location, now), now)
+        location.activate(self._readiness.missing(location), self._context.now())
         return self._moved(scope, location, "location.activated", command.version)
 
     def drain(self, command: LocationStep) -> Location:
@@ -200,18 +200,6 @@ class LocationCommands:
         location.suspend(self._context.now())
         return self._moved(scope, location, "location.suspended", before)
 
-    def _unmet(self, location: Location, now: datetime) -> frozenset[str]:
-        unmet = set(self._requirements.unmet(location, now))
-        if not self._schedules.of(location).ever_opens:
-            unmet.add("opening hours")
-        terms = self._terms.of(location.id)
-        if location.needs_terms and (terms is None or not terms.in_force(self._today(location))):
-            unmet.add("point terms")
-        return frozenset(unmet)
-
-    def _today(self, location: Location) -> date:
-        return self._context.now().astimezone(zone_named(location.details.timezone)).date()
-
     def _require(self, scope: Scope, location_id: UUID) -> None:
         if self._locations.find(scope, location_id) is None:
             raise _missing()
@@ -238,66 +226,3 @@ class LocationCommands:
         self._audit.record(
             AuditRecord(action, _subject(location), snapshot, version=location.version)
         )
-
-
-@dataclass(frozen=True)
-class LocationSpace:
-    """What bounds the parcels at a location. max_parcels is None without terms in force."""
-
-    location_id: UUID
-    organisation_id: UUID
-    accepts_new_parcels: bool
-    max_parcels: int | None
-    max_parcel: ParcelSize
-
-
-class LocationSpaces:
-    """For the capacity feature, inside its own transaction. It reaches every organisation's
-    locations, because a parcel is held at someone else's. Whoever books or moves the parcel has
-    been authorised for that before."""
-
-    def __init__(
-        self,
-        context: RequestContext,
-        locations: Locations,
-        terms: TermsOfLocations,
-        audit: AuditTrail,
-    ) -> None:
-        self._context = context
-        self._locations = locations
-        self._terms = terms
-        self._audit = audit
-
-    def lock(self, location_id: UUID) -> LocationSpace | None:
-        location = self._locations.find_locked(Scope.all_organisations(), location_id)
-        if location is None:
-            return None
-        terms = self._terms.of(location_id)
-        today = self._context.now().astimezone(zone_named(location.details.timezone)).date()
-        in_force = terms is not None and terms.in_force(today)
-        return LocationSpace(
-            location_id=location.id,
-            organisation_id=location.organisation_id,
-            accepts_new_parcels=location.accepts_new_parcels,
-            max_parcels=terms.agreed.max_parcels if terms and in_force else None,
-            max_parcel=location.details.max_parcel,
-        )
-
-    def close_if_drained(self, location_id: UUID, parcels_inside: int) -> bool:
-        """Call it with the location locked. True when the last parcel has left a location that
-        was being emptied."""
-        location = self._locations.find_locked(Scope.all_organisations(), location_id)
-        if location is None or not location.closes_when_empty or parcels_inside:
-            return False
-        before = location.version
-        location.close_when_empty(parcels_inside, self._context.now())
-        self._locations.save(Scope.all_organisations(), location, before)
-        self._audit.record(
-            AuditRecord(
-                "location.closed",
-                _subject(location),
-                location.snapshot(),
-                version=location.version,
-            )
-        )
-        return True

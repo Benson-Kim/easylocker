@@ -18,11 +18,13 @@ from app.features.identity.domain.organisation import (
     OrganisationStatus,
 )
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of
-from app.features.parcels.adapters import SqlParcelHistory, SqlParcels
+from app.features.parcels.adapters import SqlCollectionAddresses, SqlParcelHistory, SqlParcels
 from app.features.parcels.consumers import parcel_consumers
+from app.features.parcels.domain.collection_address import CollectionAddress
 from app.features.parcels.domain.parcel import Parcel
+from app.features.parcels.domain.refused_goods import CURRENT_LIST
 from app.features.parcels.domain.values import Destination, TrackingNumber
-from app.features.parcels.fakes import LOCKER, POINT, FakePartners
+from app.features.parcels.fakes import LOCKER, PICKUP_AREA, POINT, FakePartners
 from app.features.parcels.tables import AddressRow
 from app.main import create_app
 from app.shared.consumers import Consumers
@@ -61,6 +63,28 @@ def register(uow: Any, organisation_id: str) -> None:
         )
         business.status = OrganisationStatus.ACTIVE
         organisations.add(business)
+        uow.session.flush()
+        collect_from(uow, seller_id)
+
+
+def collect_from(uow: Any, seller_id: UUID, area: str | None = PICKUP_AREA) -> None:
+    """Gives the seller a collection address, or another one."""
+    now, places = uow.context.now(), SqlCollectionAddresses(uow.session)
+    address = AddressRow(
+        id=uuid4(),
+        organisation_id=seller_id,
+        free_text="Shop 4, Tom Mboya Street",
+        area=area,
+        created_at=now,
+        updated_at=now,
+    )
+    uow.session.add(address)
+    uow.session.flush()
+    current = places.of(seller_id)
+    if current is None:
+        places.add(CollectionAddress(str(uuid4()), str(seller_id), str(address.id)), now)
+    else:
+        places.save(current.moved_to(str(address.id)), current.version, now)
 
 
 class Seller(Caller):
@@ -102,6 +126,7 @@ class Seller(Caller):
             "contents": "Leather shoes",
             "declared_value": "3000.00",
             "accepts_prohibited_items_rule": True,
+            "refused_goods": {"list_version": CURRENT_LIST, "contains": []},
             "pay_on_delivery": "0",
             **changes,
         }

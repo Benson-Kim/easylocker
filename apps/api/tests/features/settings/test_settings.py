@@ -117,7 +117,18 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
 
     assert [item["name"] for item in items] == list(REGISTRY)
     used = {item["name"] for item in items if item["in_use"]}
-    assert used == {HOURS, "pricing.currency", "pricing.quote_valid_minutes"}
+    assert used == {
+        HOURS,
+        "bookings.per_person_per_minute",
+        "bookings.per_seller_per_minute",
+        "bookings.prepay_refusals_per_day",
+        "locations.interim_activation",
+        "pricing.currency",
+        "pricing.quote_valid_minutes",
+        "sellers.max_declared_value",
+        "sellers.parcels_per_day",
+        "sellers.staffed_first_parcels",
+    }
 
 
 def test_history_is_kept_and_paged(places: Places) -> None:

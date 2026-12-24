@@ -35,6 +35,7 @@ LONGEST_OPTION_ID = 2600
 """What a booking accepts."""
 CARRIER, OPERATOR, HOST = UUID(int=1), UUID(int=2), UUID(int=3)
 K = LegKind
+HUBS = {"cbd": UUID(int=21), "kisumu": UUID(int=22)}
 
 
 def kes(amount: str) -> Money:
@@ -70,7 +71,7 @@ def to_door(area: str = "CBD", weight_g: int = 1000) -> QuoteRequest:
 
 
 def totals(request: QuoteRequest, *rates: Rate, place: QuotedPlace | None = None) -> list[str]:
-    quote = compose(request, place, rates, "KES", NOW)
+    quote = compose(request, place, rates, HUBS, "KES", NOW)
     return [str(option.total.amount) for option in quote.options]
 
 
@@ -82,7 +83,7 @@ def test_a_price_is_the_exact_sum_of_its_lines() -> None:
         FEE,
     ]
 
-    [option] = compose(to_door("Kisumu"), None, rates, "KES", NOW).options
+    [option] = compose(to_door("Kisumu"), None, rates, HUBS, "KES", NOW).options
 
     assert [line.kind for line in option.lines] == ["collect", "line_haul", "door", "platform_fee"]
     assert option.total == kes("110.70")
@@ -104,7 +105,7 @@ def test_weight_bands_include_their_upper_end(weight_g: int, expected: list[str]
 
 
 def test_a_leg_without_a_rate_is_never_free() -> None:
-    quote = compose(to_door("Kisumu"), None, [rate(K.DOOR, "50.00"), FEE], "KES", NOW)
+    quote = compose(to_door("Kisumu"), None, [rate(K.DOOR, "50.00"), FEE], HUBS, "KES", NOW)
 
     assert quote.options == ()
     assert {(item.service, item.reason) for item in quote.missing} == {
@@ -133,7 +134,7 @@ def test_a_tie_is_settled_the_same_way_every_time() -> None:
     rates = [rate(K.DOOR, "50.00", UUID(int=number)) for number in range(9, 4, -1)] + [FEE]
 
     answers = {
-        compose(to_door(), None, order, "KES", NOW).options[0]
+        compose(to_door(), None, order, HUBS, "KES", NOW).options[0]
         for order in (rates, rates[::-1], rates[3:] + rates[:3])
     }
 
@@ -161,8 +162,8 @@ def test_a_point_is_paid_by_its_terms_and_a_locker_by_its_host_s_card() -> None:
         FEE,
     ]
 
-    point = compose(request, place(DestinationKind.POINT, kes("20.00")), rates, "KES", NOW)
-    locker = compose(request, place(DestinationKind.LOCKER), rates, "KES", NOW)
+    point = compose(request, place(DestinationKind.POINT, kes("20.00")), rates, HUBS, "KES", NOW)
+    locker = compose(request, place(DestinationKind.LOCKER), rates, HUBS, "KES", NOW)
 
     handling = point.options[0].lines[1]
     assert (handling.kind, handling.payee_organisation_id) == ("point_handling", HOST)
@@ -183,8 +184,8 @@ def test_a_point_without_terms_in_the_currency_is_not_offered() -> None:
 def test_a_location_that_cannot_take_the_parcel_says_why() -> None:
     heavy = QuoteRequest("CBD", parcel(5001), location_id=UUID(int=8))
 
-    gone = compose(heavy, None, [FEE], "KES", NOW).missing
-    small = compose(heavy, place(DestinationKind.LOCKER), [FEE], "KES", NOW).missing
+    gone = compose(heavy, None, [FEE], HUBS, "KES", NOW).missing
+    small = compose(heavy, place(DestinationKind.LOCKER), [FEE], HUBS, "KES", NOW).missing
 
     assert [item.reason for item in gone] == [NotOffered.LOCATION_UNAVAILABLE]
     assert [item.reason for item in small] == [NotOffered.PARCEL_TOO_BIG]
@@ -230,9 +231,29 @@ def test_bands_that_meet_do_not_overlap() -> None:
     assert len(make_rules(CardKind.PARTY, "KES", rules)) == 4
 
 
+def test_one_hub_for_both_areas_has_no_leg_between_hubs() -> None:
+    request, only = to_door("Westlands"), UUID(int=21)
+    rates = [rate(K.COLLECT, "10.00"), rate(K.LINE_HAUL, "20.00"), rate(K.DOOR, "50.00"), FEE]
+
+    [option] = compose(request, None, rates, {"cbd": only, "westlands": only}, "KES", NOW).options
+
+    assert [line.kind for line in option.lines] == ["collect", "door", "platform_fee"]
+    assert option.total == kes("70.05")
+
+
+@pytest.mark.parametrize("hubs", [{}, {"cbd": UUID(int=21)}, {"kisumu": UUID(int=22)}])
+def test_areas_without_a_route_are_not_offered(hubs: dict[str, UUID]) -> None:
+    rates = [rate(K.COLLECT, "10.00"), rate(K.LINE_HAUL, "20.00"), rate(K.DOOR, "50.00"), FEE]
+
+    quote = compose(to_door("Kisumu"), None, rates, hubs, "KES", NOW)
+
+    assert quote.options == ()
+    assert [item.reason for item in quote.missing] == [NotOffered.NO_ROUTE]
+
+
 def one_option(request: QuoteRequest, expires_at: datetime = NOW) -> QuotedOption:
     rates = [rate(K.COLLECT, "10.00"), rate(K.LINE_HAUL, "20.00"), rate(K.DOOR, "50.00"), FEE]
-    [option] = compose(request, None, rates, "KES", expires_at).options
+    [option] = compose(request, None, rates, HUBS, "KES", expires_at).options
     return option
 
 

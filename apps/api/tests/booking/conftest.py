@@ -7,6 +7,7 @@ from devdb.callers import settings_for
 from devdb.identity import Person, Service, done
 from devdb.places import EVERY_DAY, SIZE, new_location, rule, terms_of
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app.consumers import CONSUMERS
 from app.features.locations.commands import LocationStep
@@ -14,6 +15,7 @@ from app.features.locations.fakes import NothingMissing
 from app.features.locations.wiring import location_commands
 from app.main import create_app
 from app.shared.consumers import Lane
+from app.shared.rate_limits import LocalRateLimiter
 from app.shared.request_context import Actor, RequestContext
 from worker.delivery import LaneWorker
 
@@ -30,8 +32,8 @@ class Market:
     operations: Person
 
     def place(self, *, max_parcels: int = 10, commission: str = "20.00", **changes: Any) -> str:
-        """An active location. No route can activate one yet, because contracts and compliance
-        records do not exist."""
+        """An active location. Its contract and compliance records count as present, because
+        nothing stores them yet."""
         staff = self.operations
         location = done(staff.send("POST", "/locations", new_location(**changes)))["id"]
         hours = {"version": 1, "weekly": EVERY_DAY, "exceptions": []}
@@ -57,7 +59,42 @@ class Market:
         """Approved, and signed in."""
         owner = self.service.seller(self.admin, name)
         done(self.decide(owner, "approve", 1))
+        self.collect_from(owner)
         return owner
+
+    def address(self, seller: Person, area: str | None) -> str:
+        body = {"text": "Third floor", "area": area}
+        address: str = done(seller.send("POST", "/addresses", body))["id"]
+        return address
+
+    def collect_from(self, seller: Person, area: str = CBD, version: int = 0) -> Any:
+        body = {"version": version, "address_id": self.address(seller, area)}
+        return done(seller.send("PUT", "/collection-address", body))
+
+    def set(self, name: str, value: Any, version: int = 0, **scope: Any) -> Any:
+        body = {"version": version, "value": value, **scope}
+        return done(self.operations.send("PUT", f"/settings/{name}", body))
+
+    def with_real_limits(self) -> Any:
+        """Counts bookings from now on, and answers with the status code."""
+        self.service.app.state.rate_limiter = LocalRateLimiter(self.service.clock)
+        return lambda seller, body: seller.send("POST", "/parcels", body).status_code
+
+    def hand_over(self, seller: Person, count: int) -> None:
+        """Books that many parcels and lets the seller give them away. Nothing on this branch
+        records a hand-over through HTTP."""
+        location = self.place(max_parcels=count)
+        for _ in range(count):
+            done(seller.send("POST", "/parcels", self.to_point(seller, location)))
+        with self.service.kernel.transactions.sessions.begin() as session:
+            session.execute(
+                text(
+                    "UPDATE parcel SET status = 'IN_TRANSIT', holder_kind = 'LOCATION',"
+                    " holder_id = destination_location_id"
+                    " WHERE seller_organisation_id = :seller AND status = 'BOOKED'"
+                ),
+                {"seller": seller.organisation_id},
+            )
 
     def decide(self, seller: Person, step: str, version: int) -> Any:
         body = {"version": version, "reason": "Checked by phone"}
@@ -84,6 +121,8 @@ class Market:
             },
             "size": SIZE,
             "contents": "Leather shoes",
+            "declared_value": "3000.00",
+            "refused_goods": {"list_version": 1, "contains": []},
             "accepts_prohibited_items_rule": True,
             "pay_on_delivery": "0",
             **changes,
@@ -98,9 +137,9 @@ class Market:
         reserved: int = found["reserved"]
         return reserved
 
-    def deliver_events(self) -> None:
+    def deliver_events(self, lane: Lane = Lane.DEFAULT) -> None:
         transactions = self.service.kernel.transactions
-        worker = LaneWorker(transactions, CONSUMERS, self.service.clock, lane=Lane.DEFAULT)
+        worker = LaneWorker(transactions, CONSUMERS, self.service.clock, lane=lane)
         while worker.deliver_next():
             pass
 

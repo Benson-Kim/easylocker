@@ -35,6 +35,7 @@ class SqlSettingChanges:
                 revision=change.revision,
                 changed_by=change.changed_by,
                 created_at=change.created_at,
+                reason=change.reason,
             )
             .on_conflict_do_nothing()
             .returning(SettingRow.id)

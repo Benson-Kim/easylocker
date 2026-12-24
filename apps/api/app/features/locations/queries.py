@@ -1,6 +1,6 @@
 from collections import defaultdict
-from collections.abc import Collection
-from dataclasses import dataclass
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from math import cos, radians
 from typing import Any, TypeVar
@@ -24,6 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
+from app.features.locations.domain.activation import RequestStatus
 from app.features.locations.domain.bookable import BookableLocation, HandlingTerms
 from app.features.locations.domain.schedule import MIDNIGHT, Schedule
 from app.features.locations.domain.terms import PointTerms
@@ -35,6 +36,7 @@ from app.features.locations.domain.values import (
 )
 from app.features.locations.policy import LocationPolicy
 from app.features.locations.tables import (
+    ActivationRequestRow,
     LocationRow,
     OpeningExceptionRow,
     OpeningHoursRow,
@@ -43,7 +45,7 @@ from app.features.locations.tables import (
     to_schedule,
     to_terms,
 )
-from app.shared.areas import area_key
+from app.shared.areas import area_key, same_town
 from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
@@ -64,7 +66,7 @@ __all__ = [
     "SqlLocationsForBooking",
     "box_around",
     "directory",
-    "hub_for",
+    "hubs_for",
     "is_open_in",
     "metres_from",
     "offerable",
@@ -223,6 +225,90 @@ def box_around(near: Near) -> SQLColumnExpression[bool]:
     )
 
 
+@dataclass(frozen=True)
+class ActivationRequestCard:
+    """still_applies is False once the location changed, so that it cannot be approved."""
+
+    id: UUID
+    version: int
+    location_id: UUID
+    location_name: str
+    waived: list[str]
+    reason: str = field(repr=False)
+    status: str
+    still_applies: bool
+    requested_by: UUID
+    created_at: datetime
+    decided_by: UUID | None
+    decided_at: datetime | None
+
+
+class ActivationRequestQueries:
+    def __init__(self, session: Session, policy: LocationPolicy) -> None:
+        self._session = session
+        self._policy = policy
+
+    def one(self, actor: Actor, request_id: UUID) -> ActivationRequestCard:
+        found = self._visible(actor).where(ActivationRequestRow.id == request_id)
+        row = self._session.scalars(found).one_or_none()
+        if row is None:
+            raise NotFound("Activation request not found.")
+        return self._cards([row])[0]
+
+    def page(
+        self,
+        actor: Actor,
+        status: RequestStatus | None,
+        location_id: UUID | None,
+        request: PageRequest,
+    ) -> Page[ActivationRequestCard]:
+        statement = self._visible(actor)
+        if status is not None:
+            statement = statement.where(ActivationRequestRow.status == status.value)
+        if location_id is not None:
+            statement = statement.where(ActivationRequestRow.location_id == location_id)
+        found = fetch_page(
+            self._session,
+            statement,
+            request,
+            created_at=ActivationRequestRow.created_at,
+            row_id=ActivationRequestRow.id,
+        )
+        return Page(self._cards(found.items), found.next_cursor)
+
+    def _visible(self, actor: Actor) -> Select[tuple[ActivationRequestRow]]:
+        scope = self._policy.activate(actor)
+        return within(select(ActivationRequestRow), ActivationRequestRow, scope).execution_options(
+            populate_existing=True
+        )
+
+    def _cards(self, rows: Sequence[ActivationRequestRow]) -> list[ActivationRequestCard]:
+        wanted = LocationRow.id.in_({row.location_id for row in rows})
+        named = select(LocationRow.id, LocationRow.name, LocationRow.version)
+        places = {
+            found: (name, version)
+            for found, name, version in self._session.execute(within(named, LocationRow, wanted))
+        }
+        return [_card(row, *places[row.location_id]) for row in rows]
+
+
+def _card(row: ActivationRequestRow, name: str, version: int) -> ActivationRequestCard:
+    return ActivationRequestCard(
+        id=row.id,
+        version=row.version,
+        location_id=row.location_id,
+        location_name=name,
+        waived=row.waived,
+        reason=row.reason,
+        status=row.status,
+        still_applies=row.status == RequestStatus.OPEN.value and row.location_version == version,
+        requested_by=row.requested_by,
+        created_at=row.created_at,
+        decided_by=row.decided_by,
+        decided_at=row.decided_at,
+    )
+
+
 class LocationQueries:
     def __init__(self, session: Session, policy: LocationPolicy) -> None:
         self._session = session
@@ -369,18 +455,29 @@ def directory(session: Session, locations: Collection[UUID], at: datetime) -> li
     ]
 
 
-def hub_for(session: Session, area: str) -> UUID | None:
-    """The oldest active hub in the area, or the oldest active hub anywhere when the area has
-    none. The routing unit replaces this rule with one that knows distance and load."""
-    elsewhere = LocationRow.area_key != area_key(area)
+def hubs_for(session: Session, areas: Collection[str]) -> dict[str, UUID]:
+    """The hub that serves each area, by area key: the oldest active one in the area, or else the
+    oldest active one in the same town. An area without either is left out. The routing unit
+    replaces this rule with one that knows distance and load."""
+    towns = {area_key(area): same_town(area) for area in areas}
     statement = (
-        within(select(LocationRow.id), LocationRow, Scope.all_organisations())
+        within(
+            select(LocationRow.area_key, LocationRow.created_at, LocationRow.id),
+            LocationRow,
+            Scope.all_organisations(),
+        )
         .where(
             LocationRow.kind == LocationKind.HUB.value,
             LocationRow.status == LocationStatus.ACTIVE.value,
+            LocationRow.area_key.in_({key for town in towns.values() for key in town}),
         )
-        .order_by(elsewhere, LocationRow.created_at, LocationRow.id)
-        .limit(1)
+        .distinct(LocationRow.area_key)
+        .order_by(LocationRow.area_key, LocationRow.created_at, LocationRow.id)
     )
-    found: UUID | None = session.scalar(statement)
-    return found
+    oldest = {key: (since, hub) for key, since, hub in session.execute(statement)}
+    serving = {}
+    for key, town in towns.items():
+        nearby = [oldest[other] for other in town if other in oldest]
+        if nearby:
+            serving[key] = oldest.get(key, min(nearby))[1]
+    return serving

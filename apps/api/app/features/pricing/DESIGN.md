@@ -16,13 +16,19 @@ Rate cards say what each organisation charges for a leg. A quote puts legs toget
 
 `compose` is pure. For each destination and service it finds these legs:
 
-| Destination | Same area | Another area |
-|---|---|---|
-| Door | door | collect, line haul, door |
-| Point or desk | collect, point handling | collect, line haul, point handling |
-| Locker | collect, locker handling | collect, line haul, locker handling |
+| Destination | Same area | Another area, one hub for both | Another area, two hubs |
+|---|---|---|---|
+| Door | door | collect, door | collect, line haul, door |
+| Point or desk | collect, point handling | collect, point handling | collect, line haul, point handling |
+| Locker | collect, locker handling | collect, locker handling | collect, line haul, locker handling |
+
+One hub for both areas means no trip between hubs, so none is charged. To a point, the collecting carrier then goes to the destination itself, and its rate must cover that area. When an area has no hub, the option is left out with `no_route`.
+
+Both areas must be on the fixed list in `app/shared/areas.py`. Another one is refused with `unknown_area`.
 
 The platform fee is added to each. Point handling is the commission in the point's terms. Locker handling comes from the card of the locker's host.
+
+The cards of a suspended or closed organisation price nothing. They price again once it is reinstated.
 
 Each card offers its most exact matching rule, and the cheapest card wins. A rule that names both zones beats one that names one, and "from" beats "to". Ids settle ties, so the same rules give the same answer. A weight band is over its lower end and up to its upper end.
 
@@ -49,5 +55,5 @@ A quote is not stored. The option id carries the request that was priced, its en
 - `point_handling` is not a rule on a card, although `model.md` lists it. The point terms already hold that price, and two sources could disagree.
 - `return` rules can be entered and are not used by quotes. The return flow will read them.
 - Every rate in force for the areas is read to price one parcel. That is fine for tens of carriers. Move the choice into SQL if it becomes hundreds.
-- A suspended organisation's cards still price until identity can tell pricing about it.
+- Zones on a rate card are not checked against the fixed list of areas. A mistyped zone prices nothing.
 - Weight only. Size decides whether a parcel fits, not what it costs.

@@ -2,8 +2,10 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 
 from app.features.parcels.domain.errors import (
+    ContentsRefusedError,
     IllegalParcelTransitionError,
     InvalidParcelDataError,
     ParcelDoesNotFitError,
@@ -11,6 +13,7 @@ from app.features.parcels.domain.errors import (
     ProhibitedItemsNotAcceptedError,
     QuoteExpiredError,
     RefusedError,
+    RefusedGoodsListChangedError,
 )
 from app.features.parcels.domain.money import Money
 from app.features.parcels.ports import LocationCard, NewPrice
@@ -34,6 +37,10 @@ def seller_not_active(status: str | None) -> Conflict:
     return Conflict(reason, code="seller_not_active", details={"status": status})
 
 
+def seller_not_found() -> NotFound:
+    return NotFound("Seller not found.")
+
+
 def quote_not_found() -> NotFound:
     return NotFound("This quote was not found. Ask for a new price.", code="quote_not_found")
 
@@ -49,10 +56,65 @@ def address_without_area() -> Conflict:
     )
 
 
-def no_route() -> Conflict:
+def collection_address_needed() -> Conflict:
     return Conflict(
-        "No hub can move a parcel between these two areas yet.",
-        code="no_route",
+        "Say where your parcels are picked up before you book.", code="collection_address_needed"
+    )
+
+
+def pickup_area_mismatch(quoted: str, collected: str) -> Conflict:
+    return Conflict(
+        "The price is for a pickup in another area than your collection address. Ask for a new"
+        " price.",
+        code="pickup_area_mismatch",
+        details={"quoted_area": quoted, "collection_area": collected},
+    )
+
+
+def daily_parcel_limit(limit: int, booked: int, resets_at: datetime) -> Conflict:
+    return Conflict(
+        f"You can book {limit} parcels a day for now. Book the rest tomorrow, or ask us to raise"
+        " your limit.",
+        code="daily_parcel_limit",
+        details={"limit": limit, "booked": booked, "resets_at": resets_at.isoformat()},
+    )
+
+
+def declared_value_needed(maximum: Money) -> ValidationFailed:
+    return ValidationFailed(
+        "Say what the parcel is worth.",
+        code="declared_value_needed",
+        details={"maximum": _money(maximum)},
+    )
+
+
+def declared_value_too_high(maximum: Money) -> Conflict:
+    return Conflict(
+        f"You can send parcels worth up to {maximum.currency} {maximum.amount} for now. Ask us to"
+        " raise your limit.",
+        code="declared_value_too_high",
+        details={"maximum": _money(maximum)},
+    )
+
+
+def staffed_point_needed(first_parcels: int, handed_over: int) -> Conflict:
+    return Conflict(
+        f"Your first {first_parcels} parcels go through a staffed point, where the contents are"
+        " seen before sealing. Send it to a point, or choose a point to drop it off at.",
+        code="staffed_point_needed",
+        details={"first_parcels": first_parcels, "handed_over": handed_over},
+    )
+
+
+def drop_off_not_found() -> NotFound:
+    return NotFound("This drop-off point was not found.", code="drop_off_not_found")
+
+
+def drop_off_unavailable(location: LocationCard) -> Conflict:
+    return Conflict(
+        "This drop-off point takes no parcels at the moment. Choose another.",
+        code="drop_off_unavailable",
+        details={"location_id": location.id, "status": location.status},
     )
 
 
@@ -96,6 +158,18 @@ def location_unavailable(location: LocationCard) -> Conflict:
         code="location_unavailable",
         details={"location_id": location.id, "status": location.status},
     )
+
+
+def not_possible_in_this_state(status: str) -> Conflict:
+    return Conflict(
+        "This is not possible in the parcel's current state.",
+        code="not_possible_in_this_state",
+        details={"status": status},
+    )
+
+
+def no_place_to_keep() -> Conflict:
+    return Conflict("A parcel to a door needs no place.", code="no_place_to_keep")
 
 
 def no_capacity(location_id: str) -> Conflict:
@@ -147,6 +221,18 @@ def _refusal(error: InvalidParcelDataError | RefusedError) -> AppError:
             return ValidationFailed(f"This cannot be accepted: {error}.")
         case QuoteExpiredError():
             return Conflict("This quote has expired. Ask for a new price.", code="quote_expired")
+        case ContentsRefusedError():
+            return Conflict(
+                "We do not carry these goods.",
+                code="contents_refused",
+                details={"categories": list(error.categories)},
+            )
+        case RefusedGoodsListChangedError():
+            return Conflict(
+                "The list of goods we do not carry has changed. Read it and answer again.",
+                code="refused_goods_list_changed",
+                details={"list_version": error.current},
+            )
         case ParcelDoesNotFitError():
             return Conflict(
                 "The parcel is too big or too heavy for this choice.",
@@ -154,11 +240,7 @@ def _refusal(error: InvalidParcelDataError | RefusedError) -> AppError:
                 details={"problems": list(error.problems)},
             )
         case IllegalParcelTransitionError():
-            return Conflict(
-                "This is not possible in the parcel's current state.",
-                code="not_possible_in_this_state",
-                details={"status": error.state},
-            )
+            return not_possible_in_this_state(error.state)
         case _:
             return Conflict("This is not possible right now.", code="refused")
 

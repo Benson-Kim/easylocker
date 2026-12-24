@@ -25,6 +25,8 @@ Every command locks the location row before it counts. Two locations are locked 
 
 A reservation past `expires_at` stops counting at once. The job `capacity.release_expired` releases it in the next minute, in one transaction for each location. Two workers may run it together.
 
+Each release of this kind writes `capacity.reservation_expired` for the parcel to the outbox. The parcels feature tells the seller. Calling `reserve` again takes a new place, or is refused when the location is full or closed.
+
 ## Invariants
 
 | # | Held by |
@@ -42,6 +44,5 @@ A reservation past `expires_at` stops counting at once. The job `capacity.releas
 
 - Every location counts under one size class, `any`. Lockers need a class for each compartment type and a `compartment_id`, which arrive with the locker tables.
 - `compartment_id` has no foreign key until that table exists. The one on `parcel_id` does not check rows older than revision 0006 until a later migration validates it.
-- A reservation ends after 24 hours while its parcel stays booked. Nothing reserves the place again.
 - The expiry job stops at the first location that fails and tries again a minute later. A location that always fails would hold up the ones after it; `job.failed` in the log is the sign.
 - Extending a reservation is not needed yet.

@@ -2,6 +2,7 @@ from typing import Any
 
 from app.features.parcels.fakes import FakePartners
 from app.features.parcels.wiring import ParcelPartners
+from app.partners import PARCEL_PARTNERS
 from app.partners.organisations import RegisteredSellers
 
 
@@ -19,4 +20,6 @@ def stand_ins(fakes: FakePartners) -> ParcelPartners:
         parties=_always(fakes.parties),
         return_legs=_always(fakes.return_legs),
         sellers=RegisteredSellers,
+        rules=_always(fakes.rules),
+        limit_changes=PARCEL_PARTNERS.limit_changes,
     )

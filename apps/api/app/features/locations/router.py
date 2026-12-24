@@ -7,12 +7,15 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.features.locations.commands import (
+    ActivationDecision,
     ChangeLocation,
     LocationStep,
     RegisterLocation,
+    RequestActivation,
     SetOpeningHours,
     SetPointTerms,
 )
+from app.features.locations.domain.activation import RequestStatus
 from app.features.locations.domain.schedule import (
     MAX_EXCEPTIONS,
     MAX_WEEKLY,
@@ -30,9 +33,15 @@ from app.features.locations.domain.values import (
     Position,
 )
 from app.features.locations.queries import LocationFilter
-from app.features.locations.wiring import location_commands, location_queries
+from app.features.locations.wiring import (
+    activation_request_queries,
+    interim_activation,
+    location_commands,
+    location_queries,
+)
 from app.shared.access import Permission
-from app.shared.http.access import requires
+from app.shared.areas import AREAS
+from app.shared.http.access import for_anyone_signed_in, requires
 from app.shared.http.dependencies import Paging, RequestModel
 from app.shared.http.parcel_size import FitsParcel, Size
 from app.shared.http.reads import SignedInReads
@@ -44,7 +53,10 @@ from app.shared.request_context import Actor
 from app.shared.uow import UnitOfWork
 
 router = APIRouter(prefix="/locations", tags=["locations"])
+areas_router = APIRouter(prefix="/areas", tags=["locations"])
+requests_router = APIRouter(prefix="/activation-requests", tags=["locations"])
 
+Reason = Annotated[str, Field(min_length=1, max_length=1000)]
 Line = Annotated[str, Field(min_length=1, max_length=200)]
 Version = Annotated[int, Field(ge=1, le=2_147_483_646, strict=True)]
 LocationCode = Annotated[str, Field(min_length=2, max_length=20, pattern=r"^[A-Z0-9-]+$")]
@@ -144,6 +156,12 @@ class LocationChanges(RequestModel):
 
 class LocationVersion(RequestModel):
     version: Version
+
+
+class ActivationReason(LocationVersion):
+    """version is the location's. The request holds only while the location stays as it is."""
+
+    reason: Reason
 
 
 class HoursModel(RequestModel):
@@ -304,6 +322,45 @@ class PointTermsView(ReadView):
     agreed: AgreedTermsItem
 
 
+class ActivationRequestItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    version: int
+    location_id: UUID
+    location_name: str
+    waived: list[str] = Field(description="The records that are missing.")
+    reason: str
+    status: RequestStatus
+    still_applies: bool = Field(description="False once decided, or once the location changed.")
+    requested_by: UUID
+    created_at: datetime
+    decided_by: UUID | None
+    decided_at: datetime | None
+
+
+class ActivationRequestView(ActivationRequestItem, ReadView):
+    pass
+
+
+class ActivationRequestPage(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[ActivationRequestItem]
+    next_cursor: str | None
+
+
+class AreaItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    town: str
+
+
+class AreaList(ReadView):
+    items: list[AreaItem]
+
+
 def location_filter(
     fits: FitsParcel,
     kind: LocationKind | None = None,
@@ -332,8 +389,8 @@ def may_manage(location_id: UUID) -> Permit:
     return lambda uow: location_commands(uow).permit_manage(location_id)
 
 
-def may_operate(location_id: UUID) -> Permit:
-    return lambda uow: location_commands(uow).permit_operate(location_id)
+def may_activate(location_id: UUID) -> Permit:
+    return lambda uow: location_commands(uow).permit_activate(location_id)
 
 
 def may_maintain(location_id: UUID) -> Permit:
@@ -480,14 +537,14 @@ def replace_terms(location_id: UUID, sent: TermsReplacement, writes: SignedInWri
 @router.post(
     "/{location_id}/activate",
     response_model=LocationView,
-    dependencies=[requires(Permission.LOCATIONS_OPERATE)],
+    dependencies=[requires(Permission.LOCATIONS_ACTIVATE)],
 )
 @replays(reloaded)
 def activate_location(location_id: UUID, sent: LocationVersion, writes: SignedInWrites) -> Any:
     command = LocationStep(location_id, sent.version)
     return writes.run(
         lambda uow: as_stored(uow, location_commands(uow).activate(command).id),
-        permit=may_operate(location_id),
+        permit=may_activate(location_id),
         view=LocationView,
         latest=latest_location(writes.context.actor, location_id),
     )
@@ -523,3 +580,105 @@ def clear_fault(location_id: UUID, sent: LocationVersion, writes: SignedInWrites
         view=LocationView,
         latest=latest_location(writes.context.actor, location_id),
     )
+
+
+def request_as_stored(uow: UnitOfWork, request_id: UUID) -> Any:
+    return activation_request_queries(uow.session).one(uow.context.actor, request_id)
+
+
+@router.post(
+    "/{location_id}/activation-requests",
+    status_code=201,
+    response_model=ActivationRequestView,
+    dependencies=[requires(Permission.LOCATIONS_ACTIVATE)],
+)
+def request_activation(location_id: UUID, sent: ActivationReason, writes: SignedInWrites) -> Any:
+    """Asks to open a location whose contract, compliance or device is not on record. Someone
+    else has to approve it."""
+    command = RequestActivation(location_id, sent.version, sent.reason)
+    return writes.run(
+        lambda uow: request_as_stored(uow, interim_activation(uow).ask(command).id),
+        permit=lambda uow: interim_activation(uow).permit_ask(location_id),
+        view=ActivationRequestView,
+        status_code=201,
+    )
+
+
+@requests_router.get(
+    "",
+    response_model=ActivationRequestPage,
+    dependencies=[requires(Permission.LOCATIONS_ACTIVATE)],
+)
+def list_activation_requests(
+    reads: SignedInReads,
+    paging: Paging,
+    status: RequestStatus | None = None,
+    location_id: UUID | None = None,
+) -> Any:
+    actor = reads.context.actor
+    return reads.run(
+        lambda session: activation_request_queries(session).page(
+            actor, status, location_id, paging
+        ),
+        view=ActivationRequestPage,
+    )
+
+
+@requests_router.get(
+    "/{request_id}",
+    response_model=ActivationRequestView,
+    dependencies=[requires(Permission.LOCATIONS_ACTIVATE)],
+)
+def read_activation_request(request_id: UUID, reads: SignedInReads) -> Any:
+    actor = reads.context.actor
+    return reads.run(
+        lambda session: activation_request_queries(session).one(actor, request_id),
+        view=ActivationRequestView,
+    )
+
+
+def latest_request(actor: Actor, request_id: UUID) -> Latest:
+    return Latest(
+        Subject("location_activation_request", request_id),
+        lambda session: activation_request_queries(session).one(actor, request_id),
+    )
+
+
+@requests_router.post(
+    "/{request_id}/approve",
+    response_model=ActivationRequestView,
+    dependencies=[requires(Permission.LOCATIONS_ACTIVATE)],
+)
+def approve_activation(request_id: UUID, sent: LocationVersion, writes: SignedInWrites) -> Any:
+    command = ActivationDecision(request_id, sent.version)
+    return writes.run(
+        lambda uow: request_as_stored(uow, interim_activation(uow).approve(command).id),
+        permit=lambda uow: interim_activation(uow).permit_decide(request_id),
+        view=ActivationRequestView,
+        latest=latest_request(writes.context.actor, request_id),
+    )
+
+
+@requests_router.post(
+    "/{request_id}/decline",
+    response_model=ActivationRequestView,
+    dependencies=[requires(Permission.LOCATIONS_ACTIVATE)],
+)
+def decline_activation(request_id: UUID, sent: LocationVersion, writes: SignedInWrites) -> Any:
+    command = ActivationDecision(request_id, sent.version)
+    return writes.run(
+        lambda uow: request_as_stored(uow, interim_activation(uow).decline(command).id),
+        permit=lambda uow: interim_activation(uow).permit_decide(request_id),
+        view=ActivationRequestView,
+        latest=latest_request(writes.context.actor, request_id),
+    )
+
+
+@areas_router.get("", response_model=AreaList, dependencies=[for_anyone_signed_in()])
+def list_areas(reads: SignedInReads) -> Any:
+    """The areas a quote and a collection address are checked against."""
+    known = sorted(AREAS.values(), key=lambda area: (area.town, area.name))
+    return reads.run(lambda session: {"items": known}, view=AreaList)
+
+
+ROUTERS = (router, requests_router, areas_router)

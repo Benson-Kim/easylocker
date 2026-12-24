@@ -5,11 +5,10 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
-from app.features.locations.queries import hub_for
 from app.features.parcels.domain import quote as parcel
 from app.features.parcels.domain.money import Money as ParcelMoney
 from app.features.parcels.domain.values import Place
-from app.features.parcels.ports import Goal, NewPrice, NoRouteError, OtherDestinationError
+from app.features.parcels.ports import Goal, NewPrice, OtherDestinationError, OtherPickupAreaError
 from app.features.pricing import queries as pricing
 from app.features.pricing.wiring import parcel_quotes
 from app.shared.areas import area_key
@@ -30,16 +29,23 @@ def parcel_money(money: Money) -> ParcelMoney:
 
 class BookableQuotes:
     def __init__(self, session: Session, now: datetime) -> None:
-        self._session = session
         self._quotes = parcel_quotes(session, now)
 
     def chosen_option(
-        self, quote_id: str, option_id: str, *, seller_organisation_id: str, goal: Goal
+        self,
+        quote_id: str,
+        option_id: str,
+        *,
+        seller_organisation_id: str,
+        pickup_area: str,
+        goal: Goal,
     ) -> parcel.ChosenOption | NewPrice | None:
         try:
             chosen = self._quotes.chosen(option_id)
         except ValidationFailed:
             return None
+        if area_key(chosen.from_area) != area_key(pickup_area):
+            raise OtherPickupAreaError(chosen.from_area)
         if not _leads_to(chosen, goal):
             raise OtherDestinationError
         option = chosen.option
@@ -67,38 +73,28 @@ class BookableQuotes:
                 )
                 for line in option.lines
             ),
-            legs=self._route(chosen, Place("SELLER", seller_organisation_id), goal),
+            legs=_route(chosen, Place("SELLER", seller_organisation_id), goal),
         )
 
-    def _route(
-        self, chosen: pricing.ChosenAgain, seller: Place, goal: Goal
-    ) -> tuple[parcel.LegPlan, ...]:
-        """Within an area one carrier goes from the seller to the destination. Between areas the
-        parcel is collected to the hub of the first. The haul then ends at a point or a locker,
-        or, for a door, at the hub of the second area, where the last carrier takes over. When
-        one hub serves both areas there is nothing to haul between: the price line stays and the
-        leg is left out."""
-        end = goal.destination.place
-        paid = {line.kind: line for line in chosen.option.lines}
-        collect = paid.get(pricing.LegKind.COLLECT.value)
-        haul = paid.get(pricing.LegKind.LINE_HAUL.value)
-        door = paid.get(pricing.LegKind.DOOR.value)
-        if haul is None or collect is None:
-            only = collect or door
-            return (_leg("FINAL", seller, end, only),) if only else ()
-        first = self._hub(chosen.from_area)
-        collected = _leg("COLLECT", seller, first, collect)
-        if door is None:
-            return (collected, _leg("FINAL", first, end, haul))
-        last = self._hub(chosen.to_area)
-        hauled = (_leg("LINE_HAUL", first, last, haul),) if first != last else ()
-        return (collected, *hauled, _leg("FINAL", last, end, door))
 
-    def _hub(self, area: str) -> Place:
-        found = hub_for(self._session, area)
-        if found is None:
-            raise NoRouteError
-        return Place("LOCATION", str(found))
+def _route(chosen: pricing.ChosenAgain, seller: Place, goal: Goal) -> tuple[parcel.LegPlan, ...]:
+    """One leg for each trip that is paid for. A trip that ends at the destination is the final
+    one. A haul ends at a point or a locker, or, for a door, at the hub of the second area."""
+    end = goal.destination.place
+    paid = {line.kind: line for line in chosen.option.lines}
+    collect = paid.get(pricing.LegKind.COLLECT.value)
+    haul = paid.get(pricing.LegKind.LINE_HAUL.value)
+    door = paid.get(pricing.LegKind.DOOR.value)
+    if collect is None or (haul is None and door is None):
+        only = collect or door
+        return (_leg("FINAL", seller, end, only),) if only else ()
+    first = Place("LOCATION", str(chosen.route.origin_hub))
+    collected = _leg("COLLECT", seller, first, collect)
+    if door is None:
+        return (collected, _leg("FINAL", first, end, haul)) if haul else (collected,)
+    last = Place("LOCATION", str(chosen.route.goal_hub))
+    hauled = (_leg("LINE_HAUL", first, last, haul),) if haul else ()
+    return (collected, *hauled, _leg("FINAL", last, end, door))
 
 
 def _leads_to(chosen: pricing.ChosenAgain, goal: Goal) -> bool:

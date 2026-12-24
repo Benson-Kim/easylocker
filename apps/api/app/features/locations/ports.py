@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
+from app.features.locations.domain.activation import ActivationRequest
 from app.features.locations.domain.bookable import BookableLocation
 from app.features.locations.domain.location import Location
 from app.features.locations.domain.schedule import Schedule
@@ -45,6 +46,22 @@ class TermsOfLocations(Protocol):
 class ActivationRequirements(Protocol):
     def unmet(self, location: Location, now: datetime) -> frozenset[str]:
         """What is missing: an active contract, a current compliance record, a paired device."""
+
+
+class ActivationRequests(Protocol):
+    """Lock the location before calling anything but find."""
+
+    def add(self, request: ActivationRequest) -> None: ...
+
+    def find(self, scope: Scope, request_id: UUID) -> ActivationRequest | None: ...
+
+    def open_for(self, location_id: UUID) -> ActivationRequest | None: ...
+
+    def save(self, request: ActivationRequest, expected_version: int) -> None: ...
+
+
+class InterimActivation(Protocol):
+    def is_allowed(self, at: datetime) -> bool: ...
 
 
 class LocationsForBooking(Protocol):

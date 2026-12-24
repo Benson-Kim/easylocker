@@ -5,9 +5,11 @@
 | Access grant | Permission for one hand-off of one parcel, proven by a one-time code. Has a purpose, an expiry and an attempt limit |
 | Armed | A grant whose verifier a device has acknowledged, so the device can check the code offline |
 | Capacity hold | A reserved or occupied place for a parcel at a location or in a compartment |
+| Activation request | One person's request to open a location whose records do not exist yet. Another person decides |
 | Carrier | An organisation that moves parcels with its own riders, vehicles or desks |
 | Case | A support record about one parcel, with a reference the customer is given |
 | Claim | A request for compensation for a lost or damaged parcel, decided through a case |
+| Collection address | Where a seller's parcels are picked up. Its area has to be the pickup area of the quote |
 | Compartment | One door of a locker |
 | Compliance record | A licence, registration, permit or approval with an expiry, which gates activation |
 | Conflict | A custody event that fails the custody rule. Kept, never applied, resolved by a person |
@@ -45,6 +47,7 @@
 | Quarantined | A malformed or badly signed event set aside so the rest of the queue proceeds |
 | Rate card | A carrier's, rider group's or location's published prices by zone, weight and service |
 | Recipient snapshot | The name and phone stored on the parcel at booking |
+| Refused goods | Content categories that are not carried: cash, medicines, alcohol, tobacco and perishables. A numbered list that the seller answers for each parcel |
 | Release ring | A group of devices that receive a new version together |
 | Rider | A person who collects and delivers, with a paired phone. Engagement: seller's own, partner, freelance or employed |
 | Seller | An organisation or individual that books parcels |

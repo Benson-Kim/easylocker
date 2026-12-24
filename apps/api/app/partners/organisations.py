@@ -1,9 +1,10 @@
 from collections.abc import Collection, Mapping
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.features.identity.queries import organisation_names, organisation_status
+from app.features.identity.queries import organisation_names, organisation_status, seller_standing
 from app.features.parcels.ports import RiderCard
 
 
@@ -13,6 +14,13 @@ class RegisteredSellers:
 
     def status(self, organisation_id: UUID) -> str | None:
         return organisation_status(self._session, organisation_id)
+
+    def is_seller(self, organisation_id: UUID) -> bool:
+        return seller_standing(self._session, organisation_id) is not None
+
+    def in_good_standing_since(self, organisation_id: UUID) -> datetime | None:
+        found = seller_standing(self._session, organisation_id)
+        return found.active_since if found else None
 
 
 class IdentityParties:

@@ -19,7 +19,21 @@ Rows are only ever added. `revision` counts the changes of one name in one scope
 
 ## Adding a setting
 
-Add a `SettingKey` to the registry. Leave `in_use` False until code reads it. Clients see the flag, so nobody turns a switch that does nothing. Today only the reservation time, the quote currency and the quote validity are in use. The others wait for the feature that enforces them.
+Add a `SettingKey` to the registry. Leave `in_use` False until code reads it. Clients see the flag, so nobody turns a switch that does nothing. These are in use:
+
+| Setting | Default | Scope |
+|---|---|---|
+| `capacity.reservation_hours` | 24 | organisation, location |
+| `pricing.currency`, `pricing.quote_valid_minutes` | KES, 30 | platform |
+| `locations.interim_activation` | on | platform |
+| `bookings.per_person_per_minute` | 30 | organisation |
+| `bookings.per_seller_per_minute` | 120 | organisation |
+| `bookings.prepay_refusals_per_day` | 5 | organisation |
+| `sellers.parcels_per_day` | 10 | organisation |
+| `sellers.max_declared_value` | 10000.00 | organisation |
+| `sellers.staffed_first_parcels` | 3, and 0 turns the rule off | organisation |
+
+The others wait for the feature that enforces them. A change may carry a `reason`, and a change of a seller's limits always does.
 
 ## Limits on purpose
 

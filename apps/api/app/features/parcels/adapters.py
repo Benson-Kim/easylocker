@@ -1,17 +1,19 @@
+import logging
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import asdict, dataclass, fields
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
 import psycopg
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.features.parcels.domain.address import Address, Pin
+from app.features.parcels.domain.collection_address import CollectionAddress
 from app.features.parcels.domain.events import ParcelEvent
 from app.features.parcels.domain.facts import DualApproval
 from app.features.parcels.domain.legs import Carrier, ParcelLeg, Route
@@ -19,6 +21,7 @@ from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import Price, PriceLine, RuleVersion
 from app.features.parcels.domain.record import (
+    Acceptance,
     Cancellation,
     DeliveryRecord,
     Dispute,
@@ -28,6 +31,7 @@ from app.features.parcels.domain.record import (
     UnconfirmedHandoff,
 )
 from app.features.parcels.domain.saved_recipient import SavedRecipient
+from app.features.parcels.domain.seller_limits import RAISE_AFTER_DELIVERED, SellerRecord
 from app.features.parcels.domain.values import (
     ConfirmedPhone,
     DeclaredContents,
@@ -39,27 +43,38 @@ from app.features.parcels.domain.values import (
 )
 from app.features.parcels.ports import (
     PhoneAlreadySavedError,
+    PlaceLost,
     QuoteAlreadyBookedError,
+    Sellers,
     TrackingNumberTakenError,
 )
 from app.features.parcels.tables import (
     AddressRow,
+    CollectionAddressRow,
     ParcelEventRow,
     ParcelLegRow,
     ParcelRow,
     SavedRecipientRow,
 )
 from app.shared.database import Base
+from app.shared.errors import StaleVersion
+from app.shared.logs import log_event
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
 from app.shared.sensitive import refuse_sensitive
 from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
 from easylocker_rules import Holder
+from easylocker_rules.custody import ParcelState
+
+logger = logging.getLogger(__name__)
 
 PHONE_TAKEN: Mapping[str, type[Exception]] = {
     "uq_saved_recipient_organisation_id_phone": PhoneAlreadySavedError
 }
+
+
+NOT_HANDED_OVER: tuple[ParcelState, ...] = ("BOOKED", "READY", "CANCELLED")
 
 
 def _optional(value: str | None) -> UUID | None:
@@ -116,6 +131,10 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "contents": contents.description,
         "declared_value": declared.amount if declared else None,
         "prohibited_ack_at": contents.prohibited_items_accepted_at,
+        "refused_goods_version": contents.refused_goods_version,
+        "pickup_area": record.acceptance.pickup_area,
+        "drop_off_location_id": _optional(record.acceptance.drop_off_location_id),
+        "contents_check_required": record.acceptance.contents_check_required,
         "service": record.service,
         "destination_kind": record.destination.kind,
         "destination_location_id": _optional(record.destination.location_id),
@@ -219,6 +238,10 @@ def to_record(row: ParcelRow, legs: Collection[ParcelLegRow]) -> ParcelRecord:
             row.contents,
             money(row.declared_value) if row.declared_value is not None else None,
             row.prohibited_ack_at,
+            row.refused_goods_version,
+        ),
+        acceptance=Acceptance(
+            row.pickup_area, _text(row.drop_off_location_id), row.contents_check_required
         ),
         service=stored.service,
         price=Price(
@@ -332,6 +355,15 @@ def _loaded(scope: Scope, record: ParcelRecord) -> _Loaded:
     return _Loaded(scope, record.version, {leg.id: leg for leg in record.route.legs})
 
 
+def _count(
+    session: Session, seller_id: UUID, *wanted: ColumnElement[bool], up_to: int | None = None
+) -> int:
+    mine = within(
+        select(ParcelRow.id).where(*wanted), ParcelRow, Scope.organisation(seller_id)
+    ).limit(up_to)
+    return session.scalar(select(func.count()).select_from(mine.subquery())) or 0
+
+
 class SqlParcels:
     def __init__(self, session: Session, now: Callable[[], datetime]) -> None:
         self._session = session
@@ -356,6 +388,24 @@ class SqlParcels:
     def is_owned(self, scope: Scope, parcel_id: UUID) -> bool:
         found = select(ParcelRow.id).where(ParcelRow.id == parcel_id)
         return self._session.scalar(within(found, ParcelRow, scope)) is not None
+
+    def hold_bookings_of(self, seller_id: UUID) -> None:
+        key = func.hashtextextended(f"parcels.bookings:{seller_id}", 0)
+        self._session.execute(select(func.pg_advisory_xact_lock(key)))
+
+    def booked_since(self, seller_id: UUID, moment: datetime) -> int:
+        return _count(
+            self._session,
+            seller_id,
+            ParcelRow.created_at >= moment,
+            ParcelRow.status != "CANCELLED",
+        )
+
+    def handed_over(self, seller_id: UUID, *, up_to: int) -> int:
+        """Stops counting at up_to."""
+        return _count(
+            self._session, seller_id, ParcelRow.status.not_in(NOT_HANDED_OVER), up_to=up_to
+        )
 
     def _legs_of(self, row: ParcelRow) -> Collection[ParcelLegRow]:
         return self._session.scalars(
@@ -590,3 +640,74 @@ class RandomTrackingNumbers:
 
     def next(self) -> TrackingNumber:
         return TrackingNumber.generate(self._random_below)
+
+
+class SqlCollectionAddresses:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def of(self, seller_id: UUID) -> CollectionAddress | None:
+        row = self._session.scalars(
+            within(
+                select(CollectionAddressRow), CollectionAddressRow, Scope.organisation(seller_id)
+            ).execution_options(populate_existing=True)
+        ).one_or_none()
+        if row is None:
+            return None
+        return CollectionAddress(
+            str(row.id), str(row.organisation_id), str(row.address_id), row.version
+        )
+
+    def add(self, place: CollectionAddress, now: datetime) -> None:
+        row = CollectionAddressRow(
+            id=UUID(place.id),
+            organisation_id=UUID(place.organisation_id),
+            address_id=UUID(place.address_id),
+            version=place.version,
+            created_at=now,
+            updated_at=now,
+        )
+        taken = {"uq_seller_collection_address_organisation_id": StaleVersion}
+        _insert(self._session, row, taken)
+
+    def save(self, place: CollectionAddress, expected_version: int, now: datetime) -> None:
+        update_versioned(
+            self._session,
+            CollectionAddressRow,
+            UUID(place.id),
+            reach=Scope.organisation(UUID(place.organisation_id)),
+            expected_version=expected_version,
+            new_version=place.version,
+            values={"address_id": UUID(place.address_id), "updated_at": now},
+        )
+
+
+class SqlSellerRecords:
+    def __init__(self, session: Session, sellers: Sellers) -> None:
+        self._session = session
+        self._sellers = sellers
+
+    def of(self, seller_id: UUID) -> SellerRecord | None:
+        if not self._sellers.is_seller(seller_id):
+            return None
+        delivered = _count(
+            self._session,
+            seller_id,
+            ParcelRow.status == "DELIVERED",
+            up_to=RAISE_AFTER_DELIVERED,
+        )
+        return SellerRecord(self._sellers.in_good_standing_since(seller_id), delivered)
+
+
+class LoggedNotices:
+    """For development. The log says that a seller would have been told, and which one."""
+
+    def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "seller_notice.place_lost",
+            message_id=str(message_id),
+            seller_id=str(notice.seller_id),
+            parcel_id=str(notice.parcel_id),
+        )

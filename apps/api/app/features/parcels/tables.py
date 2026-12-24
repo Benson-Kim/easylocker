@@ -67,6 +67,21 @@ class AddressRow(Identified, OrganisationOwned, Updated, Base):
     area: Mapped[str | None] = mapped_column(Text)
 
 
+class CollectionAddressRow(Identified, Versioned, OrganisationOwned, Updated, Base):
+    """Where a seller's parcels are picked up. One for each seller."""
+
+    __tablename__ = "seller_collection_address"
+    __table_args__ = (
+        UniqueConstraint("organisation_id"),
+        ForeignKeyConstraint(
+            ["organisation_id", "address_id"], ["address.organisation_id", "address.id"]
+        ),
+    )
+
+    organisation_id: Mapped[UUID]
+    address_id: Mapped[UUID]
+
+
 class SavedRecipientRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     __tablename__ = "saved_recipient"
     __table_args__ = (
@@ -148,6 +163,11 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
             "status <> 'IN_CUSTODY' OR in_custody_since IS NOT NULL", name="custody_has_start"
         ),
         CheckConstraint("jsonb_typeof(unconfirmed_handoffs) = 'array'", name="unconfirmed"),
+        CheckConstraint(
+            "NOT contents_check_required OR destination_kind = 'POINT'"
+            " OR drop_off_location_id IS NOT NULL OR status NOT IN ('BOOKED', 'READY')",
+            name="contents_seen",
+        ),
         Index(None, "seller_organisation_id", "created_at", "id"),
         Index(None, "seller_organisation_id", "status", "created_at", "id"),
         Index(None, "seller_organisation_id", "destination_kind", "created_at", "id"),
@@ -199,6 +219,10 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     contents: Mapped[str] = mapped_column(Text)
     declared_value: Mapped[Decimal | None] = mapped_column(AMOUNT)
     prohibited_ack_at: Mapped[datetime]
+    refused_goods_version: Mapped[int | None]
+    pickup_area: Mapped[str | None] = mapped_column(Text)
+    drop_off_location_id: Mapped[UUID | None]
+    contents_check_required: Mapped[bool] = mapped_column(server_default=text("false"))
     service: Mapped[str] = mapped_column(Text)
     destination_kind: Mapped[str] = mapped_column(Text)
     destination_location_id: Mapped[UUID | None]

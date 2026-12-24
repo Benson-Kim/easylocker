@@ -3,46 +3,60 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.features.parcels.adapters import (
     RandomTrackingNumbers,
     SqlAddresses,
+    SqlCollectionAddresses,
     SqlParcelHistory,
     SqlParcels,
     SqlSavedRecipients,
+    SqlSellerRecords,
 )
 from app.features.parcels.commands.booking import BookingPartners, BookParcelHandler
 from app.features.parcels.commands.changes import CancelParcelHandler, RequestReturnHandler
+from app.features.parcels.commands.collection_address import CollectionAddressHandler
 from app.features.parcels.commands.disclosure import DisclosureLog, Shown
 from app.features.parcels.commands.journal import ParcelJournal
+from app.features.parcels.commands.new_sellers import NewSellerLimits
+from app.features.parcels.commands.places import PlaceKeeper, SecurePlaceHandler
 from app.features.parcels.commands.recipients import AddAddressHandler, RecipientHandler
+from app.features.parcels.commands.seller_limits import SellerLimitsHandler
 from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
     Capacity,
+    LimitChanges,
     Locations,
     Parties,
+    PlaceLost,
     Quotes,
     RecipientStandings,
     ReturnLegs,
+    RulesOfSellers,
     Sellers,
     TrackingNumbers,
 )
 from app.features.parcels.queries import (
+    CollectionAddressQueries,
     ParcelDetail,
     ParcelFilter,
     ParcelQueries,
     ParcelSummary,
     RecipientCard,
     RecipientQueries,
+    SellerLimitQueries,
 )
 from app.shared.limits import RateLimiter
 from app.shared.pagination import Page, PageRequest
 from app.shared.uow import UnitOfWork
 
 COUNTRY = "KE"
+ZONE = ZoneInfo("Africa/Nairobi")
+"""Whose midnight starts a new day of bookings."""
 DELIVERY_ATTEMPT_LIMIT = 3
 
 
@@ -58,6 +72,8 @@ class ParcelPartners:
     parties: Callable[[Session], Parties]
     return_legs: Callable[[Session], ReturnLegs]
     sellers: Callable[[Session], Sellers]
+    rules: Callable[[Session, datetime], RulesOfSellers]
+    limit_changes: Callable[[UnitOfWork], LimitChanges]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -76,26 +92,51 @@ def booking_throttle(limiter: RateLimiter) -> BookingThrottle:
     return BookingThrottle(limiter)
 
 
+def _place_keeper(uow: UnitOfWork, partners: ParcelPartners) -> PlaceKeeper:
+    return PlaceKeeper(partners.capacity(uow), partners.locations(uow.session, uow.context.now()))
+
+
 def book_parcel(
     uow: UnitOfWork, partners: ParcelPartners, throttle: BookingThrottle
 ) -> BookParcelHandler:
+    now, stored = uow.context.now(), parcels(uow)
     return BookParcelHandler(
         uow.context,
         ParcelPolicy(),
-        parcels(uow),
+        stored,
         SqlAddresses(uow.session),
+        SqlCollectionAddresses(uow.session),
+        NewSellerLimits(stored, ZONE),
         _tracking_numbers(),
         BookingPartners(
-            partners.quotes(uow.session, uow.context.now()),
-            partners.capacity(uow),
-            partners.locations(uow.session, uow.context.now()),
+            partners.quotes(uow.session, now),
+            _place_keeper(uow, partners),
+            partners.locations(uow.session, now),
             partners.standings(uow.session),
             partners.sellers(uow.session),
+            partners.rules(uow.session, now),
         ),
         journal(uow),
         throttle,
         country=COUNTRY,
     )
+
+
+def secure_place(uow: UnitOfWork, partners: ParcelPartners) -> SecurePlaceHandler:
+    return SecurePlaceHandler(
+        uow.context, ParcelPolicy(), parcels(uow), _place_keeper(uow, partners)
+    )
+
+
+def lost_place(uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID) -> PlaceLost | None:
+    """What to tell the seller, or None when there is nothing to tell any more."""
+    parcel = parcels(uow).get_for_custody(parcel_id)
+    if parcel is None or not parcel.awaits_handover:
+        return None
+    if partners.capacity(uow).holds_place(parcel.id):
+        return None
+    record = parcel.record
+    return PlaceLost(UUID(record.seller_organisation_id), parcel_id, record.tracking_number.value)
 
 
 def cancel_parcel(uow: UnitOfWork) -> CancelParcelHandler:
@@ -116,6 +157,40 @@ def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHa
 
 def add_address(uow: UnitOfWork) -> AddAddressHandler:
     return AddAddressHandler(uow.context, ParcelPolicy(), SqlAddresses(uow.session), uow.audit)
+
+
+def collection_address(uow: UnitOfWork) -> CollectionAddressHandler:
+    return CollectionAddressHandler(
+        uow.context,
+        ParcelPolicy(),
+        SqlCollectionAddresses(uow.session),
+        SqlAddresses(uow.session),
+        uow.audit,
+    )
+
+
+def seller_limits(uow: UnitOfWork, partners: ParcelPartners) -> SellerLimitsHandler:
+    return SellerLimitsHandler(
+        uow.context,
+        ParcelPolicy(),
+        SqlSellerRecords(uow.session, partners.sellers(uow.session)),
+        partners.limit_changes(uow),
+        uow.audit,
+    )
+
+
+def seller_limit_queries(
+    session: Session, partners: ParcelPartners, now: datetime
+) -> SellerLimitQueries:
+    return SellerLimitQueries(
+        ParcelPolicy(),
+        SqlSellerRecords(session, partners.sellers(session)),
+        partners.rules(session, now),
+    )
+
+
+def collection_address_queries(session: Session) -> CollectionAddressQueries:
+    return CollectionAddressQueries(session, ParcelPolicy())
 
 
 def saved_recipients(uow: UnitOfWork) -> RecipientHandler:

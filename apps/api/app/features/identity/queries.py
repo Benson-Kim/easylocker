@@ -4,11 +4,15 @@ from datetime import datetime
 from typing import Any, TypeVar
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, and_, func, select
 from sqlalchemy.orm import Session as Database
 
 from app.features.identity.domain.membership import MemberStatus
-from app.features.identity.domain.organisation import Organisation, OrganisationStatus
+from app.features.identity.domain.organisation import (
+    Decision,
+    Organisation,
+    OrganisationStatus,
+)
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Organisations, TaxIds, Tokens
@@ -371,3 +375,36 @@ def organisation_status(database: Database, organisation_id: UUID) -> str | None
     statement = within(select(OrganisationRow.status), OrganisationRow, mine)
     found: str | None = database.scalar(statement.with_for_update(read=True))
     return found
+
+
+def stopped_organisations() -> Select[tuple[UUID]]:
+    """The organisations that nothing new may be planned with, to use inside another query."""
+    stopped = OrganisationRow.status.in_(
+        [OrganisationStatus.SUSPENDED.value, OrganisationStatus.CLOSED.value]
+    )
+    return within(select(OrganisationRow.id), OrganisationRow, stopped)
+
+
+@dataclass(frozen=True)
+class SellerStanding:
+    """active_since is when the seller was approved, or last reinstated. None unless it is
+    active, and for one that was never decided on."""
+
+    active_since: datetime | None
+
+
+def seller_standing(database: Database, organisation_id: UUID) -> SellerStanding | None:
+    mine = and_(
+        OrganisationRow.id == organisation_id,
+        OrganisationRow.kind == OrganisationKind.SELLER.value,
+    )
+    status = database.scalar(within(select(OrganisationRow.status), OrganisationRow, mine))
+    if status is None:
+        return None
+    allowed = and_(
+        OrganisationDecisionRow.organisation_id == organisation_id,
+        OrganisationDecisionRow.decision.in_([Decision.APPROVED.value, Decision.REINSTATED.value]),
+    )
+    newest = select(func.max(OrganisationDecisionRow.created_at))
+    since = database.scalar(within(newest, OrganisationDecisionRow, allowed))
+    return SellerStanding(since if status == OrganisationStatus.ACTIVE.value else None)

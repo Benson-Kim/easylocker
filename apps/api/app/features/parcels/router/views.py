@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.features.parcels.domain.facts import CancelReason
 from app.features.parcels.domain.parcel import Parcel
@@ -128,6 +128,12 @@ class ParcelView(ReadView):
     destination: DestinationView
     price: PriceView
     pay_on_delivery: Decimal
+    pickup_area: str | None = Field(description="None on a parcel booked before it was stored.")
+    drop_off_location_id: UUID | None
+    contents_check_required: bool = Field(
+        description="Whoever accepts the parcel must see the contents before it is sealed."
+    )
+    refused_goods_version: int | None
     failed_attempts: int
     pickup_deadline: datetime | None
     delivered_at: datetime | None
@@ -166,6 +172,17 @@ class BookingReceipt(ReadView):
     destination_kind: DestinationKind
     price: PriceView
     pay_on_delivery: Decimal
+    pickup_area: str | None
+    drop_off_location_id: UUID | None
+    contents_check_required: bool
+
+
+class PlaceView(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    parcel_id: UUID
+    location_id: UUID
+    kept_until: datetime
 
 
 def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
@@ -173,6 +190,7 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
     same = (
         "id version created_at tracking_number status booked_via service contents declared_value"
         " failed_attempts pickup_deadline delivered_at returned_at cancel_reason cancel_note"
+        " pickup_area drop_off_location_id contents_check_required refused_goods_version"
     )
     return {
         **{name: getattr(row, name) for name in same.split()},
@@ -215,4 +233,7 @@ def booking_receipt(parcel: Parcel) -> dict[str, Any]:
             "lines": [{"label": line.label, "amount": line.amount.amount} for line in price.lines],
         },
         "pay_on_delivery": record.expected_on_delivery.amount,
+        "pickup_area": record.acceptance.pickup_area,
+        "drop_off_location_id": record.acceptance.drop_off_location_id,
+        "contents_check_required": record.acceptance.contents_check_required,
     }
