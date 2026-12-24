@@ -1,11 +1,14 @@
 import { type GrantPurpose, makeVerifier } from "@easylocker/rules";
 
-import { nobleHmacSha256, signerOf, toHex } from "../crypto";
-import { FieldCore } from "../fieldCore";
-import { beginPairing, completePairing } from "../pairing";
-import type { SyncTransport } from "../ports";
+import { nobleHmacSha256, signerOf, toHex, verifierOf } from "../crypto";
+import { OfflineError } from "../errors";
+import type { FieldCore } from "../fieldCore";
+import { beginPairing, completePairing, type PairingParts, type Registration } from "../pairing";
+import type { DurableStore, SigningKeys, SyncTransport } from "../ports";
 import type { FieldRecord } from "../recorder";
 import { DEFAULT_SETTINGS, type FieldSettings } from "../settings";
+import { softwareSigningKeys } from "../softwareSigningKeys";
+import { type FieldStart, startField } from "../startField";
 import type { DeviceEvent } from "../wire/deviceEvent";
 import { eventHash, GENESIS_HASH, isEventSignedBy } from "../wire/deviceEvent";
 import { type GrantBatch, type GrantRecord, signGrantBatch } from "../wire/grantBatch";
@@ -15,6 +18,7 @@ import {
   FakeClock,
   InstantTimer,
   MemoryKeyStore,
+  MemoryTextFile,
   ScriptedTransport,
   seedOf,
 } from "./fakes";
@@ -28,6 +32,12 @@ export const HOUR = 3_600_000;
 
 const VERIFIER_KEY = seedOf(9);
 const platform = signerOf("ed25519", seedOf(8));
+
+export const REGISTRATION: Registration = {
+  deviceId: DEVICE_ID,
+  platformKey: { alg: platform.alg, publicKey: platform.publicKey },
+  verifierKey: toHex(VERIFIER_KEY),
+};
 
 export const movement: Movement = {
   ...NO_CIRCUMSTANCES,
@@ -54,23 +64,25 @@ export interface GrantOptions {
 /** A paired phone whose disk, keys and clock outlive the app that runs on it. */
 export class TestPhone {
   readonly clock = new FakeClock();
-  readonly random = new CountingRandom();
   readonly keys = new MemoryKeyStore();
+  readonly marker = new MemoryTextFile();
+  signingKeys: SigningKeys;
   readonly timer = new InstantTimer(new Set([DEFAULT_SETTINGS.sync.answerTimeoutMs]));
   transport: SyncTransport = new ScriptedTransport();
   settings: FieldSettings = DEFAULT_SETTINGS;
   private grantBatches = 0;
 
-  constructor(readonly disk = new MemoryDisk()) {}
+  constructor(
+    readonly disk = new MemoryDisk(),
+    readonly random = new CountingRandom(),
+  ) {
+    this.signingKeys = softwareSigningKeys(this.keys, random);
+  }
 
   static async paired(): Promise<TestPhone> {
     const phone = new TestPhone();
-    await beginPairing(phone.keys, phone.random);
-    await completePairing(phone, {
-      deviceId: DEVICE_ID,
-      platformKey: { alg: platform.alg, publicKey: platform.publicKey },
-      verifierKey: toHex(VERIFIER_KEY),
-    });
+    await beginPairing(phone.parts);
+    await completePairing(phone.parts, REGISTRATION);
     return phone;
   }
 
@@ -78,10 +90,23 @@ export class TestPhone {
     return new MemoryStore(this.disk);
   }
 
-  /** Start the app. Starting it twice gives two instances on one store. */
-  open(): Promise<FieldCore> {
-    const { keys, store, transport, clock, timer, random, settings } = this;
-    return FieldCore.open({ keys, store, transport, clock, timer, random, settings });
+  get parts(): PairingParts {
+    const { keys, signingKeys, marker, store, clock } = this;
+    return { keys, signingKeys, marker, store, clock };
+  }
+
+  start(store: DurableStore = this.store): Promise<FieldStart> {
+    const { keys, signingKeys, marker, transport, clock, timer, random, settings } = this;
+    const openStore = async () => ({ state: "OPEN", store }) as const;
+    const parts = { keys, signingKeys, marker, transport, clock, timer, random, settings };
+    return startField({ ...parts, openStore });
+  }
+
+  /** Start a paired app. Starting it twice gives two instances on one store. */
+  async open(store?: DurableStore): Promise<FieldCore> {
+    const start = await this.start(store);
+    if (start.state !== "READY") throw new OfflineError("NOT_PAIRED", start.state);
+    return start.core;
   }
 
   restart(): Promise<FieldCore> {
@@ -91,8 +116,9 @@ export class TestPhone {
 
   /** The same keys on a copy of the disk as it is now, as a restored backup would be. */
   cloned(): TestPhone {
-    const twin = new TestPhone(this.disk.copy());
+    const twin = new TestPhone(this.disk.copy(), new CountingRandom(2));
     for (const [name, value] of this.keys.values) twin.keys.values.set(name, value);
+    twin.marker.text = this.marker.text;
     twin.clock.now = this.clock.now;
     twin.grantBatches = this.grantBatches;
     twin.settings = this.settings;
@@ -135,10 +161,9 @@ export class TestPhone {
   async provenEvents(): Promise<readonly DeviceEvent[]> {
     const core = await this.restart();
     if (core.log.health.state !== "SOUND") throw new Error("the log is damaged");
-    const signer = signerOf(
-      "ed25519",
-      Uint8Array.from(Buffer.from(this.keys.values.get("signing_seed") ?? "", "hex")),
-    );
+    const key = await this.signingKeys.find();
+    if (key === null) throw new Error("the key is gone");
+    const verifier = verifierOf(key);
     const stored = [...this.disk.records]
       .filter(([address]) => address.startsWith("events\u0000"))
       .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -149,7 +174,7 @@ export class TestPhone {
         previous === null
           ? event.sequence > 1 || event.prev_hash === GENESIS_HASH
           : event.sequence === previous.sequence + 1 && event.prev_hash === eventHash(previous);
-      if (!follows || !isEventSignedBy(event, signer)) throw new Error("the chain is broken");
+      if (!follows || !isEventSignedBy(event, verifier)) throw new Error("the chain is broken");
       previous = event;
     }
     return stored;

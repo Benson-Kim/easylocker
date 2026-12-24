@@ -1,6 +1,8 @@
 export type OfflineErrorCode =
   | "STORAGE_FAILED"
   | "STORAGE_FULL"
+  | "KEY_NOT_SAVED"
+  | "DATABASE_UNREADABLE"
   | "RECORD_EXISTS"
   | "NOT_ENCODABLE"
   | "BAD_KEY"
@@ -17,6 +19,7 @@ export type OfflineErrorCode =
   | "BATCH_MISSING"
   | "NOT_PAIRED"
   | "ALREADY_PAIRED"
+  | "DEVICE_ID_REUSED"
   | "UNSENT_EVENTS";
 
 /** The message never holds a key, a code, a verifier or a payload. */

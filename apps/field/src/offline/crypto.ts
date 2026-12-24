@@ -6,7 +6,14 @@ import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import type { HmacSha256 } from "@easylocker/rules";
 
 import { OfflineError } from "./errors";
-import type { Algorithm, PublicKey, RandomSource, SignatureVerifier, Signer } from "./ports";
+import type {
+  Algorithm,
+  PublicKey,
+  RandomSource,
+  SignatureVerifier,
+  Signer,
+  SigningKey,
+} from "./ports";
 
 export const SEED_BYTES = 32;
 const KEY_ID_LENGTH = 32;
@@ -20,11 +27,20 @@ export function sha256Hex(message: Uint8Array): string {
 
 export const nobleHmacSha256: HmacSha256 = async (key, message) => hmac(sha256, key, message);
 
-/** One algorithm over raw bytes. A signature is always 64 bytes. */
+/** Android returns DER with `s` high or low. The wire format is `r` and `s` with `s` low. */
+function wireFormOfDer(der: Uint8Array): Uint8Array {
+  const { r, s } = p256.Signature.fromBytes(der, "der");
+  const signature = new p256.Signature(r, s);
+  const low = signature.hasHighS() ? new p256.Signature(r, p256.Point.Fn.neg(s)) : signature;
+  return low.toBytes("compact");
+}
+
+/** One algorithm. `sign` returns what a `SigningKey` does; `verify` takes the 64 wire bytes. */
 interface Scheme {
   readonly publicKeyText: RegExp;
   publicKeyOf(secret: Uint8Array): Uint8Array;
   sign(message: Uint8Array, secret: Uint8Array): Uint8Array;
+  wireForm(signature: Uint8Array): Uint8Array;
   verify(signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array): boolean;
 }
 
@@ -33,13 +49,15 @@ const SCHEMES: Readonly<Record<Algorithm, Scheme>> = {
     publicKeyText: /^[0-9a-f]{64}$/,
     publicKeyOf: (secret) => ed25519.getPublicKey(secret),
     sign: (message, secret) => ed25519.sign(message, secret),
+    wireForm: (signature) => signature,
     verify: (signature, message, publicKey) =>
       ed25519.verify(signature, message, publicKey, { zip215: false }),
   },
   p256: {
     publicKeyText: /^04[0-9a-f]{128}$/,
     publicKeyOf: (secret) => p256.getPublicKey(secret, false),
-    sign: (message, secret) => p256.sign(message, secret, { lowS: true }),
+    sign: (message, secret) => p256.sign(message, secret, { lowS: true, format: "der" }),
+    wireForm: wireFormOfDer,
     verify: (signature, message, publicKey) =>
       p256.verify(signature, message, publicKey, { lowS: true }),
   },
@@ -71,12 +89,34 @@ export function verifierOf({ alg, publicKey }: PublicKey): SignatureVerifier {
 }
 
 /** Signs in software with a secret held in memory. */
-export function signerOf(alg: Algorithm, secret: Uint8Array): Signer {
+export function softwareKey(alg: Algorithm, secret: Uint8Array): SigningKey {
   const scheme = SCHEMES[alg];
   return {
-    ...verifierOf({ alg, publicKey: bytesToHex(scheme.publicKeyOf(secret)) }),
-    sign: async (message) => bytesToHex(scheme.sign(message, secret)),
+    alg,
+    publicKey: bytesToHex(scheme.publicKeyOf(secret)),
+    protection: "APP_MEMORY",
+    sign: async (message) => scheme.sign(message, secret),
   };
+}
+
+/** The only place where a key's own signature form becomes the wire form. */
+export function signerFrom(key: SigningKey): Signer {
+  const { wireForm } = SCHEMES[key.alg];
+  return {
+    ...verifierOf(key),
+    sign: async (message) => {
+      const signature = await key.sign(message);
+      try {
+        return bytesToHex(wireForm(signature));
+      } catch {
+        throw new OfflineError("SIGNING_FAILED", "the key returned something that is no signature");
+      }
+    },
+  };
+}
+
+export function signerOf(alg: Algorithm, secret: Uint8Array): Signer {
+  return signerFrom(softwareKey(alg, secret));
 }
 
 /** A version 4 UUID, for idempotency keys and batch ids. */

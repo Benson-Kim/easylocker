@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 
 import { retryDelayMs } from "./backoff";
 import { TransportError } from "./errors";
-import { FieldCore } from "./fieldCore";
+import type { FieldCore } from "./fieldCore";
 import { unpair } from "./pairing";
 import type { DurableStore, SyncTransport } from "./ports";
 import type { SyncSettings } from "./syncQueue";
@@ -195,7 +195,7 @@ test("another instance that empties the queue in between is not taken for damage
   const server = new FakeServer();
   const { phone } = await phoneWith(2, server);
   const other = await phone.open();
-  const { keys, store, clock, timer, random, settings } = phone;
+  const { store } = phone;
   let interrupt = false;
   const interrupted: DurableStore = {
     transaction: async (work) => {
@@ -207,8 +207,7 @@ test("another instance that empties the queue in between is not taken for damage
       return result;
     },
   };
-  const options = { keys, transport: server, clock, timer, random, settings };
-  const core = await FieldCore.open({ ...options, store: interrupted });
+  const core = await phone.open(interrupted);
   interrupt = true;
   expect((await core.sync()).outcome).toBe("IN_SYNC");
   expect(server.conflicting).toEqual([]);
@@ -284,7 +283,7 @@ test("a phone restored from a copy stops when its next event clashes with a held
   expect(restored.status.getSnapshot().stopped).toBe("SERVER_HOLDS_ANOTHER_EVENT");
   await expect(restored.record(transfer("5"))).rejects.toMatchObject({ code: "DEVICE_STOPPED" });
   expect([...copy.disk.records.values()].join()).not.toContain(grant.verifier);
-  await expect(unpair(copy)).rejects.toMatchObject({ code: "UNSENT_EVENTS" });
+  await expect(unpair(copy.parts)).rejects.toMatchObject({ code: "UNSENT_EVENTS" });
   const kept = (await copy.provenEvents()).map(({ idempotency_key }) => idempotency_key);
   expect(kept).toEqual(["event 1", "event 2", "fork 3", "fork 4"]);
 });
@@ -354,11 +353,8 @@ test("a late answer from another instance cannot undo a stop", async () => {
     body: { ...(server.answer(batch, 2).body as object), conflict_at: 1 },
     serverTimeMs: null,
   }));
-  const { keys, store, clock, timer, random, settings } = phone;
-  const stopping = await FieldCore.open({
-    ...{ keys, store, clock, timer, random, settings },
-    transport: clash,
-  });
+  phone.transport = clash;
+  const stopping = await phone.open();
   server.status = "REVOKED";
   const exchange = server.exchange.bind(server);
   server.exchange = async (batch) => {

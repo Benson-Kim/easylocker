@@ -1,17 +1,9 @@
 import { type CodeCheck, CodeDesk, type CodeResult } from "./codeDesk";
 import { newId } from "./crypto";
-import { OfflineError } from "./errors";
 import { EventLog } from "./eventLog";
 import { GrantVault } from "./grantVault";
-import { loadPairing } from "./pairing";
-import type {
-  Clock,
-  DurableStore,
-  RandomSource,
-  SecureKeyStore,
-  SyncTransport,
-  Timer,
-} from "./ports";
+import type { Pairing } from "./pairing";
+import type { Clock, DurableStore, RandomSource, SyncTransport, Timer } from "./ports";
 import { type FieldRecord, type RecordableKind, Recorder } from "./recorder";
 import { DEFAULT_SETTINGS, type FieldSettings } from "./settings";
 import { StatusFeed } from "./statusFeed";
@@ -19,7 +11,7 @@ import { SyncQueue, type SyncReport } from "./syncQueue";
 import type { DeviceEvent } from "./wire/deviceEvent";
 
 export interface FieldCoreOptions {
-  readonly keys: SecureKeyStore;
+  readonly pairing: Pairing;
   readonly store: DurableStore;
   readonly transport: SyncTransport;
   readonly clock: Clock;
@@ -28,7 +20,7 @@ export interface FieldCoreOptions {
   readonly settings?: FieldSettings;
 }
 
-/** What screens and background tasks use. */
+/** What screens and background tasks use on a paired phone. `startField` opens it. */
 export class FieldCore {
   private constructor(
     private readonly random: RandomSource,
@@ -42,9 +34,7 @@ export class FieldCore {
 
   static async open(options: FieldCoreOptions): Promise<FieldCore> {
     const { store, clock, transport, timer, random, settings = DEFAULT_SETTINGS } = options;
-    const pairing = await loadPairing(options.keys);
-    if (pairing === null) throw new OfflineError("NOT_PAIRED", "this device is not paired");
-    const { deviceId, signer, verifierKey, platform } = pairing;
+    const { deviceId, signer, verifierKey, platform } = options.pairing;
     const log = await EventLog.open({ deviceId, signer, store, clock });
     const grants = new GrantVault({ deviceId, platform, store });
     const status = new StatusFeed({ store, clock, health: log.health, caps: settings.caps });

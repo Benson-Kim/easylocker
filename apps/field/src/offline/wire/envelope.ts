@@ -7,6 +7,8 @@ import { type Check, type Fields, hasExactly, HEX_64_BYTES, isOneOf, matches } f
 export type Domain =
   | "easylocker/device-event/v1"
   | "easylocker/grant-batch/v1"
+  /** On this device only: proof that a new key signs correctly. */
+  | "easylocker-field/key-test/v1"
   /** On this device only: the checksum of a stored event. */
   | "easylocker-field/stored-event/v1";
 
