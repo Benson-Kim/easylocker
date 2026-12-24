@@ -50,7 +50,7 @@ export interface SyncQueueOptions {
   readonly deviceId: string;
   readonly store: DurableStore;
   readonly log: EventLog;
-  readonly grants: GrantVault;
+  readonly grants: Pick<GrantVault, "forget">;
   readonly transport: SyncTransport;
   readonly clock: Clock;
   readonly timer: Timer;
