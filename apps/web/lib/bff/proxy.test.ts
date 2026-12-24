@@ -1,0 +1,299 @@
+import { describe, expect, test, vi } from "vitest";
+
+import { formatReference } from "../format/reference";
+import { createProxy, type ProxyLogEntry } from "./proxy";
+import { proxySettings } from "./settings";
+
+const ORIGIN = "https://portal.example";
+const TOKEN = "t0ken-t0ken-t0ken-t0ken";
+const ID = "0b0f5b0e-6f5e-4c57-9d43-0d5f6f6f0a11";
+const settings = proxySettings({
+  API_BASE_URL: "http://api.internal:8000",
+  WEB_ORIGIN: ORIGIN,
+  WEB_TRUSTED_PROXIES: "1",
+});
+
+type Send = (input: URL, init: RequestInit) => Promise<Response>;
+
+function open(send: Send = async () => Response.json({ fine: true }), changes = {}) {
+  const upstream = vi.fn(send);
+  const entries: ProxyLogEntry[] = [];
+  const answer = createProxy({
+    settings: () => ({ ...settings, ...changes }),
+    fetch: upstream as unknown as typeof fetch,
+    newRequestId: () => "request-id-1",
+    log: (entry) => entries.push(entry),
+  });
+  return { answer, upstream, entries };
+}
+
+function request(
+  method: string,
+  path: string,
+  headers: Record<string, string> = {},
+  body?: string,
+) {
+  return new Request(`${ORIGIN}/api${path}`, {
+    method,
+    headers: { cookie: `language=en; __Host-session=${TOKEN}`, ...headers },
+    ...(body === undefined ? {} : { body }),
+  });
+}
+
+const write = (path: string, body: object = {}, headers: Record<string, string> = {}) =>
+  request(
+    "POST",
+    path,
+    { origin: ORIGIN, "content-type": "application/json", ...headers },
+    JSON.stringify(body),
+  );
+
+const codeOf = async (response: Response) =>
+  ((await response.clone().json()) as { error: { code: string } }).error.code;
+
+describe("session cookie", () => {
+  const signedIn: Send = async () =>
+    Response.json({ sign_in_id: ID, token: TOKEN, expires_at: "2027-01-01T00:00:00Z" });
+
+  test("signing in puts the token in a cookie script cannot read, and nowhere else", async () => {
+    const { answer, entries } = open(signedIn);
+    const response = await answer(write("/sign-in/password", { email: "a", password: "b" }));
+    const cookie = response.headers.get("set-cookie") ?? "";
+    expect(cookie).toBe(
+      `__Host-session=${TOKEN}; Path=/; HttpOnly; Secure; SameSite=Lax; Expires=Fri, 01 Jan 2027 00:00:00 GMT`,
+    );
+    expect(await response.text()).toBe('{"expires_at":"2027-01-01T00:00:00.000Z"}');
+    expect(JSON.stringify(entries)).not.toContain(TOKEN);
+  });
+
+  test("an old cookie is not sent with a new sign-in", async () => {
+    const { answer, upstream } = open(signedIn);
+    await answer(write("/sign-in/code", { phone: "1", code: "2" }));
+    expect(new Headers(upstream.mock.calls[0]?.[1].headers).get("authorization")).toBeNull();
+  });
+
+  test("a sign-in answer without a usable token is an error, never passed on", async () => {
+    const { answer } = open(async () => Response.json({ token: "a b; Domain=x", expires_at: "x" }));
+    const response = await answer(write("/sign-in/password"));
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toContain("Domain");
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("the token goes upstream as a bearer token", async () => {
+    const { answer, upstream } = open();
+    await answer(request("GET", "/session"));
+    const headers = new Headers(upstream.mock.calls[0]?.[1].headers);
+    expect(headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
+    expect(headers.get("cookie")).toBeNull();
+  });
+
+  test("without a session nothing is asked upstream", async () => {
+    const { answer, upstream } = open();
+    const response = await answer(request("GET", "/parcels", { cookie: "language=en" }));
+    expect(response.status).toBe(401);
+    expect(await codeOf(response)).toBe("unauthenticated");
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  test("signing out and an ended session both remove the cookie; a failed sign-out keeps it", async () => {
+    const ended = await open().answer(write("/session/sign-out"));
+    expect(ended.headers.get("set-cookie")).toMatch(/^__Host-session=; .*HttpOnly.*Max-Age=0$/);
+    const over = open(async () => Response.json({}, { status: 401 }));
+    const expired = await over.answer(request("GET", "/session"));
+    expect(expired.headers.get("set-cookie")).toContain("Max-Age=0");
+    const down = open(async () => Response.json({}, { status: 503 }));
+    const failed = await down.answer(write("/session/sign-out"));
+    expect(failed.headers.get("set-cookie")).toBeNull();
+  });
+});
+
+describe("origin", () => {
+  test.each([
+    ["another site", { origin: "https://evil.example" }],
+    ["a look-alike", { origin: `${ORIGIN}.evil.example` }],
+    ["a sibling subdomain", { origin: "https://other.portal.example" }],
+    ["plain http", { origin: "http://portal.example" }],
+    ["an opaque origin", { origin: "null" }],
+    ["a cross-site fetch", { "sec-fetch-site": "cross-site" }],
+    ["a same-site fetch", { "sec-fetch-site": "same-site" }],
+  ])("a write from %s is refused", async (_, headers) => {
+    const { answer, upstream } = open();
+    const response = await answer(write("/parcels", {}, headers));
+    expect(response.status).toBe(403);
+    expect(await codeOf(response)).toBe("foreign_origin");
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  test("a write without an origin is refused, signing in included", async () => {
+    for (const path of ["/parcels", "/sign-in/password", "/session/sign-out"]) {
+      const { answer, upstream } = open();
+      const sent = request("POST", path, { "content-type": "application/json" }, "{}");
+      expect((await answer(sent)).status).toBe(403);
+      expect(upstream).not.toHaveBeenCalled();
+    }
+  });
+
+  test("a form or plain text body is refused even from our own origin", async () => {
+    for (const type of ["text/plain", "application/x-www-form-urlencoded"]) {
+      const { answer, upstream } = open();
+      expect((await answer(write("/parcels", {}, { "content-type": type }))).status).toBe(415);
+      expect(upstream).not.toHaveBeenCalled();
+    }
+  });
+
+  test("no answer lets another origin read it", async () => {
+    const { answer } = open();
+    const response = await answer(request("GET", "/session", { origin: "https://evil.example" }));
+    expect(
+      [...response.headers.keys()].filter((name) => name.startsWith("access-control")),
+    ).toEqual([]);
+  });
+});
+
+describe("allow-list", () => {
+  test.each([
+    ["GET", "/organisations/x"],
+    ["GET", "/rate-cards"],
+    ["GET", "/health/ready"],
+    ["GET", "/parcels/not-an-id"],
+    ["GET", `/parcels/${ID}/`],
+    ["GET", `/parcels/${ID}/cancel`],
+    ["GET", "/parcels/..%2Frate-cards"],
+    ["GET", "/parcels/../rate-cards"],
+    ["GET", "//evil.example/parcels"],
+    ["GET", "/http://evil.example/"],
+    ["POST", "/session"],
+    ["PATCH", `/parcels/${ID}`],
+  ])("%s %s is not forwarded", async (method, path) => {
+    const { answer, upstream } = open();
+    const headers = { origin: ORIGIN, "content-type": "application/json" };
+    const response = await answer(
+      request(method, path, headers, method === "GET" ? undefined : "{}"),
+    );
+    expect(response.status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  test("only query names the route knows go on", async () => {
+    const { answer, upstream } = open();
+    expect((await answer(request("GET", "/parcels?seller=other"))).status).toBe(400);
+    await answer(request("GET", "/parcels?status=BOOKED&status=READY&search=a%26limit%3D9"));
+    expect(upstream).toHaveBeenCalledTimes(1);
+    expect(String(upstream.mock.calls[0]?.[0])).toBe(
+      "http://api.internal:8000/parcels?status=BOOKED&status=READY&search=a%26limit%3D9",
+    );
+  });
+});
+
+describe("forwarding", () => {
+  test("carries the request id, the idempotency key and the believable client address", async () => {
+    const { answer, upstream } = open();
+    await answer(
+      write(
+        "/parcels",
+        { a: 1 },
+        {
+          "idempotency-key": "k".repeat(20),
+          "x-forwarded-for": "6.6.6.6, 41.90.1.2",
+          "x-request-id": "chosen-by-browser",
+          authorization: "Bearer chosen-by-browser",
+        },
+      ),
+    );
+    const init = upstream.mock.calls[0]?.[1];
+    const headers = new Headers(init?.headers);
+    expect(headers.get("x-request-id")).toBe("request-id-1");
+    expect(headers.get("idempotency-key")).toBe("k".repeat(20));
+    expect(headers.get("x-forwarded-for")).toBe("41.90.1.2");
+    expect(headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
+    expect(init?.body).toBe('{"a":1}');
+    expect(init?.redirect).toBe("manual");
+  });
+
+  test("with no trusted proxy, a client address in a header is not believed", async () => {
+    const { answer, upstream } = open(undefined, { trustedProxies: 0 });
+    await answer(request("GET", "/session", { "x-forwarded-for": "6.6.6.6" }));
+    expect(new Headers(upstream.mock.calls[0]?.[1].headers).get("x-forwarded-for")).toBeNull();
+  });
+
+  test("an error of the API passes through with its status, body and reference", async () => {
+    const body = { error: { code: "price_changed", message: "m", reference: "E9TR 4K7M" } };
+    const { answer } = open(async () =>
+      Response.json(body, {
+        status: 409,
+        headers: { "x-request-id": "api-id", "retry-after": "30", server: "secret" },
+      }),
+    );
+    const response = await answer(write("/parcels"));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual(body);
+    expect(response.headers.get("x-request-id")).toBe("api-id");
+    expect(response.headers.get("retry-after")).toBe("30");
+    expect(response.headers.get("server")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  test("a slow API ends in a timeout with a reference", async () => {
+    const never: Send = (_, init) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      });
+    const { answer, entries } = open(never, { readTimeoutMs: 20, writeTimeoutMs: 20 });
+    for (const sent of [request("GET", "/session"), write("/parcels")]) {
+      const response = await answer(sent);
+      expect(response.status).toBe(504);
+      const { error } = (await response.json()) as { error: { code: string; reference: string } };
+      expect(error.code).toBe("upstream_timeout");
+      expect(formatReference(error.reference)).toHaveLength(9);
+      expect(entries.at(-1)?.reference).toBe(error.reference);
+    }
+  });
+
+  test.each<[string, Send, string]>([
+    ["is down", () => Promise.reject(new TypeError("fetch failed")), "upstream_unreachable"],
+    [
+      "redirects",
+      async () => new Response(null, { status: 302, headers: { location: "http://x" } }),
+      "upstream_unexpected",
+    ],
+    [
+      "answers with a page",
+      async () => new Response("<script>", { headers: { "content-type": "text/html" } }),
+      "upstream_unexpected",
+    ],
+  ])("when the API %s the person gets our own error", async (_, send, code) => {
+    const response = await open(send).answer(request("GET", "/session"));
+    expect(response.status).toBe(502);
+    expect(await codeOf(response)).toBe(code);
+  });
+
+  test("a body over the limit is refused, whatever length it claims", async () => {
+    const { answer, upstream } = open();
+    expect((await answer(write("/parcels", { a: "x".repeat(70_000) }))).status).toBe(413);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});
+
+describe("settings", () => {
+  test("production does not start guessing its own address", () => {
+    const API_BASE_URL = "http://api.internal";
+    expect(() => proxySettings({ NODE_ENV: "production", API_BASE_URL })).toThrow("WEB_ORIGIN");
+    expect(() => proxySettings({})).toThrow("API_BASE_URL");
+    expect(() => proxySettings({ API_BASE_URL: "file:///etc/passwd" })).toThrow("API_BASE_URL");
+    expect(() => proxySettings({ API_BASE_URL, WEB_TRUSTED_PROXIES: "-1" })).toThrow("WEB_TRUSTED");
+    expect(proxySettings({ API_BASE_URL }).webOrigin).toBeNull();
+  });
+
+  test("a missing setting is an error with a reference, not a crash", async () => {
+    const answer = createProxy({
+      settings: () => proxySettings({}),
+      fetch,
+      newRequestId: () => "id",
+      log: () => undefined,
+    });
+    const response = await answer(request("GET", "/session"));
+    expect(response.status).toBe(500);
+    expect(await codeOf(response)).toBe("misconfigured");
+  });
+});

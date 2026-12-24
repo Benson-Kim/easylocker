@@ -1,0 +1,199 @@
+import { isIP } from "node:net";
+
+import { newReference, type ProxyRefusal, refusal } from "./answers";
+import { findRoute, hasOnlyKnownQuery, type UpstreamRoute } from "./routes";
+import { endedSession, isToken, sessionToken, startedSession } from "./sessionCookie";
+import type { ProxySettings } from "./settings";
+
+export interface ProxyLogEntry {
+  event: "bff.finished" | "bff.refused";
+  requestId: string;
+  method: string;
+  route: string;
+  status: number;
+  reason?: ProxyRefusal;
+  reference?: string;
+}
+
+export interface ProxyTools {
+  settings: () => ProxySettings;
+  fetch: typeof fetch;
+  newRequestId: () => string;
+  log: (entry: ProxyLogEntry) => void;
+}
+
+const PREFIX = "/api";
+const MAX_BODY_BYTES = 64 * 1024;
+const REPLY_HEADERS = ["x-request-id", "retry-after", "idempotency-replayed"];
+
+class Refused extends Error {
+  constructor(readonly code: ProxyRefusal) {
+    super(code);
+  }
+}
+
+export function createProxy(tools: ProxyTools) {
+  return async function answer(request: Request): Promise<Response> {
+    const requestId = tools.newRequestId();
+    const url = new URL(request.url);
+    const path = url.pathname.slice(PREFIX.length);
+    const route = findRoute(request.method, path);
+    const facts = { requestId, method: request.method, route: route?.path ?? "unmatched" };
+    let response: Response;
+    try {
+      if (!route) throw new Refused("not_forwarded");
+      response = await forward({ request, url, path, route, requestId, tools });
+      tools.log({ event: "bff.finished", ...facts, status: response.status });
+    } catch (error) {
+      const code = error instanceof Refused ? error.code : "misconfigured";
+      const reference = newReference();
+      response = refusal(code, reference);
+      const { status } = response;
+      tools.log({ event: "bff.refused", ...facts, status, reason: code, reference });
+    }
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("X-Content-Type-Options", "nosniff");
+    if (!response.headers.has("X-Request-Id")) response.headers.set("X-Request-Id", requestId);
+    return response;
+  };
+}
+
+interface Call {
+  request: Request;
+  url: URL;
+  path: string;
+  route: UpstreamRoute;
+  requestId: string;
+  tools: ProxyTools;
+}
+
+async function forward(call: Call): Promise<Response> {
+  const { request, url, path, route, tools } = call;
+  const settings = tools.settings();
+  requireOwnPage(request, url, settings);
+  if (!hasOnlyKnownQuery(route, url.searchParams)) throw new Refused("unknown_parameter");
+
+  const token = sessionToken(request);
+  const needsSession = route.session === "uses" || route.session === "ends";
+  if (needsSession && !token) throw new Refused("unauthenticated");
+
+  const isWrite = route.method !== "GET";
+  const body = isWrite ? await jsonBody(request) : null;
+  const target = new URL(settings.apiBaseUrl);
+  target.pathname = `${target.pathname.replace(/\/$/, "")}${path}`;
+  target.search = url.search;
+
+  const timeout = AbortSignal.timeout(isWrite ? settings.writeTimeoutMs : settings.readTimeoutMs);
+  const { status, headers, text } = await ask(tools.fetch, target, {
+    method: route.method,
+    headers: upstreamHeaders(call, settings, needsSession ? token : null),
+    body,
+    redirect: "manual",
+    cache: "no-store",
+    signal: isWrite ? timeout : AbortSignal.any([timeout, request.signal]),
+  });
+
+  const reply = new Headers({ "Content-Type": "application/json" });
+  for (const name of REPLY_HEADERS) {
+    const value = headers.get(name);
+    if (value) reply.set(name, value);
+  }
+  const succeeded = status < 300;
+  if (route.session === "starts" && succeeded) {
+    const { token: started, expiresAt } = startedBy(text);
+    reply.set("Set-Cookie", startedSession(started, expiresAt));
+    return Response.json({ expires_at: expiresAt.toISOString() }, { status, headers: reply });
+  }
+  const isOver = needsSession && status === 401;
+  if (isOver || (route.session === "ends" && succeeded)) reply.set("Set-Cookie", endedSession);
+  return new Response(text, { status, headers: reply });
+}
+
+/** SameSite keeps most foreign requests out. This also stops a sibling subdomain and login CSRF. */
+function requireOwnPage(request: Request, url: URL, { webOrigin }: ProxySettings): void {
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") throw new Refused("foreign_origin");
+  if (request.method === "GET") return;
+  const own = webOrigin ?? `${url.protocol}//${request.headers.get("host") ?? url.host}`;
+  if (request.headers.get("origin") !== own) throw new Refused("foreign_origin");
+}
+
+async function jsonBody(request: Request): Promise<string | null> {
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    throw new Refused("request_too_large");
+  }
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const decoder = new TextDecoder();
+  let received = 0;
+  let text = "";
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    received += part.value.byteLength;
+    if (received > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new Refused("request_too_large");
+    }
+    text += decoder.decode(part.value, { stream: true });
+  }
+  text += decoder.decode();
+  if (text === "") return null;
+  const type = request.headers.get("content-type") ?? "";
+  if (type.split(";")[0]?.trim().toLowerCase() !== "application/json")
+    throw new Refused("not_json");
+  return text;
+}
+
+function upstreamHeaders(
+  { request, requestId }: Call,
+  settings: ProxySettings,
+  token: string | null,
+): Headers {
+  const headers = new Headers({ Accept: "application/json", "X-Request-Id": requestId });
+  if (request.method !== "GET") headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const key = request.headers.get("idempotency-key");
+  if (key) headers.set("Idempotency-Key", key);
+  const client = clientAddress(request, settings.trustedProxies);
+  if (client) headers.set("X-Forwarded-For", client);
+  return headers;
+}
+
+/** Each proxy adds the address it saw at the end, so only the last entries can be believed. */
+function clientAddress(request: Request, trustedProxies: number): string | null {
+  if (trustedProxies === 0) return null;
+  const chain = (request.headers.get("x-forwarded-for") ?? "").split(",");
+  const address = chain.at(-trustedProxies)?.trim() ?? "";
+  return isIP(address) ? address : null;
+}
+
+interface UpstreamAnswer {
+  status: number;
+  headers: Headers;
+  text: string;
+}
+
+async function ask(send: typeof fetch, target: URL, init: RequestInit): Promise<UpstreamAnswer> {
+  let answer: UpstreamAnswer;
+  try {
+    const response = await send(target, init);
+    answer = { status: response.status, headers: response.headers, text: await response.text() };
+  } catch (error) {
+    const isTimeout = error instanceof Error && error.name === "TimeoutError";
+    throw new Refused(isTimeout ? "upstream_timeout" : "upstream_unreachable");
+  }
+  const isJson = (answer.headers.get("content-type") ?? "").includes("application/json");
+  const isRedirect = answer.status >= 300 && answer.status < 400;
+  if (!isJson || isRedirect || answer.status < 200) throw new Refused("upstream_unexpected");
+  return answer;
+}
+
+function startedBy(text: string): { token: string; expiresAt: Date } {
+  try {
+    const { token, expires_at } = JSON.parse(text) as { token?: unknown; expires_at?: unknown };
+    const expiresAt = new Date(String(expires_at));
+    if (isToken(token) && !Number.isNaN(expiresAt.getTime())) return { token, expiresAt };
+  } catch {
+    throw new Refused("upstream_unexpected");
+  }
+  throw new Refused("upstream_unexpected");
+}
