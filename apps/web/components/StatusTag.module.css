@@ -1,0 +1,70 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--el-measure-tag-gap);
+  min-height: var(--el-size-tag);
+  margin: 0;
+  padding: 0 var(--el-space-xs);
+  border-radius: var(--el-radius-tag);
+  font-size: var(--el-font-small-size);
+  line-height: var(--el-font-small-line);
+  font-weight: var(--el-font-bold);
+  white-space: normal;
+}
+
+.icon + span {
+  margin-inline-start: 0;
+}
+
+.icon {
+  flex: none;
+  font-size: var(--el-measure-icon-small);
+}
+
+.neutral {
+  border: var(--el-tone-neutral-edge-width) var(--el-tone-neutral-edge-style)
+    var(--el-tone-neutral-edge);
+  background: var(--el-tone-neutral-fill);
+  color: var(--el-tone-neutral-text);
+}
+
+.moving {
+  border: var(--el-tone-moving-edge-width) var(--el-tone-moving-edge-style)
+    var(--el-tone-moving-edge);
+  background: var(--el-tone-moving-fill);
+  color: var(--el-tone-moving-text);
+}
+
+.collect {
+  border: var(--el-tone-collect-edge-width) var(--el-tone-collect-edge-style)
+    var(--el-tone-collect-edge);
+  background: var(--el-tone-collect-fill);
+  color: var(--el-tone-collect-text);
+}
+
+.done {
+  border: var(--el-tone-done-edge-width) var(--el-tone-done-edge-style) var(--el-tone-done-edge);
+  background: var(--el-tone-done-fill);
+  color: var(--el-tone-done-text);
+}
+
+.attention {
+  border: var(--el-tone-attention-edge-width) var(--el-tone-attention-edge-style)
+    var(--el-tone-attention-edge);
+  background: var(--el-tone-attention-fill);
+  color: var(--el-tone-attention-text);
+}
+
+.failed {
+  border: var(--el-tone-failed-edge-width) var(--el-tone-failed-edge-style)
+    var(--el-tone-failed-edge);
+  background: var(--el-tone-failed-fill);
+  color: var(--el-tone-failed-text);
+}
+
+.unknown {
+  border: var(--el-tone-unknown-edge-width) var(--el-tone-unknown-edge-style)
+    var(--el-tone-unknown-edge);
+  background: var(--el-tone-unknown-fill);
+  color: var(--el-tone-unknown-text);
+}

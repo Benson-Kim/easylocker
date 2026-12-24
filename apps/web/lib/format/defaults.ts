@@ -1,0 +1,2 @@
+/** Used on pages shown before anyone has signed in to an organisation. */
+export const DEFAULT_TIME_ZONE = "Africa/Nairobi";

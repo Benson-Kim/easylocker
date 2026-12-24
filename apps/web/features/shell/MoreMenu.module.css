@@ -1,0 +1,12 @@
+.person {
+  padding: var(--el-space-sm) var(--el-space-sm) 0;
+  border-top: var(--el-measure-edge) solid var(--el-color-divider);
+}
+
+.name {
+  font-weight: var(--el-font-bold);
+}
+
+.role {
+  color: var(--el-color-text-secondary);
+}

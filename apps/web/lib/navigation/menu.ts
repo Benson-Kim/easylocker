@@ -1,0 +1,28 @@
+import { menuEntries, type PageId, pages } from "./entries";
+
+export const TAB_COUNT = 3;
+
+export interface Menu {
+  /** Every page the person may open, in menu order. */
+  all: PageId[];
+  /** The first few, shown as bottom tabs on phones. */
+  tabs: PageId[];
+  /** The rest, opened from More on phones. */
+  more: PageId[];
+}
+
+/** Built from permissions, never from role names. The server still checks every request. */
+export function menuFor(permissions: Iterable<string>): Menu {
+  const held = new Set(permissions);
+  const permitted = menuEntries.filter(({ permission }) => held.has(permission));
+  const all = [...new Set<PageId>(permitted.map(({ page }) => page))];
+  return { all, tabs: all.slice(0, TAB_COUNT), more: all.slice(TAB_COUNT) };
+}
+
+export function canOpen(page: PageId, permissions: Iterable<string>): boolean {
+  return menuFor(permissions).all.includes(page);
+}
+
+export function isPageId(value: unknown): value is PageId {
+  return typeof value === "string" && Object.hasOwn(pages, value);
+}

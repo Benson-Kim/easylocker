@@ -1,0 +1,15 @@
+.switch {
+  min-width: var(--el-size-touch);
+  min-height: var(--el-size-touch);
+  padding: 0 var(--el-space-xs);
+  border: 0;
+  background: transparent;
+  color: var(--el-color-on-dark);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.switch:focus-visible {
+  outline-color: var(--el-color-brand);
+}

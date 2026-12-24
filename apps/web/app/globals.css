@@ -1,0 +1,41 @@
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    min-height: 100%;
+  }
+
+  body {
+    background: var(--el-color-page);
+    color: var(--el-color-text);
+    font-family: var(--el-font-family);
+    font-size: var(--el-font-body-size);
+    line-height: var(--el-font-body-line);
+  }
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: var(--el-color-link);
+  }
+
+  a:hover {
+    color: var(--el-color-link-hover);
+  }
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: var(--el-measure-focus-ring) solid var(--el-color-focus);
+  outline-offset: var(--el-measure-focus-offset);
+}
