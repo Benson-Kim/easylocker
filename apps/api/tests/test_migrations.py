@@ -1,0 +1,161 @@
+import re
+
+import psycopg
+import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from devdb import schema
+from devdb.fixtures import Database
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import DBAPIError
+
+from app.main import create_app
+from app.shared import table_access
+from app.shared.database import APPEND_ONLY
+from app.shared.models import metadata
+from app.shared.settings import Settings
+
+
+def app_connection(database: Database) -> psycopg.Connection:
+    return psycopg.connect(database.app_url.replace("+psycopg", ""), autocommit=True)
+
+
+def relations(database: Database) -> set[str]:
+    with database.cluster.connect_admin(database.name) as connection:
+        rows = connection.execute(
+            "SELECT relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+            " WHERE n.nspname = 'public'"
+        )
+        return {row[0] for row in rows}
+
+
+def functions(database: Database) -> set[str]:
+    with database.cluster.connect_admin(database.name) as connection:
+        rows = connection.execute(
+            "SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace"
+        )
+        return {row[0] for row in rows}
+
+
+def test_upgrade_to_head_and_back_one_step(empty_database: Database) -> None:
+    schema.upgrade(empty_database.owner_url)
+    at_head = relations(empty_database), functions(empty_database)
+
+    schema.downgrade(empty_database.owner_url, "-1")
+    assert (relations(empty_database), functions(empty_database)) != at_head
+
+    schema.upgrade(empty_database.owner_url)
+    assert (relations(empty_database), functions(empty_database)) == at_head
+
+
+def test_downgrade_to_base_leaves_nothing_behind(empty_database: Database) -> None:
+    schema.upgrade(empty_database.owner_url)
+    schema.downgrade(empty_database.owner_url, "base")
+
+    assert relations(empty_database) == {"alembic_version", "alembic_version_pkc"}
+    assert functions(empty_database) == set()
+
+
+def test_models_and_migrations_agree(database: Database) -> None:
+    schema.check(database.owner_url)
+
+
+def test_revisions_are_numbered_in_order() -> None:
+    numbers = sorted(schema.revisions())
+
+    assert all(re.fullmatch(r"\d{4}", number) for number in numbers)
+    assert [int(number) for number in numbers] == list(range(1, len(numbers) + 1))
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "ALTER TABLE alembic_version ADD COLUMN extra int",
+        "DROP TABLE alembic_version",
+        "TRUNCATE alembic_version",
+        "UPDATE alembic_version SET version_num = '9999'",
+        "CREATE TABLE intruder (id int)",
+        "CREATE TEMPORARY TABLE intruder (id int)",
+        "CREATE SCHEMA intruder",
+        "CREATE OR REPLACE FUNCTION refuse_mutation() RETURNS trigger"
+        " LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'",
+        "SET ROLE easylocker_owner",
+        "CREATE ROLE intruder",
+    ],
+)
+def test_app_role_cannot_change_the_schema(database: Database, statement: str) -> None:
+    with (
+        app_connection(database) as connection,
+        pytest.raises(psycopg.errors.InsufficientPrivilege),
+    ):
+        connection.execute(statement)
+
+
+def test_append_only_tables_refuse_update(database: Database) -> None:
+    engine = create_engine(database.owner_url)
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE sample_history (id int PRIMARY KEY)"))
+        with Operations.context(MigrationContext.configure(connection)):
+            table_access.make_append_only("sample_history")
+        connection.execute(text("INSERT INTO sample_history VALUES (1)"))
+
+    mutations = (
+        "UPDATE sample_history SET id = 2",
+        "DELETE FROM sample_history",
+        "TRUNCATE sample_history",
+    )
+    for mutation in mutations:
+        with pytest.raises(DBAPIError, match="append-only"), engine.begin() as connection:
+            connection.execute(text(mutation))
+        with (
+            app_connection(database) as restricted,
+            pytest.raises(psycopg.errors.InsufficientPrivilege),
+        ):
+            restricted.execute(mutation)
+
+    with app_connection(database) as restricted:
+        restricted.execute("INSERT INTO sample_history VALUES (2)")
+        assert restricted.execute("SELECT count(*) FROM sample_history").fetchone() == (2,)
+    engine.dispose()
+
+
+def test_every_append_only_model_is_protected_in_the_database(database: Database) -> None:
+    with database.cluster.connect_admin(database.name) as connection:
+        for table in metadata.tables.values():
+            privileges = connection.execute(
+                "SELECT has_table_privilege('easylocker_app', %(t)s, 'UPDATE'),"
+                " has_table_privilege('easylocker_app', %(t)s, 'DELETE'),"
+                " has_any_column_privilege('easylocker_app', %(t)s, 'UPDATE')",
+                {"t": table.name},
+            ).fetchone()
+            guarded = connection.execute(
+                "SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid"
+                " WHERE t.tgrelid = %s::regclass AND p.proname = 'refuse_mutation'"
+                " AND t.tgenabled = 'O'",
+                (table.name,),
+            ).fetchone()
+            protected = privileges == (False, False, False) and guarded == (1,)
+            assert protected == bool(table.info.get(APPEND_ONLY)), table.name
+
+
+def test_app_start_does_not_migrate(empty_database: Database) -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url=empty_database.app_url,
+        redis_url="redis://localhost:1/0",
+    )
+
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/health/live").status_code == 200
+
+    assert relations(empty_database) == set()
+    assert functions(empty_database) == set()
+
+
+def test_app_start_never_invokes_the_migration_tool() -> None:
+    from app.shared.settings import REPOSITORY_ROOT
+
+    sources = (REPOSITORY_ROOT / "apps" / "api" / "app").rglob("*.py")
+    offenders = [path.name for path in sources if "alembic.command" in path.read_text()]
+    assert offenders == []

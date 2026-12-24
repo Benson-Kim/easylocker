@@ -1,0 +1,68 @@
+import secrets
+import tempfile
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+from devdb import schema
+from devdb.cluster import APP, OWNER, Cluster, Passwords
+
+TEMPLATE = "migrated_template"
+
+
+@dataclass(frozen=True)
+class Database:
+    cluster: Cluster
+    name: str
+
+    @property
+    def app_url(self) -> str:
+        return self.cluster.url(APP, self.name)
+
+    @property
+    def owner_url(self) -> str:
+        return self.cluster.url(OWNER, self.name)
+
+
+@pytest.fixture(scope="session")
+def postgres_cluster() -> Iterator[Cluster]:
+    with tempfile.TemporaryDirectory(prefix="el-pg-") as directory:
+        root = Path(directory)
+        cluster = Cluster(
+            data_dir=root / "data",
+            port=54390,
+            passwords=Passwords(*(secrets.token_urlsafe(16) for _ in range(3))),
+            socket_dir=root,
+            durable=False,
+        )
+        cluster.initialise()
+        cluster.start()
+        try:
+            yield cluster
+        finally:
+            cluster.stop()
+
+
+@pytest.fixture
+def empty_database(postgres_cluster: Cluster) -> Iterator[Database]:
+    name = f"test_{secrets.token_hex(6)}"
+    postgres_cluster.create_database(name)
+    yield Database(postgres_cluster, name)
+    postgres_cluster.drop_database(name)
+
+
+@pytest.fixture(scope="session")
+def migrated_template(postgres_cluster: Cluster) -> str:
+    postgres_cluster.create_database(TEMPLATE)
+    schema.upgrade(postgres_cluster.url(OWNER, TEMPLATE))
+    return TEMPLATE
+
+
+@pytest.fixture
+def database(postgres_cluster: Cluster, migrated_template: str) -> Iterator[Database]:
+    name = f"test_{secrets.token_hex(6)}"
+    postgres_cluster.create_database(name, template=migrated_template)
+    yield Database(postgres_cluster, name)
+    postgres_cluster.drop_database(name)
