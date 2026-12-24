@@ -1,0 +1,154 @@
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+from uuid import UUID, uuid4
+
+from app.features.identity.domain.membership import Membership
+from app.features.identity.domain.organisation import LegalType, Organisation, SealedTaxId
+from app.features.identity.domain.roles import OrganisationKind, Role
+from app.features.identity.policy import IdentityPolicy
+from app.features.identity.ports import (
+    Memberships,
+    OrganisationCodes,
+    Organisations,
+    TaxId,
+    TaxIds,
+)
+from app.shared.errors import NotFound, Unauthenticated, ValidationFailed
+from app.shared.ports import AuditRecord, AuditTrail, Subject
+from app.shared.request_context import RequestContext
+from app.shared.secret import Secret
+from easylocker_rules.errors import InvalidRuleInputError
+from easylocker_rules.identifiers import IdentifierKind, normalise_identifier
+
+
+@dataclass(frozen=True)
+class SentTaxId:
+    kind: IdentifierKind
+    value: Secret
+
+
+@dataclass(frozen=True)
+class RegisterSeller:
+    name: str
+    legal_type: LegalType
+    country: str
+    phone: str
+    email: str | None = None
+    address: str | None = None
+    tax_id: SentTaxId | None = None
+
+
+@dataclass(frozen=True)
+class ReviseOrganisation:
+    """changes holds only the fields to change. A tax_id in it is a SentTaxId, or None."""
+
+    organisation_id: UUID
+    version: int
+    changes: Mapping[str, Any]
+
+
+class OrganisationCommands:
+    def __init__(
+        self,
+        context: RequestContext,
+        organisations: Organisations,
+        memberships: Memberships,
+        tax_ids: TaxIds,
+        codes: OrganisationCodes,
+        audit: AuditTrail,
+        policy: IdentityPolicy,
+    ) -> None:
+        self._context = context
+        self._organisations = organisations
+        self._memberships = memberships
+        self._tax_ids = tax_ids
+        self._codes = codes
+        self._audit = audit
+        self._policy = policy
+
+    def permit_registering(self) -> None:
+        self._policy.own_account(self._context.actor)
+
+    def permit_updating(self, organisation_id: UUID) -> None:
+        scope = self._policy.update_organisation(self._context.actor)
+        if self._organisations.find(scope, organisation_id) is None:
+            raise NotFound("Organisation not found.")
+
+    def register_seller(self, command: RegisterSeller) -> Organisation:
+        """Whoever registers their own business becomes its administrator."""
+        actor, now = self._context.actor, self._context.now()
+        if actor.id is None:
+            raise Unauthenticated
+        organisation_id = uuid4()
+        sealed = None
+        if command.tax_id is not None:
+            sealed = self._sealed(
+                organisation_id, command.country, command.legal_type, command.tax_id
+            )
+        organisation = Organisation.register(
+            organisation_id,
+            OrganisationKind.SELLER,
+            self._codes.new(),
+            command.legal_type,
+            command.name,
+            command.country,
+            command.phone,
+            now,
+            email=command.email,
+            address=command.address,
+            tax_id=sealed,
+        )
+        self._organisations.add(organisation)
+        self._record("organisation.registered", organisation, {})
+        if not self._policy.registers_for_others(actor):
+            member = Membership.join(
+                uuid4(), organisation.id, organisation.kind, actor.id, Role.SELLER_ADMIN, now
+            )
+            self._memberships.add(member)
+            self._audit.record(
+                AuditRecord(
+                    "member.joined",
+                    Subject("organisation_member", member.id),
+                    member.snapshot(),
+                    version=member.version,
+                )
+            )
+        return organisation
+
+    def revise(self, command: ReviseOrganisation) -> Organisation:
+        scope = self._policy.update_organisation(self._context.actor)
+        organisation = self._organisations.find_locked(scope, command.organisation_id)
+        if organisation is None:
+            raise NotFound("Organisation not found.")
+        changes = dict(command.changes)
+        if changes.get("tax_id") is not None:
+            changes["tax_id"] = self._sealed(
+                organisation.id, organisation.country, organisation.legal_type, changes["tax_id"]
+            )
+        organisation.revise(command.version, changes, self._context.now())
+        self._organisations.save(scope, organisation, command.version)
+        self._record("organisation.revised", organisation, {"changed": sorted(changes)})
+        return organisation
+
+    def _sealed(
+        self, organisation_id: UUID, country: str, legal_type: LegalType, sent: SentTaxId
+    ) -> SealedTaxId:
+        try:
+            found = normalise_identifier(country, legal_type.value, sent.kind, sent.value.reveal())
+        except InvalidRuleInputError:
+            found = None
+        if found is None:
+            raise ValidationFailed("This tax number is not valid.", code="invalid_tax_number")
+        clean = TaxId(sent.kind, Secret(found.value))
+        return self._tax_ids.seal(organisation_id, country, clean)
+
+    def _record(self, action: str, organisation: Organisation, more: dict[str, Any]) -> None:
+        self._audit.record(
+            AuditRecord(
+                action,
+                Subject("organisation", organisation.id),
+                {**organisation.snapshot(), **more},
+                version=organisation.version,
+            )
+        )

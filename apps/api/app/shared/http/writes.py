@@ -57,6 +57,7 @@ WRITE_ENTRY = "is_write_entry"
 
 Work = Callable[[UnitOfWork], Any]
 Permit = Callable[[UnitOfWork], object]
+Reload = Callable[[UnitOfWork, Mapping[str, Any]], Any]
 
 IdempotencyKey = Annotated[str, Header(min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")]
 
@@ -66,12 +67,13 @@ class Replay:
     """What a repeated request gets back.
 
     stored keeps the whole body, and is refused for bodies with sensitive fields. rebuilt keeps
-    only what keep returns, such as an id, and loads the rest again. withheld keeps nothing and
-    tells the caller the request already succeeded: use it for one-time secrets.
+    only what keep returns, such as an id, and loads the rest again, with load or with the reload
+    given to run when loading needs something the application built at startup. withheld keeps
+    nothing and tells the caller the request already succeeded: use it for one-time secrets.
     """
 
     keep: Callable[[Any], Mapping[str, Any]] | None = None
-    load: Callable[[UnitOfWork, Mapping[str, Any]], Any] | None = None
+    load: Reload | None = None
     whole: bool = False
 
     @classmethod
@@ -82,7 +84,7 @@ class Replay:
     def rebuilt(
         cls,
         keep: Callable[[Any], Mapping[str, Any]],
-        load: Callable[[UnitOfWork, Mapping[str, Any]], Any],
+        load: Reload | None = None,
     ) -> "Replay":
         return cls(keep=keep, load=load)
 
@@ -153,10 +155,16 @@ class _KeyedWrites:
         self._replay = replay
 
     def _run(
-        self, work: Work, view: type[BaseModel], status_code: int, permit: Permit | None
+        self,
+        work: Work,
+        view: type[BaseModel],
+        status_code: int,
+        permit: Permit | None,
+        reload: Reload | None,
     ) -> JSONResponse:
         now = self.context.now()
         replay = self._replay
+        load = reload or replay.load
         fresh: list[Any] = []
 
         def record() -> Mapping[str, Any]:
@@ -183,8 +191,8 @@ class _KeyedWrites:
                 body = fresh[0]
             elif "body" in stored:
                 body = stored["body"]
-            elif replay.load and "kept" in stored:
-                body = render(replay.load(uow, stored["kept"]), view, now)
+            elif load and "kept" in stored:
+                body = render(load(uow, stored["kept"]), view, now)
             else:
                 raise Conflict(
                     "This request already succeeded. Its response is not kept.",
@@ -232,9 +240,10 @@ class Writes(_KeyedWrites):
         view: type[BaseModel],
         status_code: int = 200,
         latest: Latest | None = None,
+        reload: Reload | None = None,
     ) -> JSONResponse:
         try:
-            return self._run(work, view, status_code, permit)
+            return self._run(work, view, status_code, permit, reload)
         except StaleVersion as stale:
             if latest is None:
                 log_event(logger, logging.ERROR, "write.stale_without_latest")
@@ -267,8 +276,15 @@ class Writes(_KeyedWrites):
 class PublicWrites(_KeyedWrites):
     """Writes by someone who is not signed in, such as registering or asking for a code."""
 
-    def run(self, work: Work, *, view: type[BaseModel], status_code: int = 200) -> JSONResponse:
-        return self._run(work, view, status_code, None)
+    def run(
+        self,
+        work: Work,
+        *,
+        view: type[BaseModel],
+        status_code: int = 200,
+        reload: Reload | None = None,
+    ) -> JSONResponse:
+        return self._run(work, view, status_code, None, reload)
 
 
 class EventIntake:

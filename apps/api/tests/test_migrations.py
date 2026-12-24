@@ -5,6 +5,7 @@ import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from devdb import schema
+from devdb.callers import TEST_KEYS
 from devdb.fixtures import Database
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -213,7 +214,7 @@ def test_app_start_does_not_migrate(empty_database: Database) -> None:
         database_url=empty_database.app_url,
         redis_url="redis://localhost:1/0",
         environment="test",
-        request_hash_keys=f"1:{'t' * 32}",
+        **TEST_KEYS,
     )
 
     with TestClient(create_app(settings)) as client:

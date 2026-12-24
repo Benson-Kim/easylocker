@@ -20,7 +20,7 @@ def test_write_read_and_audit(caller, rows, database) -> None:
         note["id"],
         caller.organisation_id,
         "person",
-        caller.headers["X-Stub-User"],
+        caller.user_id,
         1,
         {"status": "active", "version": 1, "wrong_guesses": 0},
         True,
@@ -215,7 +215,7 @@ def test_a_read_says_when_its_data_was_read(caller, clock) -> None:
 def test_a_stale_write_is_answered_with_the_record_as_it_is_now(caller, clock) -> None:
     path = f"/notes/{caller.write_note()['id']}"
     editor = Caller(caller.client, caller.organisation_id)
-    editor.headers["X-Stub-Role"] = "seller_admin"
+    editor.role = "seller_admin"
     clock.advance(timedelta(minutes=1))
     saved = editor.send("PATCH", path, {"version": 1, "title": "First"}).json()
     clock.advance(timedelta(minutes=1))
@@ -233,7 +233,7 @@ def test_a_stale_write_is_answered_with_the_record_as_it_is_now(caller, clock) -
         "role": "seller_admin",
         "organisation_id": caller.organisation_id,
     }
-    assert editor.headers["X-Stub-User"] not in refused.text
+    assert editor.user_id not in refused.text
 
 
 def test_a_clash_never_shows_another_organisations_record(caller, outsider) -> None:

@@ -15,3 +15,4 @@ One line per finished prompt.
 - Design (2026-12-24): seller and rider screen prompts; payment methods widened to M-Pesa, Airtel Money, bank or PesaLink, and crypto through a provider (ADR 0018).
 - P20 (2026-12-24): field app offline event log in signed event format 1 with shared vectors, stop on conflict and resend after a lost answer; not yet run on a phone.
 - P09 (2026-12-24): web design system, app shell with permission-driven menus, English and Swahili, security headers and a clickable demo under `/demo` on sample data; not tested on a real phone or with a screen reader.
+- P07 (2026-12-24): sign-in by password or phone code, sessions, ten roles with a permission registry, organisations and members, sign-in limits that hold without Redis, and `docs/runbooks/identity.md`; a message provider for codes still to do.

@@ -1,0 +1,117 @@
+from dataclasses import dataclass
+from uuid import UUID
+
+from sqlalchemy import and_, select, update
+from sqlalchemy.orm import Session as Database
+
+from app.features.identity.domain.membership import MemberStatus
+from app.features.identity.domain.organisation import OrganisationStatus
+from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
+from app.features.identity.domain.user import UserStatus
+from app.features.identity.ports import Tokens
+from app.features.identity.tables import MemberRow, OrganisationRow, RoleRow, SessionRow, UserRow
+from app.shared.clock import Clock
+from app.shared.errors import Unauthenticated
+from app.shared.request_context import Actor
+from app.shared.secret import Secret
+from app.shared.tenancy import within
+from app.shared.uow import Transactions
+
+
+@dataclass(frozen=True)
+class _Found:
+    session_id: UUID
+    user_id: UUID
+    organisation_id: UUID | None
+    kind: str | None
+    unused: bool
+    roles: frozenset[str]
+
+
+class SessionAuthenticator:
+    """Reads the session, the person and their roles on every request, so a revoked session or a
+    removed role stops working at once."""
+
+    def __init__(self, transactions: Transactions, clock: Clock, tokens: Tokens) -> None:
+        self._transactions = transactions
+        self._clock = clock
+        self._tokens = tokens
+
+    def __call__(self, token: Secret | None) -> Actor:
+        if token is None:
+            raise Unauthenticated
+        token_hash = self._tokens.hash(token)
+        with self._transactions.sessions() as database:
+            found = self._find(database, token_hash)
+        if found is None:
+            raise Unauthenticated
+        if found.unused:
+            self._mark_used(found.session_id, token_hash)
+        return _actor(found)
+
+    def _find(self, database: Database, token_hash: bytes) -> _Found | None:
+        """One row for each role held in the active organisation, or one row without a role."""
+        held = and_(
+            MemberRow.organisation_id == SessionRow.organisation_id,
+            MemberRow.user_id == SessionRow.user_id,
+            MemberRow.status == MemberStatus.ACTIVE.value,
+        )
+        open_one = and_(
+            OrganisationRow.id == MemberRow.organisation_id,
+            OrganisationRow.status != OrganisationStatus.CLOSED.value,
+        )
+        statement = (
+            select(
+                SessionRow.id,
+                SessionRow.user_id,
+                SessionRow.first_used_at,
+                OrganisationRow.id,
+                OrganisationRow.kind,
+                RoleRow.key,
+            )
+            .join(UserRow, UserRow.id == SessionRow.user_id)
+            .outerjoin(MemberRow, held)
+            .outerjoin(OrganisationRow, open_one)
+            .outerjoin(RoleRow, RoleRow.id == MemberRow.role_id)
+            .where(
+                SessionRow.revoked_at.is_(None),
+                SessionRow.expires_at > self._clock.now(),
+                UserRow.status != UserStatus.DISABLED.value,
+            )
+        )
+        mine = SessionRow.token_hash == token_hash
+        for table in (SessionRow, UserRow, MemberRow, OrganisationRow):
+            statement = within(statement, table, mine)
+        rows = database.execute(statement).all()
+        if not rows:
+            return None
+        session_id, user_id, first_used_at, organisation_id, kind, _ = rows[0]
+        roles = frozenset(row[5] for row in rows if row[3] is not None)
+        return _Found(session_id, user_id, organisation_id, kind, first_used_at is None, roles)
+
+    def _mark_used(self, session_id: UUID, token_hash: bytes) -> None:
+        """A used token is never replaced by a repeated sign-in. If a repeat replaced it since we
+        read it, this token no longer works."""
+        now = self._clock.now()
+        with self._transactions.sessions.begin() as database:
+            mine = and_(SessionRow.id == session_id, SessionRow.token_hash == token_hash)
+            marked = database.scalars(
+                within(update(SessionRow), SessionRow, mine)
+                .values(first_used_at=now, updated_at=now)
+                .returning(SessionRow.id)
+                .execution_options(synchronize_session=False)
+            ).one_or_none()
+        if marked is None:
+            raise Unauthenticated
+
+
+def _actor(found: _Found) -> Actor:
+    if found.organisation_id is None or found.kind is None:
+        return Actor.person(found.user_id, None)
+    roles = in_order([Role(key) for key in found.roles])
+    return Actor.person(
+        found.user_id,
+        found.organisation_id,
+        role=roles[0].value,
+        access=access_of(roles, OrganisationKind(found.kind)),
+    )
