@@ -42,7 +42,14 @@ format: ## Rewrite files to the house format
 	$(BIN)/ruff check --fix .
 	npm run format
 
-check: check-py check-js ## Format, lint, types and tests for every app
+.PHONY: contracts contracts-check
+contracts: ## Regenerate the OpenAPI file and the types in packages/contracts
+	node packages/contracts/scripts/contracts.mjs write
+
+contracts-check: ## Fail when packages/contracts is out of date with the API
+	node packages/contracts/scripts/contracts.mjs check
+
+check: check-py check-js contracts-check ## Format, lint, types and tests for every app
 
 check-py:
 	$(BIN)/ruff format --check .
