@@ -5,9 +5,12 @@ from typing import Any
 
 import pytest
 
+from device_sim.clock import WorldClock
+from device_sim.device import DeviceIdentity
 from device_sim.encoding import canonical_json, framed, read_json, sha256_hex
-from device_sim.errors import NotCanonicalError, UnreadableMessageError
-from device_sim.signing import PublicKey, SigningKey
+from device_sim.errors import NotCanonicalError, PublishedKeyError, UnreadableMessageError
+from device_sim.reference_server import ReferenceServer
+from device_sim.signing import PUBLISHED_TEST_KEY_IDS, PublicKey, SigningKey
 from device_sim.wire import DeviceEvent
 
 VECTOR_DIR = Path(__file__).resolve().parents[3] / "packages/rules/vectors/signed_event"
@@ -77,3 +80,24 @@ def test_every_part_of_the_format_has_vectors_for_both_algorithms() -> None:
         for alg in ("ed25519", "p256")
         for reason in (None, "MALFORMED", "BAD_SIGNATURE")
     }
+
+
+@pytest.mark.parametrize("name", ["sign_ed25519.json", "sign_p256.json"])
+def test_a_published_key_is_paired_only_in_test_mode(name: str) -> None:
+    case = FILES[name]["cases"][0]["input"]
+    key = SigningKey(case["alg"], bytes.fromhex(case["private_key_hex"])).public
+    device = DeviceIdentity("device-1", "field_phone").to_rule()
+    clock = WorldClock(0)
+    with pytest.raises(PublishedKeyError):
+        ReferenceServer(clock).register_device(device, key)
+    ReferenceServer(clock, test_mode=True).register_device(device, key)
+
+
+def test_every_published_key_is_refused() -> None:
+    published = {
+        case["expected"]["key_id"]
+        for content in FILES.values()
+        if content["rule"] == "sign_event"
+        for case in content["cases"]
+    }
+    assert published == PUBLISHED_TEST_KEY_IDS

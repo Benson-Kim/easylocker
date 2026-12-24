@@ -8,7 +8,7 @@ Pure rules that more than one runtime needs, written once in Python (`python/eas
 
 - Keys are snake case; the TypeScript suite converts them. Times are whole milliseconds since 1970 UTC.
 - `runtimes` lists who must pass the file, and each suite runs only the files that name it. The firmware needs only `custody/`, `verifier/` and `signed_event/`.
-- `signed_event/` fixes the bytes of a signed device event. The device simulator and the field app run it, because the packages here hold no signing code. The format is described in `apps/device-sim/README.md`.
+- `signed_event/` fixes the bytes of a signed device event. The device simulator and the field app run it, because the packages here hold no signing code. The format is described in `apps/device-sim/README.md`. The private keys in `sign_ed25519.json` and `sign_p256.json` are public. Never pair either of them with any server.
 - An expected value of `{"error": "INVALID_INPUT"}` means the caller broke the contract and the rule raises `InvalidRuleInputError`.
 - A case with `"layer": "parse"` cannot be written in a typed runtime such as C. That runtime skips it and must refuse the same input while parsing.
 - `"confidence": "unverified"` marks a format not confirmed by an official source.

@@ -12,6 +12,7 @@ class Defect(Enum):
     OUT_OF_ORDER = "out_of_order"
     GAP = "gap"
     FORKED = "forked"
+    FOREIGN = "foreign"
     BAD_SIGNATURE = "bad_signature"
     BROKEN_CHAIN = "broken_chain"
     MALFORMED = "malformed"
@@ -30,6 +31,9 @@ def find_defects(
     for received_at_ms, batch in received:
         log = logs.setdefault(batch.device_id, {})
         for event in batch.events:
+            if event.device_id != batch.device_id:
+                defects.add(Defect.FOREIGN)
+                continue
             known = log.get(event.sequence)
             if known is not None:
                 same = known.hash == event.hash

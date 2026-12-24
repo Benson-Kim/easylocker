@@ -17,16 +17,18 @@ The same scenario and seed always give the same bytes.
 
 | Fault | Switch |
 |---|---|
-| Lost answer, delay, duplicate, reorder, offline, replayed message | `DropAnswer`, `Delay`, `Duplicate`, `Reorder`, `Offline`, `ReplayOldest` |
-| Number skipped, clock moved, stored event changed, key cloned | `SkipSequence`, `ShiftClock`, `TamperStoredEvent`, `clone_device` |
+| Lost request, lost answer, delay, duplicate, reorder, offline, replayed message | `DropRequest`, `DropAnswer`, `Delay`, `Duplicate`, `Reorder`, `Offline`, `ReplayOldest` |
+| Number skipped, clock moved, stored event changed or gone, key cloned, old copy restored | `SkipSequence`, `ShiftClock`, `TamperStoredEvent`, `LoseStoredEvent`, `clone_device`, `RestoreStorage` |
 | Power lost around a write, revoked device goes on | `LosePower`, `KeepTalkingWhenRevoked` |
 | Lock jams, door sensor fails, door opens by itself | `JamLock`, `FailDoorSensor`, `OpenUncommanded` |
 
-Link faults stack. `OnCalls`, `Always` and `Chance` decide when they fire.
+Every fault has `fired`. Apply device and locker faults through `Stage.break_device` and `Stage.break_locker`, and a scenario fails when one of its faults did nothing. Link faults stack. `OnCalls`, `Always` and `Chance` decide when they fire.
 
 ## Signed message format, version 1
 
 `packages/rules/vectors/signed_event/` is the specification: `canonical_form.json`, `sign_ed25519.json`, `sign_p256.json` and `read_event.json`. This section says the same in words. A client is right when it passes the vectors.
+
+The private keys in `sign_ed25519.json` and `sign_p256.json` are public. Never pair either of them with any server. `ReferenceServer` refuses them unless it is created with `test_mode=True`, and a real server must refuse them always.
 
 **Event**
 
@@ -50,6 +52,8 @@ v, alg, key_id, device_id, sequence, kind, payload, occurred_at_ms, idempotency_
 - **`ed25519`:** RFC 8032 over the signed bytes. The public key is 32 bytes.
 - **`p256`:** ECDSA with SHA-256 over the signed bytes. The signature is `r` then `s`, 32 bytes each, never DER. `s` must be at most half the group order; a signer whose hardware returns a higher one sends order minus `s`. The public key is the uncompressed point, 65 bytes starting with 04. A signer need not be deterministic, so compare a new P-256 signature by verifying it, not by its text.
 - **The receiver** takes the algorithm and the key from the device's registration. An event that names another algorithm or key is a bad signature.
+
+**Reserved for format 2:** `boot_count`, `uptime_ms` and `clock_trust`. They let the server order and date events from a device whose clock was wrong or stopped, but phones cannot supply them reliably, so format 1 leaves them out. Until then a receiver refuses an event that carries them.
 
 **Canonical form**
 
@@ -79,21 +83,38 @@ answer: batch_id, device_id, acknowledged_through, conflict_at, device_status
 
 ## Scenario output
 
-One JSON object per line, in the order things happen: `scenario`, then `device`, `parcel`, `grant`, `grant_batch`, `grant_revoked`, `device_status`, `batch`, `command`, `command_answered`, `expected_command`, `pending_window_closed`, and at the end `expected_event` and `expected_parcel`.
+One JSON object per line, in the order things happen: `scenario`, `settings` (every time limit the outcomes depend on), then `device`, `parcel`, `grant`, `grant_batch`, `grant_revoked`, `device_status`, `batch`, `command`, `command_answered`, `expected_command`, `gap_closed`, `pending_window_closed`, and at the end `expected_event` and `expected_parcel`.
 
-`expected_event` gives the outcome of each arrival in `arrivals` and the lasting one in `final`. Outcomes use the names of the shared rule, plus `RECEIVED` for an event stored but waiting for a missing number. The reference server checks these. It has no unlock state machine, so `expected_command` is declared only.
+`expected_event` gives the outcome of each arrival in `arrivals` and the lasting one in `final`. Outcomes use the names of the shared rule, plus `RECEIVED` for an event stored but waiting for a missing number. `confirmed` is true when the other holder's device reports the same hand-off; it changes the hand-off, not the outcome of this event, which stays `UNCONFIRMED` in `final`. `GAP_CLOSED`, `AFTER_GAP` and `STATED_TIME_SUSPECT` are not names of the shared rule. The reference server checks all of this. It has no unlock state machine, so `expected_command` is declared only.
+
+## How a locker keeps custody through a power cut
+
+An accepted code, its event and an open door session are stored as one record before the lock moves. The events that end a session are stored in one record with its end. At boot every open session is finished from the door and the occupancy sensor:
+
+| Found at boot | Deposit | Pickup |
+|---|---|---|
+| Door open | `DOOR_OPENED`, session goes on | `DOOR_OPENED`, `HANDOVER`, session goes on |
+| Shut, was seen open | `DOOR_CLOSED`, `DEPOSIT` | `DOOR_CLOSED`, and `PUT_BACK` if the item is inside |
+| Shut, never seen open, item inside | `DEPOSIT` without door numbers | `OPEN_FAILED` |
+| Shut, never seen open, empty | `OPEN_FAILED` | `HANDOVER` |
+| Shut, never seen open, no occupancy sensor | `OPEN_FAILED`, `CONTENTS_UNKNOWN` | `OPEN_FAILED`, `CONTENTS_UNKNOWN` |
+
+A command is answered `FAILED` only when the lock did not move. If the door may be open the answer is `UNKNOWN`, and the door query or the event found at boot, which names the command, settles it.
 
 ## Assumptions about the sync endpoint
 
-1. `acknowledged_through` is the highest sequence up to which the server holds every event, whatever it decided about them. A device resends from the next one.
-2. An unknown device, or a batch holding another device's events, is refused whole. Everything else is judged event by event.
-3. Batches are not signed; events are. Who may connect is decided separately.
-4. A quarantined event still takes its number, so the events after it go on. An event with a number already taken does not replace the first.
-5. The answer carries the device's status. An honest device that reads `REVOKED` disarms its codes and stops. So does one that sees more acknowledged than it ever wrote, because its storage is a copy or was restored.
-6. An event dated beyond the skew allowance never moves the device's effective time, whether or not it is a custody event.
-7. Each device trusts its own platform signing key. A command names one device and one compartment and carries a nonce and an expiry.
-8. A nonce is stored before the door moves. A repeated command is answered `REPEATED` with the first outcome and never acts again.
-9. The locker itself caps commands (six a minute by default) and raises one `TAMPER` per burst, as a second line behind the server's cap.
-10. `OPEN_FAILED` is an event kind the custody document does not name. It reports a door that was told to open and was not seen to.
-11. A locker writes `HANDOVER` before it opens the door. If the lock then does not move, it follows with `OPEN_FAILED` and `PUT_BACK`.
-12. The lock board reports whether the bolt moved. Without that, a jam and a failed door sensor look the same.
+1. `acknowledged_through` is the highest sequence up to which the server holds every event, whatever it decided about them.
+2. `conflict_at` is the lowest sequence in the batch at which the server holds a different event. The device then stops and keeps its log. A hash of the last event held would not do: a restored device's later events have new numbers, so the server holds them and the hash matches, although the ones before were not kept.
+3. A device moves its mark to the last event of a batch only when that batch was answered and every batch before it too. So no conflict is missed because an answer was lost.
+4. Only an unknown device has its batch refused. An unreadable or foreign entry is quarantined. It takes the number that the sender's own numbering leaves open, or none if there is no hole.
+5. Batches are not signed; events are. The connection has to be authenticated.
+6. A quarantined event still takes its number. An event with a number already taken does not replace the first.
+7. The answer carries the device's status. An honest device stops when it reads `REVOKED`, a conflict, or more acknowledged than it ever wrote. A device whose own storage is damaged stops too. A stopped device records nothing more and keeps its log.
+8. After an unreadable event the next link cannot be checked, so the next event stands on its own signature.
+9. Support may close a gap older than the alert time. The first event behind it is flagged `AFTER_GAP`, and a missing event that comes later is quarantined as `GAP_CLOSED` for review.
+10. An event dated beyond the skew allowance never moves the device's effective time.
+11. A paper entry is dated when it is keyed in and carries the paper's own time in `stated_at_ms`. That time is flagged when it is after receipt or more than seven days old.
+12. Each device trusts its own platform signing key. A command names one device and one compartment and carries a nonce and an expiry. The nonce is stored before the door moves, and a repeat is answered `REPEATED` and never acts.
+13. The locker caps unlocks at six a minute and raises one `TAMPER` per burst. Door queries have their own limit of sixty.
+14. The lock board reports whether the bolt moved. Without that, a jam and a failed door sensor look the same.
+15. `CODE_ACCEPTED`, `OPEN_FAILED` and `CONTENTS_UNKNOWN` are event kinds the custody document does not name yet.

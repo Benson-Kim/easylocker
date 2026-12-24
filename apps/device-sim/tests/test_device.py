@@ -4,23 +4,28 @@ from dataclasses import replace
 import pytest
 from pydantic import ValidationError
 
+from device_sim.clock import DAY_MS
 from device_sim.encoding import canonical_json
 from device_sim.errors import (
     BatchRefusedError,
     MessageRefusedError,
     NotCanonicalError,
+    PowerLostError,
     WrongReporterError,
 )
+from device_sim.faults import LosePower, SkipSequence
+from device_sim.journal import PowerCut
 from device_sim.payloads import (
     PAYLOADS,
     CodeRejected,
     Heartbeat,
     HolderRef,
+    Manual,
     Movement,
     TakeCustody,
     parse_payload,
 )
-from device_sim.stage import Stage
+from device_sim.stage import Stage, applied
 from device_sim.wire import DeviceEvent, EventBatch
 from easylocker_rules import CodeEntry
 
@@ -143,13 +148,88 @@ def test_one_bad_entry_is_quarantined_and_blocks_nothing(name: str, size: int) -
     first, second, third = (unit.device.record("HEARTBEAT", BEAT) for _ in range(3))
     bad = POISON[name](second)
     events = (first, bad, third)
-    for start in range(0, 3, size):
-        batch = EventBatch(f"b{start}", unit.device.device_id, 0, events[start : start + size])
-        ack = stage.server.exchange(batch)
-        assert stage.server.exchange(batch).acknowledged_through == ack.acknowledged_through
+    for _ in range(2):
+        for start in range(0, 3, size):
+            ack = stage.deliver(unit, *events[start : start + size])
     assert (ack.acknowledged_through, ack.conflict_at) == (3, None)
     assert stage.server.final_verdict(first).outcome == "APPLY"
     assert stage.server.final_verdict(bad).outcome == "QUARANTINED"
+
+
+def test_a_foreign_event_at_the_end_does_not_take_the_next_honest_number() -> None:
+    stage = Stage("foreign")
+    one, two = stage.phone("one"), stage.phone("two")
+    first, foreign = one.device.record("HEARTBEAT", BEAT), two.device.record("HEARTBEAT", BEAT)
+    assert stage.deliver(one, first, foreign).acknowledged_through == 1
+    second = one.device.record("HEARTBEAT", BEAT)
+    ack = stage.deliver(one, second)
+    assert (ack.acknowledged_through, ack.conflict_at) == (2, None)
+    assert stage.server.final_verdict(second).outcome == "APPLY"
+
+
+def test_a_code_is_never_spent_without_its_event() -> None:
+    for point in PowerCut:
+        stage = Stage(f"spent-{point.value}")
+        desk = stage.desk("shop")
+        parcel = stage.parcel("AT_POINT", desk.holder)
+        code = stage.issue([desk], parcel, "HANDOVER", desk.holder, parcel.recipient)
+        cut = LosePower(point, stage.fault_entropy("cut"))
+        stage.break_device(desk, cut)
+        with pytest.raises(PowerLostError):
+            desk.device.use_code(code.record.grant_id, code.entry)
+        desk.device.reboot()
+        recorded = [event.kind for event in desk.device.log.events]
+        again = desk.device.use_code(code.record.grant_id, code.entry).outcome
+        assert (recorded, again) in [([], "ACCEPTED"), (["HANDOVER"], "ALREADY_USED")]
+
+
+def test_a_gap_is_closed_only_when_it_is_old_and_only_where_there_is_one() -> None:
+    stage = Stage("gap")
+    unit = stage.phone("one")
+    unit.device.record("HEARTBEAT", BEAT)
+    stage.sync(unit)
+    with pytest.raises(LookupError):
+        stage.close_gap(unit, "none")
+    SkipSequence(3).apply(unit.device)
+    unit.device.record("HEARTBEAT", BEAT)
+    stage.sync(unit)
+    with pytest.raises(ValueError, match="may still come"):
+        stage.close_gap(unit, "too early")
+    stage.clock.advance(DAY_MS)
+    stage.close_gap(unit, "numbering fault")
+    (decision,) = stage.server.gap_decisions
+    assert (decision.missing, decision.reason) == ((2, 3, 4), "numbering fault")
+    assert stage.sync(unit)
+
+
+@pytest.mark.parametrize(
+    ("stated_ago_ms", "flags"),
+    [
+        (0, ()),
+        (7 * DAY_MS, ()),
+        (7 * DAY_MS + 1, ("STATED_TIME_SUSPECT",)),
+        (-1, ("STATED_TIME_SUSPECT",)),
+    ],
+)
+def test_a_paper_time_is_checked_by_itself(stated_ago_ms: int, flags: tuple[str, ...]) -> None:
+    stage = Stage("paper")
+    phone, desk = stage.phone("rider"), stage.desk("desk")
+    parcel = stage.parcel("IN_TRANSIT", phone.holder)
+    event = desk.device.record(
+        "MANUAL",
+        Manual(
+            parcel_id=parcel.parcel_id,
+            leg_id=parcel.leg_id,
+            from_holder=phone.holder,
+            to_holder=desk.holder,
+            handover_id=parcel.handover_id,
+            keyed_by="clerk",
+            paper_code=parcel.paper_code,
+            stated_at_ms=stage.clock.now_ms() - stated_ago_ms,
+        ),
+    )
+    stage.sync(desk)
+    assert stage.server.final_verdict(event) == applied(*flags)
 
 
 def test_an_absent_field_is_refused_and_null_is_not() -> None:

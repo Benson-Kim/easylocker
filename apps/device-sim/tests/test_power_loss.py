@@ -2,7 +2,9 @@ import pytest
 
 from device_sim.audit import find_defects
 from device_sim.clock import MINUTE_MS
-from device_sim.errors import PowerLostError
+from device_sim.device import SimulatedDevice
+from device_sim.entropy import SeededEntropy
+from device_sim.errors import PowerLostError, WrongReporterError
 from device_sim.faults import LosePower
 from device_sim.journal import PowerCut
 from device_sim.payloads import Heartbeat
@@ -81,3 +83,59 @@ def test_every_length_of_torn_write_is_dropped() -> None:
         device.reboot()
         assert device.log.last_sequence == 1
         assert device.flash.content == whole
+
+
+def logged(count: int) -> SimulatedDevice:
+    device = Stage("damage").phone("phone").device
+    for _ in range(count):
+        device.record("HEARTBEAT", BEAT)
+    return device
+
+
+@pytest.mark.parametrize("line", range(5))
+@pytest.mark.parametrize("place", [0, 40, -1], ids=["checksum", "text", "newline"])
+def test_one_changed_byte_in_a_stored_record_stops_the_device_and_cuts_nothing(
+    line: int, place: int
+) -> None:
+    device = logged(5)
+    records = device.flash.content.splitlines(keepends=True)
+    broken = bytearray(records[line])
+    broken[place] ^= 1
+    records[line] = bytes(broken)
+    device.flash.replace_content(b"".join(records))
+    device.reboot()
+    assert device.stop_reason == "LOG_DAMAGED"
+    assert device.flash.content == b"".join(records)
+    with pytest.raises(WrongReporterError):
+        device.record("HEARTBEAT", BEAT)
+
+
+def test_a_cut_in_the_middle_of_a_write_leaves_part_of_the_record() -> None:
+    whole = len(logged(2).flash.content) - len(logged(1).flash.content)
+    for draw in range(20):
+        device = logged(1)
+        before = len(device.flash.content)
+        LosePower(PowerCut.MID_WRITE, SeededEntropy(str(draw))).apply(device)
+        with pytest.raises(PowerLostError):
+            device.record("HEARTBEAT", BEAT)
+        assert 0 < len(device.flash.content) - before < whole
+
+
+@pytest.mark.parametrize("point", [PowerCut.BEFORE_WRITE, PowerCut.MID_WRITE])
+def test_an_event_that_was_not_stored_is_not_in_the_log_before_the_reboot(
+    point: PowerCut,
+) -> None:
+    device = logged(1)
+    LosePower(point, SeededEntropy("cut")).apply(device)
+    with pytest.raises(PowerLostError):
+        device.record("HEARTBEAT", BEAT)
+    assert device.log.last_sequence == 1
+
+
+def test_a_late_lower_answer_does_not_take_the_mark_back() -> None:
+    device = logged(3)
+    device.log.acknowledge(3)
+    device.log.acknowledge(1)
+    assert device.log.acknowledged_through == 3
+    device.reboot()
+    assert device.log.acknowledged_through == 3

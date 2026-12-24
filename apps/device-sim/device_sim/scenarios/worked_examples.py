@@ -28,7 +28,7 @@ def shop_offline_all_day(stage: Stage) -> None:
     delivered = shop.device.use_code(code.record.grant_id, code.entry).event
     stage.at(17)
     stage.sync(shop)
-    stage.expect(given, UNCONFIRMED)
+    stage.expect(given, UNCONFIRMED, confirmed=True)
     stage.expect(received, CONFIRMS)
     stage.expect(delivered, APPLIED)
     stage.expect_parcel(parcel, "DELIVERED", parcel.recipient)
@@ -64,7 +64,7 @@ def two_shops_claim_one_parcel(stage: Stage) -> None:
     stage.at(12)
     stage.sync(shop_x)
     stage.close_pending_window()
-    stage.expect(right, APPLIED)
+    stage.expect(right, APPLIED, confirmed=True)
     stage.expect(given, CONFIRMS)
     stage.expect(wrong, WAITS_FOR_HOLDER, final=conflict("NOT_HOLDER"))
     stage.expect_parcel(parcel, "AT_POINT", shop_y.holder)

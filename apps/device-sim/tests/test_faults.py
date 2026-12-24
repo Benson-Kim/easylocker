@@ -10,18 +10,25 @@ from device_sim.faults import (
     Chance,
     Delay,
     DropAnswer,
+    DropRequest,
     Duplicate,
+    FailDoorSensor,
+    JamLock,
     KeepTalkingWhenRevoked,
     LinkFault,
+    LosePower,
+    LoseStoredEvent,
     Offline,
     OnCalls,
     Reorder,
+    ReplayOldest,
     RestoreStorage,
     ShiftClock,
     SkipSequence,
     TamperStoredEvent,
     clone_device,
 )
+from device_sim.journal import PowerCut
 from device_sim.payloads import Heartbeat
 from device_sim.stage import Stage, Unit
 from device_sim.wire import DeviceEvent
@@ -97,6 +104,19 @@ def test_a_delay_past_the_timeout_loses_the_answer_but_not_the_batch() -> None:
     assert unit.device.log.acknowledged_through == 4
 
 
+@pytest.mark.parametrize(("by_ms", "acknowledged"), [(29_999, 6), (30_000, 4)])
+def test_the_sender_stops_waiting_exactly_at_the_timeout(by_ms: int, acknowledged: int) -> None:
+    _, unit = play(lambda s: [Delay(OnCalls(3), s.clock, by_ms=by_ms, timeout_ms=30_000)])
+    assert unit.device.log.acknowledged_through == acknowledged
+
+
+def test_a_lost_request_looks_like_a_lost_answer_to_the_sender_only() -> None:
+    stage, unit = play(lambda s: [DropRequest(OnCalls(3))])
+    assert arrived(stage) == [[1, 2], [3, 4]]
+    assert unit.device.log.acknowledged_through == 4
+    assert stage.sync(unit)
+
+
 def test_offline_ends_on_time() -> None:
     stage, unit = play(lambda s: [Offline(s.clock, 0, s.clock.now_ms() + 1)])
     window: Offline = Offline(stage.clock, 0, stage.clock.now_ms() + HOUR_MS)
@@ -110,6 +130,49 @@ def test_skipping_leaves_one_hole_and_a_sound_chain() -> None:
     stage, unit = play(before_third=lambda u: SkipSequence().apply(u.device))
     assert [event.sequence for event in unit.device.log.events] == [1, 2, 4, 5, 6, 7]
     assert stage.defects() == {Defect.GAP}
+
+
+def test_skipping_three_numbers_survives_a_reboot() -> None:
+    stage, unit = play()
+    SkipSequence(3).apply(unit.device)
+    unit.device.reboot()
+    beats(stage, unit, 2)
+    assert [event.sequence for event in unit.device.log.events][-3:] == [6, 10, 11]
+
+
+def test_a_lost_event_leaves_a_hole_and_a_link_to_nothing() -> None:
+    stage, unit = play()
+    beats(stage, unit, 3)
+    LoseStoredEvent(sequence=8).apply(unit.device)
+    stage.sync(unit)
+    assert stage.defects() == {Defect.GAP, Defect.BROKEN_CHAIN}
+
+
+@pytest.mark.parametrize("fault", [TamperStoredEvent(99), LoseStoredEvent(99)])
+def test_a_fault_without_a_target_is_refused(fault) -> None:
+    with pytest.raises(LookupError):
+        fault.apply(play()[1].device)
+
+
+def test_a_fault_that_never_strikes_is_reported() -> None:
+    stage = Stage("idle")
+    locker = stage.locker("locker")
+    stage.break_device(locker, LosePower(PowerCut.MID_WRITE, stage.fault_entropy("x"), 99))
+    stage.break_device(locker, KeepTalkingWhenRevoked())
+    stage.break_locker(locker, JamLock(locker.door(1)))
+    stage.break_locker(locker, FailDoorSensor(locker.door(2)))
+    stage.break_device(locker, SkipSequence())
+    stage.sync(locker, DropAnswer(OnCalls(9)), Offline(stage.clock, 0, 1), ReplayOldest(Always()))
+    assert [problem.split()[0] for problem in stage.mismatches()] == [
+        "LosePower",
+        "KeepTalkingWhenRevoked",
+        "JamLock",
+        "FailDoorSensor",
+        "SkipSequence",
+        "DropAnswer",
+        "Offline",
+        "ReplayOldest",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -250,3 +313,35 @@ def test_triggers_count_and_repeat() -> None:
         [Chance(50, Stage("dice").fault_entropy("x")).fires() for _ in range(1)] for _ in range(2)
     ]
     assert draws[0] == draws[1]
+
+
+def test_the_last_hash_matches_after_a_restore_and_only_the_conflict_shows_the_loss() -> None:
+    stage = Stage("reviewed")
+    unit = stage.phone("phone")
+    beats(stage, unit, 3)
+    stage.sync(unit)
+    old_copy = unit.device.flash.content
+    beats(stage, unit, 3)
+    stage.sync(unit)
+    RestoreStorage(old_copy).apply(unit.device)
+    beats(stage, unit, 4)
+    ack = stage.deliver(unit, *unit.device.log.unacknowledged())
+    last = unit.device.log.events[-1]
+    assert ack.acknowledged_through == last.sequence == 7
+    assert stage.server.held_hash(unit.device.device_id, 7) == last.hash
+    assert ack.conflict_at == 4
+
+
+def test_an_answer_never_acknowledges_an_event_that_was_not_in_its_batch() -> None:
+    stage = Stage("ahead")
+    unit = stage.phone("phone")
+    beats(stage, unit, 2)
+    old_copy = unit.device.flash.content
+    beats(stage, unit, 1)
+    stage.sync(unit)
+    RestoreStorage(old_copy).apply(unit.device)
+    beats(stage, unit, 1)
+    stage.sync(unit, DropRequest(OnCalls(2)), batch_size=2)
+    assert [event.sequence for event in unit.device.log.unacknowledged()] == [3]
+    stage.sync(unit)
+    assert unit.device.stop_reason == "SERVER_HOLDS_ANOTHER_EVENT"

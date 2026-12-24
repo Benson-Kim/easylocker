@@ -24,6 +24,11 @@ ALGORITHMS: tuple[Algorithm, ...] = get_args(Algorithm)
 SIGNATURE_TEXT = re.compile(r"[0-9a-f]{128}")
 KEY_ID_LENGTH = 32
 
+PUBLISHED_TEST_KEY_IDS = frozenset(
+    {"711f8b84609fb18b5075262826708014", "8484bd28b2c7f4e4ba3fcf8d6fa9c437"}
+)
+"""Keys whose private half is in the shared vectors, so anyone can sign with them."""
+
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
 

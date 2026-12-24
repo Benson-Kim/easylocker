@@ -1,3 +1,4 @@
+import json
 import random
 import re
 import shutil
@@ -40,6 +41,20 @@ HARMLESS = f"""{DATABASE}app:{PASSWORD}@localhost:5432/app
 """
 
 
+VECTORS = "packages/rules/vectors/signed_event"
+SIGNING_VECTORS = (f"{VECTORS}/sign_ed25519.json", f"{VECTORS}/sign_p256.json")
+
+
+def published_key(name: str) -> str:
+    key = json.loads((REPOSITORY / name).read_text())["cases"][0]["input"]["private_key_hex"]
+    assert isinstance(key, str)
+    return key
+
+
+def vector(key: str) -> str:
+    return f'"private_key_hex": "{key}",'
+
+
 class Repository:
     def __init__(self, path: Path, gitleaks: Path) -> None:
         self.path = path
@@ -56,6 +71,7 @@ class Repository:
         assert done.returncode == 0, done.stderr
 
     def write(self, name: str, text: str) -> None:
+        (self.path / name).parent.mkdir(parents=True, exist_ok=True)
         (self.path / name).write_text(f"{text}\n")
 
     def commit(self, message: str) -> None:
@@ -114,3 +130,29 @@ def test_the_commit_hook_finds_only_staged_secrets(repository: Repository) -> No
     repository.git("add", "-A")
     repository.write("unstaged.txt", assignment())
     assert repository.scan("--staged") == (1, {"staged.txt", "allow-comment.txt"})
+
+
+def test_the_published_test_keys_pass_only_where_they_are_published(
+    repository: Repository,
+) -> None:
+    keys = [published_key(name) for name in SIGNING_VECTORS]
+    for name, key in zip(SIGNING_VECTORS, keys, strict=True):
+        repository.write(name, vector(key))
+    repository.commit("publish")
+    assert repository.scan() == (0, set())
+
+    repository.write("elsewhere.json", vector(keys[0]))
+    assert repository.scan() == (1, {"elsewhere.json"})
+
+
+def test_another_key_in_the_same_vector_file_is_still_found(repository: Repository) -> None:
+    other = "".join(random.choices("0123456789abcdef", k=64))  # noqa: S311
+    repository.write(SIGNING_VECTORS[0], vector(other))
+    repository.write(f"{VECTORS}/more.json", vector(other))
+    assert repository.scan() == (1, {SIGNING_VECTORS[0], f"{VECTORS}/more.json"})
+
+
+def test_the_exception_holds_exactly_the_two_published_keys() -> None:
+    text = (REPOSITORY / ".gitleaks.toml").read_text()
+    assert re.findall(r"[0-9a-f]{64}", text) == [published_key(name) for name in SIGNING_VECTORS]
+    assert len(re.findall(r"^\[\[allowlists\]\]$", text, re.MULTILINE)) == 1

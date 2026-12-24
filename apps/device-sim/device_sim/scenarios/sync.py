@@ -3,12 +3,15 @@ from device_sim.errors import PowerLostError
 from device_sim.faults import (
     Delay,
     DropAnswer,
+    DropRequest,
     Duplicate,
     KeepTalkingWhenRevoked,
     LosePower,
+    LoseStoredEvent,
     Offline,
     OnCalls,
     Reorder,
+    RestoreStorage,
     ShiftClock,
     SkipSequence,
     TamperStoredEvent,
@@ -106,7 +109,7 @@ def reordered_batches(stage: Stage) -> None:
 def skipped_number(stage: Stage) -> None:
     phone, shop = stage.phone("rider"), stage.location()
     (before,) = _hand_ins(stage, phone, shop, 1)
-    SkipSequence().apply(phone.device)
+    stage.break_device(phone, SkipSequence())
     after = _hand_ins(stage, phone, shop, 2)
     stage.sync(phone)
     stage.expect(before, UNCONFIRMED)
@@ -114,9 +117,77 @@ def skipped_number(stage: Stage) -> None:
         stage.expect(event, WAITS_FOR_NUMBER)
 
 
+def request_lost(stage: Stage) -> None:
+    phone, shop = stage.phone("rider"), stage.location()
+    (event,) = _hand_ins(stage, phone, shop, 1)
+    stage.sync(phone, DropRequest(OnCalls(1)))
+    stage.clock.advance(MINUTE_MS)
+    stage.sync(phone)
+    stage.expect(event, UNCONFIRMED)
+
+
+def lost_event_and_closed_gap(stage: Stage) -> None:
+    phone, shop = stage.phone("rider"), stage.location()
+    first, second, lost, fourth, fifth = _hand_ins(stage, phone, shop, 5)
+    stage.break_device(phone, LoseStoredEvent(sequence=3))
+    stage.sync(phone)
+    stage.clock.advance(DAY_MS)
+    stage.close_gap(phone, "the phone's storage lost this event")
+    stage.clock.advance(HOUR_MS)
+    stage.deliver(phone, lost)
+    stage.expect(first, UNCONFIRMED)
+    stage.expect(second, UNCONFIRMED)
+    stage.expect(fourth, WAITS_FOR_NUMBER, final=applied("AFTER_GAP", "UNCONFIRMED"))
+    stage.expect(fifth, WAITS_FOR_NUMBER, final=UNCONFIRMED)
+    stage.expect(lost, quarantined("GAP_CLOSED"))
+
+
+def restored_phone(stage: Stage) -> None:
+    phone, shop = stage.phone("rider"), stage.location()
+    shared = _hand_ins(stage, phone, shop, 3)
+    stage.sync(phone)
+    old_copy = phone.device.flash.content
+    forgotten = _hand_ins(stage, phone, shop, 3)
+    stage.sync(phone)
+    stage.break_device(phone, RestoreStorage(old_copy))
+    again = _hand_ins(stage, phone, shop, 4)
+    stage.sync(phone)
+    for event in (*shared, *forgotten):
+        stage.expect(event, UNCONFIRMED)
+    stage.expect(again[0], quarantined("SEQUENCE_REUSED", "FLAG_DEVICE"))
+    for event in again[1:]:
+        stage.expect(event, quarantined("BROKEN_CHAIN", "FLAG_DEVICE"))
+
+
+def foreign_event(stage: Stage) -> None:
+    phone, other, shop = stage.phone("rider"), stage.phone("other-rider"), stage.location()
+    before, after = _hand_ins(stage, phone, shop, 2)
+    (foreign,) = _hand_ins(stage, other, shop, 1)
+    stage.deliver(phone, before, after, foreign)
+    (later,) = _hand_ins(stage, phone, shop, 1)
+    stage.expect(before, UNCONFIRMED)
+    stage.expect(after, UNCONFIRMED)
+    stage.expect(foreign, quarantined("BAD_SIGNATURE", "FLAG_DEVICE"))
+    stage.deliver(phone, later)
+    stage.expect(later, UNCONFIRMED)
+
+
+def event_without_canonical_form(stage: Stage) -> None:
+    phone, shop = stage.phone("rider"), stage.location()
+    (before,) = _hand_ins(stage, phone, shop, 1)
+    poison = phone.device.record_unchecked(
+        "HEARTBEAT", {**PHONE_HEARTBEAT.to_wire(), "battery_pct": 80.5}
+    )
+    (after,) = _hand_ins(stage, phone, shop, 1)
+    stage.sync(phone)
+    stage.expect(before, UNCONFIRMED)
+    stage.expect(poison, quarantined("MALFORMED"))
+    stage.expect(after, UNCONFIRMED)
+
+
 def clock_ahead(stage: Stage) -> None:
     phone, shop = stage.phone("rider"), stage.location()
-    ShiftClock(2 * HOUR_MS).apply(phone.device)
+    stage.break_device(phone, ShiftClock(2 * HOUR_MS))
     (ahead,) = _hand_ins(stage, phone, shop, 1)
     phone.device.clock.correct()
     (corrected,) = _hand_ins(stage, phone, shop, 1)
@@ -127,7 +198,7 @@ def clock_ahead(stage: Stage) -> None:
 
 def clock_ahead_heartbeat(stage: Stage) -> None:
     phone, shop = stage.phone("rider"), stage.location()
-    ShiftClock(30 * DAY_MS).apply(phone.device)
+    stage.break_device(phone, ShiftClock(30 * DAY_MS))
     stage.expect(phone.device.record("HEARTBEAT", PHONE_HEARTBEAT), APPLIED)
     phone.device.clock.correct()
     (corrected,) = _hand_ins(stage, phone, shop, 1)
@@ -138,7 +209,7 @@ def clock_ahead_heartbeat(stage: Stage) -> None:
 def clock_set_back(stage: Stage) -> None:
     phone, shop = stage.phone("rider"), stage.location()
     (before,) = _hand_ins(stage, phone, shop, 1)
-    ShiftClock(-3 * HOUR_MS).apply(phone.device)
+    stage.break_device(phone, ShiftClock(-3 * HOUR_MS))
     (after,) = _hand_ins(stage, phone, shop, 1)
     stage.sync(phone)
     stage.expect(before, UNCONFIRMED)
@@ -167,7 +238,7 @@ def cloned_phone(stage: Stage) -> None:
 def tampered_log(stage: Stage) -> None:
     phone, shop = stage.phone("rider"), stage.location()
     before, _, after, last = _hand_ins(stage, phone, shop, 4)
-    TamperStoredEvent(sequence=2).apply(phone.device)
+    stage.break_device(phone, TamperStoredEvent(sequence=2))
     stage.sync(phone)
     stage.expect(before, UNCONFIRMED)
     stage.expect(phone.device.log.events[1], quarantined("BAD_SIGNATURE", "FLAG_DEVICE"))
@@ -192,7 +263,7 @@ def reboot_mid_write(stage: Stage) -> None:
     survivors = [before]
     for point in PowerCut:
         parcel = stage.parcel("IN_TRANSIT", phone.holder, destination=shop)
-        LosePower(point, stage.fault_entropy(point.value)).apply(phone.device)
+        stage.break_device(phone, LosePower(point, stage.fault_entropy(point.value)))
         try:
             stage.move(phone, parcel, phone.holder, shop)
         except PowerLostError:
@@ -207,7 +278,7 @@ def reboot_mid_write(stage: Stage) -> None:
 
 def revoked_phone_keeps_talking(stage: Stage) -> None:
     phone, shop = stage.phone("rider"), stage.location()
-    KeepTalkingWhenRevoked().apply(phone.device)
+    stage.break_device(phone, KeepTalkingWhenRevoked())
     (before,) = _hand_ins(stage, phone, shop, 1)
     stage.sync(phone)
     stage.set_status(phone, "REVOKED")
@@ -251,6 +322,20 @@ SYNC_SCENARIOS = (
     Scenario("slow-network", "A batch arrives after the device stopped waiting", slow_network),
     Scenario("batch-duplicated", "The network delivers one batch twice", duplicated_batch),
     Scenario("batches-reordered", "The second batch overtakes the first", reordered_batches),
+    Scenario("request-lost", "A batch is lost and the phone cannot tell", request_lost),
+    Scenario(
+        "event-lost-gap-closed",
+        "A stored event is gone; support closes the gap; then the event turns up",
+        lost_event_and_closed_gap,
+    ),
+    Scenario("phone-restored", "A phone is restored from an old copy and goes on", restored_phone),
+    Scenario("foreign-event", "A batch holds another phone's event", foreign_event, ("C33",)),
+    Scenario(
+        "no-canonical-form",
+        "One event carries a fraction, so its signed bytes cannot be rebuilt",
+        event_without_canonical_form,
+        ("C33",),
+    ),
     Scenario("sequence-gap", "A number is missing and never comes", skipped_number),
     Scenario("clock-ahead", "A phone's clock runs two hours ahead", clock_ahead, ("C22",)),
     Scenario(

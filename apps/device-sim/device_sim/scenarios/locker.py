@@ -237,8 +237,8 @@ def city_outage(stage: Stage) -> None:
 def lock_jams(stage: Stage) -> None:
     locker = stage.locker("locker")
     item = _stored(stage, locker, 1)
-    JamLock(item.door).apply(locker.controller)
-    JamLock(locker.door(2)).apply(locker.controller)
+    stage.break_locker(locker, JamLock(item.door))
+    stage.break_locker(locker, JamLock(locker.door(2)))
     stage.at(9)
     locker.controller.enter_code(item.code.entry)
     unlock = locker.platform.unlock(locker.door(2))
@@ -252,7 +252,7 @@ def lock_jams(stage: Stage) -> None:
 def sensor_fails(stage: Stage) -> None:
     locker = stage.locker("locker")
     door = locker.door(1)
-    FailDoorSensor(door).apply(locker.controller)
+    stage.break_locker(locker, FailDoorSensor(door))
     unlock = locker.platform.unlock(door)
     stage.send(locker, unlock)
     locker.controller.close_door(door)
@@ -263,7 +263,7 @@ def sensor_fails(stage: Stage) -> None:
 
 def door_forced(stage: Stage) -> None:
     locker = stage.locker("locker")
-    OpenUncommanded(locker.door(1)).apply(locker.controller)
+    stage.break_locker(locker, OpenUncommanded(locker.door(1)))
     stage.sync(locker)
     stage.expect_rest_applied(locker)
 
@@ -272,7 +272,7 @@ def power_lost_during_pickup(stage: Stage) -> None:
     locker = stage.locker("locker")
     item = _stored(stage, locker, 1)
     stage.at(9)
-    LosePower(PowerCut.AFTER_WRITE, stage.fault_entropy("pickup")).apply(locker.device)
+    stage.break_device(locker, LosePower(PowerCut.AFTER_WRITE, stage.fault_entropy("pickup")))
     try:
         locker.controller.enter_code(item.code.entry)
     except PowerLostError:

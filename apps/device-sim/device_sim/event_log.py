@@ -69,6 +69,10 @@ class EventLog:
             self._state.save(_SYNC, {"acknowledged_through": through})
 
     @property
+    def skip_pending(self) -> bool:
+        return self._skip > 0
+
+    @property
     def _skip(self) -> int:
         return int((self._state.load(_SKIP) or {"count": 0})["count"])
 

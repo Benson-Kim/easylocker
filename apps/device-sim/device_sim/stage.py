@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
 from typing import Any, Generic, Literal
 
@@ -9,17 +9,26 @@ from device_sim.clock import DAY_MS, HOUR_MS, MINUTE_MS, WorldClock
 from device_sim.device import DeviceIdentity, DeviceKind, Pairing, SimulatedDevice
 from device_sim.entropy import SeededEntropy
 from device_sim.errors import LinkUnreachableError, NoAnswerError
-from device_sim.faults import FaultyLink, LinkFault
+from device_sim.faults import DeviceFault, Fault, FaultyLink, LinkFault, LockerFault
 from device_sim.locker import LockerController
 from device_sim.messages import CommandReply, DeviceCommand, GrantRecord
 from device_sim.payloads import HolderRef, Movement
 from device_sim.platform_desk import PlatformDesk
-from device_sim.reference_server import DEFAULT_SETTINGS, ParcelRecord, ReferenceServer, Verdict
+from device_sim.reference_server import (
+    DEFAULT_SETTINGS,
+    GAP_ALERT_MS,
+    PAPER_MAX_AGE_MS,
+    ParcelRecord,
+    ReferenceServer,
+    ServerFlag,
+    ServerReason,
+    Verdict,
+)
 from device_sim.signing import Algorithm, PublicKey, SigningKey
 from device_sim.transport import Link, RequestT, ResponseT
 from device_sim.wire import BatchAck, DeviceEvent, DeviceStanding, EventBatch
 from easylocker_rules import CodeEntry, Grant, Parcel, generate_tracking_number
-from easylocker_rules.custody import Flag, GrantPurpose, LegKind, ParcelState, Reason
+from easylocker_rules.custody import GrantPurpose, LegKind, ParcelState
 
 FORMAT_VERSION = 2
 FIRST_MIDNIGHT_MS = 1_799_010_000_000
@@ -47,15 +56,15 @@ _ALG_OF_KIND: Mapping[DeviceKind, Algorithm] = MappingProxyType(
 )
 
 
-def applied(*flags: Flag) -> Verdict:
+def applied(*flags: ServerFlag) -> Verdict:
     return Verdict("APPLY", None, flags)
 
 
-def conflict(reason: Reason, *flags: Flag) -> Verdict:
+def conflict(reason: ServerReason, *flags: ServerFlag) -> Verdict:
     return Verdict("CONFLICT", reason, flags)
 
 
-def quarantined(reason: Reason, *flags: Flag) -> Verdict:
+def quarantined(reason: ServerReason, *flags: ServerFlag) -> Verdict:
     return Verdict("QUARANTINED", reason, flags)
 
 
@@ -110,6 +119,7 @@ class _Expected:
     event: DeviceEvent
     arrivals: tuple[Verdict, ...]
     final: Verdict
+    confirmed: bool
 
 
 @dataclass
@@ -140,12 +150,27 @@ class Stage:
         self._lines: list[dict[str, Any]] = []
         self._expected: dict[str, _Expected] = {}
         self._expected_parcels: list[tuple[str, ParcelState, HolderRef]] = []
+        self._faults_in_play: list[Fault] = []
+        self._line(
+            "settings",
+            **asdict(DEFAULT_SETTINGS),
+            gap_alert_ms=GAP_ALERT_MS,
+            paper_max_age_ms=PAPER_MAX_AGE_MS,
+        )
 
     def at(self, hour: int, minute: int = 0, day: int = 0) -> None:
         """Move true time to an hour in Nairobi, counted from the first day."""
         self.clock.advance_to(
             FIRST_MIDNIGHT_MS + day * DAY_MS + hour * HOUR_MS + minute * MINUTE_MS
         )
+
+    def break_device(self, unit: Unit, fault: DeviceFault) -> None:
+        fault.apply(unit.device)
+        self._faults_in_play.append(fault)
+
+    def break_locker(self, unit: LockerUnit, fault: LockerFault) -> None:
+        fault.apply(unit.controller)
+        self._faults_in_play.append(fault)
 
     def fault_entropy(self, label: str) -> SeededEntropy:
         return self._faults.child(label)
@@ -330,10 +355,18 @@ class Stage:
         *faults: LinkFault[EventBatch, BatchAck],
         batch_size: int = 50,
     ) -> bool:
+        self._faults_in_play.extend(faults)
         link = FaultyLink(_Recorder(self.server, self._note_batch), faults)
         done = device.sync(link, batch_size)
         link.release()
         return done
+
+    def deliver(self, unit: Unit, *events: DeviceEvent) -> BatchAck:
+        """Send exactly these events in one batch, whatever the device itself would send."""
+        batch = EventBatch(
+            self._ids.uuid(), unit.device.device_id, self.clock.now_ms(), tuple(events)
+        )
+        return _Recorder(self.server, self._note_batch).exchange(batch)
 
     def send(
         self,
@@ -342,6 +375,7 @@ class Stage:
         *faults: LinkFault[DeviceCommand, CommandReply],
     ) -> CommandReply | None:
         """Deliver a command. None means the platform got no answer."""
+        self._faults_in_play.extend(faults)
         link = FaultyLink(_Recorder(unit.controller, self._note_command), faults)
         try:
             reply = link.exchange(command)
@@ -355,9 +389,24 @@ class Stage:
         self._line("pending_window_closed")
         self.server.settle()
 
-    def expect(self, event: DeviceEvent, *arrivals: Verdict, final: Verdict | None = None) -> None:
-        """Declare the outcome each time the event arrives, and the one that lasts."""
-        self._expected[event.hash] = _Expected(event, arrivals, final or arrivals[0])
+    def close_gap(self, unit: Unit, reason: str) -> None:
+        """Support decides, after the alert, that the missing numbers will never come."""
+        decision = self.server.close_gap(unit.device.device_id, reason, self._ids.uuid())
+        self._line("gap_closed", **asdict(decision))
+
+    def expect(
+        self,
+        event: DeviceEvent,
+        *arrivals: Verdict,
+        final: Verdict | None = None,
+        confirmed: bool = False,
+    ) -> None:
+        """Declare the outcome each time the event arrives and the one that lasts.
+
+        `confirmed` means that the other holder's device reports the same hand-off later. It
+        changes the hand-off, not the outcome of this event.
+        """
+        self._expected[event.hash] = _Expected(event, arrivals, final or arrivals[0], confirmed)
 
     def expect_rest_applied(self, unit: Unit) -> None:
         """Every event of this device not declared yet arrives once and is accepted."""
@@ -395,10 +444,17 @@ class Stage:
             final = self.server.final_verdict(expected.event)
             if final != expected.final:
                 problems.append(f"{label}: declared final {expected.final}, judged {final}")
+            if self.server.is_confirmed(expected.event) is not expected.confirmed:
+                problems.append(f"{label}: declared confirmed={expected.confirmed}, is not")
         for parcel_id, state, holder in self._expected_parcels:
             parcel = self.server.parcel(parcel_id)
             if (parcel.state, parcel.holder) != (state, holder.to_rule()):
                 problems.append(f"a parcel ended {parcel.state} with {parcel.holder.kind}")
+        problems += [
+            f"{type(fault).__name__} did nothing"
+            for fault in self._faults_in_play
+            if not fault.fired
+        ]
         return problems
 
     def lines(self) -> list[dict[str, Any]]:
@@ -410,6 +466,7 @@ class Stage:
                 "event_hash": expected.event.hash,
                 "arrivals": [_verdict_line(verdict) for verdict in expected.arrivals],
                 "final": _verdict_line(expected.final),
+                "confirmed": expected.confirmed,
             }
             for expected in self._expected.values()
         ]

@@ -15,17 +15,23 @@ class Compartment:
     contains_item: bool = False
     jammed: bool = False
     sensor_failed: bool = False
+    jams_met: int = 0
+    openings_missed: int = 0
 
     def pulse_lock(self) -> bool:
         """Drive the lock. True when the bolt moved, which the lock board reports by itself."""
         if self.jammed:
+            self.jams_met += 1
             return False
         self.is_open = True
         return True
 
     def read_door(self) -> DoorReading:
         """A failed sensor reads closed, whatever the door does."""
-        return "OPEN" if self.is_open and not self.sensor_failed else "CLOSED"
+        if self.is_open and self.sensor_failed:
+            self.openings_missed += 1
+            return "CLOSED"
+        return "OPEN" if self.is_open else "CLOSED"
 
 
 class Cabinet:

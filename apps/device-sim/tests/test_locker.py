@@ -78,7 +78,8 @@ def test_no_power_cut_loses_where_the_parcel_is(
         stage = Stage(f"cut-{flow_name}-{point.value}-{writes_before}")
         locker = stage.locker("locker", has_occupancy_sensor=sensor)
         flow = Flow(stage, locker, purpose, takes=takes)
-        JamLock(flow.door, jammed).apply(locker.controller)
+        if jammed:
+            JamLock(flow.door).apply(locker.controller)
         cut = locker.device.flash.arm_cut(point, stage.fault_entropy("cut"), writes_before)
         for act in (flow.enter, flow.shut):
             try:

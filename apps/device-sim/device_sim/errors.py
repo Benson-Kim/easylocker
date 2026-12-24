@@ -32,3 +32,7 @@ class NotCanonicalError(SimulatorError, ValueError):
 
 class UnreadableMessageError(SimulatorError):
     """A signed message does not have the fields its format names."""
+
+
+class PublishedKeyError(SimulatorError):
+    """The private half of this key is public, so it proves nothing about a device."""

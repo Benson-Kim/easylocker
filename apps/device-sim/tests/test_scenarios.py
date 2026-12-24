@@ -3,16 +3,19 @@ import os
 import subprocess
 import sys
 from functools import cache
+from typing import get_args
 
 import pytest
 
 from device_sim.audit import Defect
 from device_sim.encoding import framed
 from device_sim.messages import CommandReply, DeviceCommand, GrantBatch
+from device_sim.payloads import CUSTODY_PAYLOADS
 from device_sim.scenarios import SCENARIOS, ScenarioRun
 from device_sim.signing import PublicKey
 from device_sim.stage import APPLIED, Stage, conflict
 from device_sim.wire import EventBatch
+from easylocker_rules.custody import Outcome, Reason
 
 DEFECTS = {
     "ack-lost": {Defect.REDELIVERED},
@@ -26,6 +29,10 @@ DEFECTS = {
     "phone-cloned": {Defect.FORKED},
     "log-tampered": {Defect.BAD_SIGNATURE, Defect.BROKEN_CHAIN},
     "malformed-event": {Defect.MALFORMED},
+    "event-lost-gap-closed": {Defect.OUT_OF_ORDER},
+    "phone-restored": {Defect.FORKED, Defect.BROKEN_CHAIN},
+    "foreign-event": {Defect.FOREIGN},
+    "no-canonical-form": {Defect.MALFORMED, Defect.BAD_SIGNATURE},
     "door-ack-lost": {Defect.REDELIVERED},
 }
 
@@ -123,6 +130,26 @@ def test_all_worked_examples_and_chaos_rows_are_there() -> None:
         *("C03", "C04", "C05", "C06", "C07", "C16", "C17"),
         *("C22", "C29", "C31", "C32", "C33", "C36", "C41"),
     }
+
+
+def test_every_outcome_reason_and_custody_kind_of_the_rule_is_reached() -> None:
+    declared = [
+        verdict
+        for name in SCENARIOS
+        for line in lines(name)
+        if line["type"] == "expected_event"
+        for verdict in (*line["arrivals"], line["final"])
+    ]
+    kinds = {
+        event["kind"]
+        for name in SCENARIOS
+        for line in lines(name)
+        if line["type"] == "batch"
+        for event in line["batch"]["events"]
+    }
+    assert {verdict["reason"] for verdict in declared} == {None, "GAP_CLOSED", *get_args(Reason)}
+    assert {verdict["outcome"] for verdict in declared} == {"RECEIVED", *get_args(Outcome)}
+    assert set(CUSTODY_PAYLOADS) <= kinds
 
 
 def test_example_e_ends_at_the_numbers_in_the_document() -> None:

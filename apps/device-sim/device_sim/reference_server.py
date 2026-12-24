@@ -9,11 +9,11 @@ from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Literal
 
-from device_sim.clock import HOUR_MS, MINUTE_MS, Clock
+from device_sim.clock import DAY_MS, HOUR_MS, MINUTE_MS, Clock
 from device_sim.encoding import LARGEST_INTEGER
-from device_sim.errors import BatchRefusedError, UnreadableMessageError
+from device_sim.errors import BatchRefusedError, PublishedKeyError, UnreadableMessageError
 from device_sim.payloads import CUSTODY_PAYLOADS, Manual, Movement, parse_payload
-from device_sim.signing import PublicKey
+from device_sim.signing import PUBLISHED_TEST_KEY_IDS, PublicKey
 from device_sim.wire import GENESIS_HASH, BatchAck, DeviceEvent, DeviceStanding, EventBatch
 from easylocker_rules import (
     AppliedHandover,
@@ -61,13 +61,26 @@ _STATE_AFTER: Mapping[MovementKind, ParcelState] = MappingProxyType(
 )
 
 
+GAP_ALERT_MS = 24 * HOUR_MS
+PAPER_MAX_AGE_MS = 7 * DAY_MS
+
+ServerReason = Reason | Literal["GAP_CLOSED"]
+ServerFlag = Flag | Literal["AFTER_GAP", "STATED_TIME_SUSPECT"]
+
+
 @dataclass(frozen=True)
 class Verdict:
-    """`RECEIVED` means stored but not judged, because an earlier number is missing."""
+    """`RECEIVED` means stored but not judged, because an earlier number is missing.
+
+    `GAP_CLOSED`, `AFTER_GAP` and `STATED_TIME_SUSPECT` come from the server around the rule.
+    """
 
     outcome: Outcome | Literal["RECEIVED"]
-    reason: Reason | None = None
-    flags: tuple[Flag, ...] = ()
+    reason: ServerReason | None = None
+    flags: tuple[ServerFlag, ...] = ()
+
+    def flagged(self, *flags: ServerFlag) -> "Verdict":
+        return replace(self, flags=(*flags, *self.flags))
 
     @classmethod
     def of(cls, decision: Decision) -> "Verdict":
@@ -120,7 +133,18 @@ class _Stored:
     verdict: Verdict = RECEIVED
     receipt: Receipt | None = None
     custody: CustodyEvent | None = None
-    paper_code: str | None = None
+    paper: Manual | None = None
+    confirmed: bool = False
+
+
+@dataclass(frozen=True)
+class GapDecision:
+    """A person's decision that these numbers will never come."""
+
+    device_id: str
+    missing: tuple[int, ...]
+    reason: str
+    decided_by: str
 
 
 @dataclass
@@ -128,6 +152,7 @@ class _Registration:
     device: Device
     public_key: PublicKey
     stored: dict[int, _Stored] = field(default_factory=dict)
+    closed: set[int] = field(default_factory=set)
     judged_through: int = 0
     effective_at_ms: int | None = None
 
@@ -141,23 +166,24 @@ class _Registration:
     def accepts(self, event: DeviceEvent) -> bool:
         return event.device_id == self.device.id and event.is_signed_by(self.public_key)
 
-    def numbers(self, events: Sequence[DeviceEvent]) -> list[int]:
+    def numbers(self, events: Sequence[DeviceEvent]) -> list[int | None]:
         """The number each entry takes in this device's log.
 
-        An entry without a number of this device's own takes the one its place in the batch
-        implies, so it is quarantined and acknowledged and cannot hold up the events around it.
+        An entry without a number of this device's own fills the hole that the device's own
+        numbering leaves for it, so it cannot hold up the events behind it. Without a hole it
+        takes none: a number given to it could be the device's next honest one.
         """
-        own = [event.sequence if self._claims_a_number(event) else None for event in events]
-        numbers: list[int] = []
-        for place, number in enumerate(own):
+        numbers = [
+            event.sequence if self._claims_a_number(event) else self._number_kept_for(event)
+            for event in events
+        ]
+        below = self.judged_through
+        for place, number in enumerate(numbers):
             if number is None:
-                number = self._number_kept_for(events[place])
-            if number is None and numbers:
-                number = numbers[-1] + 1
-            if number is None:
-                following = next((n - i for i, n in enumerate(own[place:]) if n is not None), 0)
-                number = following if following > 0 else self.judged_through + 1
-            numbers.append(number)
+                behind = [n for n in (*numbers[place + 1 :], *self.stored) if n and n > below]
+                if behind and min(behind) > below + 1:
+                    number = numbers[place] = below + 1
+            below = number or below
         return numbers
 
     def _claims_a_number(self, event: DeviceEvent) -> bool:
@@ -183,18 +209,29 @@ class Arrival:
 
 
 class ReferenceServer:
-    def __init__(self, clock: Clock, settings: CustodySettings = DEFAULT_SETTINGS) -> None:
+    def __init__(
+        self,
+        clock: Clock,
+        settings: CustodySettings = DEFAULT_SETTINGS,
+        *,
+        test_mode: bool = False,
+    ) -> None:
+        self._test_mode = test_mode
         self._clock = clock
         self._settings = settings
         self._devices: dict[str, _Registration] = {}
         self._parcels: dict[str, ParcelRecord] = {}
         self._grants: dict[str, Grant] = {}
         self._handovers: dict[tuple[str, str], AppliedHandover] = {}
+        self._applied: dict[tuple[str, str], _Stored] = {}
+        self.gap_decisions: list[GapDecision] = []
         self._pending: list[_Stored] = []
         self._batch_count = 0
         self.arrivals: list[Arrival] = []
 
     def register_device(self, device: Device, public_key: PublicKey) -> None:
+        if public_key.key_id in PUBLISHED_TEST_KEY_IDS and not self._test_mode:
+            raise PublishedKeyError("a key from the shared vectors cannot be paired")
         self._devices[device.id] = _Registration(device, public_key)
 
     def register_parcel(self, record: ParcelRecord) -> None:
@@ -220,12 +257,46 @@ class ReferenceServer:
 
     def final_verdict(self, event: DeviceEvent) -> Verdict | None:
         """None when this exact event never arrived."""
-        for registration in self._devices.values():
-            for stored in registration.stored.values():
-                if stored.event.hash == event.hash:
-                    return stored.verdict
+        stored = self._find(event)
+        if stored is not None:
+            return stored.verdict
         seen = [arrival.verdict for arrival in self.arrivals if arrival.event.hash == event.hash]
         return seen[-1] if seen else None
+
+    def held_hash(self, device_id: str, sequence: int) -> str:
+        return self._devices[device_id].stored[sequence].event.hash
+
+    def is_confirmed(self, event: DeviceEvent) -> bool:
+        """The other holder's device has reported the same hand-off."""
+        stored = self._find(event)
+        return stored is not None and stored.confirmed
+
+    def _find(self, event: DeviceEvent) -> _Stored | None:
+        return next(
+            (
+                stored
+                for registration in self._devices.values()
+                for stored in registration.stored.values()
+                if stored.event.hash == event.hash
+            ),
+            None,
+        )
+
+    def close_gap(self, device_id: str, reason: str, decided_by: str) -> GapDecision:
+        """Give up on the first missing numbers, so the events behind them are judged."""
+        registration = self._devices[device_id]
+        first_missing = registration.judged_through + 1
+        behind = min((n for n in registration.stored if n > first_missing), default=None)
+        if behind is None:
+            raise LookupError("no event waits behind a missing number")
+        if self._clock.now_ms() - registration.stored[behind].received_at_ms < GAP_ALERT_MS:
+            raise ValueError("the missing events may still come")
+        decision = GapDecision(device_id, tuple(range(first_missing, behind)), reason, decided_by)
+        self.gap_decisions.append(decision)
+        registration.closed.update(decision.missing)
+        registration.judged_through = behind - 1
+        self._judge_in_order(registration)
+        return decision
 
     def exchange(self, batch: EventBatch) -> BatchAck:
         registration = self._devices.get(batch.device_id)
@@ -238,10 +309,11 @@ class ReferenceServer:
         conflicts = [
             number
             for number, event in numbered
-            if registration.stored[number].event.hash != event.hash
+            if number in registration.stored
+            and registration.stored[number].event.hash != event.hash
         ]
         for (number, event), repeat in zip(numbered, repeats, strict=True):
-            verdict = repeat or registration.stored[number].verdict
+            verdict = repeat or registration.stored[number or 0].verdict
             self.arrivals.append(Arrival(self._batch_count, event, verdict))
         return BatchAck(
             batch_id=batch.batch_id,
@@ -256,9 +328,15 @@ class ReferenceServer:
         self._recheck(tuple(self._pending))
 
     def _receive(
-        self, registration: _Registration, number: int, event: DeviceEvent
+        self, registration: _Registration, number: int | None, event: DeviceEvent
     ) -> Verdict | None:
-        """Store a new number and return None, or judge an event whose number is taken."""
+        """Store a new number and return None, or judge an event that gets no number."""
+        if number is None:
+            if _read(event) is None:
+                return Verdict("QUARANTINED", "MALFORMED")
+            return Verdict("QUARANTINED", "BAD_SIGNATURE", ("FLAG_DEVICE",))
+        if number in registration.closed:
+            return Verdict("QUARANTINED", "GAP_CLOSED")
         held = registration.stored.get(number)
         readable = _read(event) is not None
         if held is None:
@@ -313,21 +391,38 @@ class ReferenceServer:
             decision = Decision("QUARANTINED", "MALFORMED")
         elif isinstance(payload, Movement):
             stored.custody = payload.to_rule(_custody_kind(event.kind), event.occurred_at_ms)
-            stored.paper_code = payload.paper_code if isinstance(payload, Manual) else None
+            stored.paper = payload if isinstance(payload, Manual) else None
             context = self._context(stored.custody, stored)
             decision = judge_event(stored.custody, stored.receipt, context)
         else:
             decision = judge_envelope(stored.receipt, stored.device) or Decision("APPLY")
-        stored.verdict = Verdict.of(decision)
+        stored.verdict = Verdict.of(decision).flagged(
+            *self._own_flags(registration, number, stored)
+        )
         if decision.outcome != "QUARANTINED":
             registration.effective_at_ms = effective_time_ms(
                 event.occurred_at_ms, stored.receipt, self._settings.clock_skew_ms
             )
         self._follow_up(stored, decision)
 
+    @staticmethod
+    def _own_flags(
+        registration: _Registration, number: int, stored: _Stored
+    ) -> tuple[ServerFlag, ...]:
+        flags: list[ServerFlag] = []
+        if number - 1 in registration.closed:
+            flags.append("AFTER_GAP")
+        if stored.paper is not None:
+            age_ms = stored.received_at_ms - stored.paper.stated_at_ms
+            if not 0 <= age_ms <= PAPER_MAX_AGE_MS:
+                flags.append("STATED_TIME_SUSPECT")
+        return tuple(flags)
+
     def _follow_up(self, stored: _Stored, decision: Decision) -> None:
         if stored.custody is None:
             return
+        if "CONFIRMS_PAIR" in decision.flags:
+            self._applied[stored.custody.handover_id, stored.custody.parcel_id].confirmed = True
         if decision.outcome == "PENDING":
             self._pending.append(stored)
         elif decision.outcome == "APPLY":
@@ -345,6 +440,7 @@ class ReferenceServer:
         record = self._parcels[event.parcel_id]
         effective = replace(event, occurred_at_ms=effective_at_ms)
         record.take(effective, decision.movement, stored.device.id)
+        self._applied[event.handover_id, event.parcel_id] = stored
         self._handovers[event.handover_id, event.parcel_id] = AppliedHandover(
             event.kind,
             event.handover_id,
@@ -393,7 +489,11 @@ class ReferenceServer:
             parcel=record.parcel if record else None,
             leg_kind=record.legs.get(event.leg_id or "") if record else None,
             grant=self._grants.get(event.grant_id or ""),
-            paper_code_valid=printed is not None and printed == stored.paper_code,
+            paper_code_valid=(
+                printed is not None
+                and stored.paper is not None
+                and printed == stored.paper.paper_code
+            ),
             applied_handover=self._handovers.get((event.handover_id, event.parcel_id)),
             settings=self._settings,
         )
