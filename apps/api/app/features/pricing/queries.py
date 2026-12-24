@@ -7,21 +7,27 @@ from sqlalchemy import ColumnElement, and_, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.features.capacity.queries import OpenDestinations
-from app.features.locations.queries import BookableLocation, LocationKind
+from app.features.locations.queries import (
+    BookableLocation,
+    LocationKind,
+    SqlLocationsForBooking,
+)
 from app.features.pricing.domain.quoting import (
+    AskedOption,
+    ChosenAgain,
     DestinationKind,
     Handling,
+    PriceLine,
     Quote,
     QuotedOption,
     QuotedPlace,
     QuoteRequest,
     compose,
     expiry,
-    expiry_of,
     pick,
 )
 from app.features.pricing.domain.rate_card import CardStatus
-from app.features.pricing.domain.rates import CardKind, LegKind, Rate, RuleTerms
+from app.features.pricing.domain.rates import CardKind, LegKind, Rate, RuleTerms, Service
 from app.features.pricing.policy import PricingPolicy
 from app.features.pricing.tables import RateCardRow, RateRuleRow, to_rate, to_terms
 from app.features.settings.queries import (
@@ -35,7 +41,18 @@ from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 from app.shared.tenancy import Reach, within
 
-__all__ = ["Quote", "QuoteRequest", "QuotedOption", "RateCardQueries", "SqlParcelQuotes"]
+__all__ = [
+    "ChosenAgain",
+    "DestinationKind",
+    "LegKind",
+    "PriceLine",
+    "Quote",
+    "QuoteRequest",
+    "QuotedOption",
+    "RateCardQueries",
+    "Service",
+    "SqlParcelQuotes",
+]
 
 DESTINATION_OF = {
     LocationKind.POINT: DestinationKind.POINT,
@@ -162,39 +179,61 @@ class SqlParcelQuotes:
         now: datetime,
         settings: SqlSettingValues,
         destinations: OpenDestinations,
+        places: SqlLocationsForBooking,
         policy: PricingPolicy,
     ) -> None:
         self._session = session
         self._now = now
         self._settings = settings
         self._destinations = destinations
+        self._places = places
         self._policy = policy
 
     def quote(self, actor: Actor, request: QuoteRequest) -> Quote:
         self._policy.quote(actor)
-        return self._priced(request, expiry(self._now, self._valid_for()))
+        place = self._with_room(request.location_id)
+        return self._priced(request, place, expiry(self._now, self._valid_for()))
 
-    def chosen(self, request: QuoteRequest, option_id: str) -> QuotedOption:
-        expires_at = expiry_of(option_id, self._now, self._valid_for())
-        return pick(self._priced(request, expires_at), option_id)
+    def chosen(self, option_id: str) -> ChosenAgain:
+        """Prices the choice again from what is in force now. Room is not looked at: the hold
+        decides that, under a lock."""
+        valid_for = self._valid_for()
+        asked = AskedOption.read(option_id, self._now, valid_for)
+        place = self._accepting(asked.request.location_id)
+
+        def priced_until(expires_at: datetime) -> QuotedOption:
+            return pick(self._priced(asked.request, place, expires_at), asked.service)
+
+        option = priced_until(asked.expires_at)
+        stands = option.id == option_id
+        return ChosenAgain(
+            option=option if stands else priced_until(expiry(self._now, valid_for)),
+            stands=stands,
+            quoted_total=asked.total,
+            from_area=asked.request.from_area,
+            to_area=place.area if place else asked.request.to_area or "",
+        )
 
     def _valid_for(self) -> timedelta:
         minutes = self._settings.value(PRICING_QUOTE_VALID_MINUTES, self._now)
         return timedelta(minutes=minutes)
 
-    def _priced(self, request: QuoteRequest, expires_at: datetime) -> Quote:
+    def _priced(
+        self, request: QuoteRequest, place: QuotedPlace | None, expires_at: datetime
+    ) -> Quote:
         currency = self._settings.value(PRICING_CURRENCY, self._now)
-        place = self._place(request.location_id)
         areas = {area_key(request.from_area)}
         areas |= {area_key(area) for area in (request.to_area, place and place.area) if area}
         rates = self._rates(areas, request.size.weight_g, currency)
         return compose(request, place, rates, currency, expires_at)
 
-    def _place(self, location_id: UUID | None) -> QuotedPlace | None:
-        if location_id is None:
-            return None
-        found = self._destinations.find(location_id, self._now)
+    def _with_room(self, location_id: UUID | None) -> QuotedPlace | None:
+        found = self._destinations.find(location_id, self._now) if location_id else None
         return as_quoted(found) if found else None
+
+    def _accepting(self, location_id: UUID | None) -> QuotedPlace | None:
+        found = self._places.find(location_id, self._now) if location_id else None
+        return as_quoted(found) if found and found.accepts_parcels else None
 
     def _rates(self, areas: set[str], weight_g: int, currency: str) -> Sequence[Rate]:
         """Every rule in force that could price this parcel between these areas."""

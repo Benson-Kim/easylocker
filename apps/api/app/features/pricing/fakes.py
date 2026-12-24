@@ -3,13 +3,13 @@ from datetime import timedelta
 from uuid import UUID
 
 from app.features.pricing.domain.quoting import (
+    AskedOption,
+    ChosenAgain,
     Quote,
-    QuotedOption,
     QuotedPlace,
     QuoteRequest,
     compose,
     expiry,
-    expiry_of,
     pick,
 )
 from app.features.pricing.domain.rates import Rate
@@ -42,10 +42,16 @@ class InMemoryQuotes:
         expires_at = expiry(self._clock.now(), self._valid_for)
         return compose(request, self._place(request), self.rates, self._currency, expires_at)
 
-    def chosen(self, request: QuoteRequest, option_id: str) -> QuotedOption:
-        expires_at = expiry_of(option_id, self._clock.now(), self._valid_for)
-        quote = compose(request, self._place(request), self.rates, self._currency, expires_at)
-        return pick(quote, option_id)
+    def chosen(self, option_id: str) -> ChosenAgain:
+        asked = AskedOption.read(option_id, self._clock.now(), self._valid_for)
+        request, place = asked.request, self._place(asked.request)
+        quote = compose(request, place, self.rates, self._currency, asked.expires_at)
+        option = pick(quote, asked.service)
+        stands = option.id == option_id
+        if not stands:
+            option = pick(self.quote(request), asked.service)
+        to_area = place.area if place else request.to_area or ""
+        return ChosenAgain(option, stands, asked.total, request.from_area, to_area)
 
     def _place(self, request: QuoteRequest) -> QuotedPlace | None:
         return self._places.get(request.location_id) if request.location_id else None

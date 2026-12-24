@@ -3,10 +3,10 @@
 import pytest
 from devdb.callers import settings_for
 from devdb.identity import Service, done, refusal
+from devdb.partners import stand_ins
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from app.partners import stand_ins
 
 
 @pytest.fixture

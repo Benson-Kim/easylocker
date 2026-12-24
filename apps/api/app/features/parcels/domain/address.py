@@ -22,8 +22,11 @@ class Address:
     organisation_id: str
     text: str = field(repr=False)
     landmark: str | None = field(default=None, repr=False)
+    area: str | None = field(default=None, repr=False)
     pin: Pin | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         require_text(self.id, "an address id")
         require_text(self.text, "the address")
+        if self.area is not None:
+            require_text(self.area, "the area")

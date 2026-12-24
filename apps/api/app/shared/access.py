@@ -27,6 +27,8 @@ class Permission(str, Enum):
     NOTIFICATIONS_READ = "notifications.read"
     ORGANISATIONS_READ = "organisations.read"
     ORGANISATIONS_REGISTER = "organisations.register"
+    ORGANISATIONS_REVIEW = "organisations.review"
+    ORGANISATIONS_SUSPEND = "organisations.suspend"
     ORGANISATIONS_UPDATE = "organisations.update"
     PARCELS_BOOK = "parcels.book"
     PARCELS_CANCEL = "parcels.cancel"

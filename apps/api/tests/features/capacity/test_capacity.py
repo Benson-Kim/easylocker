@@ -22,7 +22,7 @@ HUGE = ParcelSize(5000, 200, 100, 1000)
 
 
 def reserve(places: Places, location: str, parcel: UUID | None = None) -> UUID:
-    parcel = parcel or uuid4()
+    parcel = parcel or places.parcel()
     places.run(lambda uow: capacity_commands(uow).reserve(parcel, UUID(location), SMALL))
     return parcel
 
@@ -92,7 +92,7 @@ def test_two_reservations_for_the_last_place(places: Places) -> None:
 
 
 def test_parcel_cannot_hold_twice(places: Places) -> None:
-    host, parcel = places.host(), uuid4()
+    host, parcel = places.host(), places.parcel()
     here, there = places.ready(host)["id"], places.ready(host)["id"]
 
     results = at_once(
@@ -150,7 +150,8 @@ def test_the_reservation_time_is_a_setting(places: Places) -> None:
     body = {"version": 0, "value": 2, "location_id": location}
     places.operations().send("PUT", "/settings/capacity.reservation_hours", body)
 
-    ends = places.run(lambda uow: capacity_commands(uow).reserve(uuid4(), UUID(location), SMALL))
+    parcel = places.parcel()
+    ends = places.run(lambda uow: capacity_commands(uow).reserve(parcel, UUID(location), SMALL))
 
     assert ends == places.clock.now() + timedelta(hours=2)
 
@@ -160,7 +161,7 @@ def test_an_arrival_is_a_fact_even_when_the_location_is_full(places: Places) -> 
     parcel = reserve(places, location)
 
     expected = occupy(places, location, parcel)
-    stray = occupy(places, location, uuid4())
+    stray = occupy(places, location, places.parcel())
 
     assert (expected.unexpected, expected.over_limit) == (False, False)
     assert (stray.unexpected, stray.over_limit) == (True, True)
@@ -356,12 +357,14 @@ class Real:
 @pytest.mark.parametrize("real", [True, False], ids=["real", "fake"])
 def test_both_parcel_capacities_answer_alike(places: Places, real: bool) -> None:
     here, there, shut = uuid4(), uuid4(), uuid4()
+    one, two = uuid4(), uuid4()
     capacity: ParcelCapacity
     if real:
         host = places.host()
         here = UUID(places.ready(host, max_parcels=1)["id"])
         there = UUID(places.ready(host, max_parcels=1)["id"])
         shut = UUID(places.register(host)["id"])
+        one, two = places.parcel(), places.parcel()
         capacity = Real(places)
     else:
         capacity = fake = InMemoryCapacity(places.clock)
@@ -370,7 +373,6 @@ def test_both_parcel_capacities_answer_alike(places: Places, real: bool) -> None
             fake.put(
                 place, Space.counted(accepts_new_parcels=takes, max_parcel=limit, max_parcels=1)
             )
-    one, two = uuid4(), uuid4()
 
     assert capacity.reserve(one, here, SMALL) == places.clock.now() + timedelta(hours=24)
     assert refusal(lambda: capacity.reserve(one, here, SMALL)) == "accepted"

@@ -25,6 +25,8 @@ Draining is offered by the capacity feature, which knows whether anything is ins
 - `find(location_id, at)` returns a `BookableLocation`, or None for an unknown location and for a hub. It says whether the location accepts parcels, not whether it has room.
 - `pickup_deadline(location_id, arrived_at, open_for)` counts opening hours only, in the location's time zone.
 
+`directory(session, ids, at)` describes many locations at once, hubs too. `hub_for(session, area)` is the hub a route goes through until the routing unit decides.
+
 `LocationSpaces` lets capacity lock a location inside its own transaction. `offerable` is the one SQL rule for "may be offered": active, a destination kind, terms in force.
 
 `ActivationRequirements` asks whether the contract, the compliance records and the device are in order. Until those features exist, `NothingOnRecord` says they are not. **No location can be activated in a running system before that adapter is replaced.** Tests use `NothingMissing`.

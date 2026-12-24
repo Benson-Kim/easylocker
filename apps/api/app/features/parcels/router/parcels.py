@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, Field, model_validator
 
 from app.features.parcels.commands.booking import BookParcel
 from app.features.parcels.commands.changes import CancelParcel, RequestReturn
+from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.domain.facts import CancelReason
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.values import Destination, DestinationKind
@@ -33,9 +34,12 @@ from app.features.parcels.router.views import (
 from app.features.parcels.wiring import (
     ParcelPartners,
     book_parcel,
+    booking_throttle,
     cancel_parcel,
     parcel_queries,
     request_return,
+    show_parcel,
+    show_parcels,
 )
 from app.shared.access import Permission
 from app.shared.http.access import requires
@@ -54,7 +58,12 @@ def connected_partners(request: Request) -> ParcelPartners:
     return partners
 
 
+def current_throttle(request: Request) -> BookingThrottle:
+    return booking_throttle(request.app.state.rate_limiter)
+
+
 Partners = Annotated[ParcelPartners, Depends(connected_partners)]
+Throttle = Annotated[BookingThrottle, Depends(current_throttle)]
 
 
 class DestinationRequest(RequestModel):
@@ -96,7 +105,7 @@ class SizeRequest(RequestModel):
 
 class NewBooking(RequestModel):
     quote_id: UUID
-    option_id: Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
+    option_id: Annotated[str, Field(min_length=1, max_length=2600, pattern=r"^[A-Za-z0-9_-]+$")]
     destination: DestinationRequest
     recipient: RecipientRequest
     size: SizeRequest
@@ -160,10 +169,8 @@ def list_parcels(
 ) -> Any:
     """Newest first. `search` takes a tracking number, a phone number, its last four digits, or
     words of the recipient's name."""
-    actor = reads.context.actor
-    return reads.run(
-        lambda session: parcel_queries(session, partners).page(actor, wanted, paging),
-        view=ParcelPage,
+    return reads.run_recorded(
+        lambda uow: show_parcels(uow, partners, wanted, paging), view=ParcelPage
     )
 
 
@@ -171,10 +178,8 @@ def list_parcels(
     "/{parcel_id}", response_model=ParcelView, dependencies=[requires(Permission.PARCELS_READ)]
 )
 def read_parcel(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
-    actor = reads.context.actor
-    return reads.run(
-        lambda session: parcel_answer(parcel_queries(session, partners).one(actor, parcel_id)),
-        view=ParcelView,
+    return reads.run_recorded(
+        lambda uow: parcel_answer(show_parcel(uow, partners, parcel_id)), view=ParcelView
     )
 
 
@@ -184,29 +189,31 @@ def read_parcel(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> An
     response_model=BookingReceipt,
     dependencies=[requires(Permission.PARCELS_BOOK)],
 )
-def book(sent: NewBooking, writes: SignedInWrites, partners: Partners) -> Any:
+def book(sent: NewBooking, writes: SignedInWrites, partners: Partners, throttle: Throttle) -> Any:
     """Refused with `price_changed` when the price moved: `details` then holds the new quote_id
     and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when
-    the recipient may not pay on delivery."""
+    the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was
+    told that too often."""
     command = sent.command()
+    throttle.booking(writes.context.actor)
     return writes.run(
-        lambda uow: booking_receipt(book_parcel(uow, partners).handle(command)),
-        permit=lambda uow: book_parcel(uow, partners).permit(),
+        lambda uow: booking_receipt(book_parcel(uow, partners, throttle).handle(command)),
+        permit=lambda uow: book_parcel(uow, partners, throttle).permit(),
         view=BookingReceipt,
         status_code=201,
     )
 
 
 def _latest(writes: Writes, partners: ParcelPartners, parcel_id: UUID) -> Latest:
-    actor = writes.context.actor
+    actor, now = writes.context.actor, writes.context.now()
     return Latest(
         Subject("parcel", parcel_id),
-        lambda session: parcel_answer(parcel_queries(session, partners).one(actor, parcel_id)),
+        lambda session: parcel_answer(parcel_queries(session, partners, now).one(actor, parcel_id)),
     )
 
 
 def _standing(uow: UnitOfWork, partners: ParcelPartners, parcel: Parcel) -> dict[str, Any]:
-    queries = parcel_queries(uow.session, partners)
+    queries = parcel_queries(uow.session, partners, uow.context.now())
     return parcel_answer(queries.one(uow.context.actor, UUID(parcel.id)))
 
 

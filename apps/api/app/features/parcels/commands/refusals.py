@@ -42,6 +42,20 @@ def address_not_found() -> NotFound:
     return NotFound("This address was not found.", code="address_not_found")
 
 
+def address_without_area() -> Conflict:
+    return Conflict(
+        "This address has no area, so its price cannot be checked. Enter it again with its area.",
+        code="address_without_area",
+    )
+
+
+def no_route() -> Conflict:
+    return Conflict(
+        "No hub can move a parcel between these two areas yet.",
+        code="no_route",
+    )
+
+
 def location_not_found() -> NotFound:
     return NotFound("This pickup place was not found.", code="location_not_found")
 

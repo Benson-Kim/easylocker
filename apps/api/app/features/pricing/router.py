@@ -216,6 +216,7 @@ class MissingOptionItem(BaseModel):
 class QuoteView(ReadView):
     model_config = ConfigDict(from_attributes=True)
 
+    quote_id: UUID = Field(description="Send it with the option chosen. It books one parcel.")
     options: list[QuotedOptionItem]
     missing: list[MissingOptionItem]
 

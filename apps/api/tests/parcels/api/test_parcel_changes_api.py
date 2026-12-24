@@ -2,11 +2,11 @@ from uuid import UUID, uuid4
 
 import pytest
 from devdb.clock import FrozenClock
+from devdb.partners import stand_ins
 from sqlalchemy import select
 
 from app.features.parcels.consumers import parcel_consumers
 from app.features.parcels.fakes import LOCKER, POINT, FakePartners
-from app.partners import stand_ins
 from app.shared.consumers import Message, PermanentFailure, Work
 from app.shared.outbox import OutboxRow
 from app.shared.ports import Subject
@@ -144,7 +144,7 @@ def delivered(api, clock, subject: Subject | None) -> tuple[Message, Work]:
 def test_the_space_of_a_cancelled_parcel_is_given_back_once(client, api, clock) -> None:
     fakes, parcel_id = FakePartners(), uuid4()
     fakes.capacity.held = {str(parcel_id): LOCKER, "other": LOCKER}
-    (consumer,) = parcel_consumers(lambda: stand_ins(fakes))
+    (consumer,) = parcel_consumers(stand_ins(fakes))
     for _ in range(2):
         consumer.handle(*delivered(api, clock, Subject("parcel", parcel_id)))
 
