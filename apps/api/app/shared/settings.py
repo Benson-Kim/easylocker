@@ -1,10 +1,11 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, PostgresDsn, RedisDsn, SecretStr, field_validator, model_validator
+from pydantic import AfterValidator, Field, PostgresDsn, RedisDsn, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.shared.keys import KeyRing
 from app.shared.request_hash import RequestHasher
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
@@ -26,26 +27,49 @@ class DatabaseSettings(EnvironmentSettings):
         return self.environment in DEVELOPMENT_ENVIRONMENTS
 
 
-class Settings(DatabaseSettings):
-    redis_url: RedisDsn = Field(repr=False)
-    request_hash_keys: SecretStr
-    stub_actor_enabled: bool = False
+def _refuse_unusable_keys(value: SecretStr) -> SecretStr:
+    KeyRing.parse(value.get_secret_value())
+    return value
 
-    @field_validator("request_hash_keys")
-    @classmethod
-    def refuse_unusable_keys(cls, value: SecretStr) -> SecretStr:
-        RequestHasher.parse(value.get_secret_value())
-        return value
+
+Keys = Annotated[SecretStr, AfterValidator(_refuse_unusable_keys)]
+
+
+class CodeSettings(DatabaseSettings):
+    """What the worker needs to make sign-in codes."""
+
+    login_code_keys: Keys
+
+    @property
+    def login_code_key_ring(self) -> KeyRing:
+        return KeyRing.parse(self.login_code_keys.get_secret_value())
+
+
+class Settings(CodeSettings):
+    redis_url: RedisDsn = Field(repr=False)
+    request_hash_keys: Keys
+    tax_id_keys: Keys
+    tax_id_index_key: Keys
 
     @property
     def request_hasher(self) -> RequestHasher:
         return RequestHasher.parse(self.request_hash_keys.get_secret_value())
 
-    @model_validator(mode="after")
-    def refuse_stub_actor_outside_development(self) -> "Settings":
-        if self.stub_actor_enabled and not self.in_development:
-            raise ValueError("STUB_ACTOR_ENABLED is only allowed when ENVIRONMENT is local or test")
-        return self
+    @property
+    def tax_id_key_ring(self) -> KeyRing:
+        return KeyRing.parse(self.tax_id_keys.get_secret_value())
+
+    @field_validator("tax_id_index_key")
+    @classmethod
+    def refuse_a_second_index_key(cls, value: SecretStr) -> SecretStr:
+        if len(KeyRing.parse(value.get_secret_value()).keys) != 1:
+            raise ValueError("the index is made with exactly one key; see the identity runbook")
+        return value
+
+    @property
+    def tax_id_index_secret(self) -> bytes:
+        ring = KeyRing.parse(self.tax_id_index_key.get_secret_value())
+        return ring.keys[ring.current]
 
 
 class MigrationSettings(EnvironmentSettings):

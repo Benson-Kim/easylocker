@@ -1,0 +1,49 @@
+.message {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--el-space-sm);
+  padding: var(--el-space-xxxl) 0 0;
+}
+
+.iconBox {
+  margin: 0;
+}
+
+.icon {
+  color: var(--el-color-text-secondary);
+}
+
+.failed {
+  color: var(--el-tone-failed-text);
+}
+
+.title {
+  max-width: var(--el-measure-message-width);
+  font-size: var(--el-font-title-size);
+  line-height: var(--el-font-title-line);
+  font-weight: var(--el-font-bold);
+  text-wrap: balance;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-sm);
+  max-width: var(--el-measure-message-width);
+  color: var(--el-color-text);
+  line-height: var(--el-font-body-line);
+}
+
+.actions {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  gap: var(--el-space-sm);
+  width: var(--el-shell-action-width);
+  margin: 0;
+}
+
+.actions > * {
+  margin: 0;
+}

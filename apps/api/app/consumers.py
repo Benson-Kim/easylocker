@@ -1,5 +1,6 @@
+from app.features.identity.consumers import sign_in_code_consumer
 from app.features.parcels.consumers import parcel_consumers
 from app.partners import configured_parcel_partners
 from app.shared.consumers import Consumers
 
-CONSUMERS = Consumers(parcel_consumers(configured_parcel_partners))
+CONSUMERS = Consumers([sign_in_code_consumer(), *parcel_consumers(configured_parcel_partners)])

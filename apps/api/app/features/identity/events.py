@@ -1,0 +1,3 @@
+from app.shared.ports import Topic
+
+SIGN_IN_CODE_REQUESTED = Topic("identity.sign_in_code_requested")

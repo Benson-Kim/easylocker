@@ -1,0 +1,115 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--el-space-xs);
+  min-width: 0;
+  min-height: var(--el-size-touch);
+  padding: 0 var(--el-space-xs) 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--el-color-on-dark);
+  font: inherit;
+  font-weight: var(--el-font-bold);
+  text-align: left;
+}
+
+.pressable {
+  cursor: pointer;
+}
+
+.trigger:focus-visible {
+  outline-color: var(--el-color-brand);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.arrow {
+  flex: none;
+  font-size: var(--el-measure-icon-tiny);
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--el-measure-avatar);
+  height: var(--el-measure-avatar);
+  border-radius: var(--el-radius-tag);
+  background: var(--el-color-brand);
+  color: var(--el-color-ink);
+  font-weight: var(--el-font-bold);
+}
+
+.large {
+  width: var(--el-measure-avatar-large);
+  height: var(--el-measure-avatar-large);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--el-space-sm);
+  width: 100%;
+  min-height: var(--el-measure-choice-row);
+  padding: var(--el-space-xs) var(--el-space-sm);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-control);
+  background: var(--el-color-surface);
+  color: var(--el-color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--el-color-page);
+}
+
+.option:not(.inUse) .avatar {
+  background: var(--el-color-surface-sunk);
+}
+
+.inUse,
+.inUse:hover {
+  border: var(--el-measure-edge-strong) solid var(--el-color-ink);
+  background: var(--el-color-brand-soft);
+}
+
+.words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.optionName,
+.roles {
+  display: block;
+}
+
+.optionName {
+  font-weight: var(--el-font-bold);
+}
+
+.roles {
+  color: var(--el-color-text-secondary);
+}
+
+.badge {
+  display: flex;
+  align-items: center;
+  gap: var(--el-space-xs);
+  font-weight: var(--el-font-bold);
+}

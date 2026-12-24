@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 
 import type { FieldCore } from "./fieldCore";
-import { beginPairing, completePairing, loadPairing, unpair } from "./pairing";
+import { beginPairing, completePairing, readPairing, unpair } from "./pairing";
 import type { Fault } from "./testing/memoryStore";
 import {
   DEVICE_ID,
@@ -197,37 +197,43 @@ test("pairing can be interrupted anywhere and then finished", async () => {
     platformKey: { alg: "ed25519", publicKey: "ab".repeat(32) } as const,
     verifierKey: "cd".repeat(32),
   };
-  for (const failure of ["key 1", "key 2", "disk 1", "disk 5", "disk 8", "disk 9"]) {
+  const failures = [
+    ...["key 1", "key 2"],
+    ...Array.from({ length: 18 }, (_, index) => `disk ${index + 1}`),
+  ];
+  for (const failure of failures) {
     const phone = new TestPhone();
     const [where, step] = failure.split(" ");
     if (where === "key") phone.keys.failAt = Number(step);
     else phone.disk.failAt(Number(step), "POWER");
     const pair = async () => {
-      const publicKey = await beginPairing(phone.keys, phone.random);
-      await completePairing(phone, registration);
-      return publicKey;
+      const { key } = await beginPairing(phone.parts);
+      await completePairing(phone.parts, registration);
+      return key;
     };
     await expect(pair()).rejects.toMatchObject({ code: "STORAGE_FAILED" });
     phone.disk.restart();
-    expect(await loadPairing(phone.keys)).toBeNull();
-    const publicKey = await pair();
-    expect((await loadPairing(phone.keys))?.signer).toMatchObject(publicKey);
+    expect((await readPairing(phone.parts)).state).toBe("NEVER_PAIRED");
+    const key = await pair();
+    expect(await readPairing(phone.parts)).toMatchObject({ pairing: { signer: key } });
     expect((await phone.open()).log.health).toEqual({ state: "SOUND", repaired: false });
   }
 });
 
 test("unpairing is refused over unsent events, and can be finished after a crash", async () => {
   const phone = await phoneWithHistory();
-  await expect(unpair(phone)).rejects.toMatchObject({ code: "UNSENT_EVENTS" });
-  await expect(unpair(phone, { unsentEvents: 1 })).rejects.toMatchObject({ code: "UNSENT_EVENTS" });
+  await expect(unpair(phone.parts)).rejects.toMatchObject({ code: "UNSENT_EVENTS" });
+  await expect(unpair(phone.parts, { unsentEvents: 1 })).rejects.toMatchObject({
+    code: "UNSENT_EVENTS",
+  });
   expect(await phone.provenEvents()).toHaveLength(2);
   phone.keys.failAt = 1;
-  await expect(unpair(phone, { unsentEvents: 2 })).rejects.toMatchObject({
+  await expect(unpair(phone.parts, { unsentEvents: 2 })).rejects.toMatchObject({
     code: "STORAGE_FAILED",
   });
   const core = await phone.restart();
   expect(core.log.health).toMatchObject({ damage: "LOG_MISSING" });
   await expect(core.record(transfer("x"))).rejects.toMatchObject({ code: "LOG_DAMAGED" });
-  await unpair(phone);
-  expect(await loadPairing(phone.keys)).toBeNull();
+  await unpair(phone.parts);
+  expect((await readPairing(phone.parts)).state).toBe("NEVER_PAIRED");
 });

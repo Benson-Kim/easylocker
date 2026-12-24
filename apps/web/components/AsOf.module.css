@@ -1,0 +1,10 @@
+.line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--el-space-xs);
+  color: var(--el-color-text-secondary);
+}
+
+.icon {
+  font-size: var(--el-measure-icon-small);
+}

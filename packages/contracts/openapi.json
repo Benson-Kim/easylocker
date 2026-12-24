@@ -12,246 +12,6 @@
         "title": "ActorKind",
         "type": "string"
       },
-      "AddressItem": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "landmark": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Landmark"
-          },
-          "pin_latitude": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pin Latitude"
-          },
-          "pin_longitude": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pin Longitude"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "text",
-          "landmark",
-          "pin_latitude",
-          "pin_longitude"
-        ],
-        "title": "AddressItem",
-        "type": "object"
-      },
-      "AddressView": {
-        "properties": {
-          "as_of": {
-            "format": "date-time",
-            "title": "As Of",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "landmark": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Landmark"
-          },
-          "pin_latitude": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pin Latitude"
-          },
-          "pin_longitude": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pin Longitude"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "as_of",
-          "id",
-          "text",
-          "landmark",
-          "pin_latitude",
-          "pin_longitude"
-        ],
-        "title": "AddressView",
-        "type": "object"
-      },
-      "BookingReceipt": {
-        "description": "Kept whole, so a repeated booking gets exactly the first answer. It has nothing personal\nin it for that reason.",
-        "properties": {
-          "as_of": {
-            "format": "date-time",
-            "title": "As Of",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "destination_kind": {
-            "enum": [
-              "DOOR",
-              "POINT",
-              "LOCKER"
-            ],
-            "title": "Destination Kind",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "pay_on_delivery": {
-            "title": "Pay On Delivery",
-            "type": "string"
-          },
-          "price": {
-            "$ref": "#/components/schemas/PriceView"
-          },
-          "service": {
-            "enum": [
-              "SAME_DAY",
-              "NEXT_DAY",
-              "STANDARD"
-            ],
-            "title": "Service",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "BOOKED",
-              "READY",
-              "IN_TRANSIT",
-              "AT_HUB",
-              "OUT_FOR_DELIVERY",
-              "AT_POINT",
-              "IN_LOCKER",
-              "DISPUTED",
-              "EXPIRED",
-              "RETURNING",
-              "IN_CUSTODY",
-              "DELIVERED",
-              "RETURNED",
-              "CANCELLED",
-              "LOST",
-              "DAMAGED",
-              "DISPOSED"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "tracking_number": {
-            "title": "Tracking Number",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "as_of",
-          "id",
-          "version",
-          "created_at",
-          "tracking_number",
-          "status",
-          "service",
-          "destination_kind",
-          "price",
-          "pay_on_delivery"
-        ],
-        "title": "BookingReceipt",
-        "type": "object"
-      },
-      "Cancellation": {
-        "additionalProperties": false,
-        "properties": {
-          "note": {
-            "default": "",
-            "maxLength": 500,
-            "title": "Note",
-            "type": "string"
-          },
-          "reason": {
-            "enum": [
-              "CHANGED_MIND",
-              "BOOKED_BY_MISTAKE",
-              "NOT_PAID",
-              "SOLD_ELSEWHERE",
-              "OTHER"
-            ],
-            "title": "Reason",
-            "type": "string"
-          },
-          "version": {
-            "maximum": 2147483646.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "reason"
-        ],
-        "title": "Cancellation",
-        "type": "object"
-      },
       "Clash": {
         "description": "The record as it is now, for someone whose copy was out of date.",
         "properties": {
@@ -297,130 +57,18 @@
         "title": "Clash",
         "type": "object"
       },
-      "DestinationLabel": {
+      "CodeRequestView": {
         "properties": {
-          "kind": {
-            "enum": [
-              "DOOR",
-              "POINT",
-              "LOCKER"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+          "valid_for_seconds": {
+            "description": "How long a code works, if one was sent.",
+            "title": "Valid For Seconds",
+            "type": "integer"
           }
         },
         "required": [
-          "kind",
-          "name"
+          "valid_for_seconds"
         ],
-        "title": "DestinationLabel",
-        "type": "object"
-      },
-      "DestinationRequest": {
-        "additionalProperties": false,
-        "description": "A door takes address_id. A point or a locker takes location_id.",
-        "properties": {
-          "address_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address Id"
-          },
-          "kind": {
-            "enum": [
-              "DOOR",
-              "POINT",
-              "LOCKER"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "location_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location Id"
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "title": "DestinationRequest",
-        "type": "object"
-      },
-      "DestinationView": {
-        "properties": {
-          "address": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AddressItem"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "kind": {
-            "enum": [
-              "DOOR",
-              "POINT",
-              "LOCKER"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "location": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LocationView"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "required": [
-          "kind",
-          "name",
-          "location",
-          "address"
-        ],
-        "title": "DestinationView",
+        "title": "CodeRequestView",
         "type": "object"
       },
       "ErrorBody": {
@@ -452,19 +100,6 @@
             "title": "Code",
             "type": "string"
           },
-          "details": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What a screen needs to explain this code. The route gives its shape.",
-            "title": "Details"
-          },
           "fields": {
             "default": [],
             "items": {
@@ -472,6 +107,18 @@
             },
             "title": "Fields",
             "type": "array"
+          },
+          "given_by_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sent with the code missing_permission: the role that can give access.",
+            "title": "Given By Role"
           },
           "message": {
             "title": "Message",
@@ -524,84 +171,26 @@
         "title": "FieldProblem",
         "type": "object"
       },
-      "HandoffView": {
-        "description": "`unconfirmed` means only one side has reported it so far.",
+      "HeldOrganisationView": {
         "properties": {
-          "from_party": {
-            "$ref": "#/components/schemas/PartyView"
-          },
-          "movement": {
-            "title": "Movement",
-            "type": "string"
-          },
-          "occurred_at": {
-            "format": "date-time",
-            "title": "Occurred At",
-            "type": "string"
-          },
-          "on_paper": {
-            "title": "On Paper",
-            "type": "boolean"
-          },
-          "recorded_at": {
-            "format": "date-time",
-            "title": "Recorded At",
-            "type": "string"
-          },
-          "to_party": {
-            "$ref": "#/components/schemas/PartyView"
-          },
-          "unconfirmed": {
-            "title": "Unconfirmed",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "movement",
-          "from_party",
-          "to_party",
-          "occurred_at",
-          "recorded_at",
-          "unconfirmed",
-          "on_paper"
-        ],
-        "title": "HandoffView",
-        "type": "object"
-      },
-      "LocationView": {
-        "properties": {
-          "accepts_parcels": {
-            "title": "Accepts Parcels",
-            "type": "boolean"
-          },
-          "area": {
-            "title": "Area",
-            "type": "string"
-          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "POINT",
-              "LOCKER",
-              "DESK",
-              "HUB"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/OrganisationKind"
           },
           "name": {
             "title": "Name",
             "type": "string"
           },
-          "opening_hours": {
+          "roles": {
+            "description": "Every role the person holds there.",
             "items": {
-              "$ref": "#/components/schemas/OpeningHoursView"
+              "$ref": "#/components/schemas/Role"
             },
-            "title": "Opening Hours",
+            "title": "Roles",
             "type": "array"
           },
           "status": {
@@ -611,250 +200,88 @@
         },
         "required": [
           "id",
+          "name",
           "kind",
-          "name",
-          "area",
           "status",
-          "accepts_parcels",
-          "opening_hours"
+          "roles"
         ],
-        "title": "LocationView",
+        "title": "HeldOrganisationView",
         "type": "object"
       },
-      "NewAddress": {
-        "additionalProperties": false,
+      "InvitationView": {
         "properties": {
-          "landmark": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Landmark"
-          },
-          "pin": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PinRequest"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "text": {
-            "maxLength": 500,
-            "minLength": 3,
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text"
-        ],
-        "title": "NewAddress",
-        "type": "object"
-      },
-      "NewBooking": {
-        "additionalProperties": false,
-        "properties": {
-          "accepts_prohibited_items_rule": {
-            "title": "Accepts Prohibited Items Rule",
-            "type": "boolean"
-          },
-          "contents": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Contents",
-            "type": "string"
-          },
-          "declared_value": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Declared Value"
-          },
-          "destination": {
-            "$ref": "#/components/schemas/DestinationRequest"
-          },
-          "option_id": {
-            "maxLength": 64,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Option Id",
-            "type": "string"
-          },
-          "pay_on_delivery": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Pay On Delivery"
-          },
-          "quote_id": {
+          "id": {
             "format": "uuid",
-            "title": "Quote Id",
+            "title": "Id",
             "type": "string"
           },
-          "recipient": {
-            "$ref": "#/components/schemas/RecipientRequest"
+          "organisation_id": {
+            "format": "uuid",
+            "title": "Organisation Id",
+            "type": "string"
           },
-          "size": {
-            "$ref": "#/components/schemas/SizeRequest"
+          "organisation_name": {
+            "title": "Organisation Name",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
           }
         },
         "required": [
-          "quote_id",
-          "option_id",
-          "destination",
-          "recipient",
-          "size",
-          "contents",
-          "accepts_prohibited_items_rule",
-          "pay_on_delivery"
+          "id",
+          "organisation_id",
+          "organisation_name",
+          "role"
         ],
-        "title": "NewBooking",
+        "title": "InvitationView",
         "type": "object"
       },
-      "NewRecipient": {
-        "additionalProperties": false,
-        "properties": {
-          "address_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address Id"
-          },
-          "email": {
-            "anyOf": [
-              {
-                "maxLength": 254,
-                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "name": {
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "phone": {
-            "$ref": "#/components/schemas/PhoneRequest"
-          }
-        },
-        "required": [
-          "name",
-          "phone"
+      "LegalType": {
+        "enum": [
+          "individual",
+          "business"
         ],
-        "title": "NewRecipient",
-        "type": "object"
+        "title": "LegalType",
+        "type": "string"
       },
-      "OpeningHoursView": {
-        "properties": {
-          "closes": {
-            "title": "Closes",
-            "type": "string"
-          },
-          "opens": {
-            "title": "Opens",
-            "type": "string"
-          },
-          "weekday": {
-            "title": "Weekday",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "weekday",
-          "opens",
-          "closes"
-        ],
-        "title": "OpeningHoursView",
-        "type": "object"
-      },
-      "ParcelItem": {
+      "MemberItem": {
         "properties": {
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
           },
-          "currency": {
-            "title": "Currency",
+          "full_name": {
+            "description": "For an invited person, the name the inviter typed.",
+            "title": "Full Name",
             "type": "string"
-          },
-          "destination": {
-            "$ref": "#/components/schemas/DestinationLabel"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "pay_on_delivery": {
-            "title": "Pay On Delivery",
-            "type": "string"
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           },
-          "recipient_name": {
-            "title": "Recipient Name",
-            "type": "string"
+          "role": {
+            "$ref": "#/components/schemas/Role"
           },
           "status": {
-            "enum": [
-              "BOOKED",
-              "READY",
-              "IN_TRANSIT",
-              "AT_HUB",
-              "OUT_FOR_DELIVERY",
-              "AT_POINT",
-              "IN_LOCKER",
-              "DISPUTED",
-              "EXPIRED",
-              "RETURNING",
-              "IN_CUSTODY",
-              "DELIVERED",
-              "RETURNED",
-              "CANCELLED",
-              "LOST",
-              "DAMAGED",
-              "DISPOSED"
-            ],
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/MemberStatus"
           },
-          "tracking_number": {
-            "title": "Tracking Number",
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
             "type": "string"
           },
           "version": {
@@ -864,19 +291,18 @@
         },
         "required": [
           "id",
-          "version",
-          "created_at",
-          "tracking_number",
+          "user_id",
+          "full_name",
+          "phone",
+          "role",
           "status",
-          "recipient_name",
-          "destination",
-          "pay_on_delivery",
-          "currency"
+          "version",
+          "created_at"
         ],
-        "title": "ParcelItem",
+        "title": "MemberItem",
         "type": "object"
       },
-      "ParcelPage": {
+      "MemberPageView": {
         "properties": {
           "as_of": {
             "format": "date-time",
@@ -885,7 +311,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/ParcelItem"
+              "$ref": "#/components/schemas/MemberItem"
             },
             "title": "Items",
             "type": "array"
@@ -907,151 +333,23 @@
           "items",
           "next_cursor"
         ],
-        "title": "ParcelPage",
+        "title": "MemberPageView",
         "type": "object"
       },
-      "ParcelStanding": {
-        "description": "What changes when a seller cancels a parcel or asks for it back. Kept whole for a repeat,\nso it has nothing personal in it. Read the parcel for the rest.",
-        "properties": {
-          "as_of": {
-            "format": "date-time",
-            "title": "As Of",
-            "type": "string"
-          },
-          "can_cancel": {
-            "title": "Can Cancel",
-            "type": "boolean"
-          },
-          "can_request_return": {
-            "title": "Can Request Return",
-            "type": "boolean"
-          },
-          "cancel_reason": {
-            "anyOf": [
-              {
-                "enum": [
-                  "CHANGED_MIND",
-                  "BOOKED_BY_MISTAKE",
-                  "NOT_PAID",
-                  "SOLD_ELSEWHERE",
-                  "OTHER"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cancel Reason"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "BOOKED",
-              "READY",
-              "IN_TRANSIT",
-              "AT_HUB",
-              "OUT_FOR_DELIVERY",
-              "AT_POINT",
-              "IN_LOCKER",
-              "DISPUTED",
-              "EXPIRED",
-              "RETURNING",
-              "IN_CUSTODY",
-              "DELIVERED",
-              "RETURNED",
-              "CANCELLED",
-              "LOST",
-              "DAMAGED",
-              "DISPOSED"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "tracking_number": {
-            "title": "Tracking Number",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "as_of",
-          "id",
-          "version",
-          "tracking_number",
-          "status",
-          "cancel_reason",
-          "can_cancel",
-          "can_request_return"
+      "MemberStatus": {
+        "enum": [
+          "invited",
+          "active",
+          "removed"
         ],
-        "title": "ParcelStanding",
-        "type": "object"
+        "title": "MemberStatus",
+        "type": "string"
       },
-      "ParcelView": {
-        "description": "`handoffs` holds the newest 100, oldest first.",
+      "MemberView": {
         "properties": {
           "as_of": {
             "format": "date-time",
             "title": "As Of",
-            "type": "string"
-          },
-          "booked_via": {
-            "enum": [
-              "PORTAL",
-              "LINK",
-              "USSD",
-              "DESK",
-              "API"
-            ],
-            "title": "Booked Via",
-            "type": "string"
-          },
-          "can_cancel": {
-            "title": "Can Cancel",
-            "type": "boolean"
-          },
-          "can_request_return": {
-            "title": "Can Request Return",
-            "type": "boolean"
-          },
-          "cancel_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cancel Note"
-          },
-          "cancel_reason": {
-            "anyOf": [
-              {
-                "enum": [
-                  "CHANGED_MIND",
-                  "BOOKED_BY_MISTAKE",
-                  "NOT_PAID",
-                  "SOLD_ELSEWHERE",
-                  "OTHER"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cancel Reason"
-          },
-          "contents": {
-            "title": "Contents",
             "type": "string"
           },
           "created_at": {
@@ -1059,123 +357,36 @@
             "title": "Created At",
             "type": "string"
           },
-          "declared_value": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Declared Value"
-          },
-          "delivered_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Delivered At"
-          },
-          "destination": {
-            "$ref": "#/components/schemas/DestinationView"
-          },
-          "failed_attempts": {
-            "title": "Failed Attempts",
-            "type": "integer"
-          },
-          "handoffs": {
-            "items": {
-              "$ref": "#/components/schemas/HandoffView"
-            },
-            "title": "Handoffs",
-            "type": "array"
-          },
-          "has_earlier_handoffs": {
-            "title": "Has Earlier Handoffs",
-            "type": "boolean"
+          "full_name": {
+            "description": "For an invited person, the name the inviter typed.",
+            "title": "Full Name",
+            "type": "string"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "pay_on_delivery": {
-            "title": "Pay On Delivery",
-            "type": "string"
-          },
-          "pickup_deadline": {
+          "phone": {
             "anyOf": [
               {
-                "format": "date-time",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Pickup Deadline"
+            "title": "Phone"
           },
-          "price": {
-            "$ref": "#/components/schemas/PriceView"
-          },
-          "recipient": {
-            "$ref": "#/components/schemas/RecipientOnParcel"
-          },
-          "returned_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Returned At"
-          },
-          "service": {
-            "enum": [
-              "SAME_DAY",
-              "NEXT_DAY",
-              "STANDARD"
-            ],
-            "title": "Service",
-            "type": "string"
-          },
-          "size": {
-            "$ref": "#/components/schemas/SizeView"
+          "role": {
+            "$ref": "#/components/schemas/Role"
           },
           "status": {
-            "enum": [
-              "BOOKED",
-              "READY",
-              "IN_TRANSIT",
-              "AT_HUB",
-              "OUT_FOR_DELIVERY",
-              "AT_POINT",
-              "IN_LOCKER",
-              "DISPUTED",
-              "EXPIRED",
-              "RETURNING",
-              "IN_CUSTODY",
-              "DELIVERED",
-              "RETURNED",
-              "CANCELLED",
-              "LOST",
-              "DAMAGED",
-              "DISPOSED"
-            ],
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/MemberStatus"
           },
-          "tracking_number": {
-            "title": "Tracking Number",
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
             "type": "string"
           },
           "version": {
@@ -1186,203 +397,182 @@
         "required": [
           "as_of",
           "id",
-          "version",
-          "created_at",
-          "tracking_number",
+          "user_id",
+          "full_name",
+          "phone",
+          "role",
           "status",
-          "booked_via",
-          "service",
-          "recipient",
-          "size",
-          "contents",
-          "declared_value",
-          "destination",
-          "price",
-          "pay_on_delivery",
-          "failed_attempts",
-          "pickup_deadline",
-          "delivered_at",
-          "returned_at",
-          "cancel_reason",
-          "cancel_note",
-          "handoffs",
-          "has_earlier_handoffs",
-          "can_cancel",
-          "can_request_return"
+          "version",
+          "created_at"
         ],
-        "title": "ParcelView",
+        "title": "MemberView",
         "type": "object"
       },
-      "PartyView": {
-        "description": "`person` is set only for someone of your own organisation.",
-        "properties": {
-          "kind": {
-            "enum": [
-              "SELLER",
-              "RIDER",
-              "LOCATION",
-              "COMPARTMENT",
-              "RECIPIENT",
-              "OPERATOR"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "organisation": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Organisation"
-          },
-          "person": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Person"
-          },
-          "place": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Place"
-          }
-        },
-        "required": [
-          "kind",
-          "organisation",
-          "place",
-          "person"
-        ],
-        "title": "PartyView",
-        "type": "object"
-      },
-      "PhoneRequest": {
-        "additionalProperties": false,
-        "description": "The same number typed twice.",
-        "properties": {
-          "confirmation": {
-            "maxLength": 24,
-            "minLength": 7,
-            "title": "Confirmation",
-            "type": "string"
-          },
-          "number": {
-            "maxLength": 24,
-            "minLength": 7,
-            "title": "Number",
-            "type": "string"
-          }
-        },
-        "required": [
-          "number",
-          "confirmation"
-        ],
-        "title": "PhoneRequest",
-        "type": "object"
-      },
-      "PinRequest": {
+      "NewMember": {
         "additionalProperties": false,
         "properties": {
-          "latitude": {
-            "maximum": 90.0,
-            "minimum": -90.0,
-            "title": "Latitude",
-            "type": "number"
+          "full_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Full Name",
+            "type": "string"
           },
-          "longitude": {
-            "maximum": 180.0,
-            "minimum": -180.0,
-            "title": "Longitude",
-            "type": "number"
+          "phone": {
+            "examples": [
+              "0712 345 678"
+            ],
+            "maxLength": 32,
+            "minLength": 4,
+            "title": "Phone",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
           }
         },
         "required": [
-          "latitude",
-          "longitude"
+          "full_name",
+          "phone",
+          "role"
         ],
-        "title": "PinRequest",
+        "title": "NewMember",
         "type": "object"
       },
-      "PriceLineView": {
-        "properties": {
-          "amount": {
-            "title": "Amount",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "amount"
-        ],
-        "title": "PriceLineView",
-        "type": "object"
-      },
-      "PriceView": {
-        "properties": {
-          "currency": {
-            "title": "Currency",
-            "type": "string"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/PriceLineView"
-            },
-            "title": "Lines",
-            "type": "array"
-          },
-          "total": {
-            "title": "Total",
-            "type": "string"
-          }
-        },
-        "required": [
-          "currency",
-          "total",
-          "lines"
-        ],
-        "title": "PriceView",
-        "type": "object"
-      },
-      "RecipientChanges": {
+      "NewPasswordSignIn": {
         "additionalProperties": false,
-        "description": "A field left out keeps its value. Null clears email and address_id.",
         "properties": {
-          "address_id": {
+          "current_password": {
             "anyOf": [
               {
-                "format": "uuid",
+                "format": "password",
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not needed within 15 minutes of signing in with a code.",
+            "title": "Current Password"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "new_password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "New Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "email",
+          "new_password"
+        ],
+        "title": "NewPasswordSignIn",
+        "type": "object"
+      },
+      "NewSeller": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Address Id"
+            "title": "Address"
+          },
+          "country": {
+            "default": "KE",
+            "pattern": "^[A-Z]{2}$",
+            "title": "Country",
+            "type": "string"
           },
           "email": {
             "anyOf": [
               {
                 "maxLength": 254,
-                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "legal_type": {
+            "$ref": "#/components/schemas/LegalType"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "examples": [
+              "0712 345 678"
+            ],
+            "maxLength": 32,
+            "minLength": 4,
+            "title": "Phone",
+            "type": "string"
+          },
+          "tax_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxNumber"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "legal_type",
+          "phone"
+        ],
+        "title": "NewSeller",
+        "type": "object"
+      },
+      "OrganisationChanges": {
+        "additionalProperties": false,
+        "description": "Fields left out keep their values. Null clears email, address and tax_id.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "minLength": 3,
                 "type": "string"
               },
               {
@@ -1394,7 +584,7 @@
           "name": {
             "anyOf": [
               {
-                "maxLength": 120,
+                "maxLength": 200,
                 "minLength": 1,
                 "type": "string"
               },
@@ -1407,7 +597,23 @@
           "phone": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PhoneRequest"
+                "examples": [
+                  "0712 345 678"
+                ],
+                "maxLength": 32,
+                "minLength": 4,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "tax_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxNumber"
               },
               {
                 "type": "null"
@@ -1424,179 +630,69 @@
         "required": [
           "version"
         ],
-        "title": "RecipientChanges",
+        "title": "OrganisationChanges",
         "type": "object"
       },
-      "RecipientItem": {
-        "properties": {
-          "address": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AddressItem"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "phone": {
-            "title": "Phone",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "version",
-          "created_at",
-          "name",
-          "phone",
-          "email",
-          "address"
-        ],
-        "title": "RecipientItem",
-        "type": "object"
-      },
-      "RecipientOnParcel": {
-        "properties": {
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "phone": {
-            "title": "Phone",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "phone",
-          "email"
-        ],
-        "title": "RecipientOnParcel",
-        "type": "object"
-      },
-      "RecipientPage": {
-        "properties": {
-          "as_of": {
-            "format": "date-time",
-            "title": "As Of",
-            "type": "string"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/RecipientItem"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "as_of",
-          "items",
-          "next_cursor"
-        ],
-        "title": "RecipientPage",
-        "type": "object"
-      },
-      "RecipientRequest": {
+      "OrganisationChoice": {
         "additionalProperties": false,
         "properties": {
-          "email": {
+          "organisation_id": {
+            "format": "uuid",
+            "title": "Organisation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "organisation_id"
+        ],
+        "title": "OrganisationChoice",
+        "type": "object"
+      },
+      "OrganisationKind": {
+        "enum": [
+          "operator",
+          "seller",
+          "carrier",
+          "point_host",
+          "site_host"
+        ],
+        "title": "OrganisationKind",
+        "type": "string"
+      },
+      "OrganisationStatus": {
+        "enum": [
+          "pending",
+          "active",
+          "suspended",
+          "closed"
+        ],
+        "title": "OrganisationStatus",
+        "type": "string"
+      },
+      "OrganisationView": {
+        "properties": {
+          "address": {
             "anyOf": [
               {
-                "maxLength": 254,
-                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Email"
-          },
-          "name": {
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "phone": {
-            "$ref": "#/components/schemas/PhoneRequest"
-          }
-        },
-        "required": [
-          "name",
-          "phone"
-        ],
-        "title": "RecipientRequest",
-        "type": "object"
-      },
-      "RecipientView": {
-        "properties": {
-          "address": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AddressItem"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "title": "Address"
           },
           "as_of": {
             "format": "date-time",
             "title": "As Of",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "country": {
+            "title": "Country",
             "type": "string"
           },
           "created_at": {
@@ -1620,12 +716,42 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "$ref": "#/components/schemas/OrganisationKind"
+          },
+          "kyc_level": {
+            "title": "Kyc Level",
+            "type": "integer"
+          },
+          "legal_type": {
+            "$ref": "#/components/schemas/LegalType"
+          },
           "name": {
             "title": "Name",
             "type": "string"
           },
           "phone": {
             "title": "Phone",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrganisationStatus"
+          },
+          "tax_id_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last characters only.",
+            "title": "Tax Id Masked"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
             "type": "string"
           },
           "version": {
@@ -1636,17 +762,108 @@
         "required": [
           "as_of",
           "id",
-          "version",
-          "created_at",
+          "kind",
+          "code",
+          "legal_type",
           "name",
+          "tax_id_masked",
+          "country",
           "phone",
           "email",
-          "address"
+          "address",
+          "status",
+          "kyc_level",
+          "version",
+          "created_at",
+          "updated_at"
         ],
-        "title": "RecipientView",
+        "title": "OrganisationView",
         "type": "object"
       },
-      "ReturnRequest": {
+      "Permission": {
+        "description": "Everything a person can be allowed to do. A feature adds its own here, and identity says\nwhich roles hold it. Clients receive these values and build their menus from them.",
+        "enum": [
+          "audit.read",
+          "cases.read",
+          "claims.read",
+          "compliance.read",
+          "contracts.read",
+          "custody_exceptions.read",
+          "dashboard.read",
+          "invoices.read",
+          "locations.read",
+          "manifests.dispatch",
+          "manifests.read",
+          "notifications.read",
+          "organisations.read",
+          "organisations.register",
+          "organisations.update",
+          "parcels.book",
+          "parcels.read",
+          "payments.read",
+          "recipients.read",
+          "refunds.read",
+          "riders.read",
+          "seller_money.read",
+          "settings.read",
+          "staff.manage",
+          "statements.read",
+          "users.manage",
+          "users.read",
+          "vehicles.read"
+        ],
+        "title": "Permission",
+        "type": "string"
+      },
+      "PersonView": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "has_password": {
+            "title": "Has Password",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "phone",
+          "email",
+          "has_password"
+        ],
+        "title": "PersonView",
+        "type": "object"
+      },
+      "Removal": {
         "additionalProperties": false,
         "properties": {
           "version": {
@@ -1659,7 +876,44 @@
         "required": [
           "version"
         ],
-        "title": "ReturnRequest",
+        "title": "Removal",
+        "type": "object"
+      },
+      "Role": {
+        "description": "In order of precedence: the first role a person holds is the one history records.",
+        "enum": [
+          "system_admin",
+          "operations",
+          "support",
+          "finance",
+          "maintenance",
+          "seller_admin",
+          "seller_staff",
+          "carrier_dispatcher",
+          "rider",
+          "point_staff"
+        ],
+        "title": "Role",
+        "type": "string"
+      },
+      "RoleChange": {
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "role"
+        ],
+        "title": "RoleChange",
         "type": "object"
       },
       "SavedBy": {
@@ -1700,70 +954,213 @@
         "title": "SavedBy",
         "type": "object"
       },
-      "SizeRequest": {
+      "SentCode": {
         "additionalProperties": false,
         "properties": {
-          "height_mm": {
-            "maximum": 5000.0,
-            "minimum": 1.0,
-            "title": "Height Mm",
-            "type": "integer"
+          "code": {
+            "format": "password",
+            "maxLength": 6,
+            "minLength": 6,
+            "title": "Code",
+            "type": "string",
+            "writeOnly": true
           },
-          "length_mm": {
-            "maximum": 5000.0,
-            "minimum": 1.0,
-            "title": "Length Mm",
-            "type": "integer"
-          },
-          "weight_g": {
-            "maximum": 1000000.0,
-            "minimum": 1.0,
-            "title": "Weight G",
-            "type": "integer"
-          },
-          "width_mm": {
-            "maximum": 5000.0,
-            "minimum": 1.0,
-            "title": "Width Mm",
-            "type": "integer"
+          "phone": {
+            "examples": [
+              "0712 345 678"
+            ],
+            "maxLength": 32,
+            "minLength": 4,
+            "title": "Phone",
+            "type": "string"
           }
         },
         "required": [
-          "length_mm",
-          "width_mm",
-          "height_mm",
-          "weight_g"
+          "phone",
+          "code"
         ],
-        "title": "SizeRequest",
+        "title": "SentCode",
         "type": "object"
       },
-      "SizeView": {
+      "SentPassword": {
+        "additionalProperties": false,
         "properties": {
-          "height_mm": {
-            "title": "Height Mm",
-            "type": "integer"
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
           },
-          "length_mm": {
-            "title": "Length Mm",
-            "type": "integer"
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "SentPassword",
+        "type": "object"
+      },
+      "SentPhone": {
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "examples": [
+              "0712 345 678"
+            ],
+            "maxLength": 32,
+            "minLength": 4,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "title": "SentPhone",
+        "type": "object"
+      },
+      "SessionView": {
+        "properties": {
+          "active_organisation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Organisation Id"
           },
-          "weight_g": {
-            "title": "Weight G",
-            "type": "integer"
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
           },
-          "width_mm": {
-            "title": "Width Mm",
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "invitations": {
+            "items": {
+              "$ref": "#/components/schemas/InvitationView"
+            },
+            "title": "Invitations",
+            "type": "array"
+          },
+          "organisations": {
+            "items": {
+              "$ref": "#/components/schemas/HeldOrganisationView"
+            },
+            "title": "Organisations",
+            "type": "array"
+          },
+          "permissions": {
+            "description": "What the person may do in the active organisation. Build menus from this.",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonView"
+          }
+        },
+        "required": [
+          "as_of",
+          "person",
+          "active_organisation_id",
+          "organisations",
+          "invitations",
+          "permissions",
+          "expires_at"
+        ],
+        "title": "SessionView",
+        "type": "object"
+      },
+      "SignInView": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "sign_in_id": {
+            "format": "uuid",
+            "title": "Sign In Id",
+            "type": "string"
+          },
+          "token": {
+            "description": "Send it as a bearer token. It is shown only here.",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sign_in_id",
+          "token",
+          "expires_at"
+        ],
+        "title": "SignInView",
+        "type": "object"
+      },
+      "SignInsEnded": {
+        "properties": {
+          "sign_ins_ended": {
+            "title": "Sign Ins Ended",
             "type": "integer"
           }
         },
         "required": [
-          "length_mm",
-          "width_mm",
-          "height_mm",
-          "weight_g"
+          "sign_ins_ended"
         ],
-        "title": "SizeView",
+        "title": "SignInsEnded",
         "type": "object"
+      },
+      "TaxNumber": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "KRA_PIN",
+              "BUSINESS_REGISTRATION",
+              "CNP",
+              "CUI"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "format": "password",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "TaxNumber",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "SignIn": {
+        "scheme": "bearer",
+        "type": "http"
       }
     }
   },
@@ -1773,10 +1170,10 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/addresses": {
-      "post": {
-        "description": "An address is never edited: enter a corrected one. Quotes, bookings and saved recipients\nrefer to it by id.",
-        "operationId": "enter_address_addresses_post",
+    "/account/password-sign-in": {
+      "put": {
+        "description": "Every sign-in ends, this one included. Sign in again with the new password.",
+        "operationId": "set_password_sign_in_account_password_sign_in_put",
         "parameters": [
           {
             "in": "header",
@@ -1789,75 +1186,24 @@
               "title": "Idempotency-Key",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-user",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-User"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-organisation",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Organisation"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 40,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Role"
-            }
           }
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewAddress"
+                "$ref": "#/components/schemas/NewPasswordSignIn"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "201": {
+          "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AddressView"
+                  "$ref": "#/components/schemas/SignInsEnded"
                 }
               }
             },
@@ -1894,9 +1240,14 @@
             "description": "Default Response"
           }
         },
-        "summary": "Enter Address",
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Set Password Sign In",
         "tags": [
-          "recipients"
+          "account"
         ]
       }
     },
@@ -2010,202 +1361,30 @@
         ]
       }
     },
-    "/parcels": {
-      "get": {
-        "description": "Newest first. `search` takes a tracking number, a phone number, its last four digits, or\nwords of the recipient's name.",
-        "operationId": "list_parcels_parcels_get",
+    "/invitations/{invitation_id}/accept": {
+      "post": {
+        "operationId": "accept_invitation_invitations__invitation_id__accept_post",
         "parameters": [
           {
-            "in": "query",
-            "name": "limit",
-            "required": false,
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
             "schema": {
-              "default": 25,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 200,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          },
-          {
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 120,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Search"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "default": [],
-              "items": {
-                "enum": [
-                  "BOOKED",
-                  "READY",
-                  "IN_TRANSIT",
-                  "AT_HUB",
-                  "OUT_FOR_DELIVERY",
-                  "AT_POINT",
-                  "IN_LOCKER",
-                  "DISPUTED",
-                  "EXPIRED",
-                  "RETURNING",
-                  "IN_CUSTODY",
-                  "DELIVERED",
-                  "RETURNED",
-                  "CANCELLED",
-                  "LOST",
-                  "DAMAGED",
-                  "DISPOSED"
-                ],
-                "type": "string"
-              },
-              "maxItems": 17,
-              "title": "Status",
-              "type": "array"
-            }
-          },
-          {
-            "in": "query",
-            "name": "destination_kind",
-            "required": false,
-            "schema": {
-              "default": [],
-              "items": {
-                "enum": [
-                  "DOOR",
-                  "POINT",
-                  "LOCKER"
-                ],
-                "type": "string"
-              },
-              "maxItems": 3,
-              "title": "Destination Kind",
-              "type": "array"
-            }
-          },
-          {
-            "in": "query",
-            "name": "booked_from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date-time",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Booked From"
-            }
-          },
-          {
-            "in": "query",
-            "name": "booked_before",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date-time",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Booked Before"
-            }
-          },
-          {
-            "in": "query",
-            "name": "needs_attention",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Needs Attention",
-              "type": "boolean"
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
             }
           },
           {
             "in": "header",
-            "name": "x-stub-user",
-            "required": false,
+            "name": "idempotency-key",
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-User"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-organisation",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Organisation"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 40,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Role"
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
             }
           }
         ],
@@ -2214,7 +1393,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ParcelPage"
+                  "$ref": "#/components/schemas/MemberView"
                 }
               }
             },
@@ -2251,14 +1430,101 @@
             "description": "Default Response"
           }
         },
-        "summary": "List Parcels",
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Accept Invitation",
         "tags": [
-          "parcels"
+          "account"
         ]
-      },
+      }
+    },
+    "/invitations/{invitation_id}/decline": {
       "post": {
-        "description": "Refused with `price_changed` when the price moved: `details` then holds the new quote_id\nand option_id, and the amounts before and after. Refused with `recipient_must_prepay` when\nthe recipient may not pay on delivery.",
-        "operationId": "book_parcels_post",
+        "operationId": "decline_invitation_invitations__invitation_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Decline Invitation",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/organisations": {
+      "post": {
+        "description": "Whoever registers their own business becomes its administrator. It starts as pending.",
+        "operationId": "register_seller_organisations_post",
         "parameters": [
           {
             "in": "header",
@@ -2271,64 +1537,13 @@
               "title": "Idempotency-Key",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-user",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-User"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-organisation",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Organisation"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 40,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Role"
-            }
           }
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewBooking"
+                "$ref": "#/components/schemas/NewSeller"
               }
             }
           },
@@ -2339,7 +1554,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingReceipt"
+                  "$ref": "#/components/schemas/OrganisationView"
                 }
               }
             },
@@ -2376,75 +1591,29 @@
             "description": "Default Response"
           }
         },
-        "summary": "Book",
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Register Seller",
         "tags": [
-          "parcels"
+          "organisations"
         ]
       }
     },
-    "/parcels/{parcel_id}": {
+    "/organisations/{organisation_id}": {
       "get": {
-        "operationId": "read_parcel_parcels__parcel_id__get",
+        "operationId": "read_organisation_organisations__organisation_id__get",
         "parameters": [
           {
             "in": "path",
-            "name": "parcel_id",
+            "name": "organisation_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Parcel Id",
+              "title": "Organisation Id",
               "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-user",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-User"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-organisation",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Organisation"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 40,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Role"
             }
           }
         ],
@@ -2453,7 +1622,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ParcelView"
+                  "$ref": "#/components/schemas/OrganisationView"
                 }
               }
             },
@@ -2490,683 +1659,26 @@
             "description": "Default Response"
           }
         },
-        "summary": "Read Parcel",
-        "tags": [
-          "parcels"
-        ]
-      }
-    },
-    "/parcels/{parcel_id}/cancel": {
-      "post": {
-        "description": "Only before collection.",
-        "operationId": "cancel_parcels__parcel_id__cancel_post",
-        "parameters": [
+        "security": [
           {
-            "in": "path",
-            "name": "parcel_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Parcel Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "idempotency-key",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 16,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "title": "Idempotency-Key",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-user",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-User"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-organisation",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Organisation"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 40,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Role"
-            }
+            "SignIn": []
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Cancellation"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ParcelStanding"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The body is over 262144 bytes."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Default Response"
-          }
-        },
-        "summary": "Cancel",
+        "summary": "Read Organisation",
         "tags": [
-          "parcels"
-        ]
-      }
-    },
-    "/parcels/{parcel_id}/return": {
-      "post": {
-        "description": "The server decides from its own facts whether a return is possible, and why.",
-        "operationId": "ask_for_return_parcels__parcel_id__return_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "parcel_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Parcel Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "idempotency-key",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 16,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "title": "Idempotency-Key",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-user",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-User"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-organisation",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Organisation"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 40,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Role"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReturnRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ParcelStanding"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The body is over 262144 bytes."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Default Response"
-          }
-        },
-        "summary": "Ask For Return",
-        "tags": [
-          "parcels"
-        ]
-      }
-    },
-    "/recipients": {
-      "get": {
-        "operationId": "list_recipients_recipients_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 120,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Search"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 25,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 200,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-user",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-User"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-organisation",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Organisation"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 40,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Role"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecipientPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The body is over 262144 bytes."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Default Response"
-          }
-        },
-        "summary": "List Recipients",
-        "tags": [
-          "recipients"
-        ]
-      },
-      "post": {
-        "operationId": "save_recipient_recipients_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "idempotency-key",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 16,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "title": "Idempotency-Key",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-user",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-User"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-organisation",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Organisation"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 40,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Role"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewRecipient"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecipientView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The body is over 262144 bytes."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Default Response"
-          }
-        },
-        "summary": "Save Recipient",
-        "tags": [
-          "recipients"
-        ]
-      }
-    },
-    "/recipients/{recipient_id}": {
-      "get": {
-        "operationId": "read_recipient_recipients__recipient_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "recipient_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Recipient Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-user",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-User"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-organisation",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Organisation"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 40,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Role"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecipientView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The body is over 262144 bytes."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Default Response"
-          }
-        },
-        "summary": "Read Recipient",
-        "tags": [
-          "recipients"
+          "organisations"
         ]
       },
       "patch": {
-        "operationId": "edit_recipient_recipients__recipient_id__patch",
+        "operationId": "change_organisation_organisations__organisation_id__patch",
         "parameters": [
           {
             "in": "path",
-            "name": "recipient_id",
+            "name": "organisation_id",
             "required": true,
             "schema": {
               "format": "uuid",
-              "title": "Recipient Id",
+              "title": "Organisation Id",
               "type": "string"
             }
           },
@@ -3181,64 +1693,13 @@
               "title": "Idempotency-Key",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-user",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-User"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-organisation",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Organisation"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-stub-role",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 40,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Stub-Role"
-            }
           }
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecipientChanges"
+                "$ref": "#/components/schemas/OrganisationChanges"
               }
             }
           },
@@ -3249,7 +1710,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecipientView"
+                  "$ref": "#/components/schemas/OrganisationView"
                 }
               }
             },
@@ -3286,9 +1747,904 @@
             "description": "Default Response"
           }
         },
-        "summary": "Edit Recipient",
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Change Organisation",
         "tags": [
-          "recipients"
+          "organisations"
+        ]
+      }
+    },
+    "/organisations/{organisation_id}/members": {
+      "get": {
+        "description": "One item for each role a person holds here.",
+        "operationId": "list_members_organisations__organisation_id__members_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPageView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Members",
+        "tags": [
+          "members"
+        ]
+      },
+      "post": {
+        "description": "Someone new to the organisation must accept. The answer does not say whether the number\nalready had an account.",
+        "operationId": "invite_member_organisations__organisation_id__members_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMember"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Invite Member",
+        "tags": [
+          "members"
+        ]
+      }
+    },
+    "/organisations/{organisation_id}/members/{member_id}/remove": {
+      "post": {
+        "operationId": "remove_member_organisations__organisation_id__members__member_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Member Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Removal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Remove Member",
+        "tags": [
+          "members"
+        ]
+      }
+    },
+    "/organisations/{organisation_id}/members/{member_id}/role": {
+      "put": {
+        "description": "The answer can carry another id, when the person held the new role here before.",
+        "operationId": "change_member_role_organisations__organisation_id__members__member_id__role_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Member Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Change Member Role",
+        "tags": [
+          "members"
+        ]
+      }
+    },
+    "/session": {
+      "get": {
+        "operationId": "read_session_session_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Session",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/session/organisation": {
+      "put": {
+        "operationId": "switch_organisation_session_organisation_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganisationChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Switch Organisation",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/session/sign-out": {
+      "post": {
+        "operationId": "sign_out_session_sign_out_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInsEnded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Sign Out",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/session/sign-out-everywhere": {
+      "post": {
+        "operationId": "sign_out_everywhere_session_sign_out_everywhere_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInsEnded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Sign Out Everywhere",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/sign-in/code": {
+      "post": {
+        "operationId": "sign_in_with_code_sign_in_code_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Sign In With Code",
+        "tags": [
+          "sign-in"
+        ]
+      }
+    },
+    "/sign-in/code-requests": {
+      "post": {
+        "description": "The answer is the same whether or not the number has an account.",
+        "operationId": "request_sign_in_code_sign_in_code_requests_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentPhone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeRequestView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Request Sign In Code",
+        "tags": [
+          "sign-in"
+        ]
+      }
+    },
+    "/sign-in/password": {
+      "post": {
+        "operationId": "sign_in_with_password_sign_in_password_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Sign In With Password",
+        "tags": [
+          "sign-in"
         ]
       }
     }

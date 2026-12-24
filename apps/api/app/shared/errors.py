@@ -2,6 +2,8 @@ from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
 
+from app.shared.access import Giver
+
 
 class AppError(Exception):
     """A refusal the caller can act on. Messages are shown to users, so they carry no secrets.
@@ -40,6 +42,17 @@ class Unauthenticated(AppError):
 class Forbidden(AppError):
     code = "forbidden"
     message = "You are not allowed to do this."
+
+
+class MissingPermission(Forbidden):
+    """Says which role can give access. It never names a person or the permission's holders."""
+
+    code = "missing_permission"
+
+    def __init__(self, giver: Giver | None) -> None:
+        advice = f"{giver.title} can give you access." if giver else "Choose an organisation first."
+        super().__init__(f"You do not have access to this. {advice}")
+        self.giver = giver
 
 
 class NotFound(AppError):

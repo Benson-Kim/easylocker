@@ -17,6 +17,7 @@ from app.shared.errors import (
     AppError,
     Conflict,
     Forbidden,
+    MissingPermission,
     NotFound,
     TooLarge,
     TooManyRequests,
@@ -80,6 +81,9 @@ class ErrorDetail(BaseModel):
     details: dict[str, Any] | None = Field(
         None, description="What a screen needs to explain this code. The route gives its shape."
     )
+    given_by_role: str | None = Field(
+        None, description="Sent with the code missing_permission: the role that can give access."
+    )
 
 
 class ErrorBody(BaseModel):
@@ -101,6 +105,7 @@ def error_response(
     fields: Sequence[FieldProblem] = (),
     clash: Clash | None = None,
     details: Mapping[str, Any] | None = None,
+    given_by_role: str | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
     detail = ErrorDetail(
@@ -110,17 +115,20 @@ def error_response(
         fields=list(fields),
         clash=clash,
         details=dict(details) if details is not None else None,
+        given_by_role=given_by_role,
     )
     body = ErrorBody(error=detail).model_dump(mode="json")
     return JSONResponse(body, status, headers=dict(headers or {}))
 
 
 def app_error_response(error: AppError) -> JSONResponse:
+    giver = error.giver if isinstance(error, MissingPermission) else None
     return error_response(
         status_of(error),
         error.code,
         error.message,
         details=error.details,
+        given_by_role=giver.role if giver else None,
         headers=retry_header(error.retry_after),
     )
 

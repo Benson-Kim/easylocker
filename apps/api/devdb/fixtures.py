@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 import pytest
 
+from app.models import metadata
+from app.shared.database import REFERENCE
 from devdb import sample_schema, schema
 from devdb.cluster import APP, OWNER, Cluster
 from devdb.throwaway import throwaway_cluster
@@ -81,6 +83,8 @@ def shared_database(postgres_cluster: Cluster, sample_template: str) -> Database
 
 @pytest.fixture
 def database(shared_database: Database) -> Iterator[Database]:
-    """The shared database with the sample tables, emptied after each test."""
+    """The shared database with the sample tables, emptied after each test. Rows that migrations
+    write, such as the roles, stay."""
     yield shared_database
-    shared_database.cluster.empty_tables(shared_database.name)
+    kept = [table.name for table in metadata.tables.values() if table.info.get(REFERENCE)]
+    shared_database.cluster.empty_tables(shared_database.name, keep=kept)

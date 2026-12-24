@@ -6,6 +6,7 @@ import type {
   SecureKeyStore,
   SyncAnswer,
   SyncTransport,
+  TextFile,
   Timer,
 } from "../ports";
 import type { EventBatch } from "../wire/batch";
@@ -70,6 +71,39 @@ export class MemoryKeyStore implements SecureKeyStore {
     if (this.failAt > 0 && --this.failAt === 0) {
       throw new OfflineError("STORAGE_FAILED", "the key store failed on purpose");
     }
+  }
+}
+
+export class MemoryTextFile implements TextFile {
+  text: string | null = null;
+  isBroken = false;
+  /** Fails the write or removal with this number, counted from now. */
+  failAt = 0;
+
+  async read(): Promise<string | null> {
+    this.step();
+    return this.text;
+  }
+
+  async write(text: string): Promise<void> {
+    this.change();
+    this.text = text;
+  }
+
+  async remove(): Promise<void> {
+    this.change();
+    this.text = null;
+  }
+
+  private change(): void {
+    this.step();
+    if (this.failAt > 0 && --this.failAt === 0) {
+      throw new OfflineError("STORAGE_FAILED", "the file failed on purpose");
+    }
+  }
+
+  private step(): void {
+    if (this.isBroken) throw new OfflineError("STORAGE_FAILED", "the file failed on purpose");
   }
 }
 

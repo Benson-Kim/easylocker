@@ -4,6 +4,8 @@ import re
 import pytest
 from devdb import schema
 from devdb.callers import Caller, sample_app, settings_for
+from devdb.sample.consumers import SAMPLE_CONSUMERS
+from devdb.sample.router import router
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
@@ -123,14 +125,10 @@ def test_requests_without_an_actor_are_refused(client: TestClient) -> None:
     assert client.get("/notes").status_code == 401
 
 
-def test_the_stub_actor_is_off_by_default(database) -> None:
-    with TestClient(sample_app(database, stub_actor_enabled=False)) as client:
+def test_the_running_application_does_not_believe_the_test_sign_in(database) -> None:
+    app = create_app(settings_for(database), routers=[router], consumers=SAMPLE_CONSUMERS)
+    with TestClient(app) as client:
         assert Caller(client).get("/notes").status_code == 401
-
-
-def test_the_stub_actor_cannot_be_enabled_in_production(database) -> None:
-    with pytest.raises(ValidationError, match="STUB_ACTOR_ENABLED"):
-        settings_for(database, environment="production")
 
 
 def test_a_missing_setting_is_named_and_no_value_is_shown(monkeypatch) -> None:

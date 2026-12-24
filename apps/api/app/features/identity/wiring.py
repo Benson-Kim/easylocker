@@ -1,0 +1,133 @@
+from dataclasses import dataclass
+
+from sqlalchemy.orm import Session as Database
+
+from app.features.identity.adapters.authentication import SessionAuthenticator
+from app.features.identity.adapters.rate_limits import SharedRateLimiter, connect
+from app.features.identity.adapters.repositories import (
+    SqlLoginCodes,
+    SqlMemberships,
+    SqlOrganisations,
+    SqlSessions,
+    SqlUsers,
+)
+from app.features.identity.adapters.secrets import (
+    Argon2Passwords,
+    EncryptedTaxIds,
+    KeyedCodes,
+    RandomOrganisationCodes,
+    RandomTokens,
+)
+from app.features.identity.commands.account import AccountCommands
+from app.features.identity.commands.codes import CodeCommands
+from app.features.identity.commands.first_admin import FirstAdminCommands
+from app.features.identity.commands.members import MemberCommands
+from app.features.identity.commands.organisations import OrganisationCommands
+from app.features.identity.commands.sign_in import SignInCommands
+from app.features.identity.commands.throttle import SignInThrottle
+from app.features.identity.policy import IdentityPolicy
+from app.features.identity.ports import Codes, Passwords, RateLimiter, TaxIds, Tokens
+from app.features.identity.queries import IdentityQueries
+from app.shared.clock import Clock
+from app.shared.settings import Settings
+from app.shared.uow import Transactions, UnitOfWork
+
+
+@dataclass(frozen=True)
+class Identity:
+    """The feature's long-lived tools, built once when the application starts."""
+
+    passwords: Passwords
+    tokens: Tokens
+    codes: Codes
+    tax_ids: TaxIds
+    limiter: RateLimiter
+    policy: IdentityPolicy
+
+    @property
+    def throttle(self) -> SignInThrottle:
+        return SignInThrottle(self.limiter)
+
+    def authenticator(self, transactions: Transactions, clock: Clock) -> SessionAuthenticator:
+        return SessionAuthenticator(transactions, clock, self.tokens)
+
+    def sign_in(self, uow: UnitOfWork) -> SignInCommands:
+        return SignInCommands(
+            uow.context,
+            SqlUsers(uow.session),
+            SqlSessions(uow.session),
+            SqlLoginCodes(uow.session),
+            SqlMemberships(uow.session),
+            self.passwords,
+            self.tokens,
+            self.codes,
+            uow.audit,
+            uow.outbox,
+        )
+
+    def account(self, uow: UnitOfWork) -> AccountCommands:
+        return AccountCommands(
+            uow.context,
+            SqlUsers(uow.session),
+            SqlSessions(uow.session),
+            SqlMemberships(uow.session),
+            self.passwords,
+            self.tokens,
+            uow.audit,
+            self.policy,
+        )
+
+    def organisations(self, uow: UnitOfWork) -> OrganisationCommands:
+        return OrganisationCommands(
+            uow.context,
+            SqlOrganisations(uow.session),
+            SqlMemberships(uow.session),
+            self.tax_ids,
+            RandomOrganisationCodes(),
+            uow.audit,
+            self.policy,
+        )
+
+    def first_admin(self, uow: UnitOfWork) -> FirstAdminCommands:
+        return FirstAdminCommands(
+            uow.context,
+            SqlUsers(uow.session),
+            SqlOrganisations(uow.session),
+            SqlMemberships(uow.session),
+            self.passwords,
+            RandomOrganisationCodes(),
+            uow.audit,
+        )
+
+    def members(self, uow: UnitOfWork) -> MemberCommands:
+        return MemberCommands(
+            uow.context,
+            SqlUsers(uow.session),
+            SqlOrganisations(uow.session),
+            SqlMemberships(uow.session),
+            uow.audit,
+            self.policy,
+        )
+
+    def queries(self, database: Database) -> IdentityQueries:
+        return IdentityQueries(
+            database, SqlOrganisations(database), self.tax_ids, self.tokens, self.policy
+        )
+
+
+def build_identity(settings: Settings, clock: Clock) -> Identity:
+    ring = settings.login_code_key_ring
+    return Identity(
+        passwords=Argon2Passwords(),
+        tokens=RandomTokens(),
+        codes=KeyedCodes(ring),
+        tax_ids=EncryptedTaxIds(settings.tax_id_key_ring, settings.tax_id_index_secret),
+        limiter=SharedRateLimiter(connect(str(settings.redis_url)), clock, ring.keys[ring.current]),
+        policy=IdentityPolicy(),
+    )
+
+
+def code_commands(uow: UnitOfWork, codes: Codes) -> CodeCommands:
+    return CodeCommands(
+        uow.context, SqlUsers(uow.session), SqlLoginCodes(uow.session), codes, uow.audit
+    )

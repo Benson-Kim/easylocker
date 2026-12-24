@@ -21,6 +21,22 @@ A route takes `SignedInReads` (or `AnonymousReads`) and answers with a view that
 
 Authentication that needs the database uses `kernel.read(...)`: one short read that is over before the endpoint starts. Never keep a session open in a dependency. The write would need a second connection, and a busy server would lock up.
 
+## Who may call a route
+
+Every route declares one rule from `app/shared/http/access.py`, on the route or on its router:
+
+| Rule | For |
+|---|---|
+| `requires(Permission.X)` | Most routes. The refusal names the role that can give access |
+| `for_anyone_signed_in()` | What a person does to their own account |
+| `open_to_everyone()` | Sign-in |
+
+Add the route to `ROUTES` in `apps/api/tests/features/identity/test_access.py`. That test fails when a route has no rule, two rules or another rule than the one listed.
+
+The rule refuses early, and it is not enough by itself. The feature's policy calls `actor.scope_for(Permission.X)`, which returns the records the permission reaches: one organisation, or all of them for the operator's staff. Pass that scope to `within`. A record outside it is `NotFound`, never `Forbidden`.
+
+A new permission goes in `app/shared/access.py`, and `domain/roles.py` in identity says which roles hold it.
+
 ## Who may reach a row
 
 - A table with one owner extends `OrganisationOwned` and is read through `within(statement, Table, scope)`.
@@ -49,7 +65,7 @@ The guard cannot see into SQL written as text, and relationships loaded lazily a
 By default a response is stored for 30 days and returned to a repeat. The application does not start if such a view has a field named like a code, token, phone number or address. Declare the route with `@replays(...)`:
 
 - `Replay.withheld()` stores nothing. A repeat gets 409 `response_not_kept`.
-- `Replay.rebuilt(keep, load)` stores what `keep` returns, such as an id, and `load` builds the answer again.
+- `Replay.rebuilt(keep, load)` stores what `keep` returns, such as an id, and `load` builds the answer again. When loading needs something built at startup or the caller's token, leave `load` out and pass `reload=` to `run`.
 
 ### Sign-in
 

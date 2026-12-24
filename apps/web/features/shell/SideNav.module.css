@@ -1,0 +1,14 @@
+.nav {
+  display: var(--el-shell-wide-block);
+  flex: none;
+  width: var(--el-size-side-nav);
+  padding: var(--el-space-md) var(--el-space-xs);
+  border-right: var(--el-measure-edge) solid var(--el-color-divider);
+  background: var(--el-color-surface);
+}
+
+.divider {
+  margin: var(--el-space-sm);
+  border: 0;
+  border-top: var(--el-measure-edge) solid var(--el-color-divider);
+}
