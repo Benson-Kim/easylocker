@@ -1,7 +1,7 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, TypeVar
 from uuid import UUID
 
 from sqlalchemy import Select, select
@@ -12,14 +12,25 @@ from app.features.identity.domain.organisation import Organisation, Organisation
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Organisations, TaxIds, Tokens
-from app.features.identity.tables import MemberRow, OrganisationRow, RoleRow, SessionRow, UserRow
+from app.features.identity.tables import (
+    DocumentRow,
+    MemberRow,
+    OrganisationDecisionRow,
+    OrganisationRow,
+    RoleRow,
+    SessionRow,
+    UserRow,
+)
 from app.shared.access import Permission
 from app.shared.errors import NotFound, Unauthenticated
-from app.shared.pagination import PageRequest, fetch_page
+from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.secret import Secret
 from app.shared.tenancy import Reach, within
+
+MOST_SHOWN = 50
+Owned = TypeVar("Owned", DocumentRow, OrganisationDecisionRow)
 
 
 @dataclass(frozen=True)
@@ -75,6 +86,15 @@ class OrganisationDetails:
     version: int
     created_at: datetime
     updated_at: datetime
+
+
+@dataclass(frozen=True)
+class SellerDetails(OrganisationDetails):
+    """What the operations team sees when it decides about a seller. The newest documents and
+    decisions, up to MOST_SHOWN of each."""
+
+    documents: list[DocumentRow]
+    decisions: list[OrganisationDecisionRow]
 
 
 @dataclass(frozen=True)
@@ -224,6 +244,48 @@ class IdentityQueries:
             updated_at=found.updated_at,
         )
 
+    def sellers(
+        self, actor: Actor, status: OrganisationStatus, request: PageRequest
+    ) -> Page[OrganisationRow]:
+        """Oldest first, so that whoever has waited longest is seen first."""
+        scope = self._policy.review_sellers(actor)
+        statement = select(OrganisationRow).where(
+            OrganisationRow.kind == OrganisationKind.SELLER.value,
+            OrganisationRow.status == status.value,
+        )
+        return fetch_page(
+            self._database,
+            within(statement, OrganisationRow, scope),
+            request,
+            created_at=OrganisationRow.created_at,
+            row_id=OrganisationRow.id,
+            oldest_first=True,
+        )
+
+    def seller(self, actor: Actor, organisation_id: UUID) -> SellerDetails:
+        found = self._organisations.find(self._policy.review_sellers(actor), organisation_id)
+        if found is None or found.kind is not OrganisationKind.SELLER:
+            raise NotFound("Seller not found.")
+        return SellerDetails(
+            **vars(self._details(found)),
+            documents=self._newest_of(DocumentRow, organisation_id),
+            decisions=self._newest_of(OrganisationDecisionRow, organisation_id),
+        )
+
+    def document(self, actor: Actor, organisation_id: UUID, document_id: UUID) -> DocumentRow:
+        self._policy.review_sellers(actor)
+        found = select(DocumentRow).where(DocumentRow.id == document_id)
+        mine = within(found, DocumentRow, Scope.organisation(organisation_id))
+        row: DocumentRow | None = self._database.scalars(_fresh(mine)).one_or_none()
+        if row is None:
+            raise NotFound("Document not found.")
+        return row
+
+    def _newest_of(self, table: type[Owned], organisation_id: UUID) -> list[Owned]:
+        mine = within(select(table), table, Scope.organisation(organisation_id))
+        newest = mine.order_by(table.created_at.desc(), table.id.desc()).limit(MOST_SHOWN)
+        return list(self._database.scalars(_fresh(newest)))
+
     def members(self, actor: Actor, organisation_id: UUID, request: PageRequest) -> MemberPage:
         scope = self._policy.read_members(actor)
         if self._organisations.find(scope, organisation_id) is None:
@@ -294,3 +356,18 @@ def _permissions(active: OrganisationHeld | None) -> set[Permission]:
         return set()
     held = [Role(role) for role in active.roles]
     return set(access_of(held, OrganisationKind(active.kind)).permissions)
+
+
+def organisation_names(database: Database, organisations: Collection[UUID]) -> dict[UUID, str]:
+    wanted = OrganisationRow.id.in_(organisations)
+    statement = within(select(OrganisationRow.id, OrganisationRow.name), OrganisationRow, wanted)
+    return {found: name for found, name in database.execute(statement)}
+
+
+def organisation_status(database: Database, organisation_id: UUID) -> str | None:
+    """Holds the organisation's row until the transaction ends, so a suspension either comes
+    first and is seen here, or waits for this work to finish."""
+    mine = OrganisationRow.id == organisation_id
+    statement = within(select(OrganisationRow.status), OrganisationRow, mine)
+    found: str | None = database.scalar(statement.with_for_update(read=True))
+    return found

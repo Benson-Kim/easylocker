@@ -78,7 +78,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 
 | Command | Refusals with a code of their own |
 |---|---|
-| `BookParcel` | `seller_not_active`, `quote_not_found`, `quote_expired`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `location_not_found`, `location_unavailable`, `no_capacity`, `recipient_must_prepay`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
+| `BookParcel` | `seller_not_active`, `quote_not_found`, `no_route`, `quote_expired`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `address_without_area`, `location_not_found`, `location_unavailable`, `no_capacity`, `recipient_must_prepay`, `pay_on_delivery_paused`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
 | `CancelParcel` | `not_possible_in_this_state`, `stale_version` |
 | `RequestReturn` | `return_not_possible`, `return_already_planned`, `stale_version` |
 | `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |
@@ -106,12 +106,53 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 
 ## What other features supply
 
-`ports.py` lists it. `app/partners.py` chooses who answers. Whether a seller is active comes from identity everywhere. Stand-ins from `fakes.py` serve local and test environments only. Elsewhere parcels answer 503 until the real adapters are named there.
+`ports.py` lists it. `app/partners/` is the only place that knows both sides, and it runs the same in every environment.
+
+| Port | Answered by |
+|---|---|
+| `Sellers`, organisation names in `Parties` | Identity |
+| `Quotes` | Pricing, with the route rule below |
+| `Capacity` | Capacity, in the booking's own transaction |
+| `Locations` | Locations, three queries for any number of ids |
+| Rider names in `Parties` | Nobody yet: no name is shown |
+| `RecipientStandings` | Nobody yet: no recipient is flagged |
+| `ReturnLegs` | Nobody yet: a return answers 503 |
+
+### The route rule
+
+A quote knows areas and a parcel needs legs between places.
+
+- Within one area, one carrier goes from the seller to the destination.
+- Between areas, the parcel is collected to the hub of the first area. The haul ends at the point, or for a door at the hub of the second area.
+- The hub of an area is its oldest active one. An area without a hub uses the oldest active hub anywhere. With none, booking answers `no_route`.
+- When one hub serves both areas, there is no haul leg. Its price line stays, because the seller was quoted it.
+
+The routing unit replaces `hub_for` in locations and `BookableQuotes._route`.
+
+### Checks on a quote
+
+- The option names its location, or its area for a door. Another destination is refused with `destination_mismatch`, before any price is shown.
+- A saved address needs an `area` before a parcel can go to it (`address_without_area`).
+- The pickup area is what the seller claimed when asking for the quote. The parcel does not store it, and nothing checks it against the seller's address.
+
+## Limits on booking
+
+| Limit | Count | Then |
+|---|---|---|
+| Bookings by a person | 30 a minute | `too_many_requests` |
+| Bookings by a seller | 120 a minute | `too_many_requests` |
+| Times a seller hears `recipient_must_prepay` | 5 a day | `pay_on_delivery_paused` for every pay-on-delivery booking, before the number is looked up |
+
+After the fifth refusal, flagged and clean numbers get the same answer. Bookings without pay on delivery go on. Bookings sent at the same moment can pass the check together, up to the limit per minute.
+
+## Who read whose data
+
+When staff list or open another organisation's parcels or saved recipients, `audit_entry` gets one row for each owner: `parcels.disclosed` or `saved_recipients.disclosed`, with the reader, the owner, the record ids and the kind of search. The text searched for and the data shown are never stored. The answer is sent only after the row is committed. If it cannot be kept, nothing is shown.
 
 ## Left out on purpose
 
 - Correcting a phone, refusing before dispatch, the share link and photos have no command or route yet.
-- Foreign keys to locations and devices wait for those tables. Those to a leg's carrier and payee wait until the stand-ins stop inventing organisations.
+- `destination_location_id` has no foreign key yet, nor have a leg's carrier and payee. Tests still book with invented ones.
 - `recipient_phone_hash` waits for its first reader and an index key.
 - A seller cannot call back a parcel on its way without grounds.
 - The timeline does not say what proof was taken. That is on `custody_event`.
