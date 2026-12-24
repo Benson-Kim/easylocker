@@ -4,7 +4,10 @@ from datetime import datetime
 from enum import Enum
 from uuid import UUID
 
+from app.shared.access import NO_ACCESS, Access, Permission
 from app.shared.clock import Clock
+from app.shared.errors import MissingPermission
+from app.shared.scope import Scope
 
 _PROVIDER_NAME = re.compile(r"[a-z][a-z0-9_]{1,39}")
 
@@ -27,6 +30,7 @@ class Actor:
     on_behalf_of: UUID | None = None
     role: str | None = None
     provider_name: str | None = None
+    access: Access = NO_ACCESS
 
     def __post_init__(self) -> None:
         identified = self.kind in {ActorKind.PERSON, ActorKind.DEVICE}
@@ -47,8 +51,9 @@ class Actor:
         *,
         role: str | None = None,
         on_behalf_of: UUID | None = None,
+        access: Access = NO_ACCESS,
     ) -> "Actor":
-        return cls(ActorKind.PERSON, user_id, organisation_id, on_behalf_of, role)
+        return cls(ActorKind.PERSON, user_id, organisation_id, on_behalf_of, role, access=access)
 
     @classmethod
     def device(cls, device_id: UUID, organisation_id: UUID | None) -> "Actor":
@@ -65,6 +70,18 @@ class Actor:
     @classmethod
     def anonymous(cls) -> "Actor":
         return cls(ActorKind.ANONYMOUS)
+
+    def scope_for(self, permission: Permission) -> Scope:
+        """The records this actor may use the permission on. Every policy starts here. It raises
+        when the actor does not hold the permission."""
+        if self.kind is ActorKind.SYSTEM:
+            if self.organisation_id is None:
+                return Scope.all_organisations()
+            return Scope.organisation(self.organisation_id)
+        scope = self.access.scope(permission, self.organisation_id)
+        if scope is None:
+            raise MissingPermission(self.access.giver)
+        return scope
 
 
 @dataclass(frozen=True)

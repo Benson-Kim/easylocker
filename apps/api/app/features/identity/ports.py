@@ -1,0 +1,145 @@
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Protocol
+from uuid import UUID
+
+from app.features.identity.domain.limits import Limit
+from app.features.identity.domain.login_code import LoginCode
+from app.features.identity.domain.membership import Membership
+from app.features.identity.domain.organisation import Organisation, SealedTaxId
+from app.features.identity.domain.roles import Role
+from app.features.identity.domain.session import Session
+from app.features.identity.domain.user import User
+from app.shared.scope import Scope
+from app.shared.secret import Secret
+
+
+class Users(Protocol):
+    def by_id_locked(self, user_id: UUID) -> User | None: ...
+
+    def by_email_locked(self, email: str) -> User | None: ...
+
+    def by_phone_locked(self, phone: str) -> User | None: ...
+
+    def id_of_phone(self, phone: str) -> UUID | None: ...
+
+    def add(self, user: User) -> None: ...
+
+    def add_unless_phone_known(self, user: User) -> UUID:
+        """The id of the account with this phone: the given one, or the one that was there."""
+
+    def save_sign_in(self, user: User) -> None:
+        """Saves counters, lock and hash. Hold the row's lock. It does not move the version: these
+        are not edits, and must not make someone's open form stale."""
+
+    def save(self, user: User, expected_version: int) -> None: ...
+
+
+class Sessions(Protocol):
+    def add(self, session: Session) -> None: ...
+
+    def by_id_locked(self, session_id: UUID) -> Session | None: ...
+
+    def by_token_locked(self, token_hash: bytes) -> Session | None: ...
+
+    def save(self, session: Session) -> None: ...
+
+    def revoke_all(self, user_id: UUID, now: datetime) -> int: ...
+
+
+class LoginCodes(Protocol):
+    def live_locked(self, user_id: UUID) -> LoginCode | None:
+        """The one code that was not used or replaced. It may have expired."""
+
+    def add(self, code: LoginCode) -> None: ...
+
+    def save(self, code: LoginCode) -> None: ...
+
+
+class Organisations(Protocol):
+    def has_operator(self) -> bool: ...
+
+    def add(self, organisation: Organisation) -> None: ...
+
+    def find(self, scope: Scope, organisation_id: UUID) -> Organisation | None: ...
+
+    def find_locked(self, scope: Scope, organisation_id: UUID) -> Organisation | None: ...
+
+    def save(self, scope: Scope, organisation: Organisation, expected_version: int) -> None: ...
+
+
+class Memberships(Protocol):
+    def add(self, membership: Membership) -> None: ...
+
+    def find_locked(
+        self, scope: Scope, organisation_id: UUID, member_id: UUID
+    ) -> Membership | None: ...
+
+    def of_person(self, organisation_id: UUID, user_id: UUID) -> list[Membership]: ...
+
+    def invitation_locked(self, user_id: UUID, member_id: UUID) -> Membership | None: ...
+
+    def first_organisation_of(self, user_id: UUID) -> UUID | None: ...
+
+    def is_active_in(self, user_id: UUID, organisation_id: UUID) -> bool: ...
+
+    def others_with_role(self, organisation_id: UUID, role: Role, besides: UUID) -> int:
+        """How many other people hold the role. The caller holds the organisation's lock."""
+
+    def save(self, membership: Membership, expected_version: int) -> None: ...
+
+
+class Passwords(Protocol):
+    def hash(self, password: Secret) -> str: ...
+
+    def matches(self, password_hash: str | None, password: Secret) -> bool:
+        """Takes as long without a hash as with one."""
+
+    def is_outdated(self, password_hash: str) -> bool: ...
+
+
+class Tokens(Protocol):
+    def new(self) -> tuple[Secret, bytes]:
+        """A session token, and the hash to store."""
+
+    def hash(self, token: Secret) -> bytes: ...
+
+
+class Codes(Protocol):
+    def new(self) -> Secret: ...
+
+    def sign(self, code_id: UUID, user_id: UUID, code: Secret) -> bytes: ...
+
+    def matches(self, stored: LoginCode, code: Secret) -> bool: ...
+
+
+class OrganisationCodes(Protocol):
+    def new(self) -> str: ...
+
+
+@dataclass(frozen=True)
+class TaxId:
+    kind: str
+    value: Secret
+
+
+class TaxIds(Protocol):
+    def seal(self, organisation_id: UUID, country: str, tax_id: TaxId) -> SealedTaxId: ...
+
+    def masked(self, organisation_id: UUID, sealed: SealedTaxId) -> str: ...
+
+
+class RateLimiter(Protocol):
+    def wait_for(self, limit: Limit, who: str) -> timedelta | None:
+        """Counts one attempt, or returns how long to wait when the limit is reached."""
+
+
+@dataclass(frozen=True)
+class SignInCode:
+    phone: Secret
+    code: Secret
+    valid_for: timedelta
+
+
+class CodeSender(Protocol):
+    def send(self, message: SignInCode, *, message_id: UUID, timeout: timedelta) -> None: ...

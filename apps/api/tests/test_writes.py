@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import uuid4
 
 import pytest
-from devdb.callers import settings_for
+from devdb.callers import settings_for, stub_sign_in
 from devdb.sample.commands import ArchiveNote, WriteNote
 from devdb.sample.policy import NotePolicy
 from devdb.sample.router import ReadingView
@@ -206,7 +206,7 @@ def probe_app(database):
         row = {"title": "shown", "organisation_id": "hidden"}
         return writes.run(lambda uow: row, permit=lambda uow: None, view=Narrow)
 
-    return create_app(settings_for(database), routers=[router])
+    return create_app(settings_for(database), routers=[router], authenticate=stub_sign_in)
 
 
 def test_a_route_cannot_store_a_code_by_accident(database, rows, capsys) -> None:

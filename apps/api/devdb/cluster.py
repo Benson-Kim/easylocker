@@ -1,5 +1,6 @@
 import os
 import subprocess
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -147,7 +148,7 @@ class Cluster:
                 sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))
             )
 
-    def empty_tables(self, name: str) -> None:
+    def empty_tables(self, name: str, *, keep: Collection[str] = ()) -> None:
         with self.connect_admin(name) as connection:
             tables = connection.execute(
                 "SELECT tablename FROM pg_tables"
@@ -157,7 +158,9 @@ class Cluster:
                 "SELECT t.tgrelid::regclass::text, t.tgname FROM pg_trigger t"
                 " JOIN pg_proc p ON p.oid = t.tgfoid WHERE p.proname = 'refuse_mutation'"
             ).fetchall()
-            names = sql.SQL(", ").join(sql.Identifier(row[0]) for row in tables)
+            names = sql.SQL(", ").join(
+                sql.Identifier(row[0]) for row in tables if row[0] not in keep
+            )
             with connection.transaction():
                 self._switch_guards(connection, guards, "DISABLE")
                 connection.execute(sql.SQL("TRUNCATE {}").format(names))

@@ -4,3 +4,6 @@ sqlalchemy>=2
 alembic
 psycopg[binary]
 pydantic-settings
+argon2-cffi
+cryptography
+redis

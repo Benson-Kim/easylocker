@@ -138,7 +138,7 @@ def test_the_request_hash_needs_the_server_key(caller, query) -> None:
     ((stored, version),) = query(
         "SELECT request_hash, request_hash_key_version FROM idempotency_record"
     )
-    scope = f"person:{caller.organisation_id}:{caller.headers['X-Stub-User']}"
+    scope = f"person:{caller.organisation_id}:{caller.user_id}"
     content = canonical_request("POST", "/notes", "", body)
     unkeyed = [content, b"\0".join([scope.encode(), key.encode(), content])]
     assert stored not in [hashlib.sha256(message).digest() for message in unkeyed]
@@ -152,13 +152,12 @@ def test_the_request_hash_needs_the_server_key(caller, query) -> None:
 
 def test_a_repeat_is_recognised_across_a_key_rotation(database, clock, rows) -> None:
     old, new = f"1:{'a' * 32}", f"2:{'b' * 32}"
-    key, headers = uuid4().hex, None
+    key, person, organisation = uuid4().hex, str(uuid4()), str(uuid4())
     replies = []
     for keys in (old, f"{new},{old}", new):
         with TestClient(sample_app(database, clock, request_hash_keys=keys)) as client:
-            caller = Caller(client)
-            headers = headers or caller.headers
-            caller.headers = headers
+            caller = Caller(client, organisation)
+            caller.user_id = person
             replies.append(caller.send("POST", "/notes", {"title": "a", "body": "b"}, key=key))
 
     first, rotated, retired = replies

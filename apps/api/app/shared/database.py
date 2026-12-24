@@ -13,6 +13,8 @@ NAMING_CONVENTION = {
 }
 
 APPEND_ONLY = "append_only"
+REFERENCE = "reference"
+"""Marks a table whose rows come from migrations. The application only reads it."""
 
 
 class Base(DeclarativeBase):
