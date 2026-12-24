@@ -118,7 +118,7 @@ A locker parcel is not dispatched until its deposit and pickup grants are `ARMED
 | From | Trigger | To |
 |---|---|---|
 | — | Intent created with idempotency key | `PENDING` |
-| `PENDING` | Provider callback or query: success | `PAID` |
+| `PENDING` | Status query: success, with amount and currency matching the intent | `PAID` |
 | `PENDING` | Provider: failed, wrong PIN, insufficient funds | `FAILED` |
 | `PENDING` | Provider: cancelled by user | `CANCELLED` |
 | `PENDING` | Provider: prompt timed out | `EXPIRED` |
@@ -127,7 +127,7 @@ A locker parcel is not dispatched until its deposit and pickup grants are `ARMED
 | `UNKNOWN` | Unresolved at `payment.unknown_deadline_hours` | stays `UNKNOWN`, opens a finance case |
 | `PAID` | Refund payment(s) reach `PAID` | `PARTIALLY_REFUNDED`, `REFUNDED` |
 
-No client or device call moves a payment. A late provider event for a settled payment is recorded and ignored.
+A provider callback never settles a payment by itself. It is stored as evidence (amount, currency, provider receipt) and triggers an immediate status query; only the query's answer moves the state, and a query that disagrees with the callback's amount leaves the payment `UNKNOWN` with a finance case. Queries run within a budget per payment and per provider. No client or device call moves a payment. A late provider event for a settled payment is recorded and ignored.
 
 ## 9. Pay-on-delivery record
 
