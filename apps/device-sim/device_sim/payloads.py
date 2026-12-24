@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from device_sim.encoding import JsonObject, canonical_json
+from device_sim.errors import NotCanonicalError
 from easylocker_rules.custody import CustodyEvent, EventKind, Holder, HolderKind
 
 Text = Annotated[str, Field(min_length=1, max_length=200)]
@@ -95,6 +96,9 @@ class TakeCustody(Movement):
 
 
 class Manual(Movement):
+    """Keyed in from paper. `stated_at_ms` is the time on the paper, which no clock measured."""
+
+    stated_at_ms: Count
     keyed_by: Text
     paper_code: Text | None
 
@@ -199,11 +203,17 @@ PAYLOADS: Mapping[str, type[Payload]] = MappingProxyType(
 
 
 def parse_payload(kind: str, payload: JsonObject) -> Payload | None:
-    """None when the kind is unknown or the payload does not match its schema."""
+    """None when the kind is unknown or the payload does not match its schema.
+
+    A field without a value is sent as null. Leaving it out is refused, because the two forms
+    would give one fact two hashes.
+    """
     model = PAYLOADS.get(kind)
     if model is None:
         return None
     try:
-        return model.model_validate_json(canonical_json(payload))
-    except ValidationError:
+        sent = canonical_json(payload)
+        parsed = model.model_validate_json(sent)
+    except (NotCanonicalError, ValidationError):
         return None
+    return parsed if canonical_json(parsed.to_wire()) == sent else None

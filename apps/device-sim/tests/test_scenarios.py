@@ -7,14 +7,14 @@ from functools import cache
 import pytest
 
 from device_sim.audit import Defect
-from device_sim.messages import COMMAND_DOMAIN, GRANT_BATCH_DOMAIN, REPLY_DOMAIN
+from device_sim.encoding import framed
+from device_sim.messages import CommandReply, DeviceCommand, GrantBatch
 from device_sim.scenarios import SCENARIOS, ScenarioRun
 from device_sim.signing import PublicKey
 from device_sim.stage import APPLIED, Stage, conflict
 from device_sim.wire import EventBatch
 
 DEFECTS = {
-    "paper-after-heartbeat": {Defect.CLOCK_WENT_BACK},
     "ack-lost": {Defect.REDELIVERED},
     "slow-network": {Defect.REDELIVERED},
     "batch-duplicated": {Defect.REDELIVERED},
@@ -76,18 +76,20 @@ def test_platform_messages_and_replies_are_signed(name: str) -> None:
     devices = {line["device_id"]: line for line in lines(name) if line["type"] == "device"}
 
     def accepts(key_name: str, domain: str, message: dict) -> bool:
-        key = PublicKey(bytes.fromhex(devices[message["device_id"]][key_name]))
+        registered = devices[message["device_id"]][key_name]
+        key = PublicKey(registered["alg"], bytes.fromhex(registered["public_key"]))
         body = {field: value for field, value in message.items() if field != "signature"}
-        return key.accepts(domain, body, message["signature"])
+        named = (message["alg"], message["key_id"]) == (key.alg, key.key_id)
+        return named and key.verifies(framed(domain, body), message["signature"])
 
     for line in lines(name):
         if line["type"] == "grant_batch":
-            assert accepts("platform_public_key", GRANT_BATCH_DOMAIN, line["batch"])
+            assert accepts("platform_key", GrantBatch.DOMAIN, line["batch"])
         if line["type"] == "command":
-            assert accepts("public_key", REPLY_DOMAIN, line["reply"])
+            assert accepts("key", CommandReply.DOMAIN, line["reply"])
             refused_as_forged = line["reply"]["reason"] == "BAD_SIGNATURE"
             genuine = line["command"]["device_id"] == line["reply"]["device_id"] and accepts(
-                "platform_public_key", COMMAND_DOMAIN, line["command"]
+                "platform_key", DeviceCommand.DOMAIN, line["command"]
             )
             assert genuine is not refused_as_forged
 

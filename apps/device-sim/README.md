@@ -24,29 +24,58 @@ The same scenario and seed always give the same bytes.
 
 Link faults stack. `OnCalls`, `Always` and `Chance` decide when they fire.
 
-## Wire shapes
+## Signed message format, version 1
 
-All messages are JSON. Times are whole milliseconds since 1970 UTC. Hashes, keys, nonces and signatures are lower-case hexadecimal. There are no fractions.
+`packages/rules/vectors/signed_event/` is the specification: `canonical_form.json`, `sign_ed25519.json`, `sign_p256.json` and `read_event.json`. This section says the same in words. A client is right when it passes the vectors.
 
 **Event**
 
 ```
-device_id, sequence, kind, payload, occurred_at_ms, idempotency_key, prev_hash, signature
+v, alg, key_id, device_id, sequence, kind, payload, occurred_at_ms, idempotency_key, prev_hash, signature
 ```
 
-- `sequence` starts at 1. `prev_hash` of event 1 is 64 zeros.
-- The signed bytes are `easylocker/device-event/v1`, a newline, then every field but `signature` as canonical JSON: keys sorted, no spaces, UTF-8 (RFC 8785 for this subset).
-- The signature is Ed25519 over those bytes. The event's hash is SHA-256 of the same bytes, so it leaves the signature out.
-- A custody `payload` has `parcel_id`, `leg_id`, `from_holder`, `to_holder`, `handover_id`, `grant_id`, `position`, `distance_to_place_m` and `evidence_refs`. `DEPOSIT` adds `door`, `PUT_BACK` adds `item_inside`, `TAKE_CUSTODY` adds `approver_ids` and `reason`, `MANUAL` adds `keyed_by` and `paper_code`. The schemas are in `payloads.py`.
+| Field | Form |
+|---|---|
+| `v` | `1`. A receiver refuses any other |
+| `alg` | `ed25519` or `p256` |
+| `key_id` | First 32 characters of the SHA-256 of the public key bytes, in hexadecimal |
+| `sequence` | From 1, no gaps |
+| `kind` | Capitals and underscores, at most 64 |
+| `device_id`, `idempotency_key` | 1 to 200 characters |
+| `prev_hash` | Hash of this device's previous event; 64 zeros for event 1 |
+| `signature` | Exactly 128 characters of lower-case hexadecimal, for both algorithms |
+
+- **Signed bytes:** the text `easylocker/device-event/v1`, one newline (0x0A), then every field but `signature` in canonical form.
+- **Hash:** SHA-256 of the signed bytes. The signature is left out, because two valid P-256 signatures of one event differ.
+- **`ed25519`:** RFC 8032 over the signed bytes. The public key is 32 bytes.
+- **`p256`:** ECDSA with SHA-256 over the signed bytes. The signature is `r` then `s`, 32 bytes each, never DER. `s` must be at most half the group order; a signer whose hardware returns a higher one sends order minus `s`. The public key is the uncompressed point, 65 bytes starting with 04. A signer need not be deterministic, so compare a new P-256 signature by verifying it, not by its text.
+- **The receiver** takes the algorithm and the key from the device's registration. An event that names another algorithm or key is a bad signature.
+
+**Canonical form**
+
+RFC 8785 with these limits, so that every language produces the same bytes:
+
+1. Field names match `[a-z][a-z0-9_]*` and are sorted by byte. A repeated name is refused.
+2. No spaces or line breaks between tokens. Lists keep their order.
+3. Numbers are whole, from -(2^53 - 1) to 2^53 - 1, without a point or an exponent. `80.0` is refused.
+4. Every field a kind defines is present. One without a value is `null`. A missing field is refused, because absent and `null` give different bytes.
+5. Text is UTF-8 as given, with no normalisation. Half of a surrogate pair is refused. Only `"`, `\` and characters below 0x20 are escaped: `\b \f \n \r \t` in short form, the rest as `\u00` and two lower-case digits.
+6. At most 16 levels of objects and lists, counting the outermost as one. A `payload` is level two.
+
+An entry that breaks any of this is stored as it came and `QUARANTINED` as `MALFORMED`. It never stops the batch.
+
+**Payloads**
+
+Custody kinds have `parcel_id`, `leg_id`, `from_holder`, `to_holder`, `handover_id`, `grant_id`, `position`, `distance_to_place_m` and `evidence_refs`. `DEPOSIT` adds `door`, `PUT_BACK` adds `item_inside`, `TAKE_CUSTODY` adds `approver_ids` and `reason`, `MANUAL` adds `keyed_by`, `paper_code` and `stated_at_ms`. The schemas are in `payloads.py`.
 
 **Batch and answer**
 
 ```
 batch:  batch_id, device_id, sent_at_ms, events[]
-answer: batch_id, device_id, acknowledged_through, device_status
+answer: batch_id, device_id, acknowledged_through, conflict_at, device_status
 ```
 
-**Platform to device**: `GrantBatch` (domain `easylocker/grant-batch/v1`), `DeviceCommand` (`easylocker/device-command/v1`). **Device to platform**: `CommandReply` (`easylocker/command-reply/v1`). They are signed the same way; the fields are in `messages.py`.
+**Other signed messages** carry the same `v`, `alg`, `key_id` and `signature` and differ only in the first line: `GrantBatch` (`easylocker/grant-batch/v1`) and `DeviceCommand` (`easylocker/device-command/v1`) from the platform, `CommandReply` (`easylocker/command-reply/v1`) from the device. Their fields are in `messages.py`. In the simulator lockers sign with `p256` and everything else with `ed25519`.
 
 ## Scenario output
 

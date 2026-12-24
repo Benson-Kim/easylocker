@@ -1,18 +1,54 @@
-from dataclasses import dataclass, replace
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from functools import cached_property
-from typing import Any, Literal
+from types import MappingProxyType
+from typing import Any, ClassVar, Literal
 
-from device_sim.encoding import JsonObject, digest
-from device_sim.signing import PublicKey, SigningKey
+from device_sim.encoding import LARGEST_INTEGER, JsonObject, canonical_json
+from device_sim.envelope import FORMAT_VERSION, SignedMessage
+from device_sim.errors import NotCanonicalError, UnreadableMessageError
+from device_sim.signing import ALGORITHMS, SIGNATURE_TEXT
 
-EVENT_DOMAIN = "easylocker/device-event/v1"
 GENESIS_HASH = "0" * 64
 
 DeviceStanding = Literal["REGISTERED", "ACTIVE", "SUSPENDED", "REVOKED"]
 
 
+def _whole(value: object, least: int) -> bool:
+    return type(value) is int and least <= value <= LARGEST_INTEGER
+
+
+def _matching(pattern: str) -> Callable[[object], bool]:
+    compiled = re.compile(pattern)
+    return lambda value: isinstance(value, str) and compiled.fullmatch(value) is not None
+
+
+def _short_text(value: object) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= 200
+
+
+_EVENT_FIELDS: Mapping[str, Callable[[object], bool]] = MappingProxyType(
+    {
+        "v": lambda value: _whole(value, FORMAT_VERSION) and value == FORMAT_VERSION,
+        "alg": lambda value: value in ALGORITHMS,
+        "key_id": _matching(r"[0-9a-f]{32}"),
+        "device_id": _short_text,
+        "sequence": lambda value: _whole(value, 1),
+        "kind": _matching(r"[A-Z][A-Z_]{0,63}"),
+        "payload": lambda value: isinstance(value, Mapping),
+        "occurred_at_ms": lambda value: _whole(value, 0),
+        "idempotency_key": _short_text,
+        "prev_hash": _matching(r"[0-9a-f]{64}"),
+        "signature": _matching(SIGNATURE_TEXT.pattern),
+    }
+)
+
+
 @dataclass(frozen=True)
-class DeviceEvent:
+class DeviceEvent(SignedMessage):
+    DOMAIN: ClassVar[str] = "easylocker/device-event/v1"
+
     device_id: str
     sequence: int
     kind: str
@@ -20,36 +56,28 @@ class DeviceEvent:
     occurred_at_ms: int
     idempotency_key: str
     prev_hash: str
-    signature: str = ""
-
-    def body(self) -> dict[str, Any]:
-        """Everything the signature and the hash cover."""
-        return {
-            "device_id": self.device_id,
-            "sequence": self.sequence,
-            "kind": self.kind,
-            "payload": self.payload,
-            "occurred_at_ms": self.occurred_at_ms,
-            "idempotency_key": self.idempotency_key,
-            "prev_hash": self.prev_hash,
-        }
 
     @cached_property
     def hash(self) -> str:
-        """Leaves the signature out, so signing the same event twice cannot fork the chain."""
-        return digest(EVENT_DOMAIN, self.body())
+        return self.message_hash()
 
-    def signed_with(self, key: SigningKey) -> "DeviceEvent":
-        return replace(self, signature=key.sign(EVENT_DOMAIN, self.body()))
-
-    def is_signed_by(self, key: PublicKey) -> bool:
-        return key.accepts(EVENT_DOMAIN, self.body(), self.signature)
-
-    def to_wire(self) -> dict[str, Any]:
-        return {**self.body(), "signature": self.signature}
+    @classmethod
+    def read(cls, data: object) -> "DeviceEvent":
+        """Read an event someone else sent. Raises UnreadableMessageError unless it is exact."""
+        if not isinstance(data, Mapping) or data.keys() != _EVENT_FIELDS.keys():
+            raise UnreadableMessageError("an event has exactly the fields its format names")
+        wrong = [name for name, fits in _EVENT_FIELDS.items() if not fits(data[name])]
+        if wrong:
+            raise UnreadableMessageError(f"unusable fields: {', '.join(wrong)}")
+        try:
+            canonical_json(data)
+        except NotCanonicalError as error:
+            raise UnreadableMessageError("the event has no canonical form") from error
+        return cls(**data)
 
     @classmethod
     def from_wire(cls, data: JsonObject) -> "DeviceEvent":
+        """Read back what this side wrote, right or wrong."""
         return cls(**data)
 
 

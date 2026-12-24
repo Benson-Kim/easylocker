@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
-from device_sim.encoding import JsonObject, canonical_json
+from device_sim.encoding import JsonObject, compact_json
 from device_sim.entropy import SeededEntropy
 from device_sim.errors import PowerLostError
 
@@ -83,7 +83,7 @@ class Flash:
 
 
 def _line(entries: Sequence[JsonObject]) -> bytes:
-    text = canonical_json({"entries": entries})
+    text = compact_json({"entries": entries})
     return b"%08x " % zlib.crc32(text) + text + b"\n"
 
 
@@ -167,4 +167,4 @@ class DurableState:
 
     def save(self, name: str, value: JsonObject) -> None:
         self._journal.write({"state": name, "value": value})
-        self._values[name] = json.loads(canonical_json(value))
+        self._values[name] = json.loads(compact_json(value))

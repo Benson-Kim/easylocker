@@ -9,7 +9,6 @@ from device_sim.stage import (
     ParcelUnit,
     Stage,
     Unit,
-    applied,
     conflict,
 )
 from device_sim.wire import DeviceEvent
@@ -125,8 +124,8 @@ def _key_in(stage: Stage, desk: Unit, parcel: ParcelUnit, by: Unit, at_ms: int) 
             handover_id=parcel.handover_id,
             keyed_by=stage.entropy.uuid(),
             paper_code=parcel.paper_code,
+            stated_at_ms=at_ms,
         ),
-        occurred_at_ms=at_ms,
     )
 
 
@@ -138,9 +137,8 @@ def _paper_day(stage: Stage, *, heartbeat_first: bool) -> None:
     stage.at(8, day=1)
     if heartbeat_first:
         stage.expect(desk.device.record("HEARTBEAT", PHONE_HEARTBEAT), APPLIED)
-    outcome = applied("CLOCK_SUSPECT") if heartbeat_first else APPLIED
     for parcel, at_ms in zip(parcels, ticked_at_ms, strict=True):
-        stage.expect(_key_in(stage, desk, parcel, phone, at_ms), outcome)
+        stage.expect(_key_in(stage, desk, parcel, phone, at_ms), APPLIED)
         stage.expect_parcel(parcel, "AT_HUB", desk.holder)
     stage.sync(desk)
 

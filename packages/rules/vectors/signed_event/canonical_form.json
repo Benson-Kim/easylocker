@@ -1,0 +1,239 @@
+{
+  "format_version": 1,
+  "description": "The one byte form of a signed message, before the domain line is put in front",
+  "rule": "canonical_json",
+  "runtimes": ["simulator", "field_app", "firmware"],
+  "cases": [
+    {
+      "name": "names are sorted and spaces dropped",
+      "input": {
+        "json": "{ \"b\": 1, \"a\": 2, \"a_b\": 3, \"a1\": 4, \"ab\": 5 }"
+      },
+      "expected": {
+        "canonical": "{\"a\":2,\"a1\":4,\"a_b\":3,\"ab\":5,\"b\":1}",
+        "sha256": "e3139f5ffc9439c318c3a2854c12d3e9bbf90c0312328112fb0005caa94ac272"
+      }
+    },
+    {
+      "name": "lists keep their order, objects inside are sorted",
+      "input": {
+        "json": "{\"list\":[3,1,{\"z\":null,\"a\":true}],\"empty_list\":[],\"empty_object\":{}}"
+      },
+      "expected": {
+        "canonical": "{\"empty_list\":[],\"empty_object\":{},\"list\":[3,1,{\"a\":true,\"z\":null}]}",
+        "sha256": "9721039afc6bddca0de7f414e59f8ebedb8bc9b4358f908caedd8c022ada6f9b"
+      }
+    },
+    {
+      "name": "a null field stays",
+      "input": {
+        "json": "{\"grant_id\":null}"
+      },
+      "expected": {
+        "canonical": "{\"grant_id\":null}",
+        "sha256": "3b9b25bc604674dfcfb319ef862dbbe0d82da21f18b4f36f043ba3724b471df7"
+      }
+    },
+    {
+      "name": "an absent field stays absent, and the bytes differ",
+      "input": {
+        "json": "{}"
+      },
+      "expected": {
+        "canonical": "{}",
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    },
+    {
+      "name": "the largest and smallest whole numbers",
+      "input": {
+        "json": "{\"most\":9007199254740991,\"least\":-9007199254740991,\"zero\":0}"
+      },
+      "expected": {
+        "canonical": "{\"least\":-9007199254740991,\"most\":9007199254740991,\"zero\":0}",
+        "sha256": "3d827d5318cf27e422eef743b2f839e6b5a79b9104f26f00344435b53184b742"
+      }
+    },
+    {
+      "name": "text beyond ASCII is written as UTF-8, not escaped",
+      "input": {
+        "json": "{\"name\":\"Wanjik\u0169 \u015etefan \u6f22\"}"
+      },
+      "expected": {
+        "canonical": "{\"name\":\"Wanjik\u0169 \u015etefan \u6f22\"}",
+        "sha256": "32cd7ea56ec3fd8c76f55bfca6b33af4bb0a764912a5890735c2fd9ece3e979f"
+      }
+    },
+    {
+      "name": "text beyond the basic plane, sent escaped",
+      "input": {
+        "json": "{\"name\":\"\\ud83d\\udce6\"}"
+      },
+      "expected": {
+        "canonical": "{\"name\":\"\ud83d\udce6\"}",
+        "sha256": "3323d948e636923b3ba31f7f630ad50227eb57ebf2399828538b2fabd28c86bb"
+      }
+    },
+    {
+      "name": "composed and decomposed letters are different texts",
+      "input": {
+        "json": "{\"composed\":\"\\u00e9\",\"decomposed\":\"e\\u0301\"}"
+      },
+      "expected": {
+        "canonical": "{\"composed\":\"\u00e9\",\"decomposed\":\"e\u0301\"}",
+        "sha256": "7f04a9b0f36600f4b530afbb2601cb43068497f57b6ac5e07b2c173534c523ab"
+      }
+    },
+    {
+      "name": "only quotes, backslashes and control characters are escaped",
+      "input": {
+        "json": "{\"text\":\"\\\" \\\\ \\/ \\b\\f\\n\\r\\t \\u0000\\u001f\\u007f\\u2028\"}"
+      },
+      "expected": {
+        "canonical": "{\"text\":\"\\\" \\\\ / \\b\\f\\n\\r\\t \\u0000\\u001f\u007f\u2028\"}",
+        "sha256": "28d239cb053db97883262dc9ae2fe98413783eeda9a72b5c9c29601283343665"
+      }
+    },
+    {
+      "name": "sixteen levels",
+      "input": {
+        "json": "{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":1}}}}}}}}}}}}}}}}"
+      },
+      "expected": {
+        "canonical": "{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":1}}}}}}}}}}}}}}}}",
+        "sha256": "8e2f962f775585fb0d548cd36667513264f5be0339ee9b08653071fd717aa580"
+      }
+    },
+    {
+      "name": "a fraction",
+      "input": {
+        "json": "{\"battery_pct\":80.5}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "a fraction of nothing",
+      "layer": "parse",
+      "input": {
+        "json": "{\"battery_pct\":80.0}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "an exponent",
+      "layer": "parse",
+      "input": {
+        "json": "{\"battery_pct\":8e1}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "one above the largest whole number",
+      "input": {
+        "json": "{\"n\":9007199254740992}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "one below the smallest whole number",
+      "input": {
+        "json": "{\"n\":-9007199254740992}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "half of a surrogate pair",
+      "input": {
+        "json": "{\"name\":\"\\ud83d\"}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "a repeated name",
+      "layer": "parse",
+      "input": {
+        "json": "{\"a\":1,\"a\":2}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "a name with a capital",
+      "input": {
+        "json": "{\"grantId\":1}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "a name beyond ASCII",
+      "input": {
+        "json": "{\"\u00e9\":1}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "a name that starts with a digit",
+      "input": {
+        "json": "{\"1a\":1}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "an empty name",
+      "input": {
+        "json": "{\"\":1}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "seventeen levels",
+      "input": {
+        "json": "{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":1}}}}}}}}}}}}}}}}}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "not a number",
+      "layer": "parse",
+      "input": {
+        "json": "{\"n\":NaN}"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "cut short",
+      "layer": "parse",
+      "input": {
+        "json": "{\"a\":1"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

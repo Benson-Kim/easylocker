@@ -24,3 +24,11 @@ class WrongReporterError(SimulatorError):
 
 class MessageRefusedError(SimulatorError):
     """A message from the platform failed its signature, address or order check."""
+
+
+class NotCanonicalError(SimulatorError, ValueError):
+    """The value has no canonical form, so it can be neither signed nor checked."""
+
+
+class UnreadableMessageError(SimulatorError):
+    """A signed message does not have the fields its format names."""

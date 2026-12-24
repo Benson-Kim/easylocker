@@ -1,48 +1,39 @@
+from collections.abc import Callable
+from dataclasses import replace
+
 import pytest
 from pydantic import ValidationError
 
 from device_sim.encoding import canonical_json
-from device_sim.errors import BatchRefusedError, MessageRefusedError, WrongReporterError
+from device_sim.errors import (
+    BatchRefusedError,
+    MessageRefusedError,
+    NotCanonicalError,
+    WrongReporterError,
+)
 from device_sim.payloads import (
     PAYLOADS,
+    CodeRejected,
     Heartbeat,
     HolderRef,
     Movement,
     TakeCustody,
     parse_payload,
 )
-from device_sim.signing import SigningKey
 from device_sim.stage import Stage
-from device_sim.wire import GENESIS_HASH, DeviceEvent, EventBatch
+from device_sim.wire import DeviceEvent, EventBatch
 from easylocker_rules import CodeEntry
 
 BEAT = Heartbeat(battery_pct=80, mains=False, unsynced=0)
-
-
-def test_signature_and_hash_of_a_fixed_event_do_not_change() -> None:
-    event = DeviceEvent(
-        device_id="d1",
-        sequence=1,
-        kind="HEARTBEAT",
-        payload=BEAT.to_wire(),
-        occurred_at_ms=1_799_010_000_000,
-        idempotency_key="k1",
-        prev_hash=GENESIS_HASH,
-    ).signed_with(SigningKey(bytes(32)))
-    assert event.hash == "ef47c86be852e09d05c579ef2707b9937182fb8fe57873a6835c42a79b07e2ac"
-    assert event.signature == (
-        "7b6fb2c06cc8a968efaa8488960b6f0bbd76597e931f49848031795eaf9c6d21"
-        "7dbe28621c532470dc61309896ecac45f8c879f92942d93111a542c6f601b20a"
-    )
 
 
 def test_canonical_form_is_sorted_compact_utf8_and_refuses_fractions() -> None:
     assert (
         canonical_json({"b": 1, "a": ["é", None, True]}) == '{"a":["é",null,true],"b":1}'.encode()
     )
-    with pytest.raises(TypeError):
+    with pytest.raises(NotCanonicalError):
         canonical_json({"a": [{"b": 1.0}]})
-    with pytest.raises(TypeError):
+    with pytest.raises(NotCanonicalError):
         canonical_json({1: "a"})  # type: ignore[dict-item]
 
 
@@ -120,15 +111,52 @@ def test_a_revoked_grant_can_no_longer_be_used_once_the_device_hears() -> None:
         desk.device.use_code(code.record.grant_id, code.entry)
 
 
-def test_the_server_refuses_a_batch_from_nobody_or_of_mixed_origin() -> None:
+def test_the_server_refuses_a_batch_from_nobody() -> None:
     stage = Stage("refused")
-    one, two = stage.phone("one"), stage.phone("two")
-    event = one.device.record("HEARTBEAT", BEAT)
     with pytest.raises(BatchRefusedError):
         stage.server.exchange(EventBatch("b", "nobody", 0, ()))
-    with pytest.raises(BatchRefusedError):
-        stage.server.exchange(EventBatch("b", two.device.device_id, 0, (event,)))
     assert stage.server.arrivals == []
+
+
+Change = Callable[[DeviceEvent], DeviceEvent]
+POISON: dict[str, Change] = {
+    "fraction": lambda event: replace(event, payload={"battery_pct": 80.0}),
+    "beyond the largest number": lambda event: replace(event, payload={"n": 2**53}),
+    "half a character": lambda event: replace(event, payload={"name": "\ud83d"}),
+    "too deep": lambda event: replace(event, payload={"a": [[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]}),
+    "unknown format": lambda event: replace(event, v=2),
+    "unknown algorithm": lambda event: replace(event, alg="none"),
+    "number as text": lambda event: replace(event, sequence="2"),
+    "no payload": lambda event: replace(event, payload=None),
+    "another device": lambda event: replace(event, device_id="somebody-else"),
+    "another device and a far number": lambda event: replace(
+        event, device_id="somebody-else", sequence=900
+    ),
+}
+
+
+@pytest.mark.parametrize("size", [1, 2, 3])
+@pytest.mark.parametrize("name", POISON)
+def test_one_bad_entry_is_quarantined_and_blocks_nothing(name: str, size: int) -> None:
+    stage = Stage("poison")
+    unit = stage.phone("one")
+    first, second, third = (unit.device.record("HEARTBEAT", BEAT) for _ in range(3))
+    bad = POISON[name](second)
+    events = (first, bad, third)
+    for start in range(0, 3, size):
+        batch = EventBatch(f"b{start}", unit.device.device_id, 0, events[start : start + size])
+        ack = stage.server.exchange(batch)
+        assert stage.server.exchange(batch).acknowledged_through == ack.acknowledged_through
+    assert (ack.acknowledged_through, ack.conflict_at) == (3, None)
+    assert stage.server.final_verdict(first).outcome == "APPLY"
+    assert stage.server.final_verdict(bad).outcome == "QUARANTINED"
+
+
+def test_an_absent_field_is_refused_and_null_is_not() -> None:
+    whole = CodeRejected(reason="WRONG_CODE").to_wire()
+    assert whole == {"reason": "WRONG_CODE", "grant_id": None}
+    assert parse_payload("CODE_REJECTED", whole) is not None
+    assert parse_payload("CODE_REJECTED", {"reason": "WRONG_CODE"}) is None
 
 
 def test_sync_resumes_after_the_last_acknowledged_number() -> None:

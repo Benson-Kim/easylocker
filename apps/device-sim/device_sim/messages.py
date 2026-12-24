@@ -1,17 +1,13 @@
 """What the platform sends to a device, and what the device answers."""
 
-from dataclasses import dataclass, replace
-from typing import Any, Literal
+from dataclasses import dataclass
+from typing import Any, ClassVar, Literal
 
 from device_sim.encoding import JsonObject
+from device_sim.envelope import SignedMessage
 from device_sim.payloads import HolderRef
-from device_sim.signing import PublicKey, SigningKey
 from easylocker_rules import ArmedGrant, GrantTerms
 from easylocker_rules.custody import GrantPurpose
-
-GRANT_BATCH_DOMAIN = "easylocker/grant-batch/v1"
-COMMAND_DOMAIN = "easylocker/device-command/v1"
-REPLY_DOMAIN = "easylocker/command-reply/v1"
 
 CommandAction = Literal["UNLOCK", "REPORT_DOOR"]
 UnlockReason = Literal["paid_release", "phone_unlock", "service", "override"]
@@ -68,14 +64,15 @@ class GrantRecord:
 
 
 @dataclass(frozen=True)
-class GrantBatch:
+class GrantBatch(SignedMessage):
+    DOMAIN: ClassVar[str] = "easylocker/grant-batch/v1"
+
     device_id: str
     batch_sequence: int
     arm: tuple[GrantRecord, ...]
     revoke: tuple[str, ...]
-    signature: str = ""
 
-    def body(self) -> dict[str, Any]:
+    def _content(self) -> dict[str, Any]:
         return {
             "device_id": self.device_id,
             "batch_sequence": self.batch_sequence,
@@ -83,19 +80,12 @@ class GrantBatch:
             "revoke": list(self.revoke),
         }
 
-    def signed_with(self, key: SigningKey) -> "GrantBatch":
-        return replace(self, signature=key.sign(GRANT_BATCH_DOMAIN, self.body()))
-
-    def is_signed_by(self, key: PublicKey) -> bool:
-        return key.accepts(GRANT_BATCH_DOMAIN, self.body(), self.signature)
-
-    def to_wire(self) -> dict[str, Any]:
-        return {**self.body(), "signature": self.signature}
-
 
 @dataclass(frozen=True)
-class DeviceCommand:
+class DeviceCommand(SignedMessage):
     """Names one compartment. There is no form that opens several."""
+
+    DOMAIN: ClassVar[str] = "easylocker/device-command/v1"
 
     command_id: str
     device_id: str
@@ -105,28 +95,17 @@ class DeviceCommand:
     nonce: str
     issued_at_ms: int
     expires_at_ms: int
-    signature: str = ""
-
-    def body(self) -> dict[str, Any]:
-        return {name: value for name, value in self.__dict__.items() if name != "signature"}
-
-    def signed_with(self, key: SigningKey) -> "DeviceCommand":
-        return replace(self, signature=key.sign(COMMAND_DOMAIN, self.body()))
-
-    def is_signed_by(self, key: PublicKey) -> bool:
-        return key.accepts(COMMAND_DOMAIN, self.body(), self.signature)
-
-    def to_wire(self) -> dict[str, Any]:
-        return {**self.body(), "signature": self.signature}
 
 
 @dataclass(frozen=True)
-class CommandReply:
+class CommandReply(SignedMessage):
     """`first_outcome` is set only on `REPEATED` and says how the first delivery ended.
 
     `FAILED` means the lock did not move. Whenever the door may be open the outcome is `UNKNOWN`,
     and the door's state decides.
     """
+
+    DOMAIN: ClassVar[str] = "easylocker/command-reply/v1"
 
     command_id: str
     device_id: str
@@ -135,16 +114,3 @@ class CommandReply:
     first_outcome: ReplyOutcome | None
     door: DoorReading | None
     answered_at_ms: int
-    signature: str = ""
-
-    def body(self) -> dict[str, Any]:
-        return {name: value for name, value in self.__dict__.items() if name != "signature"}
-
-    def signed_with(self, key: SigningKey) -> "CommandReply":
-        return replace(self, signature=key.sign(REPLY_DOMAIN, self.body()))
-
-    def is_signed_by(self, key: PublicKey) -> bool:
-        return key.accepts(REPLY_DOMAIN, self.body(), self.signature)
-
-    def to_wire(self) -> dict[str, Any]:
-        return {**self.body(), "signature": self.signature}

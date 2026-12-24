@@ -1,11 +1,12 @@
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Generic, Literal
 
 from device_sim.audit import Defect, find_defects
 from device_sim.cabinet import Cabinet, Compartment, PowerSupply
 from device_sim.clock import DAY_MS, HOUR_MS, MINUTE_MS, WorldClock
-from device_sim.device import DeviceIdentity, Pairing, SimulatedDevice
+from device_sim.device import DeviceIdentity, DeviceKind, Pairing, SimulatedDevice
 from device_sim.entropy import SeededEntropy
 from device_sim.errors import LinkUnreachableError, NoAnswerError
 from device_sim.faults import FaultyLink, LinkFault
@@ -14,13 +15,13 @@ from device_sim.messages import CommandReply, DeviceCommand, GrantRecord
 from device_sim.payloads import HolderRef, Movement
 from device_sim.platform_desk import PlatformDesk
 from device_sim.reference_server import DEFAULT_SETTINGS, ParcelRecord, ReferenceServer, Verdict
-from device_sim.signing import PublicKey, SigningKey
+from device_sim.signing import Algorithm, PublicKey, SigningKey
 from device_sim.transport import Link, RequestT, ResponseT
 from device_sim.wire import BatchAck, DeviceEvent, DeviceStanding, EventBatch
 from easylocker_rules import CodeEntry, Grant, Parcel, generate_tracking_number
 from easylocker_rules.custody import Flag, GrantPurpose, LegKind, ParcelState, Reason
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 FIRST_MIDNIGHT_MS = 1_799_010_000_000
 """00:00 on Monday 4 January 2027 in Nairobi."""
 
@@ -34,6 +35,16 @@ WAITS_FOR_NUMBER = Verdict("RECEIVED")
 CommandState = Literal[
     "SENT", "ACKED", "DOOR_OPENED", "DOOR_CLOSED", "FAILED", "OUTCOME_UNKNOWN", "TIMED_OUT"
 ]
+
+
+_ALG_OF_KIND: Mapping[DeviceKind, Algorithm] = MappingProxyType(
+    {
+        "field_phone": "ed25519",
+        "desk": "ed25519",
+        "locker_controller": "p256",
+        "operations": "ed25519",
+    }
+)
 
 
 def applied(*flags: Flag) -> Verdict:
@@ -417,7 +428,7 @@ class Stage:
         entropy = self.entropy.child(f"device/{name}")
         platform = PlatformDesk(identity.device_id, self.clock, entropy.child("platform"))
         pairing = Pairing(
-            SigningKey.generate(entropy.child("signing-key")),
+            SigningKey.generate(entropy.child("signing-key"), _ALG_OF_KIND[identity.kind]),
             platform.verifier_key,
             platform.signing_key.public,
         )
@@ -430,8 +441,8 @@ class Stage:
             device_id=identity.device_id,
             kind=identity.kind,
             status="ACTIVE",
-            public_key=device.public_key.hex,
-            platform_public_key=platform.signing_key.public.hex,
+            key=_key_line(device.public_key),
+            platform_key=_key_line(platform.signing_key.public),
             rider_id=identity.rider_id,
             location_id=identity.location_id,
             compartment_ids=sorted(identity.compartment_ids),
@@ -454,6 +465,10 @@ class Stage:
 
     def _line(self, line_type: str, /, **values: Any) -> None:
         self._lines.append({"type": line_type, "at_ms": self.clock.now_ms(), **values})
+
+
+def _key_line(key: PublicKey) -> dict[str, str]:
+    return {"alg": key.alg, "key_id": key.key_id, "public_key": key.hex}
 
 
 def _verdict_line(verdict: Verdict) -> dict[str, Any]:

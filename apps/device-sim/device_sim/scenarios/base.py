@@ -1,7 +1,7 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
-from device_sim.encoding import JsonObject, canonical_json
+from device_sim.encoding import JsonObject, compact_json
 from device_sim.stage import FORMAT_VERSION, Stage
 
 
@@ -12,7 +12,7 @@ class ScenarioRun:
 
     def json_lines(self) -> Iterator[bytes]:
         for line in (self.header, *self.stage.lines()):
-            yield canonical_json(line) + b"\n"
+            yield compact_json(line) + b"\n"
 
 
 @dataclass(frozen=True)

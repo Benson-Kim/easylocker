@@ -10,7 +10,8 @@ from types import MappingProxyType
 from typing import Literal
 
 from device_sim.clock import HOUR_MS, MINUTE_MS, Clock
-from device_sim.errors import BatchRefusedError
+from device_sim.encoding import LARGEST_INTEGER
+from device_sim.errors import BatchRefusedError, UnreadableMessageError
 from device_sim.payloads import CUSTODY_PAYLOADS, Manual, Movement, parse_payload
 from device_sim.signing import PublicKey
 from device_sim.wire import GENESIS_HASH, BatchAck, DeviceEvent, DeviceStanding, EventBatch
@@ -101,9 +102,19 @@ class ParcelRecord:
         return "AT_POINT" if event.to_holder == self.destination else "AT_HUB"
 
 
+def _read(event: DeviceEvent) -> DeviceEvent | None:
+    try:
+        return DeviceEvent.read(event.to_wire())
+    except UnreadableMessageError:
+        return None
+
+
 @dataclass
 class _Stored:
+    """`readable` is False when the entry is kept as it came but is not an event at all."""
+
     event: DeviceEvent
+    readable: bool
     received_at_ms: int
     device: Device
     verdict: Verdict = RECEIVED
@@ -121,10 +132,45 @@ class _Registration:
     effective_at_ms: int | None = None
 
     def hash_before(self, sequence: int) -> str | None:
+        """None when there is nothing to compare with: no event there, or an unreadable one."""
         if sequence == 1:
             return GENESIS_HASH
         previous = self.stored.get(sequence - 1)
-        return previous.event.hash if previous else None
+        return previous.event.hash if previous and previous.readable else None
+
+    def accepts(self, event: DeviceEvent) -> bool:
+        return event.device_id == self.device.id and event.is_signed_by(self.public_key)
+
+    def numbers(self, events: Sequence[DeviceEvent]) -> list[int]:
+        """The number each entry takes in this device's log.
+
+        An entry without a number of this device's own takes the one its place in the batch
+        implies, so it is quarantined and acknowledged and cannot hold up the events around it.
+        """
+        own = [event.sequence if self._claims_a_number(event) else None for event in events]
+        numbers: list[int] = []
+        for place, number in enumerate(own):
+            if number is None:
+                number = self._number_kept_for(events[place])
+            if number is None and numbers:
+                number = numbers[-1] + 1
+            if number is None:
+                following = next((n - i for i, n in enumerate(own[place:]) if n is not None), 0)
+                number = following if following > 0 else self.judged_through + 1
+            numbers.append(number)
+        return numbers
+
+    def _claims_a_number(self, event: DeviceEvent) -> bool:
+        return (
+            event.device_id == self.device.id
+            and type(event.sequence) is int
+            and 1 <= event.sequence <= LARGEST_INTEGER
+        )
+
+    def _number_kept_for(self, event: DeviceEvent) -> int | None:
+        return next(
+            (number for number, kept in self.stored.items() if kept.event.hash == event.hash), None
+        )
 
 
 @dataclass(frozen=True)
@@ -174,9 +220,10 @@ class ReferenceServer:
 
     def final_verdict(self, event: DeviceEvent) -> Verdict | None:
         """None when this exact event never arrived."""
-        stored = self._devices[event.device_id].stored.get(event.sequence)
-        if stored is not None and stored.event.hash == event.hash:
-            return stored.verdict
+        for registration in self._devices.values():
+            for stored in registration.stored.values():
+                if stored.event.hash == event.hash:
+                    return stored.verdict
         seen = [arrival.verdict for arrival in self.arrivals if arrival.event.hash == event.hash]
         return seen[-1] if seen else None
 
@@ -184,26 +231,23 @@ class ReferenceServer:
         registration = self._devices.get(batch.device_id)
         if registration is None:
             raise BatchRefusedError("unknown device")
-        if any(event.device_id != batch.device_id for event in batch.events):
-            raise BatchRefusedError("a batch carries one device's events only")
         self._batch_count += 1
-        repeats = [self._receive(registration, event) for event in batch.events]
+        numbered = list(zip(registration.numbers(batch.events), batch.events, strict=True))
+        repeats = [self._receive(registration, number, event) for number, event in numbered]
         self._judge_in_order(registration)
-        for event, repeat in zip(batch.events, repeats, strict=True):
-            verdict = repeat or registration.stored[event.sequence].verdict
+        conflicts = [
+            number
+            for number, event in numbered
+            if registration.stored[number].event.hash != event.hash
+        ]
+        for (number, event), repeat in zip(numbered, repeats, strict=True):
+            verdict = repeat or registration.stored[number].verdict
             self.arrivals.append(Arrival(self._batch_count, event, verdict))
         return BatchAck(
             batch_id=batch.batch_id,
             device_id=batch.device_id,
             acknowledged_through=registration.judged_through,
-            conflict_at=min(
-                (
-                    event.sequence
-                    for event in batch.events
-                    if registration.stored[event.sequence].event.hash != event.hash
-                ),
-                default=None,
-            ),
+            conflict_at=min(conflicts, default=None),
             device_status=registration.device.status_at_receipt,
         )
 
@@ -211,21 +255,24 @@ class ReferenceServer:
         """Judge waiting events again, as the job that closes the pending window would."""
         self._recheck(tuple(self._pending))
 
-    def _receive(self, registration: _Registration, event: DeviceEvent) -> Verdict | None:
+    def _receive(
+        self, registration: _Registration, number: int, event: DeviceEvent
+    ) -> Verdict | None:
         """Store a new number and return None, or judge an event whose number is taken."""
-        held = registration.stored.get(event.sequence)
+        held = registration.stored.get(number)
+        readable = _read(event) is not None
         if held is None:
-            registration.stored[event.sequence] = _Stored(
-                event, self._clock.now_ms(), registration.device
+            registration.stored[number] = _Stored(
+                event, readable, self._clock.now_ms(), registration.device
             )
             return None
-        if parse_payload(event.kind, event.payload) is None:
+        if not readable or parse_payload(event.kind, event.payload) is None:
             return Verdict("QUARANTINED", "MALFORMED")
         decision = judge_envelope(
             Receipt(
-                sequence=event.sequence,
-                signature_valid=event.is_signed_by(registration.public_key),
-                prev_hash_matches=self._links(registration, event),
+                sequence=number,
+                signature_valid=registration.accepts(event),
+                prev_hash_matches=self._links(registration, number, event),
                 sequence_status=(
                     "SAME_EVENT" if held.event.hash == event.hash else "DIFFERENT_EVENT"
                 ),
@@ -239,21 +286,24 @@ class ReferenceServer:
         return Verdict.of(decision)
 
     @staticmethod
-    def _links(registration: _Registration, event: DeviceEvent) -> bool:
-        expected = registration.hash_before(event.sequence)
+    def _links(registration: _Registration, number: int, event: DeviceEvent) -> bool:
+        expected = registration.hash_before(number)
         return expected is None or expected == event.prev_hash
 
     def _judge_in_order(self, registration: _Registration) -> None:
         while (stored := registration.stored.get(registration.judged_through + 1)) is not None:
-            self._judge(registration, stored)
+            self._judge(registration, registration.judged_through + 1, stored)
             registration.judged_through += 1
 
-    def _judge(self, registration: _Registration, stored: _Stored) -> None:
+    def _judge(self, registration: _Registration, number: int, stored: _Stored) -> None:
         event = stored.event
+        if not stored.readable:
+            stored.verdict = Verdict("QUARANTINED", "MALFORMED")
+            return
         stored.receipt = Receipt(
-            sequence=event.sequence,
-            signature_valid=event.is_signed_by(registration.public_key),
-            prev_hash_matches=self._links(registration, event),
+            sequence=number,
+            signature_valid=registration.accepts(event),
+            prev_hash_matches=self._links(registration, number, event),
             sequence_status="NEW",
             received_at_ms=stored.received_at_ms,
             previous_effective_at_ms=registration.effective_at_ms,

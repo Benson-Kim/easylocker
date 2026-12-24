@@ -1,0 +1,805 @@
+{
+  "format_version": 1,
+  "description": "What the receiver makes of one event. The algorithm and the key come from the registration, never from the event",
+  "rule": "read_event",
+  "runtimes": ["simulator", "field_app", "firmware"],
+  "cases": [
+    {
+      "name": "ed25519: genuine",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"54c5e5b0c3080a466baa52059f42e3ae1af67328d36cdf932a249815d2408fa58933c9307a5b77a788a1bfef55aaa5cd4cd2eee1d2ed8c48508329ce9c70dd08\"}"
+      },
+      "expected": {
+        "accepted": true,
+        "reason": null,
+        "hash": "3ab970993491830b52de7c04157abe4cabc8fe631820a915882b0bddf70d1445"
+      }
+    },
+    {
+      "name": "ed25519: genuine, fields in another order and with spaces",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\n \"signature\": \"54c5e5b0c3080a466baa52059f42e3ae1af67328d36cdf932a249815d2408fa58933c9307a5b77a788a1bfef55aaa5cd4cd2eee1d2ed8c48508329ce9c70dd08\",\n \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n \"idempotency_key\": \"key-1\",\n \"occurred_at_ms\": 1799038860000,\n \"payload\": {\n  \"battery_pct\": 80,\n  \"mains\": false,\n  \"unsynced\": 2,\n  \"booted\": false,\n  \"open_compartment_ids\": []\n },\n \"kind\": \"HEARTBEAT\",\n \"sequence\": 1,\n \"device_id\": \"device-1\",\n \"key_id\": \"711f8b84609fb18b5075262826708014\",\n \"alg\": \"ed25519\",\n \"v\": 1\n}"
+      },
+      "expected": {
+        "accepted": true,
+        "reason": null,
+        "hash": "3ab970993491830b52de7c04157abe4cabc8fe631820a915882b0bddf70d1445"
+      }
+    },
+    {
+      "name": "ed25519: a field changed after signing",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038859999, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"54c5e5b0c3080a466baa52059f42e3ae1af67328d36cdf932a249815d2408fa58933c9307a5b77a788a1bfef55aaa5cd4cd2eee1d2ed8c48508329ce9c70dd08\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: a null field left out after signing",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"68529e030fe1c767f218ccd6f64899904ad20f5b56e342e6d70dcf232ce964fb4b9b4df34ebc190703145a7af5d42b24828b3ae8dc9fe8376c350f4cb800fa08\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: signed by a key that is not registered",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"4f9354fa709077564971d5f64a75b0de\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"749ba76f24ba6c076e1957b9dc3dd97586b1394d0a6153a367855cd8adc59ad416a625cd6fac6638762d8ffc04b754c7191efda04e1354d49961c6038ce91b0f\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: the right key names another key",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"00000000000000000000000000000000\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"8e0e6ac563fb6a03ac81ed0dc3fd92a5d6b0b87317f27010d876b4206c1b19c2c31f64c22e0dc285292be21ddf80171c9bc287cf069cf352793b41e56203140c\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: the right key names the other algorithm",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"edcc03de88e17f6922a561aa7ca752d6a810b844f91b0966d8e9e90db04df98856795bb85c6c923399698c9fa7bd4e58972e64b757823d0ae4dd8a739f0eaf02\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: signed for another kind of message",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"b82987e39c3c3f559e9e4486199c6a6153edd4d8225459958234d74f232bc2d6dc6eb605584b7071027d74539ff4f32d6b846c6c317974cec3efaf36ebb38f0d\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: signed without the domain line",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"8f3d4fa4c16efc43826c2177df252fb2200dcb18991817182af837c0ca2f333070e58fe896d9d622ebe3feacb0acdaa5d245dfe0fa33a157d7729fc4d2807a0e\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: signature in capitals",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"54C5E5B0C3080A466BAA52059F42E3AE1AF67328D36CDF932A249815D2408FA58933C9307A5B77A788A1BFEF55AAA5CD4CD2EEE1D2ED8C48508329CE9C70DD08\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: signature with a space",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"54 c5e5b0c3080a466baa52059f42e3ae1af67328d36cdf932a249815d2408fa58933c9307a5b77a788a1bfef55aaa5cd4cd2eee1d2ed8c48508329ce9c70dd08\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: signature one byte short",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"54c5e5b0c3080a466baa52059f42e3ae1af67328d36cdf932a249815d2408fa58933c9307a5b77a788a1bfef55aaa5cd4cd2eee1d2ed8c48508329ce9c70dd\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: v left out",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"54c5e5b0c3080a466baa52059f42e3ae1af67328d36cdf932a249815d2408fa58933c9307a5b77a788a1bfef55aaa5cd4cd2eee1d2ed8c48508329ce9c70dd08\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: alg left out",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"54c5e5b0c3080a466baa52059f42e3ae1af67328d36cdf932a249815d2408fa58933c9307a5b77a788a1bfef55aaa5cd4cd2eee1d2ed8c48508329ce9c70dd08\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: key_id left out",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"54c5e5b0c3080a466baa52059f42e3ae1af67328d36cdf932a249815d2408fa58933c9307a5b77a788a1bfef55aaa5cd4cd2eee1d2ed8c48508329ce9c70dd08\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: signature left out",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: format 2",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 2, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"24ee53ca52c133e5e03091b84d9615a8f7d60ccaf6102dd9b90384eda1628f230d3d29770165325cf8af8e0c57b13465f37687fcf71499c0388b9175dc910b07\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: an algorithm nobody defined",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"none\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"55ae66ca5be2043d0654755b69c13fefe37ac06e47996acea0aec3f32c2343ed0d06a4b44a9c7b09c4f7e8ff393b9b8d98fe1c0145e8a912d1cdc48786581f0e\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: an algorithm in capitals",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ED25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"ab72f544e73ed44b6fdc8bd805cd3338c0a586799f09f8176cc6bd466c1a764e842a7a3871f113440f73c2c6b50b86e7ce1f03e20f17839a058abc6fd92a6408\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: a field nobody defined",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"ef95baa276e9ffd364c59f7842a435c622623c1e252c03a4daae005975b59d4a012bf97df5de34361a464873f20ad0aa787ae714941e8d7a6cd956538716480b\", \"note\": \"x\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: sequence zero",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 0, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"def8297ee5be2b41bc1b99705983b1f9c0ac3b7593bec88ce55f6d887d83243a8418415aa833a4f788f54a70410d5d7154a86d6aa1e3e56aac7517a45ef21e0d\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: sequence as text",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": \"1\", \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"b3081400ce75bfdd8294db44942e81e4d0a1d75f3c75164244b8888a7b3ad196b9e1a1e7322e3ad52566c089445adfa7078dda68d0987678d59c808573de170d\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: sequence as true",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": true, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"37a66a30d2529503a67f72a2301506df0dfb0deb93b76d4b7884df22c2141a230141714fd5abcbae7c424ecb3f494704f5cf2116b2af56c81919eba651dc670c\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: a payload that is a list",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": [], \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"8bc98b197fcec58cb3e929e0cc5879f98666f0258fb3a1e2f017934b82def07c81fe4b4e46aa600044620ed044511bbe73d1f0ed267dbfde1a599e480652e40f\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: a number beyond 2^53 - 1 in the payload",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"n\": 9007199254740992}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"776ce97b4a6abf648421b341afe0bfcb45cf46450ed18f914fd249ec604d8d0ed541e45683191b5e8480a932f124feebdd7b70d0f3eaf989d91666cd3f3c810b\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: a fraction in the payload",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80.5}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"6d0f695dfa58351729c4dbbc51e6a9268b4c56d89df9a52213ebe8abb9d0c97cc2ff9831e4126fd8e357a69343d55ad2816e3522d5ee3f5bd509898740148600\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: a whole number written as a fraction",
+      "layer": "parse",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80.0}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"9b6f999e92e6d494249456f9157d73af7d8bc923a5ef4da1449b2e895c9af1577b35461d2f52bd599517502b20797af70762e6e6205bbce5bc2d98dc40ec400e\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: a repeated field",
+      "layer": "parse",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"a\": 1, \"a\": 1}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"a2bbbdf0258255bd6f4d2b4b542c43835098e65e4f7ac54094a36489ee169d23f710e92ecdf6115e88a6229b8e91c713d1c8fb778452367b77eead406ccf4904\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "ed25519: half of a surrogate pair",
+      "input": {
+        "alg": "ed25519",
+        "public_key": "8430cd99cb65bc991d81b4783d288f8decdc2b39ca28777665e4bf24bbd0473d",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"711f8b84609fb18b5075262826708014\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"name\": \"\\ud83d\"}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"8cc99aa0dae2fe83cabadcd6d255d3a720c9ef1cfff77d9bee2724446410f53ec6b43415c30d7400d9b0559045071ee1c1a1cc99216c9edae8d3cbc038bb3701\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: genuine",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5c1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d82d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94cc4\"}"
+      },
+      "expected": {
+        "accepted": true,
+        "reason": null,
+        "hash": "d87ca080707b7ed69613142c3557807d2184c78c5ae73f9cc9a98fc917f09f6e"
+      }
+    },
+    {
+      "name": "p256: genuine, fields in another order and with spaces",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\n \"signature\": \"5c1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d82d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94cc4\",\n \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n \"idempotency_key\": \"key-1\",\n \"occurred_at_ms\": 1799038860000,\n \"payload\": {\n  \"battery_pct\": 80,\n  \"mains\": false,\n  \"unsynced\": 2,\n  \"booted\": false,\n  \"open_compartment_ids\": []\n },\n \"kind\": \"HEARTBEAT\",\n \"sequence\": 1,\n \"device_id\": \"device-1\",\n \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\",\n \"alg\": \"p256\",\n \"v\": 1\n}"
+      },
+      "expected": {
+        "accepted": true,
+        "reason": null,
+        "hash": "d87ca080707b7ed69613142c3557807d2184c78c5ae73f9cc9a98fc917f09f6e"
+      }
+    },
+    {
+      "name": "p256: a field changed after signing",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038859999, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5c1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d82d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94cc4\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: a null field left out after signing",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"cc44dc04315bc51444792bddc379467af7e19eef37849433f76661a50050cbb33475fa14e4efcc95caed84286c4c4700ce3e2baebff59a961c74305a5efceb34\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: signed by a key that is not registered",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"f5698e192fe461d4dbdb4a58bb06a8b3\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5e9f21be2d7a544486c6f28294f4ffff0e8ccaa1c261f1d2d06386a7186c7c58683eb600cf062b191019c64e5324179229d964f21c4579596c2579e441a7754d\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: the right key names another key",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"00000000000000000000000000000000\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"d91f73e10aa941d21d3a059abec3bf9aeab8554ec282a096d8a519a314f266495909e456a100f4f37377efe989156b3c64cb3d8fd6a93fffa3660d3d686416b4\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: the right key names the other algorithm",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"ed25519\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"0fe561bff7b0ed043b93cea4d76e3fdf5b6fbda29107891160f7c34642bc9e8304eaf5a92a5589f45e61c2328ac6910ed6f7bf53ff3a8dd3ce88565e234707dd\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: signed for another kind of message",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"362e56acaeeecb7fa950e579433772c82f84c60b9a9a264f0cb5a907b4d936e1627b27798767192f1d634d27421c5583dcd88430fa4c1053f4f13de7949bc9ac\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: signed without the domain line",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"d0ae32a1e741d6753a518c9d75243c918a654aad39c1cf6f4fd5346d1d3e6e4035b3d324cee69b0a66dad74c84875a70910a88e37a763fe5a54bd5ec95c9ae36\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: the same signature with a high s",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5c1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d8d28b225f3474b1d9ea0ea31dd1c271ff0868df3403611228626da2ac65a9d88d\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: r is zero",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"00000000000000000000000000000000000000000000000000000000000000002d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94cc4\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "BAD_SIGNATURE",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: signature in DER",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"304402205c1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d802202d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94cc4\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: signature in capitals",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5C1D020BD26075E5F64C5F1DE477B9A3FFA433347161F5A8BD1FF42D042EA6D82D74DD9FCB8B4E2715F15CE22E3D8E00B47E1B79A3B68C5C914C281696B94CC4\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: signature with a space",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5c 1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d82d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94cc4\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: signature one byte short",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5c1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d82d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94c\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: v left out",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5c1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d82d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94cc4\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: alg left out",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5c1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d82d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94cc4\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: key_id left out",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5c1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d82d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94cc4\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: signature left out",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: format 2",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 2, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"3e93009c492677bb3ad2c6d5ecd0db751e02f8fc7e64afe9de2cb04feafcbb402fb83cdaa27eb1bb3626653d324565adbd4ab04a8498e36d387cd4a9701dde1e\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: an algorithm nobody defined",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"none\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"62d9ecee1cb5bc978c371caab51dcf994eefef03334d206fc628cff177255c331c657d6e5d721dc745e56a5fc6da953911623ee0f9e354a7d7f02e0e34618a80\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: an algorithm in capitals",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"P256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"a984aa0b45ec8e94210073b2ce4d0863e857a3c6580d29a069f3ccbebc02c7333b38dc9dd2d99f59f06168ee3a0c0c36876cddc81f297ed2c7870d8dc8d2c4d3\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: a field nobody defined",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"16e0a133e53d16a5497a65450eaf8216b4cafbe1f5688631d286b14c96b1f8ff220428acc8cb452e20b428811867f22c0c87cacf671fadf69008a579f7a733fb\", \"note\": \"x\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: sequence zero",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 0, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"11cb5016e55225d93a9e8ad626c6fd6c958f563e59d1d19233765594cdadc0f1075c01a9b1b77d155f503f4b59303bf08c2d34cdd3eea32315c8e3254e96cf5b\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: sequence as text",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": \"1\", \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"0088c41058ee7af9afc4b5f7fe709245cec0ee1aba60c81616a721d5f8466da62a60af04212adba07377bb8dea30e4d8aa9d1d5f427a042dfdc8792a5b0be128\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: sequence as true",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": true, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80, \"mains\": false, \"unsynced\": 2, \"booted\": false, \"open_compartment_ids\": []}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"6e61f75d4b8ed6d29a2642502bfc302ce3222333de0c46ed92a9ab7d2e82b07e0641e773d6b4b263c0df6abf0cdd52acf7dbf543a494281725cad2ed95ba2e55\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: a payload that is a list",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": [], \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"5c2c7703ca94afac680da1f57b48e38da65cc1d98ff522e458a78a0b3f232e4b2d03e586ca2bcb54cac7ae0e5eaa873deec2a02c33e0171af32e4d4585e40b84\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: a number beyond 2^53 - 1 in the payload",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"n\": 9007199254740992}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"a7e2f6d256ced905fcd4f5ae77c8b99226c45daa5abf6f58de8a45b61c9d5c441f5590075c33227d984549cb4615e8cda43b41997a8e42256152a297c0d04638\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: a fraction in the payload",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80.5}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"0a00881feeffaf74048158fdd50158c7d76d143ba2c2521216faba70c6cabc444a64204c965a99b63f37e64787a606ef378ea048327d48f772545ad8abb0cf91\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: a whole number written as a fraction",
+      "layer": "parse",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"battery_pct\": 80.0}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"0a50913c0d7205fef635d28a3c78befcc27593a25b888c1c67e84e8ed2115a32035aafa14040feafff1a399985156d046fc090d76d1893661cf40fe1d4db857d\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: a repeated field",
+      "layer": "parse",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"a\": 1, \"a\": 1}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"78b4c52eb0238e84e6be67eeff8073b1052c731cb5f8c70d78a6bb18b56cdf5e4afdcd043d04e0b00d0732cd371b042f37cf2882d21637998503949e09e33681\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    },
+    {
+      "name": "p256: half of a surrogate pair",
+      "input": {
+        "alg": "p256",
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "event_json": "{\"v\": 1, \"alg\": \"p256\", \"key_id\": \"8484bd28b2c7f4e4ba3fcf8d6fa9c437\", \"device_id\": \"device-1\", \"sequence\": 1, \"kind\": \"HEARTBEAT\", \"payload\": {\"name\": \"\\ud83d\"}, \"occurred_at_ms\": 1799038860000, \"idempotency_key\": \"key-1\", \"prev_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"signature\": \"93c1447fe6fb3e5f965bb8a56edc81f4e17f09e094f32fb9513cb83747196f363d4d37a649ec94f1e07cf2236ea9ce369d2a64b6111c648d0699d04cece0711f\"}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "MALFORMED",
+        "hash": null
+      }
+    }
+  ]
+}
