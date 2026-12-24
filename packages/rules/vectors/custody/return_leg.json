@@ -681,7 +681,7 @@
       }
     },
     {
-      "name": "leg before holder",
+      "name": "holder before the leg",
       "input": {
         "event": {
           "kind": "RETURN",
@@ -738,8 +738,8 @@
         }
       },
       "expected": {
-        "outcome": "CONFLICT",
-        "reason": "WRONG_STATE",
+        "outcome": "PENDING",
+        "reason": null,
         "flags": [],
         "movement": "RETURN",
         "reported_by": "RECEIVING"
@@ -1063,7 +1063,7 @@
       }
     },
     {
-      "name": "keyed handover on a return leg stays a handover",
+      "name": "keyed handover on a return leg is still refused",
       "input": {
         "event": {
           "kind": "MANUAL",
@@ -1133,8 +1133,8 @@
         }
       },
       "expected": {
-        "outcome": "APPLY",
-        "reason": null,
+        "outcome": "CONFLICT",
+        "reason": "BAD_GRANT",
         "flags": [],
         "movement": "HANDOVER",
         "reported_by": "RELEASING"

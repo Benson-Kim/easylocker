@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "description": "The later of the event's own time and the effective time of the device's previous event.",
+  "description": "The device's effective time after an event: the later of its own time and the previous effective time. A time past the skew allowance of ten minutes changes nothing.",
   "rule": "effective_time_ms",
   "runtimes": ["python", "typescript", "firmware"],
   "cases": [
@@ -8,7 +8,15 @@
       "name": "first event",
       "input": {
         "occurred_at_ms": 1798070400000,
-        "previous_effective_at_ms": null
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798074000000,
+          "previous_effective_at_ms": null
+        },
+        "clock_skew_ms": 600000
       },
       "expected": 1798070400000
     },
@@ -16,7 +24,15 @@
       "name": "clock moved on",
       "input": {
         "occurred_at_ms": 1798070400001,
-        "previous_effective_at_ms": 1798070400000
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798074000000,
+          "previous_effective_at_ms": 1798070400000
+        },
+        "clock_skew_ms": 600000
       },
       "expected": 1798070400001
     },
@@ -24,7 +40,15 @@
       "name": "clock set back",
       "input": {
         "occurred_at_ms": 1798066800000,
-        "previous_effective_at_ms": 1798070400000
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798074000000,
+          "previous_effective_at_ms": 1798070400000
+        },
+        "clock_skew_ms": 600000
       },
       "expected": 1798070400000
     },
@@ -32,16 +56,131 @@
       "name": "same time",
       "input": {
         "occurred_at_ms": 1798070400000,
-        "previous_effective_at_ms": 1798070400000
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798074000000,
+          "previous_effective_at_ms": 1798070400000
+        },
+        "clock_skew_ms": 600000
       },
       "expected": 1798070400000
+    },
+    {
+      "name": "ahead of receipt at the skew allowance",
+      "input": {
+        "occurred_at_ms": 1798071000000,
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798070400000,
+          "previous_effective_at_ms": 1798070399999
+        },
+        "clock_skew_ms": 600000
+      },
+      "expected": 1798071000000
+    },
+    {
+      "name": "refused future time keeps the previous effective time",
+      "input": {
+        "occurred_at_ms": 1798071000001,
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798070400000,
+          "previous_effective_at_ms": 1798070399999
+        },
+        "clock_skew_ms": 600000
+      },
+      "expected": 1798070399999
+    },
+    {
+      "name": "refused future time on the first event leaves none",
+      "input": {
+        "occurred_at_ms": 1798071000001,
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798070400000,
+          "previous_effective_at_ms": null
+        },
+        "clock_skew_ms": 600000
+      },
+      "expected": null
+    },
+    {
+      "name": "refused future time a year ahead",
+      "input": {
+        "occurred_at_ms": 1829606400000,
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798070400000,
+          "previous_effective_at_ms": 1798070399999
+        },
+        "clock_skew_ms": 600000
+      },
+      "expected": 1798070399999
+    },
+    {
+      "name": "honest event after a refused future time",
+      "input": {
+        "occurred_at_ms": 1798070401000,
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798070402000,
+          "previous_effective_at_ms": 1798070399999
+        },
+        "clock_skew_ms": 600000
+      },
+      "expected": 1798070401000
     },
     {
       "name": "missing time",
       "layer": "parse",
       "input": {
         "occurred_at_ms": null,
-        "previous_effective_at_ms": 1798070400000
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798074000000,
+          "previous_effective_at_ms": 1798070400000
+        },
+        "clock_skew_ms": 600000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing skew allowance",
+      "layer": "parse",
+      "input": {
+        "occurred_at_ms": 1798070400000,
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798074000000,
+          "previous_effective_at_ms": 1798070400000
+        },
+        "clock_skew_ms": null
       },
       "expected": {
         "error": "INVALID_INPUT"
