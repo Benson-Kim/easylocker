@@ -114,9 +114,11 @@ const RUNNERS: Record<string, (input: unknown) => Promise<unknown>> = {
   judge_envelope: runner<{ receipt: rules.Receipt; device: RawDevice }>((input) =>
     rules.judgeEnvelope(input.receipt, toDevice(input.device)),
   ),
-  effective_time_ms: runner<{ occurredAtMs: number; previousEffectiveAtMs: number | null }>(
-    (input) => rules.effectiveTimeMs(input.occurredAtMs, input.previousEffectiveAtMs),
-  ),
+  effective_time_ms: runner<{
+    occurredAtMs: number;
+    receipt: rules.Receipt;
+    clockSkewMs: number;
+  }>((input) => rules.effectiveTimeMs(input.occurredAtMs, input.receipt, input.clockSkewMs)),
   credential_for: runner<{ fromKind: rules.HolderKind; toKind: rules.HolderKind }>((input) =>
     rules.credentialFor(input.fromKind, input.toKind),
   ),

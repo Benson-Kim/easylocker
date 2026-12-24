@@ -70,7 +70,7 @@ Checks 1 to 4 apply to every device event, custody or not. Checked in this order
 | 5 | Device speaks for the side that may report this movement (section 2; `DEPOSIT` controller only, `TAKE_CUSTODY` operations device only) | `CONFLICT: WRONG_DEVICE` |
 | 6 | `occurred_at` is not later than server receipt plus the skew allowance | `CONFLICT: BAD_TIME` |
 | 7 | The parcel is known to the server | `PENDING` (see section 6) |
-| 8 | An event with this kind, `handover_id`, parcel and holders is already applied. From a device of the other holder: the pair is complete and the first event becomes confirmed. From another device of the same holder: a repeat, which confirms nothing | `DUPLICATE` |
+| 8 | An event with this kind, `handover_id`, parcel and holders is already applied. From a device of the other holder: the pair is complete and the first event becomes confirmed. From another device of the same holder: a repeat, which confirms nothing. The kinds must match, so a `TRANSFER` never pairs with a `RETURN`. `HANDOVER` and `RETURN_HANDOVER` are never repeats: a second one goes on to check 10 and is `GRANT_REUSED` | `DUPLICATE` |
 | 9 | The grant exists for this parcel, leg, purpose and bound rider, is not locked, and was valid at the event's effective time within the skew allowance, and the event reached the server within the grant's offline cap | `CONFLICT: BAD_GRANT` |
 | 10 | The grant is unconsumed. Only a `TRANSFER` or `RETURN` may use a grant consumed by its own `handover_id` | `CONFLICT: GRANT_REUSED` |
 | 11 | The parcel is not in a terminal state (`PUT_BACK` from the delivering holder inside the dispute window is the one exception) | `CONFLICT: AFTER_TERMINAL` |

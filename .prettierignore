@@ -14,6 +14,8 @@ apps/worker
 apps/ussd
 apps/device-sim
 packages/rules/python
+packages/contracts/openapi.json
+packages/contracts/src/generated
 .import_linter_cache
 .mypy_cache
 .ruff_cache

@@ -11,6 +11,7 @@ export default tseslint.config(
       ".venv/**",
       "prototype/**",
       "**/next-env.d.ts",
+      "packages/contracts/src/generated/**",
     ],
   },
   js.configs.recommended,
