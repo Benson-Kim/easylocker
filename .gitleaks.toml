@@ -30,3 +30,14 @@ keywords = ["http"]
 description = "Local hosts"
 regexTarget = "match"
 regexes = ['''^[^@]*@(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:/|$)''']
+
+[[allowlists]]
+description = "The two published test-vector signing keys, derived from a fixed label. Never add a third"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = [
+  '''^f9f71105ba8d287b0ba6594e97473eb7c870088a1f071dc22b6f7b5bfe9df8fd$''',
+  '''^bde95350dfaea39d285497858805783c8825fe3b03f912a1c24d29f34ea4d195$''',
+]
+paths = ['''^packages/rules/vectors/signed_event/sign_(?:ed25519|p256)\.json$''']

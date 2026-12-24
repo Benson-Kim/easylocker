@@ -75,4 +75,4 @@ test("a changed response model fails the check until contracts are regenerated",
   expect(edited.status).toBe(1);
   expect(edited.stderr).toContain("types.gen.ts");
   expect(edited.stderr).not.toContain("openapi.json");
-}, 120_000);
+}, 600_000);

@@ -1,6 +1,7 @@
 [importlinter]
 root_packages =
     app
+    device_sim
 include_external_packages = True
 
 [importlinter:contract:shared-kernel-is-independent]
@@ -28,6 +29,13 @@ forbidden_modules =
     redis
     sqlalchemy
     starlette
+
+[importlinter:contract:simulator-and-server-are-independent]
+name = The device simulator and the server do not import each other
+type = independence
+modules =
+    app
+    device_sim
 
 [importlinter:contract:money-access-and-doors-are-independent]
 name = Payments, access grants and unlock commands do not import each other

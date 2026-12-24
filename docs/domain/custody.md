@@ -16,7 +16,7 @@ Acceptance is what ends the releasing side's liability. An event reported by the
 | `RIDER` | rider user | that rider's paired field phone |
 | `LOCATION` | point, desk or hub | a device paired to that location |
 | `COMPARTMENT` | one locker compartment | that locker's controller |
-| `RECIPIENT` | the parcel's recipient snapshot | none; proves itself with a code |
+| `RECIPIENT` | the parcel's recipient snapshot; the holder's id is the parcel id | none; proves itself with a code |
 | `OPERATOR` | the platform (unclaimed goods, evidence) | an operations device at a hub |
 
 `RECIPIENT` and, after a completed return, `SELLER` are terminal holders.
@@ -27,19 +27,20 @@ Acceptance is what ends the releasing side's liability. An event reported by the
 |---|---|---|
 | `COLLECT` | seller → rider or location | Collect code held by the seller, entered on the receiving device; or the seller's signed booking when the seller drops off in person and the location scans the label |
 | `TRANSFER` | rider ↔ location, location ↔ location (manifest line), hub ↔ rider, rider ↔ rider | Both devices sign the same `handover_id`, or one device with the other party's code (grant purpose `transfer`). Rider to rider always needs the code. A release reported alone without a code applies as `unconfirmed` (section 1) |
-| `DEPOSIT` | rider → compartment | Reported by the locker controller only. Deposit code on the keypad, plus door-opened and door-closed events from the controller, plus occupancy or a photo by capability |
-| `HANDOVER` | rider, location or compartment → recipient | Recipient's phone suffix and one-time code, verified on the releasing device. At a staffed location a named proxy adds an ID check |
+| `DEPOSIT` | rider → compartment | Reported by the locker controller only. Deposit code on the keypad, plus door-opened and door-closed events from the controller, plus occupancy or a photo by capability. If the power was out while the door moved, the controller may report the deposit from the accepted code and the occupancy sensor alone, with no door event numbers |
+| `HANDOVER` | rider, location or compartment → recipient | Recipient's phone suffix and one-time code, verified on the releasing device. At a staffed location a named proxy adds an ID check. At a locker the controller records `HANDOVER` only when it has seen the door open. If the power failed around the opening, it records `HANDOVER` at the next start when the door stands open or the compartment is found empty |
 | `PUT_BACK` | recipient → compartment or location | Only inside the dispute window after a `HANDOVER`, on the same device, door closed with the item reported inside |
 | `RETURN` | any holder → rider or location on the return leg | Same as `TRANSFER`, on a leg of kind return |
 | `RETURN_HANDOVER` | rider or location → seller | Return code held by the seller |
 | `TAKE_CUSTODY` | any holder → operator | Operations device, two approvers, reason |
-| `MANUAL` | a `COLLECT`, `TRANSFER` or `RETURN` keyed in from paper | The paper manifest's printed per-parcel code, which resolves to the manifest line's `handover_id`; flagged `manual`, with the person who keyed it. Without a grant or a valid paper code it is `BAD_GRANT`. A paper code never stands in for the recipient's or the seller's own code: `HANDOVER`, `DEPOSIT`, `PUT_BACK`, `RETURN_HANDOVER` and `TAKE_CUSTODY` cannot be reported as `MANUAL` |
+| `MANUAL` | a `COLLECT`, `TRANSFER` or `RETURN` keyed in from paper | The paper manifest's printed per-parcel code, which resolves to the manifest line's `handover_id`; flagged `manual`, with the person who keyed it. Without a grant or a valid paper code it is `BAD_GRANT`. A paper code never stands in for the recipient's or the seller's own code: `HANDOVER`, `DEPOSIT`, `PUT_BACK`, `RETURN_HANDOVER` and `TAKE_CUSTODY` cannot be reported as `MANUAL`. `occurred_at` is the time of keying; the time written on the paper goes in `stated_at` |
 
-Events that do not move the parcel are also logged by devices and synced the same way, but are not custody events: `ATTEMPT_FAILED` (with reason), `DOOR_OPENED`, `DOOR_CLOSED`, `CODE_REJECTED`, `TAMPER`, `HEARTBEAT`.
+Events that do not move the parcel are also logged by devices and synced the same way, but are not custody events: `ATTEMPT_FAILED` (with reason), `DOOR_OPENED`, `DOOR_CLOSED`, `CODE_REJECTED`, `TAMPER`, `HEARTBEAT`, `CODE_ACCEPTED` (a locker accepted a code; stored together with the code's use, before the door moves), `OPEN_FAILED` (a door was told to open and no opening was seen: `LOCK_DID_NOT_MOVE`, `DOOR_NOT_SEEN_OPEN` or `POWER_LOST`), `CONTENTS_UNKNOWN` (the controller cannot say whether the parcel is inside; opens a custody exception).
 
 ## 4. What a device records
 
 ```
+v, alg, key_id                 format version, signature algorithm, signing key
 device_id, sequence            numbered per device, no gaps
 kind, parcel_id, leg_id
 from_holder, to_holder
@@ -52,10 +53,11 @@ position, distance_to_place    evidence only
 evidence_refs                  photo, signature
 idempotency_key
 prev_hash                      hash of this device's previous event
-signature                      over all of the above, with the device key
+signature                      over all of the above, with the device key; exact bytes are fixed by
+                               packages/rules/vectors/signed_event
 ```
 
-The device writes the event durably before it shows success or opens a door.
+The device writes the event durably before it shows success. A locker writes `CODE_ACCEPTED` durably before it opens a door, and finishes every opening it started after a power cut. A `MANUAL` event also carries `stated_at`, `keyed_by` and the paper code.
 
 ## 5. When the server accepts an event
 
@@ -77,7 +79,7 @@ Checks 1 to 4 apply to every device event, custody or not. Checked in this order
 | 12 | `from_holder` equals the parcel's current holder | `PENDING` (see section 6) |
 | 13 | The parcel's state does not forbid the movement (table below) | `CONFLICT: WRONG_STATE` |
 
-Effective time is the later of `occurred_at` and the effective time of the device's previous event, so a clock set back after a truthful event gains nothing. An `occurred_at` earlier than the previous event's is flagged `CLOCK_SUSPECT`. An event refused as `BAD_TIME` does not move the device's effective time forward, so one wrong future time cannot make the device's later codes look expired. The skew allowance is the setting `custody.clock_skew_minutes`.
+Effective time is the later of `occurred_at` and the effective time of the device's previous event, so a clock set back after a truthful event gains nothing. An `occurred_at` earlier than the effective time of the device's previous event is flagged `CLOCK_SUSPECT`. A time refused as `BAD_TIME` never became an effective time, so the honest event after it is not flagged. A `MANUAL` event is checked on the time of keying, which the device measured. Its `stated_at` moves no clock and raises no `CLOCK_SUSPECT`. It is flagged `STATED_TIME_SUSPECT` when it is later than server receipt or older than `custody.paper_max_age_days` (default 7), and the timeline shows it as the time on the paper. An event refused as `BAD_TIME` does not move the device's effective time forward, so one wrong future time cannot make the device's later codes look expired. The skew allowance is the setting `custody.clock_skew_minutes`.
 
 What the server decides about a grant after its code was used does not undo the handover, because an offline device cannot know of it. An event that applies with a grant since locked, revoked or replaced is flagged `KNOWN_RISK`. If the grant was replaced, its replacement is revoked in the same transaction.
 
@@ -95,7 +97,9 @@ Payment rules stay in the parcel aggregate (I32).
 
 If all pass: in one transaction, under a row lock on the parcel, the event is stored as `APPLIED`, the grant is consumed, the holder changes, the leg and parcel states advance, capacity holds are updated, and outbox messages are written.
 
-Sequence gaps: events from one device are applied strictly in sequence order. A batch that skips a number waits for the missing one. A gap older than the setting `custody.gap_alert_hours` raises a device ticket.
+Sequence gaps: events from one device are applied strictly in sequence order. A batch that skips a number waits for the missing one. A gap older than the setting `custody.gap_alert_hours` raises a device ticket. Support may then close the gap with a recorded decision that names the device, the missing numbers, the reason and the person. The server never does this by itself. The events behind the gap are then judged. The first one is accepted without the `prev_hash` check, because there is nothing to compare with, and is flagged `AFTER_GAP`. A missing event that arrives later is kept, quarantined as `GAP_CLOSED` and sent for review.
+
+Numbers: a quarantined event still takes its number, so the events after it go on. An entry that cannot be read, or that belongs to another device, takes the number the sender's own numbering leaves open, and none if there is no hole. A batch is refused whole only when the sending device is unknown. For every batch the server answers with the highest number up to which it holds everything, and with the lowest number at which it holds a different event from the one sent. A device told of such a conflict stops and keeps its log.
 
 ## 6. Events that arrive out of order across devices
 
@@ -139,7 +143,7 @@ A used revoked code inside its offline cap is **not** a conflict. It applies nor
 
 **E. Lost phone.** A rider reports a phone lost at 14:00 and the device is revoked. At 20:00 the phone syncs events 211 to 219. The revocation point is the last sequence the server had seen, 210. All nine are `REVOKED_DEVICE` conflicts for review.
 
-**F. Paper.** A desk's phone is dead. It receives twelve parcels against a printed manifest, ticking each and noting the per-parcel code. Next morning the desk keys them in as `MANUAL` events with yesterday's time. They go through the same checks; `manual` is shown on the timeline.
+**F. Paper.** A desk's phone is dead. It receives twelve parcels against a printed manifest, ticking each and noting the per-parcel code. Next morning the desk keys them in as `MANUAL` events, dated when they are keyed, with yesterday's time as the stated time. They go through the same checks; `manual` is shown on the timeline.
 
 ## 9. What the rule guarantees, and what it does not
 

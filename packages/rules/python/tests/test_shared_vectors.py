@@ -178,8 +178,12 @@ def _vector_files() -> list[tuple[str, dict[str, Any]]]:
     ]
 
 
+def _our_files() -> list[tuple[str, dict[str, Any]]]:
+    return [(name, content) for name, content in _vector_files() if "python" in content["runtimes"]]
+
+
 def _cases() -> Iterator[Any]:
-    for name, content in _vector_files():
+    for name, content in _our_files():
         for case in content["cases"]:
             yield pytest.param(content["rule"], case, id=f"{name}: {case['name']}")
 
@@ -194,6 +198,5 @@ def test_vector(rule: str, case: dict[str, Any]) -> None:
 
 
 def test_every_rule_has_vectors_and_no_file_is_empty() -> None:
-    files = _vector_files()
-    assert {content["rule"] for _, content in files} == set(RUNNERS)
-    assert all(content["cases"] for _, content in files)
+    assert {content["rule"] for _, content in _our_files()} == set(RUNNERS)
+    assert all(content["cases"] for _, content in _vector_files())
