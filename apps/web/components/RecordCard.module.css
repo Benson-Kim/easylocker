@@ -1,0 +1,49 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  padding: var(--el-space-sm) var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+  color: var(--el-color-text);
+  text-decoration: none;
+}
+
+a.card:hover {
+  border-color: var(--el-color-control-border);
+  color: var(--el-color-text);
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--el-space-sm);
+}
+
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--el-font-bold);
+}
+
+.amount {
+  white-space: nowrap;
+}
+
+.line {
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--el-space-xs);
+}
+
+.detail {
+  color: var(--el-color-text-secondary);
+}

@@ -1,0 +1,109 @@
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--el-space-xs) var(--el-space-sm);
+  padding: var(--el-space-sm) var(--el-space-md);
+  border-radius: var(--el-radius-card);
+  color: var(--el-color-text);
+}
+
+.iconBox {
+  flex: none;
+  margin: 0;
+}
+
+.icon {
+  font-size: var(--el-measure-icon-notice);
+}
+
+.section {
+  flex: 1 1 0;
+  min-width: 60%;
+}
+
+.title {
+  margin: 0;
+  color: var(--el-color-text);
+  font-size: var(--el-font-body-size);
+  line-height: var(--el-font-body-line);
+  font-weight: var(--el-font-bold);
+}
+
+.body {
+  color: var(--el-color-text);
+  font-size: var(--el-font-body-size);
+  line-height: var(--el-font-body-line);
+}
+
+.action {
+  align-self: center;
+  margin: 0;
+}
+
+.neutral {
+  border: var(--el-tone-neutral-edge-width) var(--el-tone-neutral-edge-style)
+    var(--el-tone-neutral-edge);
+  background: var(--el-tone-neutral-fill);
+}
+
+.neutral .icon {
+  color: var(--el-tone-neutral-text);
+}
+
+.moving {
+  border: var(--el-tone-moving-edge-width) var(--el-tone-moving-edge-style)
+    var(--el-tone-moving-edge);
+  background: var(--el-tone-moving-fill);
+}
+
+.moving .icon {
+  color: var(--el-tone-moving-text);
+}
+
+.done {
+  border: var(--el-tone-done-edge-width) var(--el-tone-done-edge-style) var(--el-tone-done-edge);
+  background: var(--el-tone-done-fill);
+}
+
+.done .icon {
+  color: var(--el-tone-done-text);
+}
+
+.attention {
+  border: var(--el-tone-attention-edge-width) var(--el-tone-attention-edge-style)
+    var(--el-tone-attention-edge);
+  background: var(--el-tone-attention-fill);
+}
+
+.attention .icon {
+  color: var(--el-tone-attention-text);
+}
+
+.failed {
+  border: var(--el-tone-failed-edge-width) var(--el-tone-failed-edge-style)
+    var(--el-tone-failed-edge);
+  background: var(--el-tone-failed-fill);
+}
+
+.failed .icon {
+  color: var(--el-tone-failed-text);
+}
+
+.unknown {
+  border: var(--el-tone-unknown-edge-width) var(--el-tone-unknown-edge-style)
+    var(--el-tone-unknown-edge);
+  background: var(--el-tone-unknown-fill);
+}
+
+.unknown .icon {
+  color: var(--el-tone-unknown-text);
+}
+
+.banner {
+  border-radius: 0;
+}
+
+.banner:not(.unknown) {
+  border-width: 0 0 var(--el-measure-edge);
+}

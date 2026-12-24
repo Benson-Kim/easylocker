@@ -1,0 +1,74 @@
+import { describe, expect, test } from "vitest";
+
+import { samplePermissions } from "../../features/demo/samplePermissions";
+import { menuEntries, pages } from "./entries";
+import { canOpen, isPageId, menuFor } from "./menu";
+import { roleLabel, ROLE_KEYS, type RoleKey } from "./roles";
+
+const menuOf = (...roles: RoleKey[]) => menuFor(roles.flatMap((role) => samplePermissions[role]));
+
+describe("menu by role, in the order the boards draw it", () => {
+  test.each([
+    ["seller_admin", ["parcels", "book", "money"], ["recipients", "notifications"]],
+    ["carrier_dispatcher", ["manifests", "parcels", "riders"], ["vehicles", "notifications"]],
+    ["operations", ["problems", "parcels", "places"], ["dashboard", "manifests", "notifications"]],
+    ["support", ["cases", "parcels", "claims"], ["notifications"]],
+    [
+      "finance",
+      ["payments", "refunds", "invoices"],
+      ["statements", "claims", "contracts", "notifications"],
+    ],
+    ["system_admin", ["users", "compliance", "audit"], ["settings", "notifications"]],
+  ] as const)("%s", (role, tabs, more) => {
+    expect(menuOf(role)).toEqual({ all: [...tabs, ...more], tabs, more });
+  });
+});
+
+describe("menu rules", () => {
+  test("two roles give the union, each page once", () => {
+    const { all } = menuOf("support", "finance");
+    expect(all).toEqual([
+      "cases",
+      "parcels",
+      "payments",
+      "refunds",
+      "invoices",
+      "statements",
+      "claims",
+      "contracts",
+      "notifications",
+    ]);
+  });
+
+  test("a page reached through two permissions appears once, at its first place", () => {
+    const { all } = menuOf("carrier_dispatcher", "operations");
+    expect(all.filter((page) => page === "manifests")).toHaveLength(1);
+    expect(all.indexOf("manifests")).toBeLessThan(all.indexOf("parcels"));
+  });
+
+  test("a page without its permission is neither shown nor openable", () => {
+    expect(menuOf("seller_staff").all).not.toContain("money");
+    expect(canOpen("money", samplePermissions.seller_staff)).toBe(false);
+    expect(canOpen("money", samplePermissions.seller_admin)).toBe(true);
+  });
+
+  test("role names and unknown permissions give nothing", () => {
+    expect(menuFor(["system_admin", "everything"]).all).toEqual([]);
+  });
+
+  test("every page is in the map and every permission is used once", () => {
+    expect(new Set(menuEntries.map(({ page }) => page))).toEqual(new Set(Object.keys(pages)));
+    const permissions = menuEntries.map(({ permission }) => permission);
+    expect(new Set(permissions).size).toBe(permissions.length);
+  });
+
+  test("page ids are checked against the map, not the prototype", () => {
+    expect(isPageId("parcels")).toBe(true);
+    expect(isPageId("constructor")).toBe(false);
+  });
+
+  test("every role has a name and an unknown one is not shown raw", () => {
+    expect(ROLE_KEYS).toHaveLength(10);
+    expect(roleLabel("toString")).toBe("role.unknown");
+  });
+});

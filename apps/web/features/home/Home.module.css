@@ -1,0 +1,6 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-shell-page-gap);
+  padding: var(--el-shell-page-block) var(--el-shell-page-inline);
+}
