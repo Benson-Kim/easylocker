@@ -288,6 +288,11 @@ class Parcel:
 
 @dataclass(frozen=True)
 class Grant:
+    """`locked_at_ms` is when the server recorded the lock, in server time.
+
+    `sent_to_device` says whether the grant had been sent to the device that reports the event.
+    """
+
     id: str
     parcel_id: str
     leg_id: str | None
@@ -299,7 +304,8 @@ class Grant:
     consumed: bool = False
     consumed_handover_id: str | None = None
     revoked: bool = False
-    locked: bool = False
+    locked_at_ms: int | None = None
+    sent_to_device: bool = False
 
     def __post_init__(self) -> None:
         require_id(self.id)
@@ -311,8 +317,10 @@ class Grant:
         require_integer(self.not_before_ms)
         require_integer(self.expires_at_ms, minimum=self.not_before_ms + 1)
         require_integer(self.offline_cap_ms)
-        for flag in (self.consumed, self.revoked, self.locked):
+        for flag in (self.consumed, self.revoked, self.sent_to_device):
             require_flag(flag)
+        if self.locked_at_ms is not None:
+            require_integer(self.locked_at_ms)
 
     def covers(self, event: CustodyEvent, purpose: GrantPurpose | None) -> bool:
         riders = [
@@ -324,8 +332,17 @@ class Grant:
             and self.leg_id in (None, event.leg_id)
             and self.purpose == purpose
             and (self.bound_rider_id is None or self.bound_rider_id in riders)
-            and not self.locked
         )
+
+    def refuses_as_locked(self, effective_ms: int) -> bool:
+        """A device cannot know of a lock the server records after the code was used."""
+        if self.locked_at_ms is None:
+            return False
+        return not self.sent_to_device or effective_ms >= self.locked_at_ms
+
+    @property
+    def is_known_risk(self) -> bool:
+        return self.revoked or self.locked_at_ms is not None
 
     def in_time(self, effective_ms: int, received_ms: int, skew_ms: int) -> bool:
         return (
@@ -528,7 +545,7 @@ def _judge_reported(
     flags: tuple[Flag, ...] = ()
     if movement in _PAIRED and reported_by == "RELEASING" and event.grant_id is None:
         flags = ("UNCONFIRMED",)
-    elif event.grant_id is not None and context.grant is not None and context.grant.revoked:
+    elif event.grant_id is not None and context.grant and context.grant.is_known_risk:
         flags = ("KNOWN_RISK",)
     return Decision("APPLY", flags=flags)
 
@@ -566,6 +583,7 @@ def _credential_problem(
     if (
         grant is None
         or not grant.covers(event, credential.purpose)
+        or grant.refuses_as_locked(effective_ms)
         or not grant.in_time(effective_ms, receipt.received_at_ms, context.settings.clock_skew_ms)
     ):
         return "BAD_GRANT"

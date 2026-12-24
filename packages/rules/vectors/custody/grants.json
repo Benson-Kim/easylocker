@@ -193,7 +193,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -271,7 +272,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -349,7 +351,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -427,7 +430,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -505,7 +509,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -583,7 +588,482 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": true
+            "locked_at_ms": 1798106400000,
+            "sent_to_device": true
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "BAD_GRANT",
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "locked just after the code was used",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked_at_ms": 1798110000001,
+            "sent_to_device": true
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["KNOWN_RISK"],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "locked at the moment the code was used",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked_at_ms": 1798110000000,
+            "sent_to_device": true
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "BAD_GRANT",
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "locked afterwards but never sent to this device",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked_at_ms": 1798110000001,
+            "sent_to_device": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "BAD_GRANT",
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "locked afterwards and revoked",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": true,
+            "locked_at_ms": 1798110000001,
+            "sent_to_device": true
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["KNOWN_RISK"],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "locked afterwards but spent by another handover",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": true,
+            "consumed_handover_id": "other",
+            "revoked": false,
+            "locked_at_ms": 1798110000001,
+            "sent_to_device": true
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "GRANT_REUSED",
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "locked afterwards but past the skew allowance",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "leg_kind": "LINE_HAUL",
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798109400000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked_at_ms": 1798110000001,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -661,7 +1141,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -739,7 +1220,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -817,7 +1299,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -895,7 +1378,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -973,7 +1457,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1051,7 +1536,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1129,7 +1615,8 @@
             "consumed": true,
             "consumed_handover_id": "h9",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1207,7 +1694,8 @@
             "consumed": true,
             "consumed_handover_id": "h2",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1285,7 +1773,8 @@
             "consumed": true,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1363,7 +1852,8 @@
             "consumed": true,
             "consumed_handover_id": "h9",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1441,7 +1931,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": true,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1519,7 +2010,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": true,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1597,7 +2089,8 @@
             "consumed": true,
             "consumed_handover_id": "h1",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1675,7 +2168,8 @@
             "consumed": true,
             "consumed_handover_id": "h1",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1753,7 +2247,8 @@
             "consumed": true,
             "consumed_handover_id": "h9",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1831,7 +2326,8 @@
             "consumed": true,
             "consumed_handover_id": "h1",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1909,7 +2405,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -1987,7 +2484,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -2065,7 +2563,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -2143,7 +2642,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,
@@ -2221,7 +2721,8 @@
             "consumed": false,
             "consumed_handover_id": null,
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": null,

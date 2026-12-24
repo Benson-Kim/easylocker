@@ -1097,7 +1097,8 @@
             "consumed": true,
             "consumed_handover_id": "h1",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": {
@@ -2065,7 +2066,8 @@
             "consumed": true,
             "consumed_handover_id": "h1",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": {
@@ -2157,7 +2159,8 @@
             "consumed": true,
             "consumed_handover_id": "h1",
             "revoked": false,
-            "locked": false
+            "locked_at_ms": null,
+            "sent_to_device": true
           },
           "paper_code_valid": false,
           "applied_handover": {
