@@ -10,19 +10,19 @@ from easylocker_rules import CustodyEvent, Holder
 
 
 class ParcelRepository(Protocol):
-    def get(self, parcel_id: str) -> Parcel | None: ...
+    """Remembers the version it loaded, and refuses to save over a newer one."""
 
-    def get_for_update(self, parcel_id: str) -> Parcel | None:
-        """Locks the parcel row until the unit of work ends."""
+    def get_owned(self, parcel_id: str, *, seller_organisation_id: str) -> Parcel | None:
+        """Locks the row. None when the parcel is not this seller's, as if it did not exist."""
+
+    def get_for_custody(self, parcel_id: str) -> Parcel | None:
+        """Locks the row. For the custody applier and jobs only, which act for no organisation."""
 
     def add(self, parcel: Parcel) -> None:
         """Raises `TrackingNumberTakenError` when the unique index refuses the number."""
 
-    def save(self, parcel: Parcel, *, expected_version: int) -> None:
-        """Stores `parcel.version`, which may be several commands past `expected_version`.
-
-        Refuses when the stored version is not `expected_version`.
-        """
+    def save(self, parcel: Parcel) -> None:
+        """Stores `parcel.version`, which may be several commands past the loaded one."""
 
 
 class TrackingNumberTakenError(Exception):
@@ -43,9 +43,12 @@ class ReturnLegs(Protocol):
 
 
 class ParcelPayments(Protocol):
-    def facts_for(self, parcel_id: str) -> PaymentFacts: ...
+    def facts_for(self, parcel_id: str) -> PaymentFacts:
+        """Read once per event: the rule and the aggregate must see the same answer."""
 
 
 class CustodyFactsSource(Protocol):
-    def facts_for(self, parcel: Parcel, event: CustodyEvent) -> CustodyFacts:
-        """Payments, arrival deadline and capacity, door events and approvers, in one snapshot."""
+    def facts_for(
+        self, parcel: Parcel, event: CustodyEvent, payments: PaymentFacts
+    ) -> CustodyFacts:
+        """Adds door events and approvers, and an arrival when `parcel.needs_arrival(event)`."""

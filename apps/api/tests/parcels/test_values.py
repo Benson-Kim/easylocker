@@ -24,11 +24,11 @@ LEG_COMMANDS = {
     "start": (lambda leg, at: leg.start(at), {"ASSIGNED": "IN_PROGRESS"}),
     "complete": (lambda leg, at: leg.complete(), {"IN_PROGRESS": "DONE"}),
     "fail": (
-        lambda leg, at: leg.fail("breakdown"),
+        lambda leg, at: leg.fail("BREAKDOWN"),
         dict.fromkeys(("PLANNED", "ASSIGNED", "IN_PROGRESS"), "FAILED"),
     ),
     "replace": (
-        lambda leg, at: leg.supersede(),
+        lambda leg, at: leg.supersede("REASSIGNED"),
         dict.fromkeys(("PLANNED", "ASSIGNED"), "SUPERSEDED"),
     ),
 }
@@ -48,14 +48,14 @@ def test_every_leg_state_and_command(world, state, command):
 
 
 def test_a_replacement_leg_takes_the_failed_legs_place(world):
-    route = Route.planned(world.option().legs).replace_failed("leg-collect", "ill", "leg-new")
+    route = Route.planned(world.option().legs).replace_failed("leg-collect", "ACCIDENT", "leg-new")
     assert [(leg.id, leg.seq) for leg in route.legs] == [
         ("leg-collect", 1),
         ("leg-new", 3),
         ("leg-final", 2),
     ]
     with pytest.raises(INVALID):
-        route.replace_failed("leg-new", "ill", "leg-final")
+        route.replace_failed("leg-new", "ACCIDENT", "leg-final")
 
 
 def test_custody_moves_legs_that_were_skipped_or_never_assigned(world):
@@ -110,7 +110,7 @@ def test_contents_need_the_prohibited_items_acceptance(world):
             )
     with pytest.raises(INVALID):
         DeclaredContents(" ", None, world.now)
-    with pytest.raises(INVALID):
+    with pytest.raises(errors.NaiveTimeError):
         DeclaredContents("shoes", None, world.now.replace(tzinfo=None))
 
 
@@ -135,6 +135,9 @@ def test_a_quote_must_add_up_and_connect(world):
     good = world.option()
     collect, final = good.legs
     elsewhere = Place("LOCATION", "elsewhere")
+    middle = world.leg("leg-middle", "COLLECT", collect.to_place, elsewhere)
+    onward = (collect, replace(middle, kind="LINE_HAUL"), replace(final, from_place=elsewhere))
+    assert replace(good, legs=onward).legs == onward
     for wrong in (
         {"total": world.money(249)},
         {"platform_fee": world.money(251)},
@@ -145,7 +148,12 @@ def test_a_quote_must_add_up_and_connect(world):
         {"legs": (collect, replace(final, to_place=elsewhere))},
         {"legs": (collect, replace(final, from_place=elsewhere))},
         {"legs": (collect, replace(final, id=collect.id))},
-        {"legs": (collect, world.return_leg(), final)},
+        {"legs": (replace(collect, kind="FINAL"), replace(final, kind="LINE_HAUL"))},
+        {"legs": (replace(collect, kind="FINAL"), final)},
+        {"legs": (collect, middle, replace(final, from_place=elsewhere))},
+        {"legs": (collect, replace(middle, kind="RETURN"), replace(final, from_place=elsewhere))},
+        {"legs": (replace(collect, from_place=elsewhere), final)},
+        {"service": "SOMEDAY"},
         {"legs": (collect, replace(final, price=world.money(1, "RON")))},
     ):
         with pytest.raises(INVALID):

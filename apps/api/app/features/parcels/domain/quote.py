@@ -11,7 +11,13 @@ from app.features.parcels.domain.errors import (
     QuoteExpiredError,
 )
 from app.features.parcels.domain.money import Money
-from app.features.parcels.domain.values import Destination, Place, require_aware, require_text
+from app.features.parcels.domain.values import (
+    Destination,
+    Place,
+    require_aware,
+    require_member,
+    require_text,
+)
 from easylocker_rules import ParcelSize, fit_problems
 from easylocker_rules.custody import LegKind
 
@@ -50,6 +56,16 @@ class LegPlan:
         require_text(self.id, "a leg id")
 
 
+@dataclass(frozen=True)
+class Price:
+    """What the parcel costs, kept as it was quoted."""
+
+    quote_id: str
+    total: Money
+    platform_fee: Money
+    lines: tuple[PriceLine, ...]
+
+
 def require_fit(size: ParcelSize, limit: ParcelSize) -> None:
     problems = fit_problems(size, limit)
     if problems:
@@ -72,6 +88,7 @@ class ChosenOption:
 
     def __post_init__(self) -> None:
         require_text(self.quote_id, "a quote id")
+        require_member(self.service, Service, "a service")
         require_aware(self.expires_at)
         if not self.price_lines or self.total != reduce(
             add, (line.amount for line in self.price_lines)
@@ -101,6 +118,10 @@ class ChosenOption:
             raise InvalidParcelDataError("the route has a gap between two legs")
         if len({leg.id for leg in self.legs}) != len(self.legs):
             raise InvalidParcelDataError("two legs share an id")
+
+    @property
+    def price(self) -> Price:
+        return Price(self.quote_id, self.total, self.platform_fee, self.price_lines)
 
     def require_usable(self, size: ParcelSize, now: datetime) -> None:
         if now >= self.expires_at:

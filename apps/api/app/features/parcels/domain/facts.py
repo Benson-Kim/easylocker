@@ -1,24 +1,40 @@
 """What the aggregate is told by other features. It never looks any of this up."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
 
 from app.features.parcels.domain.errors import (
-    CustodyMismatchError,
+    DecisionMismatchError,
     DoorEvidenceError,
     InvalidParcelDataError,
     PaymentOutstandingError,
 )
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.quote import LegPlan
-from app.features.parcels.domain.values import Destination, require_aware, require_text
+from app.features.parcels.domain.values import (
+    Destination,
+    require_aware,
+    require_member,
+    require_text,
+)
 from easylocker_rules import CustodyEvent, Decision, ParcelSize
 from easylocker_rules.custody import MovementKind
 
 PayOnDeliveryStatus = Literal["EXPECTED", "CLAIMED_PAID", "CONFIRMED", "DISPUTED", "WAIVED"]
 AttemptFailure = Literal["NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED"]
-DisputeReason = Literal["WRONG", "EMPTY", "DAMAGED", "PUT_BACK"]
+ReportedProblem = Literal["WRONG", "EMPTY", "DAMAGED"]
+DisputeReason = ReportedProblem | Literal["PUT_BACK"]
+CancelReason = Literal["CHANGED_MIND", "BOOKED_BY_MISTAKE", "NOT_PAID", "SOLD_ELSEWHERE", "OTHER"]
+ApprovalReason = Literal["UNCLAIMED", "SELLER_UNREACHABLE", "RETURN_FAILED", "OTHER"]
+ReturnReason = Literal[
+    "ATTEMPTS_EXHAUSTED",
+    "DESTINATION_UNAVAILABLE",
+    "REFUSED_BY_RECIPIENT",
+    "UNCLAIMED",
+    "REPLANNED",
+    "RECLAIMED_BY_SELLER",
+]
 ClaimKind = Literal["LOST", "DAMAGED"]
 
 
@@ -36,6 +52,8 @@ class FeeSettlement:
     amount: Money
 
     def __post_init__(self) -> None:
+        if self.source not in ("PAYMENT", "FEE_BALANCE"):
+            raise InvalidParcelDataError("a settlement source is not one of the known names")
         require_text(self.reference, "a settlement reference")
 
 
@@ -44,6 +62,10 @@ class PaymentFacts:
     platform_fee_settled: bool
     release_fee_outstanding: bool
     pay_on_delivery: PayOnDeliveryStatus | None
+
+    def __post_init__(self) -> None:
+        if self.pay_on_delivery is not None:
+            require_member(self.pay_on_delivery, PayOnDeliveryStatus, "a pay-on-delivery status")
 
     def require_collectable(self) -> None:
         if not self.platform_fee_settled:
@@ -94,18 +116,20 @@ class DoorReport:
 
     def _require_compartment(self, compartment_id: str) -> None:
         if self.compartment_id != compartment_id:
-            raise DoorEvidenceError("the door events are about another compartment")
+            raise DecisionMismatchError("the door events are about another compartment")
 
 
 @dataclass(frozen=True)
 class DualApproval:
     first_approver_id: str
     second_approver_id: str
-    reason: str
+    reason: ApprovalReason
+    note: str = field(default="", repr=False)
 
     def __post_init__(self) -> None:
-        for value in (self.first_approver_id, self.second_approver_id, self.reason):
-            require_text(value, "an approver or the reason")
+        for value in (self.first_approver_id, self.second_approver_id):
+            require_text(value, "an approver")
+        require_member(self.reason, ApprovalReason, "an approval reason")
         if self.first_approver_id == self.second_approver_id:
             raise InvalidParcelDataError("two different people must approve")
 
@@ -132,7 +156,7 @@ class AcceptedCustody:
 
     def __post_init__(self) -> None:
         if self.decision.outcome != "APPLY" or self.decision.movement is None:
-            raise CustodyMismatchError("the custody rule did not accept this event")
+            raise DecisionMismatchError("the custody rule did not accept this event")
         require_text(self.device_id, "a device id")
         require_aware(self.effective_at)
 
@@ -155,7 +179,7 @@ class ConfirmedPair:
 
     def __post_init__(self) -> None:
         if self.decision.outcome != "DUPLICATE" or "CONFIRMS_PAIR" not in self.decision.flags:
-            raise CustodyMismatchError("the custody rule did not confirm a hand-off")
+            raise DecisionMismatchError("the custody rule did not confirm a hand-off")
 
 
 @dataclass(frozen=True)
@@ -182,7 +206,10 @@ class RedirectOffer:
 
 @dataclass(frozen=True)
 class ExpiryCheck:
-    """`paused_for` is all the time the location could not serve since the deadline was set."""
+    """`paused_for` is all the time the location could not serve since the parcel arrived there.
+
+    Time inside a dispute counts too: resolving the dispute leaves it out of its own extension.
+    """
 
     paused_for: timedelta
     handover_grace: timedelta
@@ -202,7 +229,27 @@ class ExpiryCheck:
 @dataclass(frozen=True)
 class ExtensionTerms:
     max_extensions: int
+    max_length: timedelta
     has_space: bool
+    paused_for: timedelta
+
+    def __post_init__(self) -> None:
+        _require_not_negative(self.paused_for)
+
+
+@dataclass(frozen=True)
+class Resumption:
+    """What it takes to go on after a dispute.
+
+    `paused_while_held` is the part of `paused_for` that fell inside the dispute.
+    `final_leg` is needed when the parcel is on its way with no leg left to travel.
+    """
+
+    paused_while_held: timedelta = timedelta(0)
+    final_leg: LegPlan | None = None
+
+    def __post_init__(self) -> None:
+        _require_not_negative(self.paused_while_held)
 
 
 @dataclass(frozen=True)
@@ -222,3 +269,4 @@ class ApprovedClaim:
 
     def __post_init__(self) -> None:
         require_text(self.claim_id, "a claim id")
+        require_member(self.kind, ClaimKind, "a claim kind")

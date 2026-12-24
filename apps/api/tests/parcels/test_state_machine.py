@@ -2,9 +2,12 @@ from typing import get_args
 
 import pytest
 
-from app.features.parcels.domain.errors import IllegalParcelTransitionError
+from app.features.parcels.domain.errors import DecisionMismatchError, IllegalParcelTransitionError
 from app.features.parcels.domain.parcel import Parcel
-from easylocker_rules.custody import ParcelState
+from app.features.parcels.domain.record import HOLDERS_BY_STATE, Dispute, DoorRefusal
+from app.features.parcels.domain.transitions import ALLOWED_STATES
+from easylocker_rules import CustodyEvent
+from easylocker_rules.custody import HolderKind, ParcelState
 
 STATES = get_args(ParcelState)
 ACTIVE = STATES[: STATES.index("DELIVERED")]
@@ -23,11 +26,14 @@ COMMANDS = {
     "recipient_refuse": {"BOOKED": "CANCELLED", "READY": "CANCELLED"},
     "correct_recipient_phone": same("BOOKED", "READY", "IN_TRANSIT", "AT_HUB"),
     "assign_leg": same(*LEGS_CHANGE),
+    "reassign_leg": same(*LEGS_CHANGE),
     "fail_leg": same(*LEGS_CHANGE),
     "start_final_leg": {"IN_TRANSIT": "OUT_FOR_DELIVERY"},
     "record_failed_attempt": {"OUT_FOR_DELIVERY": "IN_TRANSIT"},
+    "accept_redelivery": same("IN_TRANSIT", "AT_HUB"),
     "redirect": same("IN_TRANSIT"),
     "open_dispute": dict.fromkeys(("AT_POINT", "IN_LOCKER", "OUT_FOR_DELIVERY"), "DISPUTED"),
+    "attach_case": same("DISPUTED"),
     "resolve_dispute": {"DISPUTED": "AT_POINT"},
     "resolve_dispute_with_return": {"DISPUTED": "RETURNING"},
     "expire": {"AT_POINT": "EXPIRED", "IN_LOCKER": "EXPIRED"},
@@ -40,24 +46,24 @@ COMMANDS = {
 MOVEMENTS = {
     "COLLECT": {"BOOKED": "IN_TRANSIT", "READY": "IN_TRANSIT"},
     "TRANSFER": {
-        **dict.fromkeys(("IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY", "AT_POINT"), "AT_HUB"),
+        **dict.fromkeys(("IN_TRANSIT", "OUT_FOR_DELIVERY", "AT_POINT"), "AT_HUB"),
+        "AT_HUB": "IN_TRANSIT",
         **same("EXPIRED", "DISPUTED", "RETURNING"),
     },
-    "DEPOSIT": {
-        "IN_TRANSIT": "IN_LOCKER",
-        "OUT_FOR_DELIVERY": "IN_LOCKER",
-        "EXPIRED": "EXPIRED",
-    },
+    "DEPOSIT": {"IN_TRANSIT": "IN_LOCKER"},
     "HANDOVER": dict.fromkeys(
         ("IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY", "AT_POINT", "IN_LOCKER", "EXPIRED"),
         "DELIVERED",
     ),
     "PUT_BACK": {"DELIVERED": "DISPUTED"},
     "RETURN": dict.fromkeys(ACTIVE[2:], "RETURNING"),
-    "RETURN_HANDOVER": dict.fromkeys(("IN_TRANSIT", "AT_HUB", "EXPIRED", "RETURNING"), "RETURNED"),
+    "RETURN_HANDOVER": dict.fromkeys(
+        ("IN_TRANSIT", "AT_HUB", "AT_POINT", "EXPIRED", "RETURNING"), "RETURNED"
+    ),
     "TAKE_CUSTODY": {"EXPIRED": "IN_CUSTODY", "RETURNING": "IN_CUSTODY"},
 }
 ROUTES = {
+    "reassign_leg": "assigned",
     "start_final_leg": "assigned",
     "RETURN": "return",
     "RETURN_HANDOVER": "return",
@@ -70,41 +76,66 @@ ERROR_NAMES = {
 PAIRS = [(state, command) for state in STATES for command in (*COMMANDS, *MOVEMENTS)]
 
 
-def test_the_walk_covers_every_state():
-    assert len(STATES) == 17
-    assert len(PAIRS) == 17 * (len(COMMANDS) + len(MOVEMENTS))
+def test_the_code_allows_exactly_the_documented_pairs():
+    documented = {}
+    for command, moves in {**COMMANDS, **MOVEMENTS}.items():
+        documented.setdefault(ERROR_NAMES.get(command, command), set()).update(moves)
+    assert documented == ALLOWED_STATES
+    assert set().union(*HOLDERS_BY_STATE.values()) == set(get_args(HolderKind))
+    assert set(HOLDERS_BY_STATE) == set(STATES)
+
+
+def runs_between(command, from_holder, to_holder):
+    if command in COMMANDS:
+        return True
+    event = CustodyEvent(command, "p", None, from_holder, to_holder, "h", None, 0)
+    return event.movement(None) == command
 
 
 @pytest.mark.parametrize(("state", "command"), PAIRS)
 def test_every_state_and_command(world, attempts, state, command):
-    destination = {
-        "start_final_leg": world.door_destination,
-        "DEPOSIT": world.locker_destination,
-    }.get(command)
-    parcel = Parcel(
-        world.record(state, destination, ROUTES.get(command, "outbound"), failed_attempts=1)
-    )
+    destination = None
+    if state != "AT_POINT":
+        destination = {
+            "start_final_leg": world.door_destination,
+            "DEPOSIT": world.locker_destination,
+        }.get(command)
+    special = {
+        "attach_case": {"dispute": Dispute("PUT_BACK", None, world.now, "AT_POINT")},
+        "accept_redelivery": {"door_refusal": DoorRefusal(world.now)},
+    }.get(command, {})
+    if state != "DISPUTED":
+        special.pop("dispute", None)
+    route = ROUTES.get(command, "outbound")
+    parcel = Parcel(world.record(state, destination, route, failed_attempts=1, **special))
     before = parcel.record
+
+    receiver = {
+        "COLLECT": world.other_rider,
+        "TRANSFER": world.hub if parcel.holder != world.hub else world.other_rider,
+        "DEPOSIT": world.compartment,
+        "HANDOVER": world.recipient,
+        "PUT_BACK": world.point,
+        "RETURN": world.other_rider,
+        "RETURN_HANDOVER": world.seller,
+        "TAKE_CUSTODY": world.operator,
+    }.get(command)
 
     def attempt():
         if command in COMMANDS:
             attempts[command](world, parcel)
             return
-        to = {
-            "COLLECT": world.other_rider,
-            "TRANSFER": world.hub,
-            "DEPOSIT": world.compartment,
-            "HANDOVER": world.recipient,
-            "PUT_BACK": world.point,
-            "RETURN": world.other_rider,
-            "RETURN_HANDOVER": world.seller,
-            "TAKE_CUSTODY": world.operator,
-        }[command]
         leg_id = "leg-return" if command.startswith("RETURN") else None
-        world.move(parcel, command, to, leg_id=leg_id)
+        world.move(parcel, command, receiver, leg_id=leg_id)
 
     expected = {**COMMANDS, **MOVEMENTS}[command].get(state)
     if expected is None:
+        possible = command in COMMANDS or runs_between(command, parcel.holder, receiver)
+        if not possible:
+            with pytest.raises(DecisionMismatchError):
+                attempt()
+            assert parcel.record is before
+            return
         with pytest.raises(IllegalParcelTransitionError) as refused:
             attempt()
         assert refused.value.state == state
@@ -130,6 +161,6 @@ def test_nothing_on_the_aggregate_can_be_set(world):
     for name in ("status", "holder", "version", "record", "id"):
         with pytest.raises(AttributeError):
             setattr(parcel, name, "changed")
-    for name in ("tracking_number", "option", "status", "holder"):
+    for name in ("tracking_number", "price", "status", "holder"):
         with pytest.raises(AttributeError):
             setattr(parcel.record, name, "changed")

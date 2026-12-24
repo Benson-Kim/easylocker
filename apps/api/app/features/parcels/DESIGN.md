@@ -6,19 +6,30 @@ Covers the pure domain layer only. The specification is `docs/domain/`.
 
 `Parcel` is the only aggregate. It owns its ordered legs (`Route` of `ParcelLeg`), the current holder, unconfirmed hand-offs, the pickup deadline, and any dispute or delivery. All state sits in one frozen `ParcelRecord`. A command checks its guards, builds the next record, verifies it and swaps it in, so a refused command changes nothing. `Parcel(record)` rebuilds a stored parcel and refuses a record that breaks an invariant.
 
-Every command bumps `version` once and records events, which `pull_events()` hands over once. Events carry ids, never names or phone numbers.
+Every command bumps `version` once and records events, which `pull_events()` hands over once. Events carry ids and reason codes. Typed notes stay on the record and are hidden from its repr.
 
 | Commands | Purpose |
 |---|---|
 | `book`, `confirm_fee`, `cancel`, `recipient_refuse`, `correct_recipient_phone` | Before collection |
-| `assign_leg`, `fail_leg`, `start_final_leg`, `record_failed_attempt`, `redirect` | On the way |
+| `assign_leg`, `reassign_leg`, `fail_leg`, `start_final_leg`, `record_failed_attempt`, `accept_redelivery`, `redirect` | On the way |
 | `apply_custody`, `confirm_handover` | Apply what the shared custody rule decided |
-| `expire`, `extend_deadline`, `open_dispute`, `resolve_dispute_and_resume`, `resolve_dispute_with_return` | Waiting and disputes |
+| `expire`, `extend_deadline`, `open_dispute`, `attach_case`, `resolve_dispute_and_resume`, `resolve_dispute_with_return` | Waiting and disputes |
 | `plan_return`, `dispose`, `decide_claim` | Returns and endings |
 
-`transitions.py` holds which state allows which command. `facts.py` holds what other features supply: payments, arrival, door events, approvals. The aggregate never looks anything up and never reads a clock.
+`transitions.py` holds which state allows which command, `movements.py` what each custody movement does, and `leg_history.py` turns leg changes into events. `facts.py` holds what other features supply: payments, arrival, door events, approvals. The aggregate never looks anything up and never reads a clock.
 
-The custody rule in `packages/rules` decides whether an event applies. The aggregate accepts only an `APPLY` decision (or `CONFIRMS_PAIR` for the second half of a hand-off). It adds only what the rule leaves to it: payment, door evidence, two approvers, the return leg and the parcel's own seller. The applier records such a refusal as a conflict.
+The custody rule in `packages/rules` decides whether an event applies. The aggregate accepts only an `APPLY` decision (or `CONFIRMS_PAIR` for the second half of a hand-off). It adds only what the rule leaves to it: payment, door evidence, two approvers, the return leg and the parcel's own seller. 
+## Errors, and what the caller does
+
+| Family | Meaning | For a custody event |
+|---|---|---|
+| `RefusedError` | A business rule says no | Store a conflict for a person to resolve |
+| `SystemFaultError` | A missing fact, a stale or mismatched decision, a naive time, a broken record | Roll back, never store a conflict. Judge again after `StaleDecisionError`; retry and alert on the others |
+| `InvalidParcelDataError` | The caller's input is wrong | Does not arise from an event; tell the sender of a command |
+
+Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. It reads the payment facts once and gives the same value to the rule and to `apply_custody`. The command layer adds the actor and the cause to each event.
+
+`confirm_fee` is allowed once, from `BOOKED`. The payment handler treats a repeated settlement as done when the parcel has left `BOOKED`, and sends one for a `CANCELLED` parcel to refunds.
 
 ## Invariants
 
@@ -29,7 +40,7 @@ The custody rule in `packages/rules` decides whether an event applies. The aggre
 | I04 no overwrite on conflict | Only an accepted decision can be applied | Keeping both events |
 | I08 `DELIVERED` only from `HANDOVER` | No other path sets it, including dispute resolution | Database |
 | I32 no release while payment is due | Collection and every handover check `PaymentFacts` | Computing the facts |
-| I34 no pay on delivery at a locker (ADR 0003) | Booking and redirect | Payment tables |
+| I34 no pay on delivery at a locker (ADR 0003) | Booking, redirect and every stored record | Payment tables |
 | I38 client never sets a price | Price comes only in a `ChosenOption` | Loading it by quote id |
 | I43 stale edits refused | Version bump per command | Comparing on save |
 | I70 status only through the aggregate | No setters, frozen record | Architecture test |
@@ -43,18 +54,27 @@ Routes, policies, persistence, tracking-number uniqueness, parcel photos, grants
 
 1. `resolve_dispute` cannot set `DELIVERED` (I08). It resumes or returns.
 2. A late `HANDOVER` applies from `IN_TRANSIT`, `AT_HUB` and `EXPIRED`, as `custody.md` says.
-3. `TAKE_CUSTODY` applies only from `EXPIRED` and `RETURNING`, as the state table says.
+3. `TAKE_CUSTODY` applies only from `EXPIRED` and `RETURNING`, as the state table says. The owner has yet to confirm this for a disputed parcel.
 4. A missing capacity hold at a point is flagged on the event, not refused: the parcel is there.
-5. `EXPIRED`, `DISPUTED` and `RETURNING` survive a `TRANSFER`; only the holder moves. A resolved dispute resumes where the parcel now is.
+5. `EXPIRED`, `DISPUTED` and `RETURNING` survive a `TRANSFER`; only the holder moves. A resolved dispute resumes where the parcel now is, and needs a new final leg if it is on the way with none open.
 6. A drop-off at the destination point goes straight to `AT_POINT`. At any other location it is `IN_TRANSIT`, as the table says.
-7. Resolving a dispute extends the pickup deadline by the time it was held.
-8. Custody wins over leg state: a leg never assigned is assigned and started by the hand-off. A rider who takes custody on the final leg counts as having accepted it.
+7. Resolving a dispute extends the pickup deadline by the time held, counted from the later of the dispute opening and the arrival. An arrival during a dispute is announced when it resumes.
+8. Custody wins over leg state: a leg never assigned is assigned and started by the hand-off. A rider who takes custody on the final leg counts as having accepted it. If another rider was assigned, `LegRiderChanged` says so. `CustodyChanged.leg_id` is the leg that moved.
 9. A redirect or return fails a leg in progress, because `replace` is not allowed there. Phone correction stays closed once any final leg has started.
-10. A rider who still holds the parcel can use `RETURN_HANDOVER` directly, since a `RETURN` to oneself is malformed. A return leg must exist.
+10. A `RETURN` may name any return leg of the parcel; the open one moves. A rider who still holds the parcel can use `RETURN_HANDOVER` directly, since a `RETURN` to oneself is malformed. A return leg must exist.
 11. `RETURN` also applies from `IN_CUSTODY`, so a seller can reclaim goods.
 12. Storage time in custody starts at server time, not device time.
 13. A confirmation is accepted in terminal states: it ends liability and changes neither state nor holder.
 
+14. The `RECIPIENT` holder's id is the parcel id. A handover to any other id is refused.
+15. After `REFUSED` at the door the parcel does not go out again until a redirect or newer consent.
+16. A `RETURN` during a dispute ends the dispute on the parcel; the event names the case, which stays open.
+17. A parcel moved out of its point has no leg to travel until it is redirected, returned or brought back. The move is a fact and is not refused.
+
 ## Columns the model needs
 
-`parcel_leg`: `stage`, `started_at`, `failure_reason`. `parcel`: `failed_attempts`, `deadline_extensions`, `in_custody_since`, the platform fee, the open dispute (reason, case, start, state to resume) and the delivery (device, releasing holder, earlier state). A table for unconfirmed hand-offs, or a flag on `custody_event`.
+- `parcel_leg`: `stage`, `started_at`, `closed_because`, `failure_note`, `assigned_by`.
+- `parcel`: the price as quoted (quote id, total, platform fee, lines), `service`, `failed_attempts`, `door_refused_at`, `redirect_consent_at`, `deadline_paused`, `deadline_extensions`, `in_custody_since`, the cancellation (reason, note), the custody and disposal approvals (two approvers, reason, note).
+- The open dispute: reason, case, start, state to resume, and an unannounced arrival (time, over capacity).
+- The delivery: device, releasing holder, time, earlier state.
+- Unconfirmed hand-offs: a table, or a flag on `custody_event`.

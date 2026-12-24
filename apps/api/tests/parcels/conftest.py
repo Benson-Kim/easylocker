@@ -20,6 +20,7 @@ from app.features.parcels.domain.facts import (
     PaymentFacts,
     RecipientConsent,
     RedirectOffer,
+    Resumption,
 )
 from app.features.parcels.domain.legs import Carrier, Route
 from app.features.parcels.domain.money import Money
@@ -87,7 +88,7 @@ class World:
     locker_destination = Destination("LOCKER", location_id="locker-1")
 
     paid = PaymentFacts(True, False, None)
-    approval = DualApproval("ops-1", "ops-2", "seller unreachable")
+    approval = DualApproval("ops-1", "ops-2", "SELLER_UNREACHABLE", "Achieng asked")
     size = parcel_size(300, 200, 100, 1500)
     limit = parcel_size(600, 400, 400, 20000)
 
@@ -154,7 +155,9 @@ class World:
             seller_organisation_id="seller-1",
             booked_via="PORTAL",
             recipient=RecipientSnapshot(
-                "Achieng", ConfirmedPhone.from_entries("0712345678", "+254712345678", "KE")
+                "Achieng",
+                ConfirmedPhone.from_entries("0712345678", "+254712345678", "KE"),
+                "achieng@example.org",
             ),
             size=self.size,
             contents=DeclaredContents.declare(
@@ -168,9 +171,31 @@ class World:
     def booked(self, destination=None, **changes):
         return Parcel.book(self.booking(destination, **changes), self.now)
 
-    def redirect_offer(self, destination=None, **changes):
+    def next_start(self, parcel):
+        """Where a new final leg has to begin."""
+        before = [leg for leg in parcel.record.route.open_legs if leg.kind != "FINAL"]
+        if before:
+            return before[-1].to_place
+        held = parcel.holder
+        return Place("LOCATION", held.id if held.kind == "LOCATION" else "hub-1")
+
+    def final_leg(self, parcel):
+        end = parcel.record.destination.place
+        return self.leg(self.new_id("leg"), "FINAL", self.next_start(parcel), end)
+
+    def resumption(self, parcel, **changes):
+        dispute, legs = parcel.record.dispute, parcel.record.route.open_legs
+        stranded = dispute and dispute.resume_status in ("IN_TRANSIT", "AT_HUB") and not legs
+        leg = self.final_leg(parcel) if stranded else None
+        return replace(Resumption(final_leg=leg), **changes)
+
+    def extension(self, **changes):
+        return replace(ExtensionTerms(1000, 48 * HOUR, True, timedelta(0)), **changes)
+
+    def redirect_offer(self, destination=None, start=None, **changes):
         destination = destination or Destination("POINT", location_id="point-2")
-        leg = self.leg(self.new_id("leg"), "FINAL", Place("LOCATION", "hub-1"), destination.place)
+        start = start or Place("LOCATION", "hub-1")
+        leg = self.leg(self.new_id("leg"), "FINAL", start, destination.place)
         return replace(RedirectOffer(destination, leg, self.limit, True), **changes)
 
     def settlement(self, amount=50):
@@ -183,7 +208,8 @@ class World:
 
     def record(self, status, destination=None, route="outbound", **changes):
         """A stored parcel in any state, as a repository would load it."""
-        base = self.booked(destination).record
+        usual = {"IN_LOCKER": self.locker_destination, "OUT_FOR_DELIVERY": self.door_destination}
+        base = self.booked(destination or usual.get(status)).record
         holder = {
             **dict.fromkeys(("BOOKED", "READY", "CANCELLED", "RETURNED"), self.seller),
             **dict.fromkeys(("IN_TRANSIT", "OUT_FOR_DELIVERY", "RETURNING"), self.rider),
@@ -229,7 +255,7 @@ class World:
                 grant_id=None,
                 occurred_at_ms=ms(at or self.now),
             ),
-            Decision("APPLY", flags=flags, movement=kind),
+            Decision("APPLY", flags=flags, movement=event.get("movement", kind)),
             event.get("device_id", "device-1"),
             at or self.now,
         )
@@ -323,8 +349,13 @@ class Field(World):
 
 ATTEMPTS = {
     "confirm_fee": lambda w, p: p.confirm_fee(w.settlement(), w.now),
-    "cancel": lambda w, p: p.cancel("changed plans", w.now),
+    "cancel": lambda w, p: p.cancel("CHANGED_MIND", w.now),
     "recipient_refuse": lambda w, p: p.recipient_refuse(w.now),
+    "reassign_leg": lambda w, p: p.reassign_leg(
+        "leg-final", Carrier("carrier-2", "rider-2"), w.new_id("leg"), "dispatcher-1", w.now
+    ),
+    "accept_redelivery": lambda w, p: p.accept_redelivery(RecipientConsent("c-2", w.now), w.now),
+    "attach_case": lambda w, p: p.attach_case("case-1", w.now),
     "correct_recipient_phone": lambda w, p: p.correct_recipient_phone(
         ConfirmedPhone("+254711111111"), w.now
     ),
@@ -335,21 +366,35 @@ ATTEMPTS = {
     ),
     "fail_leg": lambda w, p: p.fail_leg(
         next(iter(p.record.route.open_legs), p.record.route.legs[0]).id,
-        "breakdown",
+        "BREAKDOWN",
         w.new_id("leg"),
         w.now,
     ),
     "start_final_leg": lambda w, p: p.start_final_leg(w.now),
     "record_failed_attempt": lambda w, p: p.record_failed_attempt("NOT_FOUND", w.now),
-    "redirect": lambda w, p: p.redirect(w.redirect_offer(), RecipientConsent("c-1", w.now), w.now),
+    "redirect": lambda w, p: p.redirect(
+        w.redirect_offer(start=w.next_start(p)),
+        RecipientConsent("c-1", w.now),
+        w.now,
+        w.arrival(),
+    ),
     "open_dispute": lambda w, p: p.open_dispute("case-1", "EMPTY", w.now),
-    "resolve_dispute": lambda w, p: p.resolve_dispute_and_resume("case-1", w.now),
+    "resolve_dispute": lambda w, p: p.resolve_dispute_and_resume("case-1", w.resumption(p), w.now),
     "resolve_dispute_with_return": lambda w, p: p.resolve_dispute_with_return(
         "case-1", w.return_leg(w.new_id("leg")), w.now
     ),
     "expire": lambda w, p: p.expire(ExpiryCheck(timedelta(0), HOUR), w.now + timedelta(days=400)),
-    "extend_deadline": lambda w, p: p.extend_deadline(24 * HOUR, ExtensionTerms(1000, True), w.now),
-    "plan_return": lambda w, p: p.plan_return(w.return_leg(w.new_id("leg")), 1, w.now),
+    "extend_deadline": lambda w, p: p.extend_deadline(24 * HOUR, w.extension(), w.now),
+    "plan_return": lambda w, p: p.plan_return(
+        w.return_leg(w.new_id("leg")),
+        {
+            "EXPIRED": "UNCLAIMED",
+            "RETURNING": "REPLANNED",
+            "IN_CUSTODY": "RECLAIMED_BY_SELLER",
+        }.get(p.status, "ATTEMPTS_EXHAUSTED"),
+        1,
+        w.now,
+    ),
     "dispose": lambda w, p: p.dispose(DisposalRule("KE", timedelta(0)), w.approval, w.now),
     "decide_claim_lost": lambda w, p: p.decide_claim(ApprovedClaim("claim-1", "LOST"), w.now),
     "decide_claim_damaged": lambda w, p: p.decide_claim(ApprovedClaim("claim-1", "DAMAGED"), w.now),

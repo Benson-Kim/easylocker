@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Literal
 
@@ -12,9 +12,24 @@ from app.features.parcels.domain.errors import (
 )
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.quote import LegPlan
-from app.features.parcels.domain.values import Place, require_text
+from app.features.parcels.domain.values import Place, require_member
 from easylocker_rules.custody import LegKind
 
+LegFailure = Literal[
+    "BREAKDOWN", "ACCIDENT", "RIDER_UNAVAILABLE", "DECLINED", "CARRIER_CLOSED", "OTHER"
+]
+LegClosure = Literal[
+    "REDIRECTED",
+    "RETURNING",
+    "SKIPPED",
+    "REASSIGNED",
+    "CANCELLED",
+    "DELIVERED",
+    "IN_CUSTODY",
+    "DISPOSED",
+    "LOST",
+    "DAMAGED",
+]
 LegStatus = Literal["PLANNED", "ASSIGNED", "IN_PROGRESS", "DONE", "FAILED", "SUPERSEDED"]
 
 OPEN_LEG_STATUSES: frozenset[LegStatus] = frozenset({"PLANNED", "ASSIGNED", "IN_PROGRESS"})
@@ -41,7 +56,9 @@ class ParcelLeg:
     status: LegStatus = "PLANNED"
     carrier: Carrier | None = None
     started_at: datetime | None = None
-    failure_reason: str | None = None
+    closed_because: LegFailure | LegClosure | None = None
+    failure_note: str = field(default="", repr=False)
+    assigned_by: str | None = None
 
     @classmethod
     def plan(cls, plan: LegPlan, *, seq: int, stage: int) -> "ParcelLeg":
@@ -60,9 +77,9 @@ class ParcelLeg:
     def is_open(self) -> bool:
         return self.status in OPEN_LEG_STATUSES
 
-    def assign(self, carrier: Carrier) -> "ParcelLeg":
+    def assign(self, carrier: Carrier, assigned_by: str | None = None) -> "ParcelLeg":
         self._require("assign", "PLANNED")
-        return replace(self, status="ASSIGNED", carrier=carrier)
+        return replace(self, status="ASSIGNED", carrier=carrier, assigned_by=assigned_by)
 
     def start(self, at: datetime) -> "ParcelLeg":
         self._require("start", "ASSIGNED")
@@ -72,17 +89,16 @@ class ParcelLeg:
         self._require("complete", "IN_PROGRESS")
         return replace(self, status="DONE")
 
-    def fail(self, reason: str) -> "ParcelLeg":
+    def fail(self, reason: LegFailure | LegClosure, note: str = "") -> "ParcelLeg":
         self._require("fail", "PLANNED", "ASSIGNED", "IN_PROGRESS")
-        require_text(reason, "a reason")
-        return replace(self, status="FAILED", failure_reason=reason)
+        return replace(self, status="FAILED", closed_because=reason, failure_note=note)
 
-    def supersede(self) -> "ParcelLeg":
+    def supersede(self, reason: LegClosure) -> "ParcelLeg":
         self._require("replace", "PLANNED", "ASSIGNED")
-        return replace(self, status="SUPERSEDED")
+        return replace(self, status="SUPERSEDED", closed_because=reason)
 
-    def close(self, reason: str) -> "ParcelLeg":
-        return self.fail(reason) if self.status == "IN_PROGRESS" else self.supersede()
+    def close(self, reason: LegClosure) -> "ParcelLeg":
+        return self.fail(reason) if self.status == "IN_PROGRESS" else self.supersede(reason)
 
     def under_way(self, at: datetime) -> "ParcelLeg":
         """Custody can arrive before the assignment it depends on, and custody wins."""
@@ -139,21 +155,42 @@ class Route:
     def assign(self, leg_id: str, carrier: Carrier) -> "Route":
         return self._with(self.leg(leg_id).assign(carrier))
 
-    def replace_failed(self, leg_id: str, reason: str, replacement_id: str) -> "Route":
-        failed = self.leg(leg_id).fail(reason)
+    def replace_failed(
+        self, leg_id: str, reason: LegFailure, replacement_id: str, note: str = ""
+    ) -> "Route":
+        require_member(reason, LegFailure, "a leg failure")
+        return self._replace_leg(self.leg(leg_id).fail(reason, note), replacement_id)
+
+    def reassign(
+        self, leg_id: str, carrier: Carrier, replacement_id: str, changed_by: str
+    ) -> "Route":
+        leg = self.leg(leg_id)
+        if leg.status != "ASSIGNED":
+            raise IllegalLegTransitionError(leg.status, "reassign")
+        route = self._replace_leg(leg.supersede("REASSIGNED"), replacement_id)
+        return route._with(route.leg(replacement_id).assign(carrier, changed_by))
+
+    def _replace_leg(self, closed: ParcelLeg, replacement_id: str) -> "Route":
         plan = LegPlan(
             id=replacement_id,
-            kind=failed.kind,
-            from_place=failed.from_place,
-            to_place=failed.to_place,
-            price=failed.price,
-            payee_organisation_id=failed.payee_organisation_id,
+            kind=closed.kind,
+            from_place=closed.from_place,
+            to_place=closed.to_place,
+            price=closed.price,
+            payee_organisation_id=closed.payee_organisation_id,
         )
-        return self._with(failed)._append(plan, failed.stage)
+        return self._with(closed)._append(plan, closed.stage)
 
-    def redirected(self, plan: LegPlan) -> "Route":
+    def require_final_leg_from(self, plan: LegPlan, held_at: Place | None) -> None:
+        """The new final leg starts where the open legs before it end, or where the parcel is."""
+        before = [leg for leg in self.open_legs if leg.kind != "FINAL"]
+        start = before[-1].to_place if before else held_at
+        if start is not None and plan.from_place != start:
+            raise InvalidParcelDataError("the new final leg starts somewhere else")
+
+    def with_final_leg(self, plan: LegPlan) -> "Route":
         if plan.kind != "FINAL":
-            raise InvalidParcelDataError("a redirect needs a new final leg")
+            raise InvalidParcelDataError("a new final leg must be of kind final")
         finals = [leg for leg in self.open_legs if leg.kind == "FINAL"]
         stage = finals[0].stage if finals else self._next_stage()
         closed = self._with(*(leg.close("REDIRECTED") for leg in finals))
@@ -164,7 +201,7 @@ class Route:
             raise InvalidParcelDataError("a return needs a return leg that ends at the seller")
         return self.abandoned("RETURNING")._append(plan, self._next_stage())
 
-    def abandoned(self, reason: str) -> "Route":
+    def abandoned(self, reason: LegClosure) -> "Route":
         return self._with(*(leg.close(reason) for leg in self.open_legs))
 
     def start_final_leg(self, rider_id: str, at: datetime) -> "Route":

@@ -61,7 +61,7 @@ def test_random_walks_keep_every_promise(world, attempts):
                 if command == "confirm":
                     if not opened:
                         continue
-                    pair = Decision("DUPLICATE", flags=("CONFIRMS_PAIR",))
+                    pair = Decision("DUPLICATE", flags=("CONFIRMS_PAIR",), reported_by="RECEIVING")
                     parcel.confirm_handover(ConfirmedPair(opened.pop(0), pair), world.now)
                     assert (parcel.status, parcel.holder) == (before.status, before.holder)
                 elif command in attempts:
@@ -113,7 +113,9 @@ def test_late_confirmation_is_accepted_after_the_end(world):
     world.move(parcel, "HANDOVER", world.recipient, now=world.now + timedelta(hours=1))
     assert parcel.liable_holder == world.rider
 
-    pair = ConfirmedPair(hand_in, Decision("DUPLICATE", flags=("CONFIRMS_PAIR",)))
+    pair = ConfirmedPair(
+        hand_in, Decision("DUPLICATE", flags=("CONFIRMS_PAIR",), reported_by="RECEIVING")
+    )
     parcel.confirm_handover(pair, world.now)
     assert (parcel.status, parcel.liable_holder) == ("DELIVERED", world.recipient)
 

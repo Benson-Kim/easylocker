@@ -101,20 +101,33 @@ def test_e_lost_phone(field, carried):
         assert (decision.outcome, decision.reason) == ("CONFLICT", "REVOKED_DEVICE")
     assert carried.record is settled
 
+    seen_before_the_loss = field.event("TRANSFER", field.rider, field.hub, "h-210", field.now)
+    assert field.report(carried, phone, seen_before_the_loss, field.now, sequence=210).outcome == (
+        "APPLY"
+    )
+    assert carried.holder == field.hub
+
 
 def test_f_paper(field):
     desk = field.device(field.hub)
     yesterday, morning = field.now, field.now + 22 * HOUR
-    for _ in range(12):
-        parcel = Parcel(field.record("IN_TRANSIT"))
-        line = field.new_id("line")
-        event = field.event("MANUAL", field.rider, field.hub, line, yesterday)
+    parcels = [field.ready(parcel_id=f"parcel-{number}") for number in range(12)]
+    for parcel in parcels:
+        field.move(parcel, "COLLECT", field.rider)
+        parcel.pull_events()
+    assert len({parcel.id for parcel in parcels}) == 12
+
+    for parcel in parcels:
+        event = field.event(
+            "MANUAL", field.rider, field.hub, f"line-{parcel.id}", yesterday, parcel_id=parcel.id
+        )
         assert field.report(parcel, desk, event, morning, paper=True).outcome == "APPLY"
-        assert (parcel.status, parcel.holder) == ("AT_HUB", field.hub)
         moved = parcel.pull_events()[0]
+        assert moved.header.parcel_id == parcel.id
         assert moved.manual
         assert moved.movement == "TRANSFER"
         assert (moved.header.occurred_at, moved.header.recorded_at) == (yesterday, morning)
+    assert {(parcel.status, parcel.holder) for parcel in parcels} == {("AT_HUB", field.hub)}
 
 
 def test_put_back_inside_and_outside_the_dispute_window(field):
@@ -177,6 +190,6 @@ def test_two_open_hand_offs_with_one_id_are_told_apart(field):
         field.move(parcel, "TRANSFER", to, flags=("UNCONFIRMED",), handover_id="h-1")
         for to in (field.hub, field.other_rider)
     )
-    pair = Decision("DUPLICATE", flags=("CONFIRMS_PAIR",))
+    pair = Decision("DUPLICATE", flags=("CONFIRMS_PAIR",), reported_by="RECEIVING")
     parcel.confirm_handover(ConfirmedPair(second, pair), field.now)
     assert [item.to_holder for item in parcel.record.unconfirmed] == [first.to_holder]

@@ -1,10 +1,11 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal, get_args
 
 from app.features.parcels.domain.errors import (
     InvalidParcelDataError,
+    NaiveTimeError,
     PhoneNotConfirmedError,
     ProhibitedItemsNotAcceptedError,
 )
@@ -29,7 +30,13 @@ def require_text(value: str, name: str) -> None:
 
 def require_aware(moment: datetime) -> None:
     if moment.utcoffset() is None:
-        raise InvalidParcelDataError("a time must carry its time zone")
+        raise NaiveTimeError("a time must carry its time zone")
+
+
+def require_member(value: object, names: Any, name: str) -> None:
+    """`names` is a Literal type. Its values are checked because callers pass stored text."""
+    if value not in get_args(names):
+        raise InvalidParcelDataError(f"{name} is not one of the known names")
 
 
 def parcel_size(length_mm: int, width_mm: int, height_mm: int, weight_g: int) -> ParcelSize:
@@ -97,7 +104,7 @@ class RecipientSnapshot:
 
 @dataclass(frozen=True)
 class DeclaredContents:
-    description: str
+    description: str = field(repr=False)
     declared_value: Money | None
     prohibited_items_accepted_at: datetime
 
@@ -127,6 +134,7 @@ class Place:
     id: str
 
     def __post_init__(self) -> None:
+        require_member(self.kind, PlaceKind, "a place kind")
         require_text(self.id, "a place id")
 
 
@@ -137,6 +145,7 @@ class Destination:
     address_id: str | None = None
 
     def __post_init__(self) -> None:
+        require_member(self.kind, DestinationKind, "a destination kind")
         wanted, other = (
             (self.address_id, self.location_id)
             if self.kind == "DOOR"
