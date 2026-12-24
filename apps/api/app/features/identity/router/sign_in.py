@@ -9,7 +9,15 @@ from pydantic import BaseModel, Field
 from app.features.identity.commands.sign_in import CodeSignIn, PasswordSignIn, SignedIn
 from app.features.identity.domain.contact import email_address, phone_number
 from app.features.identity.domain.login_code import VALID_FOR
-from app.features.identity.router.shared import Code, CurrentIdentity, Email, Password, Phone
+from app.features.identity.router.shared import (
+    CheckPassword,
+    Code,
+    CurrentIdentity,
+    Email,
+    Password,
+    Phone,
+    Throttle,
+)
 from app.features.identity.wiring import Identity
 from app.shared.http.access import open_to_everyone
 from app.shared.http.client_address import CurrentAddress
@@ -25,6 +33,13 @@ router = APIRouter(prefix="/sign-in", tags=["sign-in"], dependencies=[open_to_ev
 class SentPassword(RequestModel):
     email: Email
     password: Password
+    code: Code | None = Field(
+        None,
+        description=(
+            "Platform staff need one. Leave it out first: when the password is right, the refusal"
+            " is code_needed and a code is on its way. Send both then, under a new key."
+        ),
+    )
 
 
 class SentPhone(RequestModel):
@@ -72,11 +87,19 @@ def _resumed(identity: Identity) -> Reload:
 @router.post("/password", response_model=SignInView)
 @replays(ONE_LIVE_TOKEN)
 def sign_in_with_password(
-    sent: SentPassword, writes: AnonymousWrites, identity: CurrentIdentity, address: CurrentAddress
+    sent: SentPassword,
+    writes: AnonymousWrites,
+    identity: CurrentIdentity,
+    address: CurrentAddress,
+    throttle: Throttle,
+    passwords: CheckPassword,
 ) -> Any:
     email = email_address(sent.email)
-    identity.throttle.password(email, address.neighbourhood)
-    command = PasswordSignIn(email, Secret(sent.password.get_secret_value()), address.value)
+    throttle.password(email, address.neighbourhood)
+    password = Secret(sent.password.get_secret_value())
+    proof = passwords.check(email, password)
+    code = Secret(sent.code.get_secret_value()) if sent.code is not None else None
+    command = PasswordSignIn(email, password, proof, code, address.value)
     return writes.run(
         _answered(lambda uow: identity.sign_in(uow).with_password(command)),
         view=SignInView,
@@ -86,11 +109,15 @@ def sign_in_with_password(
 
 @router.post("/code-requests", status_code=202, response_model=CodeRequestView)
 def request_sign_in_code(
-    sent: SentPhone, writes: AnonymousWrites, identity: CurrentIdentity, address: CurrentAddress
+    sent: SentPhone,
+    writes: AnonymousWrites,
+    identity: CurrentIdentity,
+    address: CurrentAddress,
+    throttle: Throttle,
 ) -> Any:
     """The answer is the same whether or not the number has an account."""
     phone = phone_number(sent.phone)
-    identity.throttle.code_request(phone, address.neighbourhood)
+    throttle.code_request(phone, address.neighbourhood)
 
     def work(uow: UnitOfWork) -> CodeRequestView:
         identity.sign_in(uow).request_code(phone)
@@ -102,11 +129,17 @@ def request_sign_in_code(
 @router.post("/code", response_model=SignInView)
 @replays(ONE_LIVE_TOKEN)
 def sign_in_with_code(
-    sent: SentCode, writes: AnonymousWrites, identity: CurrentIdentity, address: CurrentAddress
+    sent: SentCode,
+    writes: AnonymousWrites,
+    identity: CurrentIdentity,
+    address: CurrentAddress,
+    throttle: Throttle,
 ) -> Any:
+    """Platform staff are refused with password_needed, even when the code is right."""
     phone = phone_number(sent.phone)
-    identity.throttle.code(phone, address.neighbourhood)
-    command = CodeSignIn(phone, Secret(sent.code.get_secret_value()), address.value)
+    known_place = throttle.code(phone, address.neighbourhood)
+    code = Secret(sent.code.get_secret_value())
+    command = CodeSignIn(phone, code, address.value, known_place)
     return writes.run(
         _answered(lambda uow: identity.sign_in(uow).with_code(command)),
         view=SignInView,

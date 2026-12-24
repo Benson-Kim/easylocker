@@ -5,7 +5,17 @@ from uuid import UUID
 VALID_FOR = timedelta(minutes=10)
 MAX_ATTEMPTS = 5
 DIGITS = 6
+WRONG_TRIES_A_DAY = 30
+KEPT_FOR_TRUSTED = 10
+COUNTED_FOR = timedelta(days=1)
 NO_CODE = bytes(32)
+
+
+def may_still_guess(wrong_today: int, *, trusted: bool) -> bool:
+    """Bounds the wrong tries on one account's codes in a day. Strangers cannot use up the last
+    few, which are for people who also proved something else: the password, or a place this
+    account signed in from before."""
+    return wrong_today < WRONG_TRIES_A_DAY + (KEPT_FOR_TRUSTED if trusted else 0)
 
 
 @dataclass

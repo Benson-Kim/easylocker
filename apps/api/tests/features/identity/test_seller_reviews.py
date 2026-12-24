@@ -5,8 +5,9 @@ from threading import Barrier
 from uuid import UUID, uuid4
 
 import pytest
-from devdb.identity import done, refusal
+from devdb.identity import GOOD_PASSWORD, done, refusal
 
+from app.features.identity.adapters.repositories import SqlOrganisations
 from app.features.identity.commands.documents import AttachDocument
 from app.features.identity.domain.document import DocumentKind
 from app.features.identity.domain.organisation import Decision
@@ -17,6 +18,7 @@ from app.shared.request_context import Actor, RequestContext
 
 REASON = "The owner answered the phone and sent the permit"
 KRA_PIN = {"kind": "KRA_PIN", "value": "P051234567X"}
+NUMBER_IN_USE = (409, "tax_number_in_use")
 
 
 @pytest.fixture
@@ -108,6 +110,79 @@ def test_an_approved_tax_number_cannot_be_swapped(operations, seller) -> None:
         assert refusal(response) == (409, "tax_number_checked")
 
 
+def claim(seller, version=1):
+    body = {"version": version, "tax_id": KRA_PIN}
+    return done(seller.send("PATCH", seller.organisation, body))
+
+
+def test_only_one_active_seller_has_a_tax_number(operations, seller, rival, query) -> None:
+    claim(seller), claim(rival)
+    assert done(decide(operations, seller, "approve", 2))["kyc_level"] == 1
+
+    refused = decide(operations, rival, "approve", 2)
+
+    assert refusal(refused) == NUMBER_IN_USE
+    assert "tax number" in refused.json()["error"]["message"]
+    waiting = done(operations.get(f"/sellers/{rival.organisation_id}"))
+    assert (waiting["status"], waiting["kyc_level"], waiting["version"]) == ("pending", 0, 2)
+    assert waiting["decisions"] == []
+
+
+def test_two_sellers_approved_at_once_with_one_tax_number_leave_one_active(
+    service, admin, operations, seller, rival, query, monkeypatch
+) -> None:
+    claim(seller), claim(rival)
+    colleague, save, both_saving = (
+        service.join(admin, "operations"),
+        SqlOrganisations.save,
+        Barrier(2, timeout=10),
+    )
+
+    def save_together(self, *arguments) -> None:
+        both_saving.wait()
+        save(self, *arguments)
+
+    monkeypatch.setattr(SqlOrganisations, "save", save_together)
+    with ThreadPoolExecutor(2) as pool:
+        answers = list(
+            pool.map(
+                lambda sent: decide(*sent, "approve", 2),
+                [(operations, seller), (colleague, rival)],
+            )
+        )
+
+    assert sorted(answer.status_code for answer in answers) == [200, 409]
+    [refused] = [answer for answer in answers if answer.status_code == 409]
+    assert refusal(refused) == NUMBER_IN_USE
+    states = "SELECT status, kyc_level FROM organisation WHERE kind = 'seller' ORDER BY status"
+    assert query(states) == [("active", 1), ("pending", 0)]
+    assert query("SELECT count(*) FROM organisation_decision") == [(1,)]
+
+
+def test_a_suspended_seller_does_not_hold_its_tax_number(operations, seller, rival) -> None:
+    claim(seller), claim(rival)
+    done(decide(operations, seller, "approve", 2))
+    assert done(decide(operations, seller, "suspend", 3))["kyc_level"] == 0
+    done(decide(operations, rival, "approve", 2))
+
+    assert refusal(decide(operations, seller, "reinstate", 4)) == NUMBER_IN_USE
+    done(decide(operations, rival, "suspend", 3))
+    assert done(decide(operations, seller, "reinstate", 4))["kyc_level"] == 1
+
+
+def test_a_rejected_claim_does_not_stop_the_other_seller(operations, seller, rival) -> None:
+    claim(seller), claim(rival)
+    done(decide(operations, seller, "reject", 2))
+    assert done(decide(operations, rival, "approve", 2))["kyc_level"] == 1
+
+
+def test_a_tax_number_given_after_approval_is_still_a_claim(operations, seller, rival) -> None:
+    claim(rival)
+    done(decide(operations, rival, "approve", 2))
+    assert done(decide(operations, seller, "approve"))["kyc_level"] == 0
+    assert claim(seller, 2)["kyc_level"] == 0
+
+
 def test_a_stale_decision_shows_what_is_there_now(operations, seller) -> None:
     done(decide(operations, seller, "approve"))
 
@@ -139,6 +214,43 @@ def test_nobody_decides_about_their_own_business(service, admin, operations) -> 
     done(owner.send("POST", owner.members, body))
 
     assert refusal(decide(operations, owner, "approve")) == (409, "own_organisation")
+
+
+def test_someone_hired_from_a_seller_never_decides_about_it(service, admin) -> None:
+    owner = service.seller(admin)
+    clerk = service.join(owner, "seller_staff")
+    email = service.set_password(clerk.phone)
+    body = {"full_name": "Clerk", "phone": clerk.phone, "role": "operations"}
+    hired = done(admin.send("POST", admin.members, body))
+    done(service.sign_in(clerk.phone).send("POST", f"/invitations/{hired['id']}/accept"))
+    clerk = service.sign_in_staff(email, clerk.phone, GOOD_PASSWORD).act_for(admin.organisation_id)
+    colleague = service.join(admin, "operations")
+
+    own = (409, "own_organisation")
+    assert refusal(decide(clerk, owner, "approve")) == own
+    assert refusal(decide(clerk, owner, "reject")) == own
+    done(decide(colleague, owner, "approve"))
+    assert refusal(decide(clerk, owner, "suspend", 2)) == own
+    done(decide(colleague, owner, "suspend", 2))
+    assert refusal(decide(clerk, owner, "reinstate", 3)) == own
+
+
+def test_deciding_about_a_seller_makes_nobody_a_member(operations, seller, attach, query) -> None:
+    everyone = "SELECT id, organisation_id, user_id, role_id, status FROM organisation_member"
+    before = sorted(query(everyone))
+    path = f"/sellers/{seller.organisation_id}"
+    done(operations.send("POST", f"{path}/documents/{attach()}/accept", {"version": 1}))
+    for version, step in enumerate(("approve", "suspend", "reinstate"), start=1):
+        done(decide(operations, seller, step, version))
+        done(operations.get(path))
+        body = {"full_name": "Me", "phone": operations.phone, "role": "seller_admin"}
+        invited = operations.send("POST", seller.members, body | {"reason": REASON})
+        assert refusal(invited) == (403, "has_its_own_administrator")
+        switched = operations.send(
+            "PUT", "/session/organisation", {"organisation_id": seller.organisation_id}
+        )
+        assert refusal(switched) == (404, "not_a_member")
+    assert sorted(query(everyone)) == before
 
 
 def test_only_sellers_are_decided_about(operations, admin) -> None:

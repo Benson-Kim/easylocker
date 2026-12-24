@@ -13,6 +13,7 @@ FRESH_FOR = timedelta(minutes=15)
 class Method(str, Enum):
     PASSWORD = "password"  # noqa: S105
     CODE = "code"
+    PASSWORD_AND_CODE = "password_and_code"  # noqa: S105
 
 
 @dataclass

@@ -9,7 +9,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.features.identity.commands.members import ChangeRole, InviteMember, RemoveMember
 from app.features.identity.domain.membership import MemberStatus
 from app.features.identity.domain.roles import Role
-from app.features.identity.router.shared import CurrentIdentity, Name, Phone, Version, kept_id
+from app.features.identity.router.shared import (
+    CurrentIdentity,
+    Name,
+    Phone,
+    Reason,
+    Version,
+    kept_id,
+)
 from app.features.identity.wiring import Identity
 from app.shared.access import Permission
 from app.shared.http.access import requires
@@ -29,15 +36,18 @@ class NewMember(RequestModel):
     full_name: Name
     phone: Phone
     role: Role
+    reason: Reason | None = None
 
 
 class RoleChange(RequestModel):
     version: Version
     role: Role
+    reason: Reason | None = None
 
 
 class Removal(RequestModel):
     version: Version
+    reason: Reason | None = None
 
 
 class MemberItem(BaseModel):
@@ -83,7 +93,7 @@ def invite_member(
 ) -> Any:
     """Someone new to the organisation must accept. The answer does not say whether the number
     already had an account."""
-    command = InviteMember(organisation_id, sent.full_name, sent.phone, sent.role)
+    command = InviteMember(organisation_id, sent.full_name, sent.phone, sent.role, sent.reason)
     return _change(
         organisation_id,
         writes,
@@ -103,7 +113,7 @@ def change_member_role(
     identity: CurrentIdentity,
 ) -> Any:
     """The answer can carry another id, when the person held the new role here before."""
-    command = ChangeRole(organisation_id, member_id, sent.version, sent.role)
+    command = ChangeRole(organisation_id, member_id, sent.version, sent.role, sent.reason)
     return _change(
         organisation_id,
         writes,
@@ -122,7 +132,7 @@ def remove_member(
     writes: SignedInWrites,
     identity: CurrentIdentity,
 ) -> Any:
-    command = RemoveMember(organisation_id, member_id, sent.version)
+    command = RemoveMember(organisation_id, member_id, sent.version, sent.reason)
     return _change(
         organisation_id,
         writes,

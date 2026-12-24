@@ -34,18 +34,32 @@ Keep all of them apart from database backups. A lost `TAX_ID_KEYS` version means
 
 | Rule | Value | Where |
 |---|---|---|
+| Staff (operations, support, finance, maintenance, system administrator) | Password and code together | `domain/staff.py` |
+| Everyone else | Password, or code | |
 | Session length | 7 days, not extended by use | `domain/session.py` |
 | Code | 6 digits, 10 minutes, 5 tries, one at a time | `domain/login_code.py` |
-| Lock | 10 wrong tries in a row, for 15 minutes, both ways of signing in | `domain/user.py` |
+| Wrong codes for one account | 30 in 24 hours, and 10 more for someone who gave the password or signed in from that address before | `domain/login_code.py` |
 | Password | 12 to 128 characters | `domain/user.py` |
 
-Limits are in `domain/limits.py`:
+**Staff.** They send their email and password first. If those are right, the answer is `code_needed` and a code goes to their phone. They then send all three. A code alone answers `password_needed`. A staff role gives no permissions in a session opened with one proof, so someone who accepts a staff role signs in again. A person without a password cannot be given a staff role.
 
-| Counted | By account | By address |
-|---|---|---|
-| Passwords tried | 10 in 15 minutes | 60 sign-ins in 5 minutes, both ways together |
-| Codes tried | 10 in 15 minutes | |
-| Codes asked for | 1 in 30 seconds, 5 in an hour | 30 in 10 minutes |
+**There is no lock.** Wrong tries slow down whoever makes them. They never stop the owner from using the password, or from signing in at an address they used in the last 90 days.
+
+Limits are in `domain/limits.py`. "One place" means one account tried from one address:
+
+| Counted | From one place | One account, all addresses new to it | One address, all accounts |
+|---|---|---|---|
+| Passwords tried | 5 in a minute, 10 in 15 minutes, 15 in an hour | 40 in an hour | 60 sign-ins in 5 minutes, both ways together |
+| Codes tried | 5 in a minute, 10 in an hour, 15 in a day | the daily total above | |
+| Codes asked for | 1 in 30 seconds, 3 in 5 minutes, 5 in an hour | 15 in an hour | 30 in 10 minutes |
+
+After a right password, a staff member gets up to 5 codes an hour, counted apart from the codes strangers ask for.
+
+| Signed-in action | Limit |
+|---|---|
+| Setting an email or password | 10 a day for each person |
+| Inviting people | 50 a day for each person, 100 for each organisation, 10 for an organisation not yet approved |
+| Registering a business | 5 a day for each person. Staff who register for others are not counted |
 
 An IPv6 address counts as its /64. Many phones share one IPv4 address on mobile networks, so watch for 429 answers before lowering the address limits.
 
@@ -57,15 +71,49 @@ An IPv6 address counts as its /64. Many phones share one IPv4 address on mobile 
 
 The person signs in with a code to their phone and sets a new password within 15 minutes. Every session ends. There is no reset by email.
 
+Staff cannot do this, because a code alone does not sign them in. Another system administrator removes their staff role. They then sign in with a code, set a password, and are invited again. **Keep two system administrators.** If the only one forgets the password, no route can bring it back.
+
+## Email already in use
+
+Setting an email and password always gives the same answer and ends every session, even if the email belongs to someone else. In that case nothing changes and the person's own phone gets a message saying so. `audit_entry` has `user.credentials_not_changed`.
+
+## Staff and the people of other organisations
+
+Staff never join a seller, carrier or host. They cannot invite themselves or other staff, accept an invitation to one, or register a business of their own.
+
+| The organisation | Staff who hold `users.manage` |
+|---|---|
+| Has an administrator | Cannot add, change or remove anyone |
+| Has none | Can add, change and remove people who are not staff, and must give a reason |
+
+`audit_entry` keeps the reason with who did it. Carriers and hosts have no administrator role today, so staff manage their people. A seller loses this access as soon as its first administrator accepts. The rule is `change_from_outside` in `policy.py`.
+
+If a seller's only administrator cannot be reached, there is no route to replace them yet.
+
+## Tax numbers
+
+A tax number is a claim until the organisation is checked. Two organisations may give the same one, and the answer does not say so. `audit_entry` has `also_claimed` on the change. Approving a seller settles it: `kyc_level` becomes 1, and the database allows the number only once at that level for each kind, legal type and country. Approving or reinstating a second seller with it is refused with `tax_number_in_use`.
+
+A pending claim by someone else does not stop an approval, or nobody could be approved. The first one approved gets the number, so check that it is theirs. Suspending or rejecting a seller frees the number.
+
+A number given after approval stays a claim: `kyc_level` stays 0 until the seller is suspended and reinstated.
+
 ## Codes that do not arrive
 
-There is no message provider yet. In `local` and `test` the worker prints codes, only when its output is a terminal. In every other environment a worker that serves the `code` lane does not start, and says `no message provider is set up`. To add one, implement `CodeSender` and choose it in `consumers.py`.
+There is no message provider yet. In `local` and `test` the worker prints codes, only when its output is a terminal. In every other environment a worker that serves the `code` lane does not start, and says `no message provider is set up`. To add one, implement `CodeSender` and `NoticeSender` and choose them in `consumers.py`. Notices tell someone that their password changed or that an email was not accepted.
 
 ## Support questions
 
-The answer to a failed sign-in is the same for a wrong password, an unknown account, a locked one and a disabled one. `audit_entry` tells them apart: look for `user.locked` with the person's id.
+The answer to a failed sign-in is the same for a wrong password, an unknown account and a disabled one. The log line `sign_in.refused` has the method and the cause, with the person's id when it is known:
 
-A person can be locked out by someone else who keeps guessing. The lock ends by itself after 15 minutes, and tries during it do not make it longer.
+| `cause` | Meaning |
+|---|---|
+| `wrong_password` | Wrong password or unknown email. They are not told apart, to keep the email out of the log |
+| `password_just_changed` | The password changed while they were signing in |
+| `wrong_code` | Wrong, used or expired code, or the daily total is used up. No id means an unknown phone |
+| `disabled` | The account is disabled |
+
+Someone who guesses for hours can still get in the way of an owner who has no password and is at an address they never used. That owner can be refused by a code for up to a day. Ask them to try from a place they signed in from before. Setting a password avoids the problem.
 
 ## Sellers
 
@@ -85,5 +133,7 @@ Documents can be listed and accepted or rejected. There is no way to upload one 
 ## Not built yet
 
 - Old `session` and `login_code` rows are never deleted.
+- No total for messages sent across all accounts, and no alert on many wrong codes.
+- `user.failed_logins` and `user.locked_until` are no longer used. They stay for one release so the previous version can still run, and can then be dropped.
 - No route to disable an account, change a phone number or edit a name.
 - An invited person is not told. They see the invitation when they sign in.

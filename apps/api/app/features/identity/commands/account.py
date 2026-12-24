@@ -2,13 +2,15 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.features.identity.commands.sign_in import refused_sign_in
+from app.features.identity.domain.notices import Notice
 from app.features.identity.domain.session import Session
-from app.features.identity.domain.user import User, check_new_password
+from app.features.identity.domain.user import check_new_password
+from app.features.identity.events import NOTICE_DUE
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Memberships, Passwords, Sessions, Tokens, Users
 from app.shared.errors import Forbidden, NotFound, Unauthenticated
 from app.shared.outcomes import Refused
-from app.shared.ports import AuditRecord, AuditTrail, Subject
+from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 from app.shared.secret import Secret
 
@@ -32,6 +34,7 @@ class AccountCommands:
         passwords: Passwords,
         tokens: Tokens,
         audit: AuditTrail,
+        outbox: Outbox,
         policy: IdentityPolicy,
     ) -> None:
         self._context = context
@@ -41,6 +44,7 @@ class AccountCommands:
         self._passwords = passwords
         self._tokens = tokens
         self._audit = audit
+        self._outbox = outbox
         self._policy = policy
 
     def permit(self) -> None:
@@ -68,17 +72,22 @@ class AccountCommands:
 
     def set_password_sign_in(self, token: Secret, command: SetPasswordSignIn) -> int | Refused:
         """Sets the email and password. It takes the current password, or a sign-in by phone code
-        in the last few minutes, which is also how a forgotten password is replaced. Every session
-        ends, this one too, so a stolen one does not outlive the change."""
+        in the last few minutes, which is also how a forgotten password is replaced. Staff always
+        need the current password, or their phone alone would be enough. Every session ends, this
+        one too, so a stolen one does not outlive the change.
+
+        The answer is the same when the email belongs to another account. Then nothing is changed,
+        and only a message to the person's own phone says so."""
         now = self._context.now()
         user = self._users.by_id_locked(self._own_id())
         if user is None:
             raise Unauthenticated
         check_new_password(command.new_password, command.email)
         if command.current_password is not None:
-            if not self._confirms(user, command.current_password):
+            right = self._passwords.matches(user.password_hash, command.current_password)
+            if not (right and user.may_sign_in):
                 return refused_sign_in()
-        elif not self._session(token).proves_phone(now):
+        elif self._memberships.is_staff(user.id) or not self._session(token).proves_phone(now):
             raise Forbidden(
                 "Enter your current password, or sign in again with a code to your phone.",
                 code="proof_needed",
@@ -87,23 +96,20 @@ class AccountCommands:
         user.replace_password_sign_in(
             command.email, self._passwords.hash(command.new_password), now
         )
-        self._users.save(user, before)
+        changed = self._users.save_unless_email_taken(user, before)
         ended = self._sessions.revoke_all(user.id, now)
         subject = Subject("user", user.id)
         self._audit.record(
-            AuditRecord("user.credentials_changed", subject, {"ended": ended}, version=user.version)
+            AuditRecord(
+                "user.credentials_changed" if changed else "user.credentials_not_changed",
+                subject,
+                {"ended": ended},
+                version=user.version if changed else None,
+            )
         )
+        notice = Notice.PASSWORD_CHANGED if changed else Notice.EMAIL_NOT_ACCEPTED
+        self._outbox.enqueue(NOTICE_DUE, {"notice": notice.value}, subject=subject)
         return ended
-
-    def _confirms(self, user: User, password: Secret) -> bool:
-        now = self._context.now()
-        right = self._passwords.matches(user.password_hash, password)
-        if right and user.may_sign_in(now):
-            return True
-        if user.record_failure(now):
-            self._record("user.locked", user.id, {"method": "password"})
-        self._users.save_sign_in(user)
-        return False
 
     def _own_id(self) -> UUID:
         user_id = self._context.actor.id

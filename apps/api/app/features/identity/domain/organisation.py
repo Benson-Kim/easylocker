@@ -42,6 +42,8 @@ MOVES = MappingProxyType(
 )
 """The status each decision needs, and the one it leads to."""
 
+UNCHECKED, CHECKED = 0, 1
+
 
 @dataclass(frozen=True)
 class SealedTaxId:
@@ -101,7 +103,7 @@ class Organisation:
             email=email_address(email) if email else None,
             address=address,
             status=OrganisationStatus.PENDING,
-            kyc_level=0,
+            kyc_level=UNCHECKED,
             limits={},
             version=1,
             created_at=now,
@@ -116,8 +118,8 @@ class Organisation:
         self.updated_at = now
 
     def decide(self, decision: Decision, expected_version: int, now: datetime) -> None:
-        """What the operations team decides about a seller. A rejected one gives its tax number
-        back, so that the business can register again."""
+        """What the operations team decides about a seller. An active one holds its tax number
+        alone. A rejected or suspended one does not, so that the business can register again."""
         if self.version != expected_version:
             raise StaleVersion
         needed, following = MOVES[decision]
@@ -130,6 +132,8 @@ class Organisation:
         self.status = following
         if decision is Decision.REJECTED:
             self.tax_id = None
+        holds_number = following is OrganisationStatus.ACTIVE and self.tax_id is not None
+        self.kyc_level = CHECKED if holds_number else UNCHECKED
         self.version += 1
         self.updated_at = now
 

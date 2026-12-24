@@ -1,9 +1,11 @@
 from dataclasses import dataclass
+from uuid import UUID
 
 from sqlalchemy.orm import Session as Database
 
 from app.features.identity.adapters.authentication import SessionAuthenticator
 from app.features.identity.adapters.documents import SqlDecisionLog, SqlDocuments
+from app.features.identity.adapters.lookups import SqlSignInLookups
 from app.features.identity.adapters.repositories import (
     SqlLoginCodes,
     SqlMemberships,
@@ -18,6 +20,7 @@ from app.features.identity.adapters.secrets import (
     RandomOrganisationCodes,
     RandomTokens,
 )
+from app.features.identity.adapters.sign_in_log import LoggedRefusals
 from app.features.identity.commands.account import AccountCommands
 from app.features.identity.commands.codes import CodeCommands
 from app.features.identity.commands.documents import DocumentCommands
@@ -25,13 +28,14 @@ from app.features.identity.commands.first_admin import FirstAdminCommands
 from app.features.identity.commands.members import MemberCommands
 from app.features.identity.commands.organisations import OrganisationCommands
 from app.features.identity.commands.review import SellerReviews
-from app.features.identity.commands.sign_in import SignInCommands
-from app.features.identity.commands.throttle import SignInThrottle
+from app.features.identity.commands.sign_in import PasswordCheck, SignInCommands
+from app.features.identity.commands.throttle import Quota, SignInThrottle
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
 from app.features.identity.queries import IdentityQueries
 from app.shared.clock import Clock
 from app.shared.limits import RateLimiter
+from app.shared.secret import Secret
 from app.shared.settings import Settings
 from app.shared.uow import Transactions, UnitOfWork
 
@@ -48,8 +52,14 @@ class Identity:
     policy: IdentityPolicy
 
     @property
-    def throttle(self) -> SignInThrottle:
-        return SignInThrottle(self.limiter)
+    def quota(self) -> Quota:
+        return Quota(self.limiter)
+
+    def throttle(self, transactions: Transactions, clock: Clock) -> SignInThrottle:
+        return SignInThrottle(self.quota, SqlSignInLookups(transactions, clock))
+
+    def password_check(self, transactions: Transactions, clock: Clock) -> PasswordCheck:
+        return PasswordCheck(SqlSignInLookups(transactions, clock), self.passwords)
 
     def authenticator(self, transactions: Transactions, clock: Clock) -> SessionAuthenticator:
         return SessionAuthenticator(transactions, clock, self.tokens)
@@ -66,6 +76,8 @@ class Identity:
             self.codes,
             uow.audit,
             uow.outbox,
+            self.quota,
+            LoggedRefusals(),
         )
 
     def account(self, uow: UnitOfWork) -> AccountCommands:
@@ -77,6 +89,7 @@ class Identity:
             self.passwords,
             self.tokens,
             uow.audit,
+            uow.outbox,
             self.policy,
         )
 
@@ -89,6 +102,7 @@ class Identity:
             RandomOrganisationCodes(),
             uow.audit,
             self.policy,
+            self.quota,
         )
 
     def seller_reviews(self, uow: UnitOfWork) -> SellerReviews:
@@ -131,6 +145,7 @@ class Identity:
             SqlMemberships(uow.session),
             uow.audit,
             self.policy,
+            self.quota,
         )
 
     def queries(self, database: Database) -> IdentityQueries:
@@ -155,3 +170,8 @@ def code_commands(uow: UnitOfWork, codes: Codes) -> CodeCommands:
     return CodeCommands(
         uow.context, SqlUsers(uow.session), SqlLoginCodes(uow.session), codes, uow.audit
     )
+
+
+def phone_of(uow: UnitOfWork, user_id: UUID) -> Secret | None:
+    user = SqlUsers(uow.session).by_id_locked(user_id)
+    return Secret(user.phone) if user and user.phone else None

@@ -70,7 +70,12 @@ class SellerReviews:
         reviewer, now = self._reviewer(command.organisation_id), self._context.now()
         seller = self._locked_seller(scope, command.organisation_id)
         seller.decide(command.decision, command.version, now)
-        self._organisations.save(scope, seller, command.version)
+        if not self._organisations.save_unless_tax_id_held(scope, seller, command.version):
+            raise Conflict(
+                "Another active seller already has this tax number. Compare the two before you"
+                " decide.",
+                code="tax_number_in_use",
+            )
         self._decisions.add(
             RecordedDecision(
                 id=uuid4(),

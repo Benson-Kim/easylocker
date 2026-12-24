@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session as Database
 from app.features.identity.domain.membership import MemberStatus
 from app.features.identity.domain.organisation import Organisation, OrganisationStatus
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
+from app.features.identity.domain.session import Method
+from app.features.identity.domain.staff import roles_in_force
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Organisations, TaxIds, Tokens
 from app.features.identity.tables import (
@@ -160,7 +162,7 @@ class IdentityQueries:
             active_organisation_id=active.id if active else None,
             organisations=held,
             invitations=invitations,
-            permissions=sorted(_permissions(active)),
+            permissions=sorted(_permissions(active, Method(session.method))),
             expires_at=session.expires_at,
         )
 
@@ -351,10 +353,10 @@ class IdentityQueries:
         return described
 
 
-def _permissions(active: OrganisationHeld | None) -> set[Permission]:
+def _permissions(active: OrganisationHeld | None, method: Method) -> set[Permission]:
     if active is None:
         return set()
-    held = [Role(role) for role in active.roles]
+    held = roles_in_force([Role(role) for role in active.roles], method)
     return set(access_of(held, OrganisationKind(active.kind)).permissions)
 
 

@@ -2,7 +2,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from devdb.identity import ADMIN_EMAIL, ADMIN_PHONE, GOOD_PASSWORD, done, refusal
+from devdb.identity import ADMIN_EMAIL, ADMIN_PHONE, GOOD_PASSWORD, Person, done, refusal
 
 NOT_SIGNED_IN = (401, "unauthenticated")
 NEW_PASSWORD = "a different long one"  # noqa: S105
@@ -75,10 +75,15 @@ def test_signing_out_ends_only_this_session(service, admin) -> None:
     other.session()
 
 
-def test_signing_out_everywhere_ends_every_session(service, admin, seller) -> None:
-    others = [service.administrator(), service.sign_in(ADMIN_PHONE)]
-    assert done(admin.send("POST", "/session/sign-out-everywhere")) == {"sign_ins_ended": 3}
-    for person in (admin, *others):
+def test_signing_out_everywhere_ends_every_session(service, admin, seller, member) -> None:
+    others = [
+        Person(
+            service, member.phone, done(service.try_password(member.email, GOOD_PASSWORD))["token"]
+        ),
+        service.sign_in(member.phone),
+    ]
+    assert done(member.send("POST", "/session/sign-out-everywhere")) == {"sign_ins_ended": 3}
+    for person in (member, *others):
         assert refusal(person.get("/session")) == NOT_SIGNED_IN
     seller.session()
 
@@ -122,7 +127,7 @@ def test_a_changed_password_ends_every_session(service, admin) -> None:
     for person in (admin, other):
         assert refusal(person.get("/session")) == NOT_SIGNED_IN
     assert refusal(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD)) == (401, "sign_in_failed")
-    done(service.try_password(ADMIN_EMAIL, NEW_PASSWORD))
+    service.sign_in_staff(ADMIN_EMAIL, ADMIN_PHONE, NEW_PASSWORD)
 
 
 def test_a_password_session_alone_cannot_replace_the_password(service, admin) -> None:
@@ -130,24 +135,17 @@ def test_a_password_session_alone_cannot_replace_the_password(service, admin) ->
     admin.session()
 
 
-def test_a_forgotten_password_is_replaced_after_a_code_sign_in(service) -> None:
-    person = service.sign_in(ADMIN_PHONE)
+def test_a_forgotten_password_is_replaced_after_a_code_sign_in(service, member) -> None:
+    person = service.sign_in(member.phone)
     service.clock.advance(timedelta(minutes=14))
-    done(set_password(person))
-    done(service.try_password(ADMIN_EMAIL, NEW_PASSWORD))
+    done(set_password(person, email=member.email))
+    done(service.try_password(member.email, NEW_PASSWORD))
 
 
-def test_a_code_sign_in_proves_the_phone_for_a_short_time(service) -> None:
-    person = service.sign_in(ADMIN_PHONE)
+def test_a_code_sign_in_proves_the_phone_for_a_short_time(service, member) -> None:
+    person = service.sign_in(member.phone)
     service.clock.advance(timedelta(minutes=15))
-    assert refusal(set_password(person)) == (403, "proof_needed")
-
-
-def test_wrong_current_passwords_count_towards_the_lock(service, admin, query) -> None:
-    for _ in range(10):
-        assert refusal(set_password(admin, current_password=WRONG)) == (401, "sign_in_failed")
-    assert query('SELECT status FROM "user"') == [("locked",)]
-    assert refusal(set_password(admin, current_password=GOOD_PASSWORD)) == (401, "sign_in_failed")
+    assert refusal(set_password(person, email=member.email)) == (403, "proof_needed")
 
 
 @pytest.mark.parametrize(
@@ -158,14 +156,6 @@ def test_weak_passwords_are_refused(service, admin, password) -> None:
     assert response.status_code == 422
     assert password not in response.text
     admin.session()
-
-
-def test_an_email_in_use_is_refused_without_saying_so(service, admin) -> None:
-    other = service.join(admin, "support")
-    response = set_password(other, email=ADMIN_EMAIL)
-    assert response.status_code == 409
-    assert "email" not in response.json()["error"]["message"].lower()
-    done(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD))
 
 
 def test_account_changes_take_no_other_fields(admin) -> None:

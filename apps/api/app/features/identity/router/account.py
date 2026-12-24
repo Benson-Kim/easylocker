@@ -14,12 +14,12 @@ from app.features.identity.router.shared import (
     Email,
     OwnToken,
     Password,
+    Throttle,
     kept_id,
 )
 from app.features.identity.wiring import Identity
 from app.shared.access import Permission
 from app.shared.http.access import for_anyone_signed_in
-from app.shared.http.client_address import CurrentAddress
 from app.shared.http.dependencies import RequestModel
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
@@ -79,7 +79,10 @@ class NewPasswordSignIn(RequestModel):
     email: Email
     new_password: Password
     current_password: Password | None = Field(
-        None, description="Not needed within 15 minutes of signing in with a code."
+        None,
+        description=(
+            "Not needed within 15 minutes of signing in with a code. Platform staff always need it."
+        ),
     )
 
 
@@ -141,12 +144,12 @@ def set_password_sign_in(
     writes: SignedInWrites,
     identity: CurrentIdentity,
     token: OwnToken,
-    address: CurrentAddress,
+    throttle: Throttle,
 ) -> Any:
-    """Every sign-in ends, this one included. Sign in again with the new password."""
+    """Every sign-in ends, this one included. Sign in again with the new password. The answer is
+    the same when the email belongs to another account: a message to the person's phone tells."""
     current = sent.current_password
-    if current is not None:
-        identity.throttle.password(str(writes.context.actor.id), address.neighbourhood)
+    throttle.password_change(str(writes.context.actor.id))
     command = SetPasswordSignIn(
         email_address(sent.email),
         Secret(sent.new_password.get_secret_value()),

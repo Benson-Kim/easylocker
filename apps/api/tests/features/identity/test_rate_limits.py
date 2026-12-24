@@ -6,10 +6,8 @@ from datetime import timedelta
 
 import pytest
 from devdb.clock import FrozenClock
-from devdb.identity import ADMIN_EMAIL, ADMIN_PHONE, GOOD_PASSWORD, done, refusal
 from redis.exceptions import RedisError
 
-from app.features.identity.domain import limits
 from app.shared.limits import Limit
 from app.shared.rate_limits import LocalRateLimiter, SharedRateLimiter, connect
 
@@ -142,55 +140,3 @@ def test_a_redis_that_never_answers_costs_one_short_wait(tmp_path_factory) -> No
         began = time.monotonic()
         assert tries(limiter, count=50, limit=Limit("wide", 200, timedelta(minutes=1)))[-1] is None
         assert time.monotonic() - began < 2
-
-
-def test_passwords_are_limited_for_each_account_with_redis_down(limited, query) -> None:
-    allowed = limits.PASSWORDS_PER_ACCOUNT.when_counting_alone().count
-    for email in (ADMIN_EMAIL, "nobody@example.test"):
-        for _ in range(allowed):
-            assert limited.try_password(email, "wrong").status_code == 401
-        refused = limited.try_password(email, GOOD_PASSWORD)
-        assert refusal(refused) == LIMITED
-        assert refused.headers["Retry-After"] == str(15 * 60)
-    assert query('SELECT failed_logins FROM "user"') == [(allowed,)]
-    limited.clock.advance(timedelta(minutes=15))
-    done(limited.try_password(ADMIN_EMAIL, GOOD_PASSWORD))
-
-
-def test_codes_are_limited_for_each_account_with_redis_down(limited) -> None:
-    for _ in range(limits.CODES_TRIED_PER_ACCOUNT.when_counting_alone().count):
-        assert limited.try_code(ADMIN_PHONE, "000000").status_code == 401
-    assert refusal(limited.try_code("0712 000 001", "000000")) == LIMITED
-
-
-def test_an_address_is_limited_across_accounts_with_redis_down(limited) -> None:
-    allowed = limits.SIGN_INS_PER_ADDRESS.when_counting_alone().count
-    for number in range(allowed):
-        assert limited.try_code(f"+254713{number:06d}", "000000").status_code == 401
-    assert refusal(limited.try_password(ADMIN_EMAIL, GOOD_PASSWORD)) == LIMITED
-    limited.clock.advance(timedelta(minutes=5))
-    done(limited.try_password(ADMIN_EMAIL, GOOD_PASSWORD))
-
-
-def test_code_requests_are_spaced_and_limited_with_redis_down(limited, query) -> None:
-    assert limited.request_code(ADMIN_PHONE).status_code == 202
-    soon = limited.request_code(ADMIN_PHONE)
-    assert refusal(soon) == LIMITED
-    assert soon.headers["Retry-After"] == "30"
-    accepted = 1
-    for _ in range(9):
-        limited.clock.advance(timedelta(seconds=30))
-        accepted += limited.request_code(ADMIN_PHONE).status_code == 202
-    assert accepted == limits.CODE_REQUESTS_PER_ACCOUNT.when_counting_alone().count
-    assert query("SELECT count(*) FROM outbox") == [(accepted,)]
-
-
-def test_guessing_the_current_password_is_limited_too(limited) -> None:
-    admin = limited.administrator()
-    body = {"email": ADMIN_EMAIL, "new_password": "a different long one"}
-    answers = [
-        admin.send("PUT", "/account/password-sign-in", {**body, "current_password": "wrong"})
-        for _ in range(limits.PASSWORDS_PER_ACCOUNT.when_counting_alone().count + 1)
-    ]
-    assert refusal(answers[-1]) == LIMITED
-    assert {answer.status_code for answer in answers[:-1]} == {401}

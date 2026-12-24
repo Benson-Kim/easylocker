@@ -32,6 +32,11 @@ def admin(service: Service) -> Person:
 
 
 @pytest.fixture
+def member(service: Service, admin: Person) -> Person:
+    return service.member(admin)
+
+
+@pytest.fixture
 def seller(service: Service, admin: Person) -> Person:
     return service.seller(admin)
 
