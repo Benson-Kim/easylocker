@@ -108,9 +108,12 @@ Employed riders (ADR 0010) are assigned jobs within a shift; `accept` is implici
 | `ISSUED` | `push` | Included in a signed grant batch | `PUSHED` | Sync |
 | `PUSHED` | `acknowledge` | Device acknowledged the batch | `ARMED` | Sync |
 | `ISSUED`, `PUSHED`, `ARMED` | `consume` | Conditional update where unconsumed; attempts under limit | `CONSUMED` | Custody applier, online validation |
-| `ISSUED`, `PUSHED`, `ARMED` | `revoke` | Regenerated, parcel cancelled or redirected | `REVOKED` (revocation queued to every device holding it) | Seller, support, aggregate |
+| `ISSUED`, `PUSHED`, `ARMED` | `revoke` | Regenerated, parcel cancelled or redirected | `REVOKED` (every device holding it is told in its next batch) | Seller, support, aggregate |
 | `ISSUED`, `PUSHED`, `ARMED` | time passes | `expires_at` reached | `EXPIRED` | Clock |
-| `ARMED` | `lock` | Failed attempts reached the limit | `LOCKED` | Device or server |
+| `ISSUED`, `PUSHED`, `ARMED` | `lock` | Failed attempts reached the limit | `LOCKED` | Device or server |
+| `LOCKED`, `EXPIRED` | `replace` | Under `grants.max_codes` | stays, names its replacement, which starts `ISSUED` | Support, operations; the worker for `EXPIRED` |
+
+The parcel's state decides which codes exist: collect while `READY`; return while a return leg is open; hand-over from the start of the final leg; deposit once the final leg to a locker has a rider. Codes it no longer needs are revoked. A locked code is never replaced without a person.
 
 A locker parcel is not dispatched until its deposit and pickup grants are `ARMED` on that locker.
 

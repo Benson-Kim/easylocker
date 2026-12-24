@@ -24,10 +24,11 @@ from app.features.parcels.domain.collection_address import CollectionAddress
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.refused_goods import CURRENT_LIST
 from app.features.parcels.domain.values import Destination, TrackingNumber
+from app.features.parcels.events import PARCEL_CHANGED
 from app.features.parcels.fakes import LOCKER, PICKUP_AREA, POINT, FakePartners
 from app.features.parcels.tables import AddressRow
 from app.main import create_app
-from app.shared.consumers import Consumers
+from app.shared.consumers import Consumer, Consumers
 from app.shared.request_context import Actor, RequestContext
 from app.shared.scope import Scope
 from app.shared.secret import Secret
@@ -37,6 +38,7 @@ WORLD_ID = re.compile(
     r"(seller|rider|hub|point|compartment|parcel|operator|address|locker|quote|rule|carrier|leg"
     r"|device|case|ops|payment|handover)-[a-z0-9-]+"
 )
+LISTENER = Consumer("tests.follow_parcel", (PARCEL_CHANGED,), lambda message, work: None)
 IDS = UUID("8d5a6c0e-7a0b-4a4b-9e3c-0d6a3f0b9a11")
 
 
@@ -167,7 +169,7 @@ def api(database, clock, fakes) -> FastAPI:
     return create_app(
         settings_for(database),
         clock,
-        consumers=Consumers(parcel_consumers(partners)),
+        consumers=Consumers([*parcel_consumers(partners), LISTENER]),
         partners=partners,
         authenticate=signed_in_with_roles,
         rate_limiter=NoLimits(),

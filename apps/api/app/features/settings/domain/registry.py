@@ -116,6 +116,62 @@ LOCATIONS_INTERIM_ACTIVATION = SettingKey(
     True,
     in_use=True,
 )
+GRANTS_LOCATION_WRONG_TRIES = SettingKey(
+    "grants.location_wrong_tries",
+    "How many wrong codes at one location, for any parcels, stop further tries for a while.",
+    WholeNumber(10, 1000),
+    60,
+    in_use=True,
+)
+GRANTS_MAX_CODES = SettingKey(
+    "grants.max_codes",
+    "How many codes may be made for one hand-off before support has to step in.",
+    WholeNumber(1, 10),
+    5,
+    in_use=True,
+)
+GRANTS_MAX_TRIES = SettingKey(
+    "grants.max_tries",
+    "How many wrong codes lock a grant.",
+    WholeNumber(3, 10),
+    5,
+    in_use=True,
+)
+GRANTS_OFFLINE_CAP_HOURS = SettingKey(
+    "grants.offline_cap_hours",
+    "The longest a code can be checked on a device without contact.",
+    WholeNumber(1, 24 * 14),
+    72,
+    in_use=True,
+)
+GRANTS_ONLINE_CAP_HOURS = SettingKey(
+    "grants.online_cap_hours",
+    "How long a code works that only the server can check.",
+    WholeNumber(1, 24 * 30),
+    72,
+    in_use=True,
+)
+GRANTS_PARCEL_WRONG_TRIES = SettingKey(
+    "grants.parcel_wrong_tries",
+    "How many wrong codes for one parcel, over all its codes, stop further tries for a while.",
+    WholeNumber(3, 100),
+    15,
+    in_use=True,
+)
+GRANTS_SOURCE_WRONG_TRIES = SettingKey(
+    "grants.source_wrong_tries",
+    "How many wrong codes from one device or person stop further tries for a while.",
+    WholeNumber(3, 500),
+    20,
+    in_use=True,
+)
+GRANTS_WRONG_TRIES_WINDOW_MINUTES = SettingKey(
+    "grants.wrong_tries_window_minutes",
+    "How long a wrong code counts towards the limits for a parcel, a location and a source.",
+    WholeNumber(5, 24 * 60),
+    60,
+    in_use=True,
+)
 PRICING_CURRENCY = SettingKey(
     "pricing.currency",
     "The currency every quote is made in.",
@@ -197,18 +253,14 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         WholeNumber(6, 10),
         6,
     ),
-    SettingKey(
-        "grants.max_tries",
-        "How many wrong codes lock a grant.",
-        WholeNumber(3, 10),
-        5,
-    ),
-    SettingKey(
-        "grants.offline_cap_hours",
-        "The longest a code can be checked on a device without contact.",
-        WholeNumber(1, 24 * 14),
-        72,
-    ),
+    GRANTS_LOCATION_WRONG_TRIES,
+    GRANTS_MAX_CODES,
+    GRANTS_MAX_TRIES,
+    GRANTS_OFFLINE_CAP_HOURS,
+    GRANTS_ONLINE_CAP_HOURS,
+    GRANTS_PARCEL_WRONG_TRIES,
+    GRANTS_SOURCE_WRONG_TRIES,
+    GRANTS_WRONG_TRIES_WINDOW_MINUTES,
     SettingKey(
         "liability.cap_amount",
         "The most paid for one lost or damaged parcel, in the quote currency.",

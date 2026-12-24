@@ -56,6 +56,7 @@ def start() -> None:
         f"MIGRATION_DATABASE_URL={cluster.url(OWNER, DATABASE)}\n"
         f"REQUEST_HASH_KEYS=1:{saved_key('request-hash-key')}\n"
         f"LOGIN_CODE_KEYS=1:{saved_key('login-code-key')}\n"
+        f"GRANT_CODE_KEYS=1:{saved_key('grant-code-key')}\n"
         f"TAX_ID_KEYS=1:{saved_key('tax-id-key')}\n"
         f"TAX_ID_INDEX_KEY=1:{saved_key('tax-id-index-key')}\n"
         f"DEVICE_VERIFIER_KEYS=1:{saved_key('device-verifier-key')}\n"

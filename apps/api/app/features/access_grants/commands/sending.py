@@ -1,0 +1,106 @@
+"""What people may ask for: send a code again, or replace it. Nobody is ever shown one."""
+
+from dataclasses import dataclass
+from uuid import UUID
+
+from app.features.access_grants.commands.issuing import Issuing
+from app.features.access_grants.commands.journal import GrantJournal
+from app.features.access_grants.commands.refusals import refusals
+from app.features.access_grants.commands.throttle import SendingThrottle
+from app.features.access_grants.domain.grant import GrantPurpose
+from app.features.access_grants.domain.holder import CodeHolder, HolderKind
+from app.features.access_grants.domain.needs import ParcelFacts
+from app.features.access_grants.policy import AccessGrantPolicy
+from app.features.access_grants.ports import (
+    AccessGrants,
+    Parcels,
+    ReplaceReason,
+    ResendReason,
+    Stored,
+)
+from app.shared.errors import Conflict, NotFound, StaleVersion
+from app.shared.request_context import RequestContext
+from app.shared.scope import Scope
+
+
+@dataclass(frozen=True)
+class ResendCode:
+    grant_id: UUID
+    reason: ResendReason
+
+
+@dataclass(frozen=True)
+class ReplaceCode:
+    grant_id: UUID
+    version: int
+    reason: ReplaceReason
+
+
+class Sending:
+    def __init__(
+        self,
+        context: RequestContext,
+        policy: AccessGrantPolicy,
+        parcels: Parcels,
+        grants: AccessGrants,
+        issuing: Issuing,
+        journal: GrantJournal,
+        throttle: SendingThrottle,
+    ) -> None:
+        self._context = context
+        self._policy = policy
+        self._parcels = parcels
+        self._grants = grants
+        self._issuing = issuing
+        self._journal = journal
+        self._throttle = throttle
+
+    def permit_managing(self) -> None:
+        self._policy.manage(self._context.actor)
+
+    def permit_resending_own(self) -> None:
+        self._policy.resend_own(self._context.actor)
+
+    def resend(self, command: ResendCode) -> Stored:
+        """The same code, to the party that holds it. The person asking cannot choose where."""
+        stored, parcel = self._managed(command.grant_id)
+        return self._send_again(stored, parcel.id, command.reason.value)
+
+    def replace(self, command: ReplaceCode) -> Stored:
+        stored, parcel = self._managed(command.grant_id)
+        if stored.version != command.version:
+            raise StaleVersion
+        self._throttle.count(self._context.actor, parcel.id)
+        with refusals():
+            return self._issuing.replace(stored, parcel, because=command.reason.value)
+
+    def resend_collect_code(self, parcel_id: UUID) -> Stored:
+        """For the seller. It reaches the collect code and no other: the hand-over code belongs
+        to the recipient."""
+        scope = self._policy.resend_own(self._context.actor)
+        parcel = self._parcels.lock(scope, parcel_id)
+        if parcel is None:
+            raise NotFound("Parcel not found.")
+        seller = CodeHolder(HolderKind.SELLER, parcel.seller_id)
+        for stored in self._grants.live_of_parcel(parcel.id):
+            if stored.grant.scope.purpose is GrantPurpose.COLLECT and stored.holder == seller:
+                return self._send_again(stored, parcel.id, "asked_by_holder")
+        raise Conflict("The parcel has no collect code now.", code="grant_not_live")
+
+    def _managed(self, grant_id: UUID) -> tuple[Stored, ParcelFacts]:
+        scope: Scope = self._policy.manage(self._context.actor)
+        parcel_id = self._grants.parcel_of(grant_id)
+        parcel = self._parcels.lock(scope, parcel_id) if parcel_id else None
+        stored = self._grants.find(grant_id) if parcel else None
+        if parcel is None or stored is None:
+            raise NotFound("There is no such code.")
+        return stored, parcel
+
+    def _send_again(self, stored: Stored, parcel_id: UUID, reason: str) -> Stored:
+        grant = stored.grant
+        if not grant.is_live or grant.has_expired(self._context.now()):
+            raise Conflict("This code no longer works. Replace it.", code="grant_not_live")
+        self._throttle.count(self._context.actor, parcel_id)
+        self._journal.note("access_grant.resent", grant, reason=reason)
+        self._journal.send_code(grant.id)
+        return stored

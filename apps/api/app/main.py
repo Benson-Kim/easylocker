@@ -5,6 +5,8 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 
 from app.consumers import CONSUMERS
+from app.features.access_grants.router import router as access_grants_router
+from app.features.access_grants.wiring import AccessGrantTools, GrantKeys
 from app.features.capacity.router import router as capacity_router
 from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
@@ -43,6 +45,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     *PARCEL_ROUTERS,
     devices_router,
     custody_router,
+    access_grants_router,
 )
 
 
@@ -77,6 +80,7 @@ def create_app(
             hasher=active.request_hasher,
             authenticate=authenticate or identity.authenticator(transactions, time),
         )
+        app.state.access_grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring))
         app.state.parcel_partners = partners or PARCEL_PARTNERS
         app.state.custody_partners = custody or CUSTODY_PARTNERS
         if active.in_development:

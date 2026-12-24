@@ -64,6 +64,7 @@ def test_a_code_nobody_waits_for_is_not_sent(service, query) -> None:
 def test_a_worker_without_a_provider_does_not_start_its_code_lane(monkeypatch, environment) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://app:x@localhost/x")
     monkeypatch.setenv("LOGIN_CODE_KEYS", f"1:{'c' * 32}")
+    monkeypatch.setenv("GRANT_CODE_KEYS", f"1:{'g' * 32}")
     monkeypatch.setenv("ENVIRONMENT", environment)
     delivery_from_settings.cache_clear()
     consumers = Consumers([sign_in_code_consumer()])

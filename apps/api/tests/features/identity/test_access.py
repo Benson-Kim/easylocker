@@ -102,6 +102,10 @@ ROUTES = {
     "POST /custody-exceptions/{exception_id}/review": "custody_exceptions.resolve",
     "POST /custody-exceptions/{exception_id}/escalate": "custody_exceptions.resolve",
     "POST /custody-exceptions/{exception_id}/resolve": "custody_exceptions.resolve",
+    "GET /parcels/{parcel_id}/access-grants": "access_grants.manage",
+    "POST /access-grants/{grant_id}/resend": "access_grants.manage",
+    "POST /access-grants/{grant_id}/replace": "access_grants.manage",
+    "POST /parcels/{parcel_id}/collect-code/resend": "access_grants.resend_own",
 }
 """Who may call each route. A new route is added here, so its rule is a decision someone made."""
 

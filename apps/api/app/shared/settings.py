@@ -36,13 +36,18 @@ Keys = Annotated[SecretStr, AfterValidator(_refuse_unusable_keys)]
 
 
 class CodeSettings(DatabaseSettings):
-    """What the worker needs to make sign-in codes."""
+    """What the worker needs to make sign-in codes and hand-over codes."""
 
     login_code_keys: Keys
+    grant_code_keys: Keys
 
     @property
     def login_code_key_ring(self) -> KeyRing:
         return KeyRing.parse(self.login_code_keys.get_secret_value())
+
+    @property
+    def grant_code_key_ring(self) -> KeyRing:
+        return KeyRing.parse(self.grant_code_keys.get_secret_value())
 
 
 class Settings(CodeSettings):
