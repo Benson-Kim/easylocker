@@ -1,0 +1,452 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-24T11:36:56Z"
+ },
+ "title": "Parcel service: design system and app shell",
+ "launch": {
+  "view": "canvas",
+  "page": "phone"
+ },
+ "pages": [
+  {
+   "id": "phone",
+   "name": "App shell, 360"
+  },
+  {
+   "id": "wide",
+   "name": "App shell, 1280"
+  },
+  {
+   "id": "roles",
+   "name": "Navigation and banner"
+  },
+  {
+   "id": "status",
+   "name": "Status tags"
+  },
+  {
+   "id": "tokens",
+   "name": "Tokens"
+  },
+  {
+   "id": "handover",
+   "name": "Handover"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 835,
+   "title": "1. Working normally",
+   "page": "phone"
+  },
+  "Phone-Loading.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "2. Loading",
+   "page": "phone"
+  },
+  "Phone-Empty.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "3. Empty",
+   "page": "phone"
+  },
+  "Phone-Error.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "4. Error with reference",
+   "page": "phone"
+  },
+  "Phone-NoPermission.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "5. No permission",
+   "page": "phone"
+  },
+  "Phone-Offline.dc.html": {
+   "x": 0,
+   "y": 955,
+   "w": 360,
+   "h": 1240,
+   "title": "6. Offline and unsynced",
+   "page": "phone"
+  },
+  "Phone-Stale.dc.html": {
+   "x": 440,
+   "y": 955,
+   "w": 360,
+   "h": 977,
+   "title": "7. Stale, with as-of time",
+   "page": "phone"
+  },
+  "Phone-EditedElsewhere.dc.html": {
+   "x": 880,
+   "y": 955,
+   "w": 360,
+   "h": 877,
+   "title": "8. Edited by someone else",
+   "page": "phone"
+  },
+  "Phone-Unknown.dc.html": {
+   "x": 1320,
+   "y": 955,
+   "w": 360,
+   "h": 760,
+   "title": "9. Unknown result",
+   "page": "phone"
+  },
+  "Phone-SignOut.dc.html": {
+   "x": 1760,
+   "y": 955,
+   "w": 360,
+   "h": 760,
+   "title": "10. Before something that cannot be undone",
+   "page": "phone"
+  },
+  "Phone-Organisations.dc.html": {
+   "x": 0,
+   "y": 2315,
+   "w": 360,
+   "h": 760,
+   "title": "11. Changing organisation",
+   "page": "phone"
+  },
+  "Phone-Swahili.dc.html": {
+   "x": 440,
+   "y": 2315,
+   "w": 360,
+   "h": 1300,
+   "title": "12. Swahili, offline",
+   "page": "phone"
+  },
+  "Phone-More.dc.html": {
+   "x": 880,
+   "y": 2315,
+   "w": 360,
+   "h": 760,
+   "title": "13. More menu open",
+   "page": "phone"
+  },
+  "Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "1. Working normally",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-Loading.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "2. Loading",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-Empty.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "3. Empty",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-Error.dc.html": {
+   "x": 0,
+   "y": 1040,
+   "w": 1280,
+   "h": 800,
+   "title": "4. Error with reference",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-NoPermission.dc.html": {
+   "x": 1360,
+   "y": 1040,
+   "w": 1280,
+   "h": 800,
+   "title": "5. No permission",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-Offline.dc.html": {
+   "x": 2720,
+   "y": 1040,
+   "w": 1280,
+   "h": 827,
+   "title": "6. Offline and unsynced",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-Stale.dc.html": {
+   "x": 0,
+   "y": 2080,
+   "w": 1280,
+   "h": 800,
+   "title": "7. Stale, with as-of time",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-EditedElsewhere.dc.html": {
+   "x": 1360,
+   "y": 2080,
+   "w": 1280,
+   "h": 800,
+   "title": "8. Edited by someone else",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-Unknown.dc.html": {
+   "x": 2720,
+   "y": 2080,
+   "w": 1280,
+   "h": 800,
+   "title": "9. Unknown result",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-SignOut.dc.html": {
+   "x": 0,
+   "y": 3120,
+   "w": 1280,
+   "h": 827,
+   "title": "10. Before something that cannot be undone",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-Organisations.dc.html": {
+   "x": 1360,
+   "y": 3120,
+   "w": 1280,
+   "h": 800,
+   "title": "11. Changing organisation",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Wide-Swahili.dc.html": {
+   "x": 2720,
+   "y": 3120,
+   "w": 1280,
+   "h": 899,
+   "title": "12. Swahili, offline",
+   "page": "wide",
+   "expand": "fill"
+  },
+  "Roles.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1240,
+   "h": 928,
+   "title": "Navigation by role",
+   "page": "roles"
+  },
+  "Banner.dc.html": {
+   "x": 0,
+   "y": 1048,
+   "w": 1240,
+   "h": 1293,
+   "title": "Offline and sync banner",
+   "page": "roles"
+  },
+  "Status-Tones.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1240,
+   "h": 765,
+   "title": "Seven tones",
+   "page": "status"
+  },
+  "Status-payment.dc.html": {
+   "x": 0,
+   "y": 885,
+   "w": 1240,
+   "h": 697,
+   "title": "Payment",
+   "page": "status"
+  },
+  "Status-payOnDelivery.dc.html": {
+   "x": 0,
+   "y": 1702,
+   "w": 1240,
+   "h": 504,
+   "title": "Pay on delivery",
+   "page": "status"
+  },
+  "Status-parcel.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1240,
+   "h": 1316,
+   "title": "Parcel",
+   "page": "status"
+  },
+  "Status-location.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1240,
+   "h": 736,
+   "title": "Location",
+   "page": "status"
+  },
+  "Status-custodyException.dc.html": {
+   "x": 2720,
+   "y": 856,
+   "w": 1240,
+   "h": 360,
+   "title": "Custody exception",
+   "page": "status"
+  },
+  "Status-sync.dc.html": {
+   "x": 2720,
+   "y": 1336,
+   "w": 1240,
+   "h": 350,
+   "title": "Not sent yet",
+   "page": "status"
+  },
+  "Tokens-Colour.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1240,
+   "h": 1670,
+   "title": "Colour",
+   "page": "tokens"
+  },
+  "Tokens-Status.dc.html": {
+   "x": 0,
+   "y": 1790,
+   "w": 1240,
+   "h": 671,
+   "title": "Status colours",
+   "page": "tokens"
+  },
+  "Tokens-Type.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1240,
+   "h": 878,
+   "title": "Type",
+   "page": "tokens"
+  },
+  "Tokens-Space.dc.html": {
+   "x": 1360,
+   "y": 998,
+   "w": 1240,
+   "h": 1704,
+   "title": "Spacing, corners and sizes",
+   "page": "tokens"
+  },
+  "Tokens-Components.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1240,
+   "h": 2550,
+   "title": "Component tokens",
+   "page": "tokens"
+  },
+  "Tokens-Ant.dc.html": {
+   "x": 4080,
+   "y": 0,
+   "w": 1240,
+   "h": 3005,
+   "title": "Every global token",
+   "page": "tokens"
+  },
+  "Handover-Screens.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1240,
+   "h": 1043,
+   "title": "What each screen uses",
+   "page": "handover"
+  },
+  "Handover-Components.dc.html": {
+   "x": 0,
+   "y": 1163,
+   "w": 1240,
+   "h": 854,
+   "title": "Our own components",
+   "page": "handover"
+  },
+  "Handover-Questions.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1240,
+   "h": 1182,
+   "title": "Questions for the backend",
+   "page": "handover"
+  },
+  "Handover-Swahili.dc.html": {
+   "x": 1360,
+   "y": 1302,
+   "w": 1240,
+   "h": 2762,
+   "title": "Swahili to review",
+   "page": "handover"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Phone-Loading.dc.html",
+  "Phone-Empty.dc.html",
+  "Phone-Error.dc.html",
+  "Phone-NoPermission.dc.html",
+  "Phone-Offline.dc.html",
+  "Phone-Stale.dc.html",
+  "Phone-EditedElsewhere.dc.html",
+  "Phone-Unknown.dc.html",
+  "Phone-SignOut.dc.html",
+  "Phone-Organisations.dc.html",
+  "Phone-Swahili.dc.html",
+  "Phone-More.dc.html",
+  "Wide-Ready.dc.html",
+  "Wide-Loading.dc.html",
+  "Wide-Empty.dc.html",
+  "Wide-Error.dc.html",
+  "Wide-NoPermission.dc.html",
+  "Wide-Offline.dc.html",
+  "Wide-Stale.dc.html",
+  "Wide-EditedElsewhere.dc.html",
+  "Wide-Unknown.dc.html",
+  "Wide-SignOut.dc.html",
+  "Wide-Organisations.dc.html",
+  "Wide-Swahili.dc.html",
+  "Roles.dc.html",
+  "Banner.dc.html",
+  "Status-Tones.dc.html",
+  "Status-payment.dc.html",
+  "Status-payOnDelivery.dc.html",
+  "Status-parcel.dc.html",
+  "Status-location.dc.html",
+  "Status-custodyException.dc.html",
+  "Status-sync.dc.html",
+  "Tokens-Colour.dc.html",
+  "Tokens-Status.dc.html",
+  "Tokens-Type.dc.html",
+  "Tokens-Space.dc.html",
+  "Tokens-Components.dc.html",
+  "Tokens-Ant.dc.html",
+  "Handover-Screens.dc.html",
+  "Handover-Components.dc.html",
+  "Handover-Questions.dc.html",
+  "Handover-Swahili.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}
