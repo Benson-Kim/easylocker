@@ -33,7 +33,7 @@ Acceptance is what ends the releasing side's liability. An event reported by the
 | `RETURN` | any holder → rider or location on the return leg | Same as `TRANSFER`, on a leg of kind return |
 | `RETURN_HANDOVER` | rider or location → seller | Return code held by the seller |
 | `TAKE_CUSTODY` | any holder → operator | Operations device, two approvers, reason |
-| `MANUAL` | any of the above, keyed in from paper | The paper manifest's printed per-parcel code, which resolves to the manifest line's `handover_id`; flagged `manual`, with the person who keyed it. Without a grant or a valid paper code it is `BAD_GRANT` |
+| `MANUAL` | a `COLLECT`, `TRANSFER` or `RETURN` keyed in from paper | The paper manifest's printed per-parcel code, which resolves to the manifest line's `handover_id`; flagged `manual`, with the person who keyed it. Without a grant or a valid paper code it is `BAD_GRANT`. A paper code never stands in for the recipient's or the seller's own code: `HANDOVER`, `DEPOSIT`, `PUT_BACK`, `RETURN_HANDOVER` and `TAKE_CUSTODY` cannot be reported as `MANUAL` |
 
 Events that do not move the parcel are also logged by devices and synced the same way, but are not custody events: `ATTEMPT_FAILED` (with reason), `DOOR_OPENED`, `DOOR_CLOSED`, `CODE_REJECTED`, `TAMPER`, `HEARTBEAT`.
 
@@ -69,16 +69,17 @@ Checks 1 to 4 apply to every device event, custody or not. Checked in this order
 | 4 | Device was `ACTIVE` at server receipt time, or the event's sequence is at or before the revocation point | `CONFLICT: REVOKED_DEVICE` if revoked, `CONFLICT: DEVICE_NOT_ACTIVE` otherwise |
 | 5 | Device speaks for the side that may report this movement (section 2; `DEPOSIT` controller only, `TAKE_CUSTODY` operations device only) | `CONFLICT: WRONG_DEVICE` |
 | 6 | `occurred_at` is not later than server receipt plus the skew allowance | `CONFLICT: BAD_TIME` |
-| 7 | A `TRANSFER` or `RETURN` with this `handover_id`, parcel and holders already applied from a device of the other holder | `DUPLICATE` (the pair is complete; the first event becomes confirmed) |
-| 8 | The grant exists for this parcel, leg, purpose and bound rider, is not locked, and was valid at the event's effective time within the skew allowance, and the event reached the server within the grant's offline cap | `CONFLICT: BAD_GRANT` |
-| 9 | The grant is unconsumed. Only a `TRANSFER` or `RETURN` may use a grant consumed by its own `handover_id` | `CONFLICT: GRANT_REUSED` |
-| 10 | The parcel is not in a terminal state (`PUT_BACK` from the delivering holder inside the dispute window is the one exception) | `CONFLICT: AFTER_TERMINAL` |
-| 11 | The parcel's state does not forbid the movement (table below) | `CONFLICT: WRONG_STATE` |
-| 12 | The parcel is known and `from_holder` equals its current holder | `PENDING` (see section 6) |
+| 7 | The parcel is known to the server | `PENDING` (see section 6) |
+| 8 | An event with this kind, `handover_id`, parcel and holders is already applied. From a device of the other holder: the pair is complete and the first event becomes confirmed. From another device of the same holder: a repeat, which confirms nothing | `DUPLICATE` |
+| 9 | The grant exists for this parcel, leg, purpose and bound rider, is not locked, and was valid at the event's effective time within the skew allowance, and the event reached the server within the grant's offline cap | `CONFLICT: BAD_GRANT` |
+| 10 | The grant is unconsumed. Only a `TRANSFER` or `RETURN` may use a grant consumed by its own `handover_id` | `CONFLICT: GRANT_REUSED` |
+| 11 | The parcel is not in a terminal state (`PUT_BACK` from the delivering holder inside the dispute window is the one exception) | `CONFLICT: AFTER_TERMINAL` |
+| 12 | `from_holder` equals the parcel's current holder | `PENDING` (see section 6) |
+| 13 | The parcel's state does not forbid the movement (table below) | `CONFLICT: WRONG_STATE` |
 
-Effective time is the later of `occurred_at` and the effective time of the device's previous event, so a clock set back after a truthful event gains nothing. An `occurred_at` earlier than the previous event's is flagged `CLOCK_SUSPECT`. The skew allowance is the setting `custody.clock_skew_minutes`.
+Effective time is the later of `occurred_at` and the effective time of the device's previous event, so a clock set back after a truthful event gains nothing. An `occurred_at` earlier than the previous event's is flagged `CLOCK_SUSPECT`. An event refused as `BAD_TIME` does not move the device's effective time forward, so one wrong future time cannot make the device's later codes look expired. The skew allowance is the setting `custody.clock_skew_minutes`.
 
-Forbidden by state. Everything else is allowed, because the server's state can lag behind honest offline work: a handover while `IN_TRANSIT` or `EXPIRED` applies.
+Forbidden by state, judged only once the holder matches, so a hand-off that syncs before the collection it depends on waits as `PENDING` instead of becoming a permanent conflict. Everything else is allowed, because the server's state can lag behind honest offline work: a handover while `IN_TRANSIT` or `EXPIRED` applies.
 
 | Movement | Refused while the parcel is |
 |---|---|
