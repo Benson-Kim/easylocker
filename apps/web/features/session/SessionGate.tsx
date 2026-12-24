@@ -1,0 +1,97 @@
+"use client";
+
+import { DisconnectOutlined } from "@ant-design/icons";
+import { type ReactNode, useEffect, useRef } from "react";
+
+import { FailureState } from "../../components/FailureState";
+import { Notice } from "../../components/Notice";
+import type { MutationState } from "../../lib/api/useMutation";
+import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import type { MessageKey } from "../../lib/i18n/translate";
+import { ChooseOrganisation } from "./ChooseOrganisation";
+import type { SignedInSession } from "./port";
+import type { useSession } from "./useSession";
+
+export interface CurrentSession extends SignedInSession {
+  currentOrganisationId: string;
+}
+
+export interface SessionGateProps {
+  session: ReturnType<typeof useSession>;
+  /** Called when the server says nobody is signed in. */
+  onSignedOut: () => void;
+  children: (session: CurrentSession, notice: ReactNode) => ReactNode;
+}
+
+function Loading() {
+  const { t } = useLanguage();
+  return (
+    <main>
+      <p role="status">{t("session.loading")}</p>
+    </main>
+  );
+}
+
+function FailedNotice({ state, title }: { state: MutationState; title: MessageKey }) {
+  const { t } = useLanguage();
+  if (state.kind !== "failed") return null;
+  return (
+    <Notice
+      banner
+      tone="failed"
+      Icon={DisconnectOutlined}
+      title={t(title)}
+      body={t("session.changeFailed.body")}
+    />
+  );
+}
+
+export function SessionGate({ session, onSignedOut, children }: SessionGateProps) {
+  const { t } = useLanguage();
+  const { state, switching, signingOut } = session;
+  const isSignedOut = state.kind === "failed" && state.failure.kind === "signedOut";
+  const leave = useRef(onSignedOut);
+  useEffect(() => {
+    leave.current = onSignedOut;
+  });
+  useEffect(() => {
+    if (isSignedOut) leave.current();
+  }, [isSignedOut]);
+
+  const isBusy = switching.kind === "running" || signingOut.kind === "running";
+  if (state.kind === "loading" || isSignedOut) return <Loading />;
+  if (state.kind === "failed") {
+    return (
+      <main>
+        <FailureState
+          failure={state.failure}
+          title={t("session.error.title")}
+          body={t("session.error.body")}
+          onRetry={session.reload}
+        />
+      </main>
+    );
+  }
+  const notice = (
+    <>
+      <FailedNotice state={switching} title="session.switchFailed.title" />
+      <FailedNotice state={signingOut} title="session.signOutFailed.title" />
+    </>
+  );
+  const { currentOrganisationId } = state.value;
+  if (currentOrganisationId === null) {
+    return (
+      <>
+        {notice}
+        <ChooseOrganisation
+          session={state.value}
+          isBusy={isBusy}
+          onChoose={(id) => void session.switchOrganisation(id)}
+          onSignOut={() => void session.signOut()}
+        />
+      </>
+    );
+  }
+  if (switching.kind === "running") return <Loading />;
+  return children({ ...state.value, currentOrganisationId }, notice);
+}

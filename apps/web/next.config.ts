@@ -16,7 +16,7 @@ const config: NextConfig = {
   devIndicators: false,
   agentRules: false,
   experimental: { agentUpgrade: false },
-  transpilePackages: ["@easylocker/contracts"],
+  transpilePackages: ["@easylocker/contracts", "@easylocker/rules"],
   headers: () => Promise.resolve(isProduction ? [staticFiles] : []),
 };
 

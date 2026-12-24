@@ -1,0 +1,79 @@
+import type { Intent, NewKey } from "../../lib/api/intent";
+import type { Money } from "../../lib/format/values";
+import { type BookingForm, emptyForm } from "./model";
+import type { BookingRequest } from "./port";
+
+/** Exactly what was confirmed. It is never edited, only sent again or given up. */
+export interface Attempt {
+  request: BookingRequest;
+  price: Money;
+  confirmedAt: number;
+}
+
+export interface Draft {
+  id: string;
+  /** Sent with the booking, however often it is sent. */
+  key: string;
+  /** Kept until the server answers, so the same address is never entered twice. */
+  addressIntent: Intent | null;
+  address: { id: string; request: string } | null;
+  form: BookingForm;
+  savedAt: number;
+  /** Set from the moment the person confirms until the server answers. */
+  attempt: Attempt | null;
+  refusal: { code: string; reference: string | null } | null;
+}
+
+export type DraftState = "needsPrice" | "noReply" | "refused";
+
+export function draftState({ attempt, refusal }: Draft): DraftState {
+  if (attempt) return "noReply";
+  return refusal ? "refused" : "needsPrice";
+}
+
+/** The server forgets a key after a day. Beyond that, sending again could book a second parcel. */
+const KEY_LIFE_MS = 23 * 60 * 60_000;
+
+export function isKeySpent({ attempt }: Draft, now: number): boolean {
+  return attempt !== null && now - attempt.confirmedAt > KEY_LIFE_MS;
+}
+
+export function newDraft(newKey: NewKey, now: number, form: BookingForm = emptyForm): Draft {
+  return {
+    id: newKey(),
+    key: newKey(),
+    addressIntent: null,
+    address: null,
+    form,
+    savedAt: now,
+    attempt: null,
+    refusal: null,
+  };
+}
+
+/** The refused key belongs to the refused request, so the corrected one gets its own. */
+export function afterRefusal(
+  draft: Draft,
+  refusal: NonNullable<Draft["refusal"]>,
+  newKey: NewKey,
+): Draft {
+  return { ...draft, attempt: null, refusal, key: newKey() };
+}
+
+export interface DraftOwner {
+  personId: string;
+  organisationId: string;
+}
+
+/**
+ * Bookings kept on this device only. Saving returns false when the browser refuses to keep it: the
+ * booking then lives only as long as this page.
+ */
+export interface DraftStore {
+  list: (owner: DraftOwner) => readonly Draft[];
+  countElsewhere: (owner: DraftOwner) => number;
+  save: (owner: DraftOwner, draft: Draft) => boolean;
+  remove: (owner: DraftOwner, draftId: string) => void;
+  removeAllOf: (personId: string) => void;
+  subscribe: (onChange: () => void) => () => void;
+}

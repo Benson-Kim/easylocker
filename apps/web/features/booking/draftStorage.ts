@@ -1,0 +1,109 @@
+import type { Draft, DraftOwner, DraftStore } from "./drafts";
+import { emptyForm } from "./model";
+
+const PREFIX = "booking-drafts:1:";
+type DeviceStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
+
+const personPrefix = (personId: string) => `${PREFIX}${personId}:`;
+const keyOf = ({ personId, organisationId }: DraftOwner) =>
+  `${personPrefix(personId)}${organisationId}`;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isDraft(value: unknown): value is Draft {
+  if (!isRecord(value) || !isRecord(value.form)) return false;
+  const { form } = value;
+  return (
+    [value.id, value.key].every((part) => typeof part === "string") &&
+    typeof value.savedAt === "number" &&
+    Object.entries(emptyForm).every(
+      ([name, sample]) => sample === null || typeof form[name] === typeof sample,
+    ) &&
+    (value.attempt === null || (isRecord(value.attempt) && isRecord(value.attempt.request)))
+  );
+}
+
+/** Anything unreadable is left out, so a damaged entry never stops the page. */
+function parse(text: string | null): Draft[] {
+  try {
+    const stored: unknown = JSON.parse(text ?? "[]");
+    return Array.isArray(stored) ? stored.filter(isDraft) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget): DraftStore {
+  const listeners = new Set<() => void>();
+  const announce = () => listeners.forEach((listener) => listener());
+  /** What the browser refused to keep. */
+  const memory = new Map<string, string>();
+  const cache = new Map<string, { text: string | null; drafts: readonly Draft[] }>();
+
+  const read = (key: string): readonly Draft[] => {
+    let text = memory.get(key) ?? null;
+    try {
+      text ??= storage().getItem(key);
+    } catch {
+      return [];
+    }
+    const known = cache.get(key);
+    if (known && known.text === text) return known.drafts;
+    const drafts = parse(text);
+    cache.set(key, { text, drafts });
+    return drafts;
+  };
+  const write = (key: string, drafts: readonly Draft[]): boolean => {
+    const text = JSON.stringify(drafts);
+    memory.delete(key);
+    try {
+      if (drafts.length === 0) storage().removeItem(key);
+      else storage().setItem(key, text);
+      return true;
+    } catch {
+      memory.set(key, text);
+      return false;
+    } finally {
+      announce();
+    }
+  };
+  const keysOf = (personId: string): string[] => {
+    const known = new Set(memory.keys());
+    try {
+      const device = storage();
+      for (let index = 0; index < device.length; index += 1) known.add(device.key(index) ?? "");
+    } catch {
+      // The browser keeps nothing, so memory is all there is.
+    }
+    return [...known].filter((key) => key.startsWith(personPrefix(personId)));
+  };
+
+  return {
+    list: (owner) => read(keyOf(owner)),
+    countElsewhere: (owner) =>
+      keysOf(owner.personId)
+        .filter((key) => key !== keyOf(owner))
+        .reduce((total, key) => total + read(key).length, 0),
+    save: (owner, draft) => {
+      const others = read(keyOf(owner)).filter(({ id }) => id !== draft.id);
+      return write(keyOf(owner), [...others, draft]);
+    },
+    remove: (owner, draftId) => {
+      write(
+        keyOf(owner),
+        read(keyOf(owner)).filter(({ id }) => id !== draftId),
+      );
+    },
+    removeAllOf: (personId) => keysOf(personId).forEach((key) => write(key, [])),
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+      target.addEventListener("storage", onChange);
+      return () => {
+        listeners.delete(onChange);
+        target.removeEventListener("storage", onChange);
+      };
+    },
+  };
+}

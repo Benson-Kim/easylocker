@@ -5,6 +5,7 @@ import { MenuOutlined } from "@ant-design/icons";
 import { useMessages } from "../lib/i18n/LanguageProvider";
 import type { Language } from "../lib/i18n/translate";
 import { type PageId, pages } from "../lib/navigation/entries";
+import { pageIcons } from "./pageIcons";
 import styles from "./BottomNav.module.css";
 import { RouteLink } from "./RouteLink";
 
@@ -22,7 +23,8 @@ export function BottomNav({ tabs, current, lang, moreOpen, onOpenMore }: BottomN
   return (
     <nav className={styles.nav} aria-label={t("nav.main")}>
       {tabs.map((id) => {
-        const { label, path, Icon } = pages[id];
+        const { label, path } = pages[id];
+        const Icon = pageIcons[id];
         const isCurrent = id === current;
         return (
           <RouteLink

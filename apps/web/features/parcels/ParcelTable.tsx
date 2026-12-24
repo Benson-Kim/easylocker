@@ -32,7 +32,7 @@ function CodeCell({ row }: { row: ParcelRow }) {
 }
 
 function StatusCell({ row }: { row: ParcelRow }) {
-  const under = row.savedAt ?? row.note;
+  const under = row.note;
   return (
     <>
       <StatusTag {...row.status} />
@@ -47,34 +47,40 @@ export function ParcelTable({ rows }: { rows: readonly ParcelRow[] }) {
     {
       key: "code",
       title: t("parcels.column.code"),
-      width: "21%",
+      width: "20%",
       render: (_, row) => <CodeCell row={row} />,
     },
     {
       key: "recipient",
       dataIndex: "recipient",
       title: t("parcels.column.recipient"),
-      width: "20%",
+      width: "18%",
     },
     {
       key: "destination",
       dataIndex: "destination",
       title: t("parcels.column.destination"),
-      width: "25%",
+      width: "21%",
     },
     {
       key: "status",
       title: t("parcels.column.status"),
-      width: "23%",
+      width: "18%",
       render: (_, row) => <StatusCell row={row} />,
     },
     {
-      key: "fee",
-      dataIndex: "fee",
-      title: t("parcels.column.fee"),
+      key: "date",
+      dataIndex: "date",
+      title: t("parcels.column.date"),
       width: "11%",
+    },
+    {
+      key: "payOnDelivery",
+      dataIndex: "payOnDelivery",
+      title: t("parcels.column.payOnDelivery"),
+      width: "12%",
       align: "end",
-      className: styles.fee ?? "",
+      className: styles.amount ?? "",
     },
   ];
   return (

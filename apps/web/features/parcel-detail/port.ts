@@ -1,0 +1,78 @@
+import type { ParcelSize } from "@easylocker/rules";
+
+import type { WeekdayHours } from "../../lib/format/openingHours";
+import type { Money } from "../../lib/format/values";
+
+export type PartyKind = "SELLER" | "RIDER" | "LOCATION" | "COMPARTMENT" | "RECIPIENT" | "OPERATOR";
+
+/** A person is named only when they work for the reader's own organisation. */
+export interface Party {
+  kind: PartyKind;
+  organisation: string | null;
+  person: string | null;
+  place: string | null;
+}
+
+export interface Handoff {
+  from: Party;
+  to: Party;
+  occurredAt: number;
+  recordedAt: number;
+  /** Only one side has reported it so far. */
+  isUnconfirmed: boolean;
+  isOnPaper: boolean;
+}
+
+export const CANCEL_REASONS = [
+  "CHANGED_MIND",
+  "BOOKED_BY_MISTAKE",
+  "NOT_PAID",
+  "SOLD_ELSEWHERE",
+  "OTHER",
+] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number];
+
+export interface ParcelDetails {
+  id: string;
+  /** Sent back with every change, so an old copy never overwrites a newer one. */
+  version: number;
+  asOf: number;
+  trackingNumber: string;
+  status: string;
+  service: "SAME_DAY" | "NEXT_DAY" | "STANDARD";
+  bookedAt: number;
+  recipient: { name: string; phone: string; email: string | null };
+  destination: {
+    kind: "DOOR" | "POINT" | "LOCKER";
+    name: string | null;
+    address: { text: string; landmark: string | null } | null;
+    place: { area: string; status: string; hours: readonly WeekdayHours[] } | null;
+  };
+  size: ParcelSize;
+  contents: string;
+  declaredValue: Money | null;
+  payOnDelivery: Money | null;
+  price: { total: Money; lines: readonly { kind: string; amount: Money }[] };
+  /** Oldest first, as the server sends them. */
+  handoffs: readonly Handoff[];
+  hasEarlierHandoffs: boolean;
+  pickupDeadline: number | null;
+  failedAttempts: number;
+  cancellation: { reason: CancelReason; note: string | null } | null;
+  canCancel: boolean;
+  canRequestReturn: boolean;
+}
+
+export interface CancelRequest {
+  parcelId: string;
+  version: number;
+  reason: CancelReason;
+  note: string;
+}
+
+/** Every call rejects with ApiFailure. */
+export interface ParcelDetailPort {
+  load: (parcelId: string, signal: AbortSignal) => Promise<ParcelDetails>;
+  cancel: (request: CancelRequest, key: string) => Promise<unknown>;
+  requestReturn: (request: { parcelId: string; version: number }, key: string) => Promise<unknown>;
+}

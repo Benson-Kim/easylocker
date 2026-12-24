@@ -1,0 +1,18 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  min-width: 0;
+}
+
+.label {
+  font-weight: var(--el-font-bold);
+}
+
+.hint {
+  color: var(--el-color-text-secondary);
+}
+
+.problem {
+  color: var(--el-tone-failed-text);
+}

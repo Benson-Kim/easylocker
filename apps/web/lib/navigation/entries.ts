@@ -1,56 +1,33 @@
-import {
-  AuditOutlined,
-  BankOutlined,
-  BellOutlined,
-  CarOutlined,
-  ContactsOutlined,
-  CustomerServiceOutlined,
-  DashboardOutlined,
-  EnvironmentOutlined,
-  ExclamationCircleOutlined,
-  FileTextOutlined,
-  InboxOutlined,
-  PlusCircleOutlined,
-  ProfileOutlined,
-  SafetyCertificateOutlined,
-  SettingOutlined,
-  TeamOutlined,
-  TransactionOutlined,
-  WalletOutlined,
-} from "@ant-design/icons";
-import type { ComponentType } from "react";
-
 import type { MessageKey } from "../i18n/translate";
 
 export interface NavigationPage {
   label: MessageKey;
   path: string;
-  Icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 }
 
 export const pages = {
-  problems: { label: "nav.problems", path: "/problems", Icon: ExclamationCircleOutlined },
-  manifests: { label: "nav.manifests", path: "/manifests", Icon: ProfileOutlined },
-  cases: { label: "nav.cases", path: "/cases", Icon: CustomerServiceOutlined },
-  parcels: { label: "nav.parcels", path: "/parcels", Icon: InboxOutlined },
-  places: { label: "nav.places", path: "/places", Icon: EnvironmentOutlined },
-  book: { label: "nav.book", path: "/book", Icon: PlusCircleOutlined },
-  money: { label: "nav.money", path: "/money", Icon: WalletOutlined },
-  riders: { label: "nav.riders", path: "/riders", Icon: TeamOutlined },
-  payments: { label: "nav.payments", path: "/payments", Icon: WalletOutlined },
-  refunds: { label: "nav.refunds", path: "/refunds", Icon: TransactionOutlined },
-  invoices: { label: "nav.invoices", path: "/invoices", Icon: FileTextOutlined },
-  users: { label: "nav.users", path: "/users", Icon: TeamOutlined },
-  compliance: { label: "nav.compliance", path: "/compliance", Icon: SafetyCertificateOutlined },
-  audit: { label: "nav.audit", path: "/audit", Icon: AuditOutlined },
-  recipients: { label: "nav.recipients", path: "/recipients", Icon: ContactsOutlined },
-  vehicles: { label: "nav.vehicles", path: "/vehicles", Icon: CarOutlined },
-  dashboard: { label: "nav.dashboard", path: "/dashboard", Icon: DashboardOutlined },
-  statements: { label: "nav.statements", path: "/statements", Icon: BankOutlined },
-  claims: { label: "nav.claims", path: "/claims", Icon: SafetyCertificateOutlined },
-  contracts: { label: "nav.contracts", path: "/contracts", Icon: AuditOutlined },
-  settings: { label: "nav.settings", path: "/settings", Icon: SettingOutlined },
-  notifications: { label: "nav.notifications", path: "/notifications", Icon: BellOutlined },
+  problems: { label: "nav.problems", path: "/problems" },
+  manifests: { label: "nav.manifests", path: "/manifests" },
+  cases: { label: "nav.cases", path: "/cases" },
+  parcels: { label: "nav.parcels", path: "/parcels" },
+  places: { label: "nav.places", path: "/places" },
+  book: { label: "nav.book", path: "/book" },
+  money: { label: "nav.money", path: "/money" },
+  riders: { label: "nav.riders", path: "/riders" },
+  payments: { label: "nav.payments", path: "/payments" },
+  refunds: { label: "nav.refunds", path: "/refunds" },
+  invoices: { label: "nav.invoices", path: "/invoices" },
+  users: { label: "nav.users", path: "/users" },
+  compliance: { label: "nav.compliance", path: "/compliance" },
+  audit: { label: "nav.audit", path: "/audit" },
+  recipients: { label: "nav.recipients", path: "/recipients" },
+  vehicles: { label: "nav.vehicles", path: "/vehicles" },
+  dashboard: { label: "nav.dashboard", path: "/dashboard" },
+  statements: { label: "nav.statements", path: "/statements" },
+  claims: { label: "nav.claims", path: "/claims" },
+  contracts: { label: "nav.contracts", path: "/contracts" },
+  settings: { label: "nav.settings", path: "/settings" },
+  notifications: { label: "nav.notifications", path: "/notifications" },
 } as const satisfies Record<string, NavigationPage>;
 
 export type PageId = keyof typeof pages;

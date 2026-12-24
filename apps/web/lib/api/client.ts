@@ -1,0 +1,167 @@
+import type {
+  Addresses,
+  Destinations,
+  Parcels,
+  Quotes,
+  Recipients,
+  Session,
+  SignIn,
+} from "@easylocker/contracts";
+
+import type { Clock } from "../clock/ClockProvider";
+import { ApiFailure } from "./failure";
+import { readProblem, unreachable } from "./problem";
+
+/** Longer than the proxy waits for the API, so its answer arrives first. */
+const TIMEOUT_MS = 25_000;
+const BASE = "/api";
+
+type QueryValue = string | number | boolean | null | undefined | readonly string[];
+
+function queryString(query: Record<string, QueryValue>): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    if (value === null || value === undefined) continue;
+    for (const one of Array.isArray(value) ? value : [value]) params.append(name, String(one));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export interface ClientTools {
+  fetch: typeof fetch;
+  clock: Clock;
+}
+
+/** Every call the portal makes. It talks to this site only; the proxy adds the session. */
+export function createApiClient({ fetch: send, clock }: ClientTools) {
+  async function call<Answer>(path: string, init: RequestInit): Promise<Answer> {
+    const timeout = AbortSignal.timeout(TIMEOUT_MS);
+    const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+    let response: Response;
+    let bodyText: string;
+    try {
+      response = await send(`${BASE}${path}`, {
+        ...init,
+        signal,
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      bodyText = await response.text();
+    } catch {
+      init.signal?.throwIfAborted();
+      throw new ApiFailure(unreachable(), clock());
+    }
+    if (!response.ok) {
+      const { status, headers } = response;
+      throw new ApiFailure(readProblem({ status, bodyText, headers, now: clock() }), clock());
+    }
+    try {
+      return JSON.parse(bodyText) as Answer;
+    } catch {
+      throw new ApiFailure(unreachable(), clock());
+    }
+  }
+
+  const read = <Answer>(
+    path: string,
+    signal: AbortSignal,
+    query: Record<string, QueryValue> = {},
+  ) => call<Answer>(`${path}${queryString(query)}`, { method: "GET", signal });
+
+  const write = <Answer>(method: string, path: string, key: string, body: object = {}) =>
+    call<Answer>(path, {
+      method,
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify(body),
+    });
+
+  const id = encodeURIComponent;
+
+  return {
+    signInWithPassword: (
+      body: SignIn.SignInWithPasswordSignInPasswordPost.RequestBody,
+      key: string,
+    ) => write<{ expires_at: string }>("POST", "/sign-in/password", key, body),
+    signInWithCode: (body: SignIn.SignInWithCodeSignInCodePost.RequestBody, key: string) =>
+      write<{ expires_at: string }>("POST", "/sign-in/code", key, body),
+    requestCode: (body: SignIn.RequestSignInCodeSignInCodeRequestsPost.RequestBody, key: string) =>
+      write<SignIn.RequestSignInCodeSignInCodeRequestsPost.ResponseBody>(
+        "POST",
+        "/sign-in/code-requests",
+        key,
+        body,
+      ),
+    session: (signal: AbortSignal) =>
+      read<Session.ReadSessionSessionGet.ResponseBody>("/session", signal),
+    switchOrganisation: (organisationId: string, key: string) =>
+      write<Session.SwitchOrganisationSessionOrganisationPut.ResponseBody>(
+        "PUT",
+        "/session/organisation",
+        key,
+        { organisation_id: organisationId },
+      ),
+    signOut: (key: string) =>
+      write<Session.SignOutSessionSignOutPost.ResponseBody>("POST", "/session/sign-out", key),
+
+    parcels: (query: Parcels.ListParcelsParcelsGet.RequestQuery, signal: AbortSignal) =>
+      read<Parcels.ListParcelsParcelsGet.ResponseBody>("/parcels", signal, { ...query }),
+    parcel: (parcelId: string, signal: AbortSignal) =>
+      read<Parcels.ReadParcelParcelsParcelIdGet.ResponseBody>(`/parcels/${id(parcelId)}`, signal),
+    cancelParcel: (
+      parcelId: string,
+      body: Parcels.CancelParcelsParcelIdCancelPost.RequestBody,
+      key: string,
+    ) =>
+      write<Parcels.CancelParcelsParcelIdCancelPost.ResponseBody>(
+        "POST",
+        `/parcels/${id(parcelId)}/cancel`,
+        key,
+        body,
+      ),
+    requestReturn: (
+      parcelId: string,
+      body: Parcels.AskForReturnParcelsParcelIdReturnPost.RequestBody,
+      key: string,
+    ) =>
+      write<Parcels.AskForReturnParcelsParcelIdReturnPost.ResponseBody>(
+        "POST",
+        `/parcels/${id(parcelId)}/return`,
+        key,
+        body,
+      ),
+    bookParcel: (body: Parcels.BookParcelsPost.RequestBody, key: string) =>
+      write<Parcels.BookParcelsPost.ResponseBody>("POST", "/parcels", key, body),
+
+    recipients: (query: Recipients.ListRecipientsRecipientsGet.RequestQuery, signal: AbortSignal) =>
+      read<Recipients.ListRecipientsRecipientsGet.ResponseBody>("/recipients", signal, {
+        ...query,
+      }),
+    saveRecipient: (body: Recipients.SaveRecipientRecipientsPost.RequestBody, key: string) =>
+      write<Recipients.SaveRecipientRecipientsPost.ResponseBody>("POST", "/recipients", key, body),
+    changeRecipient: (
+      recipientId: string,
+      body: Recipients.EditRecipientRecipientsRecipientIdPatch.RequestBody,
+      key: string,
+    ) =>
+      write<Recipients.EditRecipientRecipientsRecipientIdPatch.ResponseBody>(
+        "PATCH",
+        `/recipients/${id(recipientId)}`,
+        key,
+        body,
+      ),
+    enterAddress: (body: Addresses.EnterAddressAddressesPost.RequestBody, key: string) =>
+      write<Addresses.EnterAddressAddressesPost.ResponseBody>("POST", "/addresses", key, body),
+    destinations: (
+      query: Destinations.ListDestinationsDestinationsGet.RequestQuery,
+      signal: AbortSignal,
+    ) =>
+      read<Destinations.ListDestinationsDestinationsGet.ResponseBody>("/destinations", signal, {
+        ...query,
+      }),
+    quote: (query: Quotes.ReadQuoteQuotesGet.RequestQuery, signal: AbortSignal) =>
+      read<Quotes.ReadQuoteQuotesGet.ResponseBody>("/quotes", signal, { ...query }),
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

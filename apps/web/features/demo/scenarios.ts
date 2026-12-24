@@ -56,8 +56,8 @@ export const scenarios = {
   },
   sending: { ...ready, label: "demo.scenario.sending", sync: "sending", unsent: "oneSending" },
   sent: { ...ready, label: "demo.scenario.sent", sync: "sent" },
-  refused: { ...ready, label: "demo.scenario.refused", sync: "refused", unsent: "one" },
-  noReply: { ...ready, label: "demo.scenario.noReply", sync: "noReply", unsent: "one" },
+  refused: { ...ready, label: "demo.scenario.refused", sync: "refused", unsent: "oneRefused" },
+  noReply: { ...ready, label: "demo.scenario.noReply", sync: "noReply", unsent: "oneNoReply" },
   crash: { ...ready, label: "demo.scenario.crash", content: "crash" },
 } as const satisfies Record<string, Scenario>;
 

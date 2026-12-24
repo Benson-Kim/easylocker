@@ -1,0 +1,180 @@
+import type { DetailItem } from "../../components/DetailList";
+import type { MutationState } from "../../lib/api/useMutation";
+import { type HoursLine, openingHoursLines } from "../../lib/format/openingHours";
+import { formatSides, formatWeight, priceLineLabel } from "../../lib/format/parcel";
+import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
+import type { MessageKey, Translator } from "../../lib/i18n/translate";
+import type { Handoff, ParcelDetails, Party } from "./port";
+
+type Words = Pick<Translator, "t" | "plural" | "language">;
+
+export function describeParty({ kind, organisation, person, place }: Party, { t }: Words): string {
+  if (person) return person;
+  switch (kind) {
+    case "SELLER":
+      return organisation ?? t("party.seller");
+    case "RIDER":
+      return organisation ? t("party.riderAt", { organisation }) : t("party.rider");
+    case "LOCATION":
+      return place ?? t("party.place");
+    case "COMPARTMENT":
+      return place ? t("parcels.destination.locker", { place }) : t("destination.locker");
+    case "RECIPIENT":
+      return t("party.recipient");
+    case "OPERATOR":
+      return organisation ? t("party.operatorAt", { organisation }) : t("party.operator");
+  }
+}
+
+export interface TimelineEntry {
+  key: string;
+  title: string;
+  when: string;
+  isUnconfirmed: boolean;
+  isOnPaper: boolean;
+}
+
+function moment(at: number, { t }: Words, format: TimeFormat): string {
+  return t("reference.at", { date: format.date(at), time: format.time(at) });
+}
+
+/** Newest first, because where the parcel is now is the first thing anyone looks for. */
+export function timelineOf(
+  handoffs: readonly Handoff[],
+  words: Words,
+  format: TimeFormat,
+): TimelineEntry[] {
+  return handoffs
+    .map((handoff, index) => ({
+      key: `${index}-${handoff.occurredAt}`,
+      title: words.t("parcel.handoff", {
+        from: describeParty(handoff.from, words),
+        to: describeParty(handoff.to, words),
+      }),
+      when: moment(handoff.occurredAt, words, format),
+      isUnconfirmed: handoff.isUnconfirmed,
+      isOnPaper: handoff.isOnPaper,
+    }))
+    .reverse();
+}
+
+const destinationLabels = {
+  DOOR: "destination.door",
+  POINT: "destination.point",
+  LOCKER: "destination.locker",
+} as const satisfies Record<ParcelDetails["destination"]["kind"], MessageKey>;
+
+function recipientItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
+  const { recipient, destination } = parcel;
+  const { address, place, name } = destination;
+  // The API names an address after its landmark or its text, so the name would be said twice.
+  const parts = address ? [address.text, address.landmark] : [name, place?.area];
+  const where = parts.filter(Boolean).join(", ");
+  return [
+    { label: t("parcel.recipient.name"), value: recipient.name },
+    { label: t("parcel.recipient.phone"), value: recipient.phone },
+    ...(recipient.email ? [{ label: t("parcel.recipient.email"), value: recipient.email }] : []),
+    { label: t(destinationLabels[destination.kind]), value: where || "–" },
+  ];
+}
+
+function contentItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
+  return [
+    { label: t("parcel.contents"), value: parcel.contents },
+    { label: t("parcel.size"), value: formatSides(parcel.size) },
+    { label: t("parcel.weight"), value: formatWeight(parcel.size.weightG) },
+    ...(parcel.declaredValue
+      ? [{ label: t("parcel.declaredValue"), value: formatMoney(parcel.declaredValue) }]
+      : []),
+    { label: t("parcel.service"), value: t(`service.${parcel.service}`) },
+  ];
+}
+
+function priceItems({ price }: ParcelDetails, { t }: Words): DetailItem[] {
+  return [
+    ...price.lines.map(({ kind, amount }) => ({
+      label: t(priceLineLabel(kind)),
+      value: formatMoney(amount),
+    })),
+    { label: t("price.total"), value: formatMoney(price.total), isTotal: true },
+  ];
+}
+
+export interface ParcelScreen {
+  code: string;
+  status: string;
+  bookedAt: string;
+  recipient: DetailItem[];
+  hours: HoursLine[];
+  placeStatus: string | null;
+  contents: DetailItem[];
+  price: DetailItem[];
+  payOnDelivery: string | null;
+  timeline: TimelineEntry[];
+  hasEarlierHandoffs: boolean;
+  deadline: string | null;
+  failedAttempts: string | null;
+  cancelled: { reason: string; note: string | null } | null;
+  canCancel: boolean;
+  canRequestReturn: boolean;
+}
+
+export function parcelScreen(
+  parcel: ParcelDetails,
+  words: Words,
+  format: TimeFormat,
+): ParcelScreen {
+  const { place } = parcel.destination;
+  return {
+    code: formatTrackingNumber(parcel.trackingNumber),
+    status: parcel.status,
+    bookedAt: words.t("parcels.bookedOn", { date: format.date(parcel.bookedAt) }),
+    recipient: recipientItems(parcel, words),
+    hours: place ? openingHoursLines(place.hours, words.language) : [],
+    placeStatus:
+      place && place.status.toUpperCase() !== "ACTIVE" ? place.status.toUpperCase() : null,
+    contents: contentItems(parcel, words),
+    price: priceItems(parcel, words),
+    payOnDelivery: parcel.payOnDelivery ? formatMoney(parcel.payOnDelivery) : null,
+    timeline: timelineOf(parcel.handoffs, words, format),
+    hasEarlierHandoffs: parcel.hasEarlierHandoffs,
+    deadline: parcel.pickupDeadline ? moment(parcel.pickupDeadline, words, format) : null,
+    failedAttempts:
+      parcel.failedAttempts > 0
+        ? words.plural("parcel.failedAttempts", parcel.failedAttempts)
+        : null,
+    cancelled: parcel.cancellation && {
+      reason: words.t(`cancel.reason.${parcel.cancellation.reason}`),
+      note: parcel.cancellation.note,
+    },
+    canCancel: parcel.canCancel,
+    canRequestReturn: parcel.canRequestReturn,
+  };
+}
+
+export type ActionProblem =
+  | { kind: "changed" }
+  | { kind: "tooLate" }
+  | { kind: "unknown" }
+  | { kind: "broken"; reference: string | null };
+
+const TOO_LATE = new Set([
+  "not_possible_in_this_state",
+  "return_not_possible",
+  "return_already_planned",
+]);
+
+export function actionProblem(state: MutationState): ActionProblem | null {
+  if (state.kind !== "failed") return null;
+  const { problem, isRefusal } = state.failure;
+  if (!isRefusal) return { kind: "unknown" };
+  if (problem.code === "stale_version") return { kind: "changed" };
+  return TOO_LATE.has(problem.code)
+    ? { kind: "tooLate" }
+    : { kind: "broken", reference: problem.reference };
+}
+
+/** After these the copy on screen is out of date. */
+export function needsReload(problem: ActionProblem | null): boolean {
+  return problem?.kind === "changed" || problem?.kind === "tooLate";
+}

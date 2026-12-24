@@ -12,6 +12,7 @@
     "@ant-design/cssinjs": "2.1.2",
     "@ant-design/icons": "6.3.4",
     "@easylocker/contracts": "file:../../packages/contracts",
+    "@easylocker/rules": "file:../../packages/rules",
     "@fontsource/atkinson-hyperlegible": "5.3.1",
     "antd": "6.7.4",
     "next": "16.5.3",
@@ -19,7 +20,6 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@easylocker/rules": "file:../../packages/rules",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/react": "19.3.4",

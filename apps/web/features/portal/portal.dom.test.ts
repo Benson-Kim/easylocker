@@ -1,0 +1,290 @@
+// @vitest-environment happy-dom
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+import { createProxy } from "../../lib/bff/proxy";
+import { proxySettings } from "../../lib/bff/settings";
+import { button, press, setScreen, showPage, type } from "../../lib/testing/page";
+import { newDraft } from "../booking/drafts";
+import { deviceDrafts } from "../booking/draftStorage";
+import { doorForm } from "../booking/testing";
+import { BookPage } from "./BookPage";
+import { OtherPage } from "./OtherPage";
+import { ParcelsPage } from "./ParcelsPage";
+import { Portal } from "./Portal";
+import { SignInPage } from "./SignInPage";
+
+const router = { push: vi.fn(), replace: vi.fn() };
+vi.mock("next/navigation", () => ({
+  useServerInsertedHTML: () => undefined,
+  useRouter: () => router,
+  usePathname: () => "/parcels",
+}));
+
+/**
+ * The cookies the proxy sets, taken where it writes them: the pretend browser of these tests hides
+ * Set-Cookie from scripts, as real ones do.
+ */
+const cookies = vi.hoisted(() => ({ jar: "", written: [] as string[] }));
+vi.mock("../../lib/bff/sessionCookie", async (original) => {
+  const real = await original<typeof import("../../lib/bff/sessionCookie")>();
+  const written = (cookie: string) => {
+    cookies.written.push(cookie);
+    cookies.jar = /Max-Age=0/.test(cookie) ? "" : (cookie.split(";")[0] ?? "");
+    return cookie;
+  };
+  return {
+    ...real,
+    startedSession: (...args: Parameters<typeof real.startedSession>) =>
+      written(real.startedSession(...args)),
+    get endedSession() {
+      return written(real.endedSession);
+    },
+  };
+});
+
+const TOKEN = "s".repeat(43);
+const ORIGIN = "https://web.example";
+const seller = { id: "11111111-1111-4111-8111-111111111111", name: "Njeri Fabrics" };
+const other = { id: "22222222-2222-4222-8222-222222222222", name: "Umoja Cooperative" };
+const everything = ["parcels.read", "parcels.book", "seller_money.read"];
+
+interface Server {
+  active: string | null;
+  signedIn: boolean;
+  permissions: string[];
+  status: string;
+  organisations: { id: string; name: string }[];
+}
+let server: Server;
+let answers: Response[];
+
+const json = (status: number, body: object) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "X-Request-Id": "req-1" },
+  });
+const problem = (status: number, code: string) =>
+  json(status, { error: { code, message: code, reference: "E7K4MQ29" } });
+
+function sessionView() {
+  return {
+    as_of: new Date().toISOString(),
+    expires_at: "2027-01-24T00:00:00Z",
+    person: { id: "person-1", full_name: "Grace Njeri", email: null, phone: null },
+    active_organisation_id: server.active,
+    organisations: server.organisations.map((one) => ({
+      ...one,
+      kind: "seller",
+      status: server.status,
+      roles: ["seller_admin"],
+    })),
+    invitations: [],
+    permissions: server.permissions,
+  };
+}
+
+/** The API, as far as these pages need it. It checks the token the proxy sends. */
+const api = vi.fn<typeof fetch>(async (input, init) => {
+  const { pathname } = new URL(String(input));
+  const headers = new Headers(init?.headers);
+  if (pathname === "/sign-in/password") {
+    server.signedIn = true;
+    return json(200, { sign_in_id: "x", token: TOKEN, expires_at: "2027-01-24T00:00:00Z" });
+  }
+  if (!server.signedIn || headers.get("Authorization") !== `Bearer ${TOKEN}`) {
+    return problem(401, "not_signed_in");
+  }
+  if (pathname === "/session") return json(200, sessionView());
+  if (pathname === "/session/organisation") {
+    server.active = (JSON.parse(String(init?.body)) as { organisation_id: string }).organisation_id;
+    return json(200, sessionView());
+  }
+  if (pathname === "/session/sign-out") {
+    server.signedIn = false;
+    return json(200, {});
+  }
+  return json(200, { as_of: new Date().toISOString(), items: [], next_cursor: null });
+});
+
+const proxy = createProxy({
+  fetch: api,
+  settings: () => proxySettings({ API_BASE_URL: "http://api.test", WEB_ORIGIN: ORIGIN }),
+  newRequestId: () => "req-1",
+  log: () => undefined,
+});
+
+/** A browser: it keeps the cookie, sends it back, and never shows it to a script. */
+async function browserFetch(path: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const request = new Request(`${ORIGIN}${String(path)}`, init);
+  request.headers.set("Origin", ORIGIN);
+  if (cookies.jar) request.headers.set("Cookie", cookies.jar);
+  const answer = await proxy(request);
+  answers.push(answer.clone());
+  return answer;
+}
+
+const open = (page: ReturnType<typeof createElement>) =>
+  showPage(createElement(Portal, null, page));
+const parcels = () => createElement(ParcelsPage);
+const drafts = () => deviceDrafts(() => window.localStorage, window);
+let made = 0;
+const saveDraft = (organisationId: string) =>
+  drafts().save(
+    { personId: "person-1", organisationId },
+    newDraft(() => `stored-draft-${(made += 1)}`, Date.now(), doorForm),
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.localStorage.clear();
+  server = {
+    active: seller.id,
+    signedIn: true,
+    permissions: everything,
+    status: "active",
+    organisations: [seller, other],
+  };
+  answers = [];
+  cookies.jar = `__Host-session=${TOKEN}`;
+  vi.stubGlobal("fetch", browserFetch);
+  setScreen("wide");
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("the session", () => {
+  test("fills the menu from its permissions and names the organisation", async () => {
+    open(parcels());
+    expect(await screen.findByText("No parcels yet")).toBeTruthy();
+    const menus = screen.getAllByRole("navigation", { name: "Main menu" });
+    for (const menu of menus) {
+      const links = within(menu).getAllByRole("link");
+      expect(links.map((link) => link.textContent)).toEqual(["Parcels", "Book", "Money"]);
+    }
+    expect(button(/Njeri Fabrics/)).toBeTruthy();
+    expect(screen.getByText("Grace Njeri")).toBeTruthy();
+  });
+
+  test("a page without permission is refused before it asks for anything", async () => {
+    server.permissions = ["parcels.read"];
+    open(createElement(OtherPage, { page: "money" }));
+    expect(await screen.findByText("You cannot open Money")).toBeTruthy();
+    cleanup();
+    open(createElement(BookPage, { draftId: null }));
+    expect(await screen.findByText("You cannot open Book")).toBeTruthy();
+  });
+
+  test("a page that has no screen yet says so", async () => {
+    open(createElement(OtherPage, { page: "money" }));
+    expect(await screen.findByText("Money is not ready yet")).toBeTruthy();
+  });
+
+  test.each([
+    ["pending", /waiting for approval/],
+    ["suspended", /is suspended/],
+  ])("a %s seller is told instead of being given the form", async (status, reason) => {
+    server.status = status;
+    open(createElement(BookPage, { draftId: null }));
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(screen.queryByLabelText("Recipient’s name")).toBeNull();
+  });
+
+  test("changing organisation asks the server and starts the pages again", async () => {
+    open(parcels());
+    await press(await screen.findByRole("button", { name: /Njeri Fabrics/ }));
+    await press(await screen.findByRole("button", { name: /Umoja Cooperative/ }));
+    await waitFor(() => expect(button(/Umoja Cooperative/)).toBeTruthy());
+    expect(server.active).toBe(other.id);
+  });
+
+  test("nobody signed in leads to the sign-in page", async () => {
+    server.signedIn = false;
+    open(parcels());
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/sign-in"));
+    expect(cookies.jar).toBe("");
+  });
+
+  test("a person in no organisation is told what to do", async () => {
+    Object.assign(server, { active: null, organisations: [], permissions: [] });
+    open(parcels());
+    expect(await screen.findByText("You are not in an organisation yet")).toBeTruthy();
+    expect(button("Sign out")).toBeTruthy();
+  });
+
+  test("with none chosen the person chooses one", async () => {
+    Object.assign(server, { active: null });
+    open(parcels());
+    await press(await screen.findByRole("button", { name: seller.name }));
+    expect(await screen.findByText("No parcels yet")).toBeTruthy();
+  });
+});
+
+describe("signing out", () => {
+  test("warns about drafts of every organisation, then removes them all", async () => {
+    saveDraft(seller.id);
+    saveDraft(other.id);
+    open(parcels());
+    expect(await screen.findByText("Achieng Odhiambo")).toBeTruthy();
+    await press(button("Sign out"));
+    await press(await screen.findByRole("button", { name: "Sign out and delete them" }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/sign-in"));
+    expect(window.localStorage.length).toBe(0);
+    expect(cookies.jar).toBe("");
+  });
+
+  test("a failure leaves the person signed in, with their drafts, and says so", async () => {
+    open(parcels());
+    await screen.findByText("No parcels yet");
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
+    await press(button("Sign out"));
+    expect(await screen.findByText("We could not sign you out")).toBeTruthy();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+test("what was typed is kept on the device when the session ends", async () => {
+  open(createElement(BookPage, { draftId: null }));
+  await screen.findByLabelText("Recipient’s name");
+  type("Recipient’s name", "Half typed");
+  await act(async () => {
+    server.signedIn = false;
+    new BroadcastChannel("session").postMessage("changed");
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(router.replace).toHaveBeenCalled());
+  cleanup();
+  const [kept] = drafts().list({ personId: "person-1", organisationId: seller.id });
+  expect(kept?.form.name).toBe("Half typed");
+});
+
+test("no script on the page can read the session token", async () => {
+  Object.assign(server, { signedIn: false });
+  cookies.jar = "";
+  showPage(createElement(SignInPage, { next: "/parcels" }));
+  type("Email", "a@example.com");
+  type("Password", "right secret");
+  await press(button("Sign in"));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/parcels"));
+  expect(cookies.jar).toContain(TOKEN);
+  expect(cookies.written.at(-1)).toContain("HttpOnly");
+  cleanup();
+  open(parcels());
+  await screen.findByText("No parcels yet");
+
+  const readable = [
+    ...(await Promise.all(answers.map((answer) => answer.text()))),
+    ...answers.flatMap((answer) =>
+      [...answer.headers].filter(([name]) => name !== "set-cookie").map(([, value]) => value),
+    ),
+    document.cookie,
+    document.documentElement.outerHTML,
+    JSON.stringify({ ...window.localStorage }),
+    JSON.stringify({ ...window.sessionStorage }),
+  ];
+  expect(answers.length).toBeGreaterThan(2);
+  for (const text of readable) expect(text).not.toContain(TOKEN);
+});

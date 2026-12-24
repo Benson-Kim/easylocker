@@ -2,7 +2,8 @@ import type { Money } from "../../lib/format/values";
 
 export interface Destination {
   kind: "locker" | "door" | "point";
-  place: string;
+  /** Null when the server has no name for it. */
+  place: string | null;
 }
 
 export interface ParcelSummary {
@@ -13,26 +14,42 @@ export interface ParcelSummary {
   status: string;
   /** One side of the hand-off has reported and the other has not. */
   deliveryUnconfirmed: boolean;
-  fee: Money;
+  /** What the recipient pays the seller. Null when nothing is due. */
+  payOnDelivery: Money | null;
+  bookedAt: number;
 }
 
 export interface UnsentBooking {
-  /** The idempotency key the booking was saved with. */
   key: string;
+  /** Where the person can finish or check it. */
+  href: string;
   recipientName: string;
   destination: Destination;
-  fee: Money;
+  payOnDelivery: Money | null;
   savedAt: number;
-  state: "NOT_SENT" | "SENDING";
+  state: "NOT_SENT" | "SENDING" | "NO_REPLY" | "REFUSED";
 }
 
 export interface ParcelPage {
   /** Server time the list was read, in epoch milliseconds. */
   asOf: number;
   parcels: readonly ParcelSummary[];
+  nextCursor: string | null;
+}
+
+export type DestinationFilter = "DOOR" | "POINT" | "LOCKER";
+
+export interface ParcelFilters {
+  search: string;
+  statuses: readonly string[];
+  destinations: readonly DestinationFilter[];
+  /** Whole days in the organisation's zone, as YYYY-MM-DD. Both are included. */
+  bookedFrom: string | null;
+  bookedTo: string | null;
+  needsAttention: boolean;
 }
 
 export interface ParcelListPort {
   /** Rejects with ApiFailure. */
-  load: (signal: AbortSignal) => Promise<ParcelPage>;
+  load: (filters: ParcelFilters, cursor: string | null, signal: AbortSignal) => Promise<ParcelPage>;
 }

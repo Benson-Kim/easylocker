@@ -1,18 +1,24 @@
 "use client";
 
-import { InboxOutlined, PlusOutlined } from "@ant-design/icons";
+import { DisconnectOutlined, InboxOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { Button } from "antd";
+import type { ReactNode } from "react";
 
 import { AsOf } from "../../components/AsOf";
 import { ButtonLink } from "../../components/ButtonLink";
-import { ErrorState } from "../../components/ErrorState";
+import { FailureState } from "../../components/FailureState";
+import { freshness } from "../../components/freshness";
+import { Notice } from "../../components/Notice";
 import { PageHeader } from "../../components/PageHeader";
+import { Pager } from "../../components/Pager";
 import { StateMessage } from "../../components/StateMessage";
 import { useNow } from "../../lib/clock/ClockProvider";
-import { freshness } from "../../components/freshness";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
 import { useIsWide } from "../../theme/useIsWide";
+import type { ParcelRow } from "./model";
 import { ParcelCards, ParcelCardsLoading } from "./ParcelCards";
+import { ParcelFilterBar } from "./ParcelFilterBar";
 import { ParcelTable, ParcelTableLoading } from "./ParcelTable";
 import type { useParcelList } from "./useParcelList";
 
@@ -27,53 +33,101 @@ function BookButton() {
   );
 }
 
-export function ParcelListView({ state, rows, reload, staleAfter }: ParcelListViewProps) {
+function Rows({ rows }: { rows: readonly ParcelRow[] }) {
+  return useIsWide() ? <ParcelTable rows={rows} /> : <ParcelCards rows={rows} />;
+}
+
+export function ParcelListView(props: ParcelListViewProps) {
+  const { state, rows, unsentRows, reload, staleAfter, canBook, isFiltered, paging } = props;
   const { t } = useLanguage();
   const isWide = useIsWide();
   const now = useNow();
+  const bookButton = canBook ? <BookButton /> : null;
+
+  const filterBar = (
+    <ParcelFilterBar
+      filters={props.filters}
+      filterCount={props.filterCount}
+      isFiltered={isFiltered}
+      onFilter={props.filter}
+      onClear={props.clearFilters}
+    />
+  );
+  const page = (detail: ReactNode, content: ReactNode) => (
+    <>
+      <PageHeader title={t("parcels.title")} detail={detail} action={bookButton} />
+      {filterBar}
+      {content}
+    </>
+  );
 
   if (state.kind === "loading") {
-    return (
-      <>
-        <PageHeader
-          title={t("parcels.title")}
-          detail={<p role="status">{t("parcels.loading")}</p>}
-          action={<BookButton />}
-        />
-        {isWide ? <ParcelTableLoading /> : <ParcelCardsLoading />}
-      </>
+    return page(
+      <p role="status">{t("parcels.loading")}</p>,
+      isWide ? <ParcelTableLoading /> : <ParcelCardsLoading />,
     );
   }
   if (state.kind === "failed") {
     return (
-      <ErrorState
-        title={t("parcels.error.title")}
-        body={t("parcels.error.body")}
-        reference={state.failure.reference}
-        at={state.failure.at}
-        onRetry={reload}
-      />
-    );
-  }
-  if (rows.length === 0) {
-    return (
-      <StateMessage Icon={InboxOutlined} title={t("parcels.empty.title")} actions={<BookButton />}>
-        <p>{t("parcels.empty.body")}</p>
-      </StateMessage>
+      <>
+        {unsentRows.length > 0 ? (
+          <>
+            <PageHeader title={t("parcels.unsent.title")} action={bookButton} />
+            <Rows rows={unsentRows} />
+          </>
+        ) : null}
+        {isFiltered ? filterBar : null}
+        <FailureState
+          failure={state.failure}
+          title={t("parcels.error.title")}
+          body={t("parcels.error.body")}
+          onRetry={reload}
+        />
+      </>
     );
   }
   const at = state.value.asOf;
   const isStale = freshness({ at, now, staleAfter }).kind === "stale";
   const asOf = <AsOf at={at} staleAfter={staleAfter} onRefresh={reload} />;
-  return (
+
+  if (rows.length === 0 && !isFiltered && paging.page === 1) {
+    return (
+      <StateMessage Icon={InboxOutlined} title={t("parcels.empty.title")} actions={bookButton}>
+        <p>{t("parcels.empty.body")}</p>
+        {asOf}
+      </StateMessage>
+    );
+  }
+  return page(
+    isStale ? null : asOf,
     <>
-      <PageHeader
-        title={t("parcels.title")}
-        detail={isStale ? null : asOf}
-        action={<BookButton />}
-      />
       {isStale ? asOf : null}
-      {isWide ? <ParcelTable rows={rows} /> : <ParcelCards rows={rows} />}
-    </>
+      {state.isRefreshFailed ? (
+        <Notice
+          tone="attention"
+          Icon={DisconnectOutlined}
+          title={t("parcels.refreshFailed.title")}
+          body={t("parcels.refreshFailed.body")}
+          action={<Button onClick={reload}>{t("action.tryAgain")}</Button>}
+        />
+      ) : null}
+      {rows.length > 0 ? (
+        <Rows rows={rows} />
+      ) : (
+        <StateMessage
+          isPart
+          Icon={SearchOutlined}
+          title={t("parcels.noMatch.title")}
+          actions={
+            isFiltered ? (
+              <Button onClick={props.clearFilters}>{t("parcels.filter.clear")}</Button>
+            ) : null
+          }
+        >
+          <p>{t("parcels.noMatch.body")}</p>
+        </StateMessage>
+      )}
+      <Pager label={t("parcels.pages")} {...paging} />
+    </>,
   );
 }

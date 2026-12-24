@@ -1,0 +1,80 @@
+export type Method = "GET" | "POST" | "PUT" | "PATCH";
+
+/** What the proxy does with the session cookie around a call. */
+export type SessionEffect = "uses" | "starts" | "ends" | "none";
+
+export interface UpstreamRoute {
+  method: Method;
+  /** Segments of the API path. `:id` stands for one UUID. */
+  path: string;
+  query: readonly string[];
+  session: SessionEffect;
+}
+
+const paging = ["limit", "cursor"] as const;
+const measures = ["length_mm", "width_mm", "height_mm", "weight_g"] as const;
+
+function read(path: string, query: readonly string[] = []): UpstreamRoute {
+  return { method: "GET", path, query, session: "uses" };
+}
+
+function write(
+  method: Exclude<Method, "GET">,
+  path: string,
+  session: SessionEffect = "uses",
+): UpstreamRoute {
+  return { method, path, query: [], session };
+}
+
+/** Everything the browser can reach through this server. A path that is not here is not forwarded. */
+export const upstreamRoutes: readonly UpstreamRoute[] = [
+  write("POST", "/sign-in/password", "starts"),
+  write("POST", "/sign-in/code", "starts"),
+  write("POST", "/sign-in/code-requests", "none"),
+  read("/session"),
+  write("PUT", "/session/organisation"),
+  write("POST", "/session/sign-out", "ends"),
+  read("/parcels", [
+    ...paging,
+    "search",
+    "status",
+    "destination_kind",
+    "booked_from",
+    "booked_before",
+    "needs_attention",
+  ]),
+  write("POST", "/parcels"),
+  read("/parcels/:id"),
+  write("POST", "/parcels/:id/cancel"),
+  write("POST", "/parcels/:id/return"),
+  read("/recipients", [...paging, "search"]),
+  write("POST", "/recipients"),
+  write("PATCH", "/recipients/:id"),
+  write("POST", "/addresses"),
+  read("/destinations", [...paging, "kind", "area", "open_now", ...measures]),
+  read("/quotes", ["from_area", "to_area", "location_id", ...measures]),
+];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function matches(pattern: string, path: string): boolean {
+  const wanted = pattern.split("/");
+  const given = path.split("/");
+  return (
+    wanted.length === given.length &&
+    wanted.every((part, index) => {
+      const value = given[index] ?? "";
+      return part === ":id" ? UUID.test(value) : part === value;
+    })
+  );
+}
+
+export function findRoute(method: string, path: string): UpstreamRoute | null {
+  return (
+    upstreamRoutes.find((route) => route.method === method && matches(route.path, path)) ?? null
+  );
+}
+
+export function hasOnlyKnownQuery(route: UpstreamRoute, query: URLSearchParams): boolean {
+  return [...query.keys()].every((name) => route.query.includes(name));
+}

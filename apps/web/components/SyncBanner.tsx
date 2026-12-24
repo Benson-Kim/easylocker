@@ -72,8 +72,10 @@ function wordsFor(
         body: [
           plural(`sync.refused.saved.${device}`, count),
           t(`sync.refused.fix.${fix}`),
-          t("sync.refused.reference", { reference: formatReference(reference) }),
-        ].join(" "),
+          reference ? t("sync.refused.reference", { reference: formatReference(reference) }) : "",
+        ]
+          .join(" ")
+          .trim(),
       };
     }
     case "noReply":

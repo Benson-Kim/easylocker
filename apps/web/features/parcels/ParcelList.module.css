@@ -27,7 +27,7 @@
   color: var(--el-color-text-secondary);
 }
 
-.fee {
+.amount {
   white-space: nowrap;
 }
 

@@ -1,0 +1,99 @@
+import type { DetailItem } from "../../components/DetailList";
+import { moneyFromApi, typedAmount } from "../../lib/format/amount";
+import { formatSides, formatWeight, priceLineLabel } from "../../lib/format/parcel";
+import { formatMoney } from "../../lib/format/values";
+import type { MessageKey, Translator } from "../../lib/i18n/translate";
+import { type BookingForm, payOnDeliveryOf, type Section, sizeOf } from "./model";
+import type { DestinationKind, QuoteOption } from "./port";
+
+type Words = Pick<Translator, "t">;
+const CURRENCY = "KES";
+
+const destinations: Record<DestinationKind, MessageKey> = {
+  DOOR: "destination.door",
+  POINT: "destination.point",
+  LOCKER: "destination.locker",
+};
+
+const joined = (...parts: (string | null | undefined)[]) =>
+  parts
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(", ");
+
+export interface ReviewPart {
+  section: Section;
+  items: DetailItem[];
+}
+
+/** Everything that will be sent, in the order it was asked for. */
+export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }: Words) {
+  const size = sizeOf(form);
+  const payOnDelivery = moneyFromApi(payOnDeliveryOf(form), option?.total.currency ?? CURRENCY);
+  const declared = typedAmount(form.declaredValue);
+  const where =
+    form.kind === "DOOR"
+      ? joined(form.toArea, form.address, form.landmark)
+      : joined(form.place?.name, form.place?.area);
+  const parts: ReviewPart[] = [
+    {
+      section: "recipient",
+      items: [
+        { label: t("book.name"), value: form.name.trim() },
+        { label: t("book.phone"), value: form.phone.trim() },
+        ...(form.email.trim() ? [{ label: t("book.email"), value: form.email.trim() }] : []),
+      ],
+    },
+    {
+      section: "parcel",
+      items: [
+        { label: t("parcel.contents"), value: form.contents.trim() },
+        ...(size
+          ? [
+              { label: t("parcel.size"), value: formatSides(size) },
+              { label: t("parcel.weight"), value: formatWeight(size.weightG) },
+            ]
+          : []),
+        ...(declared
+          ? [
+              {
+                label: t("parcel.declaredValue"),
+                value: formatMoney(moneyFromApi(declared, option?.total.currency ?? CURRENCY)),
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      section: "destination",
+      items: [
+        { label: t("book.fromArea"), value: form.fromArea.trim() },
+        { label: t(destinations[form.kind]), value: where },
+      ],
+    },
+    {
+      section: "service",
+      items: [
+        ...(option ? [{ label: t("parcel.service"), value: t(`service.${option.service}`) }] : []),
+        {
+          label: t("parcel.payOnDelivery"),
+          value: payOnDelivery.minor > 0 ? formatMoney(payOnDelivery) : t("book.review.nothingDue"),
+        },
+      ],
+    },
+  ];
+  return parts;
+}
+
+/** The lines add up to the total only while the price is the one they came with. */
+export function priceItems(option: QuoteOption, hasChanged: boolean, { t }: Words): DetailItem[] {
+  return [
+    ...(hasChanged
+      ? []
+      : option.lines.map(({ kind, amount }) => ({
+          label: t(priceLineLabel(kind)),
+          value: formatMoney(amount),
+        }))),
+    { label: t("price.total"), value: formatMoney(option.total), isTotal: true },
+  ];
+}

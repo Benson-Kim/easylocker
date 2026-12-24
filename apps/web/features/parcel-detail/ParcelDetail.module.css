@@ -1,0 +1,99 @@
+.page,
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-shell-page-gap);
+  min-width: 0;
+}
+
+.page:focus {
+  outline: none;
+}
+
+.standing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--el-space-xs) var(--el-space-md);
+}
+
+.columns {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  align-items: stretch;
+  gap: var(--el-shell-page-gap);
+}
+
+.column {
+  flex: 1 1 var(--el-shell-option-basis);
+}
+
+.timeline,
+.hours {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hours {
+  gap: 0;
+}
+
+.handoff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xxs);
+  padding-left: var(--el-space-md);
+  border-left: var(--el-measure-edge-strong) solid var(--el-color-divider);
+}
+
+.handoffTitle,
+.strong,
+.legend {
+  overflow-wrap: anywhere;
+  font-weight: var(--el-font-bold);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}
+
+.unconfirmed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--el-space-xs);
+}
+
+.actions,
+.dialogActions {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  flex-wrap: wrap;
+  gap: var(--el-space-sm);
+}
+
+.back {
+  display: flex;
+  justify-content: center;
+}
+
+.reasons {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+}
+
+.options > * {
+  min-height: var(--el-size-touch);
+  align-items: center;
+}

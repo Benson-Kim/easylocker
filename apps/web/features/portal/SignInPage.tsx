@@ -1,0 +1,28 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { createApiClient } from "../../lib/api/client";
+import { useClock } from "../../lib/clock/ClockProvider";
+import { announceSessionChange } from "../session/sessionChannel";
+import { signInAdapter } from "../sign-in/adapter";
+import { SignIn } from "../sign-in/SignIn";
+
+/** `next` has already been checked to be a page of this site. */
+export function SignInPage({ next }: { next: string }) {
+  const clock = useClock();
+  const router = useRouter();
+  const [port] = useState(() =>
+    signInAdapter(createApiClient({ clock, fetch: (...request) => fetch(...request) })),
+  );
+  return (
+    <SignIn
+      port={port}
+      onSignedIn={() => {
+        announceSessionChange();
+        router.replace(next);
+      }}
+    />
+  );
+}

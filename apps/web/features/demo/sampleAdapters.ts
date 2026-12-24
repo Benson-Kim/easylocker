@@ -1,4 +1,5 @@
-import { ApiFailure } from "../../lib/apiFailure";
+import { ApiFailure } from "../../lib/api/failure";
+import { unreachable } from "../../lib/api/problem";
 import type { ParcelListPort, ParcelPage } from "../parcels/port";
 import type { PaymentStatusPort } from "../payment/port";
 import { DEMO_NOW, SAMPLE_ERROR_REFERENCE, samplePages, samplePayment } from "./sampleData";
@@ -8,12 +9,11 @@ export type ListOutcome = "fresh" | "lastSync" | "stale" | "empty" | "loading" |
 function failure(): ApiFailure {
   return new ApiFailure(
     {
+      ...unreachable(),
       recognised: true,
       status: 503,
       code: "unavailable",
-      message: "",
       reference: SAMPLE_ERROR_REFERENCE,
-      fields: [],
     },
     DEMO_NOW,
   );
@@ -32,7 +32,7 @@ export function sampleParcelList(outcome: ListOutcome): ParcelListPort {
     return Promise.resolve(page);
   };
   return {
-    load: (signal) => {
+    load: (_filters, _cursor, signal) => {
       const page = answer();
       page.then(
         () => {

@@ -3,6 +3,7 @@
 import { RouteLink } from "../../components/RouteLink";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { type PageId, pages } from "../../lib/navigation/entries";
+import { pageIcons } from "../../components/pageIcons";
 import styles from "./MenuList.module.css";
 
 export interface MenuListProps {
@@ -20,7 +21,8 @@ export function MenuList({ entries, current, onSelect }: MenuListProps) {
   return (
     <ul className={styles.list}>
       {entries.map((id) => {
-        const { label, path, Icon } = pages[id];
+        const { label, path } = pages[id];
+        const Icon = pageIcons[id];
         const isCurrent = id === current;
         return (
           <li key={id}>

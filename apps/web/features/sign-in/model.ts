@@ -1,0 +1,77 @@
+import { normalisePhone } from "@easylocker/rules";
+
+import type { MutationFailure, MutationState } from "../../lib/api/useMutation";
+import { DEFAULT_COUNTRY } from "../../lib/format/defaults";
+import type { MessageKey } from "../../lib/i18n/translate";
+
+export type SignInMethod = "password" | "phone";
+export type SignInField = "email" | "password" | "phone" | "code";
+export type SignInValues = Record<SignInField, string>;
+
+export const emptyValues: SignInValues = { email: "", password: "", phone: "", code: "" };
+export const isSignInField = (name: string): name is SignInField =>
+  Object.hasOwn(emptyValues, name);
+export const CODE_LENGTH = 6;
+
+const checks: Record<SignInField, (value: string) => MessageKey | null> = {
+  email: (value) =>
+    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim()) ? null : "signIn.problem.email",
+  password: (value) => (value === "" ? "signIn.problem.password" : null),
+  phone: (value) =>
+    normalisePhone(value, DEFAULT_COUNTRY) === null ? "signIn.problem.phone" : null,
+  code: (value) => (digitsOf(value).length === CODE_LENGTH ? null : "signIn.problem.code"),
+};
+
+export function digitsOf(code: string): string {
+  return code.replace(/\D/g, "");
+}
+
+export type SignInProblems = Partial<Record<SignInField, MessageKey>>;
+
+export function problemsIn(values: SignInValues, fields: readonly SignInField[]): SignInProblems {
+  const problems: SignInProblems = {};
+  for (const field of fields) {
+    const problem = checks[field](values[field]);
+    if (problem) problems[field] = problem;
+  }
+  return problems;
+}
+
+export type SignInRefusal =
+  | { kind: "wrong"; until: number | null }
+  | { kind: "expired" }
+  | { kind: "tooMany"; until: number | null; reference: string | null }
+  | { kind: "field"; field: SignInField }
+  | { kind: "unreachable" }
+  | { kind: "broken"; until: number | null; reference: string | null };
+
+const badField: Readonly<Record<string, SignInField>> = {
+  invalid_email: "email",
+  invalid_phone: "phone",
+  unknown_country: "phone",
+};
+
+const MINUTE = 60_000;
+
+/** Times are shown to the minute, so a wait is rounded up: trying at the time shown has to work. */
+const shownUntil = (retryAt: number | null) =>
+  retryAt === null ? null : Math.ceil(retryAt / MINUTE) * MINUTE;
+
+/**
+ * An unknown account, a wrong secret, a locked account and a disabled one all arrive as the same
+ * answer and stay the same here. Telling them apart would tell a stranger who has an account.
+ * Any of the answers may ask the person to wait.
+ */
+export function refusalOf({ problem }: MutationFailure): SignInRefusal {
+  const { status, code, reference } = problem;
+  const until = shownUntil(problem.retryAt);
+  if (code === "unreachable") return { kind: "unreachable" };
+  if (status === 401) return { kind: "wrong", until };
+  if (status === 429) return { kind: "tooMany", until, reference };
+  const field = Object.hasOwn(badField, code) ? badField[code] : undefined;
+  return field ? { kind: "field", field } : { kind: "broken", until, reference };
+}
+
+export function refusalIn(state: MutationState): SignInRefusal | null {
+  return state.kind === "failed" ? refusalOf(state.failure) : null;
+}

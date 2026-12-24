@@ -1,0 +1,270 @@
+import { type FitProblem, fitProblems, normalisePhone, type ParcelSize } from "@easylocker/rules";
+
+import { typedAmount, typedMeasure } from "../../lib/format/amount";
+import { DEFAULT_COUNTRY } from "../../lib/format/defaults";
+import type { MessageKey } from "../../lib/i18n/translate";
+import type {
+  BookingRequest,
+  ChosenPlace,
+  DestinationKind,
+  QuoteOption,
+  QuoteRequest,
+  SavedRecipient,
+  ServiceCode,
+} from "./port";
+
+export interface BookingForm {
+  /** The saved recipient this started from, as it was then. */
+  saved: SavedRecipient | null;
+  name: string;
+  phone: string;
+  phoneAgain: string;
+  email: string;
+  lengthCm: string;
+  widthCm: string;
+  heightCm: string;
+  weightKg: string;
+  contents: string;
+  declaredValue: string;
+  acceptsRule: boolean;
+  fromArea: string;
+  kind: DestinationKind;
+  toArea: string;
+  address: string;
+  landmark: string;
+  place: ChosenPlace | null;
+  service: ServiceCode | null;
+  payOnDelivery: string;
+}
+
+export const emptyForm: BookingForm = {
+  saved: null,
+  name: "",
+  phone: "",
+  phoneAgain: "",
+  email: "",
+  lengthCm: "",
+  widthCm: "",
+  heightCm: "",
+  weightKg: "",
+  contents: "",
+  declaredValue: "",
+  acceptsRule: false,
+  fromArea: "",
+  kind: "DOOR",
+  toArea: "",
+  address: "",
+  landmark: "",
+  place: null,
+  service: null,
+  payOnDelivery: "",
+};
+
+export const SECTIONS = ["recipient", "parcel", "destination", "service"] as const;
+export type Section = (typeof SECTIONS)[number];
+export type Field = Exclude<keyof BookingForm, "saved" | "kind">;
+export type FieldProblems = Partial<Record<Field, MessageKey>>;
+
+export const fieldsOf: Record<Section, readonly Field[]> = {
+  recipient: ["name", "phone", "phoneAgain", "email"],
+  parcel: [
+    "lengthCm",
+    "widthCm",
+    "heightCm",
+    "weightKg",
+    "contents",
+    "declaredValue",
+    "acceptsRule",
+  ],
+  destination: ["fromArea", "toArea", "address", "landmark", "place"],
+  service: ["service", "payOnDelivery"],
+};
+
+export type PresetId = "small" | "medium" | "large";
+type Measures = Pick<BookingForm, "lengthCm" | "widthCm" | "heightCm" | "weightKg">;
+
+export const presets: Record<PresetId, Measures> = {
+  small: { lengthCm: "30", widthCm: "20", heightCm: "10", weightKg: "2" },
+  medium: { lengthCm: "40", widthCm: "30", heightCm: "20", weightKg: "5" },
+  large: { lengthCm: "60", widthCm: "40", heightCm: "40", weightKg: "20" },
+};
+export const PRESET_IDS = Object.keys(presets) as PresetId[];
+
+export function presetOf(form: BookingForm): PresetId | null {
+  return (
+    PRESET_IDS.find((id) =>
+      Object.entries(presets[id]).every(([name, value]) => form[name as keyof Measures] === value),
+    ) ?? null
+  );
+}
+
+const MM_PER_CM = 10;
+const G_PER_KG = 1000;
+const LONGEST_MM = 5_000;
+const HEAVIEST_G = 1_000_000;
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+const side = (text: string) => within(typedMeasure(text, MM_PER_CM), LONGEST_MM);
+const weight = (text: string) => within(typedMeasure(text, G_PER_KG), HEAVIEST_G);
+
+function within(value: number | null, most: number): number | null {
+  return value !== null && value <= most ? value : null;
+}
+
+export function sizeOf(form: BookingForm): ParcelSize | null {
+  const lengthMm = side(form.lengthCm);
+  const widthMm = side(form.widthCm);
+  const heightMm = side(form.heightCm);
+  const weightG = weight(form.weightKg);
+  if (lengthMm === null || widthMm === null || heightMm === null || weightG === null) return null;
+  return { lengthMm, widthMm, heightMm, weightG };
+}
+
+export function placeProblems(form: BookingForm, limit: ParcelSize): FitProblem[] {
+  const size = sizeOf(form);
+  return size ? fitProblems(size, limit) : [];
+}
+
+const phoneOf = (text: string) => normalisePhone(text, DEFAULT_COUNTRY);
+const isBlank = (text: string) => text.trim() === "";
+/** Nobody can pay the seller at a locker, because no person hands the parcel over there. */
+export const allowsPayOnDelivery = (kind: DestinationKind) => kind !== "LOCKER";
+
+const checks: Record<Field, (form: BookingForm) => MessageKey | null> = {
+  name: ({ name }) => (isBlank(name) ? "book.problem.name" : null),
+  phone: ({ phone }) => (phoneOf(phone) === null ? "book.problem.phone" : null),
+  phoneAgain: ({ phone, phoneAgain }) =>
+    phoneOf(phoneAgain) !== phoneOf(phone) ? "book.problem.phoneAgain" : null,
+  email: ({ email }) =>
+    !isBlank(email) && !EMAIL.test(email.trim()) ? "book.problem.email" : null,
+  lengthCm: ({ lengthCm }) => (side(lengthCm) === null ? "book.problem.side" : null),
+  widthCm: ({ widthCm }) => (side(widthCm) === null ? "book.problem.side" : null),
+  heightCm: ({ heightCm }) => (side(heightCm) === null ? "book.problem.side" : null),
+  weightKg: ({ weightKg }) => (weight(weightKg) === null ? "book.problem.weight" : null),
+  contents: ({ contents }) => (isBlank(contents) ? "book.problem.contents" : null),
+  declaredValue: ({ declaredValue }) =>
+    !isBlank(declaredValue) && typedAmount(declaredValue) === null ? "book.problem.amount" : null,
+  acceptsRule: ({ acceptsRule }) => (acceptsRule ? null : "book.problem.acceptsRule"),
+  fromArea: ({ fromArea }) => (isBlank(fromArea) ? "book.problem.fromArea" : null),
+  toArea: ({ kind, toArea }) => (kind === "DOOR" && isBlank(toArea) ? "book.problem.toArea" : null),
+  address: ({ kind, address }) =>
+    kind === "DOOR" && address.trim().length < 3 ? "book.problem.address" : null,
+  landmark: () => null,
+  place: (form) => {
+    if (form.kind === "DOOR") return null;
+    if (!form.place) return "book.problem.place";
+    return placeProblems(form, form.place.limit).length > 0 ? "book.problem.tooBig" : null;
+  },
+  service: ({ service }) => (service === null ? "book.problem.service" : null),
+  payOnDelivery: ({ kind, payOnDelivery }) =>
+    allowsPayOnDelivery(kind) && !isBlank(payOnDelivery) && typedAmount(payOnDelivery) === null
+      ? "book.problem.amount"
+      : null,
+};
+
+export function problemsIn(form: BookingForm, sections: readonly Section[]): FieldProblems {
+  const problems: FieldProblems = {};
+  for (const field of sections.flatMap((section) => fieldsOf[section])) {
+    const problem = checks[field](form);
+    if (problem) problems[field] = problem;
+  }
+  return problems;
+}
+
+export function hasProblems(problems: FieldProblems): boolean {
+  return Object.keys(problems).length > 0;
+}
+
+/** Null until the form says enough to ask for a price. */
+export function quoteRequestOf(form: BookingForm): QuoteRequest | null {
+  const size = sizeOf(form);
+  const fromArea = form.fromArea.trim();
+  if (!size || fromArea === "") return null;
+  if (form.kind !== "DOOR") {
+    return form.place && placeProblems(form, form.place.limit).length === 0
+      ? { fromArea, size, to: { placeId: form.place.id } }
+      : null;
+  }
+  const area = form.toArea.trim();
+  return area === "" ? null : { fromArea, size, to: { area } };
+}
+
+export function bookingRequest(
+  form: BookingForm,
+  option: QuoteOption,
+  addressId: string | null,
+): BookingRequest {
+  const size = sizeOf(form);
+  const destinationId = form.kind === "DOOR" ? addressId : (form.place?.id ?? null);
+  if (!size || !destinationId) throw new Error("The booking is not complete");
+  return {
+    quote: option.quote,
+    destination: { kind: form.kind, id: destinationId },
+    recipient: {
+      name: form.name.trim(),
+      phone: form.phone.trim(),
+      phoneAgain: form.phoneAgain.trim(),
+      email: form.email.trim() || null,
+    },
+    size,
+    contents: form.contents.trim(),
+    declaredValue: isBlank(form.declaredValue) ? null : typedAmount(form.declaredValue),
+    acceptsRule: form.acceptsRule,
+    payOnDelivery: payOnDeliveryOf(form),
+  };
+}
+
+export function payOnDeliveryOf(form: BookingForm): string {
+  return allowsPayOnDelivery(form.kind) ? (typedAmount(form.payOnDelivery) ?? "0") : "0";
+}
+
+export function withRecipient(form: BookingForm, saved: SavedRecipient): BookingForm {
+  const { name, phone, email } = saved;
+  return { ...form, saved, name, phone, phoneAgain: phone, email: email ?? "" };
+}
+
+export type RecipientDraft = Pick<BookingForm, "name" | "phone" | "phoneAgain" | "email">;
+export type RecipientField = "name" | "phone" | "email";
+export const RECIPIENT_FIELDS: readonly RecipientField[] = ["name", "phone", "email"];
+
+const comparable = (field: RecipientField, value: string) =>
+  field === "phone" ? (phoneOf(value) ?? value.trim()) : value.trim();
+
+/** What the person changed since picking a saved recipient. */
+export function recipientChanges(form: BookingForm): RecipientField[] {
+  const { saved } = form;
+  if (!saved) return [];
+  return RECIPIENT_FIELDS.filter(
+    (field) => comparable(field, form[field]) !== comparable(field, saved[field] ?? ""),
+  );
+}
+
+export function recipientClashes(form: BookingForm, theirs: SavedRecipient): RecipientField[] {
+  return recipientChanges(form).filter(
+    (field) =>
+      comparable(field, theirs[field] ?? "") !== comparable(field, form[field]) &&
+      comparable(field, theirs[field] ?? "") !== comparable(field, form.saved?.[field] ?? ""),
+  );
+}
+
+/** Starts from the newest saved values and puts back only what this person chose to keep. */
+export function settleRecipient(
+  form: BookingForm,
+  theirs: SavedRecipient,
+  keepsMine: (field: RecipientField) => boolean,
+): BookingForm {
+  const clashes = recipientClashes(form, theirs);
+  const mine = recipientChanges(form).filter(
+    (field) => !clashes.includes(field) || keepsMine(field),
+  );
+  const next = withRecipient(form, theirs);
+  for (const field of mine) next[field] = form[field];
+  if (mine.includes("phone")) next.phoneAgain = form.phoneAgain;
+  return next;
+}
+
+export function isStarted(form: BookingForm): boolean {
+  // The collection area is filled in from last time, so it says nothing about this booking.
+  const typed = { ...form, fromArea: emptyForm.fromArea };
+  return JSON.stringify(typed) !== JSON.stringify(emptyForm);
+}

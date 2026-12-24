@@ -11,13 +11,15 @@ export interface SyncState {
   refused: RefusedBookings | null;
   /** Bookings sent without any reply. They may or may not have arrived. */
   noReply: number;
+  /** Bookings on this device for this person's other organisations. */
+  elsewhere?: number;
   lastSyncedAt: number | null;
 }
 
 export interface RefusedBookings {
   count: number;
   fix: "recipientPhone" | "other";
-  reference: string;
+  reference: string | null;
 }
 
 export type SyncNotice =
@@ -53,5 +55,6 @@ export function syncNotices(state: SyncState): SyncNotice[] {
 /** Everything that exists only on this device and would be lost by signing out. */
 export function unsentCount(state: SyncState): number {
   const stillSending = state.sending ? state.sending.total - state.sending.done : 0;
-  return state.waiting + stillSending + state.noReply + (state.refused?.count ?? 0);
+  const { waiting, noReply, refused, elsewhere = 0 } = state;
+  return waiting + stillSending + noReply + (refused?.count ?? 0) + elsewhere;
 }
