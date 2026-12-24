@@ -1,0 +1,177 @@
+"""Every setting the platform knows. A name that is not here is refused.
+
+in_use is False until running code reads the setting, and clients are told so. Turn it on in the
+change that enforces it.
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any, Generic, TypeVar
+
+from app.features.settings.domain.scopes import ScopeKind
+from app.features.settings.domain.values import Amount, CurrencyCode, ValueRule, WholeNumber
+from app.shared.errors import NotFound
+
+T = TypeVar("T")
+
+PLATFORM_ONLY = frozenset({ScopeKind.PLATFORM})
+DOWN_TO_LOCATION = frozenset(ScopeKind)
+
+
+@dataclass(frozen=True)
+class SettingKey(Generic[T]):
+    name: str
+    description: str
+    rule: ValueRule[T]
+    default: Any
+    scopes: frozenset[ScopeKind] = PLATFORM_ONLY
+    in_use: bool = False
+
+    def __post_init__(self) -> None:
+        self.rule.parse(self.default)
+
+    def parse(self, raw: Any) -> T:
+        return self.rule.parse(raw)
+
+
+CAPACITY_RESERVATION_HOURS = SettingKey(
+    "capacity.reservation_hours",
+    "How long a place at a location is kept for a parcel that has not arrived.",
+    WholeNumber(1, 24 * 14),
+    24,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
+PRICING_CURRENCY = SettingKey(
+    "pricing.currency",
+    "The currency every quote is made in.",
+    CurrencyCode(),
+    "KES",
+    in_use=True,
+)
+PRICING_QUOTE_VALID_MINUTES = SettingKey(
+    "pricing.quote_valid_minutes",
+    "How long after it is made a quote may be booked.",
+    WholeNumber(1, 24 * 60),
+    30,
+    in_use=True,
+)
+
+_KEYS: tuple[SettingKey[Any], ...] = (
+    CAPACITY_RESERVATION_HOURS,
+    PRICING_CURRENCY,
+    PRICING_QUOTE_VALID_MINUTES,
+    SettingKey(
+        "custody.clock_skew_minutes",
+        "How far a device's clock may differ from the server's.",
+        WholeNumber(0, 120),
+        10,
+    ),
+    SettingKey(
+        "custody.gap_alert_hours",
+        "How long a missing device event may stay missing before a ticket is raised.",
+        WholeNumber(1, 24 * 14),
+        24,
+    ),
+    SettingKey(
+        "custody.paper_max_age_days",
+        "How old the time written on paper may be when it is keyed in.",
+        WholeNumber(1, 60),
+        7,
+    ),
+    SettingKey(
+        "custody.pending_window_hours",
+        "How long an event waits for an earlier hand-off from another device.",
+        WholeNumber(1, 24 * 14),
+        48,
+    ),
+    SettingKey(
+        "custody.unconfirmed_alert_hours",
+        "How long a hand-off may be recorded by one side only.",
+        WholeNumber(1, 24 * 14),
+        24,
+    ),
+    SettingKey(
+        "grants.code_length",
+        "How many digits a one-time code has.",
+        WholeNumber(6, 10),
+        6,
+    ),
+    SettingKey(
+        "grants.max_tries",
+        "How many wrong codes lock a grant.",
+        WholeNumber(3, 10),
+        5,
+    ),
+    SettingKey(
+        "grants.offline_cap_hours",
+        "The longest a code can be checked on a device without contact.",
+        WholeNumber(1, 24 * 14),
+        72,
+    ),
+    SettingKey(
+        "liability.cap_amount",
+        "The most paid for one lost or damaged parcel, in the quote currency.",
+        Amount(),
+        "5000.00",
+    ),
+    SettingKey(
+        "locations.offline_after_minutes",
+        "How long after its last contact a location is shown as offline.",
+        WholeNumber(5, 24 * 60),
+        30,
+        DOWN_TO_LOCATION,
+    ),
+    SettingKey(
+        "payment.callback_wait_seconds",
+        "How long to wait for the provider before asking it.",
+        WholeNumber(15, 600),
+        90,
+    ),
+    SettingKey(
+        "payment.unknown_deadline_hours",
+        "How long a payment may stay unknown before finance gets a case.",
+        WholeNumber(1, 24 * 7),
+        24,
+    ),
+    SettingKey(
+        "pickup.expiry_grace_minutes",
+        "How long a started handover holds off the pickup deadline.",
+        WholeNumber(0, 120),
+        15,
+    ),
+    SettingKey(
+        "pickup.locker_window_hours",
+        "Hours in service a parcel may wait in a locker.",
+        WholeNumber(1, 24 * 30),
+        48,
+        DOWN_TO_LOCATION,
+    ),
+    SettingKey(
+        "pickup.staffed_window_hours",
+        "Opening hours a parcel may wait at a point or desk.",
+        WholeNumber(1, 24 * 30),
+        48,
+        DOWN_TO_LOCATION,
+    ),
+)
+
+
+def registry_of(keys: Iterable[SettingKey[Any]]) -> Mapping[str, SettingKey[Any]]:
+    found: dict[str, SettingKey[Any]] = {}
+    for key in keys:
+        if key.name in found:
+            raise ValueError(f"{key.name} is registered twice")
+        found[key.name] = key
+    return MappingProxyType(dict(sorted(found.items())))
+
+
+REGISTRY = registry_of(_KEYS)
+
+
+def known(name: str) -> SettingKey[Any]:
+    key = REGISTRY.get(name)
+    if key is None:
+        raise NotFound("There is no such setting.", code="unknown_setting")
+    return key

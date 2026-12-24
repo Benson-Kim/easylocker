@@ -1,0 +1,148 @@
+from datetime import timedelta
+from uuid import UUID, uuid4
+
+import pytest
+from devdb.places import Places
+
+from app.features.settings.domain.registry import REGISTRY
+from app.features.settings.fakes import InMemorySettings
+from app.features.settings.queries import (
+    CAPACITY_RESERVATION_HOURS,
+    EVERYWHERE,
+    Placement,
+    SqlSettingValues,
+)
+from app.shared.access import Permission
+from app.shared.errors import AppError
+
+HOURS = "capacity.reservation_hours"
+
+
+def change(value: object, version: int = 0, **more: object) -> dict[str, object]:
+    return {"version": version, "value": value, **more}
+
+
+def hours_at(places: Places, placement: Placement = EVERYWHERE) -> int:
+    now = places.clock.now()
+    return places.run(
+        lambda uow: SqlSettingValues(uow.session).value(CAPACITY_RESERVATION_HOURS, now, placement)
+    )
+
+
+def test_unknown_setting_refused(places: Places) -> None:
+    staff = places.operations()
+
+    assert staff.get("/settings/pricing.free_for_all").status_code == 404
+    answer = staff.send("PUT", "/settings/pricing.free_for_all", change(1))
+    assert (answer.status_code, answer.json()["error"]["code"]) == (404, "unknown_setting")
+
+
+@pytest.mark.parametrize("value", [0, 337, "24", 1.5, True, None])
+def test_value_outside_the_rule_is_refused(places: Places, value: object) -> None:
+    answer = places.operations().send("PUT", f"/settings/{HOURS}", change(value))
+
+    assert answer.status_code == 422
+    assert hours_at(places) == 24
+
+
+def test_a_change_takes_effect_at_its_date(places: Places) -> None:
+    staff = places.operations()
+    tomorrow = (places.clock.now() + timedelta(days=1)).isoformat()
+
+    answer = staff.send("PUT", f"/settings/{HOURS}", change(48, effective_from=tomorrow))
+
+    assert (answer.status_code, answer.json()["value"], answer.json()["version"]) == (200, 24, 1)
+    places.clock.advance(timedelta(days=1) - timedelta(seconds=1))
+    assert hours_at(places) == 24
+    places.clock.advance(timedelta(seconds=1))
+    assert hours_at(places) == 48
+
+
+def test_a_setting_cannot_change_in_the_past(places: Places) -> None:
+    yesterday = (places.clock.now() - timedelta(days=1)).isoformat()
+
+    answer = places.operations().send(
+        "PUT", f"/settings/{HOURS}", change(48, effective_from=yesterday)
+    )
+
+    assert (answer.status_code, answer.json()["error"]["code"]) == (422, "effective_in_the_past")
+
+
+def test_the_narrowest_scope_wins(places: Places) -> None:
+    staff, organisation, location = places.operations(), uuid4(), uuid4()
+    for value, scope in (
+        (10, {}),
+        (20, {"organisation_id": str(organisation)}),
+        (30, {"location_id": str(location)}),
+    ):
+        assert staff.send("PUT", f"/settings/{HOURS}", change(value, **scope)).status_code == 200
+
+    assert hours_at(places) == 10
+    assert hours_at(places, Placement(organisation)) == 20
+    assert hours_at(places, Placement(organisation, location)) == 30
+    assert hours_at(places, Placement(uuid4(), uuid4())) == 10
+
+
+def test_a_platform_setting_cannot_differ_by_organisation(places: Places) -> None:
+    body = change("UGX", organisation_id=str(uuid4()))
+
+    answer = places.operations().send("PUT", "/settings/pricing.currency", body)
+
+    assert (answer.status_code, answer.json()["error"]["code"]) == (422, "scope_not_allowed")
+
+
+def test_a_stale_change_returns_409_with_the_current_value(places: Places) -> None:
+    staff = places.operations()
+    staff.send("PUT", f"/settings/{HOURS}", change(48))
+
+    answer = staff.send("PUT", f"/settings/{HOURS}", change(12))
+
+    assert answer.status_code == 409
+    assert answer.json()["error"]["clash"]["values"]["value"] == 48
+    assert hours_at(places) == 48
+
+
+def test_only_staff_with_the_permission_may_read_or_change(places: Places) -> None:
+    reader = places.person(everywhere={Permission.SETTINGS_READ})
+
+    assert reader.get("/settings").status_code == 200
+    assert reader.send("PUT", f"/settings/{HOURS}", change(48)).status_code == 403
+    assert places.host().get("/settings").status_code == 403
+    own_only = places.person({Permission.SETTINGS_READ, Permission.SETTINGS_MANAGE})
+    assert own_only.send("PUT", f"/settings/{HOURS}", change(48)).status_code == 403
+
+
+def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> None:
+    items = places.operations().get("/settings").json()["items"]
+
+    assert [item["name"] for item in items] == list(REGISTRY)
+    used = {item["name"] for item in items if item["in_use"]}
+    assert used == {HOURS, "pricing.currency", "pricing.quote_valid_minutes"}
+
+
+def test_history_is_kept_and_paged(places: Places) -> None:
+    staff = places.operations()
+    for version in range(3):
+        staff.send("PUT", f"/settings/{HOURS}", change(10 + version, version))
+        places.clock.advance(timedelta(minutes=1))
+
+    first = staff.get(f"/settings/{HOURS}/history?limit=2").json()
+    rest = staff.get(f"/settings/{HOURS}/history?limit=2&cursor={first['next_cursor']}").json()
+
+    assert [item["value"] for item in first["items"] + rest["items"]] == [12, 11, 10]
+
+
+def test_the_fake_answers_like_the_real_one(places: Places) -> None:
+    fake, location = InMemorySettings(), UUID(int=5)
+    now = places.clock.now()
+
+    assert fake.value(CAPACITY_RESERVATION_HOURS, now, Placement(None, location)) == hours_at(
+        places, Placement(None, location)
+    )
+
+
+def test_every_default_obeys_its_own_rule() -> None:
+    for key in REGISTRY.values():
+        key.parse(key.default)
+        with pytest.raises(AppError):
+            key.parse(object())

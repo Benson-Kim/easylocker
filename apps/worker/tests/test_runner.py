@@ -15,6 +15,7 @@ from sqlalchemy import insert, text
 
 from app.shared.consumers import Consumers, Lane
 from app.shared.idempotency import IdempotencyRow
+from app.shared.jobs import Job
 from app.shared.ports import Subject
 from app.shared.uow import Transactions
 from worker.__main__ import chosen_lanes
@@ -330,3 +331,18 @@ def test_messages_nobody_here_can_take_are_counted(sessions, clock, enqueue, cap
     (record,) = caplog.records
     assert record.msg == "outbox.unknown_waiting"
     assert record.fields == {"consumer": "gone", "topic": "parcel.sample", "rows": 2}
+
+
+def test_a_failing_job_does_not_stop_the_others(sessions, clock, caplog) -> None:
+    def fail(*_: object) -> int:
+        raise RuntimeError("no luck")
+
+    ran = []
+    jobs = [Job("first", fail), Job("second", lambda *_: ran.append(1) or 3)]
+    transactions = Transactions(sessions, Consumers())
+
+    with caplog.at_level(logging.INFO):
+        Housekeeping(transactions, Consumers(), clock, jobs=jobs).run_jobs()
+
+    assert ran == [1]
+    assert [record.msg for record in caplog.records] == ["job.failed", "job.done"]

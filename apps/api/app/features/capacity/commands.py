@@ -1,0 +1,164 @@
+from collections.abc import Collection
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from app.features.capacity.domain.hold import COUNTED, CapacityHold, Space
+from app.features.capacity.ports import (
+    Arrival,
+    DrainableLocations,
+    Holds,
+    HostedSpaces,
+    ReservationTime,
+)
+from app.shared.errors import Conflict, NotFound
+from app.shared.ports import AuditRecord, AuditTrail, Subject
+from app.shared.request_context import RequestContext
+from easylocker_rules import ParcelSize
+
+__all__ = ["Arrival", "CapacityCommands", "DrainLocation", "DrainLocations"]
+
+
+class CapacityCommands:
+    """Takes and gives back places. Each command locks the location before it counts or changes
+    its holds, and locks two locations in the order of their ids."""
+
+    def __init__(
+        self,
+        context: RequestContext,
+        holds: Holds,
+        spaces: HostedSpaces,
+        reservation_time: ReservationTime,
+        audit: AuditTrail,
+    ) -> None:
+        self._context = context
+        self._holds = holds
+        self._spaces = spaces
+        self._reservation_time = reservation_time
+        self._audit = audit
+
+    def reserve(self, parcel_id: UUID, location_id: UUID, size: ParcelSize) -> datetime:
+        now = self._context.now()
+        space, current = self._lock(parcel_id, location_id)
+        if current and current.has_expired(now):
+            self._release(current, "capacity.expired", now)
+            current = None
+        if current:
+            return self._repeated(current, location_id)
+        held = self._holds.count_active(location_id, COUNTED, now)
+        space.admit(size, COUNTED, held)
+        expires_at = now + self._reservation_time.at(location_id, now)
+        hold = CapacityHold.reserve(parcel_id, location_id, COUNTED, expires_at=expires_at, now=now)
+        self._holds.add(hold)
+        self._record("capacity.reserved", hold)
+        return expires_at
+
+    def occupy(self, parcel_id: UUID, location_id: UUID) -> Arrival:
+        now = self._context.now()
+        space, current = self._lock(parcel_id, location_id)
+        unexpected = current is None or current.location_id != location_id
+        if current and not unexpected:
+            hold = current
+            hold.occupy(now)
+            self._holds.save(hold)
+        else:
+            if current:
+                self._release(current, "capacity.released", now)
+            hold = CapacityHold.arrive(parcel_id, location_id, COUNTED, now)
+            self._holds.add(hold)
+        held = self._holds.count_active(location_id, COUNTED, now)
+        arrival = Arrival(unexpected=unexpected, over_limit=space.is_over(COUNTED, held))
+        self._record(
+            "capacity.occupied",
+            hold,
+            unexpected=arrival.unexpected,
+            over_limit=arrival.over_limit,
+        )
+        return arrival
+
+    def keep_as_evidence(self, parcel_id: UUID) -> None:
+        hold = self._locked_hold(parcel_id)
+        if hold is None:
+            raise NotFound("The parcel holds no place.")
+        hold.keep_as_evidence(self._context.now())
+        self._holds.save(hold)
+        self._record("capacity.kept_as_evidence", hold)
+
+    def release(self, parcel_id: UUID) -> bool:
+        hold = self._locked_hold(parcel_id)
+        if hold is None:
+            return False
+        self._release(hold, "capacity.released", self._context.now())
+        return True
+
+    def expire_at(self, location_id: UUID) -> int:
+        """Releases the reservations of one location whose time is over."""
+        self._spaces.lock(location_id)
+        now = self._context.now()
+        expired = self._holds.expired_at(location_id, now)
+        for hold in expired:
+            self._release(hold, "capacity.expired", now)
+        return len(expired)
+
+    def _repeated(self, current: CapacityHold, location_id: UUID) -> datetime:
+        if current.location_id != location_id or current.expires_at is None:
+            raise Conflict("The parcel already has a place.", code="parcel_already_held")
+        return current.expires_at
+
+    def _locked_hold(self, parcel_id: UUID) -> CapacityHold | None:
+        current = self._holds.active_of(parcel_id)
+        if current is None:
+            return None
+        self._spaces.lock(current.location_id)
+        return self._unmoved(parcel_id, {current.location_id})
+
+    def _lock(self, parcel_id: UUID, location_id: UUID) -> tuple[Space, CapacityHold | None]:
+        current = self._holds.active_of(parcel_id)
+        wanted = {location_id} | ({current.location_id} if current else set())
+        spaces = {found: self._spaces.lock(found) for found in sorted(wanted)}
+        space = spaces[location_id]
+        if space is None:
+            raise NotFound("Location not found.")
+        return space, self._unmoved(parcel_id, wanted)
+
+    def _unmoved(self, parcel_id: UUID, locked: Collection[UUID]) -> CapacityHold | None:
+        """Another request may have moved the parcel between looking and locking."""
+        current = self._holds.active_of(parcel_id)
+        if current and current.location_id not in locked:
+            raise Conflict("The parcel was just moved. Try again.", code="parcel_moved")
+        return current
+
+    def _release(self, hold: CapacityHold, action: str, now: datetime) -> None:
+        hold.release(now)
+        self._holds.save(hold)
+        self._record(action, hold)
+        self._spaces.close_if_drained(hold.location_id, self._holds.count_inside(hold.location_id))
+
+    def _record(self, action: str, hold: CapacityHold, **facts: Any) -> None:
+        subject = Subject("capacity_hold", hold.id)
+        self._audit.record(AuditRecord(action, subject, {**hold.snapshot(), **facts}))
+
+
+@dataclass(frozen=True)
+class DrainLocation:
+    location_id: UUID
+    version: int
+
+
+class DrainLocations:
+    """Stops new parcels. The location closes in the same step when nothing is inside, and
+    otherwise when the last parcel leaves."""
+
+    def __init__(self, locations: DrainableLocations, spaces: HostedSpaces, holds: Holds) -> None:
+        self._locations = locations
+        self._spaces = spaces
+        self._holds = holds
+
+    def permit(self, location_id: UUID) -> None:
+        self._locations.permit(location_id)
+
+    def drain(self, command: DrainLocation) -> None:
+        self._locations.drain(command.location_id, command.version)
+        inside = self._holds.count_inside(command.location_id)
+        self._spaces.close_if_drained(command.location_id, inside)

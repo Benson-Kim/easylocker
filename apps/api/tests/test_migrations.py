@@ -171,7 +171,13 @@ def test_every_append_only_model_is_protected_in_the_database(database: Database
 def test_required_append_only_tables_are_marked() -> None:
     marked = {table.name for table in metadata.tables.values() if table.info.get(APPEND_ONLY)}
 
-    assert marked >= {"audit_entry"}
+    assert marked >= {
+        "audit_entry",
+        "opening_exception",
+        "opening_hours",
+        "rate_rule",
+        "setting",
+    }
 
 
 def test_replica_mode_does_not_skip_the_append_only_guard(fresh_database: Database) -> None:

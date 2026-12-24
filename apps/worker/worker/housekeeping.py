@@ -1,6 +1,6 @@
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import timedelta
 
 from sqlalchemy import func, select, tuple_
@@ -8,6 +8,7 @@ from sqlalchemy import func, select, tuple_
 from app.shared.clock import Clock
 from app.shared.consumers import Consumers
 from app.shared.idempotency import purge_expired
+from app.shared.jobs import Job
 from app.shared.logs import log_event
 from app.shared.outbox import OutboxRow
 from app.shared.uow import Transactions
@@ -28,21 +29,34 @@ class Housekeeping:
         clock: Clock,
         *,
         batch: int = PURGE_BATCH,
+        jobs: Sequence[Job] = (),
     ) -> None:
         self._transactions = transactions
         self._consumers = consumers
         self._clock = clock
         self._batch = batch
+        self._jobs = jobs
 
     def run(self, stop: threading.Event) -> None:
-        """Counts every minute and purges every hour, starting at once."""
+        """Counts and runs the jobs every minute and purges every hour, starting at once."""
         rounds = 0
         while not stop.is_set():
             self._attempt(self.count_unknown)
+            self.run_jobs()
             if rounds % (PURGE_EVERY // COUNT_EVERY) == 0:
                 self._attempt(lambda: self.purge(stop))
             rounds += 1
             stop.wait(COUNT_EVERY.total_seconds())
+
+    def run_jobs(self) -> None:
+        """A job that fails is reported and tried again a minute later. The others still run."""
+        for job in self._jobs:
+            try:
+                changed = job.run(self._transactions, self._clock)
+            except Exception as error:
+                log_event(logger, logging.ERROR, "job.failed", job=job.name, failure=error)
+            else:
+                log_event(logger, logging.INFO, "job.done", job=job.name, rows=changed)
 
     def _attempt(self, job: Callable[[], object]) -> None:
         try:

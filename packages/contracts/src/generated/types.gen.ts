@@ -1,3 +1,47 @@
+/** Service */
+export type Service = "same_day" | "next_day" | "standard";
+
+/** NotOffered */
+export type NotOffered = "no_rate" | "location_unavailable" | "parcel_too_big";
+
+/** LocationStatus */
+export type LocationStatus =
+  | "planned"
+  | "active"
+  | "offline"
+  | "fault"
+  | "draining"
+  | "inactive"
+  | "suspended";
+
+/** LocationKind */
+export type LocationKind = "point" | "desk" | "hub" | "locker";
+
+/**
+ * LegKind
+ * What a rule prices. Pay at a point is not here: it is the commission in the point's
+ * terms.
+ */
+export type LegKind =
+  | "collect"
+  | "line_haul"
+  | "door"
+  | "locker_handling"
+  | "return"
+  | "platform_fee";
+
+/** HoldKind */
+export type HoldKind = "reserved" | "occupied" | "evidence";
+
+/** DestinationKind */
+export type DestinationKind = "door" | "point" | "locker";
+
+/** CardStatus */
+export type CardStatus = "draft" | "published" | "retired";
+
+/** CardKind */
+export type CardKind = "party" | "platform";
+
 /** ActorKind */
 export type ActorKind =
   | "person"
@@ -5,6 +49,44 @@ export type ActorKind =
   | "provider"
   | "system"
   | "anonymous";
+
+/** AgreedTermsItem */
+export interface AgreedTermsItem {
+  commission: MoneyItem;
+  /**
+   * Effective From
+   * @format date
+   */
+  effective_from: string;
+  /** Max Hold Days */
+  max_hold_days: number;
+  /** Max Parcels */
+  max_parcels: number;
+}
+
+/** CapabilitiesModel */
+export interface CapabilitiesModel {
+  /**
+   * Checks Id
+   * @default false
+   */
+  checks_id?: boolean;
+  /**
+   * Has Printer
+   * @default false
+   */
+  has_printer?: boolean;
+  /**
+   * Inspection Allowed
+   * @default false
+   */
+  inspection_allowed?: boolean;
+  /**
+   * Takes Counter Payment
+   * @default false
+   */
+  takes_counter_payment?: boolean;
+}
 
 /**
  * Clash
@@ -21,6 +103,127 @@ export interface Clash {
   values: Record<string, any>;
   /** Version */
   version: number;
+}
+
+/** DayExceptionItem */
+export interface DayExceptionItem {
+  hours: HoursItem | null;
+  /**
+   * On Date
+   * @format date
+   */
+  on_date: string;
+}
+
+/**
+ * DayExceptionModel
+ * Replaces the usual hours of one date. Without hours the location is closed.
+ */
+export interface DayExceptionModel {
+  hours?: HoursModel | null;
+  /**
+   * On Date
+   * @format date
+   */
+  on_date: string;
+}
+
+/** DestinationCapabilities */
+export interface DestinationCapabilities {
+  /** Checks Id */
+  checks_id: boolean;
+  /** Has Printer */
+  has_printer: boolean;
+  /** Inspection Allowed */
+  inspection_allowed: boolean;
+  /** Takes Counter Payment */
+  takes_counter_payment: boolean;
+}
+
+/** DestinationHours */
+export interface DestinationHours {
+  /**
+   * Closes
+   * @format time
+   */
+  closes: string;
+  /**
+   * Opens
+   * @format time
+   */
+  opens: string;
+}
+
+/** DestinationItem */
+export interface DestinationItem {
+  /** Address */
+  address: string;
+  /** Area */
+  area: string;
+  capabilities: DestinationCapabilities;
+  /**
+   * Distance M
+   * From the position asked about.
+   */
+  distance_m: number | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: LocationKind;
+  /** Landmark */
+  landmark: string | null;
+  max_parcel: Size;
+  /** Name */
+  name: string;
+  /** Open Now */
+  open_now: boolean;
+  position: DestinationPosition;
+  /** The usual week. open_now also takes exceptions into account. */
+  schedule: DestinationSchedule;
+  /** Timezone */
+  timezone: string;
+}
+
+/** DestinationList */
+export interface DestinationList {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: DestinationItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** DestinationPosition */
+export interface DestinationPosition {
+  /** Latitude */
+  latitude: number;
+  /** Longitude */
+  longitude: number;
+}
+
+/**
+ * DestinationSchedule
+ * The usual week. open_now also takes exceptions into account.
+ */
+export interface DestinationSchedule {
+  /** Weekly */
+  weekly: DestinationWeekday[];
+}
+
+/** DestinationWeekday */
+export interface DestinationWeekday {
+  hours: DestinationHours;
+  /**
+   * Weekday
+   * 0 is Monday.
+   */
+  weekday: number;
 }
 
 /** ErrorBody */
@@ -58,6 +261,740 @@ export interface FieldProblem {
   message: string;
 }
 
+/** HoldItem */
+export interface HoldItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Expires At */
+  expires_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: HoldKind;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+}
+
+/** HoldPage */
+export interface HoldPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: HoldItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** HoursItem */
+export interface HoursItem {
+  /**
+   * Closes
+   * @format time
+   */
+  closes: string;
+  /**
+   * Opens
+   * @format time
+   */
+  opens: string;
+}
+
+/**
+ * HoursModel
+ * Local times. closes 00:00 is the end of the day.
+ */
+export interface HoursModel {
+  /**
+   * Closes
+   * @format time
+   */
+  closes: string;
+  /**
+   * Opens
+   * @format time
+   */
+  opens: string;
+}
+
+/**
+ * LocationChanges
+ * Only the fields that are sent change. The kind and the code never do.
+ */
+export interface LocationChanges {
+  /** Address */
+  address?: string | null;
+  /** Area */
+  area?: string | null;
+  capabilities?: CapabilitiesModel | null;
+  /** Landmark */
+  landmark?: string | null;
+  max_parcel?: Size | null;
+  /** Name */
+  name?: string | null;
+  /** Placement End */
+  placement_end?: string | null;
+  /** Placement Start */
+  placement_start?: string | null;
+  /** Plus Code */
+  plus_code?: string | null;
+  position?: PositionModel | null;
+  /** Timezone */
+  timezone?: string | null;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** LocationItem */
+export interface LocationItem {
+  /** Address */
+  address: string;
+  /** Area */
+  area: string;
+  capabilities: CapabilitiesModel;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: LocationKind;
+  /** Landmark */
+  landmark: string | null;
+  /** Last Contact At */
+  last_contact_at: string | null;
+  /** Location Code */
+  location_code: string;
+  max_parcel: Size;
+  /** Name */
+  name: string;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Placement End */
+  placement_end: string | null;
+  /** Placement Start */
+  placement_start: string | null;
+  /** Plus Code */
+  plus_code: string | null;
+  position: PositionModel;
+  status: LocationStatus;
+  /** Timezone */
+  timezone: string;
+  /**
+   * Updated At
+   * @format date-time
+   */
+  updated_at: string;
+  /** Version */
+  version: number;
+}
+
+/** LocationPage */
+export interface LocationPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: LocationItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** LocationVersion */
+export interface LocationVersion {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** LocationView */
+export interface LocationView {
+  /** Address */
+  address: string;
+  /** Area */
+  area: string;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  capabilities: CapabilitiesModel;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: LocationKind;
+  /** Landmark */
+  landmark: string | null;
+  /** Last Contact At */
+  last_contact_at: string | null;
+  /** Location Code */
+  location_code: string;
+  max_parcel: Size;
+  /** Name */
+  name: string;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Placement End */
+  placement_end: string | null;
+  /** Placement Start */
+  placement_start: string | null;
+  /** Plus Code */
+  plus_code: string | null;
+  position: PositionModel;
+  status: LocationStatus;
+  /** Timezone */
+  timezone: string;
+  /**
+   * Updated At
+   * @format date-time
+   */
+  updated_at: string;
+  /** Version */
+  version: number;
+}
+
+/** MissingOptionItem */
+export interface MissingOptionItem {
+  destination_kind: DestinationKind | null;
+  /** Location Id */
+  location_id: string | null;
+  reason: NotOffered;
+  service: Service | null;
+}
+
+/** MoneyItem */
+export interface MoneyItem {
+  /** Amount */
+  amount: string;
+  /** Currency */
+  currency: string;
+}
+
+/**
+ * NewLocation
+ * host_organisation_id is for staff who register a location for its host.
+ */
+export interface NewLocation {
+  /**
+   * Address
+   * @minLength 1
+   * @maxLength 200
+   */
+  address: string;
+  /**
+   * Area
+   * @minLength 1
+   * @maxLength 200
+   */
+  area: string;
+  /** @default {"checks_id":false,"has_printer":false,"inspection_allowed":false,"takes_counter_payment":false} */
+  capabilities?: CapabilitiesModel;
+  /** Host Organisation Id */
+  host_organisation_id?: string | null;
+  kind: LocationKind;
+  /** Landmark */
+  landmark?: string | null;
+  /**
+   * Location Code
+   * @minLength 2
+   * @maxLength 20
+   * @pattern ^[A-Z0-9-]+$
+   */
+  location_code: string;
+  max_parcel: Size;
+  /**
+   * Name
+   * @minLength 1
+   * @maxLength 200
+   */
+  name: string;
+  /** Placement End */
+  placement_end?: string | null;
+  /** Placement Start */
+  placement_start?: string | null;
+  /** Plus Code */
+  plus_code?: string | null;
+  position: PositionModel;
+  /**
+   * Timezone
+   * @minLength 3
+   * @maxLength 60
+   * @pattern ^[A-Za-z0-9_+/-]+$
+   */
+  timezone: string;
+}
+
+/**
+ * NewRateCard
+ * organisation_id is for staff who keep the card for a carrier, a rider group or a host.
+ */
+export interface NewRateCard {
+  /**
+   * Currency
+   * @pattern ^[A-Z]{3}$
+   */
+  currency: string;
+  /** @default "party" */
+  kind?: CardKind;
+  /**
+   * Name
+   * @minLength 1
+   * @maxLength 200
+   */
+  name: string;
+  /** Organisation Id */
+  organisation_id?: string | null;
+  /**
+   * Rules
+   * @maxItems 500
+   */
+  rules: NewRule[];
+}
+
+/**
+ * NewRule
+ * Prices parcels over weight_from_g and up to weight_to_g. A zone left out is any zone.
+ */
+export interface NewRule {
+  /**
+   * What a rule prices. Pay at a point is not here: it is the commission in the point's
+   * terms.
+   */
+  leg_kind: LegKind;
+  /** Price */
+  price: number | string;
+  service: Service;
+  /**
+   * Weight From G
+   * @min 0
+   * @max 1000000
+   */
+  weight_from_g: number;
+  /**
+   * Weight To G
+   * @min 0
+   * @max 1000000
+   */
+  weight_to_g: number;
+  /** Zone From */
+  zone_from?: string | null;
+  /** Zone To */
+  zone_to?: string | null;
+}
+
+/** OccupancyView */
+export interface OccupancyView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Evidence */
+  evidence: number;
+  /**
+   * Location Id
+   * @format uuid
+   */
+  location_id: string;
+  /** Max Parcels */
+  max_parcels: number | null;
+  /** Occupied */
+  occupied: number;
+  /** Reserved */
+  reserved: number;
+  /** Status */
+  status: string;
+  /** Version */
+  version: number;
+}
+
+/** PointTermsView */
+export interface PointTermsView {
+  agreed: AgreedTermsItem;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Location Id
+   * @format uuid
+   */
+  location_id: string;
+  /** Version */
+  version: number;
+}
+
+/** PositionModel */
+export interface PositionModel {
+  /**
+   * Latitude
+   * @min -90
+   * @max 90
+   */
+  latitude: number;
+  /**
+   * Longitude
+   * @min -180
+   * @max 180
+   */
+  longitude: number;
+}
+
+/** PriceItem */
+export interface PriceItem {
+  /** Amount */
+  amount: string;
+  /** Currency */
+  currency: string;
+}
+
+/** PriceLineItem */
+export interface PriceLineItem {
+  amount: PriceItem;
+  /** From Area */
+  from_area: string;
+  /**
+   * Kind
+   * A leg kind of a rate rule, or point_handling.
+   */
+  kind: string;
+  /**
+   * Payee Organisation Id
+   * @format uuid
+   */
+  payee_organisation_id: string;
+  /**
+   * Rule Id
+   * @format uuid
+   */
+  rule_id: string;
+  /** Rule Version */
+  rule_version: number;
+  /** To Area */
+  to_area: string;
+}
+
+/**
+ * Publication
+ * Without effective_from the card takes effect at once.
+ */
+export interface Publication {
+  /** Effective From */
+  effective_from?: string | null;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** PublishedRateCardItem */
+export interface PublishedRateCardItem {
+  /** Currency */
+  currency: string;
+  /**
+   * Effective From
+   * @format date-time
+   */
+  effective_from: string;
+  /** Effective To */
+  effective_to: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: CardKind;
+  /** Name */
+  name: string;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+}
+
+/** PublishedRateCardPage */
+export interface PublishedRateCardPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: PublishedRateCardItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** PublishedRateCardView */
+export interface PublishedRateCardView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Currency */
+  currency: string;
+  /**
+   * Effective From
+   * @format date-time
+   */
+  effective_from: string;
+  /** Effective To */
+  effective_to: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: CardKind;
+  /** Name */
+  name: string;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Rules */
+  rules: RuleItem[];
+}
+
+/** QuoteView */
+export interface QuoteView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Missing */
+  missing: MissingOptionItem[];
+  /** Options */
+  options: QuotedOptionItem[];
+}
+
+/** QuotedOptionItem */
+export interface QuotedOptionItem {
+  destination_kind: DestinationKind;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Id
+   * Send it with the booking. The server prices the parcel again.
+   */
+  id: string;
+  /** Lines */
+  lines: PriceLineItem[];
+  /** Location Id */
+  location_id: string | null;
+  platform_fee: PriceItem;
+  service: Service;
+  size: Size;
+  total: PriceItem;
+}
+
+/** RateCardItem */
+export interface RateCardItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /** Effective From */
+  effective_from: string | null;
+  /** Effective To */
+  effective_to: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: CardKind;
+  /** Name */
+  name: string;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Rules Version */
+  rules_version: number;
+  status: CardStatus;
+  /**
+   * Updated At
+   * @format date-time
+   */
+  updated_at: string;
+  /** Version */
+  version: number;
+}
+
+/** RateCardPage */
+export interface RateCardPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: RateCardItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** RateCardReplacement */
+export interface RateCardReplacement {
+  /**
+   * Name
+   * @minLength 1
+   * @maxLength 200
+   */
+  name: string;
+  /**
+   * Rules
+   * @maxItems 500
+   */
+  rules: NewRule[];
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** RateCardVersion */
+export interface RateCardVersion {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** RateCardView */
+export interface RateCardView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /** Effective From */
+  effective_from: string | null;
+  /** Effective To */
+  effective_to: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: CardKind;
+  /** Name */
+  name: string;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Rules */
+  rules: RuleItem[];
+  /** Rules Version */
+  rules_version: number;
+  status: CardStatus;
+  /**
+   * Updated At
+   * @format date-time
+   */
+  updated_at: string;
+  /** Version */
+  version: number;
+}
+
+/** RuleItem */
+export interface RuleItem {
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  terms: RuleTermsItem;
+}
+
+/** RuleTermsItem */
+export interface RuleTermsItem {
+  /**
+   * What a rule prices. Pay at a point is not here: it is the commission in the point's
+   * terms.
+   */
+  leg_kind: LegKind;
+  price: PriceItem;
+  service: Service;
+  /** Weight From G */
+  weight_from_g: number;
+  /** Weight To G */
+  weight_to_g: number;
+  /** Zone From */
+  zone_from: string | null;
+  /** Zone To */
+  zone_to: string | null;
+}
+
 /**
  * SavedBy
  * Who saved a record, without a name: the reader may work for another organisation.
@@ -68,6 +1005,347 @@ export interface SavedBy {
   organisation_id: string | null;
   /** Role */
   role: string | null;
+}
+
+/** ScheduleItem */
+export interface ScheduleItem {
+  /** Exceptions */
+  exceptions: DayExceptionItem[];
+  /** Weekly */
+  weekly: WeekdayHoursItem[];
+}
+
+/** ScheduleReplacement */
+export interface ScheduleReplacement {
+  /**
+   * Exceptions
+   * @maxItems 100
+   */
+  exceptions: DayExceptionModel[];
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+  /**
+   * Weekly
+   * @maxItems 28
+   */
+  weekly: WeekdayHoursModel[];
+}
+
+/**
+ * ScheduleView
+ * version is the location's.
+ */
+export interface ScheduleView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  schedule: ScheduleItem;
+  /** Version */
+  version: number;
+}
+
+/** SettingChangeItem */
+export interface SettingChangeItem {
+  /**
+   * Changed By
+   * @format uuid
+   */
+  changed_by: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Effective From
+   * @format date-time
+   */
+  effective_from: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Revision */
+  revision: number;
+  /** Value */
+  value: number | string;
+}
+
+/** SettingChangePage */
+export interface SettingChangePage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: SettingChangeItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** SettingItem */
+export interface SettingItem {
+  /** Allowed Scopes */
+  allowed_scopes: string[];
+  /** Default */
+  default: number | string;
+  /** Description */
+  description: string;
+  /**
+   * In Use
+   * False when nothing reads this setting yet.
+   */
+  in_use: boolean;
+  /** Kind */
+  kind: string;
+  /** Maximum */
+  maximum: number | null;
+  /** Minimum */
+  minimum: number | null;
+  /** Name */
+  name: string;
+  /**
+   * Source
+   * default, platform, organisation or location.
+   */
+  source: string;
+  /** Value */
+  value: number | string;
+  /** Version */
+  version: number;
+}
+
+/** SettingList */
+export interface SettingList {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: SettingItem[];
+}
+
+/**
+ * SettingUpdate
+ * version is the one read for the same scope, 0 when nothing was ever set there. Name the
+ * organisation or the location to change the value only for it.
+ */
+export interface SettingUpdate {
+  /** Effective From */
+  effective_from?: string | null;
+  /** Location Id */
+  location_id?: string | null;
+  /** Organisation Id */
+  organisation_id?: string | null;
+  /** Value */
+  value: number | string;
+  /**
+   * Version
+   * @min 0
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** SettingView */
+export interface SettingView {
+  /** Allowed Scopes */
+  allowed_scopes: string[];
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Default */
+  default: number | string;
+  /** Description */
+  description: string;
+  /**
+   * In Use
+   * False when nothing reads this setting yet.
+   */
+  in_use: boolean;
+  /** Kind */
+  kind: string;
+  /** Maximum */
+  maximum: number | null;
+  /** Minimum */
+  minimum: number | null;
+  /** Name */
+  name: string;
+  /**
+   * Source
+   * default, platform, organisation or location.
+   */
+  source: string;
+  /** Value */
+  value: number | string;
+  /** Version */
+  version: number;
+}
+
+/** Size */
+export interface Size {
+  /**
+   * Height Mm
+   * @min 1
+   * @max 10000
+   */
+  height_mm: number;
+  /**
+   * Length Mm
+   * @min 1
+   * @max 10000
+   */
+  length_mm: number;
+  /**
+   * Weight G
+   * @min 1
+   * @max 1000000
+   */
+  weight_g: number;
+  /**
+   * Width Mm
+   * @min 1
+   * @max 10000
+   */
+  width_mm: number;
+}
+
+/**
+ * TermsReplacement
+ * version is 0 when the location has no terms yet.
+ */
+export interface TermsReplacement {
+  /** Commission Per Parcel */
+  commission_per_parcel: number | string;
+  /**
+   * Currency
+   * @pattern ^[A-Z]{3}$
+   */
+  currency: string;
+  /**
+   * Effective From
+   * @format date
+   */
+  effective_from: string;
+  /**
+   * Max Hold Days
+   * @min 1
+   * @max 90
+   */
+  max_hold_days: number;
+  /**
+   * Max Parcels
+   * @min 1
+   * @max 100000
+   */
+  max_parcels: number;
+  /**
+   * Version
+   * @min 0
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** WeekdayHoursItem */
+export interface WeekdayHoursItem {
+  hours: HoursItem;
+  /** Weekday */
+  weekday: number;
+}
+
+/** WeekdayHoursModel */
+export interface WeekdayHoursModel {
+  /**
+   * Closes
+   * @format time
+   */
+  closes: string;
+  /**
+   * Opens
+   * @format time
+   */
+  opens: string;
+  /**
+   * Weekday
+   * 0 is Monday.
+   * @min 0
+   * @max 6
+   */
+  weekday: number;
+}
+
+export namespace Destinations {
+  /**
+   * No description
+   * @tags capacity
+   * @name ListDestinationsDestinationsGet
+   * @summary List Destinations
+   * @request GET:/destinations
+   */
+  export namespace ListDestinationsDestinationsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+      /** Kind */
+      kind?: LocationKind | null;
+      /** Area */
+      area?: string | null;
+      /**
+       * Open Now
+       * @default false
+       */
+      open_now?: boolean;
+      /** Length Mm */
+      length_mm?: number | null;
+      /** Width Mm */
+      width_mm?: number | null;
+      /** Height Mm */
+      height_mm?: number | null;
+      /** Weight G */
+      weight_g?: number | null;
+      /** Latitude */
+      latitude?: number | null;
+      /** Longitude */
+      longitude?: number | null;
+      /**
+       * Radius M
+       * @min 1
+       * @max 100000
+       * @default 5000
+       */
+      radius_m?: number;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = DestinationList;
+  }
 }
 
 export namespace Health {
@@ -99,5 +1377,927 @@ export namespace Health {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = Record<string, string>;
+  }
+}
+
+export namespace Locations {
+  /**
+   * No description
+   * @tags locations
+   * @name ListLocationsLocationsGet
+   * @summary List Locations
+   * @request GET:/locations
+   */
+  export namespace ListLocationsLocationsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+      /** Kind */
+      kind?: LocationKind | null;
+      /** Status */
+      status?: LocationStatus | null;
+      /** Area */
+      area?: string | null;
+      /**
+       * Open Now
+       * @default false
+       */
+      open_now?: boolean;
+      /** Length Mm */
+      length_mm?: number | null;
+      /** Width Mm */
+      width_mm?: number | null;
+      /** Height Mm */
+      height_mm?: number | null;
+      /** Weight G */
+      weight_g?: number | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = LocationPage;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name RegisterLocationLocationsPost
+   * @summary Register Location
+   * @request POST:/locations
+   */
+  export namespace RegisterLocationLocationsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewLocation;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = LocationView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ReadLocationLocationsLocationIdGet
+   * @summary Read Location
+   * @request GET:/locations/{location_id}
+   */
+  export namespace ReadLocationLocationsLocationIdGet {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = LocationView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ChangeLocationLocationsLocationIdPatch
+   * @summary Change Location
+   * @request PATCH:/locations/{location_id}
+   */
+  export namespace ChangeLocationLocationsLocationIdPatch {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = LocationChanges;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = LocationView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ActivateLocationLocationsLocationIdActivatePost
+   * @summary Activate Location
+   * @request POST:/locations/{location_id}/activate
+   */
+  export namespace ActivateLocationLocationsLocationIdActivatePost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = LocationVersion;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = LocationView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ClearFaultLocationsLocationIdClearFaultPost
+   * @summary Clear Fault
+   * @request POST:/locations/{location_id}/clear-fault
+   */
+  export namespace ClearFaultLocationsLocationIdClearFaultPost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = LocationVersion;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = LocationView;
+  }
+
+  /**
+   * No description
+   * @tags capacity
+   * @name DrainLocationLocationsLocationIdDrainPost
+   * @summary Drain Location
+   * @request POST:/locations/{location_id}/drain
+   */
+  export namespace DrainLocationLocationsLocationIdDrainPost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = LocationVersion;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = OccupancyView;
+  }
+
+  /**
+   * No description
+   * @tags capacity
+   * @name ListHoldsLocationsLocationIdHoldsGet
+   * @summary List Holds
+   * @request GET:/locations/{location_id}/holds
+   */
+  export namespace ListHoldsLocationsLocationIdHoldsGet {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = HoldPage;
+  }
+
+  /**
+   * No description
+   * @tags capacity
+   * @name ReadOccupancyLocationsLocationIdOccupancyGet
+   * @summary Read Occupancy
+   * @request GET:/locations/{location_id}/occupancy
+   */
+  export namespace ReadOccupancyLocationsLocationIdOccupancyGet {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = OccupancyView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ReadOpeningHoursLocationsLocationIdOpeningHoursGet
+   * @summary Read Opening Hours
+   * @request GET:/locations/{location_id}/opening-hours
+   */
+  export namespace ReadOpeningHoursLocationsLocationIdOpeningHoursGet {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = ScheduleView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ReplaceOpeningHoursLocationsLocationIdOpeningHoursPut
+   * @summary Replace Opening Hours
+   * @request PUT:/locations/{location_id}/opening-hours
+   */
+  export namespace ReplaceOpeningHoursLocationsLocationIdOpeningHoursPut {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ScheduleReplacement;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ScheduleView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ReportFaultLocationsLocationIdReportFaultPost
+   * @summary Report Fault
+   * @request POST:/locations/{location_id}/report-fault
+   */
+  export namespace ReportFaultLocationsLocationIdReportFaultPost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = LocationVersion;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = LocationView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ReadTermsLocationsLocationIdTermsGet
+   * @summary Read Terms
+   * @request GET:/locations/{location_id}/terms
+   */
+  export namespace ReadTermsLocationsLocationIdTermsGet {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = PointTermsView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ReplaceTermsLocationsLocationIdTermsPut
+   * @summary Replace Terms
+   * @request PUT:/locations/{location_id}/terms
+   */
+  export namespace ReplaceTermsLocationsLocationIdTermsPut {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = TermsReplacement;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = PointTermsView;
+  }
+}
+
+export namespace Quotes {
+  /**
+   * No description
+   * @tags pricing
+   * @name ReadQuoteQuotesGet
+   * @summary Read Quote
+   * @request GET:/quotes
+   */
+  export namespace ReadQuoteQuotesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * From Area
+       * @minLength 1
+       * @maxLength 200
+       */
+      from_area: string;
+      /** To Area */
+      to_area?: string | null;
+      /** Location Id */
+      location_id?: string | null;
+      /** Length Mm */
+      length_mm?: number | null;
+      /** Width Mm */
+      width_mm?: number | null;
+      /** Height Mm */
+      height_mm?: number | null;
+      /** Weight G */
+      weight_g?: number | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = QuoteView;
+  }
+}
+
+export namespace RateCards {
+  /**
+   * No description
+   * @tags pricing
+   * @name ListRateCardsRateCardsGet
+   * @summary List Rate Cards
+   * @request GET:/rate-cards
+   */
+  export namespace ListRateCardsRateCardsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+      /** Status */
+      status?: CardStatus | null;
+      /** Kind */
+      kind?: CardKind | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = RateCardPage;
+  }
+
+  /**
+   * No description
+   * @tags pricing
+   * @name DraftRateCardRateCardsPost
+   * @summary Draft Rate Card
+   * @request POST:/rate-cards
+   */
+  export namespace DraftRateCardRateCardsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewRateCard;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = RateCardView;
+  }
+
+  /**
+   * No description
+   * @tags pricing
+   * @name ListPublishedRateCardsRateCardsPublishedGet
+   * @summary List Published Rate Cards
+   * @request GET:/rate-cards/published
+   */
+  export namespace ListPublishedRateCardsRateCardsPublishedGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = PublishedRateCardPage;
+  }
+
+  /**
+   * No description
+   * @tags pricing
+   * @name ReadPublishedRateCardRateCardsPublishedCardIdGet
+   * @summary Read Published Rate Card
+   * @request GET:/rate-cards/published/{card_id}
+   */
+  export namespace ReadPublishedRateCardRateCardsPublishedCardIdGet {
+    export type RequestParams = {
+      /**
+       * Card Id
+       * @format uuid
+       */
+      cardId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = PublishedRateCardView;
+  }
+
+  /**
+   * No description
+   * @tags pricing
+   * @name ReadRateCardRateCardsCardIdGet
+   * @summary Read Rate Card
+   * @request GET:/rate-cards/{card_id}
+   */
+  export namespace ReadRateCardRateCardsCardIdGet {
+    export type RequestParams = {
+      /**
+       * Card Id
+       * @format uuid
+       */
+      cardId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = RateCardView;
+  }
+
+  /**
+   * No description
+   * @tags pricing
+   * @name RewriteRateCardRateCardsCardIdPut
+   * @summary Rewrite Rate Card
+   * @request PUT:/rate-cards/{card_id}
+   */
+  export namespace RewriteRateCardRateCardsCardIdPut {
+    export type RequestParams = {
+      /**
+       * Card Id
+       * @format uuid
+       */
+      cardId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RateCardReplacement;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = RateCardView;
+  }
+
+  /**
+   * No description
+   * @tags pricing
+   * @name PublishRateCardRateCardsCardIdPublishPost
+   * @summary Publish Rate Card
+   * @request POST:/rate-cards/{card_id}/publish
+   */
+  export namespace PublishRateCardRateCardsCardIdPublishPost {
+    export type RequestParams = {
+      /**
+       * Card Id
+       * @format uuid
+       */
+      cardId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Publication;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = RateCardView;
+  }
+
+  /**
+   * No description
+   * @tags pricing
+   * @name RetireRateCardRateCardsCardIdRetirePost
+   * @summary Retire Rate Card
+   * @request POST:/rate-cards/{card_id}/retire
+   */
+  export namespace RetireRateCardRateCardsCardIdRetirePost {
+    export type RequestParams = {
+      /**
+       * Card Id
+       * @format uuid
+       */
+      cardId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RateCardVersion;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = RateCardView;
+  }
+}
+
+export namespace Settings {
+  /**
+   * No description
+   * @tags settings
+   * @name ListSettingsSettingsGet
+   * @summary List Settings
+   * @request GET:/settings
+   */
+  export namespace ListSettingsSettingsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Organisation Id */
+      organisation_id?: string | null;
+      /** Location Id */
+      location_id?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = SettingList;
+  }
+
+  /**
+   * No description
+   * @tags settings
+   * @name ReadSettingSettingsNameGet
+   * @summary Read Setting
+   * @request GET:/settings/{name}
+   */
+  export namespace ReadSettingSettingsNameGet {
+    export type RequestParams = {
+      /**
+       * Name
+       * @maxLength 80
+       * @pattern ^[a-z_]+\.[a-z_]+$
+       */
+      name: string;
+    };
+    export type RequestQuery = {
+      /** Organisation Id */
+      organisation_id?: string | null;
+      /** Location Id */
+      location_id?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = SettingView;
+  }
+
+  /**
+   * No description
+   * @tags settings
+   * @name ChangeSettingSettingsNamePut
+   * @summary Change Setting
+   * @request PUT:/settings/{name}
+   */
+  export namespace ChangeSettingSettingsNamePut {
+    export type RequestParams = {
+      /**
+       * Name
+       * @maxLength 80
+       * @pattern ^[a-z_]+\.[a-z_]+$
+       */
+      name: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = SettingUpdate;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SettingView;
+  }
+
+  /**
+   * No description
+   * @tags settings
+   * @name ReadSettingHistorySettingsNameHistoryGet
+   * @summary Read Setting History
+   * @request GET:/settings/{name}/history
+   */
+  export namespace ReadSettingHistorySettingsNameHistoryGet {
+    export type RequestParams = {
+      /**
+       * Name
+       * @maxLength 80
+       * @pattern ^[a-z_]+\.[a-z_]+$
+       */
+      name: string;
+    };
+    export type RequestQuery = {
+      /** Organisation Id */
+      organisation_id?: string | null;
+      /** Location Id */
+      location_id?: string | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /** X-Stub-User */
+      "x-stub-user"?: string | null;
+      /** X-Stub-Organisation */
+      "x-stub-organisation"?: string | null;
+      /** X-Stub-Role */
+      "x-stub-role"?: string | null;
+    };
+    export type ResponseBody = SettingChangePage;
   }
 }

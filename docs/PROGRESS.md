@@ -14,3 +14,6 @@ One line per finished prompt.
 - P32 (2026-12-24): locker and device simulator with signed event format 1, shared vectors for Ed25519 and P-256, power-cut and fault scenarios and a reference server.
 - Design (2026-12-24): seller and rider screen prompts; payment methods widened to M-Pesa, Airtel Money, bank or PesaLink, and crypto through a provider (ADR 0018).
 - P20 (2026-12-24): field app offline event log in signed event format 1 with shared vectors, stop on conflict and resend after a lost answer; not yet run on a phone.
+- P13 (2026-12-24): locations with opening hours, point terms, state machine, paged lists and destination search; activation stays closed until contract, compliance and device records exist.
+- P14 (2026-12-24): capacity holds that never exceed a point's limit under concurrent reservations, draining, and a worker job that releases expired reservations.
+- P15 (2026-12-24): settings registry with effective dates and scopes, rate cards and quotes with a breakdown by payee; admin screens and stored bookings still to do.

@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from types import FrameType
 
 from app.consumers import CONSUMERS
+from app.jobs import JOBS
 from app.shared.clock import SystemClock
 from app.shared.consumers import Consumers, Lane
 from app.shared.engine import build_engine, build_sessions
@@ -43,7 +44,7 @@ def main(arguments: Sequence[str], consumers: Consumers = CONSUMERS) -> None:
     )
     transactions = Transactions(build_sessions(engine), consumers)
     try:
-        Runner(transactions, consumers, SystemClock(), lanes=lanes).run(stop)
+        Runner(transactions, consumers, SystemClock(), lanes=lanes, jobs=JOBS).run(stop)
     finally:
         engine.dispose()
 
