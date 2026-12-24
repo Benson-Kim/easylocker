@@ -120,7 +120,10 @@ class CustodyFacts:
 
 @dataclass(frozen=True)
 class AcceptedCustody:
-    """A custody event the shared rule decided to apply."""
+    """A custody event the shared rule decided to apply.
+
+    `effective_at` is the rule's `effective_time_ms`, which an applied event always has.
+    """
 
     event: CustodyEvent
     decision: Decision

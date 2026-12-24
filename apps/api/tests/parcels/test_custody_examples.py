@@ -3,7 +3,9 @@ from datetime import timedelta
 
 import pytest
 
+from app.features.parcels.domain.facts import ConfirmedPair
 from app.features.parcels.domain.parcel import Parcel
+from easylocker_rules import Decision
 
 HOUR = timedelta(hours=1)
 
@@ -123,3 +125,58 @@ def test_put_back_inside_and_outside_the_dispute_window(field):
         shop = field.device(field.point, "device-point")
         assert field.report(parcel, shop, event, at).outcome == outcome
         assert parcel.status == ("DISPUTED" if outcome == "APPLY" else "DELIVERED")
+
+
+def test_a_repeat_from_the_same_holder_keeps_the_liability(field, carried):
+    hand_in = field.event("TRANSFER", field.rider, field.point, "h-1", field.now)
+    field.report(carried, field.device(field.rider), hand_in, field.now)
+    settled = carried.record
+
+    spare = field.device(field.rider, "spare-phone")
+    repeat = field.report(carried, spare, hand_in, field.now)
+    assert (repeat.outcome, repeat.flags) == ("DUPLICATE", ())
+    assert carried.record is settled
+    assert carried.liable_holder == field.rider
+
+
+def test_a_code_spent_twice_under_one_handover_id_is_a_conflict(field, carried):
+    phone_1, phone_2 = (field.device(field.point, name) for name in ("phone-1", "phone-2"))
+    arrive = field.event("TRANSFER", field.rider, field.point, "h-0", field.now)
+    field.report(carried, phone_1, arrive, field.now)
+    given = handover(field, field.point, "h-1", field.now)
+    field.report(carried, phone_1, given, field.now, purpose="HANDOVER")
+    settled = carried.record
+
+    second = field.report(carried, phone_2, given, field.now, purpose="HANDOVER")
+    assert (second.outcome, second.reason) == ("CONFLICT", "GRANT_REUSED")
+    assert carried.record is settled
+
+
+def test_paper_confirms_a_hand_off_already_reported_by_the_rider(field, carried):
+    hand_in = field.event("TRANSFER", field.rider, field.hub, "line-1", field.now)
+    field.report(carried, field.device(field.rider), hand_in, field.now)
+    keyed = replace(hand_in, kind="MANUAL")
+    decision = field.report(carried, field.device(field.hub), keyed, field.now, paper=True)
+    assert decision.outcome == "DUPLICATE"
+    assert carried.liable_holder == field.hub
+
+
+def test_a_clock_set_back_does_not_move_the_delivery_earlier(field, carried):
+    shop = field.device(field.point)
+    arrive = field.event("TRANSFER", field.rider, field.point, "h-0", field.now + HOUR)
+    field.report(carried, shop, arrive, field.now + HOUR)
+    given = handover(field, field.point, "h-1", field.now)
+    decision = field.report(carried, shop, given, field.now + 2 * HOUR, purpose="HANDOVER")
+    assert (decision.outcome, decision.flags) == ("APPLY", ("CLOCK_SUSPECT",))
+    assert carried.record.delivery.delivered_at == field.now + HOUR
+
+
+def test_two_open_hand_offs_with_one_id_are_told_apart(field):
+    parcel = Parcel(field.record("IN_TRANSIT"))
+    first, second = (
+        field.move(parcel, "TRANSFER", to, flags=("UNCONFIRMED",), handover_id="h-1")
+        for to in (field.hub, field.other_rider)
+    )
+    pair = Decision("DUPLICATE", flags=("CONFIRMS_PAIR",))
+    parcel.confirm_handover(ConfirmedPair(second, pair), field.now)
+    assert [item.to_holder for item in parcel.record.unconfirmed] == [first.to_holder]

@@ -45,6 +45,7 @@ from easylocker_rules import (
     Grant,
     Holder,
     Receipt,
+    effective_time_ms,
     judge_event,
 )
 
@@ -249,6 +250,7 @@ class Field(World):
         self.applied = {}
         self.consumed = {}
         self.sequences = {}
+        self.effective = {}
 
     def device(self, holder, name=None, **changes):
         speaks = {
@@ -262,9 +264,14 @@ class Field(World):
     def report(self, parcel, device, event, received_at, *, leg_kind=None, purpose=None, **extra):
         sequence = extra.get("sequence") or self.sequences.get(device.id, 0) + 1
         self.sequences[device.id] = sequence
+        receipt = Receipt(
+            sequence, True, True, "NEW", ms(received_at), self.effective.get(device.id)
+        )
+        effective_ms = effective_time_ms(event.occurred_at_ms, receipt, self.settings.clock_skew_ms)
+        self.effective[device.id] = effective_ms
         decision = judge_event(
             event,
-            Receipt(sequence, True, True, "NEW", ms(received_at), None),
+            receipt,
             CustodyContext(
                 device=device,
                 parcel=parcel.for_custody_rule(self.paid),
@@ -276,10 +283,11 @@ class Field(World):
             ),
         )
         if decision.outcome == "APPLY":
-            effective_at = EPOCH + timedelta(milliseconds=event.occurred_at_ms)
+            effective_at = EPOCH + timedelta(milliseconds=effective_ms)
             accepted = AcceptedCustody(event, decision, device.id, effective_at)
             parcel.apply_custody(accepted, self.facts(), received_at)
             self.applied[event.handover_id] = AppliedHandover(
+                event.kind,
                 event.handover_id,
                 parcel.id,
                 device.id,

@@ -436,12 +436,12 @@ class Parcel:
         """Ends the releasing side's liability, in any state. Not in doubt: a no-op."""
         self._require_own(pair.event.parcel_id)
         waiting = self._record.unconfirmed
-        found = [item for item in waiting if item.handover_id == pair.event.handover_id]
-        if not found:
+        same_id = [item for item in waiting if item.handover_id == pair.event.handover_id]
+        if not same_id:
             return
-        handoff = found[0]
         ends = (pair.event.from_holder, pair.event.to_holder)
-        if (handoff.from_holder, handoff.to_holder) != ends:
+        handoff = next((i for i in same_id if (i.from_holder, i.to_holder) == ends), None)
+        if handoff is None:
             raise CustodyMismatchError("the two halves name different holders")
         self._commit(
             now,
