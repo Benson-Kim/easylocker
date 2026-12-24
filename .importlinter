@@ -196,6 +196,17 @@ forbidden_modules =
     app.features.access_grants
     app.features.unlock_commands
 
+[importlinter:contract:access-grants-build-on-parcels-and-settings]
+name = Access grants follow parcels and read settings, and know no other feature
+type = forbidden
+source_modules =
+    app.features.access_grants
+forbidden_modules =
+    app.features.capacity
+    app.features.identity
+    app.features.locations
+    app.features.pricing
+
 [importlinter:contract:places-and-prices-build-on-each-other]
 name = Pricing builds on capacity, capacity on locations, locations on settings
 type = layers

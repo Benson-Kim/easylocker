@@ -32,6 +32,7 @@ TEST_KEYS = {
     for name, letter in {
         "request_hash_keys": "t",
         "login_code_keys": "c",
+        "grant_code_keys": "g",
         "tax_id_keys": "x",
         "tax_id_index_key": "i",
     }.items()

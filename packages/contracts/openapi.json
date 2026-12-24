@@ -1165,6 +1165,144 @@
         "title": "FieldProblem",
         "type": "object"
       },
+      "GrantItem": {
+        "description": "`held_by` says who receives the code. The code itself is never shown to anyone here.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "generation": {
+            "description": "Counts the codes made for this hand-off.",
+            "title": "Generation",
+            "type": "integer"
+          },
+          "held_by": {
+            "$ref": "#/components/schemas/HolderKind"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "leg_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leg Id"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/GrantPurpose"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GrantStatus"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "wrong_tries": {
+            "title": "Wrong Tries",
+            "type": "integer"
+          },
+          "wrong_tries_allowed": {
+            "title": "Wrong Tries Allowed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parcel_id",
+          "leg_id",
+          "purpose",
+          "held_by",
+          "status",
+          "version",
+          "generation",
+          "wrong_tries",
+          "wrong_tries_allowed",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "GrantItem",
+        "type": "object"
+      },
+      "GrantPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GrantItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "GrantPage",
+        "type": "object"
+      },
+      "GrantPurpose": {
+        "enum": [
+          "collect",
+          "transfer",
+          "deposit",
+          "handover",
+          "return",
+          "service"
+        ],
+        "title": "GrantPurpose",
+        "type": "string"
+      },
+      "GrantStatus": {
+        "enum": [
+          "issued",
+          "pushed",
+          "armed",
+          "consumed",
+          "revoked",
+          "locked",
+          "expired"
+        ],
+        "title": "GrantStatus",
+        "type": "string"
+      },
       "HandoffView": {
         "description": "`unconfirmed` means only one side has reported it so far.",
         "properties": {
@@ -1331,6 +1469,18 @@
         ],
         "title": "HoldPage",
         "type": "object"
+      },
+      "HolderKind": {
+        "description": "The id is the seller's organisation, the parcel for its recipient, the rider or\ntechnician's user, or the location.",
+        "enum": [
+          "seller",
+          "recipient",
+          "rider",
+          "location",
+          "technician"
+        ],
+        "title": "HolderKind",
+        "type": "string"
       },
       "HoursItem": {
         "properties": {
@@ -3372,6 +3522,8 @@
       "Permission": {
         "description": "Everything a person can be allowed to do. A feature adds its own here, and identity says\nwhich roles hold it. Clients receive these values and build their menus from them.",
         "enum": [
+          "access_grants.manage",
+          "access_grants.resend_own",
           "audit.read",
           "cases.read",
           "claims.read",
@@ -4526,6 +4678,58 @@
         "title": "Removal",
         "type": "object"
       },
+      "ReplaceReason": {
+        "enum": [
+          "locked_out",
+          "seen_by_others",
+          "expired",
+          "not_working"
+        ],
+        "title": "ReplaceReason",
+        "type": "string"
+      },
+      "ReplaceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/ReplaceReason"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "ReplaceRequest",
+        "type": "object"
+      },
+      "ResendReason": {
+        "enum": [
+          "not_received",
+          "lost",
+          "phone_changed"
+        ],
+        "title": "ResendReason",
+        "type": "string"
+      },
+      "ResendRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/ResendReason"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ResendRequest",
+        "type": "object"
+      },
       "ReturnRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5061,6 +5265,26 @@
           "phone"
         ],
         "title": "SentPhone",
+        "type": "object"
+      },
+      "SentToSeller": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parcel_id",
+          "expires_at"
+        ],
+        "title": "SentToSeller",
         "type": "object"
       },
       "Service": {
@@ -5993,6 +6217,188 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/access-grants/{grant_id}/replace": {
+      "post": {
+        "description": "Makes a new code and sends it to the party that holds it. The old one stops working.\nAnswers with the new grant. A device that is offline may accept the old code until it hears\nof this.",
+        "operationId": "replace_access_grants__grant_id__replace_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "grant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Grant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Replace",
+        "tags": [
+          "access grants"
+        ]
+      }
+    },
+    "/access-grants/{grant_id}/resend": {
+      "post": {
+        "description": "Sends the same code to the party that holds it.",
+        "operationId": "resend_access_grants__grant_id__resend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "grant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Grant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Resend",
+        "tags": [
+          "access grants"
+        ]
+      }
+    },
     "/account/password-sign-in": {
       "put": {
         "description": "Every sign-in ends, this one included. Sign in again with the new password.",
@@ -8939,6 +9345,104 @@
         ]
       }
     },
+    "/parcels/{parcel_id}/access-grants": {
+      "get": {
+        "description": "Newest first.",
+        "operationId": "list_grants_parcels__parcel_id__access_grants_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Grants",
+        "tags": [
+          "access grants"
+        ]
+      }
+    },
     "/parcels/{parcel_id}/cancel": {
       "post": {
         "description": "Only before collection.",
@@ -9027,6 +9531,87 @@
         "summary": "Cancel",
         "tags": [
           "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/collect-code/resend": {
+      "post": {
+        "description": "Sends the seller their own code for the rider who collects. No other code can be asked\nfor here: the recipient's goes to the recipient.",
+        "operationId": "resend_collect_code_parcels__parcel_id__collect_code_resend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentToSeller"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Resend Collect Code",
+        "tags": [
+          "access grants"
         ]
       }
     },

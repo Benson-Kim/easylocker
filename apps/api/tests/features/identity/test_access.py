@@ -76,6 +76,10 @@ ROUTES = {
     "PUT /rate-cards/{card_id}": "rate_cards.manage",
     "POST /rate-cards/{card_id}/publish": "rate_cards.manage",
     "POST /rate-cards/{card_id}/retire": "rate_cards.manage",
+    "GET /parcels/{parcel_id}/access-grants": "access_grants.manage",
+    "POST /access-grants/{grant_id}/resend": "access_grants.manage",
+    "POST /access-grants/{grant_id}/replace": "access_grants.manage",
+    "POST /parcels/{parcel_id}/collect-code/resend": "access_grants.resend_own",
 }
 """Who may call each route. A new route is added here, so its rule is a decision someone made."""
 

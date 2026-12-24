@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
+from hmac import compare_digest
 from typing import cast
 from uuid import UUID
 
@@ -30,6 +31,7 @@ from easylocker_rules import (
     GrantUse,
     InvalidRuleInputError,
     VerifierState,
+    make_verifier,
     verify_handover_code,
 )
 from easylocker_rules.custody import GrantPurpose as RulePurpose
@@ -215,6 +217,27 @@ class AccessGrant:
         entry, sealed = sealer.seal(terms, phone_suffix)
         grant = cls(grant_id, scope, validity, sealed, sealer.key.id, generation)
         return IssuedGrant(grant, entry, (GrantIssued(grant_id),))
+
+    @property
+    def is_live(self) -> bool:
+        """By its status. Its time may be over before anyone has closed it."""
+        return self.status in _LIVE
+
+    def has_expired(self, now: datetime) -> bool:
+        return to_ms(now) >= self.sealed.terms.expires_at_ms
+
+    def confirms(self, entry: CodeEntry, handover_id: UUID, server_key: ServerKey) -> bool:
+        """Whether this is the same code typed again for the hand-off it was just used for, as
+        when an answer was lost. It changes nothing."""
+        if server_key.id != self.server_key_id:
+            raise InvalidGrantError("the grant was sealed with another key")
+        if not self.custody_event_due or self.consumed_handover_id != handover_id:
+            return False
+        try:
+            typed = make_verifier(server_key.secret, self.sealed.terms, entry)
+        except InvalidRuleInputError:
+            return False
+        return compare_digest(typed, self.sealed.verifier)
 
     def is_armed_on(self, device_id: UUID, now: datetime) -> bool:
         return self._is_live(now) and self.acknowledged_by_device.get(device_id, False)

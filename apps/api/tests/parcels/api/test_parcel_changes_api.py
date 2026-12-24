@@ -26,8 +26,10 @@ def test_cancelling_before_collection(seller, rows, query) -> None:
     assert (answer["status"], answer["version"], answer["can_cancel"]) == ("CANCELLED", 2, False)
     shown = seller.get(f"/parcels/{parcel['id']}").json()
     assert (shown["cancel_reason"], shown["cancel_note"]) == ("SOLD_ELSEWHERE", "Sold to a friend")
-    assert query("SELECT topic, consumer, subject_id::text FROM outbox") == [
-        ("parcel.cancelled", "parcels.release_space", parcel["id"])
+    assert query("SELECT topic, consumer, subject_id::text FROM outbox ORDER BY topic") == [
+        ("parcel.cancelled", "parcels.release_space", parcel["id"]),
+        ("parcel.changed", "tests.follow_parcel", parcel["id"]),
+        ("parcel.changed", "tests.follow_parcel", parcel["id"]),
     ]
     assert query("SELECT type FROM parcel_event ORDER BY parcel_version, ordinal") == [
         ("ParcelBooked",),
@@ -45,7 +47,7 @@ def test_a_repeated_cancel_answers_the_same_and_happens_once(seller, rows) -> No
     again = seller.send("POST", path, CANCEL, key=key)
 
     assert again.json() == first.json()
-    assert (rows("outbox"), rows("parcel_event")) == (1, 4)
+    assert (rows("outbox"), rows("parcel_event")) == (3, 4)
 
 
 @pytest.mark.parametrize("status", ["IN_TRANSIT", "AT_HUB", "AT_POINT", "DELIVERED", "CANCELLED"])
@@ -157,10 +159,10 @@ def test_the_announcement_carries_ids_only(seller, api) -> None:
     parcel = seller.book()
     seller.send("POST", f"/parcels/{parcel['id']}/cancel", {**CANCEL, "note": "private"})
     with api.state.kernel.transactions.sessions() as session:
-        (row,) = session.scalars(select(OutboxRow)).all()
+        rows = session.scalars(select(OutboxRow).order_by(OutboxRow.position)).all()
 
-    assert row.payload == {"version": 2}
-    assert row.subject_id == UUID(parcel["id"])
+    assert [row.payload for row in rows] == [{"version": 1}, {"version": 2}, {"version": 2}]
+    assert {row.subject_id for row in rows} == {UUID(parcel["id"])}
 
 
 def test_the_clock_is_the_servers(seller, clock: FrozenClock) -> None:

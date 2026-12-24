@@ -1,0 +1,224 @@
+from dataclasses import dataclass
+from uuid import UUID, uuid4
+
+from app.features.access_grants.commands.journal import GrantJournal
+from app.features.access_grants.commands.refusals import refusals
+from app.features.access_grants.domain.errors import TooManyCodesError
+from app.features.access_grants.domain.grant import (
+    AccessGrant,
+    GrantScope,
+    GrantStatus,
+    IssuedGrant,
+    Validity,
+)
+from app.features.access_grants.domain.holder import CodeHolder
+from app.features.access_grants.domain.needs import (
+    FOLLOWS_THE_PARCEL,
+    Need,
+    ParcelFacts,
+    needs_of,
+)
+from app.features.access_grants.domain.sealing import CodeSealer
+from app.features.access_grants.ports import (
+    AccessGrants,
+    CodeGenerator,
+    CodeVault,
+    GrantRules,
+    Parcels,
+    RulesInForce,
+    ServerKeys,
+    Stored,
+)
+from app.shared.errors import Conflict, NotFound
+from app.shared.request_context import RequestContext
+from app.shared.scope import Scope
+
+
+@dataclass(frozen=True)
+class GrantAsked:
+    """For a hand-off the parcel's state does not call for by itself: a transfer or a service."""
+
+    scope: GrantScope
+    holder: CodeHolder
+
+
+class Issuing:
+    """Makes and retires codes. Holds the parcel's lock, so one parcel's codes change one at a
+    time, and takes the grants' locks after it."""
+
+    def __init__(
+        self,
+        context: RequestContext,
+        parcels: Parcels,
+        grants: AccessGrants,
+        rules: GrantRules,
+        keys: ServerKeys,
+        vault: CodeVault,
+        codes: CodeGenerator,
+        journal: GrantJournal,
+    ) -> None:
+        self._context = context
+        self._parcels = parcels
+        self._grants = grants
+        self._rules = rules
+        self._sealer = CodeSealer(keys.current, codes)
+        self._vault = vault
+        self._journal = journal
+
+    def follow(self, parcel_id: UUID) -> None:
+        """Gives the parcel the codes its state needs and revokes the others. It reads the state
+        as it is now, so it may run late, twice or out of order."""
+        parcel = self._parcels.lock(Scope.all_organisations(), parcel_id)
+        if parcel is None:
+            return
+        needs = needs_of(parcel)
+        for stored in self._grants.live_of_parcel(parcel.id):
+            if not _still_wanted(stored.grant, parcel, needs):
+                self._revoke(stored, "parcel_moved_on")
+        for need in needs:
+            self._meet(need)
+
+    def issue(self, asked: GrantAsked) -> UUID:
+        """The same request again returns the grant that is already live."""
+        with refusals():
+            return self._issue_asked(asked)
+
+    def _issue_asked(self, asked: GrantAsked) -> UUID:
+        if asked.scope.purpose in FOLLOWS_THE_PARCEL:
+            raise Conflict("This code is made when the parcel needs it.", code="not_on_request")
+        parcel = self._parcels.lock(Scope.all_organisations(), asked.scope.parcel_id)
+        if parcel is None:
+            raise NotFound("Parcel not found.")
+        if parcel.has_ended or not parcel.has_open_leg(asked.scope.leg_id):
+            raise Conflict("The parcel has moved on.", code="grant_not_needed")
+        latest = self._latest(asked.scope)
+        need = Need(asked.scope, asked.holder)
+        if latest is None or latest.grant.status is GrantStatus.CONSUMED:
+            return self._issue(need, generation=1)
+        if latest.grant.status is GrantStatus.LOCKED:
+            raise Conflict(
+                "Too many wrong codes were typed. Replace the code.", code="grant_locked"
+            )
+        if not latest.grant.is_live:
+            if not self._may_follow(latest.grant):
+                raise TooManyCodesError("the hand-off had its last code")
+            return self._issue(need, generation=latest.grant.generation + 1)
+        if latest.grant.scope != asked.scope or latest.holder != asked.holder:
+            raise Conflict("Another party already has a code for this.", code="grant_exists")
+        return latest.grant.id
+
+    def replace(self, stored: Stored, parcel: ParcelFacts, *, because: str) -> Stored:
+        """A new code for the same hand-off. The old one stops working in this transaction."""
+        need = _need_for(stored, parcel)
+        if need is None:
+            raise Conflict("The parcel no longer needs this code.", code="grant_not_needed")
+        return self._replace(stored, need, because)
+
+    def revoke(self, stored: Stored, *, because: str) -> None:
+        self._revoke(stored, because)
+
+    def _revoke(self, stored: Stored, because: str) -> None:
+        events = stored.grant.revoke(self._context.now())
+        self._journal.save(stored, "access_grant.revoked", events, reason=because)
+
+    def _latest(self, scope: GrantScope) -> Stored | None:
+        """Closed first when its time is over, so that it does not stand in the way of a new one."""
+        latest = self._grants.latest(scope)
+        if latest is not None and latest.grant.expire(self._context.now()):
+            return self._journal.save(latest, "access_grant.expired")
+        return latest
+
+    def _meet(self, need: Need) -> None:
+        """A locked code waits for a person: someone was guessing. So does one code too many."""
+        latest = self._latest(need.scope)
+        if latest is None:
+            self._issue(need, generation=1)
+            return
+        grant = latest.grant
+        if grant.is_live:
+            if self._phone_changed(latest, need) and not self._replaced(
+                latest, need, "phone_changed"
+            ):
+                self._revoke(latest, "phone_changed")
+        elif grant.status is GrantStatus.CONSUMED:
+            if not grant.custody_event_due:
+                self._issue(need, generation=1)
+        elif grant.status is GrantStatus.EXPIRED and grant.replaced_by is None:
+            self._replaced(latest, need, "expired")
+        elif grant.status is not GrantStatus.LOCKED and self._may_follow(grant):
+            self._issue(need, generation=grant.generation + 1)
+
+    def _phone_changed(self, stored: Stored, need: Need) -> bool:
+        sealed = self._grants.sealed_code(stored.grant.id)
+        if need.phone_suffix is None or sealed is None:
+            return False
+        return self._vault.open(stored.grant.id, sealed).phone_suffix != need.phone_suffix
+
+    def _may_follow(self, grant: AccessGrant) -> bool:
+        if grant.generation < self._rules_now().limits.max_codes:
+            return True
+        self._journal.note("access_grant.limit_reached", grant)
+        return False
+
+    def _replaced(self, latest: Stored, need: Need, because: str) -> bool:
+        if not self._may_follow(latest.grant):
+            return False
+        self._replace(latest, need, because)
+        return True
+
+    def _replace(self, stored: Stored, need: Need, because: str) -> Stored:
+        rules = self._rules_now()
+        fresh = stored.grant.regenerate(
+            uuid4(),
+            self._validity(rules, need.scope),
+            need.phone_suffix,
+            rules.limits,
+            self._sealer,
+            self._context.now(),
+        )
+        self._journal.save(
+            stored, "access_grant.replaced", reason=because, successor_id=str(fresh.grant.id)
+        )
+        return self._add(fresh, stored.holder)
+
+    def _issue(self, need: Need, *, generation: int) -> UUID:
+        need.holder.require_fit(need.scope)
+        rules = self._rules_now()
+        fresh = AccessGrant.issue(
+            uuid4(),
+            need.scope,
+            self._validity(rules, need.scope),
+            need.phone_suffix,
+            rules.limits,
+            self._sealer,
+            self._context.now(),
+            generation,
+        )
+        return self._add(fresh, need.holder).grant.id
+
+    def _add(self, fresh: IssuedGrant, holder: CodeHolder) -> Stored:
+        stored = Stored(fresh.grant, holder, 1)
+        self._journal.add(stored, self._vault.seal(fresh.grant.id, fresh.entry))
+        return stored
+
+    def _rules_now(self) -> RulesInForce:
+        return self._rules.at(self._context.now())
+
+    def _validity(self, rules: RulesInForce, scope: GrantScope) -> Validity:
+        """Valid from a little before now, for a device whose clock is behind."""
+        now = self._context.now()
+        cap = rules.limits.cap_for(scope.delivery_mode)
+        return Validity(now - rules.clock_skew, now + cap)
+
+
+def _still_wanted(grant: AccessGrant, parcel: ParcelFacts, needs: tuple[Need, ...]) -> bool:
+    if grant.scope.purpose in FOLLOWS_THE_PARCEL:
+        return any(need.scope == grant.scope for need in needs)
+    return not parcel.has_ended and parcel.has_open_leg(grant.scope.leg_id)
+
+
+def _need_for(stored: Stored, parcel: ParcelFacts) -> Need | None:
+    scope, needs = stored.grant.scope, needs_of(parcel)
+    if not _still_wanted(stored.grant, parcel, needs):
+        return None
+    return next((need for need in needs if need.scope == scope), Need(scope, stored.holder))

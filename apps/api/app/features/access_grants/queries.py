@@ -1,0 +1,76 @@
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.features.access_grants.domain.grant import GrantStatus
+from app.features.access_grants.tables import LIVE_STATUSES, AccessGrantRow
+from app.shared.pagination import Page, PageRequest, fetch_page
+from app.shared.tenancy import within
+
+
+@dataclass(frozen=True)
+class GrantStanding:
+    """What staff see of a grant. Never the code, and never who guessed."""
+
+    id: UUID
+    parcel_id: UUID
+    leg_id: UUID | None
+    purpose: str
+    held_by: str
+    status: str
+    version: int
+    generation: int
+    wrong_tries: int
+    wrong_tries_allowed: int
+    expires_at: datetime
+    created_at: datetime
+
+
+class AccessGrantQueries:
+    """The caller has checked who may read the parcel."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def of_parcel(
+        self, parcel_id: UUID, request: PageRequest, now: datetime
+    ) -> Page[GrantStanding]:
+        page = fetch_page(
+            self._session,
+            within(select(AccessGrantRow), AccessGrantRow, AccessGrantRow.parcel_id == parcel_id),
+            request,
+            created_at=AccessGrantRow.created_at,
+            row_id=AccessGrantRow.id,
+        )
+        return Page([_standing(row, now) for row in page.items], page.next_cursor)
+
+    def one(self, grant_id: UUID, now: datetime) -> GrantStanding | None:
+        one = AccessGrantRow.id == grant_id
+        row = self._session.scalars(
+            within(select(AccessGrantRow), AccessGrantRow, one).execution_options(
+                populate_existing=True
+            )
+        ).one_or_none()
+        return _standing(row, now) if row else None
+
+
+def _standing(row: AccessGrantRow, now: datetime) -> GrantStanding:
+    """A code whose time is over is shown as expired, also before the worker has closed it."""
+    overdue = row.status in LIVE_STATUSES and row.expires_at <= now
+    return GrantStanding(
+        id=row.id,
+        parcel_id=row.parcel_id,
+        leg_id=row.leg_id,
+        purpose=row.purpose,
+        held_by=row.holder_kind,
+        status=GrantStatus.EXPIRED.value if overdue else row.status,
+        version=row.version,
+        generation=row.generation,
+        wrong_tries=row.attempts,
+        wrong_tries_allowed=row.attempt_limit,
+        expires_at=row.expires_at,
+        created_at=row.created_at,
+    )

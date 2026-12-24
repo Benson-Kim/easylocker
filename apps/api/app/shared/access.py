@@ -10,6 +10,8 @@ class Permission(str, Enum):
     """Everything a person can be allowed to do. A feature adds its own here, and identity says
     which roles hold it. Clients receive these values and build their menus from them."""
 
+    ACCESS_GRANTS_MANAGE = "access_grants.manage"
+    ACCESS_GRANTS_RESEND_OWN = "access_grants.resend_own"
     AUDIT_READ = "audit.read"
     CASES_READ = "cases.read"
     CLAIMS_READ = "claims.read"

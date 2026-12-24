@@ -20,12 +20,24 @@ export type Role =
 /** ReviewStatus */
 export type ReviewStatus = "pending" | "accepted" | "rejected";
 
+/** ResendReason */
+export type ResendReason = "not_received" | "lost" | "phone_changed";
+
+/** ReplaceReason */
+export type ReplaceReason =
+  | "locked_out"
+  | "seen_by_others"
+  | "expired"
+  | "not_working";
+
 /**
  * Permission
  * Everything a person can be allowed to do. A feature adds its own here, and identity says
  * which roles hold it. Clients receive these values and build their menus from them.
  */
 export type Permission =
+  | "access_grants.manage"
+  | "access_grants.resend_own"
   | "audit.read"
   | "cases.read"
   | "claims.read"
@@ -114,8 +126,39 @@ export type LegKind =
   | "return"
   | "platform_fee";
 
+/**
+ * HolderKind
+ * The id is the seller's organisation, the parcel for its recipient, the rider or
+ * technician's user, or the location.
+ */
+export type HolderKind =
+  | "seller"
+  | "recipient"
+  | "rider"
+  | "location"
+  | "technician";
+
 /** HoldKind */
 export type HoldKind = "reserved" | "occupied" | "evidence";
+
+/** GrantStatus */
+export type GrantStatus =
+  | "issued"
+  | "pushed"
+  | "armed"
+  | "consumed"
+  | "revoked"
+  | "locked"
+  | "expired";
+
+/** GrantPurpose */
+export type GrantPurpose =
+  | "collect"
+  | "transfer"
+  | "deposit"
+  | "handover"
+  | "return"
+  | "service";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -627,6 +670,66 @@ export interface FieldProblem {
   location: (string | number)[];
   /** Message */
   message: string;
+}
+
+/**
+ * GrantItem
+ * `held_by` says who receives the code. The code itself is never shown to anyone here.
+ */
+export interface GrantItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Generation
+   * Counts the codes made for this hand-off.
+   */
+  generation: number;
+  /**
+   * The id is the seller's organisation, the parcel for its recipient, the rider or
+   * technician's user, or the location.
+   */
+  held_by: HolderKind;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Leg Id */
+  leg_id: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  purpose: GrantPurpose;
+  status: GrantStatus;
+  /** Version */
+  version: number;
+  /** Wrong Tries */
+  wrong_tries: number;
+  /** Wrong Tries Allowed */
+  wrong_tries_allowed: number;
+}
+
+/** GrantPage */
+export interface GrantPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: GrantItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
 }
 
 /**
@@ -2055,6 +2158,22 @@ export interface Removal {
   version: number;
 }
 
+/** ReplaceRequest */
+export interface ReplaceRequest {
+  reason: ReplaceReason;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** ResendRequest */
+export interface ResendRequest {
+  reason: ResendReason;
+}
+
 /** ReturnRequest */
 export interface ReturnRequest {
   /**
@@ -2298,6 +2417,20 @@ export interface SentPhone {
    * @maxLength 32
    */
   phone: string;
+}
+
+/** SentToSeller */
+export interface SentToSeller {
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
 }
 
 /** SessionView */
@@ -2715,6 +2848,68 @@ export interface AppFeaturesParcelsRouterViewsLocationView {
   opening_hours: OpeningHoursView[];
   /** Status */
   status: string;
+}
+
+export namespace AccessGrants {
+  /**
+   * @description Makes a new code and sends it to the party that holds it. The old one stops working. Answers with the new grant. A device that is offline may accept the old code until it hears of this.
+   * @tags access grants
+   * @name ReplaceAccessGrantsGrantIdReplacePost
+   * @summary Replace
+   * @request POST:/access-grants/{grant_id}/replace
+   * @secure
+   */
+  export namespace ReplaceAccessGrantsGrantIdReplacePost {
+    export type RequestParams = {
+      /**
+       * Grant Id
+       * @format uuid
+       */
+      grantId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ReplaceRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = GrantItem;
+  }
+
+  /**
+   * @description Sends the same code to the party that holds it.
+   * @tags access grants
+   * @name ResendAccessGrantsGrantIdResendPost
+   * @summary Resend
+   * @request POST:/access-grants/{grant_id}/resend
+   * @secure
+   */
+  export namespace ResendAccessGrantsGrantIdResendPost {
+    export type RequestParams = {
+      /**
+       * Grant Id
+       * @format uuid
+       */
+      grantId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ResendRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = GrantItem;
+  }
 }
 
 export namespace Account {
@@ -3645,6 +3840,38 @@ export namespace Parcels {
   }
 
   /**
+   * @description Newest first.
+   * @tags access grants
+   * @name ListGrantsParcelsParcelIdAccessGrantsGet
+   * @summary List Grants
+   * @request GET:/parcels/{parcel_id}/access-grants
+   * @secure
+   */
+  export namespace ListGrantsParcelsParcelIdAccessGrantsGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = GrantPage;
+  }
+
+  /**
    * @description Only before collection.
    * @tags parcels
    * @name CancelParcelsParcelIdCancelPost
@@ -3672,6 +3899,36 @@ export namespace Parcels {
       "idempotency-key": string;
     };
     export type ResponseBody = ParcelStanding;
+  }
+
+  /**
+   * @description Sends the seller their own code for the rider who collects. No other code can be asked for here: the recipient's goes to the recipient.
+   * @tags access grants
+   * @name ResendCollectCodeParcelsParcelIdCollectCodeResendPost
+   * @summary Resend Collect Code
+   * @request POST:/parcels/{parcel_id}/collect-code/resend
+   * @secure
+   */
+  export namespace ResendCollectCodeParcelsParcelIdCollectCodeResendPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SentToSeller;
   }
 
   /**
