@@ -9,8 +9,9 @@ from pydantic import ValidationError
 from sqlalchemy import text
 
 from app.main import create_app
-from app.shared.http.dependencies import ReadSession
+from app.shared.http.dependencies import CurrentKernel
 from app.shared.http.middleware import MAX_BODY_BYTES, BodyLimit
+from app.shared.reference import reference_for
 from app.shared.settings import MigrationSettings, Settings
 
 NAME = "Wanjiku Kamau"
@@ -54,7 +55,7 @@ def test_an_undeclared_oversize_body_stops_at_the_limit(client, caller, rows, si
     response = client.post("/notes", content=endless(), headers=headers)
 
     assert (response.status_code, response.json()["error"]["code"]) == (413, "request_too_large")
-    assert response.json()["error"]["reference"] == response.headers["X-Request-Id"]
+    assert response.json()["error"]["reference"] == reference_for(response.headers["X-Request-Id"])
     assert rows("note") == 0
 
 
@@ -79,13 +80,27 @@ def test_docs_are_served_in_development(client) -> None:
     assert "/notes" in client.get("/openapi.json").json()["paths"]
 
 
+KEYS = f"1:{'k' * 32}"
+
+
 def environment(**values: str) -> dict[str, str]:
-    return {"database_url": "postgresql://u:p@h/d", "redis_url": "redis://h", **values}
+    return {
+        "database_url": "postgresql://u:p@h/d",
+        "redis_url": "redis://h",
+        "request_hash_keys": KEYS,
+        **values,
+    }
 
 
 @pytest.fixture
 def _bare_environment(monkeypatch) -> None:
-    for name in ("ENVIRONMENT", "STUB_ACTOR_ENABLED", "DATABASE_URL", "REDIS_URL"):
+    for name in (
+        "ENVIRONMENT",
+        "STUB_ACTOR_ENABLED",
+        "DATABASE_URL",
+        "REDIS_URL",
+        "REQUEST_HASH_KEYS",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -118,6 +133,7 @@ def test_settings_repr_has_no_password() -> None:
         environment="test",
         database_url="postgresql://u:hunter2@h/d",
         redis_url="redis://u:hunter2@h",
+        request_hash_keys=f"1:{'hunter2' * 5}",
     )
     migration = MigrationSettings(
         _env_file=None, migration_database_url="postgresql://u:hunter2@h/d"
@@ -134,6 +150,11 @@ def test_a_warning_is_logged_when_the_stub_is_on(capsys, database) -> None:
         assert ("app.stub_actor_enabled" in events) is enabled
 
 
+FEED = (
+    "INSERT INTO note_feed (id, message_id, note_id, topic, version, created_at) VALUES"
+    " (gen_random_uuid(), '3f2504e0-4f89-41d3-9a0c-0305e82c3301', gen_random_uuid(),"
+    " '{topic}', 1, now())"
+)
 INSERT = (
     "INSERT INTO note (id, organisation_id, title, body, status, wrong_guesses, version,"
     " created_at, updated_at) VALUES"
@@ -146,28 +167,24 @@ INSERT = (
 def broken(database):
     router = APIRouter()
 
+    def run(kernel, *statements: str) -> None:
+        def execute(session) -> None:
+            for statement in statements:
+                session.execute(text(statement))
+
+        kernel.read(execute)
+
     @router.get("/missing")
-    def missing(session: ReadSession) -> None:
-        session.execute(text(INSERT.format(title=NAME, status="NULL")))
+    def missing(kernel: CurrentKernel) -> None:
+        run(kernel, INSERT.format(title=NAME, status="NULL"))
 
     @router.get("/check")
-    def check(session: ReadSession) -> None:
-        session.execute(text(INSERT.format(title=NAME, status="'nonsense'")))
+    def check(kernel: CurrentKernel) -> None:
+        run(kernel, INSERT.format(title=NAME, status="'nonsense'"))
 
     @router.get("/duplicate")
-    def duplicate(session: ReadSession) -> None:
-        statement = "INSERT INTO note_feed VALUES ('{0}', '{0}', '{1}', 1, '{2}', now())"
-        same = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
-        other = "3f2504e0-4f89-41d3-9a0c-0305e82c3302"
-        columns = "(message_id, note_id, topic, version, id, created_at)"
-        for row_id in (same, other):
-            session.execute(
-                text(
-                    statement.format(same, NAME, row_id).replace(
-                        "feed VALUES", f"feed {columns} VALUES"
-                    )
-                )
-            )
+    def duplicate(kernel: CurrentKernel) -> None:
+        run(kernel, FEED.format(topic=NAME), FEED.format(topic=NAME))
 
     return create_app(settings_for(database), routers=[router])
 
@@ -199,3 +216,27 @@ def test_a_duplicate_is_a_conflict_and_names_the_constraint(broken, capsys) -> N
         "uq_note_feed_message_id",
         "note_feed",
     )
+
+
+@pytest.mark.parametrize(
+    "keys",
+    [
+        "",
+        "k" * 40,
+        "1:short",
+        f"0:{'k' * 32}",
+        f"1:{'k' * 32},1:{'j' * 32}",
+        f"1:CHANGE_ME{'k' * 32}",
+    ],
+)
+def test_an_unusable_hash_key_stops_the_start(keys: str) -> None:
+    with pytest.raises(ValidationError, match="request_hash_keys"):
+        Settings(_env_file=None, **environment(environment="test", request_hash_keys=keys))
+
+
+@pytest.mark.usefixtures("_bare_environment")
+def test_the_hash_key_is_required() -> None:
+    given = environment(environment="test")
+    del given["request_hash_keys"]
+    with pytest.raises(ValidationError, match="request_hash_keys"):
+        Settings(_env_file=None, **given)

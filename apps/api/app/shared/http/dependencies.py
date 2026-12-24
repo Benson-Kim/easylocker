@@ -1,9 +1,7 @@
-from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, Query, Request
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy.orm import Session
 
 from app.shared.http.actor import CurrentPerson
 from app.shared.http.kernel import Kernel, context_for, get_kernel
@@ -25,14 +23,6 @@ def request_context(
 
 
 CurrentContext = Annotated[RequestContext, Depends(request_context)]
-
-
-def read_session(kernel: CurrentKernel) -> Iterator[Session]:
-    with kernel.transactions.sessions() as session:
-        yield session
-
-
-ReadSession = Annotated[Session, Depends(read_session)]
 
 
 def page_request(

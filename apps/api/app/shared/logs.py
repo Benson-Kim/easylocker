@@ -7,6 +7,7 @@ from typing import Any
 
 from app.shared.failures import describe_failure
 from app.shared.redaction import redact, redact_text
+from app.shared.reference import reference_for
 
 UNREDACTABLE = "[unredactable]"
 
@@ -50,6 +51,7 @@ class JsonFormatter(logging.Formatter):
         request_id = request_id_in_scope.get()
         if request_id is not None:
             entry["request_id"] = request_id
+            entry["reference"] = reference_for(request_id)
         if record.exc_text:
             entry["exception"] = record.exc_text
         if record.stack_info:

@@ -16,6 +16,11 @@ SAMPLE = REPOSITORY_ROOT / "apps" / "api" / "devdb" / "sample"
 PUBLIC_FEATURE_MODULES = {"commands", "events", "queries", "wiring"}
 
 
+def is_domain(path: Path) -> bool:
+    """A feature's domain is domain.py, or a package called domain."""
+    return path.name == "domain.py" or path.parent.name == "domain"
+
+
 def status_writes(source: str, *, in_domain: bool) -> Iterator[int]:
     """Lines that set a status anywhere but on self inside the domain."""
     for node in ast.walk(ast.parse(source)):
@@ -48,7 +53,7 @@ def test_architecture_status_writers() -> None:
         f"{path.relative_to(REPOSITORY_ROOT)}:{line}"
         for root in (APP, WORKER, SAMPLE)
         for path in root.rglob("*.py")
-        for line in status_writes(path.read_text(), in_domain=path.name == "domain.py")
+        for line in status_writes(path.read_text(), in_domain=is_domain(path))
     ]
     assert offenders == []
 
@@ -98,6 +103,7 @@ def test_no_feature_file_is_outside_the_layer_rule() -> None:
         "consumers",
         "domain",
         "events",
+        "fakes",
         "policy",
         "ports",
         "queries",
@@ -112,6 +118,30 @@ def test_no_feature_file_is_outside_the_layer_rule() -> None:
         for path in folder.rglob("*.py")
     }
     assert found <= known
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("parcels/domain.py", True),
+        ("parcels/domain/parcel.py", True),
+        ("parcels/commands.py", False),
+        ("parcels/fakes.py", False),
+    ],
+)
+def test_a_domain_may_be_a_module_or_a_package(path: str, expected: bool) -> None:
+    assert is_domain(Path(path)) is expected
+
+
+def test_running_code_uses_no_fakes() -> None:
+    offenders = [
+        path.name
+        for path in running_code()
+        if path.stem != "fakes"
+        for node in ast.walk(ast.parse(path.read_text()))
+        if any("fakes" in module.split(".") for module in imported_modules(node))
+    ]
+    assert offenders == []
 
 
 def declared_topics(package: str) -> set[Topic]:

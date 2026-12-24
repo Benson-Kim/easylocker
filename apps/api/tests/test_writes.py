@@ -1,16 +1,35 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from threading import Barrier
+from typing import Annotated
 from uuid import uuid4
 
 import pytest
+from devdb.callers import settings_for
 from devdb.sample.commands import ArchiveNote, WriteNote
 from devdb.sample.policy import NotePolicy
-from devdb.sample.wiring import note_commands
-from fastapi import APIRouter
+from devdb.sample.router import ReadingView
+from devdb.sample.wiring import note_commands, submission_commands
+from fastapi import APIRouter, Depends
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
+from sqlalchemy import text
 
 from app.main import create_app
-from app.shared.errors import Forbidden
-from app.shared.http.writes import AnonymousWrites, SignedInWrites, event_intake_from
+from app.shared.errors import Forbidden, TooManyRequests, Unavailable
+from app.shared.http.batches import MAX_EVENTS_PER_BATCH
+from app.shared.http.dependencies import CurrentKernel
+from app.shared.http.middleware import MAX_BODY_BYTES
+from app.shared.http.writes import (
+    AnonymousWrites,
+    EventIntake,
+    Replay,
+    SignedInWrites,
+    event_intake_from,
+    replays,
+)
+from app.shared.outcomes import Refused
+from app.shared.reference import reference_for
 from app.shared.request_context import Actor, ActorKind, RequestContext
 from app.shared.sensitive import SensitiveValue
 
@@ -134,7 +153,9 @@ def test_a_replayed_refusal_is_not_counted_twice(caller, query) -> None:
     assert again.headers["Idempotency-Replayed"] == "true"
     assert query("SELECT wrong_guesses FROM note") == [(1,)]
     references = {response.json()["error"]["reference"] for response in (first, again)}
-    assert references == {first.headers["X-Request-Id"], again.headers["X-Request-Id"]}
+    assert references == {
+        reference_for(response.headers["X-Request-Id"]) for response in (first, again)
+    }
 
 
 def test_a_rebuilt_response_stores_only_what_the_route_keeps(caller, query) -> None:
@@ -174,8 +195,6 @@ class Narrow(BaseModel):
 
 
 def probe_app(database):
-    from devdb.callers import settings_for
-
     router = APIRouter()
 
     @router.post("/leaky")
@@ -207,3 +226,185 @@ def test_a_write_returns_only_what_the_view_declares(caller, database) -> None:
         response = client.post("/narrow", headers=headers)
 
     assert response.json() == {"title": "shown"}
+
+
+def test_a_view_with_a_code_is_refused_when_the_route_is_declared(database) -> None:
+    class Nested(BaseModel):
+        parcels: list[Leaky] | None
+
+    router = APIRouter()
+
+    @router.post("/leaky", response_model=Nested)
+    def leaky(writes: AnonymousWrites):
+        return writes.run(lambda uow: {"parcels": []}, view=Nested)
+
+    with pytest.raises(SensitiveValue, match=r"/leaky would store Leaky\.pickup_code"):
+        create_app(settings_for(database), routers=[router])
+
+
+def test_signed_in_checks_do_not_starve_the_writes_they_guard(database, rows) -> None:
+    router = APIRouter()
+    together = Barrier(30)
+
+    def authenticate(kernel: CurrentKernel) -> Actor:
+        kernel.read(lambda session: session.execute(text("SELECT pg_sleep(0.05)")))
+        return Actor.device(uuid4(), None)
+
+    @router.post("/checked")
+    def checked(intake: Annotated[EventIntake, Depends(event_intake_from(authenticate))]):
+        accepted = intake.apply(
+            lambda uow: submission_commands(uow).record_reading(1, "text") is not None
+        )
+        return intake.answer({"accepted": accepted}, view=ReadingView)
+
+    with TestClient(create_app(settings_for(database), routers=[router])) as client:
+
+        def call(_: int) -> int:
+            together.wait(30)
+            return client.post("/checked").status_code
+
+        with ThreadPoolExecutor(30) as pool:
+            assert list(pool.map(call, range(30))) == [200] * 30
+    assert rows("note_reading") == 30
+
+
+def test_a_revoked_device_is_refused(client, database, rows) -> None:
+    device = uuid4()
+    with database.cluster.connect_admin(database.name) as connection:
+        connection.execute("INSERT INTO note_revoked_device VALUES (%s, now())", [device])
+        connection.commit()
+
+    response = client.post(
+        "/notes/readings",
+        json={"sequence": 1, "text": "x"},
+        headers={"X-Sample-Device": str(device)},
+    )
+
+    assert response.status_code == 401
+    assert rows("note_reading") == 0
+
+
+def send_batch(client, device: str, texts: list[str]):
+    readings = [{"sequence": number, "text": text} for number, text in enumerate(texts, 1)]
+    return client.post(
+        "/notes/readings/batch", json={"readings": readings}, headers={"X-Sample-Device": device}
+    )
+
+
+def test_one_bad_event_does_not_stop_the_queue(client, query) -> None:
+    device = str(uuid4())
+    texts = ["one", "two", "bad \x00 byte", "four", "five", "six"]
+    replies = [send_batch(client, device, texts) for _ in range(2)]
+
+    outcomes = ["applied", "applied", "quarantined", "applied", "applied", "applied"]
+    for reply in replies:
+        assert reply.status_code == 200
+        assert [item["outcome"] for item in reply.json()["results"]] == outcomes
+        assert [item["sequence"] for item in reply.json()["results"]] == [1, 2, 3, 4, 5, 6]
+    assert query("SELECT sequence FROM note_reading ORDER BY sequence") == [
+        (1,),
+        (2,),
+        (4,),
+        (5,),
+        (6,),
+    ]
+    assert query("SELECT sequence, received, reason FROM note_quarantined_reading") == [
+        (3, b"bad \x00 byte", "unstorable")
+    ]
+
+
+def test_an_unwell_service_quarantines_nothing(api, client, clock, rows) -> None:
+    intake = EventIntake(
+        api.state.kernel, RequestContext(Actor.device(uuid4(), None), "request-1", clock)
+    )
+
+    def busy(uow, event) -> None:
+        raise Unavailable
+
+    with pytest.raises(Unavailable):
+        intake.apply_each([1], busy, lambda uow, event, reason: pytest.fail("quarantined"))
+
+
+def test_the_contract_states_the_batch_limits(client, api) -> None:
+    document = api.openapi()
+    readings = document["components"]["schemas"]["ReadingBatch"]["properties"]["readings"]
+    assert readings["maxItems"] == MAX_EVENTS_PER_BATCH
+    refusal = document["paths"]["/notes/readings/batch"]["post"]["responses"]["413"]
+    assert str(MAX_BODY_BYTES) in refusal["description"]
+    too_many = send_batch(client, str(uuid4()), ["x"] * (MAX_EVENTS_PER_BATCH + 1))
+    assert too_many.status_code == 422
+
+
+def throttled_app(database, clock, answer):
+    router = APIRouter()
+
+    @router.post("/throttled")
+    def throttled(writes: AnonymousWrites):
+        return writes.run(lambda uow: answer(), view=Narrow)
+
+    return create_app(settings_for(database), clock, routers=[router])
+
+
+def test_a_throttled_write_says_when_to_come_back(database, clock) -> None:
+    waits = [timedelta(seconds=90)]
+
+    def answer():
+        return Refused(TooManyRequests(waits.pop())) if waits else {"title": "done"}
+
+    headers = {"Idempotency-Key": "k" * 16}
+    with TestClient(throttled_app(database, clock, answer)) as client:
+        first = client.post("/throttled", headers=headers)
+        clock.advance(timedelta(seconds=30))
+        early = client.post("/throttled", headers=headers)
+        clock.advance(timedelta(seconds=60))
+        later = client.post("/throttled", headers=headers)
+
+    assert (first.status_code, first.headers["Retry-After"]) == (429, "90")
+    assert first.json()["error"]["code"] == "too_many_requests"
+    assert (early.status_code, early.headers["Retry-After"]) == (429, "60")
+    assert (later.status_code, later.json()) == (200, {"title": "done"})
+
+
+def test_a_raised_throttle_also_says_when(database, clock) -> None:
+    def answer():
+        raise TooManyRequests(timedelta(seconds=1.2))
+
+    with TestClient(throttled_app(database, clock, answer)) as client:
+        response = client.post("/throttled", headers={"Idempotency-Key": "k" * 16})
+
+    assert (response.status_code, response.headers["Retry-After"]) == (429, "2")
+
+
+class SignIn(BaseModel):
+    sign_in_id: str
+    access_token: str
+
+
+def test_a_lost_sign_in_answer_is_replaced_not_stored(database, query) -> None:
+    """The pattern for one-time answers: the repeat keeps the session and gets a new token."""
+    router = APIRouter()
+    tokens: dict[str, str] = {}
+
+    def issue(sign_in_id: str) -> SignIn:
+        tokens[sign_in_id] = f"token-{uuid4().hex}"
+        return SignIn(sign_in_id=sign_in_id, access_token=tokens[sign_in_id])
+
+    @router.post("/sign-in", response_model=SignIn)
+    @replays(
+        Replay.rebuilt(
+            keep=lambda answer: {"sign_in_id": answer.sign_in_id},
+            load=lambda uow, kept: issue(kept["sign_in_id"]),
+        )
+    )
+    def sign_in(writes: AnonymousWrites):
+        return writes.run(lambda uow: issue(uuid4().hex), view=SignIn)
+
+    headers = {"Idempotency-Key": "k" * 16}
+    with TestClient(create_app(settings_for(database), routers=[router])) as client:
+        first, again = (client.post("/sign-in", headers=headers).json() for _ in range(2))
+
+    assert first["sign_in_id"] == again["sign_in_id"]
+    assert first["access_token"] != again["access_token"]
+    assert tokens == {again["sign_in_id"]: again["access_token"]}
+    ((stored,),) = query("SELECT response::text FROM idempotency_record")
+    assert "token-" not in stored

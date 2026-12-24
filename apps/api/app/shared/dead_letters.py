@@ -43,7 +43,7 @@ class DeadLetters:
         now = self._uow.context.now()
         self._record("outbox.requeued", row, operator, reason)
         row.dead = False
-        row.attempts = 0
+        row.window_attempts = 0
         row.lost_claims = 0
         row.available_at = now
         row.due_since = now

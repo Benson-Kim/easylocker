@@ -11,7 +11,7 @@ import pytest
 from devdb.deliveries import STEADY, TOPIC, Recorder, consumer, every
 from sqlalchemy import text
 
-from app.shared.consumers import LEASE, Consumer, Consumers, Lane, PermanentFailure
+from app.shared.consumers import LEASE, Consumer, Consumers, Lane, PermanentFailure, RetryLater
 from app.shared.errors import Conflict, NotFound, Unavailable
 from app.shared.ports import AuditRecord, Subject, Topic
 from app.shared.request_context import ActorKind
@@ -19,6 +19,7 @@ from app.shared.retry import RetryPolicy
 from app.shared.uow import Transactions
 from worker.delivery import MAX_LOST_CLAIMS, LaneWorker
 from worker.retry import RetryBudget
+from worker.share import ThreadShare
 
 LATER = Topic("parcel.later")
 
@@ -245,6 +246,84 @@ def test_a_consumer_this_worker_lacks_waits_for_one_that_has_it(
     assert (stored().attempts, stored().dead) == (0, False)
     assert worker_for(sessions, clock, newer).deliver_next()
     assert len(handler.messages) == 1
+
+
+def test_a_topic_this_worker_lacks_waits_for_one_that_has_it(
+    sessions, clock, enqueue, stored
+) -> None:
+    handler, unaware = Recorder(), Recorder(PermanentFailure())
+    newer = consumer(handler, topics=(TOPIC, LATER))
+    enqueue(newer, topic=LATER)
+    older = worker_for(sessions, clock, consumer(unaware, topics=(TOPIC,)))
+
+    assert not older.deliver_next()
+    assert (stored().attempts, stored().dead, unaware.messages) == (0, False, [])
+    assert worker_for(sessions, clock, newer).deliver_next()
+    assert [message.topic for message in handler.messages] == [LATER.name]
+
+
+def test_a_new_message_goes_before_slow_retries(sessions, clock, enqueue) -> None:
+    handler = Recorder(*[TimeoutError()] * 5)
+    sample = consumer(handler)
+    worker = worker_for(sessions, clock, sample)
+    for number in range(5):
+        enqueue(sample, n=number)
+    assert drain(worker) == 5
+    clock.advance(timedelta(minutes=5))
+    enqueue(sample, n="new")
+
+    assert worker.deliver_next()
+    assert handler.messages[-1].payload == {"n": "new"}
+
+
+def test_a_handler_can_ask_for_more_time(sessions, clock, enqueue, stored, caplog) -> None:
+    answers = [RetryLater(timedelta(seconds=90)), None]
+    sample = consumer(lambda message, work: answers.pop(0))
+    enqueue(sample)
+    worker = worker_for(sessions, clock, sample)
+
+    with caplog.at_level("INFO"):
+        assert worker.deliver_next()
+    assert [(line.levelname, line.msg, line.exc_info) for line in caplog.records] == [
+        ("INFO", "outbox.postponed", None)
+    ]
+    assert (stored().done_at, stored().last_error) == (None, None)
+    clock.advance(timedelta(seconds=89))
+    assert not worker.deliver_next()
+    clock.advance(timedelta(seconds=1))
+    assert worker.deliver_next()
+    assert stored().done_at == clock.now()
+
+
+def test_waiting_for_an_answer_ends_with_the_window(sessions, clock, enqueue, stored) -> None:
+    told = []
+    sample = consumer(
+        lambda message, work: RetryLater(timedelta(minutes=10)),
+        retry=RetryPolicy(give_up_after=timedelta(hours=1)),
+        on_dead=lambda message, uow: told.append(message.id),
+    )
+    enqueue(sample)
+    worker = worker_for(sessions, clock, sample)
+    for _ in range(7):
+        assert worker.deliver_next()
+        clock.advance(timedelta(minutes=10))
+
+    assert (stored().dead, stored().last_error) == (True, "StillPending")
+    assert told == [stored().id]
+
+
+def test_a_failed_claim_gives_its_thread_back(sessions, clock, enqueue, monkeypatch) -> None:
+    sample = consumer(Recorder())
+    enqueue(sample)
+    share = ThreadShare({"sample": 1})
+    worker = worker_for(sessions, clock, sample, share=share)
+    monkeypatch.setattr(worker, "_take", lambda row, now: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        worker.deliver_next()
+    monkeypatch.undo()
+
+    assert worker.deliver_next()
+    assert share.full() == set()
 
 
 def test_a_death_is_reported_in_the_same_transaction(sessions, clock, enqueue, stored) -> None:

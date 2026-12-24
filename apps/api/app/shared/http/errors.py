@@ -1,11 +1,14 @@
 import logging
 from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta
+from math import ceil
 from typing import Any
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException
@@ -16,16 +19,17 @@ from app.shared.errors import (
     Forbidden,
     NotFound,
     TooLarge,
+    TooManyRequests,
     Unauthenticated,
     Unavailable,
     ValidationFailed,
 )
 from app.shared.failures import database_facts
 from app.shared.logs import log_event, request_id_in_scope
+from app.shared.reference import reference_for
+from app.shared.request_context import ActorKind
 
 logger = logging.getLogger(__name__)
-
-RETRY_AFTER = {"Retry-After": "2"}
 
 STATUS_BY_ERROR: Mapping[type[AppError], int] = {
     ValidationFailed: 422,
@@ -34,6 +38,7 @@ STATUS_BY_ERROR: Mapping[type[AppError], int] = {
     NotFound: 404,
     Conflict: 409,
     TooLarge: 413,
+    TooManyRequests: 429,
     Unavailable: 503,
 }
 CODE_BY_STATUS = {404: "not_found", 405: "method_not_allowed", 413: TooLarge.code}
@@ -47,11 +52,31 @@ class FieldProblem(BaseModel):
     message: str
 
 
+class SavedBy(BaseModel):
+    """Who saved a record, without a name: the reader may work for another organisation."""
+
+    kind: ActorKind
+    role: str | None
+    organisation_id: UUID | None
+
+
+class Clash(BaseModel):
+    """The record as it is now, for someone whose copy was out of date."""
+
+    version: int
+    values: dict[str, Any] = Field(description="The same shape as reading the record returns.")
+    saved_at: datetime | None
+    saved_by: SavedBy | None
+
+
 class ErrorDetail(BaseModel):
     code: str
     message: str
-    reference: str
+    reference: str = Field(
+        description="What to quote to support: two groups of four, such as E9TR 4K7M."
+    )
     fields: list[FieldProblem] = []
+    clash: Clash | None = Field(None, description="Sent with the code stale_version.")
 
 
 class ErrorBody(BaseModel):
@@ -71,21 +96,28 @@ def error_response(
     message: str,
     *,
     fields: Sequence[FieldProblem] = (),
+    clash: Clash | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
     detail = ErrorDetail(
         code=code,
         message=message,
-        reference=request_id_in_scope.get() or "unknown",
+        reference=reference_for(request_id_in_scope.get() or uuid4().hex),
         fields=list(fields),
+        clash=clash,
     )
-    return JSONResponse(ErrorBody(error=detail).model_dump(), status, headers=dict(headers or {}))
+    body = ErrorBody(error=detail).model_dump(mode="json")
+    return JSONResponse(body, status, headers=dict(headers or {}))
 
 
 def app_error_response(error: AppError) -> JSONResponse:
-    status = status_of(error)
-    headers = RETRY_AFTER if status == 503 else None
-    return error_response(status, error.code, error.message, headers=headers)
+    return error_response(
+        status_of(error), error.code, error.message, headers=retry_header(error.retry_after)
+    )
+
+
+def retry_header(wait: timedelta | None) -> dict[str, str]:
+    return {"Retry-After": str(max(1, ceil(wait.total_seconds())))} if wait is not None else {}
 
 
 def _field_problems(errors: Sequence[Any]) -> list[FieldProblem]:

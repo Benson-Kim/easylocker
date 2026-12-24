@@ -47,10 +47,21 @@ def test_a_requeued_message_gets_a_fresh_window_and_unblocks_its_subject(
         DeadLetters(uow).requeue(letter.id, **WHO)
 
     row = every(sessions)[0]
-    assert (row.attempts, row.dead, row.due_since) == (0, False, context.now())
+    assert (row.window_attempts, row.dead, row.due_since) == (0, False, context.now())
     assert worker.deliver_next()
     assert worker.deliver_next()
     assert [message.payload["n"] for message in handler.messages] == [1, 1, 2]
+
+
+def test_a_requeued_message_is_not_a_first_attempt(buried, sessions, context) -> None:
+    handler, worker, transactions = buried
+    with transactions.begin(context) as uow:
+        DeadLetters(uow).requeue(DeadLetters(uow).listing()[0].id, **WHO)
+    assert worker.deliver_next()
+
+    first, again = handler.messages
+    assert (first.attempt, first.redelivered) == (1, False)
+    assert (again.id, again.attempt, again.redelivered) == (first.id, 2, True)
 
 
 def test_a_skipped_message_is_never_sent_and_unblocks_its_subject(buried, context) -> None:

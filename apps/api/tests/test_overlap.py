@@ -12,6 +12,7 @@ from devdb.sample.domain import Note
 from app.shared.errors import StaleVersion
 from app.shared.idempotency import Outcome, WriteRequest, run_once
 from app.shared.request_context import Actor, RequestContext
+from app.shared.request_hash import RequestHasher
 from app.shared.scope import Scope
 
 
@@ -69,7 +70,7 @@ def test_two_edits_that_both_read_version_one_have_one_winner(transactions, cont
 def test_a_second_request_waits_for_the_first_with_the_same_key(
     transactions, context, database, first_fails: bool
 ) -> None:
-    request = WriteRequest(uuid4().hex, "scope", b"same")
+    request = WriteRequest(uuid4().hex, "scope", b"same", RequestHasher.parse(f"1:{'t' * 32}"))
     inside, release = threading.Event(), threading.Event()
     effects = []
 

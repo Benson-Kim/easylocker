@@ -2,16 +2,23 @@ from dataclasses import asdict
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.shared.scope import Scope
-from app.shared.tenancy import within
+from app.shared.tenancy import Reach, within
 from app.shared.versioning import update_versioned
 from devdb.sample.domain import Note
 from devdb.sample.ports import Reading
-from devdb.sample.tables import NoteReadingRow, NoteRow, NoteSuggestionRow
+from devdb.sample.tables import (
+    NoteLoanRow,
+    NoteReadingRow,
+    NoteRow,
+    NoteSuggestionRow,
+    QuarantinedReadingRow,
+    RevokedDeviceRow,
+)
 
 
 def to_note(row: NoteRow) -> Note:
@@ -56,8 +63,9 @@ class SqlNotes:
             self._session,
             NoteRow,
             note.id,
-            scope=scope,
+            reach=scope,
             expected_version=expected_version,
+            new_version=note.version,
             values={
                 "title": note.title,
                 "body": note.body,
@@ -86,6 +94,33 @@ class SqlReadings:
             .returning(NoteReadingRow.id)
         )
         return added.first() is not None
+
+    def quarantine(self, reading: Reading, reason: str) -> None:
+        self._session.execute(
+            insert(QuarantinedReadingRow)
+            .values(
+                device_id=reading.device_id,
+                sequence=reading.sequence,
+                received=reading.text.encode(),
+                reason=reason,
+                created_at=reading.received_at,
+            )
+            .on_conflict_do_nothing(index_elements=["device_id", "sequence"])
+        )
+
+
+def is_revoked(session: Session, device_id: UUID) -> bool:
+    return session.get(RevokedDeviceRow, device_id) is not None
+
+
+def reach_of_loans(scope: Scope) -> Reach:
+    """Lender and borrower both see a loan. Everyone else is told it does not exist."""
+    if scope.everything:
+        return scope
+    return or_(
+        NoteLoanRow.lender_organisation_id == scope.organisation_id,
+        NoteLoanRow.borrower_organisation_id == scope.organisation_id,
+    )
 
 
 class SqlSuggestions:

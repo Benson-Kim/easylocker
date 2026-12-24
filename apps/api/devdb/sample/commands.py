@@ -93,7 +93,8 @@ class NoteCommands:
         opened = note.unseal(command.guess, self._context.now())
         self._notes.save(self._scope(), note, before)
         action = "note.unsealed" if opened else "note.unseal_refused"
-        self._audit.record(AuditRecord(action, Subject("note", note.id), note.snapshot()))
+        subject = Subject("note", note.id)
+        self._audit.record(AuditRecord(action, subject, note.snapshot(), version=note.version))
         return note if opened else Refused(Forbidden("That is not right.", code="wrong_guess"))
 
     def _scope(self) -> Scope:
@@ -107,7 +108,7 @@ class NoteCommands:
 
     def _record(self, topic: Topic, note: Note) -> None:
         subject = Subject("note", note.id)
-        self._audit.record(AuditRecord(topic.name, subject, note.snapshot()))
+        self._audit.record(AuditRecord(topic.name, subject, note.snapshot(), version=note.version))
         self._outbox.enqueue(topic, {"version": note.version}, subject=subject)
 
 
@@ -128,15 +129,26 @@ class SubmissionCommands:
 
     def record_reading(self, sequence: int, text: str) -> bool:
         """False when the device repeats a reading. The first copy stands."""
+        reading = self._reading(sequence, text)
+        added = self._readings.add(reading)
+        if added:
+            self._note("note.reading", reading)
+        return added
+
+    def quarantine_reading(self, sequence: int, text: str, reason: str) -> None:
+        reading = self._reading(sequence, text)
+        self._readings.quarantine(reading, reason)
+        self._note("note.reading_quarantined", reading)
+
+    def _reading(self, sequence: int, text: str) -> Reading:
         device_id = self._context.actor.id
         if device_id is None:
             raise Forbidden
-        added = self._readings.add(Reading(device_id, sequence, text, self._context.now()))
-        if added:
-            self._audit.record(
-                AuditRecord("note.reading", Subject("device", device_id), {"sequence": sequence})
-            )
-        return added
+        return Reading(device_id, sequence, text, self._context.now())
+
+    def _note(self, action: str, reading: Reading) -> None:
+        subject = Subject("device", reading.device_id)
+        self._audit.record(AuditRecord(action, subject, {"sequence": reading.sequence}))
 
     def suggest(self, text: str) -> UUID:
         suggestion_id = uuid4()

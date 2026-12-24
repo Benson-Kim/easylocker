@@ -213,6 +213,7 @@ def test_app_start_does_not_migrate(empty_database: Database) -> None:
         database_url=empty_database.app_url,
         redis_url="redis://localhost:1/0",
         environment="test",
+        request_hash_keys=f"1:{'t' * 32}",
     )
 
     with TestClient(create_app(settings)) as client:

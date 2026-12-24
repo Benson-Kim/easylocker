@@ -1,16 +1,26 @@
 import logging
 import threading
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, exists, or_, select, update
+from sqlalchemy import and_, exists, or_, select, tuple_, update
 from sqlalchemy.orm import Session, aliased
 
 from app.shared.clock import Clock
-from app.shared.consumers import LEASE, Consumer, Consumers, Lane, Message, PermanentFailure, Work
+from app.shared.consumers import (
+    LEASE,
+    Consumer,
+    Consumers,
+    Lane,
+    Message,
+    PermanentFailure,
+    RetryLater,
+    Work,
+)
 from app.shared.errors import AppError, Conflict, Unavailable
 from app.shared.logs import log_event, request_id_in_scope
 from app.shared.outbox import OutboxRow
@@ -18,6 +28,7 @@ from app.shared.ports import Subject
 from app.shared.request_context import Actor, ActorKind, RequestContext
 from app.shared.uow import Transactions
 from worker.retry import RetryBudget
+from worker.share import ThreadShare
 
 logger = logging.getLogger("worker.outbox")
 
@@ -31,6 +42,7 @@ class Claim:
     id: UUID
     message: Message
     consumer: Consumer
+    window_attempts: int
     lost_claims: int
     age: timedelta
 
@@ -55,6 +67,7 @@ class LaneWorker:
         *,
         lane: Lane = Lane.DEFAULT,
         budget: RetryBudget | None = None,
+        share: ThreadShare | None = None,
         idle_wait: timedelta = IDLE_WAIT,
     ) -> None:
         self._transactions = transactions
@@ -62,8 +75,10 @@ class LaneWorker:
         self._clock = clock
         self._lane = lane
         self._budget = budget or RetryBudget()
+        self._share = share or ThreadShare()
         self._idle_wait = idle_wait
         self.running: Running | None = None
+        self.busy = False
 
     def run(self, stop: threading.Event) -> None:
         failures = 0
@@ -89,56 +104,88 @@ class LaneWorker:
         return min(wait, LONGEST_WAIT_AFTER_FAILURES)
 
     def deliver_next(self) -> bool:
-        claim = self._claim()
-        if claim is None:
-            return False
+        self.busy = True
+        try:
+            claim = self._claim()
+            if claim is None:
+                return False
+            self._handle(claim)
+            return True
+        finally:
+            self.busy = False
+
+    def _handle(self, claim: Claim) -> None:
         token = request_id_in_scope.set(claim.message.request_id)
         self.running = Running(claim.message.id, claim.consumer, time.monotonic())
         try:
             self._deliver(claim)
         finally:
             self.running = None
+            self._share.give_back(claim.consumer.name)
             request_id_in_scope.reset(token)
-        return True
 
     def _claim(self) -> Claim | None:
-        """Only consumers this release knows are claimed. Messages for others wait for a worker
-        that has them."""
-        now = self._clock.now()
-        due = select(OutboxRow).where(
-            OutboxRow.lane == self._lane.value,
-            OutboxRow.consumer.in_(self._consumers.names()),
-            OutboxRow.done_at.is_(None),
-            ~OutboxRow.dead,
-            OutboxRow.available_at <= now,
-            or_(OutboxRow.claimed_until.is_(None), OutboxRow.claimed_until <= now),
-            self._is_next_for_its_subject(),
-        )
-        if not self._budget.allows_retry(now):
-            due = due.where(OutboxRow.attempts == 0)
-        with self._transactions.sessions.begin() as session:
-            row = session.scalars(
-                due.order_by(OutboxRow.available_at, OutboxRow.position)
-                .limit(1)
-                .with_for_update(skip_locked=True)
-            ).one_or_none()
-            if row is None:
-                return None
-            if row.attempts > 0:
-                self._budget.spend()
-            if row.claimed_until is not None:
-                row.lost_claims += 1
-            row.attempts += 1
-            row.claim_id = uuid4()
-            row.claimed_until = now + LEASE
-            row.updated_at = now
-            return Claim(
-                id=row.claim_id,
-                message=_message(row),
-                consumer=self._consumers.named(row.consumer),
-                lost_claims=row.lost_claims,
-                age=now - row.due_since,
+        """Only a consumer and topic this release knows are claimed. Others wait for a worker that
+        has them."""
+        while pairs := self._consumers.pairs(without=self._share.full()):
+            now = self._clock.now()
+            with self._transactions.sessions.begin() as session:
+                row = self._next(session, pairs, now)
+                if row is None:
+                    return None
+                if not self._share.take(row.consumer):
+                    continue
+                try:
+                    claim = self._take(row, now)
+                    session.commit()
+                except BaseException:
+                    self._share.give_back(row.consumer)
+                    raise
+                return claim
+        return None
+
+    def _next(
+        self, session: Session, pairs: Sequence[tuple[str, str]], now: datetime
+    ) -> OutboxRow | None:
+        """First attempts go before retries, however long the retries have been due."""
+        due = (
+            select(OutboxRow)
+            .where(
+                OutboxRow.lane == self._lane.value,
+                tuple_(OutboxRow.consumer, OutboxRow.topic).in_(pairs),
+                OutboxRow.done_at.is_(None),
+                ~OutboxRow.dead,
+                OutboxRow.available_at <= now,
+                or_(OutboxRow.claimed_until.is_(None), OutboxRow.claimed_until <= now),
+                self._is_next_for_its_subject(),
             )
+            .order_by(OutboxRow.available_at, OutboxRow.position)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        )
+        first = session.scalars(due.where(OutboxRow.window_attempts == 0)).one_or_none()
+        if first is not None or not self._budget.allows_retry(now):
+            return first
+        return session.scalars(due.where(OutboxRow.window_attempts > 0)).one_or_none()
+
+    def _take(self, row: OutboxRow, now: datetime) -> Claim:
+        if row.window_attempts > 0:
+            self._budget.spend()
+        if row.claimed_until is not None:
+            row.lost_claims += 1
+        row.attempts += 1
+        row.window_attempts += 1
+        row.claim_id = uuid4()
+        row.claimed_until = now + LEASE
+        row.updated_at = now
+        return Claim(
+            id=row.claim_id,
+            message=_message(row),
+            consumer=self._consumers.named(row.consumer),
+            window_attempts=row.window_attempts,
+            lost_claims=row.lost_claims,
+            age=now - row.due_since,
+        )
 
     def _is_next_for_its_subject(self) -> Any:
         earlier = aliased(OutboxRow)
@@ -166,20 +213,35 @@ class LaneWorker:
         deadline = self._clock.now() + claim.consumer.timeout
         work = Work(self._transactions, self._context(claim), deadline)
         try:
-            claim.consumer.handle(claim.message, work)
+            later = claim.consumer.handle(claim.message, work)
         except Exception as error:
             self._fail(claim, error)
         else:
-            if self._settle(claim, done_at=self._clock.now(), last_error=None):
+            if later is not None:
+                self._postpone(claim, later)
+            elif self._settle(claim, done_at=self._clock.now(), last_error=None):
                 self._log(logging.INFO, "outbox.delivered", claim)
+
+    def _postpone(self, claim: Claim, later: RetryLater) -> None:
+        if claim.consumer.retry.exhausted(claim.window_attempts, claim.age):
+            self._bury(claim, "StillPending")
+            return
+        next_try = self._clock.now() + later.after
+        if self._settle(claim, available_at=next_try, last_error=None, lost_claims=0):
+            self._log(
+                logging.INFO,
+                "outbox.postponed",
+                claim,
+                delay_seconds=round(later.after.total_seconds(), 1),
+            )
 
     def _fail(self, claim: Claim, error: Exception) -> None:
         reason = type(error).__name__
         retry = claim.consumer.retry
-        if _is_permanent(error) or retry.exhausted(claim.message.attempt, claim.age):
+        if _is_permanent(error) or retry.exhausted(claim.window_attempts, claim.age):
             self._bury(claim, reason, error)
             return
-        delay = retry.delay(claim.message.attempt)
+        delay = retry.delay(claim.window_attempts)
         next_try = self._clock.now() + delay
         if self._settle(claim, available_at=next_try, last_error=reason, lost_claims=0):
             self._log(
@@ -261,7 +323,13 @@ def _message(row: OutboxRow) -> Message:
         topic=row.topic,
         payload=row.payload,
         subject=subject,
-        actor=Actor(ActorKind(row.actor_kind), row.actor_id, row.organisation_id),
+        actor=Actor(
+            ActorKind(row.actor_kind),
+            row.actor_id,
+            row.organisation_id,
+            on_behalf_of=row.on_behalf_of,
+            provider_name=row.provider_name,
+        ),
         request_id=row.request_id,
         attempt=row.attempts,
     )

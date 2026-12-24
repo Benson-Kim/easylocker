@@ -20,11 +20,16 @@ class Topic:
 
 @dataclass(frozen=True)
 class AuditRecord:
-    """Snapshots carry changed field names and non-personal values. Sensitive names are refused."""
+    """Snapshots carry changed field names and non-personal values. Sensitive names are refused.
+
+    version is the record's version after the change. State it for every change to a versioned
+    record: a stale write is answered with who saved the current version, and when.
+    """
 
     action: str
     subject: Subject
     snapshot: Mapping[str, Any]
+    version: int | None = None
     schema_version: int = 1
 
 
@@ -45,4 +50,7 @@ class Outbox(Protocol):
 
         Ordered consumers receive a subject's events in the order they were written, which matches
         commit order only if the caller holds the lock on that subject's row while writing.
+
+        available_at delays the event. It is refused when an ordered consumer takes the topic,
+        because the delayed event would hold back every later one for its subject.
         """

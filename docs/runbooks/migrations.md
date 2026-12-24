@@ -13,7 +13,7 @@ An administrator runs `apps/api/provision/roles.sql` once per database; its head
 
 ## Local database
 
-`make db-start` creates and starts a private Postgres under `.local/` on 127.0.0.1 port 54390 and writes both connection settings, and `ENVIRONMENT=local`, to `.local/db.env`. Variables set in the shell win over that file, which is how CI keeps `ENVIRONMENT=ci`. That file takes precedence over `.env` while it exists. `make db-stop` stops the server, removes `db.env` and keeps the data. Set `DB_PORT` to use another port, on both commands. The ports of this machine's system clusters are refused.
+`make db-start` creates and starts a private Postgres under `.local/` on 127.0.0.1 port 54390 and writes both connection settings, `ENVIRONMENT=local` and a `REQUEST_HASH_KEYS` of its own to `.local/db.env`. Variables set in the shell win over that file, which is how CI keeps `ENVIRONMENT=ci`. That file takes precedence over `.env` while it exists. `make db-stop` stops the server, removes `db.env` and keeps the data. Set `DB_PORT` to use another port, on both commands. The ports of this machine's system clusters are refused.
 
 The addresses in `db.env` start with `postgresql+psycopg://`, which `psql` cannot read. It then falls back to the default server, which is not this one. Change the start to `postgresql://` before giving one to `psql`.
 

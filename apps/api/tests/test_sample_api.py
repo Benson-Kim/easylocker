@@ -2,6 +2,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+from devdb.callers import Caller
 
 
 def test_write_read_and_audit(caller, rows, database) -> None:
@@ -199,3 +200,51 @@ def test_version_must_be_an_integer(caller, version) -> None:
     body = {"version": version, "title": "New"}
 
     assert caller.send("PATCH", f"/notes/{note['id']}", body).status_code == 422
+
+
+def test_a_read_says_when_its_data_was_read(caller, clock) -> None:
+    note = caller.write_note()
+    clock.advance(timedelta(minutes=5))
+    read_at = clock.now().isoformat().replace("+00:00", "Z")
+
+    for path in (f"/notes/{note['id']}", "/notes"):
+        assert caller.get(path).json()["as_of"] == read_at
+    assert note["as_of"] != read_at
+
+
+def test_a_stale_write_is_answered_with_the_record_as_it_is_now(caller, clock) -> None:
+    path = f"/notes/{caller.write_note()['id']}"
+    editor = Caller(caller.client, caller.organisation_id)
+    editor.headers["X-Stub-Role"] = "seller_admin"
+    clock.advance(timedelta(minutes=1))
+    saved = editor.send("PATCH", path, {"version": 1, "title": "First"}).json()
+    clock.advance(timedelta(minutes=1))
+
+    refused = caller.send("PATCH", path, {"version": 1, "title": "Second"})
+
+    error = refused.json()["error"]
+    assert (refused.status_code, error["code"]) == (409, "stale_version")
+    clash = error["clash"]
+    assert clash["values"] == caller.get(path).json()
+    assert (clash["version"], clash["values"]["title"]) == (2, "First")
+    assert clash["saved_at"] == saved["updated_at"]
+    assert clash["saved_by"] == {
+        "kind": "person",
+        "role": "seller_admin",
+        "organisation_id": caller.organisation_id,
+    }
+    assert editor.headers["X-Stub-User"] not in refused.text
+
+
+def test_a_clash_never_shows_another_organisations_record(caller, outsider) -> None:
+    path = f"/notes/{caller.write_note()['id']}"
+    caller.send("PATCH", path, {"version": 1, "title": "First"})
+
+    refused = outsider.send("PATCH", path, {"version": 1, "title": "Second"})
+
+    assert refused.status_code == 404
+    assert refused.json()["error"]["clash"] is None
+
+
+def test_other_errors_carry_no_clash(caller) -> None:
+    assert caller.get(f"/notes/{uuid4()}").json()["error"]["clash"] is None

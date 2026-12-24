@@ -1,12 +1,18 @@
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TypeVar
 
 from fastapi import Request
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
 from app.shared.clock import Clock
 from app.shared.request_context import Actor, RequestContext
+from app.shared.request_hash import RequestHasher
 from app.shared.settings import Settings
 from app.shared.uow import Transactions
+
+Result = TypeVar("Result")
 
 
 @dataclass(frozen=True)
@@ -17,6 +23,13 @@ class Kernel:
     engine: Engine
     transactions: Transactions
     clock: Clock
+    hasher: RequestHasher
+
+    def read(self, load: Callable[[Session], Result]) -> Result:
+        """One short read whose connection is free again when it returns. Authentication uses it
+        before the endpoint runs, so load must return plain values and not open a second read."""
+        with self.transactions.sessions() as session:
+            return load(session)
 
 
 def get_kernel(request: Request) -> Kernel:

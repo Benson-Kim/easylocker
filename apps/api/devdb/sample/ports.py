@@ -29,6 +29,8 @@ class Readings(Protocol):
     def add(self, reading: Reading) -> bool:
         """False when this device already sent this sequence number."""
 
+    def quarantine(self, reading: Reading, reason: str) -> None: ...
+
 
 class Suggestions(Protocol):
     def add(self, suggestion_id: UUID, text: str, now: datetime) -> None: ...

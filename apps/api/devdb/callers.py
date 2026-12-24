@@ -53,5 +53,6 @@ def settings_for(database: Database, **overrides: Any) -> Settings:
         "redis_url": "redis://localhost:1/0",
         "environment": "test",
         "stub_actor_enabled": True,
+        "request_hash_keys": f"1:{'t' * 32}",
     }
     return Settings(_env_file=None, **{**values, **overrides})

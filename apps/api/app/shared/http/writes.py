@@ -1,26 +1,58 @@
-from collections.abc import Callable, Mapping
+import logging
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Annotated, Any
+from datetime import datetime
+from typing import Annotated, Any, TypeVar
 
 from fastapi import Depends, Header, Request
+from fastapi.dependencies.models import Dependant
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel
+from sqlalchemy.exc import DataError, IntegrityError
+from sqlalchemy.orm import Session
+from starlette.routing import BaseRoute
 
-from app.shared.errors import Conflict, ValidationFailed
+from app.shared.audit import save_of
+from app.shared.errors import (
+    AppError,
+    Conflict,
+    StaleVersion,
+    TooManyRequests,
+    Unavailable,
+    ValidationFailed,
+)
+from app.shared.failures import database_facts
+from app.shared.http.batches import Apply, Event, EventOutcome, EventResult, Quarantine, outcome_of
 from app.shared.http.dependencies import CurrentContext, CurrentKernel
-from app.shared.http.errors import error_response, status_of
+from app.shared.http.errors import (
+    Clash,
+    SavedBy,
+    app_error_response,
+    error_response,
+    retry_header,
+    status_of,
+)
 from app.shared.http.kernel import Kernel, context_for
+from app.shared.http.views import render, sensitive_fields
 from app.shared.idempotency import (
+    RETENTION,
     WriteRequest,
-    hash_request,
+    canonical_request,
     person_scope,
     public_scope,
     run_once,
 )
+from app.shared.logs import log_event
 from app.shared.outcomes import Refused
+from app.shared.ports import Subject
 from app.shared.request_context import Actor, ActorKind, RequestContext
+from app.shared.sensitive import SensitiveValue
 from app.shared.uow import UnitOfWork
 
+logger = logging.getLogger(__name__)
+
+REPLAY = "replay"
 WRITE_ENTRY = "is_write_entry"
 
 Work = Callable[[UnitOfWork], Any]
@@ -60,14 +92,51 @@ class Replay:
 
 
 STORED = Replay.stored()
+Endpoint = TypeVar("Endpoint", bound=Callable[..., Any])
 
 
-def _body(result: Any, view: type[BaseModel]) -> Any:
-    return view.model_validate(result, from_attributes=True).model_dump(mode="json")
+def replays(replay: Replay) -> Callable[[Endpoint], Endpoint]:
+    """Declares what a route's repeated request gets back. Routes without it store the response."""
+
+    def declare(endpoint: Endpoint) -> Endpoint:
+        endpoint.__dict__[REPLAY] = replay
+        return endpoint
+
+    return declare
 
 
-def _refusal(status_code: int, code: str, message: str, replayed: bool = False) -> JSONResponse:
-    return error_response(status_code, code, message, headers=_replay_header(replayed))
+def _replay_of(endpoint: object) -> Replay:
+    declared: Replay = getattr(endpoint, REPLAY, STORED)
+    return declared
+
+
+def refuse_unstorable_views(routes: Iterable[BaseRoute]) -> None:
+    """Fails at startup, and names the fields, when a route would store a code or a phone number."""
+    for route in routes:
+        if not isinstance(route, APIRoute) or not _replay_of(route.endpoint).whole:
+            continue
+        keyed = any(item.call in {signed_in_writes, public_writes} for item in _needs(route))
+        fields = sensitive_fields(route.response_model) if keyed else []
+        if fields:
+            raise SensitiveValue(
+                f"{route.path} would store {', '.join(fields)}: declare it with @replays"
+            )
+
+
+def _needs(route: APIRoute) -> Iterator[Dependant]:
+    waiting = [route.dependant]
+    while waiting:
+        current = waiting.pop()
+        yield current
+        waiting += current.dependencies
+
+
+@dataclass(frozen=True)
+class Latest:
+    """How to answer a stale write: which record it was, and how this caller reads it."""
+
+    subject: Subject
+    load: Callable[[Session], Any]
 
 
 def _replay_header(replayed: bool) -> dict[str, str]:
@@ -75,31 +144,26 @@ def _replay_header(replayed: bool) -> dict[str, str]:
 
 
 class _KeyedWrites:
-    def __init__(self, kernel: Kernel, context: RequestContext, request: WriteRequest) -> None:
+    def __init__(
+        self, kernel: Kernel, context: RequestContext, request: WriteRequest, replay: Replay
+    ) -> None:
         self._kernel = kernel
-        self._context = context
+        self.context = context
         self._request = request
+        self._replay = replay
 
     def _run(
-        self,
-        work: Work,
-        view: type[BaseModel],
-        status_code: int,
-        replay: Replay,
-        permit: Permit | None,
+        self, work: Work, view: type[BaseModel], status_code: int, permit: Permit | None
     ) -> JSONResponse:
+        now = self.context.now()
+        replay = self._replay
         fresh: list[Any] = []
 
         def record() -> Mapping[str, Any]:
             result = work(uow)
             if isinstance(result, Refused):
-                error = result.error
-                return {
-                    "status_code": status_of(error),
-                    "refusal": error.code,
-                    "message": error.message,
-                }
-            body = _body(result, view)
+                return _refusal_record(result.error, now)
+            body = render(result, view, now)
             fresh.append(body)
             kept: dict[str, Any] = {"status_code": status_code}
             if replay.whole:
@@ -108,21 +172,19 @@ class _KeyedWrites:
                 kept["kept"] = dict(replay.keep(result))
             return kept
 
-        with self._kernel.transactions.begin(self._context) as uow:
+        with self._kernel.transactions.begin(self.context) as uow:
             if permit is not None:
                 permit(uow)
-            outcome = run_once(uow.session, self._request, self._context.now(), record)
+            outcome = run_once(uow.session, self._request, now, record, expiry=_expiry)
             stored = outcome.record
             if "refusal" in stored:
-                return _refusal(
-                    stored["status_code"], stored["refusal"], stored["message"], outcome.replayed
-                )
+                return _stored_refusal(stored, now, outcome.replayed)
             if fresh:
                 body = fresh[0]
             elif "body" in stored:
                 body = stored["body"]
             elif replay.load and "kept" in stored:
-                body = _body(replay.load(uow, stored["kept"]), view)
+                body = render(replay.load(uow, stored["kept"]), view, now)
             else:
                 raise Conflict(
                     "This request already succeeded. Its response is not kept.",
@@ -132,11 +194,34 @@ class _KeyedWrites:
         return JSONResponse(body, stored["status_code"], headers=headers)
 
 
+def _refusal_record(error: AppError, now: datetime) -> dict[str, Any]:
+    record = {"status_code": status_of(error), "refusal": error.code, "message": error.message}
+    if error.retry_after is not None:
+        record["retry_at"] = (now + error.retry_after).isoformat()
+    return record
+
+
+def _stored_refusal(stored: Mapping[str, Any], now: datetime, replayed: bool) -> JSONResponse:
+    retry_at = stored.get("retry_at")
+    wait = datetime.fromisoformat(retry_at) - now if retry_at else None
+    headers = {**_replay_header(replayed), **retry_header(wait)}
+    return error_response(
+        stored["status_code"], stored["refusal"], stored["message"], headers=headers
+    )
+
+
+def _expiry(record: Mapping[str, Any], now: datetime) -> datetime:
+    """A refusal that ends is forgotten when it ends, so the same key can then succeed."""
+    retry_at = record.get("retry_at")
+    return datetime.fromisoformat(retry_at) if retry_at else now + RETENTION
+
+
 class Writes(_KeyedWrites):
     """Writes by a signed-in person: one transaction, once per idempotency key.
 
     permit runs on every call, before a stored response is replayed. It raises when the person
-    may no longer do this.
+    may no longer do this. latest is needed when the work can raise StaleVersion: the answer then
+    carries the record as it is now.
     """
 
     def run(
@@ -146,23 +231,44 @@ class Writes(_KeyedWrites):
         permit: Permit,
         view: type[BaseModel],
         status_code: int = 200,
-        replay: Replay = STORED,
+        latest: Latest | None = None,
     ) -> JSONResponse:
-        return self._run(work, view, status_code, replay, permit)
+        try:
+            return self._run(work, view, status_code, permit)
+        except StaleVersion as stale:
+            if latest is None:
+                log_event(logger, logging.ERROR, "write.stale_without_latest")
+                raise
+            return self._stale(stale, latest, view)
+
+    def _stale(self, stale: StaleVersion, latest: Latest, view: type[BaseModel]) -> JSONResponse:
+        """Read after the refused write rolled back, so it shows what others have saved."""
+        now = self.context.now()
+
+        def clash(session: Session) -> Clash:
+            values = render(latest.load(session), view, now)
+            save = save_of(session, latest.subject, values["version"])
+            return Clash(
+                version=values["version"],
+                values=values,
+                saved_at=save.saved_at if save else None,
+                saved_by=SavedBy(
+                    kind=save.actor_kind, role=save.actor_role, organisation_id=save.organisation_id
+                )
+                if save
+                else None,
+            )
+
+        log_event(logger, logging.INFO, "request.refused", reason=stale.code)
+        found = self._kernel.read(clash)
+        return error_response(status_of(stale), stale.code, stale.message, clash=found)
 
 
 class PublicWrites(_KeyedWrites):
     """Writes by someone who is not signed in, such as registering or asking for a code."""
 
-    def run(
-        self,
-        work: Work,
-        *,
-        view: type[BaseModel],
-        status_code: int = 200,
-        replay: Replay = STORED,
-    ) -> JSONResponse:
-        return self._run(work, view, status_code, replay, None)
+    def run(self, work: Work, *, view: type[BaseModel], status_code: int = 200) -> JSONResponse:
+        return self._run(work, view, status_code, None)
 
 
 class EventIntake:
@@ -179,20 +285,47 @@ class EventIntake:
         with self._kernel.transactions.begin(self.context) as uow:
             return work(uow)
 
+    def apply_each(
+        self, events: Iterable[Event], work: Apply[Event], quarantine: Quarantine[Event]
+    ) -> list[EventResult]:
+        """One transaction and one result per event, in order, so a bad event stops nothing.
+
+        An event that work raises on is given to quarantine, with a reason code, in a transaction
+        of its own. quarantine must keep it in a form the database cannot refuse, such as bytes.
+        When the service itself is unwell nothing is quarantined: the error ends the request, and
+        the device sends the batch again.
+        """
+        return [self._apply_one(event, work, quarantine) for event in events]
+
+    def _apply_one(
+        self, event: Event, work: Apply[Event], quarantine: Quarantine[Event]
+    ) -> EventResult:
+        try:
+            return outcome_of(self.apply(lambda uow: work(uow, event)))
+        except (Unavailable, TooManyRequests):
+            raise
+        except AppError as error:
+            code, facts = error.code, {}
+        except (DataError, IntegrityError) as error:
+            code, facts = "unstorable", database_facts(error)
+        log_event(logger, logging.WARNING, "event.quarantined", reason=code, **facts)
+        self.apply(lambda uow: quarantine(uow, event, code))
+        return EventResult(EventOutcome.QUARANTINED, code=code)
+
     def answer(self, result: Any, *, view: type[BaseModel], status_code: int = 200) -> JSONResponse:
         if isinstance(result, Refused):
-            error = result.error
-            return _refusal(status_of(error), error.code, error.message)
-        return JSONResponse(_body(result, view), status_code)
+            return app_error_response(result.error)
+        return JSONResponse(render(result, view, self.context.now()), status_code)
 
 
-async def _write_request(request: Request, key: str, scope: str) -> WriteRequest:
+async def _write_request(request: Request, kernel: Kernel, key: str, scope: str) -> WriteRequest:
     try:
         body = await request.json() if await request.body() else None
     except (ValueError, RecursionError):
         raise ValidationFailed("The request body is not valid JSON.") from None
     path, query = request.url.path, request.url.query
-    return WriteRequest(key, scope, hash_request(request.method, path, query, body))
+    content = canonical_request(request.method, path, query, body)
+    return WriteRequest(key, scope, content, kernel.hasher)
 
 
 async def signed_in_writes(
@@ -202,7 +335,8 @@ async def signed_in_writes(
     idempotency_key: IdempotencyKey,
 ) -> Writes:
     scope = person_scope(context.actor)
-    return Writes(kernel, context, await _write_request(request, idempotency_key, scope))
+    sent = await _write_request(request, kernel, idempotency_key, scope)
+    return Writes(kernel, context, sent, _replay_of(request.scope["route"].endpoint))
 
 
 async def public_writes(
@@ -210,7 +344,8 @@ async def public_writes(
 ) -> PublicWrites:
     context = context_for(request, kernel, Actor.anonymous())
     scope = public_scope(request.scope["route"].path)
-    return PublicWrites(kernel, context, await _write_request(request, idempotency_key, scope))
+    sent = await _write_request(request, kernel, idempotency_key, scope)
+    return PublicWrites(kernel, context, sent, _replay_of(request.scope["route"].endpoint))
 
 
 def event_intake_from(authenticate: Callable[..., Actor]) -> Callable[..., EventIntake]:

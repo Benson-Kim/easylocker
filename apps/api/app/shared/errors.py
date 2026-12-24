@@ -1,8 +1,12 @@
+from datetime import timedelta
+
+
 class AppError(Exception):
     """A refusal the caller can act on. Messages are shown to users, so they carry no secrets."""
 
     code = "error"
     message = "The request could not be completed."
+    retry_after: timedelta | None = None
 
     def __init__(self, message: str | None = None, *, code: str | None = None) -> None:
         self.message = message or type(self).message
@@ -48,6 +52,18 @@ class IdempotencyKeyReused(ValidationFailed):
 class Unavailable(AppError):
     code = "unavailable"
     message = "The service is busy. Try again shortly."
+    retry_after = timedelta(seconds=2)
+
+
+class TooManyRequests(AppError):
+    code = "too_many_requests"
+    message = "Too many attempts. Wait before trying again."
+
+    def __init__(
+        self, retry_after: timedelta, message: str | None = None, *, code: str | None = None
+    ) -> None:
+        super().__init__(message, code=code)
+        self.retry_after = retry_after
 
 
 class TooLarge(AppError):

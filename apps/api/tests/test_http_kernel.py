@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 from devdb import schema
@@ -9,7 +10,10 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.main import create_app
+from app.shared.http.reads import is_read_entry
+from app.shared.http.views import ReadView
 from app.shared.http.writes import is_write_entry
+from app.shared.reference import ALPHABET, reference_for
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -22,7 +26,9 @@ def test_every_response_has_an_id_and_errors_quote_it(client: TestClient) -> Non
     refused = client.get("/nowhere")
 
     assert refused.status_code == 404
-    assert refused.json()["error"]["reference"] == refused.headers["X-Request-Id"]
+    reference = refused.json()["error"]["reference"]
+    assert re.fullmatch(f"[{ALPHABET}]{{4}} [{ALPHABET}]{{4}}", reference)
+    assert reference == reference_for(refused.headers["X-Request-Id"])
     assert refused.headers["X-Content-Type-Options"] == "nosniff"
     assert client.get("/health/live").headers["X-Request-Id"] != refused.headers["X-Request-Id"]
 
@@ -41,6 +47,7 @@ def test_error_reference_is_server_generated(capsys, database) -> None:
         line for line in log_lines(capsys.readouterr().out) if line["event"] == "request.finished"
     ]
     assert [line["client_request_id"] for line in finished] == [supplied, supplied]
+    assert {line["reference"] for line in finished} == references
 
 
 @pytest.mark.parametrize("supplied", ["short", "x" * 65, 'bad"value-here'])
@@ -70,7 +77,7 @@ def test_a_crash_answers_with_a_reference_and_no_detail(capsys, database) -> Non
     assert "RuntimeError" not in response.text
     output = capsys.readouterr().out
     crashed = next(line for line in log_lines(output) if line["event"] == "request.crashed")
-    assert crashed["request_id"] == error["reference"]
+    assert crashed["reference"] == error["reference"]
     assert "RuntimeError" in crashed["exception"]
     assert "483920" not in output
 
@@ -138,7 +145,11 @@ def test_a_missing_setting_is_named_and_no_value_is_shown(monkeypatch) -> None:
     assert "nonsense-secret-value" not in str(failure.value)
 
 
-def api_routes(app: FastAPI) -> list[tuple[str, set[str], set[str]]]:
+def read_routes(app: FastAPI) -> list[tuple[APIRoute, set[object]]]:
+    return [(route, calls) for route, calls in api_routes(app) if "GET" in route.methods]
+
+
+def api_routes(app: FastAPI) -> list[tuple[APIRoute, set[object]]]:
     found = []
 
     def collect(dependant) -> set[object]:
@@ -150,7 +161,7 @@ def api_routes(app: FastAPI) -> list[tuple[str, set[str], set[str]]]:
     def walk(routes) -> None:
         for route in routes:
             if isinstance(route, APIRoute):
-                found.append((route.path, route.methods, collect(route.dependant)))
+                found.append((route, collect(route.dependant)))
             elif hasattr(route, "original_router"):
                 walk(route.original_router.routes)
             elif hasattr(route, "routes"):
@@ -161,11 +172,22 @@ def api_routes(app: FastAPI) -> list[tuple[str, set[str], set[str]]]:
 
 
 def test_every_write_route_has_exactly_one_write_entry(api: FastAPI) -> None:
-    writing = [route for route in api_routes(api) if route[1] & WRITE_METHODS]
+    writing = [item for item in api_routes(api) if item[0].methods & WRITE_METHODS]
 
     assert len(writing) >= 7
-    for path, _, calls in writing:
-        assert len([call for call in calls if is_write_entry(call)]) == 1, path
+    for route, calls in writing:
+        assert len([call for call in calls if is_write_entry(call)]) == 1, route.path
+
+
+def test_every_read_route_says_when_its_data_was_read(api: FastAPI) -> None:
+    reading = [
+        (route, calls) for route, calls in read_routes(api) if not route.path.startswith("/health/")
+    ]
+
+    assert len(reading) >= 2
+    for route, calls in reading:
+        assert issubclass(route.response_model, ReadView), route.path
+        assert len([call for call in calls if is_read_entry(call)]) == 1, route.path
 
 
 def test_ready_when_the_schema_is_current(client: TestClient) -> None:

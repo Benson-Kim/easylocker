@@ -20,13 +20,6 @@ def test_delay_doubles_up_to_the_cap_with_jitter(
     assert policy.delay(attempts) == timedelta(seconds=seconds)
 
 
-def test_an_attempt_limit_ends_the_retries() -> None:
-    policy = RetryPolicy(max_attempts=3)
-    young = timedelta(0)
-
-    assert [policy.exhausted(attempts, young) for attempts in (2, 3, 4)] == [False, True, True]
-
-
 def test_the_window_ends_the_retries_only_after_a_few_attempts() -> None:
     policy = RetryPolicy(give_up_after=timedelta(hours=1))
 

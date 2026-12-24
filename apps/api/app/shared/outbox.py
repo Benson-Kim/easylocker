@@ -41,10 +41,13 @@ class OutboxRow(Identified, Updated, Base):
     request_id: Mapped[str] = mapped_column(Text)
     actor_kind: Mapped[str] = mapped_column(Text)
     actor_id: Mapped[UUID | None]
+    provider_name: Mapped[str | None] = mapped_column(Text)
+    on_behalf_of: Mapped[UUID | None]
     organisation_id: Mapped[UUID | None]
     due_since: Mapped[datetime]
     available_at: Mapped[datetime]
     attempts: Mapped[int]
+    window_attempts: Mapped[int]
     lost_claims: Mapped[int]
     claim_id: Mapped[UUID | None]
     claimed_until: Mapped[datetime | None]
@@ -96,6 +99,11 @@ class SqlOutbox:
         for route in routes:
             if route.ordered and subject is None:
                 raise UnroutableEvent(f"{route.name} is ordered, so {topic.name} needs a subject")
+            if route.ordered and available_at is not None:
+                raise UnroutableEvent(
+                    f"{route.name} is ordered, so {topic.name} cannot be delayed: it would hold"
+                    " back later events. Give it a topic of its own with an unordered consumer"
+                )
             self._session.execute(
                 insert(OutboxRow).values(
                     id=uuid4(),
@@ -109,10 +117,13 @@ class SqlOutbox:
                     request_id=self._context.request_id,
                     actor_kind=actor.kind.value,
                     actor_id=actor.id,
+                    provider_name=actor.provider_name,
+                    on_behalf_of=actor.on_behalf_of,
                     organisation_id=actor.organisation_id,
                     due_since=available_at or now,
                     available_at=available_at or now,
                     attempts=0,
+                    window_attempts=0,
                     lost_claims=0,
                     dead=False,
                     created_at=now,

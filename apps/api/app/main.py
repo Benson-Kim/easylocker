@@ -11,7 +11,8 @@ from app.shared.engine import build_engine, build_sessions
 from app.shared.http.errors import ErrorBody, install_error_handlers
 from app.shared.http.health import router as health_router
 from app.shared.http.kernel import Kernel
-from app.shared.http.middleware import BodyLimit, RequestEnvelope
+from app.shared.http.middleware import MAX_BODY_BYTES, BodyLimit, RequestEnvelope
+from app.shared.http.writes import refuse_unstorable_views
 from app.shared.logs import configure_logging, log_event
 from app.shared.settings import Settings, get_settings
 from app.shared.uow import Transactions
@@ -38,6 +39,7 @@ def create_app(
             engine=engine,
             transactions=Transactions(build_sessions(engine), consumers),
             clock=clock or SystemClock(),
+            hasher=active.request_hasher,
         )
         if active.in_development:
             _publish_documentation(app)
@@ -53,12 +55,17 @@ def create_app(
         openapi_url=None,
         docs_url=None,
         redoc_url=None,
-        responses={422: {"model": ErrorBody}, "default": {"model": ErrorBody}},
+        responses={
+            413: {"model": ErrorBody, "description": f"The body is over {MAX_BODY_BYTES} bytes."},
+            422: {"model": ErrorBody},
+            "default": {"model": ErrorBody},
+        },
     )
     app.add_middleware(BodyLimit)
     app.add_middleware(RequestEnvelope)
     install_error_handlers(app)
     for router in (health_router, *routers):
+        refuse_unstorable_views(router.routes)
         app.include_router(router)
     return app
 

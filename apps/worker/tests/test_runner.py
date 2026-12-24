@@ -175,6 +175,7 @@ def test_the_purge_removes_every_expired_record(sessions, clock) -> None:
                     "key": f"key-{number}",
                     "scope": "s",
                     "request_hash": b"",
+                    "request_hash_key_version": 1,
                     "response": {},
                     "expires_at": now + timedelta(days=1 if number < 3 else 0),
                     "created_at": now,
@@ -184,7 +185,10 @@ def test_the_purge_removes_every_expired_record(sessions, clock) -> None:
             ],
         )
 
-    assert Housekeeping(Transactions(sessions, Consumers()), clock, batch=10).purge() == 25
+    assert (
+        Housekeeping(Transactions(sessions, Consumers()), Consumers(), clock, batch=10).purge()
+        == 25
+    )
     with sessions() as session:
         assert session.scalar(text("SELECT count(*) FROM idempotency_record")) == 3
 
@@ -210,12 +214,12 @@ def test_the_worker_process_starts_delivers_and_ends_on_sigterm(
     database, sessions, context, clock
 ) -> None:
     note_id = uuid4()
+    clock.advance(timedelta(days=-3650))
     with Transactions(sessions, SAMPLE_CONSUMERS).begin(context) as uow:
         uow.outbox.enqueue(
             NOTE_WRITTEN,
             {"version": 1},
             subject=Subject("note", note_id),
-            available_at=clock.now().replace(year=2020),
         )
     process = subprocess.Popen(  # noqa: S603
         [sys.executable, "-c", SAMPLE_WORKER, "--lanes", "bulk"],
@@ -247,3 +251,82 @@ def test_a_worker_backs_off_while_the_database_is_down(sessions, clock) -> None:
 
     waits = [worker._wait_after(failures).total_seconds() for failures in (0, 1, 2, 3, 4, 5000)]
     assert waits == [1, 2, 4, 8, 10, 10]
+
+
+def test_healthy_deliveries_finish_before_a_stuck_one_ends_the_process(
+    sessions, clock, enqueue
+) -> None:
+    release, exited, unlocking = threading.Event(), threading.Event(), threading.Event()
+    done_at_exit, claimed_after = [], []
+
+    def unlock_slowly(message, work) -> None:
+        if unlocking.is_set():
+            claimed_after.append(message.id)
+        unlocking.set()
+        time.sleep(2)
+
+    def abort(code: int) -> None:
+        done_at_exit.extend(row.consumer for row in every(sessions) if row.done_at)
+        exited.set()
+        release.set()
+
+    stuck = consumer(lambda message, work: release.wait(30) and None, name="feed", lane=Lane.BULK)
+    healthy = consumer(unlock_slowly, name="unlock", lane=Lane.UNLOCK, max_threads=1)
+    enqueue(stuck)
+    enqueue(healthy)
+    enqueue(healthy)
+    consumers = Consumers([stuck, healthy])
+    runner = Runner(
+        Transactions(sessions, consumers),
+        consumers,
+        clock,
+        lanes=[Lane.BULK, Lane.UNLOCK],
+        stuck_after=timedelta(seconds=1),
+        abort=abort,
+    )
+    with running(runner):
+        assert exited.wait(20)
+
+    assert done_at_exit == ["unlock"]
+    assert claimed_after == []
+
+
+def test_one_consumer_leaves_a_thread_for_the_others(sessions, clock, enqueue) -> None:
+    release = threading.Event()
+    holding = threading.Semaphore(0)
+    sent = threading.Event()
+
+    def hang(message, work) -> None:
+        holding.release()
+        release.wait(30)
+
+    slow = consumer(hang, name="sms", lane=Lane.MESSAGE)
+    other = consumer(lambda message, work: sent.set(), name="email", lane=Lane.MESSAGE)
+    for _ in range(8):
+        enqueue(slow)
+    consumers = Consumers([slow, other])
+    runner = Runner(Transactions(sessions, consumers), consumers, clock, lanes=[Lane.MESSAGE])
+    with running(runner):
+        try:
+            for _ in range(3):
+                assert holding.acquire(timeout=20)
+            enqueue(other)
+            assert sent.wait(20)
+            assert not holding.acquire(blocking=False)
+        finally:
+            release.set()
+
+
+def test_messages_nobody_here_can_take_are_counted(sessions, clock, enqueue, caplog) -> None:
+    known = consumer(lambda message, work: None, name="known")
+    gone = consumer(lambda message, work: None, name="gone")
+    enqueue(known)
+    enqueue(gone)
+    enqueue(gone)
+    transactions = Transactions(sessions, Consumers([known]))
+    with caplog.at_level(logging.WARNING):
+        assert Housekeeping(transactions, Consumers([known]), clock).count_unknown() == 2
+
+    (record,) = caplog.records
+    assert record.msg == "outbox.unknown_waiting"
+    assert record.fields == {"consumer": "gone", "topic": "parcel.sample", "rows": 2}

@@ -1,8 +1,8 @@
-import hashlib
 import json
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from hmac import compare_digest
 from typing import Any
 
 from sqlalchemy import Index, LargeBinary, Text, UniqueConstraint, delete, select
@@ -10,8 +10,9 @@ from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.shared.database import Base, Identified, Updated
-from app.shared.errors import IdempotencyKeyReused
+from app.shared.errors import Conflict, IdempotencyKeyReused
 from app.shared.request_context import Actor
+from app.shared.request_hash import RequestHasher
 from app.shared.sensitive import refuse_sensitive
 
 RETENTION = timedelta(days=30)
@@ -24,6 +25,7 @@ class IdempotencyRow(Identified, Updated, Base):
     key: Mapped[str] = mapped_column(Text)
     scope: Mapped[str] = mapped_column(Text)
     request_hash: Mapped[bytes] = mapped_column(LargeBinary)
+    request_hash_key_version: Mapped[int]
     response: Mapped[dict[str, Any]] = mapped_column(JSONB)
     expires_at: Mapped[datetime]
 
@@ -32,7 +34,19 @@ class IdempotencyRow(Identified, Updated, Base):
 class WriteRequest:
     key: str
     scope: str
-    request_hash: bytes
+    content: bytes = field(repr=False)
+    hasher: RequestHasher
+
+    def hash(self, version: int) -> bytes | None:
+        """Bound to the key and scope too, so equal bodies do not look equal in the database."""
+        message = b"\0".join([self.scope.encode(), self.key.encode(), self.content])
+        return self.hasher.sign(message, version)
+
+    def current_hash(self) -> bytes:
+        signed = self.hash(self.hasher.current)
+        if signed is None:
+            raise RuntimeError("the current key is always present")
+        return signed
 
 
 @dataclass(frozen=True)
@@ -49,13 +63,17 @@ def public_scope(route: str) -> str:
     return f"public:{route}"
 
 
-def hash_request(method: str, path: str, query: str, body: Any) -> bytes:
-    canonical = json.dumps([method, path, query, body], sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode()).digest()
+def canonical_request(method: str, path: str, query: str, body: Any) -> bytes:
+    return json.dumps([method, path, query, body], sort_keys=True, separators=(",", ":")).encode()
 
 
 def run_once(
-    session: Session, request: WriteRequest, now: datetime, work: Callable[[], Mapping[str, Any]]
+    session: Session,
+    request: WriteRequest,
+    now: datetime,
+    work: Callable[[], Mapping[str, Any]],
+    *,
+    expiry: Callable[[Mapping[str, Any], datetime], datetime] = lambda _, now: now + RETENTION,
 ) -> Outcome:
     """Run work and store the record it returns, in the caller's transaction.
 
@@ -70,16 +88,27 @@ def run_once(
             .with_for_update()
         ).one()
         if row.expires_at > now:
-            if row.request_hash != request.request_hash:
-                raise IdempotencyKeyReused
+            _ensure_same_request(row, request)
             return Outcome(row.response, replayed=True)
-        row.request_hash = request.request_hash
+        row.request_hash = request.current_hash()
+        row.request_hash_key_version = request.hasher.current
     record = work()
     refuse_sensitive(record, "the stored response")
     row.response = dict(record)
-    row.expires_at = now + RETENTION
+    row.expires_at = expiry(record, now)
     row.updated_at = now
     return Outcome(record, replayed=False)
+
+
+def _ensure_same_request(row: IdempotencyRow, request: WriteRequest) -> None:
+    expected = request.hash(row.request_hash_key_version)
+    if expected is None:
+        raise Conflict(
+            "This request was already handled, but its response can no longer be shown.",
+            code="response_not_kept",
+        )
+    if not compare_digest(expected, row.request_hash):
+        raise IdempotencyKeyReused
 
 
 def _claim(session: Session, request: WriteRequest, now: datetime) -> IdempotencyRow | None:
@@ -88,7 +117,8 @@ def _claim(session: Session, request: WriteRequest, now: datetime) -> Idempotenc
         .values(
             key=request.key,
             scope=request.scope,
-            request_hash=request.request_hash,
+            request_hash=request.current_hash(),
+            request_hash_key_version=request.hasher.current,
             response={},
             expires_at=now + RETENTION,
             created_at=now,

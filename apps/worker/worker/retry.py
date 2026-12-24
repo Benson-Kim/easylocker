@@ -3,8 +3,8 @@ from datetime import datetime
 
 
 class RetryBudget:
-    """A token bucket shared by the threads of one lane. First attempts are free, so a failing
-    provider cannot starve new work."""
+    """A token bucket shared by the threads of one lane. First attempts are free and go
+    first, so a failing provider cannot starve new work."""
 
     def __init__(self, per_minute: int = 60) -> None:
         self._capacity = float(per_minute)

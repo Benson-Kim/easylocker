@@ -5,7 +5,8 @@ from sqlalchemy import DateTime, Index, LargeBinary, MetaData, Text, UniqueConst
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.shared.database import NAMING_CONVENTION, Created, Identified, Updated, one_of
-from app.shared.versioning import VersionedRecord
+from app.shared.tenancy import Guarded, OrganisationOwned
+from app.shared.versioning import Versioned
 from devdb.sample.domain import STATUSES
 
 
@@ -16,7 +17,7 @@ class SampleBase(DeclarativeBase):
     type_annotation_map = {datetime: DateTime(timezone=True)}  # noqa: RUF012
 
 
-class NoteRow(Identified, VersionedRecord, Updated, SampleBase):
+class NoteRow(Identified, Versioned, OrganisationOwned, Updated, SampleBase):
     __tablename__ = "note"
     __table_args__ = (
         one_of("status", *STATUSES, name="status"),
@@ -56,3 +57,31 @@ class NoteFeedRow(Identified, Created, SampleBase):
     note_id: Mapped[UUID]
     topic: Mapped[str] = mapped_column(Text)
     version: Mapped[int]
+
+
+class NoteLoanRow(Identified, Versioned, Guarded, Updated, SampleBase):
+    """Two organisations reach a loan, so no single column owns it."""
+
+    __tablename__ = "note_loan"
+
+    lender_organisation_id: Mapped[UUID]
+    borrower_organisation_id: Mapped[UUID]
+    pages: Mapped[int]
+
+
+class RevokedDeviceRow(Created, SampleBase):
+    __tablename__ = "note_revoked_device"
+
+    device_id: Mapped[UUID] = mapped_column(primary_key=True)
+
+
+class QuarantinedReadingRow(Identified, Created, SampleBase):
+    """Readings that could not be applied, as the bytes that arrived."""
+
+    __tablename__ = "note_quarantined_reading"
+    __table_args__ = (UniqueConstraint("device_id", "sequence"),)
+
+    device_id: Mapped[UUID]
+    sequence: Mapped[int]
+    received: Mapped[bytes] = mapped_column(LargeBinary)
+    reason: Mapped[str] = mapped_column(Text)

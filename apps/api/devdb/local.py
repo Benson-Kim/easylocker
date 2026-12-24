@@ -25,6 +25,13 @@ def saved_passwords() -> Passwords:
     return Passwords(**json.loads(path.read_text()))
 
 
+def saved_hash_key() -> str:
+    path = LOCAL / "request-hash-key"
+    if not path.exists():
+        write_private(path.name, secrets.token_urlsafe(32))
+    return path.read_text()
+
+
 def local_cluster() -> Cluster:
     LOCAL.mkdir(mode=0o700, exist_ok=True)
     (LOCAL / ".gitignore").write_text("*\n")
@@ -46,7 +53,8 @@ def start() -> None:
         "db.env",
         "ENVIRONMENT=local\n"
         f"DATABASE_URL={cluster.url(APP, DATABASE)}\n"
-        f"MIGRATION_DATABASE_URL={cluster.url(OWNER, DATABASE)}\n",
+        f"MIGRATION_DATABASE_URL={cluster.url(OWNER, DATABASE)}\n"
+        f"REQUEST_HASH_KEYS=1:{saved_hash_key()}\n",
     )
     print(f"postgres on 127.0.0.1:{cluster.port}; connection settings in .local/db.env")
 
