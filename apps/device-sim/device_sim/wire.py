@@ -76,17 +76,17 @@ class EventBatch:
 
 @dataclass(frozen=True)
 class BatchAck:
-    """`acknowledged_through` is the highest sequence up to which the server holds every event."""
+    """`acknowledged_through` is the highest sequence up to which the server holds every event.
+
+    `conflict_at` is the lowest sequence in this batch at which the server holds a different
+    event, so the one that was sent is not kept under that number.
+    """
 
     batch_id: str
     device_id: str
     acknowledged_through: int
+    conflict_at: int | None
     device_status: DeviceStanding
 
     def to_wire(self) -> dict[str, Any]:
-        return {
-            "batch_id": self.batch_id,
-            "device_id": self.device_id,
-            "acknowledged_through": self.acknowledged_through,
-            "device_status": self.device_status,
-        }
+        return dict(self.__dict__)

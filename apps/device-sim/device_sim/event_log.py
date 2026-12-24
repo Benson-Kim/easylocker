@@ -7,6 +7,7 @@ from device_sim.signing import SigningKey
 from device_sim.wire import GENESIS_HASH, DeviceEvent
 
 _SYNC = "sync"
+_SKIP = "skip"
 
 
 class EventLog:
@@ -21,7 +22,6 @@ class EventLog:
         self._state = state
         self._events: list[DeviceEvent] = []
         self._by_key: dict[str, DeviceEvent] = {}
-        self._skip = 0
         self._reload()
 
     @property
@@ -43,17 +43,20 @@ class EventLog:
         existing = self._by_key.get(idempotency_key)
         if existing is not None:
             return existing
+        skip = self._skip
         event = DeviceEvent(
             device_id=self._device_id,
-            sequence=self.last_sequence + 1 + self._skip,
+            sequence=self.last_sequence + 1 + skip,
             kind=kind,
             payload=payload,
             occurred_at_ms=occurred_at_ms,
             idempotency_key=idempotency_key,
             prev_hash=self._events[-1].hash if self._events else GENESIS_HASH,
         ).signed_with(self._key)
-        self._journal.write({"event": event.to_wire()})
-        self._skip = 0
+        with self._journal.one_record():
+            self._journal.write({"event": event.to_wire()})
+            if skip:
+                self._state.save(_SKIP, {"count": 0})
         self._remember(event)
         return event
 
@@ -65,16 +68,23 @@ class EventLog:
         if through > self.acknowledged_through:
             self._state.save(_SYNC, {"acknowledged_through": through})
 
+    @property
+    def _skip(self) -> int:
+        return int((self._state.load(_SKIP) or {"count": 0})["count"])
+
     def skip_numbers(self, count: int) -> None:
-        self._skip += count
+        self._state.save(_SKIP, {"count": self._skip + count})
 
-    def alter(self, sequence: int, change: Callable[[DeviceEvent], DeviceEvent]) -> None:
-        """Change a stored event without signing it again."""
+    def alter(self, sequence: int, change: Callable[[DeviceEvent], DeviceEvent | None]) -> None:
+        """Change or remove a stored event without signing anything again."""
+        if all(event.sequence != sequence for event in self._events):
+            raise LookupError(f"no stored event has number {sequence}")
 
-        def altered(record: dict[str, Any]) -> JsonObject:
-            if "event" not in record or record["event"]["sequence"] != sequence:
-                return record
-            return {"event": change(DeviceEvent.from_wire(record["event"])).to_wire()}
+        def altered(entry: dict[str, Any]) -> JsonObject | None:
+            if "event" not in entry or entry["event"]["sequence"] != sequence:
+                return entry
+            changed = change(DeviceEvent.from_wire(entry["event"]))
+            return None if changed is None else {"event": changed.to_wire()}
 
         self._journal.rewrite(altered)
         self._reload()
@@ -82,7 +92,7 @@ class EventLog:
     def _reload(self) -> None:
         self._events.clear()
         self._by_key.clear()
-        for record in self._journal.records():
+        for record in self._journal.entries():
             if "event" in record:
                 self._remember(DeviceEvent.from_wire(record["event"]))
 

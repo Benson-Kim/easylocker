@@ -65,10 +65,13 @@ class Movement(Payload):
 
 
 class DoorProof(Payload):
-    """Points at this device's own door events. `occupied` is None without a sensor."""
+    """Points at this device's own door events. `occupied` is None without a sensor.
 
-    opened_sequence: Sequence
-    closed_sequence: Sequence
+    A number is None when the power was out while the door moved. Occupancy then has to be True.
+    """
+
+    opened_sequence: Sequence | None
+    closed_sequence: Sequence | None
     occupied: bool | None
 
 
@@ -111,6 +114,23 @@ class DoorOpened(Payload):
 
 class DoorClosed(Payload):
     compartment_id: Text
+    occupied: bool | None
+
+
+class CodeAccepted(Payload):
+    """Written with the code's use, before the door moves. It moves no parcel."""
+
+    compartment_id: Text
+    grant_id: Text
+
+
+class ContentsUnknown(Payload):
+    """Nobody can say from here where the parcel is. A person has to look."""
+
+    compartment_id: Text
+    grant_id: Text
+    parcel_id: Text
+    reason: Literal["DOOR_NOT_SEEN_OPEN", "POWER_LOST", "ANOTHER_CODE_USED"]
     occupied: bool | None
 
 
@@ -164,7 +184,9 @@ OBSERVATION_PAYLOADS: Mapping[str, type[Payload]] = MappingProxyType(
         "ATTEMPT_FAILED": AttemptFailed,
         "DOOR_OPENED": DoorOpened,
         "DOOR_CLOSED": DoorClosed,
+        "CODE_ACCEPTED": CodeAccepted,
         "CODE_REJECTED": CodeRejected,
+        "CONTENTS_UNKNOWN": ContentsUnknown,
         "TAMPER": Tamper,
         "HEARTBEAT": Heartbeat,
         "OPEN_FAILED": OpenFailed,

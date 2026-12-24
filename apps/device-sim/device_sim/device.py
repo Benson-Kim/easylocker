@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal
@@ -19,12 +20,14 @@ from device_sim.messages import GrantBatch, GrantRecord
 from device_sim.payloads import PAYLOADS, CodeRejected, Movement, Payload
 from device_sim.signing import PublicKey, SigningKey
 from device_sim.transport import SyncLink
-from device_sim.wire import DeviceEvent, DeviceStanding, EventBatch
+from device_sim.wire import BatchAck, DeviceEvent, DeviceStanding, EventBatch
 from easylocker_rules import CodeEntry, Device, KeypadLimit
 from easylocker_rules.custody import GrantPurpose
 from easylocker_rules.handover_code import VerifyOutcome
 
 DeviceKind = Literal["field_phone", "desk", "locker_controller", "operations"]
+
+StopReason = Literal["REVOKED", "SERVER_KNOWS_MORE", "SERVER_HOLDS_ANOTHER_EVENT", "LOG_DAMAGED"]
 
 DEFAULT_KEYPAD_LIMIT = KeypadLimit(max_misses=5, lockout_ms=MINUTE_MS)
 DEFAULT_BATCH_SIZE = 50
@@ -90,6 +93,7 @@ class SimulatedDevice:
         self.clock = DeviceClock(world)
         self.flash = flash or Flash()
         self.ignores_revocation = False
+        self.ignored_revocations = 0
         self._pairing = pairing
         self._world = world
         self._entropy = entropy
@@ -125,8 +129,19 @@ class SimulatedDevice:
 
     @property
     def stopped(self) -> bool:
-        """The platform said this device is revoked, or knows more of its log than it does."""
-        return self._state.load("stopped") is not None
+        return self.stop_reason is not None
+
+    @property
+    def stop_reason(self) -> StopReason | None:
+        """Why this device records and sends nothing more. Its log stays for review."""
+        if self._journal.damaged:
+            return "LOG_DAMAGED"
+        stored = self._state.load("stopped")
+        return None if stored is None else stored["reason"]
+
+    def one_record(self) -> AbstractContextManager[None]:
+        """Whatever is stored inside survives a power cut together or not at all."""
+        return self._journal.one_record()
 
     def record(
         self,
@@ -187,11 +202,14 @@ class SimulatedDevice:
         grant = self._vault.find(grant_id)
         if grant is None:
             raise MessageRefusedError("no such grant is armed on this device")
-        verification = self._vault.check(grant, entry)
-        if verification.outcome != "ACCEPTED":
-            rejected = CodeRejected(reason=verification.outcome, grant_id=grant_id)
-            return CodeResult(verification.outcome, self.record("CODE_REJECTED", rejected))
-        return CodeResult("ACCEPTED", self.record_grant_use(grant))
+        if self.stopped:
+            raise WrongReporterError("this device was told to stop")
+        with self.one_record():
+            verification = self._vault.check(grant, entry)
+            if verification.outcome != "ACCEPTED":
+                rejected = CodeRejected(reason=verification.outcome, grant_id=grant_id)
+                return CodeResult(verification.outcome, self.record("CODE_REJECTED", rejected))
+            return CodeResult("ACCEPTED", self.record_grant_use(grant))
 
     def record_grant_use(self, grant: GrantRecord) -> DeviceEvent:
         movement = Movement(
@@ -220,10 +238,12 @@ class SimulatedDevice:
     def sync(self, link: SyncLink, batch_size: int = DEFAULT_BATCH_SIZE) -> bool:
         """Send what is waiting. True when the server now holds everything.
 
-        A missing answer does not stop the batches behind it; the next sync starts again after
-        the last acknowledged sequence.
+        A missing answer does not stop the batches behind it, but nothing after it counts as
+        acknowledged: a conflict may have been in the answer that was lost. The next sync starts
+        again at the first event whose own batch was not answered.
         """
         self.flash.require_power()
+        every_answer_came = True
         for batch in self.batches(batch_size):
             if self.stopped:
                 break
@@ -232,14 +252,25 @@ class SimulatedDevice:
             except LinkUnreachableError:
                 break
             except NoAnswerError:
+                every_answer_came = False
                 continue
-            if ack.device_status == "REVOKED" and not self.ignores_revocation:
-                self._stop("REVOKED")
-            elif ack.acknowledged_through > self._log.last_sequence:
-                self._stop("SERVER_KNOWS_MORE")
-            else:
-                self._log.acknowledge(ack.acknowledged_through)
+            reason = self._reason_to_stop(ack)
+            if reason is not None:
+                self._stop(reason)
+            elif every_answer_came:
+                self._log.acknowledge(min(ack.acknowledged_through, batch.events[-1].sequence))
         return not self._log.unacknowledged()
+
+    def _reason_to_stop(self, ack: BatchAck) -> StopReason | None:
+        if ack.device_status == "REVOKED":
+            if not self.ignores_revocation:
+                return "REVOKED"
+            self.ignored_revocations += 1
+        if ack.conflict_at is not None:
+            return "SERVER_HOLDS_ANOTHER_EVENT"
+        if ack.acknowledged_through > self._log.last_sequence:
+            return "SERVER_KNOWS_MORE"
+        return None
 
     def reboot(self) -> None:
         """Power returns. Only what reached flash is still known."""
@@ -253,7 +284,7 @@ class SimulatedDevice:
         )
 
     def _load(self) -> None:
-        journal = Journal(self.flash)
+        journal = self._journal = Journal(self.flash)
         self._state = DurableState(journal)
         self._log = EventLog(self.device_id, self._pairing.signing_key, journal, self._state)
         self._vault = GrantVault(
@@ -271,6 +302,7 @@ class SimulatedDevice:
             me.speaks_for(holder.to_rule()) for holder in (payload.from_holder, payload.to_holder)
         )
 
-    def _stop(self, reason: str) -> None:
-        self._vault.disarm()
-        self._state.save("stopped", {"reason": reason})
+    def _stop(self, reason: StopReason) -> None:
+        with self.one_record():
+            self._vault.disarm()
+            self._state.save("stopped", {"reason": reason})

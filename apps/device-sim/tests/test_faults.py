@@ -16,6 +16,7 @@ from device_sim.faults import (
     Offline,
     OnCalls,
     Reorder,
+    RestoreStorage,
     ShiftClock,
     SkipSequence,
     TamperStoredEvent,
@@ -70,7 +71,7 @@ def test_without_faults_nothing_is_wrong() -> None:
     [
         (lambda s: [DropAnswer(OnCalls(3))], [[1, 2], [3, 4], [5, 6]], 4),
         (lambda s: [Duplicate(OnCalls(2))], [[1, 2], [3, 4], [3, 4], [5, 6]], 6),
-        (lambda s: [Reorder(OnCalls(1))], [[3, 4], [1, 2], [5, 6]], 6),
+        (lambda s: [Reorder(OnCalls(1))], [[3, 4], [1, 2], [5, 6]], 0),
         (lambda s: [Offline(s.clock, 0, s.clock.now_ms() + 1)], [], 0),
     ],
     ids=["drop-answer", "duplicate", "reorder", "offline"],
@@ -169,6 +170,27 @@ def test_a_clone_that_is_behind_notices_and_stops() -> None:
     clone.record("HEARTBEAT", BEAT)
     stage.sync_device(clone)
     assert clone.stopped
+
+
+@pytest.mark.parametrize("batch_size", [1, 2, 50])
+@pytest.mark.parametrize("lost", [(), (1,), (1, 2), (1, 2, 3)], ids=str)
+def test_a_device_restored_from_an_old_copy_stops_and_keeps_every_event(
+    batch_size: int, lost: tuple[int, ...]
+) -> None:
+    stage = Stage("restored")
+    unit = stage.phone("phone")
+    beats(stage, unit, 3)
+    stage.sync(unit)
+    old_copy = unit.device.flash.content
+    beats(stage, unit, 3)
+    stage.sync(unit)
+    RestoreStorage(old_copy).apply(unit.device)
+    beats(stage, unit, 4)
+    stage.sync(unit, DropAnswer(OnCalls(*lost)), batch_size=batch_size)
+    assert [event.sequence for event in unit.device.log.unacknowledged()] == [4, 5, 6, 7]
+    stage.sync(unit, batch_size=batch_size)
+    assert unit.device.stop_reason == "SERVER_HOLDS_ANOTHER_EVENT"
+    assert [event.sequence for event in unit.device.log.unacknowledged()] == [4, 5, 6, 7]
 
 
 def test_a_revoked_device_stops_unless_told_to_keep_talking() -> None:

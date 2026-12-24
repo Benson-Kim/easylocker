@@ -32,6 +32,96 @@ def pickup(stage: Stage, locker: LockerUnit, number: int = 1) -> tuple[ParcelUni
     return parcel, code, door.id
 
 
+class Flow:
+    """One use of door 1, by a rider putting a parcel in or a recipient taking it out."""
+
+    def __init__(self, stage: Stage, locker: LockerUnit, purpose: str, *, takes: bool = True):
+        self.stage, self.locker, self.purpose, self.takes = stage, locker, purpose, takes
+        door = locker.door_holder(1)
+        self.door = door.id
+        if purpose == "DEPOSIT":
+            phone = stage.phone("rider")
+            self.parcel = stage.parcel("IN_TRANSIT", phone.holder, leg_kind="FINAL")
+            self.code = stage.issue([locker], self.parcel, "DEPOSIT", phone.holder, door, self.door)
+        else:
+            self.parcel, self.code, _ = pickup(stage, locker)
+
+    def enter(self) -> None:
+        self.locker.controller.enter_code(self.code.entry)
+
+    def shut(self) -> None:
+        """What people do with the door does not depend on the controller having power."""
+        compartment = self.locker.controller.cabinet[self.door]
+        if compartment.is_open and self.takes:
+            compartment.contains_item = self.purpose == "DEPOSIT"
+        self.locker.controller.close_door(self.door)
+
+
+FLOWS = {
+    "deposit": ("DEPOSIT", True, False),
+    "pickup": ("HANDOVER", True, False),
+    "left-inside": ("HANDOVER", False, False),
+    "jam": ("HANDOVER", True, True),
+}
+
+
+@pytest.mark.parametrize("shut_before_boot", [False, True], ids=["shut-later", "shut-in-the-dark"])
+@pytest.mark.parametrize("sensor", [True, False], ids=["sensor", "no-sensor"])
+@pytest.mark.parametrize("point", list(PowerCut), ids=lambda point: point.value)
+@pytest.mark.parametrize("flow_name", FLOWS)
+def test_no_power_cut_loses_where_the_parcel_is(
+    flow_name: str, point: PowerCut, sensor: bool, shut_before_boot: bool
+) -> None:
+    purpose, takes, jammed = FLOWS[flow_name]
+    cuts = 0
+    for writes_before in range(20):
+        stage = Stage(f"cut-{flow_name}-{point.value}-{writes_before}")
+        locker = stage.locker("locker", has_occupancy_sensor=sensor)
+        flow = Flow(stage, locker, purpose, takes=takes)
+        JamLock(flow.door, jammed).apply(locker.controller)
+        cut = locker.device.flash.arm_cut(point, stage.fault_entropy("cut"), writes_before)
+        for act in (flow.enter, flow.shut):
+            try:
+                act()
+            except PowerLostError:
+                if shut_before_boot:
+                    flow.shut()
+                locker.controller.reboot()
+        cuts += cut.fired
+        if not cut.fired:
+            break
+        flow.shut()
+        stage.sync(locker)
+        inside = locker.controller.cabinet[flow.door].contains_item
+        holder = stage.server.parcel(flow.parcel.parcel_id).holder
+        unknown = "CONTENTS_UNKNOWN" in kinds(locker)
+        assert (holder.kind == "COMPARTMENT") is inside or unknown or (not sensor and not takes)
+        assert not (sensor and unknown)
+    assert cuts >= 2
+
+
+def test_power_can_fail_again_while_the_first_cut_is_being_repaired(
+    stage: Stage, locker: LockerUnit
+) -> None:
+    flow = Flow(stage, locker, "DEPOSIT")
+    flow.enter()
+    locker.controller.lose_power()
+    flow.shut()
+    for writes_before in (0, 0, 1):
+        locker.device.reboot()
+        LosePower(PowerCut.MID_WRITE, stage.fault_entropy("again"), writes_before).apply(
+            locker.device
+        )
+        original, locker.device.reboot = locker.device.reboot, lambda: None
+        try:
+            with pytest.raises(PowerLostError):
+                locker.controller.reboot()
+        finally:
+            locker.device.reboot = original
+    locker.controller.reboot()
+    assert kinds(locker).count("DEPOSIT") == 1
+
+
 def test_a_deposit_points_at_its_own_door_events(stage: Stage, locker: LockerUnit) -> None:
     phone, door = stage.phone("rider"), locker.door_holder(1)
     parcel = stage.parcel("IN_TRANSIT", phone.holder)
@@ -39,10 +129,10 @@ def test_a_deposit_points_at_its_own_door_events(stage: Stage, locker: LockerUni
     locker.controller.enter_code(code.entry)
     locker.controller.cabinet[door.id].contains_item = True
     locker.controller.close_door(door.id)
-    assert kinds(locker) == ["DOOR_OPENED", "DOOR_CLOSED", "DEPOSIT"]
+    assert kinds(locker) == ["CODE_ACCEPTED", "DOOR_OPENED", "DOOR_CLOSED", "DEPOSIT"]
     assert locker.device.log.events[-1].payload["door"] == {
-        "opened_sequence": 1,
-        "closed_sequence": 2,
+        "opened_sequence": 2,
+        "closed_sequence": 3,
         "occupied": True,
     }
 
@@ -53,7 +143,7 @@ def test_a_door_closed_on_nothing_is_no_deposit(stage: Stage, locker: LockerUnit
     code = stage.issue([locker], parcel, "DEPOSIT", phone.holder, door, door.id)
     locker.controller.enter_code(code.entry)
     locker.controller.close_door(door.id)
-    assert kinds(locker) == ["DOOR_OPENED", "DOOR_CLOSED"]
+    assert kinds(locker) == ["CODE_ACCEPTED", "DOOR_OPENED", "DOOR_CLOSED"]
 
 
 def test_a_deposit_finishes_after_a_reboot_with_the_door_open(
@@ -67,47 +157,75 @@ def test_a_deposit_finishes_after_a_reboot_with_the_door_open(
     locker.controller.cabinet[door.id].contains_item = True
     locker.controller.close_door(door.id)
     locker.controller.reboot()
-    assert kinds(locker) == ["DOOR_OPENED", "DOOR_CLOSED", "DEPOSIT", "HEARTBEAT"]
+    assert kinds(locker) == [
+        "CODE_ACCEPTED",
+        "DOOR_OPENED",
+        "DOOR_CLOSED",
+        "DEPOSIT",
+        "HEARTBEAT",
+    ]
 
 
-def test_the_pickup_is_written_before_the_door_moves(stage: Stage, locker: LockerUnit) -> None:
+def test_the_code_is_accepted_on_record_before_the_door_moves(
+    stage: Stage, locker: LockerUnit
+) -> None:
     _, code, door = pickup(stage, locker)
-    LosePower(PowerCut.MID_WRITE, stage.fault_entropy("x"), writes_before=1).apply(locker.device)
+    LosePower(PowerCut.MID_WRITE, stage.fault_entropy("x")).apply(locker.device)
     with pytest.raises(PowerLostError):
         locker.controller.enter_code(code.entry)
     assert not locker.controller.cabinet[door].is_open
     locker.controller.reboot()
-    assert "HANDOVER" not in kinds(locker)
+    assert kinds(locker) == ["HEARTBEAT"]
+    assert locker.controller.enter_code(code.entry).opened == "OPENED"
+    assert kinds(locker)[1:] == ["CODE_ACCEPTED", "DOOR_OPENED", "HANDOVER"]
 
 
 def test_a_pickup_cut_off_after_the_door_moved_is_found_at_boot(
     stage: Stage, locker: LockerUnit
 ) -> None:
     _, code, door = pickup(stage, locker)
-    LosePower(PowerCut.BEFORE_WRITE, stage.fault_entropy("x"), writes_before=2).apply(locker.device)
+    LosePower(PowerCut.BEFORE_WRITE, stage.fault_entropy("x"), writes_before=1).apply(locker.device)
     with pytest.raises(PowerLostError):
         locker.controller.enter_code(code.entry)
     assert locker.controller.cabinet[door].is_open
     locker.controller.reboot()
-    assert kinds(locker) == ["HANDOVER", "DOOR_OPENED", "HEARTBEAT"]
+    assert kinds(locker) == ["CODE_ACCEPTED", "DOOR_OPENED", "HANDOVER", "HEARTBEAT"]
     opened = locker.device.log.events[1].payload
     assert (opened["cause"], opened["grant_id"]) == ("FOUND_AT_BOOT", code.record.grant_id)
     locker.controller.cabinet[door].contains_item = False
     locker.controller.close_door(door)
     locker.controller.lose_power()
     locker.controller.reboot()
-    assert kinds(locker)[3:] == ["DOOR_CLOSED", "HEARTBEAT"]
+    assert kinds(locker)[4:] == ["DOOR_CLOSED", "HEARTBEAT"]
 
 
-def test_a_jam_puts_the_parcel_back_and_nothing_else_opens(
+def test_a_jam_never_says_delivered_and_nothing_else_opens(
     stage: Stage, locker: LockerUnit
 ) -> None:
     _, code, door = pickup(stage, locker)
     JamLock(door).apply(locker.controller)
     assert locker.controller.enter_code(code.entry).opened == "LOCK_DID_NOT_MOVE"
-    assert kinds(locker) == ["HANDOVER", "OPEN_FAILED", "PUT_BACK"]
+    assert kinds(locker) == ["CODE_ACCEPTED", "OPEN_FAILED"]
     _, other, _ = pickup(stage, locker, 2)
     assert locker.controller.enter_code(other.entry).opened == "OPENED"
+
+
+@pytest.mark.parametrize("purpose", ["DEPOSIT", "HANDOVER"])
+def test_a_code_behind_a_silent_sensor_ends_in_contents_unknown(
+    stage: Stage, locker: LockerUnit, purpose: str
+) -> None:
+    flow = Flow(stage, locker, purpose)
+    FailDoorSensor(flow.door).apply(locker.controller)
+    assert locker.controller.enter_code(flow.code.entry).opened == "DOOR_NOT_SEEN_OPEN"
+    assert kinds(locker) == ["CODE_ACCEPTED", "OPEN_FAILED", "CONTENTS_UNKNOWN"]
+
+
+def test_a_lock_that_did_not_move_is_the_only_failure(stage: Stage, locker: LockerUnit) -> None:
+    door = locker.door(1)
+    JamLock(door).apply(locker.controller)
+    reply = locker.controller.exchange(locker.platform.unlock(door))
+    assert (reply.outcome, reply.reason, reply.door) == ("FAILED", "LOCK_DID_NOT_MOVE", "CLOSED")
+    assert not locker.controller.cabinet[door].is_open
 
 
 def test_a_silent_sensor_is_reported_as_unknown_not_as_a_jam(
@@ -116,9 +234,47 @@ def test_a_silent_sensor_is_reported_as_unknown_not_as_a_jam(
     door = locker.door(1)
     FailDoorSensor(door).apply(locker.controller)
     reply = locker.controller.exchange(locker.platform.unlock(door))
-    assert (reply.outcome, reply.reason) == ("FAILED", "DOOR_NOT_SEEN_OPEN")
+    assert (reply.outcome, reply.reason) == ("UNKNOWN", "DOOR_NOT_SEEN_OPEN")
     assert locker.controller.cabinet[door].is_open
     assert kinds(locker) == ["OPEN_FAILED"]
+
+
+def test_a_command_cut_off_after_the_pulse_is_unknown_and_linked_to_the_open_door(
+    stage: Stage, locker: LockerUnit
+) -> None:
+    door = locker.door(1)
+    command = locker.platform.unlock(door)
+    LosePower(PowerCut.BEFORE_WRITE, stage.fault_entropy("x"), writes_before=1).apply(locker.device)
+    with pytest.raises(PowerLostError):
+        locker.controller.exchange(command)
+    locker.controller.reboot()
+    again = locker.controller.exchange(command)
+    assert (again.outcome, again.first_outcome, again.door) == ("REPEATED", "UNKNOWN", "OPEN")
+    opened = locker.device.log.events[0]
+    assert opened.kind == "DOOR_OPENED"
+    assert (opened.payload["cause"], opened.payload["command_id"]) == (
+        "FOUND_AT_BOOT",
+        command.command_id,
+    )
+
+
+def test_a_command_on_an_open_door_does_not_forget_the_deposit(
+    stage: Stage, locker: LockerUnit
+) -> None:
+    flow = Flow(stage, locker, "DEPOSIT")
+    flow.enter()
+    assert locker.controller.exchange(locker.platform.unlock(flow.door)).outcome == "ACKED"
+    flow.shut()
+    assert kinds(locker)[-1] == "DEPOSIT"
+
+
+def test_another_code_on_an_open_door_leaves_the_first_on_record(
+    stage: Stage, locker: LockerUnit
+) -> None:
+    Flow(stage, locker, "DEPOSIT").enter()
+    Flow(stage, locker, "DEPOSIT").enter()
+    unknown = [e.payload for e in locker.device.log.events if e.kind == "CONTENTS_UNKNOWN"]
+    assert [payload["reason"] for payload in unknown] == ["ANOTHER_CODE_USED"]
 
 
 def test_a_door_opened_by_force_raises_tamper(locker: LockerUnit) -> None:
@@ -147,7 +303,12 @@ def test_a_command_cut_off_by_power_loss_never_acts_later(stage: Stage, locker: 
         locker.controller.exchange(command)
     locker.controller.reboot()
     again = locker.controller.exchange(command)
-    assert (again.outcome, again.reason) == ("REPEATED", "INTERRUPTED")
+    assert (again.outcome, again.first_outcome, again.reason, again.door) == (
+        "REPEATED",
+        "UNKNOWN",
+        "INTERRUPTED",
+        "CLOSED",
+    )
     assert not locker.controller.cabinet[door].is_open
 
 
@@ -193,6 +354,22 @@ def test_a_burst_of_commands_is_capped_and_raises_one_alarm(
     assert late.outcome == "ACKED"
 
 
+def test_a_burst_of_unlocks_does_not_block_the_door_query(stage: Stage, locker: LockerUnit) -> None:
+    for number in range(1, 8):
+        locker.controller.exchange(locker.platform.unlock(locker.door(number)))
+    reply = locker.controller.exchange(locker.platform.ask_door(locker.door(1)))
+    assert (reply.outcome, reply.door) == ("DOOR_REPORT", "OPEN")
+
+
+def test_door_queries_have_a_limit_of_their_own(stage: Stage, locker: LockerUnit) -> None:
+    outcomes = [
+        locker.controller.exchange(locker.platform.ask_door(locker.door(1))).outcome
+        for _ in range(61)
+    ]
+    assert outcomes == ["DOOR_REPORT"] * 60 + ["REFUSED"]
+    assert kinds(locker) == []
+
+
 def test_wrong_codes_lock_the_keypad_through_a_power_cut(stage: Stage, locker: LockerUnit) -> None:
     _, code, _ = pickup(stage, locker)
     wrong = CodeEntry("0000", code.entry.phone_suffix)
@@ -225,5 +402,5 @@ def test_without_an_occupancy_sensor_nothing_is_claimed(stage: Stage) -> None:
     _, code, door = pickup(stage, locker)
     locker.controller.enter_code(code.entry)
     locker.controller.close_door(door)
-    assert kinds(locker) == ["HANDOVER", "DOOR_OPENED", "DOOR_CLOSED"]
+    assert kinds(locker) == ["CODE_ACCEPTED", "DOOR_OPENED", "HANDOVER", "DOOR_CLOSED"]
     assert locker.device.log.events[-1].payload["occupied"] is None

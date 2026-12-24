@@ -248,6 +248,17 @@ class KeepTalkingWhenRevoked:
         device.ignores_revocation = True
 
 
+@dataclass(frozen=True)
+class RestoreStorage:
+    """Put back an old copy of the device's storage, as a backup or a swapped card would."""
+
+    old_copy: bytes
+
+    def apply(self, device: SimulatedDevice) -> None:
+        device.flash.replace_content(self.old_copy)
+        device.reboot()
+
+
 def clone_device(device: SimulatedDevice, entropy: SeededEntropy) -> SimulatedDevice:
     """Same key, same history so far. Whatever either records next forks the log."""
     return device.twin(entropy)

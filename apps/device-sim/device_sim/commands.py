@@ -3,7 +3,13 @@ from typing import Any
 
 from device_sim.clock import MINUTE_MS, Clock
 from device_sim.journal import DurableState
-from device_sim.messages import CommandReply, DeviceCommand, ReplyOutcome, ReplyReason
+from device_sim.messages import (
+    CommandAction,
+    CommandReply,
+    DeviceCommand,
+    ReplyOutcome,
+    ReplyReason,
+)
 from device_sim.signing import PublicKey
 
 _GATE = "command_gate"
@@ -11,8 +17,14 @@ _GATE = "command_gate"
 
 @dataclass(frozen=True)
 class CommandRate:
-    max_commands: int = 6
+    """Door queries have their own limit, so a burst of unlocks cannot block them."""
+
+    max_unlocks: int = 6
+    max_queries: int = 60
     window_ms: int = MINUTE_MS
+
+    def limit(self, action: CommandAction) -> int:
+        return self.max_unlocks if action == "UNLOCK" else self.max_queries
 
 
 @dataclass(frozen=True)
@@ -55,23 +67,28 @@ class CommandGate:
             return Refusal("REFUSED", "EXPIRED")
         if not compartment_exists:
             return Refusal("REFUSED", "UNKNOWN_COMPARTMENT")
-        recent = [at_ms for at_ms in memory["recent_ms"] if now_ms - at_ms < self._rate.window_ms]
-        flooded = len(recent) >= self._rate.max_commands
+        recent = [
+            at_ms
+            for at_ms in memory["recent_ms"][command.action]
+            if now_ms - at_ms < self._rate.window_ms
+        ]
+        capped = len(recent) >= self._rate.limit(command.action)
+        flooded = capped if command.action == "UNLOCK" else memory["flooded"]
         nonces = memory["nonces"]
-        if not flooded:
+        if not capped:
             recent.append(now_ms)
-            nonces = {**nonces, command.nonce: {"outcome": "FAILED", "reason": "INTERRUPTED"}}
+            nonces = {**nonces, command.nonce: {"outcome": "UNKNOWN", "reason": "INTERRUPTED"}}
         self._state.save(
             _GATE,
             {
                 "nonces": nonces,
-                "recent_ms": recent,
+                "recent_ms": {**memory["recent_ms"], command.action: recent},
                 "last_seen_ms": now_ms,
                 "flooded": flooded,
             },
         )
-        if flooded:
-            return Refusal("REFUSED", "RATE_CAPPED", starts_flood=not memory["flooded"])
+        if capped:
+            return Refusal("REFUSED", "RATE_CAPPED", starts_flood=flooded and not memory["flooded"])
         return None
 
     def settle(self, command: DeviceCommand, reply: CommandReply) -> None:
@@ -82,7 +99,7 @@ class CommandGate:
     def _memory(self) -> dict[str, Any]:
         return self._state.load(_GATE) or {
             "nonces": {},
-            "recent_ms": [],
+            "recent_ms": {"UNLOCK": [], "REPORT_DOOR": []},
             "last_seen_ms": 0,
             "flooded": False,
         }

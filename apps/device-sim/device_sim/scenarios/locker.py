@@ -246,7 +246,7 @@ def lock_jams(stage: Stage) -> None:
     stage.sync(locker)
     stage.expect_command(unlock, "SENT", "FAILED")
     stage.expect_rest_applied(locker)
-    stage.expect_parcel(item.parcel, "DISPUTED", locker.door_holder(1))
+    stage.expect_parcel(item.parcel, "IN_LOCKER", locker.door_holder(1))
 
 
 def sensor_fails(stage: Stage) -> None:
@@ -272,9 +272,7 @@ def power_lost_during_pickup(stage: Stage) -> None:
     locker = stage.locker("locker")
     item = _stored(stage, locker, 1)
     stage.at(9)
-    LosePower(PowerCut.AFTER_WRITE, stage.fault_entropy("pickup"), writes_before=1).apply(
-        locker.device
-    )
+    LosePower(PowerCut.AFTER_WRITE, stage.fault_entropy("pickup")).apply(locker.device)
     try:
         locker.controller.enter_code(item.code.entry)
     except PowerLostError:
@@ -282,7 +280,7 @@ def power_lost_during_pickup(stage: Stage) -> None:
         locker.controller.reboot()
     stage.sync(locker)
     stage.expect_rest_applied(locker)
-    stage.expect_parcel(item.parcel, "DISPUTED", locker.door_holder(1))
+    stage.expect_parcel(item.parcel, "IN_LOCKER", locker.door_holder(1))
 
 
 LOCKER_SCENARIOS = (
@@ -317,7 +315,7 @@ LOCKER_SCENARIOS = (
     Scenario("door-forced", "A door opens with no command", door_forced),
     Scenario(
         "power-lost-during-pickup",
-        "Power fails after the pickup is written and before the door moves",
+        "Power fails after the code is accepted and before the door moves",
         power_lost_during_pickup,
     ),
 )

@@ -196,6 +196,14 @@ class ReferenceServer:
             batch_id=batch.batch_id,
             device_id=batch.device_id,
             acknowledged_through=registration.judged_through,
+            conflict_at=min(
+                (
+                    event.sequence
+                    for event in batch.events
+                    if registration.stored[event.sequence].event.hash != event.hash
+                ),
+                default=None,
+            ),
             device_status=registration.device.status_at_receipt,
         )
 
@@ -261,10 +269,9 @@ class ReferenceServer:
         else:
             decision = judge_envelope(stored.receipt, stored.device) or Decision("APPLY")
         stored.verdict = Verdict.of(decision)
-        ahead = event.occurred_at_ms > stored.received_at_ms + self._settings.clock_skew_ms
-        if decision.outcome != "QUARANTINED" and not ahead:
+        if decision.outcome != "QUARANTINED":
             registration.effective_at_ms = effective_time_ms(
-                event.occurred_at_ms, registration.effective_at_ms
+                event.occurred_at_ms, stored.receipt, self._settings.clock_skew_ms
             )
         self._follow_up(stored, decision)
 
@@ -278,18 +285,18 @@ class ReferenceServer:
             self._recheck_parcel(stored.custody.parcel_id)
 
     def _apply(self, stored: _Stored, event: CustodyEvent, decision: Decision) -> None:
-        if decision.movement is None or decision.reported_by is None:
+        if decision.movement is None or decision.reported_by is None or stored.receipt is None:
             raise AssertionError("an applied event always names its movement and reporter")
-        record = self._parcels[event.parcel_id]
-        effective = replace(
-            event,
-            occurred_at_ms=effective_time_ms(
-                event.occurred_at_ms,
-                stored.receipt.previous_effective_at_ms if stored.receipt else None,
-            ),
+        effective_at_ms = effective_time_ms(
+            event.occurred_at_ms, stored.receipt, self._settings.clock_skew_ms
         )
+        if effective_at_ms is None:
+            raise AssertionError("an applied event always has a usable time")
+        record = self._parcels[event.parcel_id]
+        effective = replace(event, occurred_at_ms=effective_at_ms)
         record.take(effective, decision.movement, stored.device.id)
         self._handovers[event.handover_id, event.parcel_id] = AppliedHandover(
+            event.kind,
             event.handover_id,
             event.parcel_id,
             stored.device.id,

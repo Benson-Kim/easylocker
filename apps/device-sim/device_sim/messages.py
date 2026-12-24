@@ -15,7 +15,7 @@ REPLY_DOMAIN = "easylocker/command-reply/v1"
 
 CommandAction = Literal["UNLOCK", "REPORT_DOOR"]
 UnlockReason = Literal["paid_release", "phone_unlock", "service", "override"]
-ReplyOutcome = Literal["ACKED", "FAILED", "REFUSED", "REPEATED", "DOOR_REPORT"]
+ReplyOutcome = Literal["ACKED", "FAILED", "UNKNOWN", "REFUSED", "REPEATED", "DOOR_REPORT"]
 ReplyReason = Literal[
     "LOCK_DID_NOT_MOVE",
     "DOOR_NOT_SEEN_OPEN",
@@ -122,7 +122,11 @@ class DeviceCommand:
 
 @dataclass(frozen=True)
 class CommandReply:
-    """`first_outcome` is set only on `REPEATED` and says how the first delivery ended."""
+    """`first_outcome` is set only on `REPEATED` and says how the first delivery ended.
+
+    `FAILED` means the lock did not move. Whenever the door may be open the outcome is `UNKNOWN`,
+    and the door's state decides.
+    """
 
     command_id: str
     device_id: str
