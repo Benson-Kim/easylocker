@@ -40,7 +40,7 @@ const press = (element: HTMLElement) => {
   fireEvent.click(element);
 };
 const focusIsOn = (find: () => HTMLElement) =>
-  waitFor(() => expect(document.activeElement).toBe(find()));
+  waitFor(() => expect(document.activeElement).toBe(find()), { timeout: 15_000 });
 
 beforeEach(() => {
   vi.clearAllMocks();

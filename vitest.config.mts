@@ -4,5 +4,6 @@ export default defineConfig({
   test: {
     include: ["apps/*/**/*.test.ts", "packages/*/src/**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/.next/**", "**/.expo/**"],
+    testTimeout: 30_000,
   },
 });

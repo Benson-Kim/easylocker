@@ -14,3 +14,4 @@ One line per finished prompt.
 - P32 (2026-12-24): locker and device simulator with signed event format 1, shared vectors for Ed25519 and P-256, power-cut and fault scenarios and a reference server.
 - Design (2026-12-24): seller and rider screen prompts; payment methods widened to M-Pesa, Airtel Money, bank or PesaLink, and crypto through a provider (ADR 0018).
 - P20 (2026-12-24): field app offline event log in signed event format 1 with shared vectors, stop on conflict and resend after a lost answer; not yet run on a phone.
+- P09 (2026-12-24): web design system, app shell with permission-driven menus, English and Swahili, security headers and a clickable demo under `/demo` on sample data; not tested on a real phone or with a screen reader.
