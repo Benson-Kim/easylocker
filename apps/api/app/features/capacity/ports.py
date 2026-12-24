@@ -67,3 +67,7 @@ class ParcelCapacity(Protocol):
 
     def release(self, parcel_id: UUID) -> bool:
         """False when the parcel held no place. Safe to repeat."""
+
+    def vacate(self, parcel_id: UUID) -> bool:
+        """The parcel left the place it was in. A reservation at its destination stays, because
+        a parcel that leaves a hub is still on its way there."""

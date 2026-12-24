@@ -5,13 +5,14 @@ Phones, desks, lockers and operations devices that write correct signed event lo
 ```
 python -m device_sim list
 python -m device_sim run example-a-shop-offline --seed 1 --out run.jsonl
+python -m device_sim record apps/field/fixtures
 ```
 
 The same scenario and seed always give the same bytes.
 
 ## Use it from a server test
 
-`device_sim.transport.Link` is one method, `exchange(request) -> response`. Write an adapter that posts an `EventBatch` to the server and returns a `BatchAck`, then pass it to `SimulatedDevice.sync`. Wrap it in `FaultyLink` to add faults. A `LockerController` is itself a link from `DeviceCommand` to `CommandReply`.
+`device_sim.transport.Link` is one method, `exchange(request) -> response`. Write an adapter that posts the `body` of a `SyncRequest` with its `signature` in the `Device-Signature` header, and returns a `BatchAck`. Then pass it to `SimulatedDevice.sync`. Wrap it in `FaultyLink` to add faults. A `LockerController` is itself a link from `DeviceCommand` to `CommandReply`.
 
 `ReferenceServer` is a small in-memory server used to check the scenarios. It judges with `packages/rules` and is not a model for production code.
 
@@ -87,6 +88,8 @@ One JSON object per line, in the order things happen: `scenario`, `settings` (ev
 
 `expected_event` gives the outcome of each arrival in `arrivals` and the lasting one in `final`. Outcomes use the names of the shared rule, plus `RECEIVED` for an event stored but waiting for a missing number. `confirmed` is true when the other holder's device reports the same hand-off; it changes the hand-off, not the outcome of this event, which stays `UNCONFIRMED` in `final`. `GAP_CLOSED`, `AFTER_GAP` and `STATED_TIME_SUSPECT` are not names of the shared rule. The reference server checks all of this. It has no unlock state machine, so `expected_command` is declared only.
 
+Each `batch` line also has `request_signature`, over the batch as `requests.request_body` writes it.
+
 ## How a locker keeps custody through a power cut
 
 An accepted code, its event and an open door session are stored as one record before the lock moves. The events that end a session are stored in one record with its end. At boot every open session is finished from the door and the occupancy sensor:
@@ -106,8 +109,8 @@ A command is answered `FAILED` only when the lock did not move. If the door may 
 1. `acknowledged_through` is the highest sequence up to which the server holds every event, whatever it decided about them.
 2. `conflict_at` is the lowest sequence in the batch at which the server holds a different event. The device then stops and keeps its log. A hash of the last event held would not do: a restored device's later events have new numbers, so the server holds them and the hash matches, although the ones before were not kept.
 3. A device moves its mark to the last event of a batch only when that batch was answered and every batch before it too. So no conflict is missed because an answer was lost.
-4. Only an unknown device has its batch refused. An unreadable or foreign entry is quarantined. It takes the number that the sender's own numbering leaves open, or none if there is no hole.
-5. Batches are not signed; events are. The connection has to be authenticated.
+4. Only a sender that is unknown or did not sign has its batch refused. An unreadable or foreign entry is quarantined. It takes the number that the sender's own numbering leaves open, or none if there is no hole.
+5. Every request is signed by its sender with the event key, over `easylocker/device-request/v1`, a newline, `sync`, a newline and the body as sent (`requests.py`). A request with no signature or a wrong one is refused whole and stores nothing.
 6. A quarantined event still takes its number. An event with a number already taken does not replace the first.
 7. The answer carries the device's status. An honest device stops when it reads `REVOKED`, a conflict, or more acknowledged than it ever wrote. A device whose own storage is damaged stops too. A stopped device records nothing more and keeps its log.
 8. After an unreadable event the next link cannot be checked, so the next event stands on its own signature.

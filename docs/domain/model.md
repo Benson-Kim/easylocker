@@ -62,7 +62,9 @@ erDiagram
 
 **organisation_member** **v** — `organisation_id →`, `organisation_kind text`, `user_id →`, `role_id →`, `status text` (invited, active, removed), `invited_name text?`, `invited_phone text?` (what the inviter typed, kept until the person accepts). **U** `(organisation_id, user_id, role_id)`. Foreign keys `(organisation_id, organisation_kind)` → organisation and `(role_id, organisation_kind)` → role_placement refuse a role in the wrong kind of organisation.
 
-**document** — `organisation_id →?`, `rider_profile_id →?`, `kind text` (kyc, licence, insurance, permit, contract, evidence), `object_key text`, `content_sha256 bytes`, `mime text`, `size_bytes int`, `review_status text` (pending, accepted, rejected), `reviewed_by →?`, `expires_on date?`.
+**organisation_decision** (append-only) — `organisation_id →`, `organisation_version int` (**U** with the organisation), `decision text` (approved, rejected, suspended, reinstated), `reason text`, `decided_by →`.
+
+**document** **v** — `organisation_id →`, `kind text` (kyc, licence, insurance, permit, contract, evidence), `object_key text`, `content_sha256 bytes`, `mime text`, `size_bytes int`, `review_status text` (pending, accepted, rejected), `reviewed_by →?`, `expires_on date?`. A `rider_profile_id →?` is added with rider profiles.
 
 **compliance_record** **v** — `subject_kind text` (organisation, location, device, rider), `subject_id uuid I`, `kind text` (courier_licence, data_protection_registration, site_permit, type_approval, rider_registration, insurance), `reference text`, `status text` (valid, expired, revoked, pending), `valid_from date`, `valid_to date? I`, `document_id →?`.
 

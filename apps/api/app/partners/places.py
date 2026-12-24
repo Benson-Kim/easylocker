@@ -1,0 +1,123 @@
+from collections.abc import Collection, Mapping
+from datetime import datetime, timedelta
+from typing import Literal, NoReturn
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.features.capacity.commands import CapacityCommands
+from app.features.locations.queries import (
+    DirectoryEntry,
+    LocationKind,
+    SqlLocationsForBooking,
+    directory,
+)
+from app.features.parcels.domain.facts import Arrival
+from app.features.parcels.domain.record import ParcelRecord
+from app.features.parcels.ports import LocationCard, OpeningHours
+from app.features.settings.queries import (
+    PICKUP_LOCKER_WINDOW_HOURS,
+    PICKUP_STAFFED_WINDOW_HOURS,
+    Placement,
+    SqlSettingValues,
+)
+from app.shared.errors import Conflict, NotFound, Unavailable
+from easylocker_rules import ParcelSize
+
+KINDS: dict[LocationKind, Literal["POINT", "LOCKER", "DESK", "HUB"]] = {
+    LocationKind.POINT: "POINT",
+    LocationKind.LOCKER: "LOCKER",
+    LocationKind.DESK: "DESK",
+    LocationKind.HUB: "HUB",
+}
+
+
+class HeldPlaces:
+    def __init__(self, commands: CapacityCommands) -> None:
+        self._commands = commands
+
+    def reserve(self, parcel_id: str, location_id: str, size: ParcelSize) -> bool:
+        try:
+            self._commands.reserve(UUID(parcel_id), UUID(location_id), size)
+        except Conflict as refused:
+            if refused.code == "location_full":
+                return False
+            raise
+        return True
+
+    def release(self, parcel_id: str) -> None:
+        self._commands.release(UUID(parcel_id))
+
+
+class OccupiedPlaces:
+    """What a hand-off that already happened does to the places at locations. Nothing here says
+    no to a full or closed location. It locks the location after the parcel."""
+
+    def __init__(self, session: Session, commands: CapacityCommands) -> None:
+        self._session = session
+        self._commands = commands
+
+    def arrive(self, parcel_id: UUID, location_id: UUID, at: datetime) -> Arrival | None:
+        try:
+            taken = self._commands.occupy(parcel_id, location_id)
+        except NotFound:
+            return None
+        except Conflict as moved:
+            raise Unavailable from moved
+        return Arrival(self._deadline(location_id, at), capacity_reserved=not taken.unexpected)
+
+    def keep_as_evidence(self, parcel_id: UUID, location_id: UUID) -> None:
+        self._commands.occupy(parcel_id, location_id)
+        self._commands.keep_as_evidence(parcel_id)
+
+    def leave(self, parcel_id: UUID) -> None:
+        self._commands.vacate(parcel_id)
+
+    def give_up(self, parcel_id: UUID) -> None:
+        self._commands.release(parcel_id)
+
+    def _deadline(self, location_id: UUID, at: datetime) -> datetime:
+        """Counts the hours the place is open. A place without opening hours is not a reason to
+        refuse what already happened, so its hours run around the clock."""
+        (place,) = directory(self._session, [location_id], at)
+        in_locker = place.kind is LocationKind.LOCKER
+        key = PICKUP_LOCKER_WINDOW_HOURS if in_locker else PICKUP_STAFFED_WINDOW_HOURS
+        placement = Placement(location_id=location_id)
+        window = timedelta(hours=SqlSettingValues(self._session).value(key, at, placement))
+        try:
+            return SqlLocationsForBooking(self._session).pickup_deadline(location_id, at, window)
+        except Conflict:
+            return at + window
+
+
+class DirectoryOfPlaces:
+    def __init__(self, session: Session, now: datetime) -> None:
+        self._session = session
+        self._now = now
+
+    def cards(self, location_ids: Collection[str]) -> Mapping[str, LocationCard]:
+        found = directory(self._session, [UUID(item) for item in location_ids], self._now)
+        return {str(entry.id): _card(entry) for entry in found}
+
+
+def _card(entry: DirectoryEntry) -> LocationCard:
+    return LocationCard(
+        id=str(entry.id),
+        kind=KINDS[entry.kind],
+        name=entry.name,
+        area=entry.area,
+        status=entry.status.upper(),
+        accepts_parcels=entry.accepts_parcels,
+        host_organisation_id=str(entry.organisation_id),
+        opening_hours=tuple(
+            OpeningHours(day.weekday, f"{day.hours.opens:%H:%M}", f"{day.hours.closes:%H:%M}")
+            for day in entry.schedule.weekly
+        ),
+    )
+
+
+class NoReturnRoutes:
+    """Nobody plans or prices the way back yet. The routing unit replaces this."""
+
+    def plan(self, record: ParcelRecord) -> NoReturn:
+        raise Unavailable("Returns cannot be arranged here yet. Contact support.")

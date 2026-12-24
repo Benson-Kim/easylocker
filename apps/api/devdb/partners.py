@@ -1,0 +1,38 @@
+from dataclasses import replace
+from typing import Any
+
+from app.features.custody.fakes import FakeCustodyPartners
+from app.features.custody.wiring import CustodyPartners
+from app.features.parcels.fakes import FakePartners
+from app.features.parcels.wiring import ParcelPartners
+from app.partners import PARCEL_FACTS
+from app.partners.custody import ParcelsForCustody
+from app.partners.organisations import RegisteredSellers
+
+
+def _always(partner: Any) -> Any:
+    return lambda *_: partner
+
+
+def stand_ins(fakes: FakePartners) -> ParcelPartners:
+    """Partners held in memory, for tests of the parcels feature alone."""
+    return ParcelPartners(
+        quotes=_always(fakes.quotes),
+        capacity=_always(fakes.capacity),
+        locations=_always(fakes.locations),
+        standings=_always(fakes.standings),
+        parties=_always(fakes.parties),
+        return_legs=_always(fakes.return_legs),
+        sellers=RegisteredSellers,
+    )
+
+
+def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
+    """Real parcels, places and people. Only grants, paper codes and compartments are fakes."""
+    facts = replace(PARCEL_FACTS, sites=_always(fakes.compartments))
+    return CustodyPartners(
+        parcels=lambda uow: ParcelsForCustody(uow, facts),
+        grants=_always(fakes.grants),
+        papers=_always(fakes.papers),
+        compartments=_always(fakes.compartments),
+    )

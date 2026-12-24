@@ -21,11 +21,11 @@ def code_past_its_offline_cap(stage: Stage) -> None:
 
 def movement_after_delivery(stage: Stage) -> None:
     phone, shop = stage.phone("rider"), stage.location()
-    parcel = stage.parcel("DELIVERED", phone.holder)
+    parcel = stage.parcel("DELIVERED")
     event = stage.move(phone, parcel, phone.holder, shop)
     stage.sync(phone)
     stage.expect(event, conflict("AFTER_TERMINAL"))
-    stage.expect_parcel(parcel, "DELIVERED", phone.holder)
+    stage.expect_parcel(parcel, "DELIVERED", parcel.recipient)
 
 
 def pickup_of_a_disputed_parcel(stage: Stage) -> None:

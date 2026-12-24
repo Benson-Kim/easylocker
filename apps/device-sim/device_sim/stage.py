@@ -24,13 +24,14 @@ from device_sim.reference_server import (
     ServerReason,
     Verdict,
 )
+from device_sim.requests import SyncRequest
 from device_sim.signing import Algorithm, PublicKey, SigningKey
 from device_sim.transport import Link, RequestT, ResponseT
 from device_sim.wire import BatchAck, DeviceEvent, DeviceStanding, EventBatch
 from easylocker_rules import CodeEntry, Grant, Parcel, generate_tracking_number
 from easylocker_rules.custody import GrantPurpose, LegKind, ParcelState
 
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 FIRST_MIDNIGHT_MS = 1_799_010_000_000
 """00:00 on Monday 4 January 2027 in Nairobi."""
 
@@ -144,6 +145,8 @@ class Stage:
         self.entropy = SeededEntropy(self.seed)
         self.server = ReferenceServer(self.clock)
         self.received: list[tuple[int, EventBatch]] = []
+        self.paired: list[tuple[SimulatedDevice, PlatformDesk]] = []
+        self.issued: list[IssuedCode] = []
         self._ids = self.entropy.child("ids")
         self._faults = self.entropy.child("faults")
         self._keys: dict[str, PublicKey] = {}
@@ -217,7 +220,7 @@ class Stage:
         destination: HolderRef | None = None,
         leg_kind: LegKind = "LINE_HAUL",
     ) -> ParcelUnit:
-        """Without a holder the seller still has it."""
+        """Without a holder the seller still has it, or the recipient if it is delivered."""
         parcel_id = self._ids.uuid()
         unit = ParcelUnit(
             parcel_id=parcel_id,
@@ -228,7 +231,7 @@ class Stage:
             seller=HolderRef(kind="SELLER", id=self._ids.uuid()),
             recipient=HolderRef(kind="RECIPIENT", id=parcel_id),
         )
-        now = holder or unit.seller
+        now = holder or (unit.recipient if state == "DELIVERED" else unit.seller)
         self.server.register_parcel(
             ParcelRecord(
                 unit.parcel_id,
@@ -305,7 +308,9 @@ class Stage:
         ]
         for unit, record in zip(units, records, strict=True):
             self._push_grants(unit, arm=[record])
-        return IssuedCode(records[0], entry)
+        code = IssuedCode(records[0], entry)
+        self.issued.append(code)
+        return code
 
     def revoke_grant(self, code: IssuedCode, reaches: Iterable[Unit] = ()) -> None:
         self.server.revoke_grant(code.record.grant_id)
@@ -345,7 +350,7 @@ class Stage:
     def sync(
         self,
         unit: Unit,
-        *faults: LinkFault[EventBatch, BatchAck],
+        *faults: LinkFault[SyncRequest, BatchAck],
         batch_size: int = 50,
     ) -> bool:
         return self.sync_device(unit.device, *faults, batch_size=batch_size)
@@ -353,7 +358,7 @@ class Stage:
     def sync_device(
         self,
         device: SimulatedDevice,
-        *faults: LinkFault[EventBatch, BatchAck],
+        *faults: LinkFault[SyncRequest, BatchAck],
         batch_size: int = 50,
     ) -> bool:
         self._faults_in_play.extend(faults)
@@ -367,7 +372,8 @@ class Stage:
         batch = EventBatch(
             self._ids.uuid(), unit.device.device_id, self.clock.now_ms(), tuple(events)
         )
-        return _Recorder(self.server, self._note_batch).exchange(batch)
+        request = unit.device.sign_batch(batch)
+        return _Recorder(self.server, self._note_batch).exchange(request)
 
     def send(
         self,
@@ -491,6 +497,7 @@ class Stage:
             platform.signing_key.public,
         )
         device = SimulatedDevice(identity, pairing, self.clock, entropy.child("own"))
+        self.paired.append((device, platform))
         self._keys[identity.device_id] = device.public_key
         self.server.register_device(identity.to_rule(), device.public_key)
         self._line(
@@ -514,9 +521,14 @@ class Stage:
         acknowledged = unit.device.accept_grants(batch)
         self._line("grant_batch", batch=batch.to_wire(), acknowledged_through=acknowledged)
 
-    def _note_batch(self, batch: EventBatch, ack: BatchAck) -> None:
-        self.received.append((self.clock.now_ms(), batch))
-        self._line("batch", batch=batch.to_wire(), expected_ack=ack.to_wire())
+    def _note_batch(self, request: SyncRequest, ack: BatchAck) -> None:
+        self.received.append((self.clock.now_ms(), request.batch))
+        self._line(
+            "batch",
+            batch=request.batch.to_wire(),
+            request_signature=request.signature,
+            expected_ack=ack.to_wire(),
+        )
 
     def _note_command(self, command: DeviceCommand, reply: CommandReply) -> None:
         self._line("command", command=command.to_wire(), reply=reply.to_wire())

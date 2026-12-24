@@ -1,7 +1,6 @@
 """The real API seen from devices, with a world that is written straight into the database: people,
 places, paired devices and parcels in any state. It speaks the simulator's recorded lines."""
 
-import hashlib
 import json
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
@@ -50,7 +49,6 @@ from app.features.parcels.domain.values import (
     parcel_size,
 )
 from app.main import create_app
-from app.partners import custody_stand_ins
 from app.shared.access import Access, Permission
 from app.shared.consumers import Consumers
 from app.shared.http.kernel import Kernel
@@ -62,6 +60,7 @@ from app.shared.uow import Transactions, UnitOfWork
 from devdb.callers import Caller, settings_for, stub_sign_in
 from devdb.clock import FrozenClock
 from devdb.fixtures import Database
+from devdb.partners import custody_stand_ins
 from easylocker_rules import Grant, Holder, PublicKey
 from easylocker_rules.custody import ParcelState
 from worker.delivery import LaneWorker
@@ -73,7 +72,6 @@ OPERATOR = UUID("0b5e7a10-0000-4000-8000-000000000001")
 CARRIER = UUID("0b5e7a10-0000-4000-8000-000000000002")
 STAFF = UUID("0b5e7a10-0000-4000-8000-000000000003")
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
-ANY_HASH = hashlib.sha256(b"").digest()
 
 
 def moment(at_ms: int) -> datetime:
@@ -114,7 +112,7 @@ class DeviceWorld:
 
     def run_job(self, name: str) -> int:
         custody = custody_stand_ins(self.partners)
-        job = next(job for job in custody_jobs(lambda: custody) if job.name == f"custody.{name}")
+        job = next(job for job in custody_jobs(custody) if job.name == f"custody.{name}")
         return job.run(self.kernel.transactions, self.clock)
 
     def as_support(self, work: Callable[[SupportCommands], T], person: UUID | None = None) -> T:
@@ -138,7 +136,7 @@ class DeviceWorld:
     def deliver(self) -> int:
         """Runs the worker until nothing waits."""
         partners = custody_stand_ins(self.partners)
-        consumers = Consumers(custody_consumers(lambda: partners))
+        consumers = Consumers(custody_consumers(partners))
         transactions = Transactions(self.kernel.transactions.sessions, consumers)
         worker, delivered = LaneWorker(transactions, consumers, self.clock), 0
         while worker.deliver_next():
@@ -300,6 +298,8 @@ class DeviceWorld:
             seller = UUID(holder.id)
         seller = self.organisation(seller or uuid4(), "seller")
         end = destination or Destination("POINT", location_id=str(uuid4()))
+        if end.location_id:
+            self.location(UUID(end.location_id))
         now = self.clock.now()
         plans = [_leg(leg_id, kind, str(seller), end) for leg_id, kind in (legs or {}).items()]
         digits = iter(int(d) for d in f"{next(self._numbers):0>4}" * 8)
@@ -379,12 +379,15 @@ def signed_in_with_a_role(token: Secret | None) -> Actor:
     return replace(actor, access=access_of([role], kind))
 
 
-def custody_world(database: Database, clock: FrozenClock) -> Iterator[DeviceWorld]:
+def custody_world(
+    database: Database, clock: FrozenClock, *, as_deployed: bool = False
+) -> Iterator[DeviceWorld]:
+    """`as_deployed` has the partners of a production server, without a single fake."""
     fakes = FakeCustodyPartners()
     app = create_app(
-        settings_for(database),
+        settings_for(database, environment="production" if as_deployed else "test"),
         clock,
-        custody=custody_stand_ins(fakes),
+        custody=None if as_deployed else custody_stand_ins(fakes),
         authenticate=signed_in_with_a_role,
     )
     with TestClient(app) as client:

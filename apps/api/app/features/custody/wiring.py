@@ -229,13 +229,12 @@ def judge_waiting(in_one: InOneTransaction, partners: CustodyPartners, device_id
     return JUDGED_AT_ONCE
 
 
-def custody_jobs(partners: Callable[[], CustodyPartners]) -> list[Job]:
-    """`partners` is asked when a job runs, because jobs are declared before settings are read."""
+def custody_jobs(partners: CustodyPartners) -> list[Job]:
 
     def judge(transactions: Transactions, clock: Clock) -> int:
         in_one = _as_job(transactions, clock)
         devices = _each_device(transactions, KnownDevices.with_unjudged_events)
-        return sum(judge_waiting(in_one, partners(), device_id) for device_id in devices)
+        return sum(judge_waiting(in_one, partners, device_id) for device_id in devices)
 
     def recheck(transactions: Transactions, clock: Clock) -> int:
         def due(uow: UnitOfWork) -> list[UUID]:
@@ -244,7 +243,7 @@ def custody_jobs(partners: Callable[[], CustodyPartners]) -> list[Job]:
             return parcels_to_recheck(uow.session, ended, DUE_AT_ONCE)
 
         def one(uow: UnitOfWork, parcel_id: UUID) -> int:
-            return applier(uow, partners()).recheck(parcel_id)
+            return applier(uow, partners).recheck(parcel_id)
 
         return _each(_as_job(transactions, clock), due, one)
 
@@ -253,7 +252,7 @@ def custody_jobs(partners: Callable[[], CustodyPartners]) -> list[Job]:
             return _each_device(transactions, KnownDevices.waiting_behind_a_gap)
 
         def one(uow: UnitOfWork, device_id: UUID) -> int:
-            return alerts(uow, partners()).gap(device_id)
+            return alerts(uow, partners).gap(device_id)
 
         return _each(_as_job(transactions, clock), waiting, one)
 
@@ -263,7 +262,7 @@ def custody_jobs(partners: Callable[[], CustodyPartners]) -> list[Job]:
             return unconfirmed_since(uow.session, before, DUE_AT_ONCE)
 
         def one(uow: UnitOfWork, event_id: UUID) -> int:
-            return alerts(uow, partners()).unconfirmed(event_id)
+            return alerts(uow, partners).unconfirmed(event_id)
 
         return _each(_as_job(transactions, clock), due, one)
 

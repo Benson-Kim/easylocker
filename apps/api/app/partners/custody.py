@@ -1,5 +1,4 @@
-"""Joins the custody applier to the parcel aggregate. It lives outside both features, because
-neither may know the other's domain."""
+"""Joins the custody applier to the parcel aggregate and to the places parcels take up."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -23,21 +22,38 @@ from app.features.parcels.domain.facts import (
     PaymentFacts,
 )
 from app.features.parcels.domain.parcel import Parcel
-from app.features.parcels.ports import ParcelPayments, ParcelRepository
+from app.features.parcels.domain.record import ParcelRecord
+from app.features.parcels.ports import ParcelRepository
 from app.features.parcels.wiring import journal, parcels
 from app.shared.uow import UnitOfWork
 from easylocker_rules import CustodyEvent, Decision, Holder
 from easylocker_rules import Parcel as RuleParcel
 from easylocker_rules.custody import LegKind
 
+PLACES = ("LOCATION", "COMPARTMENT")
+NO_LONGER_EXPECTED = ("HANDOVER", "RETURN", "RETURN_HANDOVER", "TAKE_CUSTODY")
+
 
 class Places(Protocol):
-    def arrive(self, parcel_id: UUID, location_id: UUID, at: datetime) -> Arrival:
-        """Turns the reservation into an occupied place, and says until when it may wait. It never
-        refuses: the parcel is already there."""
+    """Each joins the caller's transaction, and none refuses for want of room."""
+
+    def arrive(self, parcel_id: UUID, location_id: UUID, at: datetime) -> Arrival | None:
+        """Turns the reservation into an occupied place, and says until when the parcel may
+        wait. None when there is no such location."""
+
+    def keep_as_evidence(self, parcel_id: UUID, location_id: UUID) -> None:
+        """The parcel is back where it was handed over, and stays until the dispute ends."""
 
     def leave(self, parcel_id: UUID) -> None:
-        """Harmless when nothing is held."""
+        """Frees the place the parcel was in. A place reserved ahead of it stays."""
+
+    def give_up(self, parcel_id: UUID) -> None:
+        """Frees the place it was in or was to get. Harmless when there is none."""
+
+
+class Payments(Protocol):
+    def facts_for(self, record: ParcelRecord) -> PaymentFacts:
+        """Read once per event: the rule and the aggregate must see the same answer."""
 
 
 class CompartmentSites(Protocol):
@@ -53,8 +69,8 @@ class Approvers(Protocol):
 
 @dataclass(frozen=True)
 class ParcelFacts:
-    payments: Callable[[Session], ParcelPayments]
-    places: Callable[[Session], Places]
+    payments: Callable[[Session], Payments]
+    places: Callable[[UnitOfWork], Places]
     sites: Callable[[Session], CompartmentSites]
     approvers: Callable[[Session], Approvers]
 
@@ -69,7 +85,7 @@ class ParcelsForCustody:
         parcel = saved.get_for_custody(parcel_id)
         if parcel is None:
             return None
-        payments = self._facts.payments(self._uow.session).facts_for(parcel.id)
+        payments = self._facts.payments(self._uow.session).facts_for(parcel.record)
         return ParcelInHand(self._uow, self._facts, saved, parcel, payments)
 
 
@@ -110,20 +126,21 @@ class ParcelInHand:
         evidence: Evidence,
         cause_id: UUID,
     ) -> None:
-        places = self._facts.places(self._uow.session)
-        if event.from_holder.kind in ("LOCATION", "COMPARTMENT"):
-            places.leave(UUID(self._parcel.id))
+        places = self._facts.places(self._uow)
+        arrival = self._arrival(places, event, effective_at)
         try:
             accepted = AcceptedCustody(event, decision, str(device_id), effective_at)
             facts = CustodyFacts(
                 self._payments,
-                arrival=self._arrival(places, event, effective_at),
+                arrival=arrival,
                 door=self._door(evidence),
                 approval=self._approval(event, evidence),
             )
             self._parcel.apply_custody(accepted, facts, self._uow.context.now())
         except ParcelError as error:
             _give_up(error)
+        if arrival is None:
+            self._settle_places(places, accepted)
         self._record("parcel.custody_changed", cause_id)
 
     def confirm(self, event: CustodyEvent, decision: Decision, *, cause_id: UUID) -> None:
@@ -142,23 +159,37 @@ class ParcelInHand:
     def _arrival(self, places: Places, event: CustodyEvent, at: datetime) -> Arrival | None:
         if not self._parcel.needs_arrival(event):
             return None
-        location_id: str | None = event.to_holder.id
-        if event.to_holder.kind == "COMPARTMENT":
-            location_id = self._facts.sites(self._uow.session).location_of(event.to_holder.id)
+        arrival = places.arrive(UUID(self._parcel.id), self._location_of(event.to_holder), at)
+        if arrival is None:
+            raise MovementRefusedError("UnknownLocation")
+        return arrival
+
+    def _settle_places(self, places: Places, accepted: AcceptedCustody) -> None:
+        """A hub gives no place to a parcel on its way through: the one it has is reserved at
+        its destination."""
+        parcel_id, event = UUID(self._parcel.id), accepted.event
+        if accepted.movement == "PUT_BACK" and event.to_holder.kind in PLACES:
+            places.keep_as_evidence(parcel_id, self._location_of(event.to_holder))
+        elif accepted.movement in NO_LONGER_EXPECTED:
+            places.give_up(parcel_id)
+        elif event.from_holder.kind in PLACES:
+            places.leave(parcel_id)
+
+    def _location_of(self, holder: Holder) -> UUID:
+        location_id: str | None = holder.id
+        if holder.kind == "COMPARTMENT":
+            location_id = self._facts.sites(self._uow.session).location_of(holder.id)
         if location_id is None:
             raise MovementRefusedError("UnknownCompartment")
-        return places.arrive(UUID(self._parcel.id), UUID(location_id), at)
+        return UUID(location_id)
 
     def _door(self, evidence: Evidence) -> DoorReport | None:
         door = evidence.door
         if door is None:
             return None
         sites = self._facts.sites(self._uow.session)
-        location_id = sites.location_of(door.compartment_id)
-        if location_id is None:
-            raise MovementRefusedError("UnknownCompartment")
         return DoorReport(
-            location_id=location_id,
+            location_id=str(self._location_of(Holder("COMPARTMENT", door.compartment_id))),
             compartment_id=door.compartment_id,
             reserved_for_parcel=sites.is_reserved_for(door.compartment_id, self._parcel.id),
             opened=door.opened,

@@ -33,12 +33,27 @@ Accepting a refused event applies it through the parcel now, spends no grant and
 
 | Port | Answered today by | Needs |
 |---|---|---|
-| `Parcels` | `app/custody_parcels.py`, over the real aggregate | Payments, places and compartments below it are stand-ins |
-| `Grants` | `FakeGrants` | `for_event` locks the grant and sets `sent_to_device` and `locked_at_ms`. `consume` runs in the same transaction, never refuses, and revokes the replacement of a replaced grant. `revoke_all_on` may be repeated |
-| `PaperCodes` | `FakePaperCodes` | A manifest line with this code, hand-over and parcel |
-| `Compartments` | `FakeCompartments` | The compartments of a locker |
+| `Parcels` | `app/partners/custody.py`, over the real aggregate, real places and real people | Nothing |
+| Its payment facts | `NoFeePaid`: a fee is owed while the parcel is `BOOKED`, and nobody paid on delivery | `facts_for(record)` from the payment tables, read once for each event in the applier's transaction |
+| `Grants` | `NoGrants`: no code was ever issued | `for_event` locks the grant and sets `sent_to_device` and `locked_at_ms`. `consume` runs in the same transaction, never refuses, and revokes the replacement of a replaced grant. `revoke_all_on` may be repeated |
+| `PaperCodes` | `NoPaperCodes`: no manifest was printed | A manifest line with this code, hand-over and parcel |
+| `Compartments` | `NoCompartments`: no locker is fitted | The compartments of a locker, the location of each, and which parcel one is reserved for |
 
-Outside local and test environments the stand-ins are not used, and `/device-events` answers 503.
+The answers are the same in every environment. They are true today, so an event that uses a code is `BAD_GRANT`, and a parcel whose fee is owed cannot be collected (`WRONG_STATE`). The fakes in `fakes.py` are for tests.
+
+## Places
+
+Everything here commits with the event, or not at all.
+
+| Movement | The parcel's place |
+|---|---|
+| To its destination | The reservation becomes occupied. Without one it is occupied all the same and `ParcelAtPoint` says `over_capacity`. The audit entry says whether the location is over its limit |
+| Through a hub | The reservation at the destination stays. The hub counts nothing |
+| Out of the place it is in | Freed |
+| Handed over, on its way back, returned, or in the platform's custody | Freed, also when only reserved |
+| `PUT_BACK` | Taken again and kept as evidence |
+
+The time to collect is `pickup.staffed_window_hours` or `pickup.locker_window_hours`, counted in opening hours. A location without opening hours is counted around the clock.
 
 ## Invariants
 
@@ -46,6 +61,6 @@ I01 to I07, I09, I41, I65 and I66, each by the test that `docs/domain/invariants
 
 ## Left for later
 
-- Hand-overs do not move real capacity holds yet.
+- A parcel on its way back takes no place where it waits.
 - `ATTEMPT_FAILED` is stored and changes nothing.
 - The dispute window is a constant of 30 minutes.

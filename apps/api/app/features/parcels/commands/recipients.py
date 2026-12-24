@@ -21,6 +21,7 @@ class AddAddress:
     text: str = field(repr=False)
     landmark: str | None = field(repr=False)
     pin: tuple[float, float] | None = field(repr=False)
+    area: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,7 @@ class AddAddressHandler:
                 organisation_id=organisation_id,
                 text=command.text,
                 landmark=command.landmark,
+                area=command.area,
                 pin=Pin(*command.pin) if command.pin else None,
             )
         self._addresses.add(address, self._context.now())

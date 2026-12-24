@@ -21,6 +21,7 @@ from app.features.parcels.domain.values import Destination
 from device_sim.device import DeviceIdentity
 from device_sim.entropy import SeededEntropy
 from device_sim.payloads import HolderRef
+from device_sim.requests import request_body
 from device_sim.scenarios import SCENARIOS
 from device_sim.signing import SigningKey
 from device_sim.stage import Stage, Unit
@@ -85,8 +86,6 @@ class Replay:
 
     def _parcel(self, line: Any) -> None:
         holder = Holder(line["holder"]["kind"], line["holder"]["id"])
-        if line["state"] == "DELIVERED":
-            holder = Holder("RECIPIENT", line["parcel_id"])
         end, destination = line["destination"], None
         if end and end["kind"] == "LOCATION":
             is_locker = end["id"] in self.world.partners.compartments.sites.values()
@@ -135,7 +134,10 @@ class Replay:
         for payload in _movements([line]):
             for person in payload.get("approver_ids", ()):
                 self.world.person(UUID(person), member_of=OPERATOR)
-        response = self.world.post(batch["device_id"], batch)
+        signature = line["request_signature"]
+        response = self.world.post(
+            batch["device_id"], request_body(batch), sign=lambda _: signature
+        )
         assert response.status_code == 200, response.text
         got = response.json()
         self._differs("answer", wanted, {name: got[name] for name in wanted})
@@ -235,10 +237,7 @@ def field_world(postgres_cluster, migrated_template):
     yield from replay_world(postgres_cluster, migrated_template, "field_replay")
 
 
-DIFFERENCES = {
-    # The scenario leaves a delivered parcel with a rider, which cannot be stored here.
-    "after-delivery": ["parcel: DELIVERED RIDER became DELIVERED RECIPIENT"],
-}
+DIFFERENCES: dict[str, list[str]] = {}
 
 
 @pytest.mark.parametrize("name", SCENARIOS)
@@ -266,34 +265,8 @@ def seeds() -> dict[str, SigningKey]:
     }
 
 
-NOT_ITS_RECIPIENT = "CONFLICT WRONG_STATE WrongParty"
-"""These recordings give the recipient an id of its own. The holder RECIPIENT is the parcel's own
-id, which the simulator uses by now, so the parcel refuses anyone else."""
-REFUSED_ON_ARRIVAL = "{} arrivals: [('APPLY', None)] became [('CONFLICT', 'WRONG_STATE')]"
-
-FIELD_DIFFERENCES = {
-    "example-a-shop-offline": [
-        REFUSED_ON_ARRIVAL.format(2),
-        f"2: APPLY became {NOT_ITS_RECIPIENT}",
-        "parcel: DELIVERED RECIPIENT became AT_POINT LOCATION",
-    ],
-    "example-d-one-code-twice": [
-        REFUSED_ON_ARRIVAL.format(1),
-        f"1: APPLY became {NOT_ITS_RECIPIENT}",
-        "1 arrivals: [('CONFLICT', 'GRANT_REUSED')] became [('CONFLICT', 'WRONG_STATE')]",
-        f"1: CONFLICT GRANT_REUSED became {NOT_ITS_RECIPIENT}",
-        "parcel: DELIVERED RECIPIENT became AT_POINT LOCATION",
-    ],
-    "revoked-code-offline": [
-        REFUSED_ON_ARRIVAL.format(1),
-        f"1: APPLY KNOWN_RISK became {NOT_ITS_RECIPIENT}",
-        "parcel: DELIVERED RECIPIENT became AT_POINT LOCATION",
-    ],
-}
-
-
 @pytest.mark.parametrize("name", sorted(path.stem for path in FIXTURES.glob("*.jsonl")))
 def test_field_app_recording(field_world, name):
     lines = [json.loads(line) for line in (FIXTURES / f"{name}.jsonl").read_text().splitlines()]
     found = Replay(field_world, lines, seeds()).play()
-    assert found == FIELD_DIFFERENCES.get(name, [])
+    assert found == DIFFERENCES.get(name, [])

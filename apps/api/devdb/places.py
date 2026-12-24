@@ -1,5 +1,6 @@
 from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
@@ -13,6 +14,7 @@ from app.features.identity.tables import OrganisationRow, UserRow
 from app.features.locations.commands import LocationStep
 from app.features.locations.fakes import NothingMissing
 from app.features.locations.wiring import location_commands
+from app.features.parcels.tables import ParcelRow
 from app.main import create_app
 from app.shared.access import Access, Permission
 from app.shared.engine import build_engine, build_sessions
@@ -114,6 +116,47 @@ class Places:
         context = RequestContext(Actor.system(), uuid4().hex, self.clock)
         with self.transactions.begin(context) as uow:
             return work(uow)
+
+    def parcel(self) -> UUID:
+        """A booked parcel for tests of what refers to one. Its contents do not matter."""
+        parcel, now = uuid4(), self.clock.now()
+        seller = UUID(self.seller().organisation_id)
+        row = ParcelRow(
+            id=parcel,
+            version=1,
+            created_at=now,
+            updated_at=now,
+            organisation_id=seller,
+            tracking_number=parcel.hex,
+            booked_via="PORTAL",
+            recipient_name="Test Recipient",
+            recipient_phone="+254712000998",
+            length_mm=1,
+            width_mm=1,
+            height_mm=1,
+            weight_g=1,
+            contents="Test",
+            prohibited_ack_at=now,
+            service="STANDARD",
+            destination_kind="POINT",
+            destination_location_id=uuid4(),
+            quote_id=uuid4(),
+            price_total=0,
+            platform_fee=0,
+            currency="KES",
+            price_breakdown=[],
+            cod_expected=0,
+            status="BOOKED",
+            holder_kind="SELLER",
+            holder_id=seller,
+            unconfirmed_handoffs=[],
+            failed_attempts=0,
+            deadline_paused=timedelta(0),
+            deadline_extensions=0,
+        )
+        with self.transactions.sessions.begin() as session:
+            session.add(row)
+        return parcel
 
     def register(self, host: Caller, **changes: Any) -> Any:
         return done(host.send("POST", "/locations", {**new_location(), **changes}))

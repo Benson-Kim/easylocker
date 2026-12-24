@@ -92,6 +92,22 @@ PRICING_QUOTE_VALID_MINUTES = SettingKey(
     30,
     in_use=True,
 )
+PICKUP_LOCKER_WINDOW_HOURS = SettingKey(
+    "pickup.locker_window_hours",
+    "Hours in service a parcel may wait in a locker.",
+    WholeNumber(1, 24 * 30),
+    48,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
+PICKUP_STAFFED_WINDOW_HOURS = SettingKey(
+    "pickup.staffed_window_hours",
+    "Opening hours a parcel may wait at a point or desk.",
+    WholeNumber(1, 24 * 30),
+    48,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
 
 _KEYS: tuple[SettingKey[Any], ...] = (
     CAPACITY_RESERVATION_HOURS,
@@ -102,6 +118,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     CUSTODY_PAPER_MAX_AGE_DAYS,
     CUSTODY_PENDING_WINDOW_HOURS,
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
+    PICKUP_LOCKER_WINDOW_HOURS,
+    PICKUP_STAFFED_WINDOW_HOURS,
     SettingKey(
         "grants.code_length",
         "How many digits a one-time code has.",
@@ -150,20 +168,6 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         "How long a started handover holds off the pickup deadline.",
         WholeNumber(0, 120),
         15,
-    ),
-    SettingKey(
-        "pickup.locker_window_hours",
-        "Hours in service a parcel may wait in a locker.",
-        WholeNumber(1, 24 * 30),
-        48,
-        DOWN_TO_LOCATION,
-    ),
-    SettingKey(
-        "pickup.staffed_window_hours",
-        "Opening hours a parcel may wait at a point or desk.",
-        WholeNumber(1, 24 * 30),
-        48,
-        DOWN_TO_LOCATION,
     ),
 )
 

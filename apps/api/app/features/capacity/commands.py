@@ -92,6 +92,13 @@ class CapacityCommands:
         self._release(hold, "capacity.released", self._context.now())
         return True
 
+    def vacate(self, parcel_id: UUID) -> bool:
+        hold = self._locked_hold(parcel_id)
+        if hold is None or not hold.is_there:
+            return False
+        self._release(hold, "capacity.released", self._context.now())
+        return True
+
     def expire_at(self, location_id: UUID) -> int:
         """Releases the reservations of one location whose time is over."""
         self._spaces.lock(location_id)

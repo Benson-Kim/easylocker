@@ -54,6 +54,7 @@ source_modules =
     app.shared.request_context
     app.shared.access
     app.shared.areas
+    app.shared.limits
     app.shared.money
     app.shared.retry
     app.shared.scope
@@ -260,4 +261,31 @@ source_modules =
     app.features.custody
 forbidden_modules =
     cryptography
+allow_indirect_imports = True
+
+[importlinter:contract:only-entry-points-join-features]
+name = Features and the shared kernel do not know how the application joins features together
+type = forbidden
+source_modules =
+    app.features
+    app.shared
+forbidden_modules =
+    app.partners
+    app.consumers
+    app.main
+
+[importlinter:contract:partners-use-public-modules]
+name = What joins features together uses their commands, queries, wiring and ports only
+type = forbidden
+source_modules =
+    app.partners
+forbidden_modules =
+    app.features.*.adapters
+    app.features.*.fakes
+    app.features.*.router
+    app.features.*.tables
+    app.features.capacity.domain
+    app.features.identity.domain
+    app.features.locations.domain
+    app.features.pricing.domain
 allow_indirect_imports = True

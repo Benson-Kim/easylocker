@@ -319,7 +319,7 @@ def test_a_busy_service_fails_the_batch_whole_and_loses_nothing(crew, monkeypatc
         def unavailable(*_):
             raise Unavailable("busy")
 
-        busy.setattr("app.custody_parcels.ParcelsForCustody.lock", unavailable)
+        busy.setattr("app.partners.custody.ParcelsForCustody.lock", unavailable)
         response = crew.world.post(phone.id, batch)
         assert response.status_code == 503
         assert "acknowledged_through" not in response.text

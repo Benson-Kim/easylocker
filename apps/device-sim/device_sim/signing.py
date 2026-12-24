@@ -135,5 +135,10 @@ class SigningKey:
     def generate(cls, entropy: SeededEntropy, alg: Algorithm = "ed25519") -> "SigningKey":
         return cls(alg, _SCHEMES[alg].new_private(entropy.bytes(32)))
 
+    @property
+    def private_hex(self) -> str:
+        """For recordings. Every key here comes from a public seed and protects nothing."""
+        return self._private.hex()
+
     def sign(self, message: bytes) -> str:
         return _SCHEMES[self.public.alg].sign(self._private, message).hex()

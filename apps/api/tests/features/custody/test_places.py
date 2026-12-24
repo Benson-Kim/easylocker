@@ -1,0 +1,240 @@
+"""What custody events do to the places at locations, with the real capacity feature."""
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from datetime import datetime, time, timedelta, timezone
+from decimal import Decimal
+from uuid import UUID, uuid4
+
+import pytest
+from devdb.custody import custody_world
+
+from app.features.capacity.tables import CapacityHoldRow
+from app.features.locations.tables import OpeningHoursRow, PointTermsRow
+from app.features.parcels.adapters import SqlParcels
+from app.features.parcels.domain.money import Money
+from app.partners.not_built import NoFeePaid
+from device_sim.payloads import HolderRef
+from easylocker_rules import Grant
+
+
+def add(world, row):
+    with world.kernel.transactions.sessions.begin() as session:
+        session.add(row)
+
+
+def reserve(world, parcel, place, *, kind="reserved"):
+    now = world.clock.now()
+    add(
+        world,
+        CapacityHoldRow(
+            id=uuid4(),
+            parcel_id=UUID(parcel),
+            location_id=UUID(place.id),
+            kind=kind,
+            size_class="any",
+            expires_at=now + timedelta(days=1) if kind == "reserved" else None,
+            created_at=now,
+            updated_at=now,
+        ),
+    )
+
+
+def places_of(world, parcel):
+    """Every place it holds now. There is never more than one."""
+    found = world.rows(
+        "SELECT location_id, kind FROM capacity_hold WHERE parcel_id = %s AND released_at IS NULL",
+        UUID(parcel),
+    )
+    return [(str(row["location_id"]), row["kind"]) for row in found]
+
+
+def code_for(crew, parcel):
+    now = crew.now_ms()
+    code = Grant(str(uuid4()), parcel, None, "HANDOVER", now, now + 3_600_000, 3_600_000)
+    crew.world.partners.grants.issue(code)
+    return code.id
+
+
+def deadline_of(world, parcel):
+    return world.rows("SELECT pickup_deadline FROM parcel WHERE id = %s", UUID(parcel))[0][
+        "pickup_deadline"
+    ]
+
+
+@pytest.fixture
+def trip(crew):
+    """A rider with a parcel that has a place reserved at the shop."""
+    rider, shop = crew.phone(), crew.desk()
+    parcel = crew.parcel(rider.holder, to=shop.holder)
+    reserve(crew.world, parcel, shop.holder)
+    return rider, shop, parcel
+
+
+def test_an_arrival_takes_the_reserved_place(crew, trip):
+    rider, shop, parcel = trip
+    assert crew.outcomes(crew.send(rider, crew.move(rider, parcel, rider, shop))) == [
+        ("APPLIED", None)
+    ]
+    assert crew.world.holder_of(parcel)[0] == "AT_POINT"
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "occupied")]
+    (told,) = crew.world.rows("SELECT data FROM parcel_event WHERE type = 'ParcelAtPoint'")
+    assert told["data"]["over_capacity"] is False
+
+
+def test_a_hub_on_the_way_does_not_cost_the_place_at_the_destination(crew, trip):
+    rider, shop, parcel = trip
+    hub, next_rider = crew.desk(), crew.phone()
+    crew.send(rider, crew.move(rider, parcel, rider, hub))
+    assert crew.world.holder_of(parcel)[0] == "AT_HUB"
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "reserved")]
+    crew.send(hub, crew.move(hub, parcel, hub, next_rider))
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "reserved")]
+    crew.send(next_rider, crew.move(next_rider, parcel, next_rider, shop))
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "occupied")]
+
+
+def test_an_arrival_without_a_place_is_still_an_arrival(crew):
+    rider, shop = crew.phone(), crew.desk()
+    parcel = crew.parcel(rider.holder, to=shop.holder)
+    crew.send(rider, crew.move(rider, parcel, rider, shop))
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "occupied")]
+    (told,) = crew.world.rows("SELECT data FROM parcel_event WHERE type = 'ParcelAtPoint'")
+    assert told["data"]["over_capacity"] is True
+
+
+def test_leaving_frees_the_place(crew):
+    rider, shop = crew.phone(), crew.desk()
+    parcel = crew.parcel(shop.holder, "AT_POINT", to=shop.holder)
+    reserve(crew.world, parcel, shop.holder, kind="occupied")
+    crew.send(shop, crew.move(shop, parcel, shop, rider))
+    assert places_of(crew.world, parcel) == []
+
+
+def test_a_parcel_put_back_keeps_its_place_as_evidence(crew):
+    shop = crew.desk()
+    parcel = crew.parcel(shop.holder, "AT_POINT", to=shop.holder)
+    reserve(crew.world, parcel, shop.holder, kind="occupied")
+    recipient = HolderRef(kind="RECIPIENT", id=parcel)
+    code = code_for(crew, parcel)
+    handed = crew.move(shop, parcel, shop, recipient, kind="HANDOVER", grant_id=code)
+    assert crew.outcomes(crew.send(shop, handed)) == [("APPLIED", None)]
+    assert places_of(crew.world, parcel) == []
+    back = crew.move(shop, parcel, recipient, shop, kind="PUT_BACK", item_inside=True)
+    assert crew.outcomes(crew.send(shop, back)) == [("APPLIED", None)]
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "evidence")]
+
+
+def test_the_place_and_the_event_commit_together(crew, trip, monkeypatch, rows):
+    rider, shop, parcel = trip
+    event = crew.move(rider, parcel, rider, shop)
+
+    def fails(*_, **__):
+        raise RuntimeError("after the place was taken")
+
+    with monkeypatch.context() as broken:
+        broken.setattr("app.partners.custody.journal", fails)
+        assert crew.world.post(rider.id, crew.batch(rider, event)).status_code == 500
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "reserved")]
+    assert crew.world.holder_of(parcel)[2] == rider.holder.id
+    assert rows("custody_event") == 0
+    crew.send(rider, event)
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "occupied")]
+
+
+def test_two_arrivals_at_once_take_two_places(crew):
+    shop = crew.desk()
+    now = crew.world.clock.now()
+    add(
+        crew.world,
+        PointTermsRow(
+            id=uuid4(),
+            location_id=UUID(shop.holder.id),
+            commission_per_parcel=Decimal(20),
+            currency="KES",
+            max_parcels=1,
+            max_hold_days=7,
+            effective_from=now.date(),
+            version=1,
+            created_at=now,
+            updated_at=now,
+        ),
+    )
+    riders = [crew.phone() for _ in range(4)]
+    parcels = [crew.parcel(rider.holder, to=shop.holder) for rider in riders]
+    batches = [
+        (rider.id, crew.batch(rider, crew.move(rider, parcel, rider, shop)))
+        for rider, parcel in zip(riders, parcels, strict=True)
+    ]
+    with ThreadPoolExecutor(4) as pool:
+        answers = list(pool.map(lambda sent: crew.world.post(*sent), batches))
+    assert [answer.status_code for answer in answers] == [200] * 4
+    assert [places_of(crew.world, parcel) for parcel in parcels] == [
+        [(shop.holder.id, "occupied")]
+    ] * 4
+    over = crew.world.rows("SELECT snapshot FROM audit_entry WHERE action = 'capacity.occupied'")
+    assert sorted(row["snapshot"]["over_limit"] for row in over) == [False, True, True, True]
+
+
+def test_the_time_to_collect_counts_opening_hours(crew, trip):
+    rider, shop, parcel = trip
+    for weekday in range(7):
+        add(
+            crew.world,
+            OpeningHoursRow(
+                id=uuid4(),
+                location_id=UUID(shop.holder.id),
+                schedule_version=0,
+                weekday=weekday,
+                opens=time(8),
+                closes=time(20),
+                created_at=crew.world.clock.now(),
+            ),
+        )
+    crew.world.clock.advance(datetime(2030, 3, 4, 7, tzinfo=timezone.utc) - crew.world.clock.now())
+    crew.send(rider, crew.move(rider, parcel, rider, shop))
+    assert deadline_of(crew.world, parcel) == datetime(2030, 3, 8, 7, tzinfo=timezone.utc)
+
+
+def test_a_place_without_opening_hours_counts_around_the_clock(crew, trip):
+    rider, shop, parcel = trip
+    crew.send(rider, crew.move(rider, parcel, rider, shop))
+    assert deadline_of(crew.world, parcel) == crew.world.clock.now() + timedelta(hours=48)
+
+
+class TestAsDeployed:
+    @pytest.fixture
+    def world(self, database, clock):
+        yield from custody_world(database, clock, as_deployed=True)
+
+    def test_hand_offs_without_codes_are_applied(self, crew, trip):
+        rider, shop, parcel = trip
+        assert crew.outcomes(crew.send(rider, crew.move(rider, parcel, rider, shop))) == [
+            ("APPLIED", None)
+        ]
+        assert places_of(crew.world, parcel) == [(shop.holder.id, "occupied")]
+
+    def test_a_code_that_was_never_issued_is_refused(self, crew):
+        shop = crew.desk()
+        parcel = crew.parcel(shop.holder, "AT_POINT", to=shop.holder)
+        recipient = HolderRef(kind="RECIPIENT", id=parcel)
+        event = crew.move(shop, parcel, shop, recipient, kind="HANDOVER", grant_id=str(uuid4()))
+        assert crew.outcomes(crew.send(shop, event)) == [("CONFLICT", "BAD_GRANT")]
+        assert crew.world.holder_of(parcel)[2] == shop.holder.id
+
+
+@pytest.mark.parametrize(
+    ("status", "fee", "settled"),
+    [("BOOKED", 30, False), ("BOOKED", 0, True), ("READY", 30, True), ("IN_TRANSIT", 30, True)],
+)
+def test_nobody_is_said_to_have_paid(crew, status, fee, settled):
+    parcel = crew.parcel(crew.phone().holder)
+    record = crew.world.run(
+        lambda uow: (
+            SqlParcels(uow.session, crew.world.clock.now).get_for_custody(UUID(parcel)).record
+        )
+    )
+    price = replace(record.price, platform_fee=Money(Decimal(fee), "KES"))
+    facts = NoFeePaid().facts_for(replace(record, status=status, price=price))
+    assert facts.platform_fee_settled is settled
+    assert facts.pay_on_delivery is None

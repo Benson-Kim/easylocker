@@ -17,7 +17,7 @@ from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import router as settings_router
-from app.partners import custody_partners, parcel_partners
+from app.partners import CUSTODY_PARTNERS, PARCEL_PARTNERS
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -26,7 +26,9 @@ from app.shared.http.health import router as health_router
 from app.shared.http.kernel import Authenticate, Kernel
 from app.shared.http.middleware import MAX_BODY_BYTES, BodyLimit, RequestEnvelope
 from app.shared.http.writes import refuse_unstorable_views
+from app.shared.limits import RateLimiter
 from app.shared.logs import configure_logging, log_event
+from app.shared.rate_limits import build_rate_limiter
 from app.shared.settings import Settings, get_settings
 from app.shared.uow import Transactions
 
@@ -53,6 +55,7 @@ def create_app(
     partners: ParcelPartners | None = None,
     custody: CustodyPartners | None = None,
     authenticate: Authenticate | None = None,
+    rate_limiter: RateLimiter | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -61,9 +64,11 @@ def create_app(
         engine = build_engine(str(active.database_url))
         time = clock or SystemClock()
         transactions = Transactions(build_sessions(engine), consumers)
-        identity = build_identity(active, time)
+        limiter = rate_limiter or build_rate_limiter(active, time)
+        identity = build_identity(active, limiter)
         app.state.identity = identity
         app.state.devices = build_registry(active)
+        app.state.rate_limiter = limiter
         app.state.kernel = Kernel(
             settings=active,
             engine=engine,
@@ -72,12 +77,8 @@ def create_app(
             hasher=active.request_hasher,
             authenticate=authenticate or identity.authenticator(transactions, time),
         )
-        app.state.parcel_partners = partners or parcel_partners(
-            in_development=active.in_development
-        )
-        app.state.custody_partners = custody or custody_partners(
-            in_development=active.in_development
-        )
+        app.state.parcel_partners = partners or PARCEL_PARTNERS
+        app.state.custody_partners = custody or CUSTODY_PARTNERS
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

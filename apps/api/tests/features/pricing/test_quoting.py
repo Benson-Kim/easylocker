@@ -1,17 +1,22 @@
+import json
+import re
+from base64 import urlsafe_b64encode
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 
 from app.features.pricing.domain.quoting import (
+    AskedOption,
     DestinationKind,
     Handling,
     NotOffered,
+    QuotedOption,
     QuotedPlace,
     QuoteRequest,
     compose,
-    expiry_of,
 )
 from app.features.pricing.domain.rates import (
     CardKind,
@@ -26,6 +31,8 @@ from app.shared.money import Money
 from easylocker_rules import ParcelSize
 
 NOW = datetime(2030, 1, 15, 9, 0, tzinfo=timezone.utc)
+LONGEST_OPTION_ID = 2600
+"""What a booking accepts."""
 CARRIER, OPERATOR, HOST = UUID(int=1), UUID(int=2), UUID(int=3)
 K = LegKind
 
@@ -223,12 +230,84 @@ def test_bands_that_meet_do_not_overlap() -> None:
     assert len(make_rules(CardKind.PARTY, "KES", rules)) == 4
 
 
+def one_option(request: QuoteRequest, expires_at: datetime = NOW) -> QuotedOption:
+    rates = [rate(K.COLLECT, "10.00"), rate(K.LINE_HAUL, "20.00"), rate(K.DOOR, "50.00"), FEE]
+    [option] = compose(request, None, rates, "KES", expires_at).options
+    return option
+
+
+HALF_AN_HOUR = timedelta(minutes=30)
+
+
+@pytest.mark.parametrize("area", ["CBD", "Kasarani \u2013 Mwiki", "\U0001f600" * 200])
+def test_an_option_id_says_what_was_asked(area: str) -> None:
+    asked = QuoteRequest(area, parcel(), to_area=area)
+    option = one_option(asked, NOW + HALF_AN_HOUR)
+
+    read = AskedOption.read(option.id, NOW, HALF_AN_HOUR)
+
+    assert (read.request, read.service, read.total) == (asked, option.service, option.total)
+    assert read.expires_at == option.expires_at
+    assert len(option.id) <= LONGEST_OPTION_ID
+    assert re.fullmatch(r"[A-Za-z0-9_-]+", option.id)
+
+
+def forged(**changes: Any) -> str:
+    facts = {
+        "expires": int((NOW + HALF_AN_HOUR).timestamp()),
+        "from": "CBD",
+        "to": "CBD",
+        "location": None,
+        "service": "next_day",
+        "size": [300, 200, 100, 1000],
+        "amount": "1.00",
+        "currency": "KES",
+        **changes,
+    }
+    raw = json.dumps(list(facts.values()), separators=(",", ":"))
+    return "a" * 64 + urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def test_a_well_formed_id_can_be_written_by_anyone() -> None:
+    """So nothing in it may be trusted, and every forged one below differs from it in one way."""
+    assert AskedOption.read(forged(), NOW, HALF_AN_HOUR).total == kes("1.00")
+
+
 @pytest.mark.parametrize(
-    "option_id", ["", "-", "x", "1-2", f"9{'9' * 40}-{'a' * 64}", f"²-{'a' * 64}"]
+    "option_id",
+    [
+        "",
+        "-",
+        "a" * 64,
+        "a" * 64 + "x",
+        "a" * 64 + "[" * 2000,
+        "a" * 64 + urlsafe_b64encode(b"[" * 1500).decode(),
+        forged(expires=9 * 10**40),
+        forged(expires="9"),
+        forged(**{"from": "C\0BD"}),
+        forged(**{"from": "\ud800"}),
+        forged(**{"from": " "}),
+        forged(**{"from": "x" * 201}),
+        forged(**{"from": 7}),
+        forged(to=None),
+        forged(location="00000000-0000-0000-0000-000000000008"),
+        forged(to=None, location="{00000000000000000000000000000008}"),
+        forged(service="free"),
+        forged(size=[300, 200, 100]),
+        forged(size=[300, 200, 100, 10**20]),
+        forged(size=[10**20, 200, 100, 1000]),
+        forged(size=[300, 200, 100, -1]),
+        forged(size=[300, 200, 100, True]),
+        forged(amount="NaN"),
+        forged(amount="1e999999999"),
+        forged(amount=1),
+        forged(currency="kes"),
+        forged(extra=1),
+    ],
 )
 def test_an_id_that_is_not_an_option_is_refused(option_id: str) -> None:
     with pytest.raises(AppError) as refused:
-        expiry_of(option_id, NOW, timedelta(minutes=30))
+        AskedOption.read(option_id, NOW, HALF_AN_HOUR)
     assert refused.value.code == "invalid_quote_option"
 
 
@@ -236,5 +315,5 @@ def test_a_client_cannot_extend_a_quote() -> None:
     later = int((NOW + timedelta(minutes=31)).timestamp())
 
     with pytest.raises(AppError) as refused:
-        expiry_of(f"{later}-{'a' * 64}", NOW, timedelta(minutes=30))
+        AskedOption.read(forged(expires=later), NOW, HALF_AN_HOUR)
     assert refused.value.code == "invalid_quote_option"

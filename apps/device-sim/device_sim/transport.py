@@ -1,7 +1,8 @@
 from typing import Protocol, TypeVar
 
 from device_sim.messages import CommandReply, DeviceCommand
-from device_sim.wire import BatchAck, EventBatch
+from device_sim.requests import SyncRequest
+from device_sim.wire import BatchAck
 
 RequestT = TypeVar("RequestT")
 ResponseT = TypeVar("ResponseT")
@@ -19,5 +20,5 @@ class Link(Protocol[_RequestIn, _ResponseOut]):
     def exchange(self, request: _RequestIn) -> _ResponseOut: ...
 
 
-SyncLink = Link[EventBatch, BatchAck]
+SyncLink = Link[SyncRequest, BatchAck]
 CommandLink = Link[DeviceCommand, CommandReply]

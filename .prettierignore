@@ -14,6 +14,7 @@ apps/worker
 apps/ussd
 apps/device-sim
 packages/rules/python
+apps/field/fixtures/seeds.json
 packages/contracts/openapi.json
 packages/contracts/src/generated
 .import_linter_cache

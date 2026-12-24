@@ -25,6 +25,7 @@ from device_sim.payloads import (
     TakeCustody,
     parse_payload,
 )
+from device_sim.requests import SyncRequest
 from device_sim.stage import Stage, applied
 from device_sim.wire import DeviceEvent, EventBatch
 from easylocker_rules import CodeEntry
@@ -119,8 +120,27 @@ def test_a_revoked_grant_can_no_longer_be_used_once_the_device_hears() -> None:
 def test_the_server_refuses_a_batch_from_nobody() -> None:
     stage = Stage("refused")
     with pytest.raises(BatchRefusedError):
-        stage.server.exchange(EventBatch("b", "nobody", 0, ()))
+        stage.server.exchange(SyncRequest(EventBatch("b", "nobody", 0, ()), "0" * 128))
     assert stage.server.arrivals == []
+
+
+def test_the_server_refuses_a_request_its_sender_did_not_sign() -> None:
+    stage = Stage("forged")
+    rider, other = stage.phone("rider"), stage.phone("other")
+    rider.device.record("HEARTBEAT", Heartbeat(battery_pct=80, mains=False, unsynced=0))
+    (batch,) = rider.device.batches()
+    honest = rider.device.sign_batch(batch)
+    forged = [
+        other.device.sign_request("sync", honest.body),
+        rider.device.sign_request("pair", honest.body),
+        rider.device.sign_request("sync", honest.body + b" "),
+        "",
+    ]
+    for signature in forged:
+        with pytest.raises(BatchRefusedError):
+            stage.server.exchange(SyncRequest(batch, signature))
+    assert stage.server.arrivals == []
+    assert stage.server.exchange(honest).acknowledged_through == 1
 
 
 Change = Callable[[DeviceEvent], DeviceEvent]

@@ -28,6 +28,6 @@ The rider pairs again and the new record waits. Someone else approves it, after 
 | Exception `sequence_gap` | A number is missing for longer than `custody.gap_alert_hours` | Ask for the phone to sync. If the event is gone, `POST /devices/{id}/close-gap`. It cannot be undone |
 | Exception `unconfirmed` | Only the giver reported a hand-off | Ask the other side what it received |
 | `flagged_at` on a device | A bad signature, a broken chain or a number used twice | Suspend it and look at its exceptions |
-| `/device-events` answers 503 | A partner is not connected or busy | Devices keep their logs and send again |
+| `/device-events` answers 503 | The database is busy or two changes met | Devices keep their logs and send again |
 
 Never put the keys in `packages/rules/vectors/signed_event` on a device. They are public, and pairing refuses them.

@@ -1,9 +1,9 @@
 from fastapi import APIRouter
 
-from app.features.identity.router import account, members, organisations, sign_in
+from app.features.identity.router import account, members, organisations, sellers, sign_in
 
 router = APIRouter()
-for part in (sign_in, account, organisations, members):
+for part in (sign_in, account, organisations, members, sellers):
     router.include_router(part.router)
 
 __all__ = ["router"]
