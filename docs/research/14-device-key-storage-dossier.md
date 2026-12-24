@@ -30,7 +30,7 @@ Compiled 2026-12-24 for the authors of the field app and the device registry. De
 | Kenya, mobile web traffic by vendor, November 2026: Samsung 31.6%, Tecno 15.6%, Infinix 7.9%, Xiaomi 7.9%, Oppo 7.2%, HMD 5.4% | K1 | Secondary |
 | Kenya, Android versions, November 2026: 15 at 21.3%, 16 at 21.3%, 14 at 15.9%, 13 at 12.3%, 12 at 8.1%, 11 at 6.5% | K2 | Secondary |
 | Versions below 11 are not in the top six. The remaining 14.6% is not itemised | K2 | Inferred |
-| A 2023 Kenyan list of phones under KES 15,000 names 10 chipsets: 6 Unisoc (SC9863A, SC9863A1, T606, T612) and 4 MediaTek Helio | K3 | Secondary |
+| A 2023 Kenyan list of phones under KES 15,000 gives the chipset of 10 phones: 6 use Unisoc (SC9863A, SC9863A1, T606, T612) and 4 use MediaTek Helio | K3 | Secondary |
 | A 2024 Kenyan budget list: mostly MediaTek Helio, two with Unisoc T606 | K4 | Secondary |
 | Expo 58 supports Android 7 and later, compiles against API 37 and targets API 36 | E1 | Primary |
 
@@ -92,7 +92,7 @@ Times for which 90% of calls were as fast or faster, read by eye from the study'
 | EC key generation, TEE | ~300 ms | ~175 ms | ~97 ms |
 | EC key generation, StrongBox | ~250 ms | ~220 ms | ~215 ms |
 
-- Across 130,000 devices most averages were well under 50 ms; all were under 500 ms. [R1, Primary]
+- Across 130,000 devices the average signing time was under 500 ms, and for most under 100 ms. [R1, Primary]
 - StrongBox slows with message size. On a Pixel 8 a 10 KB message took 0.15 s and a 100 KB message 0.99 s; the TEE took 0.02 s and 0.06 s. Our events are about 1 KB. Never sign a photo; sign its hash. [R2, Primary; advice ours]
 - The Keystore handles few requests in parallel, and many at once can fail. Sign one event at a time, off the main thread. [A1, L8, Primary]
 - The current software signer takes about 16 ms to sign and 26 ms to verify on a busy desktop. Its speed on a phone is unknown. [project hand-over note]
@@ -117,7 +117,7 @@ Times for which 90% of calls were as fast or faster, read by eye from the study'
 |---|---|---|---|
 | Wrong ECDSA signatures with blocks of zero bytes. 64% of 468,200 invalid signatures had this pattern, on 16 Unisoc chipsets with Android 9 to 14 | Unisoc. The CVE lists SC7731E, SC9832E, SC9863A, T310, T606, T610, T612, T616, T618, T750 to T9300, on Android 13 to 16 | R1, V1 | Primary |
 | Key created without error, then "invalid key blob" on signing; median failure rate 83.8% within the affected groups | About 1,300 devices, 20 chipsets (Unisoc, Qualcomm, Samsung, MediaTek), Android 9 and 10 | R1 | Primary |
-| Predictable random numbers inside ECDSA signatures, which can reveal the key | Includes several Qualcomm chipsets on Android 11 and earlier | R1 | Primary |
+| Predictable random numbers inside ECDSA signatures, which can reveal the key | Six Qualcomm chipsets on Android 10 and 11, and some MediaTek chipsets on older versions | R1 | Primary |
 | Hardware keys extracted from the Samsung Galaxy S8 to S21 (published 2022) | Samsung; about 100 million devices | R4 | Primary |
 | Apps lose certificates on the upgrade from Android 11 to 12 | Samsung work-profile devices, during its move to Keystore2 | V2, V3 | Primary |
 | "No key found" or unusable key after monthly security patches | Samsung, several developers; no official explanation | V4 | Secondary (summary) |
@@ -190,7 +190,7 @@ If creation with a challenge fails, create the key without one and record `attes
 | What it adds | Whether the app is the Play version, and whether the phone is certified with a locked bootloader (hardware-backed from Android 13) | Primary [G1] |
 | What it does not do | It does not say where our key lives, and it needs a server call, so it cannot protect an offline hand-off | Primary [G2]; second half inferred |
 | Default limit | 10,000 requests a day per project. An increase needs the app on Google Play and can be reduced | Primary [G3] |
-| Per phone | 5 token requests and 5 warm-ups a minute; a warm-up can take 10 seconds | Primary [G2] |
+| Per phone | Standard requests: 5 warm-ups a minute, and most warm-ups finish in under 10 seconds. Classic requests: 5 tokens a minute | Primary [G2] |
 | Price | No fee is mentioned on the pages read | **Not found** as an explicit statement |
 | Apps installed outside Play | Reported as `UNRECOGNIZED_VERSION` or `UNLICENSED`; the optional basic and strong labels are withheld on Android 13 and later | Primary [G1] |
 
@@ -353,7 +353,7 @@ The last two cases mean the server must expect this: a phone may honestly return
 
 A non-exportable key answers "which phone signed this?". It does not answer "is this phone's log complete?". The sequence number, hash chain and `conflict_at` answer that, and they must stay.
 
-**Backup settings.** From Android 12, `allowBackup="false"` stops cloud backup but **not** phone-to-phone transfer. A missing `<device-transfer>` section means everything is transferred. [A13, Primary]
+**Backup settings.** From Android 12, `allowBackup="false"` stops cloud backup but **not** phone-to-phone transfer. A missing `<device-transfer>` section means everything is transferred except the cache and no-backup folders. [A13, Primary]
 
 - Today the `expo-secure-store` plugin adds rules that include only shared preferences, except its own. The database is therefore left out, but as a side effect. [L1b, A13, Primary; conclusion inferred]
 - Add our own rules that exclude everything for cloud and transfer, on both old and new Android, and test the merged manifest.
@@ -374,7 +374,7 @@ A non-exportable key answers "which phone signed this?". It does not answer "is 
 | KCB, NCBA | New phone or reinstall | Branch visit, or a call or visit for identity checks | Secondary (summary) [F5] |
 | M-PESA app | New phone | First sign-in over Safaricom mobile data with the SIM in the phone. Said to work on one device at a time | Secondary (summary) [F6] |
 | Google Wallet transit tickets (Motics) | Phone lost | Issuer unlinks the ticket. The old certificate is revoked and moves are limited | Primary [F7] |
-| First Bus (UK) | New phone | Log in on the new phone; ticket moves with the account | Primary [F8] |
+| First Bus (UK) | New phone | Log in on the new phone and start a ticket transfer. One phone per account | Primary [F8] |
 
 Not found: a public post-mortem from any bank or mobile-money service about lost Keystore keys.
 
@@ -541,7 +541,7 @@ All read 2026-12-24. The date in brackets is the page's or publication's own, wh
 - L3 https://github.com/brian7989/expo-hardware-key, 0.1.0
 - L4 https://github.com/react-native-secure-sign/react-native-secure-sign, 0.0.2, and `cryptographic.rs` in the repository
 - L5 https://github.com/piotr-pietras/expo-device-crypto, 1.4.0; beta statement for `expo-secure-signing`: summary
-- L6 https://github.com/piroposantosdev/react-native-device-binding, 1.0.1; https://github.com/arifaydogmus/react-native-device-crypto, 0.1.7
+- L6 https://github.com/piroposantosdev/react-native-device-binding, 1.0.1; https://registry.npmjs.org/react-native-device-crypto, 0.1.7 (its GitHub repository returns 404)
 - L7 https://github.com/android/keyattestation (v0.4, 2026-10-13); https://github.com/google/android-key-attestation (archived)
 - L8 https://github.com/tink-crypto/tink-java: `AndroidKeystoreKmsClient.java`, `AndroidKeystoreAesGcm.java`, `AndroidKeystore.java`
 - L9 https://github.com/tink-crypto/tink-java/issues/66 (2026-01-22, open)
@@ -588,4 +588,4 @@ All read 2026-12-24. The date in brackets is the page's or publication's own, wh
 - F7 https://developers.google.com/wallet/tickets/transit-passes/qr-code/motics/move-unlink-flow
 - F8 https://www.firstbus.co.uk/help-and-support/how-do-i-transfer-my-tickets-new-phone
 
-**Refused or unreachable, not worked around:** ke.ncbagroup.com (403), Safaricom's M-PESA app manual (403), iledefrance-mobilites.fr (403), smartprix.com (403); forum.developer.samsung.com, KCB's FAQ file, ruter.no and bam-ticketing.freshdesk.com (404 to automated reading); utsonmobile.indianrail.gov.in (timed out).
+**Refused or unreachable, not worked around:** ke.ncbagroup.com (403), Safaricom's M-PESA app manual (403), iledefrance-mobilites.fr (403), smartprix.com (403), thekenyatimes.com (403); forum.developer.samsung.com, KCB's FAQ file, ruter.no and bam-ticketing.freshdesk.com (404 to automated reading); utsonmobile.indianrail.gov.in (timed out).

@@ -206,6 +206,8 @@ def test_cross_organisation_matrix(places: Places) -> None:
     named = {**new, "organisation_id": owner.organisation_id}
     assert stranger.send("POST", "/rate-cards", named).status_code == 403
     assert places.operations().send("POST", "/rate-cards", named).status_code == 201
+    unknown = {**new, "organisation_id": str(uuid4())}
+    assert places.operations().send("POST", "/rate-cards", unknown).status_code == 404
 
 
 def test_only_the_platform_sets_its_fee(places: Places) -> None:

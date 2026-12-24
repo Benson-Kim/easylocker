@@ -1,7 +1,7 @@
 """Settings, locations, capacity and rate cards
 
-Revision ID: 0003
-Revises: 0002
+Revision ID: 0005
+Revises: 0003
 """
 
 import sqlalchemy as sa
@@ -10,8 +10,8 @@ from sqlalchemy.dialects import postgresql
 
 from app.shared.table_access import allow_insert_update, make_append_only
 
-revision = "0003"
-down_revision = "0002"
+revision = "0005"
+down_revision = "0003"
 branch_labels = None
 depends_on = None
 
@@ -64,6 +64,7 @@ def upgrade() -> None:
             name=op.f("ck_location_max_parcel"),
         ),
         sa.CheckConstraint("placement_end > placement_start", name=op.f("ck_location_placement")),
+        sa.ForeignKeyConstraint(["organisation_id"], ["organisation.id"], name="fk_location_organisation_id_organisation"),
         sa.PrimaryKeyConstraint("id", name="pk_location"),
         sa.UniqueConstraint("organisation_id", "code", name="uq_location_organisation_id_code"),
     )
@@ -97,6 +98,7 @@ def upgrade() -> None:
             "status IN ('draft', 'published', 'retired')", name=op.f("ck_rate_card_status")
         ),
         sa.CheckConstraint("effective_to >= effective_from", name=op.f("ck_rate_card_dates")),
+        sa.ForeignKeyConstraint(["organisation_id"], ["organisation.id"], name="fk_rate_card_organisation_id_organisation"),
         sa.PrimaryKeyConstraint("id", name="pk_rate_card"),
         sa.UniqueConstraint("id", "organisation_id", name="uq_rate_card_id_organisation_id"),
     )
@@ -133,6 +135,7 @@ def upgrade() -> None:
             "(scope_kind IS NULL) = (scope_id IS NULL)", name=op.f("ck_setting_scope_is_complete")
         ),
         sa.CheckConstraint("revision >= 1", name=op.f("ck_setting_revision")),
+        sa.ForeignKeyConstraint(["changed_by"], ["user.id"], name="fk_setting_changed_by_user"),
         sa.PrimaryKeyConstraint("id", name="pk_setting"),
         sa.UniqueConstraint(
             "name",

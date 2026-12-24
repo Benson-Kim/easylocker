@@ -2,7 +2,7 @@ import asyncio
 import json
 
 import pytest
-from devdb.callers import sample_app, settings_for
+from devdb.callers import TEST_KEYS, settings_for
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -70,7 +70,7 @@ def test_a_body_at_the_limit_is_read(client, caller) -> None:
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
 def test_docs_disabled_in_production(database, path: str) -> None:
-    settings = settings_for(database, environment="production", stub_actor_enabled=False)
+    settings = settings_for(database, environment="production")
     with TestClient(create_app(settings)) as client:
         assert client.get(path).status_code == 404
 
@@ -80,14 +80,11 @@ def test_docs_are_served_in_development(client) -> None:
     assert "/notes" in client.get("/openapi.json").json()["paths"]
 
 
-KEYS = f"1:{'k' * 32}"
-
-
 def environment(**values: str) -> dict[str, str]:
     return {
         "database_url": "postgresql://u:p@h/d",
         "redis_url": "redis://h",
-        "request_hash_keys": KEYS,
+        **TEST_KEYS,
         **values,
     }
 
@@ -96,18 +93,18 @@ def environment(**values: str) -> dict[str, str]:
 def _bare_environment(monkeypatch) -> None:
     for name in (
         "ENVIRONMENT",
-        "STUB_ACTOR_ENABLED",
         "DATABASE_URL",
         "REDIS_URL",
         "REQUEST_HASH_KEYS",
+        "LOGIN_CODE_KEYS",
+        "TAX_ID_KEYS",
+        "TAX_ID_INDEX_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
 
 
 @pytest.mark.usefixtures("_bare_environment")
-def test_settings_refuse_stub_without_explicit_environment() -> None:
-    with pytest.raises(ValidationError, match="environment"):
-        Settings(_env_file=None, stub_actor_enabled=True, **environment())
+def test_settings_need_an_explicit_environment() -> None:
     with pytest.raises(ValidationError, match="environment"):
         Settings(_env_file=None, **environment())
 
@@ -119,35 +116,19 @@ def test_an_unknown_environment_is_refused(name: str) -> None:
         Settings(_env_file=None, **environment(environment=name))
 
 
-@pytest.mark.usefixtures("_bare_environment")
-@pytest.mark.parametrize("name", ["ci", "staging", "production"])
-def test_the_stub_is_refused_outside_development(name: str) -> None:
-    assert Settings(_env_file=None, **environment(environment=name)).environment == name
-    with pytest.raises(ValidationError, match="STUB_ACTOR_ENABLED"):
-        Settings(_env_file=None, stub_actor_enabled=True, **environment(environment=name))
-
-
 def test_settings_repr_has_no_password() -> None:
     settings = Settings(
         _env_file=None,
         environment="test",
         database_url="postgresql://u:hunter2@h/d",
         redis_url="redis://u:hunter2@h",
-        request_hash_keys=f"1:{'hunter2' * 5}",
+        **dict.fromkeys(TEST_KEYS, f"1:{'hunter2' * 5}"),
     )
     migration = MigrationSettings(
         _env_file=None, migration_database_url="postgresql://u:hunter2@h/d"
     )
 
     assert "hunter2" not in f"{settings!r} {settings} {migration!r}"
-
-
-def test_a_warning_is_logged_when_the_stub_is_on(capsys, database) -> None:
-    for enabled in (True, False):
-        with TestClient(sample_app(database, stub_actor_enabled=enabled)):
-            pass
-        events = [line["event"] for line in log_lines(capsys.readouterr().out)]
-        assert ("app.stub_actor_enabled" in events) is enabled
 
 
 FEED = (
@@ -229,14 +210,23 @@ def test_a_duplicate_is_a_conflict_and_names_the_constraint(broken, capsys) -> N
         f"1:CHANGE_ME{'k' * 32}",
     ],
 )
-def test_an_unusable_hash_key_stops_the_start(keys: str) -> None:
-    with pytest.raises(ValidationError, match="request_hash_keys"):
-        Settings(_env_file=None, **environment(environment="test", request_hash_keys=keys))
+@pytest.mark.parametrize("name", TEST_KEYS)
+def test_an_unusable_key_stops_the_start(name: str, keys: str) -> None:
+    with pytest.raises(ValidationError, match=name):
+        Settings(_env_file=None, **environment(environment="test", **{name: keys}))
 
 
 @pytest.mark.usefixtures("_bare_environment")
-def test_the_hash_key_is_required() -> None:
+@pytest.mark.parametrize("name", TEST_KEYS)
+def test_every_key_is_required(name: str) -> None:
     given = environment(environment="test")
-    del given["request_hash_keys"]
-    with pytest.raises(ValidationError, match="request_hash_keys"):
+    del given[name]
+    with pytest.raises(ValidationError, match=name):
         Settings(_env_file=None, **given)
+
+
+@pytest.mark.usefixtures("_bare_environment")
+def test_the_tax_index_has_one_key() -> None:
+    two = f"2:{'j' * 32},1:{'i' * 32}"
+    with pytest.raises(ValidationError, match="exactly one key"):
+        Settings(_env_file=None, **environment(environment="test", tax_id_index_key=two))

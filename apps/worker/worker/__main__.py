@@ -32,6 +32,7 @@ def chosen_lanes(arguments: Sequence[str]) -> list[Lane]:
 def main(arguments: Sequence[str], consumers: Consumers = CONSUMERS) -> None:
     lanes = chosen_lanes(arguments)
     configure_logging()
+    consumers.prepare(lanes)
     stop = threading.Event()
 
     def request_stop(signum: int, frame: FrameType | None) -> None:

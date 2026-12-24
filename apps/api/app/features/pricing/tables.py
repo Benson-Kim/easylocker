@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import (
     CHAR,
     CheckConstraint,
+    ForeignKey,
     ForeignKeyConstraint,
     Index,
     Numeric,
@@ -50,7 +51,7 @@ class RateCardRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         Index(None, "status", "created_at", "id"),
     )
 
-    organisation_id: Mapped[UUID]
+    organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"))
     kind: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     currency: Mapped[str] = mapped_column(CHAR(3))

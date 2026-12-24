@@ -57,12 +57,18 @@ def test_mass_assignment_is_refused(places: Places, extra: dict[str, Any]) -> No
 
 
 def test_a_host_cannot_register_for_another_organisation(places: Places) -> None:
-    other = str(uuid4())
+    other = places.host().organisation_id
     body = new_location(host_organisation_id=other)
 
     assert places.host().send("POST", "/locations", body).status_code == 403
     by_staff = places.operations().send("POST", "/locations", body)
     assert (by_staff.status_code, by_staff.json()["organisation_id"]) == (201, other)
+
+
+def test_an_organisation_that_does_not_exist_cannot_host(places: Places) -> None:
+    body = new_location(host_organisation_id=str(uuid4()))
+
+    assert places.operations().send("POST", "/locations", body).status_code == 404
 
 
 def test_cross_organisation_matrix(places: Places) -> None:

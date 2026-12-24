@@ -91,6 +91,7 @@ class Consumer:
     they were written. A dead message then holds back its own subject until someone requeues or
     skips it. on_dead runs in the transaction that marks the message dead. max_threads limits how
     many of its lane's threads it may hold; by default one stays free for the lane's others.
+    prepare runs when the worker starts, and raises when something handle needs is missing.
     """
 
     name: str
@@ -102,6 +103,7 @@ class Consumer:
     timeout: timedelta = timedelta(seconds=10)
     max_threads: int | None = None
     on_dead: Callable[[Message, UnitOfWork], None] | None = None
+    prepare: Callable[[], object] | None = None
 
     def __post_init__(self) -> None:
         if self.timeout * 2 > LEASE:
@@ -117,6 +119,11 @@ class Consumers:
             if consumer.name in self._by_name:
                 raise ValueError(f"two consumers are called {consumer.name}")
             self._by_name[consumer.name] = consumer
+
+    def prepare(self, lanes: Collection[Lane]) -> None:
+        for consumer in self._by_name.values():
+            if consumer.prepare is not None and consumer.lane in lanes:
+                consumer.prepare()
 
     def for_topic(self, topic: str) -> Sequence[Consumer]:
         return [consumer for consumer in self._by_name.values() if Topic(topic) in consumer.topics]

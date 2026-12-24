@@ -3,6 +3,10 @@ from alembic import op
 APP_ROLE = "easylocker_app"
 
 
+def allow_read(table: str) -> None:
+    op.execute(f"GRANT SELECT ON {table} TO {APP_ROLE}")
+
+
 def allow_insert_update(table: str) -> None:
     op.execute(f"GRANT SELECT, INSERT, UPDATE ON {table} TO {APP_ROLE}")
 

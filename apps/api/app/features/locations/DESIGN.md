@@ -14,6 +14,8 @@ Points, desks, hubs and lockers: where they are, when they are open, what their 
 | `report_fault`, `clear_fault` | `locations.maintain` | `fault`, `active` |
 | `lose_contact`, `regain_contact`, `suspend` | jobs, as the system | `offline`, `active`, `suspended` |
 
+Point staff hold `locations.operate` for their own host, and operations hold it everywhere. Point staff can therefore reopen a point that operations drained. `activate` repeats every check, and nothing passes those checks until the records exist. Decide on this again before `NothingOnRecord` is replaced.
+
 Draining is offered by the capacity feature, which knows whether anything is inside. Every command locks the location row.
 
 ## Ports for other features

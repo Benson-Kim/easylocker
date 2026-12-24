@@ -5,6 +5,7 @@ import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from devdb import schema
+from devdb.callers import TEST_KEYS
 from devdb.fixtures import Database
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -16,6 +17,9 @@ from app.shared import table_access
 from app.shared.database import APPEND_ONLY
 from app.shared.schema_revision import REQUIRED_REVISION, SchemaState, schema_state
 from app.shared.settings import Settings
+
+RESERVED = {4}
+"""Numbers another branch has taken and not merged yet."""
 
 
 def app_connection(database: Database) -> psycopg.Connection:
@@ -94,7 +98,9 @@ def test_revisions_are_numbered_in_order() -> None:
     numbers = sorted(schema.revisions())
 
     assert all(re.fullmatch(r"\d{4}", number) for number in numbers)
-    assert [int(number) for number in numbers] == list(range(1, len(numbers) + 1))
+    taken = [int(number) for number in numbers]
+    assert not RESERVED & set(taken), "this number is no longer free: take it out of RESERVED"
+    assert sorted([*taken, *RESERVED]) == list(range(1, len(taken) + len(RESERVED) + 1))
 
 
 @pytest.mark.parametrize(
@@ -219,7 +225,7 @@ def test_app_start_does_not_migrate(empty_database: Database) -> None:
         database_url=empty_database.app_url,
         redis_url="redis://localhost:1/0",
         environment="test",
-        request_hash_keys=f"1:{'t' * 32}",
+        **TEST_KEYS,
     )
 
     with TestClient(create_app(settings)) as client:

@@ -6,21 +6,27 @@ One rule shapes the rest: **a promise that resolves means the record is on disk.
 
 ## Modules (`src/offline/`)
 
-| Module                         | Job                                                                                                  |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `ports.ts`                     | What the core needs from the phone: store, key store, signer, clock, timer, random source, transport |
-| `wire/`                        | Signed messages, event bytes and hash, payload checks, batch, answer and grant batch shapes          |
-| `eventLog.ts`                  | The signed chain: append, start-up check and repair, reading what is unsent, retention               |
-| `standing.ts`                  | What the server last said: acknowledged through, device status, clock offset                         |
-| `grantVault.ts`                | Verifiers pushed by the platform, and the stored state of the shared code rule                       |
-| `codeDesk.ts`                  | Checks a code and records the hand-over it proves, in one transaction                                |
-| `syncQueue.ts`, `backoff.ts`   | Batches, answers, retries. The only place that retries                                               |
-| `statusFeed.ts`                | Subscribable snapshot for screens (fits `useSyncExternalStore`)                                      |
-| `pairing.ts`                   | Creates the keys and the empty log; refuses to unpair over unsent events                             |
-| `fieldCore.ts`                 | Wires the parts together. Screens talk to this                                                       |
-| `storage/sqliteRecordStore.ts` | The store port over any SQL connection. Tested under Node against real SQLite                        |
-| `adapters/`                    | Thin files for Expo and `fetch`. The Expo ones are type-checked, not run                             |
-| `testing/`                     | In-memory fakes with fault switches                                                                  |
+| Module                           | Job                                                                                                                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `ports.ts`                       | What the core needs from the phone: store, key store, signer, clock, timer, random source, transport                  |
+| `wire/`                          | Signed messages, event bytes and hash, payload checks, batch, answer and grant batch shapes                           |
+| `eventLog.ts`                    | The signed chain: append, start-up check and repair, reading what is unsent, retention                                |
+| `standing.ts`                    | What the server last said: acknowledged through, device status, clock offset                                          |
+| `grantVault.ts`                  | Verifiers pushed by the platform, and the stored state of the shared code rule                                        |
+| `codeDesk.ts`                    | Checks a code and records the hand-over it proves, in one transaction                                                 |
+| `syncQueue.ts`, `backoff.ts`     | Batches, answers, retries. The only place that retries                                                                |
+| `statusFeed.ts`                  | Subscribable snapshot for screens (fits `useSyncExternalStore`)                                                       |
+| `startField.ts`                  | The way in: ready, not paired, pair again, or store locked                                                            |
+| `pairing.ts`, `pairingMarker.ts` | Creates the keys and the empty log, tells a lost pairing from none, names the old device when a phone is paired again |
+| `retiredOutbox.ts`               | Sends what a lost key signed                                                                                          |
+| `signing.ts`                     | Checks every signature and tries again a fixed number of times                                                        |
+| `checkedKeyStore.ts`             | Turns a secret that was not kept into an error                                                                        |
+| `softwareSigningKeys.ts`         | The present signing key, in app memory                                                                                |
+| `fieldCore.ts`                   | Wires the parts together. Screens talk to this                                                                        |
+| `storage/sqliteRecordStore.ts`   | The store port over any SQL connection. Tested under Node against real SQLite                                         |
+| `storage/openStore.ts`           | Opens the database, and makes a key only when there is no database                                                    |
+| `adapters/`                      | Thin files for Expo and `fetch`. The Expo ones are type-checked, not run                                              |
+| `testing/`                       | In-memory fakes with fault switches                                                                                   |
 
 `wire`, `eventLog`, `codeDesk`, `syncQueue` and the rest depend on `ports.ts` only. `adapters/` depends on the core, never the reverse.
 
@@ -32,7 +38,9 @@ One rule shapes the rest: **a promise that resolves means the record is on disk.
 | Signing key, verifier key, platform public key, device id, database key                                        | `expo-secure-store`: AES-GCM under an Android Keystore key | They must not leave the phone in a backup or a copied file |
 | Typed codes                                                                                                    | Nowhere                                                    | Never stored, logged or put in an error                    |
 
-Android backup is off (`allowBackup: false`). A restored copy would carry an old log and could reuse numbers.
+Beside them lies `pairing.json`, plain and without secrets: device id, key id, algorithm, claimed protection and pairing time. It shows that a phone was paired when the secure store has forgotten.
+
+Android backup is off, and explicit rules exclude everything from cloud backup and phone-to-phone transfer. A restored copy would carry an old log and could reuse numbers.
 
 ### Records in the store
 
@@ -40,7 +48,7 @@ Android backup is off (`allowBackup: false`). A restored copy would carry an old
 
 ## How an event is written
 
-One exclusive transaction: look for the idempotency key, read the head, build and sign the event, check the signature against the paired public key, insert under the next number, insert the key, move the head, commit. The core keeps no copy of the head in memory, so two instances of the app on one store cannot take the same number.
+One exclusive transaction: look for the idempotency key, read the head, build and sign the event, check the signature against the paired public key (signing again if it is wrong, three times at most), insert under the next number, insert the key, move the head, commit. The core keeps no copy of the head in memory, so two instances of the app on one store cannot take the same number.
 
 A code check adds two things to the same transaction: the attempt or the used mark, and the event. So a power cut cannot leave a code spent with no hand-over, or a wrong guess that was not counted.
 
@@ -54,6 +62,8 @@ A code check adds two things to the same transaction: the attempt or the used ma
 | Same key, one event                                                              | Primary key on the idempotency key; a different record under the same key is refused |
 | Unacknowledged events are never deleted                                          | Retention stops at the acknowledged number                                           |
 | A code works once on this device; attempts survive restart                       | Shared rule, its state saved in the same transaction                                 |
+| A database is never given a new key                                              | `openStore` makes one only when no part of a database exists                         |
+| One device id, one key                                                           | Pairing after a loss makes a new key and refuses the old device id                   |
 | Only a checked code can produce `HANDOVER` or `RETURN_HANDOVER`, or name a grant | The recorder refuses both                                                            |
 
 ## Failure modes
@@ -63,6 +73,10 @@ A code check adds two things to the same transaction: the attempt or the used ma
 | Power or storage fails before the commit                                                                      | Rejects. Nothing is stored. Same key again writes it                                                                                                                                      |
 | Power fails during or after the commit                                                                        | The caller sees an error or nothing. Same key again returns the stored event                                                                                                              |
 | Storage full                                                                                                  | `STORAGE_FULL`. Nothing is stored and no code outcome is shown. Unsent events are untouched                                                                                               |
+| Signing key or pairing gone                                                                                   | `PAIR_AGAIN`. No recording. Signed events can still be sent, then the phone pairs as a new device                                                                                         |
+| Database key gone or wrong while the database exists                                                          | `STORE_LOCKED`. No recording, no new key, the file stays as it is                                                                                                                         |
+| A secret is not saved                                                                                         | `KEY_NOT_SAVED` or `STORAGE_FAILED`. The step fails and can be repeated                                                                                                                   |
+| The key signs wrongly three times                                                                             | `SIGNING_FAILED`. Nothing is stored. During pairing, the key is not registered                                                                                                            |
 | Head or key index behind the events                                                                           | Repaired at start, after checking the signatures of the events the head had missed                                                                                                        |
 | Event altered, missing or out of order; last events gone; wrong key or device; log gone while the keys remain | Log is `DAMAGED`. Recording and code checks are refused. Intact events before the damage still sync                                                                                       |
 | Answer lost                                                                                                   | Same events sent again under a new batch id. The server keeps the first                                                                                                                   |
@@ -93,12 +107,13 @@ Grants and their attempt counts are deleted once they have been expired for `gra
 | Port           | Package                                      | What it gives                                                                                                  | What it does not                                                                                                                                    |
 | -------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Store          | `expo-sqlite` 58.0.20 with SQLCipher         | Atomic commits. In WAL mode with `synchronous=FULL` every commit is fsynced. Own connection, `BEGIN IMMEDIATE` | A phone whose flash lies about fsync can still lose the last commit. Expo's `withExclusiveTransactionAsync` uses a deferred `BEGIN` and is not used |
-| Keys           | `expo-secure-store` 58.0.4                   | Values encrypted with a Keystore AES key, written with `commit()`                                              | The signing key is decrypted into app memory to sign. Malware with root can take it                                                                 |
+| Keys           | `expo-secure-store` 58.0.4                   | Values encrypted with a Keystore AES key. The adapter forces the write to disk and reads it back               | The signing key is decrypted into app memory to sign. Malware with root can take it. On Android 11 and lower a Keystore restart can delete values   |
+| Files          | `expo-file-system` 58.0.18                   | Whether a database exists, and the pairing marker                                                              | It answers "empty" for a folder it could not read, so the adapter proves each listing with a file of its own                                        |
 | Random         | `expo-crypto` 58.0.9                         | The system's secure random source                                                                              |                                                                                                                                                     |
 | Signer, hashes | `@noble/curves` 2.5.2, `@noble/hashes` 2.5.1 | Ed25519, P-256 and SHA-256 in plain JavaScript, the same bytes everywhere                                      | Not hardware backed, not constant time in a JavaScript engine                                                                                       |
 | Transport      | `fetch`                                      | HTTPS only, abort on timeout                                                                                   | The sync route is not in the API contract yet, so the URL and headers are passed in                                                                 |
 
-A signing key that never leaves the hardware needs a native module, and on many Android 11 phones a P-256 key rather than Ed25519. The wire format allows it. It needs a second `Signer` and a choice at pairing.
+A signing key that never leaves the hardware needs a native module behind `SigningKeys`. Its interface, and the tests a phone must pass, are in [README.md](README.md).
 
 ## Wire format
 
@@ -108,6 +123,7 @@ Version 1, as the vectors in `packages/rules/vectors/signed_event/` fix it and t
 | ------------------------------------------------------------------- | --------------------------------------------------------------- |
 | Canonical form, `v`, `alg`, `key_id`, signed bytes, hash, signature | `wire/envelope.ts` only, for events and grant batches           |
 | `ed25519` and `p256`                                                | One table in `crypto.ts`                                        |
+| DER to `r` and low `s`                                              | `signerFrom` in `crypto.ts`                                     |
 | The key that a message must match                                   | `pairing.ts`: its own key, and the platform's key and algorithm |
 
 The phone signs with `ed25519`. It checks grant batches with whatever algorithm the platform's key was registered with. A message that names another algorithm or key is refused before its signature is looked at.
@@ -118,6 +134,7 @@ An event already on a phone must be sent as it was signed. After the first real 
 
 ## Left for the screens
 
+- Show `startNotice` for every start that is not `READY`.
 - Create the idempotency key when a form opens and keep it until the form is done.
 - Show success only after `record` or `checkCode` resolves. On `ALREADY_USED` with `usedBySequence`, say that this phone already handed the parcel over.
 - Call `sync()` when the network returns, when the app opens, after each record, and from a background task. Record a `HEARTBEAT` now and then: with nothing to send, the phone does not learn that it was suspended.

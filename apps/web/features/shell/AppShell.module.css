@@ -1,0 +1,81 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.skip {
+  position: absolute;
+  z-index: 2;
+  top: var(--el-space-xs);
+  left: var(--el-space-xs);
+  padding: var(--el-space-sm) var(--el-space-md);
+  border-radius: var(--el-radius-control);
+  background: var(--el-color-surface);
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.topBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--el-space-xs);
+  height: auto;
+  min-height: var(--el-shell-top-bar);
+  padding: 0 var(--el-space-xs) 0 var(--el-shell-top-bar-inline);
+  line-height: var(--el-font-body-line);
+}
+
+.topBarStart,
+.topBarEnd {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.topBarStart {
+  gap: var(--el-space-xxl);
+}
+
+.topBarEnd {
+  flex: none;
+  gap: var(--el-space-md);
+}
+
+.service,
+.person {
+  display: var(--el-shell-wide-block);
+}
+
+.service {
+  font-size: var(--el-font-lead-size);
+  line-height: var(--el-font-lead-line);
+  font-weight: var(--el-font-bold);
+}
+
+.person {
+  padding-right: var(--el-space-md);
+}
+
+.columns {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+}
+
+.main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--el-shell-page-gap);
+  min-width: 0;
+  padding: var(--el-shell-page-block) var(--el-shell-page-inline) var(--el-shell-page-inline);
+}
+
+.main:focus {
+  outline: none;
+}

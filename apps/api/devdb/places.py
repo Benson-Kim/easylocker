@@ -1,25 +1,26 @@
 from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, field
-from typing import Annotated, Any, TypeVar
+from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
 import pytest
-from fastapi import Header
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlalchemy.orm import sessionmaker
 
 from app.consumers import CONSUMERS
+from app.features.identity.tables import OrganisationRow, UserRow
 from app.features.locations.commands import LocationStep
 from app.features.locations.fakes import NothingMissing
 from app.features.locations.wiring import location_commands
 from app.main import create_app
 from app.shared.access import Access, Permission
 from app.shared.engine import build_engine, build_sessions
-from app.shared.http.actor import stub_actor
+from app.shared.errors import Unauthenticated
 from app.shared.request_context import Actor, RequestContext
+from app.shared.secret import Secret
 from app.shared.uow import Transactions, UnitOfWork
-from devdb.callers import Caller, settings_for
+from devdb.callers import Caller, settings_for, stub_sign_in
 from devdb.clock import FrozenClock
 from devdb.fixtures import Database
 
@@ -35,12 +36,16 @@ NAIROBI = {"latitude": -1.2864, "longitude": 36.8172}
 
 @dataclass
 class Directory:
-    """Who is calling and what they may do, until identity is merged."""
+    """What each person may do. Roles that hold the manage permissions for their own organisation
+    do not exist yet, so these tests hand permissions out directly."""
 
     people: dict[UUID, Actor] = field(default_factory=dict)
 
-    def actor(self, x_stub_user: Annotated[UUID, Header()]) -> Actor:
-        return self.people[x_stub_user]
+    def authenticate(self, token: Secret | None) -> Actor:
+        caller = stub_sign_in(token)
+        if caller.id not in self.people:
+            raise Unauthenticated
+        return self.people[caller.id]
 
 
 @dataclass
@@ -59,10 +64,42 @@ class Places:
         organisation_id: str | None = None,
     ) -> Caller:
         caller = Caller(self.client, organisation_id)
-        user, organisation = UUID(caller.headers["X-Stub-User"]), UUID(caller.organisation_id)
+        user, organisation = UUID(caller.user_id), UUID(caller.organisation_id)
+        self._enrol(user, organisation, known=organisation_id is not None)
         access = Access(own=frozenset(own), everywhere=frozenset(everywhere))
         self.directory.people[user] = Actor.person(user, organisation, access=access)
         return caller
+
+    def _enrol(self, user: UUID, organisation: UUID, *, known: bool) -> None:
+        now = self.clock.now()
+        dates = {"version": 1, "created_at": now, "updated_at": now}
+        with self.transactions.sessions.begin() as session:
+            session.add(
+                UserRow(
+                    id=user,
+                    email=f"{user.hex}@example.test",
+                    full_name="Test Person",
+                    status="active",
+                    failed_logins=0,
+                    **dates,
+                )
+            )
+            if not known:
+                session.add(
+                    OrganisationRow(
+                        id=organisation,
+                        kind="carrier",
+                        code=organisation.hex[:12],
+                        legal_type="business",
+                        name="Test Organisation",
+                        country="KE",
+                        phone="+254712000999",
+                        status="active",
+                        kyc_level=0,
+                        limits={},
+                        **dates,
+                    )
+                )
 
     def host(self) -> Caller:
         return self.person(HOSTING)
@@ -155,8 +192,7 @@ def rule(leg_kind: str, price: str, **changes: Any) -> dict[str, Any]:
 
 def places_on(database: Database, clock: FrozenClock) -> Iterator[Places]:
     directory = Directory()
-    app = create_app(settings_for(database), clock)
-    app.dependency_overrides[stub_actor] = directory.actor
+    app = create_app(settings_for(database), clock, authenticate=directory.authenticate)
     engine = build_engine(database.app_url, pool_size=20, max_overflow=0)
     sessions: sessionmaker[Any] = build_sessions(engine)
     with TestClient(app) as client:

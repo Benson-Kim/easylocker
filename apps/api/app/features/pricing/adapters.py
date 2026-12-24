@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from psycopg.errors import UniqueViolation
+from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -17,7 +17,7 @@ from app.features.pricing.tables import (
     to_rule_row,
 )
 from app.features.settings.queries import PRICING_CURRENCY, SqlSettingValues
-from app.shared.errors import Conflict
+from app.shared.errors import Conflict, NotFound
 from app.shared.scope import Scope
 from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
@@ -39,7 +39,12 @@ class SqlRateCards:
                 **changing_columns(card),
             )
         )
-        self._session.flush()
+        try:
+            self._session.flush()
+        except IntegrityError as error:
+            if isinstance(error.orig, ForeignKeyViolation):
+                raise NotFound("Organisation not found.") from None
+            raise
         self._add_rules(card)
 
     def find(self, scope: Scope, card_id: UUID) -> RateCard | None:

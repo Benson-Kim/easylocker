@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,4 +33,4 @@ class SettingRow(Identified, Created, Base):
     value: Mapped[Any] = mapped_column(JSONB)
     effective_from: Mapped[datetime]
     revision: Mapped[int]
-    changed_by: Mapped[UUID]
+    changed_by: Mapped[UUID] = mapped_column(ForeignKey("user.id"))

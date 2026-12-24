@@ -2,10 +2,10 @@ import { expect, test, vi } from "vitest";
 
 import { signerOf, toHex, verifierOf } from "./crypto";
 import { GrantVault } from "./grantVault";
-import { beginPairing, completePairing, loadPairing } from "./pairing";
+import { beginPairing, completePairing, readPairing } from "./pairing";
 import type { Algorithm } from "./ports";
-import { CountingRandom, MemoryKeyStore, seedOf } from "./testing/fakes";
-import { MemoryDisk, MemoryStore } from "./testing/memoryStore";
+import { seedOf } from "./testing/fakes";
+import { TestPhone } from "./testing/phone";
 import { signGrantBatch } from "./wire/grantBatch";
 
 vi.mock("@noble/curves/ed25519.js", () => import("./testing/nativeEd25519"));
@@ -14,13 +14,14 @@ const DEVICE = "device-1";
 const body = { device_id: DEVICE, batch_sequence: 1, arm: [], revoke: [] };
 
 async function pairedWith(platformKey: { alg: Algorithm; publicKey: string }) {
-  const options = { keys: new MemoryKeyStore(), store: new MemoryStore(new MemoryDisk()) };
-  await beginPairing(options.keys, new CountingRandom());
+  const { parts } = new TestPhone();
+  await beginPairing(parts);
   const verifierKey = toHex(seedOf(1));
-  await completePairing(options, { deviceId: DEVICE, platformKey, verifierKey });
-  const pairing = await loadPairing(options.keys);
-  if (pairing === null) throw new Error("pairing failed");
-  return new GrantVault({ deviceId: DEVICE, platform: pairing.platform, store: options.store });
+  await completePairing(parts, { deviceId: DEVICE, platformKey, verifierKey });
+  const found = await readPairing(parts);
+  if (found.state !== "PAIRED") throw new Error("pairing failed");
+  const { platform } = found.pairing;
+  return new GrantVault({ deviceId: DEVICE, platform, store: parts.store });
 }
 
 test.each(["ed25519", "p256"] as const)("only the paired %s key can arm codes", async (alg) => {

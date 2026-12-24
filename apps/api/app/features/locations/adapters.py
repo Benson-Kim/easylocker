@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from psycopg.errors import UniqueViolation
+from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,7 +21,7 @@ from app.features.locations.tables import (
     to_schedule,
     to_terms,
 )
-from app.shared.errors import Conflict, StaleVersion
+from app.shared.errors import Conflict, NotFound, StaleVersion
 from app.shared.scope import Scope
 from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
@@ -53,6 +53,8 @@ class SqlLocations:
                     "Another location of this organisation has that code.",
                     code="location_code_taken",
                 ) from None
+            if isinstance(error.orig, ForeignKeyViolation):
+                raise NotFound("Organisation not found.") from None
             raise
 
     def find(self, scope: Scope, location_id: UUID) -> Location | None:

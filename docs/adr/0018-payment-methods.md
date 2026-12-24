@@ -12,7 +12,7 @@ The fee can be paid by M-Pesa, Airtel Money, any bank or PesaLink, or crypto. Ea
 
 Crypto is taken through a licensed provider that quotes a rate for a fixed time and settles to us in KES. The platform holds no coins and no keys. A payment is `PAID` only when the provider confirms the KES amount. Underpaid, overpaid, late and wrong-network payments each become a finance case.
 
-M-Pesa is built first. The others follow in this order: Airtel Money, bank and PesaLink, crypto.
+M-Pesa is built first. Airtel Money follows, then PesaLink and bank transfer on the same aggregator adapter. Crypto is decided but switched off: research on 2026-12-24 (`docs/research/13-payment-methods-dossier.md`) found that licensing of virtual asset providers became compulsory in Kenya on 4 November 2026 and found no published licensee, and no provider that documents a fixed KES quote, KES settlement and a Kenyan licence together. It is switched on when such a provider exists and a lawyer has confirmed our position.
 
 ## Consequences
 

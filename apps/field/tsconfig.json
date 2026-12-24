@@ -7,5 +7,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["index.ts", "App.tsx", "src"]
+  "include": ["index.ts", "App.tsx", "src", "plugins"]
 }

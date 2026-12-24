@@ -1,8 +1,81 @@
 /** Service */
 export type Service = "same_day" | "next_day" | "standard";
 
+/**
+ * Role
+ * In order of precedence: the first role a person holds is the one history records.
+ */
+export type Role =
+  | "system_admin"
+  | "operations"
+  | "support"
+  | "finance"
+  | "maintenance"
+  | "seller_admin"
+  | "seller_staff"
+  | "carrier_dispatcher"
+  | "rider"
+  | "point_staff";
+
+/**
+ * Permission
+ * Everything a person can be allowed to do. A feature adds its own here, and identity says
+ * which roles hold it. Clients receive these values and build their menus from them.
+ */
+export type Permission =
+  | "audit.read"
+  | "cases.read"
+  | "claims.read"
+  | "compliance.read"
+  | "contracts.read"
+  | "custody_exceptions.read"
+  | "dashboard.read"
+  | "invoices.read"
+  | "locations.maintain"
+  | "locations.manage"
+  | "locations.operate"
+  | "locations.read"
+  | "manifests.dispatch"
+  | "manifests.read"
+  | "notifications.read"
+  | "organisations.read"
+  | "organisations.register"
+  | "organisations.update"
+  | "parcels.book"
+  | "parcels.read"
+  | "payments.read"
+  | "platform_rates.manage"
+  | "point_terms.manage"
+  | "rate_cards.manage"
+  | "rate_cards.read"
+  | "recipients.read"
+  | "refunds.read"
+  | "riders.read"
+  | "seller_money.read"
+  | "settings.manage"
+  | "settings.read"
+  | "staff.manage"
+  | "statements.read"
+  | "users.manage"
+  | "users.read"
+  | "vehicles.read";
+
+/** OrganisationStatus */
+export type OrganisationStatus = "pending" | "active" | "suspended" | "closed";
+
+/** OrganisationKind */
+export type OrganisationKind =
+  | "operator"
+  | "seller"
+  | "carrier"
+  | "point_host"
+  | "site_host";
+
 /** NotOffered */
 export type NotOffered = "no_rate" | "location_unavailable" | "parcel_too_big";
+
+/** MemberStatus */
+export type MemberStatus = "invited" | "active" | "removed";
 
 /** LocationStatus */
 export type LocationStatus =
@@ -16,6 +89,9 @@ export type LocationStatus =
 
 /** LocationKind */
 export type LocationKind = "point" | "desk" | "hub" | "locker";
+
+/** LegalType */
+export type LegalType = "individual" | "business";
 
 /**
  * LegKind
@@ -103,6 +179,15 @@ export interface Clash {
   values: Record<string, any>;
   /** Version */
   version: number;
+}
+
+/** CodeRequestView */
+export interface CodeRequestView {
+  /**
+   * Valid For Seconds
+   * How long a code works, if one was sent.
+   */
+  valid_for_seconds: number;
 }
 
 /** DayExceptionItem */
@@ -242,6 +327,11 @@ export interface ErrorDetail {
    * @default []
    */
   fields?: FieldProblem[];
+  /**
+   * Given By Role
+   * Sent with the code missing_permission: the role that can give access.
+   */
+  given_by_role?: string | null;
   /** Message */
   message: string;
   /**
@@ -259,6 +349,25 @@ export interface FieldProblem {
   location: (string | number)[];
   /** Message */
   message: string;
+}
+
+/** HeldOrganisationView */
+export interface HeldOrganisationView {
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: OrganisationKind;
+  /** Name */
+  name: string;
+  /**
+   * Roles
+   * Every role the person holds there.
+   */
+  roles: Role[];
+  /** Status */
+  status: string;
 }
 
 /** HoldItem */
@@ -325,6 +434,24 @@ export interface HoursModel {
    * @format time
    */
   opens: string;
+}
+
+/** InvitationView */
+export interface InvitationView {
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Organisation Name */
+  organisation_name: string;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
 }
 
 /**
@@ -489,6 +616,86 @@ export interface LocationView {
   version: number;
 }
 
+/** MemberItem */
+export interface MemberItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Full Name
+   * For an invited person, the name the inviter typed.
+   */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Phone */
+  phone: string | null;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+  status: MemberStatus;
+  /**
+   * User Id
+   * @format uuid
+   */
+  user_id: string;
+  /** Version */
+  version: number;
+}
+
+/** MemberPageView */
+export interface MemberPageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: MemberItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** MemberView */
+export interface MemberView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Full Name
+   * For an invited person, the name the inviter typed.
+   */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Phone */
+  phone: string | null;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+  status: MemberStatus;
+  /**
+   * User Id
+   * @format uuid
+   */
+  user_id: string;
+  /** Version */
+  version: number;
+}
+
 /** MissingOptionItem */
 export interface MissingOptionItem {
   destination_kind: DestinationKind | null;
@@ -560,6 +767,46 @@ export interface NewLocation {
   timezone: string;
 }
 
+/** NewMember */
+export interface NewMember {
+  /**
+   * Full Name
+   * @minLength 1
+   * @maxLength 200
+   */
+  full_name: string;
+  /**
+   * Phone
+   * @minLength 4
+   * @maxLength 32
+   */
+  phone: string;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+}
+
+/** NewPasswordSignIn */
+export interface NewPasswordSignIn {
+  /**
+   * Current Password
+   * Not needed within 15 minutes of signing in with a code.
+   */
+  current_password?: string | null;
+  /**
+   * Email
+   * @minLength 3
+   * @maxLength 254
+   */
+  email: string;
+  /**
+   * New Password
+   * @format password
+   * @minLength 1
+   * @maxLength 128
+   */
+  new_password: string;
+}
+
 /**
  * NewRateCard
  * organisation_id is for staff who keep the card for a carrier, a rider group or a host.
@@ -618,6 +865,34 @@ export interface NewRule {
   zone_to?: string | null;
 }
 
+/** NewSeller */
+export interface NewSeller {
+  /** Address */
+  address?: string | null;
+  /**
+   * Country
+   * @default "KE"
+   * @pattern ^[A-Z]{2}$
+   */
+  country?: string;
+  /** Email */
+  email?: string | null;
+  legal_type: LegalType;
+  /**
+   * Name
+   * @minLength 1
+   * @maxLength 200
+   */
+  name: string;
+  /**
+   * Phone
+   * @minLength 4
+   * @maxLength 32
+   */
+  phone: string;
+  tax_id?: TaxNumber | null;
+}
+
 /** OccupancyView */
 export interface OccupancyView {
   /**
@@ -642,6 +917,102 @@ export interface OccupancyView {
   status: string;
   /** Version */
   version: number;
+}
+
+/**
+ * OrganisationChanges
+ * Fields left out keep their values. Null clears email, address and tax_id.
+ */
+export interface OrganisationChanges {
+  /** Address */
+  address?: string | null;
+  /** Email */
+  email?: string | null;
+  /** Name */
+  name?: string | null;
+  /** Phone */
+  phone?: string | null;
+  tax_id?: TaxNumber | null;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** OrganisationChoice */
+export interface OrganisationChoice {
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+}
+
+/** OrganisationView */
+export interface OrganisationView {
+  /** Address */
+  address: string | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Code */
+  code: string;
+  /** Country */
+  country: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Email */
+  email: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: OrganisationKind;
+  /** Kyc Level */
+  kyc_level: number;
+  legal_type: LegalType;
+  /** Name */
+  name: string;
+  /** Phone */
+  phone: string;
+  status: OrganisationStatus;
+  /**
+   * Tax Id Masked
+   * The last characters only.
+   */
+  tax_id_masked: string | null;
+  /**
+   * Updated At
+   * @format date-time
+   */
+  updated_at: string;
+  /** Version */
+  version: number;
+}
+
+/** PersonView */
+export interface PersonView {
+  /** Email */
+  email: string | null;
+  /** Full Name */
+  full_name: string;
+  /** Has Password */
+  has_password: boolean;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Phone */
+  phone: string | null;
 }
 
 /** PointTermsView */
@@ -966,6 +1337,28 @@ export interface RateCardView {
   version: number;
 }
 
+/** Removal */
+export interface Removal {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** RoleChange */
+export interface RoleChange {
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** RuleItem */
 export interface RuleItem {
   /**
@@ -1048,6 +1441,76 @@ export interface ScheduleView {
   schedule: ScheduleItem;
   /** Version */
   version: number;
+}
+
+/** SentCode */
+export interface SentCode {
+  /**
+   * Code
+   * @format password
+   * @minLength 6
+   * @maxLength 6
+   */
+  code: string;
+  /**
+   * Phone
+   * @minLength 4
+   * @maxLength 32
+   */
+  phone: string;
+}
+
+/** SentPassword */
+export interface SentPassword {
+  /**
+   * Email
+   * @minLength 3
+   * @maxLength 254
+   */
+  email: string;
+  /**
+   * Password
+   * @format password
+   * @minLength 1
+   * @maxLength 128
+   */
+  password: string;
+}
+
+/** SentPhone */
+export interface SentPhone {
+  /**
+   * Phone
+   * @minLength 4
+   * @maxLength 32
+   */
+  phone: string;
+}
+
+/** SessionView */
+export interface SessionView {
+  /** Active Organisation Id */
+  active_organisation_id: string | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /** Invitations */
+  invitations: InvitationView[];
+  /** Organisations */
+  organisations: HeldOrganisationView[];
+  /**
+   * Permissions
+   * What the person may do in the active organisation. Build menus from this.
+   */
+  permissions: Permission[];
+  person: PersonView;
 }
 
 /** SettingChangeItem */
@@ -1193,6 +1656,31 @@ export interface SettingView {
   version: number;
 }
 
+/** SignInView */
+export interface SignInView {
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Sign In Id
+   * @format uuid
+   */
+  sign_in_id: string;
+  /**
+   * Token
+   * Send it as a bearer token. It is shown only here.
+   */
+  token: string;
+}
+
+/** SignInsEnded */
+export interface SignInsEnded {
+  /** Sign Ins Ended */
+  sign_ins_ended: number;
+}
+
 /** Size */
 export interface Size {
   /**
@@ -1219,6 +1707,19 @@ export interface Size {
    * @max 10000
    */
   width_mm: number;
+}
+
+/** TaxNumber */
+export interface TaxNumber {
+  /** Kind */
+  kind: "KRA_PIN" | "BUSINESS_REGISTRATION" | "CNP" | "CUI";
+  /**
+   * Value
+   * @format password
+   * @minLength 1
+   * @maxLength 30
+   */
+  value: string;
 }
 
 /**
@@ -1286,6 +1787,32 @@ export interface WeekdayHoursModel {
   weekday: number;
 }
 
+export namespace Account {
+  /**
+   * @description Every sign-in ends, this one included. Sign in again with the new password.
+   * @tags account
+   * @name SetPasswordSignInAccountPasswordSignInPut
+   * @summary Set Password Sign In
+   * @request PUT:/account/password-sign-in
+   * @secure
+   */
+  export namespace SetPasswordSignInAccountPasswordSignInPut {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewPasswordSignIn;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SignInsEnded;
+  }
+}
+
 export namespace Destinations {
   /**
    * No description
@@ -1293,6 +1820,7 @@ export namespace Destinations {
    * @name ListDestinationsDestinationsGet
    * @summary List Destinations
    * @request GET:/destinations
+   * @secure
    */
   export namespace ListDestinationsDestinationsGet {
     export type RequestParams = {};
@@ -1336,14 +1864,7 @@ export namespace Destinations {
       radius_m?: number;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = DestinationList;
   }
 }
@@ -1380,6 +1901,68 @@ export namespace Health {
   }
 }
 
+export namespace Invitations {
+  /**
+   * No description
+   * @tags account
+   * @name AcceptInvitationInvitationsInvitationIdAcceptPost
+   * @summary Accept Invitation
+   * @request POST:/invitations/{invitation_id}/accept
+   * @secure
+   */
+  export namespace AcceptInvitationInvitationsInvitationIdAcceptPost {
+    export type RequestParams = {
+      /**
+       * Invitation Id
+       * @format uuid
+       */
+      invitationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = MemberView;
+  }
+
+  /**
+   * No description
+   * @tags account
+   * @name DeclineInvitationInvitationsInvitationIdDeclinePost
+   * @summary Decline Invitation
+   * @request POST:/invitations/{invitation_id}/decline
+   * @secure
+   */
+  export namespace DeclineInvitationInvitationsInvitationIdDeclinePost {
+    export type RequestParams = {
+      /**
+       * Invitation Id
+       * @format uuid
+       */
+      invitationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = MemberView;
+  }
+}
+
 export namespace Locations {
   /**
    * No description
@@ -1387,6 +1970,7 @@ export namespace Locations {
    * @name ListLocationsLocationsGet
    * @summary List Locations
    * @request GET:/locations
+   * @secure
    */
   export namespace ListLocationsLocationsGet {
     export type RequestParams = {};
@@ -1421,14 +2005,7 @@ export namespace Locations {
       weight_g?: number | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = LocationPage;
   }
 
@@ -1438,18 +2015,13 @@ export namespace Locations {
    * @name RegisterLocationLocationsPost
    * @summary Register Location
    * @request POST:/locations
+   * @secure
    */
   export namespace RegisterLocationLocationsPost {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = NewLocation;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -1467,6 +2039,7 @@ export namespace Locations {
    * @name ReadLocationLocationsLocationIdGet
    * @summary Read Location
    * @request GET:/locations/{location_id}
+   * @secure
    */
   export namespace ReadLocationLocationsLocationIdGet {
     export type RequestParams = {
@@ -1478,14 +2051,7 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = LocationView;
   }
 
@@ -1495,6 +2061,7 @@ export namespace Locations {
    * @name ChangeLocationLocationsLocationIdPatch
    * @summary Change Location
    * @request PATCH:/locations/{location_id}
+   * @secure
    */
   export namespace ChangeLocationLocationsLocationIdPatch {
     export type RequestParams = {
@@ -1507,12 +2074,6 @@ export namespace Locations {
     export type RequestQuery = {};
     export type RequestBody = LocationChanges;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -1530,6 +2091,7 @@ export namespace Locations {
    * @name ActivateLocationLocationsLocationIdActivatePost
    * @summary Activate Location
    * @request POST:/locations/{location_id}/activate
+   * @secure
    */
   export namespace ActivateLocationLocationsLocationIdActivatePost {
     export type RequestParams = {
@@ -1542,12 +2104,6 @@ export namespace Locations {
     export type RequestQuery = {};
     export type RequestBody = LocationVersion;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -1565,6 +2121,7 @@ export namespace Locations {
    * @name ClearFaultLocationsLocationIdClearFaultPost
    * @summary Clear Fault
    * @request POST:/locations/{location_id}/clear-fault
+   * @secure
    */
   export namespace ClearFaultLocationsLocationIdClearFaultPost {
     export type RequestParams = {
@@ -1577,12 +2134,6 @@ export namespace Locations {
     export type RequestQuery = {};
     export type RequestBody = LocationVersion;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -1600,6 +2151,7 @@ export namespace Locations {
    * @name DrainLocationLocationsLocationIdDrainPost
    * @summary Drain Location
    * @request POST:/locations/{location_id}/drain
+   * @secure
    */
   export namespace DrainLocationLocationsLocationIdDrainPost {
     export type RequestParams = {
@@ -1612,12 +2164,6 @@ export namespace Locations {
     export type RequestQuery = {};
     export type RequestBody = LocationVersion;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -1635,6 +2181,7 @@ export namespace Locations {
    * @name ListHoldsLocationsLocationIdHoldsGet
    * @summary List Holds
    * @request GET:/locations/{location_id}/holds
+   * @secure
    */
   export namespace ListHoldsLocationsLocationIdHoldsGet {
     export type RequestParams = {
@@ -1656,14 +2203,7 @@ export namespace Locations {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = HoldPage;
   }
 
@@ -1673,6 +2213,7 @@ export namespace Locations {
    * @name ReadOccupancyLocationsLocationIdOccupancyGet
    * @summary Read Occupancy
    * @request GET:/locations/{location_id}/occupancy
+   * @secure
    */
   export namespace ReadOccupancyLocationsLocationIdOccupancyGet {
     export type RequestParams = {
@@ -1684,14 +2225,7 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = OccupancyView;
   }
 
@@ -1701,6 +2235,7 @@ export namespace Locations {
    * @name ReadOpeningHoursLocationsLocationIdOpeningHoursGet
    * @summary Read Opening Hours
    * @request GET:/locations/{location_id}/opening-hours
+   * @secure
    */
   export namespace ReadOpeningHoursLocationsLocationIdOpeningHoursGet {
     export type RequestParams = {
@@ -1712,14 +2247,7 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = ScheduleView;
   }
 
@@ -1729,6 +2257,7 @@ export namespace Locations {
    * @name ReplaceOpeningHoursLocationsLocationIdOpeningHoursPut
    * @summary Replace Opening Hours
    * @request PUT:/locations/{location_id}/opening-hours
+   * @secure
    */
   export namespace ReplaceOpeningHoursLocationsLocationIdOpeningHoursPut {
     export type RequestParams = {
@@ -1741,12 +2270,6 @@ export namespace Locations {
     export type RequestQuery = {};
     export type RequestBody = ScheduleReplacement;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -1764,6 +2287,7 @@ export namespace Locations {
    * @name ReportFaultLocationsLocationIdReportFaultPost
    * @summary Report Fault
    * @request POST:/locations/{location_id}/report-fault
+   * @secure
    */
   export namespace ReportFaultLocationsLocationIdReportFaultPost {
     export type RequestParams = {
@@ -1776,12 +2300,6 @@ export namespace Locations {
     export type RequestQuery = {};
     export type RequestBody = LocationVersion;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -1799,6 +2317,7 @@ export namespace Locations {
    * @name ReadTermsLocationsLocationIdTermsGet
    * @summary Read Terms
    * @request GET:/locations/{location_id}/terms
+   * @secure
    */
   export namespace ReadTermsLocationsLocationIdTermsGet {
     export type RequestParams = {
@@ -1810,14 +2329,7 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = PointTermsView;
   }
 
@@ -1827,6 +2339,7 @@ export namespace Locations {
    * @name ReplaceTermsLocationsLocationIdTermsPut
    * @summary Replace Terms
    * @request PUT:/locations/{location_id}/terms
+   * @secure
    */
   export namespace ReplaceTermsLocationsLocationIdTermsPut {
     export type RequestParams = {
@@ -1839,12 +2352,6 @@ export namespace Locations {
     export type RequestQuery = {};
     export type RequestBody = TermsReplacement;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -1857,6 +2364,216 @@ export namespace Locations {
   }
 }
 
+export namespace Organisations {
+  /**
+   * @description Whoever registers their own business becomes its administrator. It starts as pending.
+   * @tags organisations
+   * @name RegisterSellerOrganisationsPost
+   * @summary Register Seller
+   * @request POST:/organisations
+   * @secure
+   */
+  export namespace RegisterSellerOrganisationsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewSeller;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = OrganisationView;
+  }
+
+  /**
+   * No description
+   * @tags organisations
+   * @name ReadOrganisationOrganisationsOrganisationIdGet
+   * @summary Read Organisation
+   * @request GET:/organisations/{organisation_id}
+   * @secure
+   */
+  export namespace ReadOrganisationOrganisationsOrganisationIdGet {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = OrganisationView;
+  }
+
+  /**
+   * No description
+   * @tags organisations
+   * @name ChangeOrganisationOrganisationsOrganisationIdPatch
+   * @summary Change Organisation
+   * @request PATCH:/organisations/{organisation_id}
+   * @secure
+   */
+  export namespace ChangeOrganisationOrganisationsOrganisationIdPatch {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = OrganisationChanges;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = OrganisationView;
+  }
+
+  /**
+   * @description One item for each role a person holds here.
+   * @tags members
+   * @name ListMembersOrganisationsOrganisationIdMembersGet
+   * @summary List Members
+   * @request GET:/organisations/{organisation_id}/members
+   * @secure
+   */
+  export namespace ListMembersOrganisationsOrganisationIdMembersGet {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = MemberPageView;
+  }
+
+  /**
+   * @description Someone new to the organisation must accept. The answer does not say whether the number already had an account.
+   * @tags members
+   * @name InviteMemberOrganisationsOrganisationIdMembersPost
+   * @summary Invite Member
+   * @request POST:/organisations/{organisation_id}/members
+   * @secure
+   */
+  export namespace InviteMemberOrganisationsOrganisationIdMembersPost {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = NewMember;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = MemberView;
+  }
+
+  /**
+   * No description
+   * @tags members
+   * @name RemoveMemberOrganisationsOrganisationIdMembersMemberIdRemovePost
+   * @summary Remove Member
+   * @request POST:/organisations/{organisation_id}/members/{member_id}/remove
+   * @secure
+   */
+  export namespace RemoveMemberOrganisationsOrganisationIdMembersMemberIdRemovePost {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+      /**
+       * Member Id
+       * @format uuid
+       */
+      memberId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Removal;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = MemberView;
+  }
+
+  /**
+   * @description The answer can carry another id, when the person held the new role here before.
+   * @tags members
+   * @name ChangeMemberRoleOrganisationsOrganisationIdMembersMemberIdRolePut
+   * @summary Change Member Role
+   * @request PUT:/organisations/{organisation_id}/members/{member_id}/role
+   * @secure
+   */
+  export namespace ChangeMemberRoleOrganisationsOrganisationIdMembersMemberIdRolePut {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+      /**
+       * Member Id
+       * @format uuid
+       */
+      memberId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RoleChange;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = MemberView;
+  }
+}
+
 export namespace Quotes {
   /**
    * No description
@@ -1864,6 +2581,7 @@ export namespace Quotes {
    * @name ReadQuoteQuotesGet
    * @summary Read Quote
    * @request GET:/quotes
+   * @secure
    */
   export namespace ReadQuoteQuotesGet {
     export type RequestParams = {};
@@ -1888,14 +2606,7 @@ export namespace Quotes {
       weight_g?: number | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = QuoteView;
   }
 }
@@ -1907,6 +2618,7 @@ export namespace RateCards {
    * @name ListRateCardsRateCardsGet
    * @summary List Rate Cards
    * @request GET:/rate-cards
+   * @secure
    */
   export namespace ListRateCardsRateCardsGet {
     export type RequestParams = {};
@@ -1926,14 +2638,7 @@ export namespace RateCards {
       kind?: CardKind | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = RateCardPage;
   }
 
@@ -1943,18 +2648,13 @@ export namespace RateCards {
    * @name DraftRateCardRateCardsPost
    * @summary Draft Rate Card
    * @request POST:/rate-cards
+   * @secure
    */
   export namespace DraftRateCardRateCardsPost {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = NewRateCard;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -1972,6 +2672,7 @@ export namespace RateCards {
    * @name ListPublishedRateCardsRateCardsPublishedGet
    * @summary List Published Rate Cards
    * @request GET:/rate-cards/published
+   * @secure
    */
   export namespace ListPublishedRateCardsRateCardsPublishedGet {
     export type RequestParams = {};
@@ -1987,14 +2688,7 @@ export namespace RateCards {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = PublishedRateCardPage;
   }
 
@@ -2004,6 +2698,7 @@ export namespace RateCards {
    * @name ReadPublishedRateCardRateCardsPublishedCardIdGet
    * @summary Read Published Rate Card
    * @request GET:/rate-cards/published/{card_id}
+   * @secure
    */
   export namespace ReadPublishedRateCardRateCardsPublishedCardIdGet {
     export type RequestParams = {
@@ -2015,14 +2710,7 @@ export namespace RateCards {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = PublishedRateCardView;
   }
 
@@ -2032,6 +2720,7 @@ export namespace RateCards {
    * @name ReadRateCardRateCardsCardIdGet
    * @summary Read Rate Card
    * @request GET:/rate-cards/{card_id}
+   * @secure
    */
   export namespace ReadRateCardRateCardsCardIdGet {
     export type RequestParams = {
@@ -2043,14 +2732,7 @@ export namespace RateCards {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = RateCardView;
   }
 
@@ -2060,6 +2742,7 @@ export namespace RateCards {
    * @name RewriteRateCardRateCardsCardIdPut
    * @summary Rewrite Rate Card
    * @request PUT:/rate-cards/{card_id}
+   * @secure
    */
   export namespace RewriteRateCardRateCardsCardIdPut {
     export type RequestParams = {
@@ -2072,12 +2755,6 @@ export namespace RateCards {
     export type RequestQuery = {};
     export type RequestBody = RateCardReplacement;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -2095,6 +2772,7 @@ export namespace RateCards {
    * @name PublishRateCardRateCardsCardIdPublishPost
    * @summary Publish Rate Card
    * @request POST:/rate-cards/{card_id}/publish
+   * @secure
    */
   export namespace PublishRateCardRateCardsCardIdPublishPost {
     export type RequestParams = {
@@ -2107,12 +2785,6 @@ export namespace RateCards {
     export type RequestQuery = {};
     export type RequestBody = Publication;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -2130,6 +2802,7 @@ export namespace RateCards {
    * @name RetireRateCardRateCardsCardIdRetirePost
    * @summary Retire Rate Card
    * @request POST:/rate-cards/{card_id}/retire
+   * @secure
    */
   export namespace RetireRateCardRateCardsCardIdRetirePost {
     export type RequestParams = {
@@ -2142,12 +2815,6 @@ export namespace RateCards {
     export type RequestQuery = {};
     export type RequestBody = RateCardVersion;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -2160,6 +2827,96 @@ export namespace RateCards {
   }
 }
 
+export namespace Session {
+  /**
+   * No description
+   * @tags account
+   * @name ReadSessionSessionGet
+   * @summary Read Session
+   * @request GET:/session
+   * @secure
+   */
+  export namespace ReadSessionSessionGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = SessionView;
+  }
+
+  /**
+   * No description
+   * @tags account
+   * @name SwitchOrganisationSessionOrganisationPut
+   * @summary Switch Organisation
+   * @request PUT:/session/organisation
+   * @secure
+   */
+  export namespace SwitchOrganisationSessionOrganisationPut {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = OrganisationChoice;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SessionView;
+  }
+
+  /**
+   * No description
+   * @tags account
+   * @name SignOutSessionSignOutPost
+   * @summary Sign Out
+   * @request POST:/session/sign-out
+   * @secure
+   */
+  export namespace SignOutSessionSignOutPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SignInsEnded;
+  }
+
+  /**
+   * No description
+   * @tags account
+   * @name SignOutEverywhereSessionSignOutEverywherePost
+   * @summary Sign Out Everywhere
+   * @request POST:/session/sign-out-everywhere
+   * @secure
+   */
+  export namespace SignOutEverywhereSessionSignOutEverywherePost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SignInsEnded;
+  }
+}
+
 export namespace Settings {
   /**
    * No description
@@ -2167,6 +2924,7 @@ export namespace Settings {
    * @name ListSettingsSettingsGet
    * @summary List Settings
    * @request GET:/settings
+   * @secure
    */
   export namespace ListSettingsSettingsGet {
     export type RequestParams = {};
@@ -2177,14 +2935,7 @@ export namespace Settings {
       location_id?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = SettingList;
   }
 
@@ -2194,6 +2945,7 @@ export namespace Settings {
    * @name ReadSettingSettingsNameGet
    * @summary Read Setting
    * @request GET:/settings/{name}
+   * @secure
    */
   export namespace ReadSettingSettingsNameGet {
     export type RequestParams = {
@@ -2211,14 +2963,7 @@ export namespace Settings {
       location_id?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = SettingView;
   }
 
@@ -2228,6 +2973,7 @@ export namespace Settings {
    * @name ChangeSettingSettingsNamePut
    * @summary Change Setting
    * @request PUT:/settings/{name}
+   * @secure
    */
   export namespace ChangeSettingSettingsNamePut {
     export type RequestParams = {
@@ -2241,12 +2987,6 @@ export namespace Settings {
     export type RequestQuery = {};
     export type RequestBody = SettingUpdate;
     export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
       /**
        * Idempotency-Key
        * @minLength 16
@@ -2264,6 +3004,7 @@ export namespace Settings {
    * @name ReadSettingHistorySettingsNameHistoryGet
    * @summary Read Setting History
    * @request GET:/settings/{name}/history
+   * @secure
    */
   export namespace ReadSettingHistorySettingsNameHistoryGet {
     export type RequestParams = {
@@ -2290,14 +3031,78 @@ export namespace Settings {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {
-      /** X-Stub-User */
-      "x-stub-user"?: string | null;
-      /** X-Stub-Organisation */
-      "x-stub-organisation"?: string | null;
-      /** X-Stub-Role */
-      "x-stub-role"?: string | null;
-    };
+    export type RequestHeaders = {};
     export type ResponseBody = SettingChangePage;
+  }
+}
+
+export namespace SignIn {
+  /**
+   * No description
+   * @tags sign-in
+   * @name SignInWithCodeSignInCodePost
+   * @summary Sign In With Code
+   * @request POST:/sign-in/code
+   */
+  export namespace SignInWithCodeSignInCodePost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = SentCode;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SignInView;
+  }
+
+  /**
+   * @description The answer is the same whether or not the number has an account.
+   * @tags sign-in
+   * @name RequestSignInCodeSignInCodeRequestsPost
+   * @summary Request Sign In Code
+   * @request POST:/sign-in/code-requests
+   */
+  export namespace RequestSignInCodeSignInCodeRequestsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = SentPhone;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = CodeRequestView;
+  }
+
+  /**
+   * No description
+   * @tags sign-in
+   * @name SignInWithPasswordSignInPasswordPost
+   * @summary Sign In With Password
+   * @request POST:/sign-in/password
+   */
+  export namespace SignInWithPasswordSignInPasswordPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = SentPassword;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SignInView;
   }
 }

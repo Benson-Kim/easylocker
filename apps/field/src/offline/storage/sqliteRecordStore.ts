@@ -19,10 +19,15 @@ export class SqlError extends Error {
 
 const SQLITE_FULL = 13;
 const SQLITE_CONSTRAINT = 19;
+const SQLITE_NOT_A_DATABASE = 26;
 const SYNCHRONOUS_FULL = 2;
 const FORMAT_VERSION = 1;
 const LOCK_WAIT_MS = 30_000;
 const HEX_KEY = /^[0-9a-f]{64}$/;
+
+export function isDatabaseKey(text: string | null): text is string {
+  return text !== null && HEX_KEY.test(text);
+}
 
 const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS records (
   collection TEXT NOT NULL,
@@ -40,6 +45,9 @@ function toOfflineError(error: unknown): unknown {
   if (primaryCode === SQLITE_CONSTRAINT) {
     return new OfflineError("RECORD_EXISTS", "this record is already stored");
   }
+  if (primaryCode === SQLITE_NOT_A_DATABASE) {
+    return new OfflineError("DATABASE_UNREADABLE", "the key does not open the database");
+  }
   return new OfflineError("STORAGE_FAILED", error.message);
 }
 
@@ -49,7 +57,7 @@ async function pragma(connection: SqlConnection, name: string): Promise<unknown>
 }
 
 async function unlock(connection: SqlConnection, databaseKey: string): Promise<void> {
-  if (!HEX_KEY.test(databaseKey)) {
+  if (!isDatabaseKey(databaseKey)) {
     throw new OfflineError("STORAGE_FAILED", "the database key is not usable");
   }
   await connection.execute(`PRAGMA key = "x'${databaseKey}'"`);

@@ -14,6 +14,9 @@ One line per finished prompt.
 - P32 (2026-12-24): locker and device simulator with signed event format 1, shared vectors for Ed25519 and P-256, power-cut and fault scenarios and a reference server.
 - Design (2026-12-24): seller and rider screen prompts; payment methods widened to M-Pesa, Airtel Money, bank or PesaLink, and crypto through a provider (ADR 0018).
 - P20 (2026-12-24): field app offline event log in signed event format 1 with shared vectors, stop on conflict and resend after a lost answer; not yet run on a phone.
+- P09 (2026-12-24): web design system, app shell with permission-driven menus, English and Swahili, security headers and a clickable demo under `/demo` on sample data; not tested on a real phone or with a screen reader.
+- P07 (2026-12-24): sign-in by password or phone code, sessions, ten roles with a permission registry, organisations and members, sign-in limits that hold without Redis, and `docs/runbooks/identity.md`; a message provider for codes still to do.
+- P20, key safety (2026-12-24): the field app never replaces the key of an existing database, tells a lost pairing from none, sends what a lost key signed and pairs again as a new device, checks and retries signatures, and excludes its data from backup and transfer; not run on a phone, no Keystore module, no server side.
 - P13 (2026-12-24): locations with opening hours, point terms, state machine, paged lists and destination search; activation stays closed until contract, compliance and device records exist.
 - P14 (2026-12-24): capacity holds that never exceed a point's limit under concurrent reservations, draining, and a worker job that releases expired reservations.
 - P15 (2026-12-24): settings registry with effective dates and scopes, rate cards and quotes with a breakdown by payee; admin screens and stored bookings still to do.

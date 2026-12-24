@@ -1,0 +1,42 @@
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table {
+  overflow: hidden;
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+}
+
+.table tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+.cellLink {
+  display: inline-block;
+  padding: var(--el-space-sm) 0;
+}
+
+.under {
+  display: block;
+  color: var(--el-color-text-secondary);
+}
+
+.fee {
+  white-space: nowrap;
+}
+
+.tableLoading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xxl);
+  padding: var(--el-space-lg) var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+}

@@ -55,7 +55,7 @@ class LocationRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         Index(None, "latitude", "longitude"),
     )
 
-    organisation_id: Mapped[UUID]
+    organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"))
     kind: Mapped[str] = mapped_column(Text)
     code: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)

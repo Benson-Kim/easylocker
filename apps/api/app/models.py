@@ -1,4 +1,5 @@
 from app.features.capacity import tables as capacity
+from app.features.identity import tables as identity
 from app.features.locations import tables as locations
 from app.features.pricing import tables as pricing
 from app.features.settings import tables as settings
@@ -9,6 +10,7 @@ __all__ = [
     "audit",
     "capacity",
     "idempotency",
+    "identity",
     "locations",
     "metadata",
     "outbox",

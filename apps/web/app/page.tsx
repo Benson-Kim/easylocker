@@ -1,10 +1,6 @@
-import { describeEnvironment } from "@/lib/environment";
+import { Home } from "../features/home/Home";
+import { isDemoEnabled } from "../lib/demoAccess";
 
 export default function HomePage() {
-  return (
-    <main>
-      <h1>EasyLocker</h1>
-      <p>{describeEnvironment(process.env.NODE_ENV)}</p>
-    </main>
-  );
+  return <Home showDemo={isDemoEnabled(process.env)} />;
 }

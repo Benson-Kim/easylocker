@@ -9,10 +9,14 @@ from sqlalchemy.orm import Session
 from app.shared.clock import Clock
 from app.shared.request_context import Actor, RequestContext
 from app.shared.request_hash import RequestHasher
+from app.shared.secret import Secret
 from app.shared.settings import Settings
 from app.shared.uow import Transactions
 
 Result = TypeVar("Result")
+
+Authenticate = Callable[[Secret | None], Actor]
+"""Turns the token a request carries into the person it belongs to, or raises Unauthenticated."""
 
 
 @dataclass(frozen=True)
@@ -24,6 +28,7 @@ class Kernel:
     transactions: Transactions
     clock: Clock
     hasher: RequestHasher
+    authenticate: Authenticate
 
     def read(self, load: Callable[[Session], Result]) -> Result:
         """One short read whose connection is free again when it returns. Authentication uses it

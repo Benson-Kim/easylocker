@@ -1,10 +1,13 @@
+import { ALGORITHMS, isPublicKeyText } from "./crypto";
 import { OfflineError } from "./errors";
-import type { Clock, DurableStore, RecordTransaction, Signer } from "./ports";
+import type { Clock, DurableStore, PublicKey, RecordTransaction, Signer } from "./ports";
 import { EVENT_KEYS, EVENTS, everyRecord, readState, sequenceKey, writeState } from "./records";
+import { signedProperly } from "./signing";
 import { NEW_STANDING, readStanding, requireMayRecord, writeStanding } from "./standing";
 import { canonicalJson, digest, type JsonObject } from "./wire/envelope";
 import {
   type DeviceEvent,
+  type EventBody,
   eventHash,
   GENESIS_HASH,
   isEventSignedBy,
@@ -48,7 +51,7 @@ export interface QueueState {
   readonly serverMissesDeletedEvents: boolean;
 }
 
-interface LogIdentity {
+export interface LogIdentity {
   readonly deviceId: string;
   readonly publicKey: string;
 }
@@ -99,13 +102,39 @@ export interface EventLogOptions {
   readonly clock: Clock;
 }
 
+/** Exactly how many hand-overs the caller accepts to lose. */
+export interface Discard {
+  readonly unsentEvents: number;
+}
+
+export const DISCARD_NOTHING: Discard = { unsentEvents: 0 };
+
+export async function requireDiscardable(tx: RecordTransaction, discard: Discard): Promise<void> {
+  const { pendingCount } = await readQueue(tx);
+  if (pendingCount !== discard.unsentEvents) {
+    throw new OfflineError("UNSENT_EVENTS", `${pendingCount} events are not on the server yet`);
+  }
+}
+
+/** Whose events the store holds, or null when no log was ever made here. */
+export async function readLogOwner(
+  tx: RecordTransaction,
+): Promise<{ readonly deviceId: string; readonly key: PublicKey } | null> {
+  const identity = await readState<LogIdentity>(tx, "log");
+  const alg = ALGORITHMS.find((name) => isPublicKeyText(name, identity?.publicKey ?? ""));
+  if (identity === null || alg === undefined) return null;
+  return { deviceId: identity.deviceId, key: { alg, publicKey: identity.publicKey } };
+}
+
 /** The empty log of a newly paired device. Creating it again for the same device does nothing. */
-export async function createLog(tx: RecordTransaction, identity: LogIdentity): Promise<void> {
+export async function createLog(
+  tx: RecordTransaction,
+  identity: LogIdentity,
+  discard = DISCARD_NOTHING,
+): Promise<void> {
   const existing = await readState<LogIdentity>(tx, "log");
   if (existing?.deviceId === identity.deviceId && existing.publicKey === identity.publicKey) return;
-  if ((await readQueue(tx)).pendingCount > 0) {
-    throw new OfflineError("UNSENT_EVENTS", "another device's events are still waiting here");
-  }
+  await requireDiscardable(tx, discard);
   await tx.clear();
   await writeState(tx, "log", identity);
   await writeState(tx, "head", START);
@@ -236,24 +265,19 @@ export class EventLog {
     if (!Number.isSafeInteger(occurredAtMs) || occurredAtMs < 0) {
       throw new OfflineError("BAD_TIME", "the clock of this device is not usable");
     }
-    const event = parseEvent(
-      await signEvent(
-        {
-          device_id: deviceId,
-          sequence: head.sequence + 1,
-          kind: draft.kind,
-          payload: JSON.parse(canonicalJson(draft.payload)) as JsonObject,
-          occurred_at_ms: occurredAtMs,
-          idempotency_key: draft.idempotencyKey,
-          prev_hash: head.hash,
-        },
-        signer,
-      ),
+    const body: EventBody = {
+      device_id: deviceId,
+      sequence: head.sequence + 1,
+      kind: draft.kind,
+      payload: JSON.parse(canonicalJson(draft.payload)) as JsonObject,
+      occurred_at_ms: occurredAtMs,
+      idempotency_key: draft.idempotencyKey,
+      prev_hash: head.hash,
+    };
+    return signedProperly(
+      () => signEvent(body, signer),
+      (event) => parseEvent(event) !== null && isEventSignedBy(event, signer),
     );
-    if (event === null || !isEventSignedBy(event, signer)) {
-      throw new OfflineError("SIGNING_FAILED", "the event could not be signed");
-    }
-    return event;
   }
 }
 
