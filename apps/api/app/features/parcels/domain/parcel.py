@@ -343,16 +343,19 @@ class Parcel:
 
     def accept_redelivery(self, consent: RecipientConsent, now: datetime) -> None:
         self._require("accept_redelivery", now)
-        refusal = self._record.door_refusal
-        if refusal is None:
+        if self._record.door_refusal is None:
             raise GuardRefusedError("the recipient has not refused the parcel")
-        if consent.given_at < refusal.refused_at:
-            raise RecipientRefusedError("the consent is older than the refusal")
+        self._require_newer_than_refusal(consent)
         self._commit(
             now,
             replace(self._record, door_refusal=None),
             partial(events.RedeliveryAccepted, consent_record_id=consent.record_id),
         )
+
+    def _require_newer_than_refusal(self, consent: RecipientConsent) -> None:
+        refusal = self._record.door_refusal
+        if refusal is not None and consent.given_at < refusal.refused_at:
+            raise RecipientRefusedError("the consent is older than the refusal")
 
     def redirect(
         self,
@@ -366,6 +369,7 @@ class Parcel:
         record = self._record
         if record.route.open_return_leg is not None:
             raise GuardRefusedError("the parcel is already going back to the seller")
+        self._require_newer_than_refusal(consent)
         if not offer.has_capacity:
             raise NoCapacityError("the new destination has no capacity")
         require_fit(record.size, offer.size_limit)

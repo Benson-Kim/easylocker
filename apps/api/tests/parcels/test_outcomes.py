@@ -459,6 +459,13 @@ def test_a_redirect_clears_the_refusal(world):
     parcel.record_failed_attempt("REFUSED", world.now)
     other_door = Destination("DOOR", address_id="address-2")
     consent = RecipientConsent("consent-1", world.now)
+    stale = RecipientConsent("consent-0", world.now - HOUR)
+    parcel.pull_events()
+    refuses(
+        parcel,
+        errors.RecipientRefusedError,
+        lambda: parcel.redirect(world.redirect_offer(other_door), stale, world.now),
+    )
     parcel.redirect(world.redirect_offer(other_door), consent, world.now)
     assert parcel.record.door_refusal is None
 
