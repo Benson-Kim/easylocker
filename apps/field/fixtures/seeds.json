@@ -1,0 +1,94 @@
+{
+  "devices": [
+    {
+      "device_id": "49af6719-f1cc-434a-869c-3fed58273872",
+      "mac_seed": "9fe9d649b5ad0a4457cb8d9343e476a4fde86826148b4fec2ec74158d0e9a498",
+      "platform_seed": "95c58830e7e20db3f4daffa3678cdfadb74c286160769c9b76acce82c656013c",
+      "signing_seed": "b635d3ebff4cdb6be09e808a246b873fdf852f3b956984b729c11957826a0188"
+    },
+    {
+      "device_id": "583f4714-2324-44b1-94ae-7e53d383d769",
+      "mac_seed": "a485f8b7865108021bf88e8c24fd8a693d51585de4dbaf043551517a7e8ec441",
+      "platform_seed": "3ecc61fd4c8ddf4b2b4bf8fcc74c0988e903fe34b7aa13b3b74a651996208992",
+      "signing_seed": "8ebc0433318dcebdc77cecaa497e295e4651364ca9aa25e446b853cd5143e60f"
+    },
+    {
+      "device_id": "8c3de40b-1765-4b27-96f8-1e6ad111684c",
+      "mac_seed": "4255e41c31ca045349a5be19e10dd889bd661dda29a0a5af4463a0a2aa52faff",
+      "platform_seed": "c9f2597f2473412dbd85981cdfc762c564184c0a3ee8d0db20625527970803b7",
+      "signing_seed": "f9a176ab223290e12216251f2082ee31cc3b96afa12be62d4e167d87551d8db5"
+    },
+    {
+      "device_id": "4bad174c-d0eb-474f-997d-654d888770b8",
+      "mac_seed": "e962f82c3fef7865d9fe7b2c216dfbd984860376c87ca56625f1e2d02624ce75",
+      "platform_seed": "a2abc594b3c4b1e75b3d880bdae6a548705eccae76141cdc1813d2177c354d6c",
+      "signing_seed": "a6428a6571bfa76cb9d0cee6a92965868708bf613958a4bf08bb816ed7f298ff"
+    },
+    {
+      "device_id": "b1621ce9-ca19-40ab-916d-6d965b1b2d56",
+      "mac_seed": "35c9f8d584bbdb819c8258fee6c96ee91e586866280e7e6b84d157131d5248b3",
+      "platform_seed": "371b9351966cc3825f7fdb9000b70ecf5689909e950c81faef7e47e4fcaeaa6b",
+      "signing_seed": "19fecb40de4fa851cc636ecfa2173f882814e37f927feed119e04c0bdf51dcc9"
+    },
+    {
+      "device_id": "d7bf294f-9217-4c89-bc9d-4a0a1b280237",
+      "mac_seed": "6cddf01fdcba734e7df7848449db5757ceedb3dd30c76890b44c59a88570ad16",
+      "platform_seed": "6ed7c06e0cb035406e19c854ef5b665aa007671c2f5845170fe00102387c98b2",
+      "signing_seed": "27d5119db4e9e3f90dd273ec539e0245c88a685a26e829598d1ca231615d6c7c"
+    },
+    {
+      "device_id": "7ba25867-5a57-4e36-8e76-b14eaacec977",
+      "mac_seed": "3d367dc73721a53dc96489b66ea8210d1046584248dc34b092424961d1b8be89",
+      "platform_seed": "13900e9dbca928fe6f3169af019a4b39ebccd70badb18e60c2f31345f0e9192a",
+      "signing_seed": "e65a5cc5f5d0ff1b2ee452a544174c150b84b7ac4fdbda5faaa5b2c45c2e4a34"
+    },
+    {
+      "device_id": "d0b9e75b-b8e7-494c-9dda-7d059bdb3fbb",
+      "mac_seed": "a65503317d916750153204b890713bff5f7aa24c3699d8734a09e7039ad29e99",
+      "platform_seed": "17222fd057391c71abcb8ece96444e8f61b31be1ff85941d6a8f0210740ff114",
+      "signing_seed": "6511c90331152b8f28586309bbd824b76f9ab3c49ec0bbec738fb7dd48ed5bef"
+    },
+    {
+      "device_id": "0bd76171-e158-4db2-8596-1a5c9b02c407",
+      "mac_seed": "f8e5a37a57085c5256d5228f71ceba215a6f75b948737c8fc520e5506479236d",
+      "platform_seed": "8b81cc697000ffbd30a22c6090e61e713dad3929e0410596446bc9dc9f3279f6",
+      "signing_seed": "f50b35309ffacb07dd4cd7af27c88b782032d08ea45e3e4ff9de6406faf4d9fa"
+    },
+    {
+      "device_id": "a55e1bc7-41cd-4ff5-a511-25ea65fc863b",
+      "mac_seed": "eb3ed4233d168f1f2577fc5e3bdfbc1f553cfaa5907712a717b01c48cd58c2dd",
+      "platform_seed": "d329cc64a8f4eaae57f933a8be9d7b6329e68f7507f9d28ff3966f7d54f27187",
+      "signing_seed": "04b8c6433f5b258af3db49b62a2bab60e771759ff144115b8a0b10895954197d"
+    },
+    {
+      "device_id": "a342afa3-68a2-476b-bc41-2640a6bc1d08",
+      "mac_seed": "e71610fb9cebe440c3239105718cb80f182ea1d8a1a111ca13e689c63e182673",
+      "platform_seed": "f6d9497216b0b99dc82caca6d22dc7a43b8224db0ed2d1de1205e59aee58a63e",
+      "signing_seed": "ddd9c988f877db020c308588f82ed93cff264974b226c9368fc78e3176b7f49e"
+    },
+    {
+      "device_id": "144ae486-19bc-46ba-bd4e-e552f1457053",
+      "mac_seed": "ff9cde476103fa20747749cc6ac37ec5d3922c33c3209b3438649256e068899e",
+      "platform_seed": "ea6a543f22d04ceb70ca011bb8a563a7b3df2bf25bcb037a0493ca3b0ade0d4a",
+      "signing_seed": "76f111bf527122b7aa3c09e03447e9e74761b0ae8589160fbcf1e57bd2c6bf70"
+    }
+  ],
+  "entries": [
+    {
+      "entry": ["957284", "3142"],
+      "grant_id": "2823b021-da51-4723-aba0-3eb0bb746629"
+    },
+    {
+      "entry": ["264629", "9672"],
+      "grant_id": "fd98962d-8ff4-444a-add3-6efbcf990b15"
+    },
+    {
+      "entry": ["225096", "4794"],
+      "grant_id": "4abcd114-2b6c-4c8d-b657-fc4bb26f90f3"
+    },
+    {
+      "entry": ["080210", "8604"],
+      "grant_id": "9a9bea03-1446-4258-a515-1f71199a9eab"
+    }
+  ]
+}
