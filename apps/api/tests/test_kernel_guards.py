@@ -118,6 +118,12 @@ def test_the_outbox_row_carries_actor_subject_and_request(begin, context, query)
         select(select(NoteRow.title).cte()),
         union_all(select(NoteRow.title), select(NoteRow.body)),
         update(NoteFeedRow).values(topic="x").where(NoteFeedRow.note_id == NoteRow.id),
+        delete(NoteFeedRow)
+        .where(NoteFeedRow.note_id == NoteRow.id)
+        .execution_options(synchronize_session=False),
+        select(NoteFeedRow.topic)
+        .group_by(NoteFeedRow.topic)
+        .having(func.max(NoteRow.title) == "x"),
         insert(NoteFeedRow).from_select(["note_id"], select(NoteRow.id)),
         within(select(NoteRow), NoteRow, ANYONE).join(OTHER, OTHER.id == NoteRow.id),
         within(select(NoteRow), NoteRow, ANYONE).join(COUNTS, COUNTS.c.title == NoteRow.title),

@@ -1,15 +1,16 @@
 import { expect, test } from "vitest";
 
+import type { ErrorBody } from "./generated/types.gen";
 import { parseProblem } from "./problem";
 
 const validationBody = {
   error: {
     code: "validation_failed",
     message: "Some of the information sent is not valid.",
-    reference: "4f1c2d3e4f5a6b7c",
+    reference: "E9TR 4K7M",
     fields: [{ location: ["body", "lines", 0, "title"], kind: "missing", message: "Required" }],
   },
-};
+} satisfies ErrorBody;
 
 const withError = (changes: Record<string, unknown>) =>
   JSON.stringify({ error: { ...validationBody.error, ...changes } });

@@ -34,6 +34,7 @@ erDiagram
     PARCEL_LEG }o--o{ MANIFEST : "listed on"
     DEVICE ||--o{ DEVICE_EVENT : logs
     DEVICE_EVENT ||--o| CUSTODY_EVENT : "may be"
+    DEVICE_EVENT ||--|| DEVICE_EVENT_OUTCOME : "ended as"
     DEVICE ||--o{ GRANT_BATCH : receives
     GRANT_BATCH }o--o{ ACCESS_GRANT : carries
     LOCATION ||--o{ DEVICE : "paired to"
@@ -125,7 +126,9 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **device** **v** — `kind text` (field_phone, desk, locker_controller, operations), `public_key bytes`, `key_fingerprint bytes U`, `user_id →?`, `location_id →?`, `status text` (registered, active, suspended, revoked), `app_version text`, `release_ring int`, `last_contact_at ts? I`, `last_sequence bigint`, `revoked_at_sequence bigint?`, `battery_pct int?`. Check: `user_id` or `location_id` present.
 
-**device_event** **A** — `device_id →`, `sequence bigint` (**U** with device), `kind text`, `payload json`, `prev_hash bytes`, `signature bytes`, `occurred_at ts`, `received_at ts I`, `applied_state text` (received, applied, duplicate, pending, conflict, quarantined, resolved), `applied_at ts?`. `applied_state` is the one column the applier may update, through a dedicated function.
+**device_event** **A** — `device_id →`, `sequence bigint` (**U** with device), `kind text`, `payload json`, `prev_hash bytes`, `signature bytes`, `occurred_at ts`, `received_at ts I`. Strictly append-only: what became of an event is in `device_event_outcome`.
+
+**device_event_outcome** — `device_event_id → U`, `applied_state text` (received, applied, duplicate, pending, conflict, quarantined, resolved), `received_at ts`, `applied_at ts?`. One row per event, written as `received` in the transaction that stores the event. The applier updates this row and never the event.
 
 **custody_event** **A** — `device_event_id →? U`, `parcel_id → I`, `leg_id →?`, `kind text`, `from_kind`, `from_id`, `to_kind`, `to_id`, `handover_id uuid I`, `grant_id →?`, `occurred_at ts`, `position geo?`, `distance_m int?`, `manual bool`, `corrects uuid[]?` (for `CORRECTIVE`), `resolver_user_id →?`.
 
@@ -193,9 +196,9 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **release_ring** — `ring int U`, `target_version text`, `halted bool`.
 
-**outbox** — `topic text`, `payload json`, `available_at ts I`, `attempts int`, `claimed_until ts?`, `done_at ts?`, `dead bool`.
-**audit_entry** **A** — `actor_user_id →?`, `organisation_id →?`, `request_id text`, `action text`, `subject_kind text`, `subject_id uuid`, `schema_version int`, `snapshot json`, `occurred_at ts`.
-**idempotency_record** — `key text`, `scope text` (**U** together), `request_hash bytes`, `response json`, `expires_at ts`.
+**outbox** — `event_id uuid` (**U** with consumer), `position bigint` (assigned by the database), `topic text`, `consumer text`, `lane text` (unlock, code, payment, message, bulk, default), `subject_kind text?`, `subject_id uuid?`, `payload json`, `request_id text I`, `actor_kind text` (person, device, provider, system, anonymous), `actor_id uuid?`, `provider_name text?`, `on_behalf_of uuid?`, `organisation_id uuid?`, `due_since ts`, `available_at ts`, `attempts int` (never reset), `window_attempts int` (since the last requeue), `lost_claims int`, `claim_id uuid?`, `claimed_until ts?`, `done_at ts?`, `dead bool`, `last_error text?`. One row per consumer of an event.
+**audit_entry** **A** — `actor_kind text` (as in outbox), `actor_id uuid?`, `actor_role text?`, `provider_name text?`, `on_behalf_of uuid?`, `organisation_id uuid?`, `request_id text I`, `action text`, `subject_kind text`, `subject_id uuid`, `subject_version int?` (the record's version after the change, for versioned records), `schema_version int`, `snapshot json`, `occurred_at ts`. Indexed on (`subject_kind`, `subject_id`, `occurred_at`) and (`organisation_id`, `occurred_at`). These ids are not foreign keys, so entries outlive what they describe.
+**idempotency_record** — `key text`, `scope text` (**U** together), `request_hash bytes` (HMAC-SHA-256), `request_hash_key_version int`, `response json`, `expires_at ts`.
 **job_run** — `job_name text`, `started_at ts`, `finished_at ts?`, `outcome text`, `rows int`.
 
 ## 11. Indexes that carry the load
@@ -206,9 +209,10 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 | Expiry job | `parcel (pickup_deadline) where status in ('AT_POINT','IN_LOCKER')` |
 | Parcels held at a location | `parcel (holder_kind, holder_id) where status not in (terminal)` |
 | Nearest open locations | `location (kind, status)` plus a bounding-box range on latitude and longitude |
-| Apply device events in order | `device_event (device_id, sequence)`; `device_event (applied_state, received_at) where applied_state in ('received','pending')` |
+| Apply device events in order | `device_event (device_id, sequence)`; `device_event_outcome (applied_state, received_at) where applied_state in ('received','pending')` |
 | Pending custody for a parcel | `custody_event (parcel_id, occurred_at)` |
-| Outbox claim | `outbox (available_at) where done_at is null and dead = false` |
+| Outbox claim | `outbox (lane, available_at, position) where done_at is null and not dead` |
+| Outbox order per subject | `outbox (consumer, subject_kind, subject_id, position) where done_at is null` |
 | Unknown payments | `payment (unknown_since) where status = 'UNKNOWN'` |
 | Unconfirmed notifications | `notification (status, sent_at) where status = 'SENT'` |
 | Compliance lapsing | `compliance_record (valid_to) where status = 'valid'` |
