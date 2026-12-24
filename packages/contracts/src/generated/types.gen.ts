@@ -31,12 +31,27 @@ export type RevocationReason =
 /** ReviewStatus */
 export type ReviewStatus = "pending" | "accepted" | "rejected";
 
+/** ResendReason */
+export type ResendReason = "not_received" | "lost" | "phone_changed";
+
+/** RequestStatus */
+export type RequestStatus = "open" | "approved" | "declined" | "lapsed";
+
+/** ReplaceReason */
+export type ReplaceReason =
+  | "locked_out"
+  | "seen_by_others"
+  | "expired"
+  | "not_working";
+
 /**
  * Permission
  * Everything a person can be allowed to do. A feature adds its own here, and identity says
  * which roles hold it. Clients receive these values and build their menus from them.
  */
 export type Permission =
+  | "access_grants.manage"
+  | "access_grants.resend_own"
   | "audit.read"
   | "cases.read"
   | "claims.read"
@@ -50,6 +65,7 @@ export type Permission =
   | "devices.pair"
   | "devices.read"
   | "invoices.read"
+  | "locations.activate"
   | "locations.maintain"
   | "locations.manage"
   | "locations.operate"
@@ -75,6 +91,7 @@ export type Permission =
   | "recipients.read"
   | "refunds.read"
   | "riders.read"
+  | "seller_limits.manage"
   | "seller_money.read"
   | "settings.manage"
   | "settings.read"
@@ -96,7 +113,11 @@ export type OrganisationKind =
   | "site_host";
 
 /** NotOffered */
-export type NotOffered = "no_rate" | "location_unavailable" | "parcel_too_big";
+export type NotOffered =
+  | "no_rate"
+  | "no_route"
+  | "location_unavailable"
+  | "parcel_too_big";
 
 /** MemberStatus */
 export type MemberStatus = "invited" | "active" | "removed";
@@ -141,8 +162,39 @@ export type KeyProtection =
   | "KEYSTORE_SOFTWARE"
   | "APP_MEMORY";
 
+/**
+ * HolderKind
+ * The id is the seller's organisation, the parcel for its recipient, the rider or
+ * technician's user, or the location.
+ */
+export type HolderKind =
+  | "seller"
+  | "recipient"
+  | "rider"
+  | "location"
+  | "technician";
+
 /** HoldKind */
 export type HoldKind = "reserved" | "occupied" | "evidence";
+
+/** GrantStatus */
+export type GrantStatus =
+  | "issued"
+  | "pushed"
+  | "armed"
+  | "consumed"
+  | "revoked"
+  | "locked"
+  | "expired";
+
+/** GrantPurpose */
+export type GrantPurpose =
+  | "collect"
+  | "transfer"
+  | "deposit"
+  | "handover"
+  | "return"
+  | "service";
 
 /** ExceptionStatus */
 export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
@@ -203,6 +255,133 @@ export type ActorKind =
   | "system"
   | "anonymous";
 
+/**
+ * ActivationReason
+ * version is the location's. The request holds only while the location stays as it is.
+ */
+export interface ActivationReason {
+  /**
+   * Reason
+   * @minLength 1
+   * @maxLength 1000
+   */
+  reason: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** ActivationRequestItem */
+export interface ActivationRequestItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Location Id
+   * @format uuid
+   */
+  location_id: string;
+  /** Location Name */
+  location_name: string;
+  /** Reason */
+  reason: string;
+  /**
+   * Requested By
+   * @format uuid
+   */
+  requested_by: string;
+  status: RequestStatus;
+  /**
+   * Still Applies
+   * False once decided, or once the location changed.
+   */
+  still_applies: boolean;
+  /** Version */
+  version: number;
+  /**
+   * Waived
+   * The records that are missing.
+   */
+  waived: string[];
+}
+
+/** ActivationRequestPage */
+export interface ActivationRequestPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: ActivationRequestItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** ActivationRequestView */
+export interface ActivationRequestView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Location Id
+   * @format uuid
+   */
+  location_id: string;
+  /** Location Name */
+  location_name: string;
+  /** Reason */
+  reason: string;
+  /**
+   * Requested By
+   * @format uuid
+   */
+  requested_by: string;
+  status: RequestStatus;
+  /**
+   * Still Applies
+   * False once decided, or once the location changed.
+   */
+  still_applies: boolean;
+  /** Version */
+  version: number;
+  /**
+   * Waived
+   * The records that are missing.
+   */
+  waived: string[];
+}
+
 /** AddressItem */
 export interface AddressItem {
   /** Area */
@@ -260,6 +439,25 @@ export interface AgreedTermsItem {
   max_parcels: number;
 }
 
+/** AreaItem */
+export interface AreaItem {
+  /** Name */
+  name: string;
+  /** Town */
+  town: string;
+}
+
+/** AreaList */
+export interface AreaList {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: AreaItem[];
+}
+
 /** BatchAnswer */
 export interface BatchAnswer {
   /**
@@ -303,6 +501,8 @@ export interface BookingReceipt {
    * @format date-time
    */
   as_of: string;
+  /** Contents Check Required */
+  contents_check_required: boolean;
   /**
    * Created At
    * @format date-time
@@ -310,6 +510,8 @@ export interface BookingReceipt {
   created_at: string;
   /** Destination Kind */
   destination_kind: "DOOR" | "POINT" | "LOCKER";
+  /** Drop Off Location Id */
+  drop_off_location_id: string | null;
   /**
    * Id
    * @format uuid
@@ -317,6 +519,8 @@ export interface BookingReceipt {
   id: string;
   /** Pay On Delivery */
   pay_on_delivery: string;
+  /** Pickup Area */
+  pickup_area: string | null;
   price: PriceView;
   /** Service */
   service: "SAME_DAY" | "NEXT_DAY" | "STANDARD";
@@ -439,6 +643,23 @@ export interface CodeRequestView {
    * How long a code works, if one was sent.
    */
   valid_for_seconds: number;
+}
+
+/** CollectionAddressView */
+export interface CollectionAddressView {
+  address: AddressItem;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Updated At
+   * @format date-time
+   */
+  updated_at: string;
+  /** Version */
+  version: number;
 }
 
 /** DayExceptionItem */
@@ -1020,6 +1241,66 @@ export interface GapClosed {
 }
 
 /**
+ * GrantItem
+ * `held_by` says who receives the code. The code itself is never shown to anyone here.
+ */
+export interface GrantItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Generation
+   * Counts the codes made for this hand-off.
+   */
+  generation: number;
+  /**
+   * The id is the seller's organisation, the parcel for its recipient, the rider or
+   * technician's user, or the location.
+   */
+  held_by: HolderKind;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Leg Id */
+  leg_id: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  purpose: GrantPurpose;
+  status: GrantStatus;
+  /** Version */
+  version: number;
+  /** Wrong Tries */
+  wrong_tries: number;
+  /** Wrong Tries Allowed */
+  wrong_tries_allowed: number;
+}
+
+/** GrantPage */
+export interface GrantPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: GrantItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/**
  * HandoffView
  * `unconfirmed` means only one side has reported it so far.
  */
@@ -1396,6 +1677,11 @@ export interface NewBooking {
   /** A door takes address_id. A point or a locker takes location_id. */
   destination: DestinationRequest;
   /**
+   * Drop Off Location Id
+   * A staffed point where you hand the parcel over yourself.
+   */
+  drop_off_location_id?: string | null;
+  /**
    * Option Id
    * @minLength 1
    * @maxLength 2600
@@ -1410,7 +1696,30 @@ export interface NewBooking {
    */
   quote_id: string;
   recipient: RecipientRequest;
+  /**
+   * The seller's answer to the list from /refused-goods. contains is empty when the parcel
+   * holds none of it.
+   */
+  refused_goods: RefusedGoodsRequest;
   size: SizeRequest;
+}
+
+/**
+ * NewCollectionAddress
+ * version is 0 when there is none yet.
+ */
+export interface NewCollectionAddress {
+  /**
+   * Address Id
+   * @format uuid
+   */
+  address_id: string;
+  /**
+   * Version
+   * @min 0
+   * @max 2147483646
+   */
+  version: number;
 }
 
 /**
@@ -1910,6 +2219,11 @@ export interface ParcelView {
   /** Contents */
   contents: string;
   /**
+   * Contents Check Required
+   * Whoever accepts the parcel must see the contents before it is sealed.
+   */
+  contents_check_required: boolean;
+  /**
    * Created At
    * @format date-time
    */
@@ -1919,6 +2233,8 @@ export interface ParcelView {
   /** Delivered At */
   delivered_at: string | null;
   destination: DestinationView;
+  /** Drop Off Location Id */
+  drop_off_location_id: string | null;
   /** Failed Attempts */
   failed_attempts: number;
   /** Handoffs */
@@ -1932,10 +2248,17 @@ export interface ParcelView {
   id: string;
   /** Pay On Delivery */
   pay_on_delivery: string;
+  /**
+   * Pickup Area
+   * None on a parcel booked before it was stored.
+   */
+  pickup_area: string | null;
   /** Pickup Deadline */
   pickup_deadline: string | null;
   price: PriceView;
   recipient: RecipientOnParcel;
+  /** Refused Goods Version */
+  refused_goods_version: number | null;
   /** Returned At */
   returned_at: string | null;
   /** Service */
@@ -2037,6 +2360,30 @@ export interface PinRequest {
    * @max 180
    */
   longitude: number;
+}
+
+/** PlaceView */
+export interface PlaceView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Kept Until
+   * @format date-time
+   */
+  kept_until: string;
+  /**
+   * Location Id
+   * @format uuid
+   */
+  location_id: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
 }
 
 /** PlatformKey */
@@ -2502,6 +2849,41 @@ export interface RecipientView {
 }
 
 /**
+ * RefusedGoodsRequest
+ * The seller's answer to the list from /refused-goods. contains is empty when the parcel
+ * holds none of it.
+ */
+export interface RefusedGoodsRequest {
+  /**
+   * Contains
+   * @maxItems 20
+   */
+  contains: ("CASH" | "MEDICINES" | "ALCOHOL" | "TOBACCO" | "PERISHABLES")[];
+  /**
+   * List Version
+   * @min 1
+   * @max 1000000
+   */
+  list_version: number;
+}
+
+/** RefusedGoodsView */
+export interface RefusedGoodsView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Categories */
+  categories: ("CASH" | "MEDICINES" | "ALCOHOL" | "TOBACCO" | "PERISHABLES")[];
+  /**
+   * List Version
+   * Send it with the answer when you book.
+   */
+  list_version: number;
+}
+
+/**
  * Registration
  * Exactly what the field app expects, so nothing may be added here.
  */
@@ -2523,6 +2905,17 @@ export interface Removal {
    * Needed when platform staff change the people of another organisation. It is kept for good, so leave out names, numbers and other personal details.
    */
   reason?: string | null;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** ReplaceRequest */
+export interface ReplaceRequest {
+  reason: ReplaceReason;
   /**
    * Version
    * @min 1
@@ -2565,6 +2958,11 @@ export interface ReportedEventView {
   sequence: number | null;
   /** State */
   state: string;
+}
+
+/** ResendRequest */
+export interface ResendRequest {
+  reason: ResendReason;
 }
 
 /** Resolution */
@@ -2738,6 +3136,62 @@ export interface SellerItem {
   version: number;
 }
 
+/** SellerLimitsChange */
+export interface SellerLimitsChange {
+  /** Max Declared Value */
+  max_declared_value: number | string;
+  /**
+   * Parcels Per Day
+   * @min 1
+   * @max 100000
+   */
+  parcels_per_day: number;
+  /**
+   * Reason
+   * @minLength 1
+   * @maxLength 1000
+   */
+  reason: string;
+  /**
+   * Version
+   * @min 0
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** SellerLimitsView */
+export interface SellerLimitsView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Delivered Parcels
+   * Stops counting at the number that is needed.
+   */
+  delivered_parcels: number;
+  /** In Good Standing Since */
+  in_good_standing_since: string | null;
+  /** Max Declared Value */
+  max_declared_value: string;
+  /**
+   * May Be Raised
+   * Whether the seller has earned higher limits.
+   */
+  may_be_raised: boolean;
+  /** Parcels Per Day */
+  parcels_per_day: number;
+  /**
+   * Seller Id
+   * @format uuid
+   */
+  seller_id: string;
+  /** Version */
+  version: number;
+}
+
 /** SellerPage */
 export interface SellerPage {
   /**
@@ -2868,6 +3322,20 @@ export interface SentPhone {
   phone: string;
 }
 
+/** SentToSeller */
+export interface SentToSeller {
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+}
+
 /** SessionView */
 export interface SessionView {
   /** Active Organisation Id */
@@ -2916,10 +3384,12 @@ export interface SettingChangeItem {
    * @format uuid
    */
   id: string;
+  /** Reason */
+  reason: string | null;
   /** Revision */
   revision: number;
   /** Value */
-  value: number | string;
+  value: boolean | number | string;
 }
 
 /** SettingChangePage */
@@ -2940,7 +3410,7 @@ export interface SettingItem {
   /** Allowed Scopes */
   allowed_scopes: string[];
   /** Default */
-  default: number | string;
+  default: boolean | number | string;
   /** Description */
   description: string;
   /**
@@ -2962,7 +3432,7 @@ export interface SettingItem {
    */
   source: string;
   /** Value */
-  value: number | string;
+  value: boolean | number | string;
   /** Version */
   version: number;
 }
@@ -2991,7 +3461,7 @@ export interface SettingUpdate {
   /** Organisation Id */
   organisation_id?: string | null;
   /** Value */
-  value: number | string;
+  value: boolean | number | string;
   /**
    * Version
    * @min 0
@@ -3010,7 +3480,7 @@ export interface SettingView {
    */
   as_of: string;
   /** Default */
-  default: number | string;
+  default: boolean | number | string;
   /** Description */
   description: string;
   /**
@@ -3032,7 +3502,7 @@ export interface SettingView {
    */
   source: string;
   /** Value */
-  value: number | string;
+  value: boolean | number | string;
   /** Version */
   version: number;
 }
@@ -3285,6 +3755,68 @@ export interface AppFeaturesParcelsRouterViewsLocationView {
   status: string;
 }
 
+export namespace AccessGrants {
+  /**
+   * @description Makes a new code and sends it to the party that holds it. The old one stops working. Answers with the new grant. A device that is offline may accept the old code until it hears of this.
+   * @tags access grants
+   * @name ReplaceAccessGrantsGrantIdReplacePost
+   * @summary Replace
+   * @request POST:/access-grants/{grant_id}/replace
+   * @secure
+   */
+  export namespace ReplaceAccessGrantsGrantIdReplacePost {
+    export type RequestParams = {
+      /**
+       * Grant Id
+       * @format uuid
+       */
+      grantId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ReplaceRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = GrantItem;
+  }
+
+  /**
+   * @description Sends the same code to the party that holds it.
+   * @tags access grants
+   * @name ResendAccessGrantsGrantIdResendPost
+   * @summary Resend
+   * @request POST:/access-grants/{grant_id}/resend
+   * @secure
+   */
+  export namespace ResendAccessGrantsGrantIdResendPost {
+    export type RequestParams = {
+      /**
+       * Grant Id
+       * @format uuid
+       */
+      grantId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ResendRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = GrantItem;
+  }
+}
+
 export namespace Account {
   /**
    * @description Every sign-in ends, this one included. Sign in again with the new password. The answer is the same when the email belongs to another account: a message to the person's phone tells.
@@ -3311,6 +3843,120 @@ export namespace Account {
   }
 }
 
+export namespace ActivationRequests {
+  /**
+   * No description
+   * @tags locations
+   * @name ListActivationRequestsActivationRequestsGet
+   * @summary List Activation Requests
+   * @request GET:/activation-requests
+   * @secure
+   */
+  export namespace ListActivationRequestsActivationRequestsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: RequestStatus | null;
+      /** Location Id */
+      location_id?: string | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ActivationRequestPage;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ReadActivationRequestActivationRequestsRequestIdGet
+   * @summary Read Activation Request
+   * @request GET:/activation-requests/{request_id}
+   * @secure
+   */
+  export namespace ReadActivationRequestActivationRequestsRequestIdGet {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ActivationRequestView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name ApproveActivationActivationRequestsRequestIdApprovePost
+   * @summary Approve Activation
+   * @request POST:/activation-requests/{request_id}/approve
+   * @secure
+   */
+  export namespace ApproveActivationActivationRequestsRequestIdApprovePost {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = LocationVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ActivationRequestView;
+  }
+
+  /**
+   * No description
+   * @tags locations
+   * @name DeclineActivationActivationRequestsRequestIdDeclinePost
+   * @summary Decline Activation
+   * @request POST:/activation-requests/{request_id}/decline
+   * @secure
+   */
+  export namespace DeclineActivationActivationRequestsRequestIdDeclinePost {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = LocationVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ActivationRequestView;
+  }
+}
+
 export namespace Addresses {
   /**
    * @description An address is never edited: enter a corrected one. Quotes, bookings and saved recipients refer to it by id.
@@ -3334,6 +3980,66 @@ export namespace Addresses {
       "idempotency-key": string;
     };
     export type ResponseBody = AddressView;
+  }
+}
+
+export namespace Areas {
+  /**
+   * @description The areas a quote and a collection address are checked against.
+   * @tags locations
+   * @name ListAreasAreasGet
+   * @summary List Areas
+   * @request GET:/areas
+   * @secure
+   */
+  export namespace ListAreasAreasGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = AreaList;
+  }
+}
+
+export namespace CollectionAddress {
+  /**
+   * No description
+   * @tags selling
+   * @name ReadCollectionAddressCollectionAddressGet
+   * @summary Read Collection Address
+   * @request GET:/collection-address
+   * @secure
+   */
+  export namespace ReadCollectionAddressCollectionAddressGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = CollectionAddressView;
+  }
+
+  /**
+   * @description Where your parcels are picked up. A quote has to start in its area.
+   * @tags selling
+   * @name SetCollectionAddressCollectionAddressPut
+   * @summary Set Collection Address
+   * @request PUT:/collection-address
+   * @secure
+   */
+  export namespace SetCollectionAddressCollectionAddressPut {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewCollectionAddress;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = CollectionAddressView;
   }
 }
 
@@ -4079,6 +4785,36 @@ export namespace Locations {
   }
 
   /**
+   * @description Asks to open a location whose contract, compliance or device is not on record. Someone else has to approve it.
+   * @tags locations
+   * @name RequestActivationLocationsLocationIdActivationRequestsPost
+   * @summary Request Activation
+   * @request POST:/locations/{location_id}/activation-requests
+   * @secure
+   */
+  export namespace RequestActivationLocationsLocationIdActivationRequestsPost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ActivationReason;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ActivationRequestView;
+  }
+
+  /**
    * No description
    * @tags locations
    * @name ClearFaultLocationsLocationIdClearFaultPost
@@ -4606,7 +5342,7 @@ export namespace Parcels {
   }
 
   /**
-   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often.
+   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often. A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the categories, and `pickup_area_mismatch` the two areas.
    * @tags parcels
    * @name BookParcelsPost
    * @summary Book
@@ -4652,6 +5388,38 @@ export namespace Parcels {
   }
 
   /**
+   * @description Newest first.
+   * @tags access grants
+   * @name ListGrantsParcelsParcelIdAccessGrantsGet
+   * @summary List Grants
+   * @request GET:/parcels/{parcel_id}/access-grants
+   * @secure
+   */
+  export namespace ListGrantsParcelsParcelIdAccessGrantsGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = GrantPage;
+  }
+
+  /**
    * @description Only before collection.
    * @tags parcels
    * @name CancelParcelsParcelIdCancelPost
@@ -4679,6 +5447,66 @@ export namespace Parcels {
       "idempotency-key": string;
     };
     export type ResponseBody = ParcelStanding;
+  }
+
+  /**
+   * @description Sends the seller their own code for the rider who collects. No other code can be asked for here: the recipient's goes to the recipient.
+   * @tags access grants
+   * @name ResendCollectCodeParcelsParcelIdCollectCodeResendPost
+   * @summary Resend Collect Code
+   * @request POST:/parcels/{parcel_id}/collect-code/resend
+   * @secure
+   */
+  export namespace ResendCollectCodeParcelsParcelIdCollectCodeResendPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SentToSeller;
+  }
+
+  /**
+   * @description Takes the place at the pickup point or locker again after its reservation ran out. Harmless while it is still kept. Refused with `no_capacity` when the place is full.
+   * @tags parcels
+   * @name KeepPlaceParcelsParcelIdPlacePost
+   * @summary Keep Place
+   * @request POST:/parcels/{parcel_id}/place
+   * @secure
+   */
+  export namespace KeepPlaceParcelsParcelIdPlacePost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = PlaceView;
   }
 
   /**
@@ -5068,6 +5896,78 @@ export namespace Recipients {
       "idempotency-key": string;
     };
     export type ResponseBody = RecipientView;
+  }
+}
+
+export namespace RefusedGoods {
+  /**
+   * No description
+   * @tags selling
+   * @name ReadRefusedGoodsRefusedGoodsGet
+   * @summary Read Refused Goods
+   * @request GET:/refused-goods
+   * @secure
+   */
+  export namespace ReadRefusedGoodsRefusedGoodsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = RefusedGoodsView;
+  }
+}
+
+export namespace SellerLimits {
+  /**
+   * No description
+   * @tags selling
+   * @name ReadSellerLimitsSellerLimitsSellerIdGet
+   * @summary Read Seller Limits
+   * @request GET:/seller-limits/{seller_id}
+   * @secure
+   */
+  export namespace ReadSellerLimitsSellerLimitsSellerIdGet {
+    export type RequestParams = {
+      /**
+       * Seller Id
+       * @format uuid
+       */
+      sellerId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = SellerLimitsView;
+  }
+
+  /**
+   * @description may_be_raised advises. It does not stop you, and the audit trail keeps what it said.
+   * @tags selling
+   * @name ChangeSellerLimitsSellerLimitsSellerIdPut
+   * @summary Change Seller Limits
+   * @request PUT:/seller-limits/{seller_id}
+   * @secure
+   */
+  export namespace ChangeSellerLimitsSellerLimitsSellerIdPut {
+    export type RequestParams = {
+      /**
+       * Seller Id
+       * @format uuid
+       */
+      sellerId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = SellerLimitsChange;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SellerLimitsView;
   }
 }
 
