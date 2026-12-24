@@ -9,6 +9,8 @@ export type SignInField = "email" | "password" | "phone" | "code";
 export type SignInValues = Record<SignInField, string>;
 
 export const emptyValues: SignInValues = { email: "", password: "", phone: "", code: "" };
+export const isSignInField = (name: string): name is SignInField =>
+  Object.hasOwn(emptyValues, name);
 export const CODE_LENGTH = 6;
 
 const checks: Record<SignInField, (value: string) => MessageKey | null> = {

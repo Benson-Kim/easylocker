@@ -1,9 +1,19 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { button, field, lost, press, refused, showPage, type } from "../../lib/testing/page";
+import {
+  button,
+  field,
+  lost,
+  pageElement,
+  press,
+  refused,
+  showPage,
+  type,
+} from "../../lib/testing/page";
 import type { SignInPort } from "./port";
 import { SignIn } from "./SignIn";
 
@@ -51,6 +61,26 @@ describe("with a password", () => {
     );
     expect(onSignedIn).toHaveBeenCalledTimes(1);
     expect(field("Password").value).toBe("");
+  });
+
+  test("what was typed before the page was ready is kept and sent", async () => {
+    const page = pageElement(createElement(SignIn, { port, onSignedIn }));
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = renderToString(page);
+    for (const [name, value] of [
+      ["email", "early@example.com"],
+      ["password", "early secret"],
+    ] as const) {
+      const input = container.querySelector<HTMLInputElement>(`input[name=${name}]`);
+      if (input) input.value = value;
+    }
+    render(page, { container, hydrate: true });
+    await submit();
+    expect(port.withPassword).toHaveBeenCalledWith(
+      { email: "early@example.com", password: "early secret" },
+      expect.any(String),
+    );
+    container.remove();
   });
 
   test("asks for what is missing before sending anything", async () => {

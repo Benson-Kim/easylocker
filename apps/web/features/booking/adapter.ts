@@ -1,5 +1,3 @@
-import type {} from "@easylocker/contracts";
-
 import type { ApiClient } from "../../lib/api/client";
 import { ApiFailure } from "../../lib/api/failure";
 import { unreachable } from "../../lib/api/problem";

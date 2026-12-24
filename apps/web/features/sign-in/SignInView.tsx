@@ -2,7 +2,7 @@
 
 import { ClockCircleOutlined, CloseCircleFilled, DisconnectOutlined } from "@ant-design/icons";
 import { Button, Input } from "antd";
-import type { SyntheticEvent } from "react";
+import { type SyntheticEvent, useEffect, useEffectEvent, useRef } from "react";
 
 import { Field } from "../../components/Field";
 import { Notice } from "../../components/Notice";
@@ -11,7 +11,7 @@ import { formatReference } from "../../lib/format/reference";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { LanguageSwitch } from "../shell/LanguageSwitch";
-import { CODE_LENGTH, type SignInMethod, type SignInRefusal } from "./model";
+import { CODE_LENGTH, isSignInField, type SignInMethod, type SignInRefusal } from "./model";
 import styles from "./SignInView.module.css";
 import type { SignInWorkflow } from "./useSignIn";
 
@@ -174,10 +174,19 @@ function CodeField({ workflow }: { workflow: SignInWorkflow }) {
 const METHODS = ["password", "phone"] as const;
 
 export function SignInView(workflow: SignInWorkflow) {
-  const { method, refusal, isWaitingForCode, isBusy, choose, submit } = workflow;
+  const { method, refusal, isWaitingForCode, isBusy, change, choose, submit } = workflow;
   const { t } = useLanguage();
   const action =
     method === "phone" && !isWaitingForCode ? t("signIn.sendCode") : t("signIn.submit");
+  const form = useRef<HTMLFormElement>(null);
+  const adoptTyped = useEffectEvent(() => {
+    if (!form.current) return;
+    for (const [name, value] of new FormData(form.current)) {
+      if (isSignInField(name) && typeof value === "string" && value) change(name, value);
+    }
+  });
+  // On a slow phone people, and password managers, fill the form before the page is ready.
+  useEffect(() => adoptTyped(), []);
   const onSubmit = (event: SyntheticEvent) => {
     event.preventDefault();
     submit();
@@ -206,7 +215,7 @@ export function SignInView(workflow: SignInWorkflow) {
         </div>
         {refusal ? <RefusalNotice refusal={refusal} method={method} /> : null}
         {/* POST, so a submit before the page is ready never puts a password in the address bar. */}
-        <form method="post" noValidate className={styles.form} onSubmit={onSubmit}>
+        <form ref={form} method="post" noValidate className={styles.form} onSubmit={onSubmit}>
           {method === "password" ? (
             <PasswordFields workflow={workflow} />
           ) : isWaitingForCode ? (

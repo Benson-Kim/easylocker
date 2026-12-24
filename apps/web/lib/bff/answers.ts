@@ -10,6 +10,8 @@ const refusals = {
   request_too_large: [413, "The request is too large."],
   unauthenticated: [401, "Sign in to continue."],
   misconfigured: [500, "Something went wrong on our side."],
+  /** The page stopped waiting. Nobody reads this answer; it keeps the log from showing an outage. */
+  page_left: [499, "The page stopped waiting."],
   upstream_unreachable: [502, "We could not reach our system. Try again shortly."],
   upstream_unexpected: [502, "Something went wrong on our side."],
   upstream_timeout: [504, "Our system took too long to answer. Try again shortly."],

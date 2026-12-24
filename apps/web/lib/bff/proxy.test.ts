@@ -250,6 +250,18 @@ describe("forwarding", () => {
     }
   });
 
+  test("a page that stops waiting is not logged as an outage", async () => {
+    const page = new AbortController();
+    const never: Send = (_, init) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        page.abort();
+      });
+    const { answer, entries } = open(never);
+    await answer(new Request(request("GET", "/session"), { signal: page.signal }));
+    expect(entries.at(-1)).toMatchObject({ status: 499, reason: "page_left" });
+  });
+
   test.each<[string, Send, string]>([
     ["is down", () => Promise.reject(new TypeError("fetch failed")), "upstream_unreachable"],
     [

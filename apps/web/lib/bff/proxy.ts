@@ -172,14 +172,19 @@ interface UpstreamAnswer {
   text: string;
 }
 
+function failureOf(error: unknown): ProxyRefusal {
+  const name = error instanceof Error ? error.name : "";
+  if (name === "TimeoutError") return "upstream_timeout";
+  return name === "AbortError" ? "page_left" : "upstream_unreachable";
+}
+
 async function ask(send: typeof fetch, target: URL, init: RequestInit): Promise<UpstreamAnswer> {
   let answer: UpstreamAnswer;
   try {
     const response = await send(target, init);
     answer = { status: response.status, headers: response.headers, text: await response.text() };
   } catch (error) {
-    const isTimeout = error instanceof Error && error.name === "TimeoutError";
-    throw new Refused(isTimeout ? "upstream_timeout" : "upstream_unreachable");
+    throw new Refused(failureOf(error));
   }
   const isJson = (answer.headers.get("content-type") ?? "").includes("application/json");
   const isRedirect = answer.status >= 300 && answer.status < 400;
