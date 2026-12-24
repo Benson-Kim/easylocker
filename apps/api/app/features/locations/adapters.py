@@ -1,11 +1,11 @@
 from datetime import datetime
 from uuid import UUID
+from zoneinfo import available_timezones
 
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from sqlalchemy import ColumnElement, and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from sqlalchemy.sql import column, table
 
 from app.features.locations.domain.activation import ActivationRequest, RequestStatus
 from app.features.locations.domain.location import Location
@@ -29,16 +29,6 @@ from app.shared.errors import Conflict, NotFound, StaleVersion
 from app.shared.scope import Scope
 from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
-
-TIMEZONES = table("pg_timezone_names", column("name"))
-_known_timezones: frozenset[str] = frozenset()
-
-
-def _timezone_names(session: Session) -> frozenset[str]:
-    global _known_timezones
-    if not _known_timezones:
-        _known_timezones = frozenset(session.scalars(select(TIMEZONES.c.name)))
-    return _known_timezones
 
 
 class SqlLocations:
@@ -96,7 +86,7 @@ class SqlLocations:
         )
 
     def knows_timezone(self, name: str) -> bool:
-        return name in _timezone_names(self._session)
+        return name in available_timezones()
 
 
 def _changing_columns(location: Location) -> dict[str, object]:

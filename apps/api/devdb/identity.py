@@ -190,6 +190,14 @@ class Service:
         answer = self.try_password(email, password, code=self.staff_code(email, password))
         return Person(self, phone, done(answer)["token"], email=email)
 
+    def sign_in_again(self, person: Person) -> Person:
+        fresh = (
+            self.sign_in_staff(person.email, person.phone)
+            if person.email
+            else self.sign_in(person.phone)
+        )
+        return fresh.act_for(person.organisation_id)
+
     def set_password(self, phone: str) -> str:
         """Gives the person with this phone a password, and returns their email."""
         email = f"p{phone.removeprefix('+')}@example.test"

@@ -161,8 +161,7 @@ def test_thirty_days_and_thirty_deliveries_make_a_seller_eligible(market, databa
     assert limits(market, seller)["may_be_raised"] is False
 
     market.service.clock.advance(timedelta(days=30))
-    phone, organisation = market.operations.phone, market.operations.organisation_id
-    market.operations = market.service.sign_in(phone).act_for(organisation)
+    market.operations = market.service.sign_in_again(market.operations)
 
     shown = limits(market, seller)
     assert (shown["may_be_raised"], shown["parcels_per_day"]) == (True, 30)

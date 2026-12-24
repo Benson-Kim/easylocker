@@ -51,7 +51,7 @@ def run_out(market) -> int:
 
 
 def again(market, person):
-    return market.service.sign_in(person.phone).act_for(person.organisation_id)
+    return market.service.sign_in_again(person)
 
 
 def booked(market, seller, location) -> str:
