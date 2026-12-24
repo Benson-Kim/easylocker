@@ -2016,6 +2016,20 @@
             "title": "Phone",
             "type": "string"
           },
+          "reason": {
+            "anyOf": [
+              {
+                "description": "Needed when platform staff change the people of another organisation. It is kept for good, so leave out names, numbers and other personal details.",
+                "maxLength": 300,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "role": {
             "$ref": "#/components/schemas/Role"
           }
@@ -2044,7 +2058,7 @@
                 "type": "null"
               }
             ],
-            "description": "Not needed within 15 minutes of signing in with a code.",
+            "description": "Not needed within 15 minutes of signing in with a code. Platform staff always need it.",
             "title": "Current Password"
           },
           "email": {
@@ -4226,6 +4240,20 @@
       "Removal": {
         "additionalProperties": false,
         "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "description": "Needed when platform staff change the people of another organisation. It is kept for good, so leave out names, numbers and other personal details.",
+                "maxLength": 300,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "version": {
             "maximum": 2147483646.0,
             "minimum": 1.0,
@@ -4275,6 +4303,20 @@
       "RoleChange": {
         "additionalProperties": false,
         "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "description": "Needed when platform staff change the people of another organisation. It is kept for good, so leave out names, numbers and other personal details.",
+                "maxLength": 300,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "role": {
             "$ref": "#/components/schemas/Role"
           },
@@ -4515,6 +4557,22 @@
       "SentPassword": {
         "additionalProperties": false,
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 6,
+                "minLength": 6,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Platform staff need one. Leave it out first: when the password is right, the refusal is code_needed and a code is on its way. Send both then, under a new key.",
+            "title": "Code"
+          },
           "email": {
             "maxLength": 254,
             "minLength": 3,
@@ -5488,7 +5546,7 @@
   "paths": {
     "/account/password-sign-in": {
       "put": {
-        "description": "Every sign-in ends, this one included. Sign in again with the new password.",
+        "description": "Every sign-in ends, this one included. Sign in again with the new password. The answer is\nthe same when the email belongs to another account: a message to the person's phone tells.",
         "operationId": "set_password_sign_in_account_password_sign_in_put",
         "parameters": [
           {
@@ -10510,6 +10568,7 @@
     },
     "/sign-in/code": {
       "post": {
+        "description": "Platform staff are refused with password_needed, even when the code is right.",
         "operationId": "sign_in_with_code_sign_in_code_post",
         "parameters": [
           {

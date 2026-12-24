@@ -951,6 +951,11 @@ export interface NewMember {
    * @maxLength 32
    */
   phone: string;
+  /**
+   * Reason
+   * Needed when platform staff change the people of another organisation. It is kept for good, so leave out names, numbers and other personal details.
+   */
+  reason?: string | null;
   /** In order of precedence: the first role a person holds is the one history records. */
   role: Role;
 }
@@ -959,7 +964,7 @@ export interface NewMember {
 export interface NewPasswordSignIn {
   /**
    * Current Password
-   * Not needed within 15 minutes of signing in with a code.
+   * Not needed within 15 minutes of signing in with a code. Platform staff always need it.
    */
   current_password?: string | null;
   /**
@@ -1913,6 +1918,11 @@ export interface RecipientView {
 /** Removal */
 export interface Removal {
   /**
+   * Reason
+   * Needed when platform staff change the people of another organisation. It is kept for good, so leave out names, numbers and other personal details.
+   */
+  reason?: string | null;
+  /**
    * Version
    * @min 1
    * @max 2147483646
@@ -1932,6 +1942,11 @@ export interface ReturnRequest {
 
 /** RoleChange */
 export interface RoleChange {
+  /**
+   * Reason
+   * Needed when platform staff change the people of another organisation. It is kept for good, so leave out names, numbers and other personal details.
+   */
+  reason?: string | null;
   /** In order of precedence: the first role a person holds is the one history records. */
   role: Role;
   /**
@@ -2045,6 +2060,11 @@ export interface SentCode {
 
 /** SentPassword */
 export interface SentPassword {
+  /**
+   * Code
+   * Platform staff need one. Leave it out first: when the password is right, the refusal is code_needed and a code is on its way. Send both then, under a new key.
+   */
+  code?: string | null;
   /**
    * Email
    * @minLength 3
@@ -2489,7 +2509,7 @@ export interface AppFeaturesParcelsRouterViewsLocationView {
 
 export namespace Account {
   /**
-   * @description Every sign-in ends, this one included. Sign in again with the new password.
+   * @description Every sign-in ends, this one included. Sign in again with the new password. The answer is the same when the email belongs to another account: a message to the person's phone tells.
    * @tags account
    * @name SetPasswordSignInAccountPasswordSignInPut
    * @summary Set Password Sign In
@@ -4045,7 +4065,7 @@ export namespace Settings {
 
 export namespace SignIn {
   /**
-   * No description
+   * @description Platform staff are refused with password_needed, even when the code is right.
    * @tags sign-in
    * @name SignInWithCodeSignInCodePost
    * @summary Sign In With Code

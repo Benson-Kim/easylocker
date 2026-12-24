@@ -6,6 +6,7 @@ from uuid import UUID
 from app.features.identity.domain.limits import Limit
 from app.features.identity.domain.login_code import LoginCode
 from app.features.identity.domain.membership import Membership
+from app.features.identity.domain.notices import Notice
 from app.features.identity.domain.organisation import Organisation, SealedTaxId
 from app.features.identity.domain.roles import Role
 from app.features.identity.domain.session import Session
@@ -28,11 +29,23 @@ class Users(Protocol):
     def add_unless_phone_known(self, user: User) -> UUID:
         """The id of the account with this phone: the given one, or the one that was there."""
 
-    def save_sign_in(self, user: User) -> None:
-        """Saves counters, lock and hash. Hold the row's lock. It does not move the version: these
-        are not edits, and must not make someone's open form stale."""
+    def has_password(self, user_id: UUID) -> bool: ...
 
-    def save(self, user: User, expected_version: int) -> None: ...
+    def save_sign_in(self, user: User) -> None:
+        """Saves the time and hash. Hold the row's lock. It does not move the version: these are
+        not edits, and must not make someone's open form stale."""
+
+    def save_unless_email_taken(self, user: User, expected_version: int) -> bool:
+        """Saves nothing, and says so, when another account has the email."""
+
+
+class SignInLookups(Protocol):
+    """Short reads made before a sign-in's transaction opens. They hold no lock."""
+
+    def password_hash(self, email: str) -> str | None: ...
+
+    def signed_in_before(self, contact: str, neighbourhood: str) -> bool:
+        """Whether the account with this email or phone signed in from here in recent months."""
 
 
 class Sessions(Protocol):
@@ -51,6 +64,11 @@ class LoginCodes(Protocol):
     def live_locked(self, user_id: UUID) -> LoginCode | None:
         """The one code that was not used or replaced. It may have expired."""
 
+    def queue_for(self, phone: str) -> None:
+        """Lets one try for a number run at a time, whether or not the number has an account."""
+
+    def wrong_tries_since(self, user_id: UUID, moment: datetime) -> int: ...
+
     def add(self, code: LoginCode) -> None: ...
 
     def save(self, code: LoginCode) -> None: ...
@@ -66,6 +84,9 @@ class Organisations(Protocol):
     def find_locked(self, scope: Scope, organisation_id: UUID) -> Organisation | None: ...
 
     def save(self, scope: Scope, organisation: Organisation, expected_version: int) -> None: ...
+
+    def tax_id_is_claimed_elsewhere(self, organisation: Organisation) -> bool:
+        """Whether an organisation of the same kind, legal type and country gave this number."""
 
 
 class Memberships(Protocol):
@@ -83,8 +104,11 @@ class Memberships(Protocol):
 
     def is_active_in(self, user_id: UUID, organisation_id: UUID) -> bool: ...
 
-    def others_with_role(self, organisation_id: UUID, role: Role, besides: UUID) -> int:
-        """How many other people hold the role. The caller holds the organisation's lock."""
+    def is_staff(self, user_id: UUID) -> bool:
+        """Whether the person holds a staff role of the operator."""
+
+    def holders_of(self, organisation_id: UUID, role: Role, *, besides: UUID | None = None) -> int:
+        """How many people hold the role. The caller holds the organisation's lock."""
 
     def save(self, membership: Membership, expected_version: int) -> None: ...
 
@@ -129,6 +153,11 @@ class TaxIds(Protocol):
     def masked(self, organisation_id: UUID, sealed: SealedTaxId) -> str: ...
 
 
+class SignInLog(Protocol):
+    def refused(self, method: str, cause: str, user_id: UUID | None = None) -> None:
+        """For support. The person who tried is never told the cause."""
+
+
 class RateLimiter(Protocol):
     def wait_for(self, limit: Limit, who: str) -> timedelta | None:
         """Counts one attempt, or returns how long to wait when the limit is reached."""
@@ -143,3 +172,9 @@ class SignInCode:
 
 class CodeSender(Protocol):
     def send(self, message: SignInCode, *, message_id: UUID, timeout: timedelta) -> None: ...
+
+
+class NoticeSender(Protocol):
+    def send_notice(
+        self, phone: Secret, notice: Notice, *, message_id: UUID, timeout: timedelta
+    ) -> None: ...

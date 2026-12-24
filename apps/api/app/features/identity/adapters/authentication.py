@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session as Database
 from app.features.identity.domain.membership import MemberStatus
 from app.features.identity.domain.organisation import OrganisationStatus
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
+from app.features.identity.domain.session import Method
+from app.features.identity.domain.staff import roles_in_force
 from app.features.identity.domain.user import UserStatus
 from app.features.identity.ports import Tokens
 from app.features.identity.tables import MemberRow, OrganisationRow, RoleRow, SessionRow, UserRow
@@ -25,7 +27,7 @@ class _Found:
     organisation_id: UUID | None
     kind: str | None
     unused: bool
-    roles: frozenset[str]
+    roles: frozenset[Role]
 
 
 class SessionAuthenticator:
@@ -68,6 +70,7 @@ class SessionAuthenticator:
                 OrganisationRow.id,
                 OrganisationRow.kind,
                 RoleRow.key,
+                SessionRow.method,
             )
             .join(UserRow, UserRow.id == SessionRow.user_id)
             .outerjoin(MemberRow, held)
@@ -85,8 +88,9 @@ class SessionAuthenticator:
         rows = database.execute(statement).all()
         if not rows:
             return None
-        session_id, user_id, first_used_at, organisation_id, kind, _ = rows[0]
-        roles = frozenset(row[5] for row in rows if row[3] is not None)
+        session_id, user_id, first_used_at, organisation_id, kind, _, method = rows[0]
+        given = [Role(row[5]) for row in rows if row[3] is not None]
+        roles = roles_in_force(given, Method(method))
         return _Found(session_id, user_id, organisation_id, kind, first_used_at is None, roles)
 
     def _mark_used(self, session_id: UUID, token_hash: bytes) -> None:
@@ -106,9 +110,9 @@ class SessionAuthenticator:
 
 
 def _actor(found: _Found) -> Actor:
-    if found.organisation_id is None or found.kind is None:
+    if found.organisation_id is None or found.kind is None or not found.roles:
         return Actor.person(found.user_id, None)
-    roles = in_order([Role(key) for key in found.roles])
+    roles = in_order(found.roles)
     return Actor.person(
         found.user_id,
         found.organisation_id,

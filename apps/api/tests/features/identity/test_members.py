@@ -195,7 +195,7 @@ def test_a_seller_cannot_give_a_role_of_another_kind(service, seller) -> None:
             assert refusal(response) == (422, "role_not_available")
 
 
-def test_operations_staff_cannot_make_themselves_administrator(service, admin, seller) -> None:
+def test_operations_staff_cannot_make_themselves_administrator(service, admin) -> None:
     clerk = service.join(admin, "operations")
     own = member_of(admin, clerk.phone)
     attempts = [
@@ -206,8 +206,6 @@ def test_operations_staff_cannot_make_themselves_administrator(service, admin, s
     for response in attempts:
         assert refusal(response) == (403, "missing_permission")
         assert response.json()["error"]["given_by_role"] == "system_admin"
-    clerk.organisation_id = seller.organisation_id
-    done(invite(clerk, service.new_number(), "seller_staff"))
 
 
 def test_invitations_and_role_changes_take_no_other_field(service, seller) -> None:

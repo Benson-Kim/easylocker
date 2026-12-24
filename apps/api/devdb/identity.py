@@ -1,6 +1,7 @@
 """Drives the identity feature through its routes and its worker, for tests."""
 
 from collections.abc import Callable
+from copy import copy
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from itertools import count
@@ -11,9 +12,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
+from app.features.identity.adapters.rate_limits import LocalRateLimiter
 from app.features.identity.commands.first_admin import CreateFirstAdmin
-from app.features.identity.consumers import CodeDelivery, sign_in_code_consumer
+from app.features.identity.consumers import CodeDelivery, notice_consumer, sign_in_code_consumer
 from app.features.identity.domain.limits import Limit
+from app.features.identity.domain.notices import Notice
+from app.features.identity.domain.roles import Role
+from app.features.identity.domain.staff import STAFF_ROLES
 from app.features.identity.ports import SignInCode
 from app.features.identity.wiring import Identity
 from app.shared.consumers import Consumers, Lane
@@ -35,13 +40,19 @@ class NoLimits:
 
 
 class Outbox:
-    """Receives the codes a provider would have sent."""
+    """Receives the messages a provider would have sent."""
 
     def __init__(self) -> None:
         self.sent: list[SignInCode] = []
+        self.notices: list[tuple[str, Notice]] = []
 
     def send(self, message: SignInCode, *, message_id: UUID, timeout: timedelta) -> None:
         self.sent.append(message)
+
+    def send_notice(
+        self, phone: Secret, notice: Notice, *, message_id: UUID, timeout: timedelta
+    ) -> None:
+        self.notices.append((phone.reveal(), notice))
 
     @property
     def code(self) -> str:
@@ -56,6 +67,7 @@ class Person:
     phone: str
     token: str
     organisation_id: str = ""
+    email: str | None = None
 
     def send(self, method: str, path: str, body: Any = None, *, key: str | None = None) -> Response:
         return self.service.send(method, path, body, token=self.token, key=key)
@@ -110,8 +122,19 @@ class Service:
         kernel: Kernel = self.app.state.kernel
         return kernel
 
+    def at(self, address: str) -> "Service":
+        """The same application, called from another address."""
+        elsewhere = copy(self)
+        elsewhere.client = TestClient(self.app, client=(address, 50_000))
+        return elsewhere
+
     def lift_limits(self) -> None:
         self.app.state.identity = replace(self.identity, limiter=NoLimits())
+
+    def count_everything(self) -> None:
+        """Real limits at their full values, as when Redis answers."""
+        limiter = LocalRateLimiter(self.clock)
+        self.app.state.identity = replace(self.identity, limiter=limiter)
 
     def send(
         self,
@@ -129,7 +152,9 @@ class Service:
 
     def deliver_codes(self) -> int:
         tools = CodeDelivery(self.identity.codes, self.phone)
-        consumers = Consumers([sign_in_code_consumer(lambda: tools)])
+        consumers = Consumers(
+            [sign_in_code_consumer(lambda: tools), notice_consumer(lambda: self.phone)]
+        )
         transactions = Transactions(self.kernel.transactions.sessions, consumers)
         worker = LaneWorker(transactions, consumers, self.clock, lane=Lane.CODE)
         delivered = 0
@@ -148,12 +173,33 @@ class Service:
     def try_code(self, phone: str, code: str, *, key: str | None = None) -> Response:
         return self.send("POST", "/sign-in/code", {"phone": phone, "code": code}, key=key)
 
-    def try_password(self, email: str, password: str, *, key: str | None = None) -> Response:
+    def try_password(
+        self, email: str, password: str, *, code: str | None = None, key: str | None = None
+    ) -> Response:
         body = {"email": email, "password": password}
+        if code is not None:
+            body["code"] = code
         return self.send("POST", "/sign-in/password", body, key=key)
 
     def sign_in(self, phone: str) -> Person:
         return Person(self, phone, done(self.try_code(phone, self.code_for(phone)))["token"])
+
+    def staff_code(self, email: str, password: str = GOOD_PASSWORD) -> str:
+        """The code that a right password brings to a staff member's phone."""
+        assert refusal(self.try_password(email, password)) == (401, "code_needed")  # noqa: S101
+        self.deliver_codes()
+        return self.phone.code
+
+    def sign_in_staff(self, email: str, phone: str, password: str = GOOD_PASSWORD) -> Person:
+        answer = self.try_password(email, password, code=self.staff_code(email, password))
+        return Person(self, phone, done(answer)["token"], email=email)
+
+    def set_password(self, phone: str) -> str:
+        """Gives the person with this phone a password, and returns their email."""
+        email = f"p{phone.removeprefix('+')}@example.test"
+        body = {"email": email, "new_password": GOOD_PASSWORD}
+        done(self.sign_in(phone).send("PUT", "/account/password-sign-in", body))
+        return email
 
     def new_number(self) -> str:
         return f"+254712000{next(self._numbers)}"
@@ -166,10 +212,18 @@ class Service:
             )
 
     def administrator(self) -> Person:
-        token = done(self.try_password(ADMIN_EMAIL, GOOD_PASSWORD))["token"]
-        admin = Person(self, ADMIN_PHONE, token)
+        admin = self.sign_in_staff(ADMIN_EMAIL, ADMIN_PHONE)
         admin.organisation_id = admin.session()["active_organisation_id"]
         return admin
+
+    def member(self, admin: Person) -> Person:
+        """Someone with an account, a password and no staff role."""
+        phone = self.new_number()
+        body = {"full_name": "Plain Member", "phone": phone, "role": "rider"}
+        done(admin.send("POST", admin.members, body))
+        email = self.set_password(phone)
+        token = done(self.try_password(email, GOOD_PASSWORD))["token"]
+        return Person(self, phone, token, email=email)
 
     def join(
         self, inviter: Person, role: str, *, phone: str | None = None, name: str = "New Person"
@@ -178,9 +232,13 @@ class Service:
         phone = phone or self.new_number()
         body = {"full_name": name, "phone": phone, "role": role}
         invited = done(inviter.send("POST", inviter.members, body))
+        staff = Role(role) in STAFF_ROLES
+        email = self.set_password(phone) if staff else ""
         person = self.sign_in(phone)
         if invited["status"] == "invited":
             done(person.send("POST", f"/invitations/{invited['id']}/accept"))
+        if staff:
+            person = self.sign_in_staff(email, phone)
         return person.act_for(inviter.organisation_id)
 
     def seller(self, admin: Person, name: str = "Mama Mboga") -> Person:

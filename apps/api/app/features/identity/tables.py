@@ -27,6 +27,7 @@ from app.shared.versioning import Versioned
 
 UNCONSUMED = text("consumed_at IS NULL")
 THE_OPERATOR = text("kind = 'operator'")
+TAX_ID_CHECKED = text("kyc_level > 0")
 
 
 class UserRow(Identified, Versioned, Guarded, Updated, Base):
@@ -47,7 +48,7 @@ class UserRow(Identified, Versioned, Guarded, Updated, Base):
     password_hash: Mapped[str | None] = mapped_column(Text)
     full_name: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text)
-    failed_logins: Mapped[int]
+    failed_logins: Mapped[int] = mapped_column(default=0)
     locked_until: Mapped[datetime | None]
     last_login_at: Mapped[datetime | None]
 
@@ -81,7 +82,16 @@ class OrganisationRow(Identified, Versioned, Guarded, Updated, Base):
     __table_args__ = (
         UniqueConstraint("kind", "code"),
         UniqueConstraint("id", "kind"),
-        UniqueConstraint("tax_id_blind_index", "kind", "legal_type", "country"),
+        Index(None, "tax_id_blind_index"),
+        Index(
+            "uq_organisation_checked_tax_id",
+            "tax_id_blind_index",
+            "kind",
+            "legal_type",
+            "country",
+            unique=True,
+            postgresql_where=TAX_ID_CHECKED,
+        ),
         Index("uq_organisation_operator", "kind", unique=True, postgresql_where=THE_OPERATOR),
         one_of("kind", *(kind.value for kind in OrganisationKind), name="kind"),
         one_of("legal_type", *(kind.value for kind in LegalType), name="legal_type"),
@@ -166,6 +176,7 @@ class LoginCodeRow(Identified, Guarded, Updated, Base):
     __tablename__ = "login_code"
     __table_args__ = (
         Index("uq_login_code_live", "user_id", unique=True, postgresql_where=UNCONSUMED),
+        Index(None, "user_id", "created_at"),
         CheckConstraint("octet_length(code_hmac) = 32", name="code_hmac_length"),
         CheckConstraint(f"attempts BETWEEN 0 AND {MAX_ATTEMPTS}", name="attempts"),
     )

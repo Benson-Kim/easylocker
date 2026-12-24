@@ -1,8 +1,22 @@
+from dataclasses import dataclass
+from uuid import UUID
+
 from app.features.identity.domain.roles import OrganisationKind
 from app.shared.access import Permission
-from app.shared.errors import Unauthenticated
+from app.shared.errors import Forbidden, Unauthenticated, ValidationFailed
 from app.shared.request_context import Actor, ActorKind
 from app.shared.scope import Scope
+
+
+@dataclass(frozen=True)
+class ChangeFromOutside:
+    """What staff are about to change among the people of an organisation that is not theirs."""
+
+    has_administrator: bool
+    person_id: UUID
+    person_is_staff: bool
+    gives_a_role: bool
+    reason: str | None
 
 
 class IdentityPolicy:
@@ -27,6 +41,27 @@ class IdentityPolicy:
         if kind is OrganisationKind.OPERATOR:
             actor.scope_for(Permission.STAFF_MANAGE)
 
+    def manages_from_outside(self, actor: Actor, kind: OrganisationKind) -> bool:
+        return kind is not OrganisationKind.OPERATOR and self.manage_members(actor).everything
+
+    def change_from_outside(self, actor: Actor, change: ChangeFromOutside) -> None:
+        """Staff step in only where nobody inside is in charge, never for themselves or a
+        colleague, and always with a reason."""
+        if change.has_administrator:
+            raise Forbidden(
+                "This organisation has an administrator, who manages its people.",
+                code="has_its_own_administrator",
+            )
+        if change.person_id == actor.id or (change.gives_a_role and change.person_is_staff):
+            raise _staff_stay_outside()
+        if change.reason is None:
+            raise ValidationFailed("Give a reason for this change.", code="reason_required")
+
+    def join(self, kind: OrganisationKind, *, person_is_staff: bool) -> None:
+        """Staff see other organisations through their own permissions, never as a member."""
+        if person_is_staff and kind is not OrganisationKind.OPERATOR:
+            raise _staff_stay_outside()
+
     def registers_for_others(self, actor: Actor) -> bool:
         """Staff register a seller without joining it. Anyone else becomes its administrator."""
         return Permission.ORGANISATIONS_REGISTER in actor.access.permissions
@@ -34,3 +69,9 @@ class IdentityPolicy:
     def own_account(self, actor: Actor) -> None:
         if actor.kind is not ActorKind.PERSON:
             raise Unauthenticated
+
+
+def _staff_stay_outside() -> Forbidden:
+    return Forbidden(
+        "Platform staff cannot belong to another organisation.", code="staff_stay_outside"
+    )

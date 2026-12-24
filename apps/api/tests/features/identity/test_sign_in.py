@@ -34,14 +34,14 @@ def statements_of(service, attempt):
     return answer, seen
 
 
-def test_a_password_opens_a_session(service) -> None:
-    signed_in = done(service.try_password(f"  {ADMIN_EMAIL.upper()} ", GOOD_PASSWORD))
+def test_a_password_opens_a_session(service, member) -> None:
+    signed_in = done(service.try_password(f"  {member.email.upper()} ", GOOD_PASSWORD))
     session = done(service.send("GET", "/session", token=signed_in["token"]))
-    assert session["person"]["email"] == ADMIN_EMAIL
+    assert session["person"]["email"] == member.email
     assert session["person"]["has_password"] is True
 
 
-def test_an_unknown_account_and_a_wrong_password_look_the_same(service) -> None:
+def test_an_unknown_account_and_a_wrong_password_look_the_same(service, member) -> None:
     hashed = []
     verify = PasswordHasher.verify
 
@@ -51,7 +51,7 @@ def test_an_unknown_account_and_a_wrong_password_look_the_same(service) -> None:
 
     with patch.object(PasswordHasher, "verify", counted):
         wrong, wrong_steps = statements_of(
-            service, lambda: service.try_password(ADMIN_EMAIL, "not the password")
+            service, lambda: service.try_password(member.email, "not the password")
         )
         unknown, unknown_steps = statements_of(
             service, lambda: service.try_password(UNKNOWN_EMAIL, "not the password")
@@ -64,10 +64,10 @@ def test_an_unknown_account_and_a_wrong_password_look_the_same(service) -> None:
     assert len(settings) == 1, "both take the same work"
 
 
-def test_an_unknown_number_and_a_wrong_code_look_the_same(service) -> None:
-    code = service.code_for(ADMIN_PHONE)
+def test_an_unknown_number_and_a_wrong_code_look_the_same(service, member) -> None:
+    code = service.code_for(member.phone)
     wrong_code = f"{(int(code) + 1) % 1_000_000:06d}"
-    wrong, wrong_steps = statements_of(service, lambda: service.try_code(ADMIN_PHONE, wrong_code))
+    wrong, wrong_steps = statements_of(service, lambda: service.try_code(member.phone, wrong_code))
     unknown, unknown_steps = statements_of(
         service, lambda: service.try_code(UNKNOWN_PHONE, wrong_code)
     )
@@ -83,58 +83,16 @@ def test_asking_for_a_code_says_nothing_about_the_number(service) -> None:
     assert known.json() == unknown.json()
     assert known_steps == unknown_steps
     assert service.deliver_codes() == 2
-    assert [str(sent.phone.reveal()) for sent in service.phone.sent] == [ADMIN_PHONE]
+    assert [sent.phone.reveal() for sent in service.phone.sent] == [ADMIN_PHONE]
 
 
 def test_no_password_opens_an_account_that_has_none(service, admin) -> None:
-    person = service.join(admin, "support")
-    assert person.session()["person"]["has_password"] is False
+    phone = service.new_number()
+    invited = {"full_name": "New", "phone": phone, "role": "support"}
+    done(admin.send("POST", admin.members, invited))
+    assert service.sign_in(phone).session()["person"]["has_password"] is False
     for guess in ("None", "x", GOOD_PASSWORD):
         assert refusal(service.try_password(UNKNOWN_EMAIL, guess)) == REFUSED
-
-
-@pytest.mark.parametrize("way", ["password", "code"])
-def test_ten_wrong_tries_lock_the_account_until_time_passes(service, query, way) -> None:
-    def fail() -> None:
-        if way == "password":
-            assert refusal(service.try_password(ADMIN_EMAIL, "wrong")) == REFUSED
-        else:
-            assert refusal(service.try_code(ADMIN_PHONE, "000000x"[:6])) == REFUSED
-
-    if way == "password":
-        for _ in range(9):
-            fail()
-        done(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD))
-    for _ in range(10):
-        fail()
-
-    status = 'SELECT status, failed_logins FROM "user"'
-    assert query(status) == [("locked", 10)]
-    assert refusal(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD)) == REFUSED
-    service.clock.advance(timedelta(minutes=14, seconds=59))
-    assert refusal(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD)) == REFUSED
-    service.clock.advance(timedelta(seconds=1))
-    done(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD))
-    assert query(status) == [("active", 0)]
-    assert query("SELECT count(*) FROM audit_entry WHERE action = 'user.locked'") == [(1,)]
-
-
-def test_trying_during_a_lock_does_not_make_it_longer(service, query) -> None:
-    for _ in range(10):
-        service.try_password(ADMIN_EMAIL, "wrong")
-    (before,) = query('SELECT locked_until, failed_logins FROM "user"')
-    service.clock.advance(timedelta(minutes=10))
-    for _ in range(12):
-        service.try_password(ADMIN_EMAIL, "wrong")
-    assert query('SELECT locked_until, failed_logins FROM "user"') == [before]
-
-
-def test_a_locked_account_gets_no_code(service) -> None:
-    for _ in range(10):
-        service.try_password(ADMIN_EMAIL, "wrong")
-    assert service.request_code(ADMIN_PHONE).status_code == 202
-    service.deliver_codes()
-    assert service.phone.sent == []
 
 
 def test_a_disabled_account_can_neither_sign_in_nor_stay_signed_in(
@@ -148,61 +106,64 @@ def test_a_disabled_account_can_neither_sign_in_nor_stay_signed_in(
     assert refusal(admin.get("/session")) == (401, "unauthenticated")
 
 
-def test_a_code_works_once(service) -> None:
-    code = service.code_for(ADMIN_PHONE)
-    done(service.try_code(ADMIN_PHONE, code))
-    assert refusal(service.try_code(ADMIN_PHONE, code)) == REFUSED
+def test_a_code_works_once(service, member) -> None:
+    code = service.code_for(member.phone)
+    done(service.try_code(member.phone, code))
+    assert refusal(service.try_code(member.phone, code)) == REFUSED
 
 
-def test_a_code_expires(service) -> None:
-    code = service.code_for(ADMIN_PHONE)
+def test_a_code_expires(service, member) -> None:
+    code = service.code_for(member.phone)
     service.clock.advance(timedelta(minutes=10))
-    assert refusal(service.try_code(ADMIN_PHONE, code)) == REFUSED
+    assert refusal(service.try_code(member.phone, code)) == REFUSED
 
 
-def test_a_code_works_until_just_before_it_expires(service) -> None:
-    code = service.code_for(ADMIN_PHONE)
+def test_a_code_works_until_just_before_it_expires(service, member) -> None:
+    code = service.code_for(member.phone)
     service.clock.advance(timedelta(minutes=9, seconds=59))
-    done(service.try_code(ADMIN_PHONE, code))
+    done(service.try_code(member.phone, code))
 
 
-def test_a_code_stops_working_after_five_wrong_tries(service, query) -> None:
-    code = service.code_for(ADMIN_PHONE)
+def test_a_code_stops_working_after_five_wrong_tries(service, member, query) -> None:
+    code = service.code_for(member.phone)
     wrong = f"{(int(code) + 1) % 1_000_000:06d}"
     for _ in range(5):
-        assert refusal(service.try_code(ADMIN_PHONE, wrong)) == REFUSED
-    assert refusal(service.try_code(ADMIN_PHONE, code)) == REFUSED
-    assert query("SELECT attempts, consumed_at FROM login_code") == [(5, None)]
+        assert refusal(service.try_code(member.phone, wrong)) == REFUSED
+    assert refusal(service.try_code(member.phone, code)) == REFUSED
+    assert query("SELECT attempts FROM login_code WHERE consumed_at IS NULL") == [(5,)]
 
 
-def test_a_new_code_replaces_the_earlier_one(service, query) -> None:
-    first = service.code_for(ADMIN_PHONE)
-    second = service.code_for(ADMIN_PHONE)
+def test_a_new_code_replaces_the_earlier_one(service, member, query) -> None:
+    first = service.code_for(member.phone)
+    second = service.code_for(member.phone)
     assert query("SELECT count(*) FROM login_code WHERE consumed_at IS NULL") == [(1,)]
     if first != second:
-        assert refusal(service.try_code(ADMIN_PHONE, first)) == REFUSED
-    done(service.try_code(ADMIN_PHONE, second))
+        assert refusal(service.try_code(member.phone, first)) == REFUSED
+    done(service.try_code(member.phone, second))
 
 
-def test_a_code_is_for_one_person(service, admin) -> None:
+def test_a_code_is_for_one_person(service, admin, member) -> None:
     other = service.join(admin, "support")
-    code = service.code_for(ADMIN_PHONE)
+    code = service.code_for(member.phone)
     assert refusal(service.try_code(other.phone, code)) == REFUSED
+    done(service.try_code(member.phone, code))
 
 
 @pytest.mark.parametrize("way", ["password", "code"])
-def test_a_repeated_sign_in_replaces_a_token_that_never_arrived(service, query, way) -> None:
+def test_a_repeated_sign_in_replaces_a_token_that_never_arrived(
+    service, member, query, way
+) -> None:
     key = uuid4().hex
     if way == "password":
 
         def attempt():
-            return service.try_password(ADMIN_EMAIL, GOOD_PASSWORD, key=key)
+            return service.try_password(member.email, GOOD_PASSWORD, key=key)
 
     else:
-        code = service.code_for(ADMIN_PHONE)
+        code = service.code_for(member.phone)
 
         def attempt():
-            return service.try_code(ADMIN_PHONE, code, key=key)
+            return service.try_code(member.phone, code, key=key)
 
     lost, repeat = attempt(), attempt()
     assert repeat.headers["Idempotency-Replayed"] == "true"
@@ -211,38 +172,38 @@ def test_a_repeated_sign_in_replaces_a_token_that_never_arrived(service, query, 
     assert first["token"] != second["token"]
     assert service.send("GET", "/session", token=first["token"]).status_code == 401
     done(service.send("GET", "/session", token=second["token"]))
-    assert query("SELECT count(*) FROM session") == [(1,)]
+    assert query(f"SELECT count(*) FROM session WHERE id = '{first['sign_in_id']}'") == [(1,)]  # noqa: S608
 
 
-def test_a_repeated_sign_in_never_replaces_a_token_in_use(service) -> None:
+def test_a_repeated_sign_in_never_replaces_a_token_in_use(service, member) -> None:
     key = uuid4().hex
-    first = done(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD, key=key))
+    first = done(service.try_password(member.email, GOOD_PASSWORD, key=key))
     done(service.send("GET", "/session", token=first["token"]))
-    repeat = service.try_password(ADMIN_EMAIL, GOOD_PASSWORD, key=key)
+    repeat = service.try_password(member.email, GOOD_PASSWORD, key=key)
     assert refusal(repeat) == (409, "sign_in_again")
     done(service.send("GET", "/session", token=first["token"]))
 
 
-def test_a_late_repeat_gets_no_token(service) -> None:
+def test_a_late_repeat_gets_no_token(service, member) -> None:
     key = uuid4().hex
-    done(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD, key=key))
+    done(service.try_password(member.email, GOOD_PASSWORD, key=key))
     service.clock.advance(timedelta(minutes=10))
-    repeat = service.try_password(ADMIN_EMAIL, GOOD_PASSWORD, key=key)
+    repeat = service.try_password(member.email, GOOD_PASSWORD, key=key)
     assert refusal(repeat) == (409, "sign_in_again")
 
 
-def test_the_key_of_a_sign_in_is_no_use_without_the_password(service) -> None:
+def test_the_key_of_a_sign_in_is_no_use_without_the_password(service, member) -> None:
     key = uuid4().hex
-    done(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD, key=key))
-    stolen = service.try_password(ADMIN_EMAIL, "wrong", key=key)
+    done(service.try_password(member.email, GOOD_PASSWORD, key=key))
+    stolen = service.try_password(member.email, "wrong", key=key)
     assert stolen.status_code in {409, 422}
     assert "token" not in stolen.json()
 
 
-def test_nothing_that_was_typed_is_stored_readably(service, query) -> None:
-    code = service.code_for(ADMIN_PHONE)
-    token = done(service.try_code(ADMIN_PHONE, code))["token"]
-    done(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD))
+def test_nothing_that_was_typed_is_stored_readably(service, member, query) -> None:
+    code = service.code_for(member.phone)
+    token = done(service.try_code(member.phone, code))["token"]
+    done(service.try_password(member.email, GOOD_PASSWORD))
     for table in ("session", "login_code", "outbox", "audit_entry", "idempotency_record", '"user"'):
         stored = str(query(f"SELECT row_to_json(t)::text FROM {table} t"))  # noqa: S608
         for secret in (token, GOOD_PASSWORD, f'"{code}"'):

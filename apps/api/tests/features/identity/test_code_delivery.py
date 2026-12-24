@@ -40,8 +40,8 @@ def test_the_event_carries_no_code_and_no_number(service, query) -> None:
     assert query("SELECT count(*) FROM login_code") == [(0,)]
 
 
-def test_a_failed_delivery_is_tried_again_with_a_new_code(service, query) -> None:
-    done(service.request_code(ADMIN_PHONE))
+def test_a_failed_delivery_is_tried_again_with_a_new_code(service, member, query) -> None:
+    done(service.request_code(member.phone))
     sender = Unreliable(service.phone, failures=1)
     deliveries = worker(service, sender)
     assert deliveries.deliver_next()
@@ -49,7 +49,7 @@ def test_a_failed_delivery_is_tried_again_with_a_new_code(service, query) -> Non
     assert deliveries.deliver_next()
     assert len(sender.tried) == 2
     assert query("SELECT count(*) FROM login_code WHERE consumed_at IS NULL") == [(1,)]
-    done(service.try_code(ADMIN_PHONE, service.phone.code))
+    done(service.try_code(member.phone, service.phone.code))
 
 
 def test_a_code_nobody_waits_for_is_not_sent(service, query) -> None:

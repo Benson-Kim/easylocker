@@ -113,12 +113,12 @@ def test_passwords_are_kept_as_argon2id() -> None:
     assert not passwords.matches("damaged", Secret(GOOD_PASSWORD))
 
 
-def test_an_old_password_hash_is_strengthened_at_sign_in(service, query, database) -> None:
+def test_an_old_password_hash_is_strengthened_at_sign_in(service, member, query, database) -> None:
     weak = PasswordHasher(time_cost=1, memory_cost=8_192, parallelism=1).hash(GOOD_PASSWORD)
     with database.cluster.connect_admin(database.name) as connection:
         connection.execute('UPDATE "user" SET password_hash = %s', (weak,))
-    done(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD))
-    ((stored,),) = query('SELECT password_hash FROM "user"')
+    done(service.try_password(member.email, GOOD_PASSWORD))
+    ((stored,),) = query(f"SELECT password_hash FROM \"user\" WHERE phone = '{member.phone}'")  # noqa: S608
     assert "m=19456" in stored
 
 
@@ -137,12 +137,12 @@ def test_the_console_shows_a_code_only_on_a_terminal() -> None:
     assert collected.getvalue() == ""
 
 
-def test_no_code_token_password_or_contact_reaches_the_logs(capsys, service, admin) -> None:
-    code = service.code_for(ADMIN_PHONE)
-    done(service.try_password(ADMIN_EMAIL, GOOD_PASSWORD))
+def test_no_code_token_password_or_contact_reaches_the_logs(capsys, service, admin, member) -> None:
+    code = service.code_for(member.phone)
+    done(service.try_password(member.email, GOOD_PASSWORD))
     service.try_password(ADMIN_EMAIL, "my wrong guess")
-    service.try_code(ADMIN_PHONE, "918273")
-    signed_in = done(service.try_code(ADMIN_PHONE, code))
+    service.try_code(member.phone, "918273")
+    signed_in = done(service.try_code(member.phone, code))
     service.send("GET", "/session", token="stolen-token-value")  # noqa: S106
     done(service.send("GET", "/session", token=signed_in["token"]))
     pin = {"kind": "KRA_PIN", "value": "P051234567X"}
@@ -164,6 +164,8 @@ def test_no_code_token_password_or_contact_reaches_the_logs(capsys, service, adm
         "my wrong guess",
         ADMIN_EMAIL,
         ADMIN_PHONE,
+        member.email,
+        member.phone.removeprefix("+254"),
         "712000001",
         "712345678",
         "051234567",

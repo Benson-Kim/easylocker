@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, func, select, update
+from sqlalchemy import ColumnElement, Select, and_, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as Database
 
@@ -16,6 +16,7 @@ from app.features.identity.domain.organisation import (
 )
 from app.features.identity.domain.roles import OrganisationKind, Role
 from app.features.identity.domain.session import Method, Session
+from app.features.identity.domain.staff import STAFF_ROLES
 from app.features.identity.domain.user import User, UserStatus
 from app.features.identity.tables import (
     LoginCodeRow,
@@ -46,8 +47,6 @@ def _to_user(row: UserRow) -> User:
         password_hash=row.password_hash,
         full_name=row.full_name,
         status=UserStatus(row.status),
-        failed_logins=row.failed_logins,
-        locked_until=row.locked_until,
         last_login_at=row.last_login_at,
         version=row.version,
         created_at=row.created_at,
@@ -63,8 +62,6 @@ def _user_values(user: User) -> dict[str, Any]:
         "password_hash": user.password_hash,
         "full_name": user.full_name,
         "status": user.status.value,
-        "failed_logins": user.failed_logins,
-        "locked_until": user.locked_until,
         "last_login_at": user.last_login_at,
         "version": user.version,
         "created_at": user.created_at,
@@ -72,14 +69,9 @@ def _user_values(user: User) -> dict[str, Any]:
     }
 
 
-_SIGN_IN_FIELDS = (
-    "password_hash",
-    "status",
-    "failed_logins",
-    "locked_until",
-    "last_login_at",
-    "updated_at",
-)
+_SIGN_IN_FIELDS = ("password_hash", "status", "last_login_at", "updated_at")
+_NO_LOCK = {"failed_logins": 0, "locked_until": None}
+"""The previous release still locks accounts. Its locks end at the next sign-in or change."""
 
 
 class SqlUsers:
@@ -132,13 +124,33 @@ class SqlUsers:
         values = _user_values(user)
         statement = within(update(UserRow), UserRow, UserRow.id == user.id)
         self._database.execute(
-            statement.values({name: values[name] for name in _SIGN_IN_FIELDS}).execution_options(
-                synchronize_session=False
-            )
+            statement.values(
+                {name: values[name] for name in _SIGN_IN_FIELDS} | _NO_LOCK
+            ).execution_options(synchronize_session=False)
         )
 
-    def save(self, user: User, expected_version: int) -> None:
-        values = _user_values(user)
+    def has_password(self, user_id: UUID) -> bool:
+        statement = select(UserRow.id).where(UserRow.password_hash.is_not(None))
+        return self._database.scalar(within(statement, UserRow, UserRow.id == user_id)) is not None
+
+    def save_unless_email_taken(self, user: User, expected_version: int) -> bool:
+        if self._email_is_taken(user):
+            return False
+        try:
+            with self._database.begin_nested():
+                self._save(user, expected_version)
+        except IntegrityError:
+            if self._email_is_taken(user):
+                return False
+            raise
+        return True
+
+    def _email_is_taken(self, user: User) -> bool:
+        others = (UserRow.email == user.email) & (UserRow.id != user.id)
+        return self._database.scalar(within(select(UserRow.id), UserRow, others)) is not None
+
+    def _save(self, user: User, expected_version: int) -> None:
+        values = _user_values(user) | _NO_LOCK
         del values["id"], values["created_at"], values["version"]
         update_versioned(
             self._database,
@@ -245,6 +257,17 @@ class SqlLoginCodes:
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
+
+    def queue_for(self, phone: str) -> None:
+        name = func.hashtextextended(f"sign_in_code:{phone}", 0)
+        self._database.execute(select(func.pg_advisory_xact_lock(name)))
+
+    def wrong_tries_since(self, user_id: UUID, moment: datetime) -> int:
+        statement = select(func.coalesce(func.sum(LoginCodeRow.attempts), 0)).where(
+            LoginCodeRow.created_at > moment
+        )
+        mine = LoginCodeRow.user_id == user_id
+        return self._database.scalar(within(statement, LoginCodeRow, mine)) or 0
 
     def add(self, code: LoginCode) -> None:
         self._database.add(
@@ -360,6 +383,20 @@ class SqlOrganisations:
             reach=reach_of_organisations(scope),
         )
 
+    def tax_id_is_claimed_elsewhere(self, organisation: Organisation) -> bool:
+        if organisation.tax_id is None:
+            return False
+        claim = and_(
+            OrganisationRow.tax_id_blind_index == organisation.tax_id.blind_index,
+            OrganisationRow.kind == organisation.kind.value,
+            OrganisationRow.legal_type == organisation.legal_type.value,
+            OrganisationRow.country == organisation.country,
+            OrganisationRow.status != OrganisationStatus.CLOSED.value,
+            OrganisationRow.id != organisation.id,
+        )
+        found = within(select(OrganisationRow.id), OrganisationRow, claim).limit(1)
+        return self._database.scalar(found) is not None
+
 
 def _to_membership(row: MemberRow, role: str) -> Membership:
     invitee = None
@@ -456,16 +493,29 @@ class SqlMemberships:
         mine = MemberRow.user_id == user_id
         return within(within(statement, MemberRow, mine), OrganisationRow, mine)
 
-    def others_with_role(self, organisation_id: UUID, role: Role, besides: UUID) -> int:
+    def is_staff(self, user_id: UUID) -> bool:
+        statement = (
+            select(MemberRow.id)
+            .join(RoleRow, RoleRow.id == MemberRow.role_id)
+            .where(
+                RoleRow.key.in_(role.value for role in STAFF_ROLES),
+                MemberRow.status == MemberStatus.ACTIVE.value,
+            )
+        )
+        mine = MemberRow.user_id == user_id
+        return self._database.scalar(within(statement, MemberRow, mine).limit(1)) is not None
+
+    def holders_of(self, organisation_id: UUID, role: Role, *, besides: UUID | None = None) -> int:
         statement = (
             select(func.count(func.distinct(MemberRow.user_id)))
             .join(RoleRow, RoleRow.id == MemberRow.role_id)
             .where(
                 RoleRow.key == role.value,
                 MemberRow.status == MemberStatus.ACTIVE.value,
-                MemberRow.user_id != besides,
             )
         )
+        if besides is not None:
+            statement = statement.where(MemberRow.user_id != besides)
         scoped = within(statement, MemberRow, Scope.organisation(organisation_id))
         return self._database.scalar(scoped) or 0
 

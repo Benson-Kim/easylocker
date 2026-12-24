@@ -136,6 +136,14 @@ def test_an_account_stays_consistent(write, person, change) -> None:
         write(f'UPDATE "user" SET {change}')  # noqa: S608
 
 
+def test_a_tax_number_is_unique_once_checked(write) -> None:
+    claims = [organisation(write, "seller") for _ in range(2)]
+    write("UPDATE organisation SET tax_id_ciphertext = 'x', tax_id_blind_index = 'same'")
+    write("UPDATE organisation SET kyc_level = 1 WHERE id = %s", claims[0])
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        write("UPDATE organisation SET kyc_level = 1 WHERE id = %s", claims[1])
+
+
 def test_there_is_one_operator(write) -> None:
     organisation(write, "operator")
     organisation(write, "seller")

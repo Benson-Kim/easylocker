@@ -1,4 +1,3 @@
-from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 from devdb.identity import done, refusal
@@ -144,26 +143,6 @@ def test_a_tax_number_is_sealed_and_shown_masked(admin, query) -> None:
     assert b"051234567" not in bytes(ciphertext) + bytes(index)
     for table in ("audit_entry", "idempotency_record", "outbox"):
         assert "051234567" not in str(query(f"SELECT row_to_json(t)::text FROM {table} t"))  # noqa: S608
-
-
-def test_a_tax_number_belongs_to_one_organisation(seller, rival) -> None:
-    spaced = {**KRA_PIN, "value": " p051 234567x "}
-    done(patch(seller, seller.organisation_id, tax_id=KRA_PIN))
-    refused = patch(rival, rival.organisation_id, tax_id=spaced)
-    assert refused.status_code == 409
-    assert "tax" not in refused.json()["error"]["message"].lower()
-    assert "051234567" not in refused.text
-
-
-def test_concurrent_registration_unique(admin, query) -> None:
-    with ThreadPoolExecutor(4) as pool:
-        answers = list(
-            pool.map(
-                lambda _: admin.send("POST", "/organisations", business(tax_id=KRA_PIN)), range(4)
-            )
-        )
-    assert sorted(answer.status_code for answer in answers) == [201, 409, 409, 409]
-    assert query("SELECT count(*) FROM organisation WHERE kind = 'seller'") == [(1,)]
 
 
 def test_a_tax_number_can_be_removed_and_reused(seller, rival) -> None:

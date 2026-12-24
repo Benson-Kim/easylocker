@@ -30,7 +30,7 @@ class CodeCommands:
         the request is so old that the person has stopped waiting."""
         now = self._context.now()
         user = self._users.by_id_locked(user_id)
-        if user is None or user.phone is None or not user.may_sign_in(now):
+        if user is None or user.phone is None or not user.may_sign_in:
             return None
         if now - requested_at >= VALID_FOR:
             return None

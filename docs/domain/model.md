@@ -48,9 +48,9 @@ erDiagram
 
 ## 1. Identity
 
-**user** **v** — `phone text? U` (E.164), `email text? U`, `password_hash text?` (argon2id), `full_name text`, `status text` (active, locked, disabled), `failed_logins int`, `locked_until ts?`, `last_login_at ts?`. Check: phone or email present.
+**user** **v** — `phone text? U` (E.164), `email text? U`, `password_hash text?` (argon2id), `full_name text`, `status text` (active, locked, disabled), `failed_logins int` and `locked_until ts?` (no longer used, to be dropped), `last_login_at ts?`. Check: phone or email present.
 
-**session** — `user_id →`, `token_hash bytes U`, `organisation_id →?` (the one the person acts for), `method text` (password, code), `created_ip inet?`, `expires_at ts I`, `first_used_at ts?`, `revoked_at ts?`. A `device_id →?` is added with the device table.
+**session** — `user_id →`, `token_hash bytes U`, `organisation_id →?` (the one the person acts for), `method text` (password, code, password_and_code; staff roles count only in the last), `created_ip inet?`, `expires_at ts I`, `first_used_at ts?`, `revoked_at ts?`. A `device_id →?` is added with the device table.
 
 **login_code** — `user_id →`, `code_hmac bytes`, `expires_at ts`, `attempts int`, `consumed_at ts?`. One live code per user (partial **U** where unconsumed).
 
@@ -58,7 +58,7 @@ erDiagram
 
 **role_placement** — `role_id →`, `organisation_kind text`; primary key on both. Which roles exist in which kind of organisation. Migrations write it and `role`; the application only reads them.
 
-**organisation** **v** — `kind text` (operator, seller, carrier, point_host, site_host), `code text` (**U** with kind), `legal_type text` (individual, business), `name text`, `tax_id_ciphertext bytes?`, `tax_id_blind_index bytes?` (**U** with `kind`, `legal_type`, `country`), `country char(2)`, `phone text`, `email text?`, `address text?`, `status text` (pending, active, suspended, closed), `kyc_level int`, `limits json`. One row of kind operator.
+**organisation** **v** — `kind text` (operator, seller, carrier, point_host, site_host), `code text` (**U** with kind), `legal_type text` (individual, business), `name text`, `tax_id_ciphertext bytes?`, `tax_id_blind_index bytes?` (**U** with `kind`, `legal_type`, `country` where `kyc_level > 0`; a claim before that), `country char(2)`, `phone text`, `email text?`, `address text?`, `status text` (pending, active, suspended, closed), `kyc_level int`, `limits json`. One row of kind operator.
 
 **organisation_member** **v** — `organisation_id →`, `organisation_kind text`, `user_id →`, `role_id →`, `status text` (invited, active, removed), `invited_name text?`, `invited_phone text?` (what the inviter typed, kept until the person accepts). **U** `(organisation_id, user_id, role_id)`. Foreign keys `(organisation_id, organisation_kind)` → organisation and `(role_id, organisation_kind)` → role_placement refuse a role in the wrong kind of organisation.
 

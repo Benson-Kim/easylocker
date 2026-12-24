@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.features.identity.commands.throttle import Quota
+from app.features.identity.domain.limits import REGISTRATIONS_PER_PERSON
 from app.features.identity.domain.membership import Membership
 from app.features.identity.domain.organisation import LegalType, Organisation, SealedTaxId
 from app.features.identity.domain.roles import OrganisationKind, Role
@@ -58,6 +60,7 @@ class OrganisationCommands:
         codes: OrganisationCodes,
         audit: AuditTrail,
         policy: IdentityPolicy,
+        quota: Quota,
     ) -> None:
         self._context = context
         self._organisations = organisations
@@ -66,6 +69,7 @@ class OrganisationCommands:
         self._codes = codes
         self._audit = audit
         self._policy = policy
+        self._quota = quota
 
     def permit_registering(self) -> None:
         self._policy.own_account(self._context.actor)
@@ -76,10 +80,16 @@ class OrganisationCommands:
             raise NotFound("Organisation not found.")
 
     def register_seller(self, command: RegisterSeller) -> Organisation:
-        """Whoever registers their own business becomes its administrator."""
+        """Whoever registers their own business becomes its administrator. A tax number that
+        another organisation also gave is accepted as a claim, and only the audit trail says so."""
         actor, now = self._context.actor, self._context.now()
         if actor.id is None:
             raise Unauthenticated
+        joins = not self._policy.registers_for_others(actor)
+        if joins:
+            staff = self._memberships.is_staff(actor.id)
+            self._policy.join(OrganisationKind.SELLER, person_is_staff=staff)
+            self._quota.spend(str(actor.id), REGISTRATIONS_PER_PERSON)
         organisation_id = uuid4()
         sealed = None
         if command.tax_id is not None:
@@ -100,8 +110,8 @@ class OrganisationCommands:
             tax_id=sealed,
         )
         self._organisations.add(organisation)
-        self._record("organisation.registered", organisation, {})
-        if not self._policy.registers_for_others(actor):
+        self._record("organisation.registered", organisation, self._claims(organisation))
+        if joins:
             member = Membership.join(
                 uuid4(), organisation.id, organisation.kind, actor.id, Role.SELLER_ADMIN, now
             )
@@ -128,8 +138,12 @@ class OrganisationCommands:
             )
         organisation.revise(command.version, changes, self._context.now())
         self._organisations.save(scope, organisation, command.version)
-        self._record("organisation.revised", organisation, {"changed": sorted(changes)})
+        claims = self._claims(organisation) if "tax_id" in changes else {}
+        self._record("organisation.revised", organisation, {"changed": sorted(changes), **claims})
         return organisation
+
+    def _claims(self, organisation: Organisation) -> dict[str, Any]:
+        return {"also_claimed": self._organisations.tax_id_is_claimed_elsewhere(organisation)}
 
     def _sealed(
         self, organisation_id: UUID, country: str, legal_type: LegalType, sent: SentTaxId

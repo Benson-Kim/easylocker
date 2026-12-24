@@ -1,6 +1,9 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from devdb.callers import TEST_KEYS
-from devdb.identity import GOOD_PASSWORD
+from devdb.clock import FrozenClock
+from devdb.identity import GOOD_PASSWORD, Service
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
@@ -37,13 +40,10 @@ def test_the_first_administrator_is_made_once(deployment, query, capsys) -> None
     assert query("SELECT kind, status FROM organisation") == [("operator", "active")]
 
     with TestClient(create_app(get_settings())) as client:
-        signed_in = client.post(
-            "/sign-in/password",
-            json={"email": "first@example.test", "password": GOOD_PASSWORD},
-            headers={"Idempotency-Key": "k" * 16},
-        ).json()
-        headers = {"Authorization": f"Bearer {signed_in['token']}"}
-        session = client.get("/session", headers=headers).json()
+        soon = datetime.now(timezone.utc) + timedelta(minutes=1)
+        service = Service(client.app, client, FrozenClock(soon))
+        admin = service.sign_in_staff("first@example.test", "+254712000009")
+        session = admin.session()
     assert session["organisations"][0]["roles"] == ["system_admin"]
 
 
