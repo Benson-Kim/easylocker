@@ -7,9 +7,18 @@
   padding: var(--el-space-md);
 }
 
-.language {
+.bar {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--el-shell-top-bar);
+  padding: 0 var(--el-space-md);
+  background: var(--el-color-ink);
+  color: var(--el-color-on-dark);
+}
+
+.appName {
+  font-weight: var(--el-font-bold);
 }
 
 .form {
@@ -22,6 +31,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--el-space-xs);
+}
+
+.choices [aria-pressed="true"] {
+  background: var(--el-color-brand-soft);
 }
 
 .quiet {

@@ -116,7 +116,9 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
     return (
       <>
         <PageHeader title={t("parcel.title")} detail={<p role="status">{t("parcel.loading")}</p>} />
-        <Skeleton active={false} paragraph={{ rows: 6 }} aria-hidden />
+        <div aria-hidden>
+          <Skeleton active={false} paragraph={{ rows: 6 }} />
+        </div>
       </>
     );
   }

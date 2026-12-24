@@ -79,7 +79,7 @@ function RefusalNotice({ refusal, method }: { refusal: SignInRefusal; method: Si
 
 function PasswordFields({ workflow }: { workflow: SignInWorkflow }) {
   const { t } = useLanguage();
-  const { values, problems, change, choose } = workflow;
+  const { values, problems, change } = workflow;
   return (
     <>
       <Field label={t("signIn.email")} problem={problems.email && t(problems.email)}>
@@ -108,8 +108,6 @@ function PasswordFields({ workflow }: { workflow: SignInWorkflow }) {
           />
         )}
       </Field>
-      <p>{t("signIn.forgotten.body")}</p>
-      <Button onClick={() => choose("phone")}>{t("signIn.forgotten.action")}</Button>
     </>
   );
 }
@@ -182,40 +180,51 @@ export function SignInView(workflow: SignInWorkflow) {
     submit();
   };
   return (
-    <main className={styles.page}>
-      <div className={styles.language}>
+    <>
+      <header className={styles.bar}>
+        <span className={styles.appName}>{t("app.name")}</span>
         <LanguageSwitch />
-      </div>
-      <PageHeader title={t("signIn.title")} detail={<p>{t("app.name")}</p>} />
-      <div role="group" aria-label={t("signIn.method")} className={styles.choices}>
-        {METHODS.map((one) => (
-          <Button
-            key={one}
-            type={one === method ? "primary" : "default"}
-            ghost={one === method}
-            aria-pressed={one === method}
-            disabled={isBusy}
-            onClick={() => choose(one)}
-          >
-            {t(`signIn.method.${one}`)}
+      </header>
+      <main className={styles.page}>
+        <PageHeader title={t("signIn.title")} />
+        <div role="group" aria-label={t("signIn.method")} className={styles.choices}>
+          {METHODS.map((one) => (
+            <Button
+              key={one}
+              type={one === method ? "primary" : "default"}
+              ghost={one === method}
+              aria-pressed={one === method}
+              disabled={isBusy}
+              onClick={() => choose(one)}
+            >
+              {t(`signIn.method.${one}`)}
+            </Button>
+          ))}
+        </div>
+        {refusal ? <RefusalNotice refusal={refusal} method={method} /> : null}
+        {/* POST, so a submit before the page is ready never puts a password in the address bar. */}
+        <form method="post" noValidate className={styles.form} onSubmit={onSubmit}>
+          {method === "password" ? (
+            <PasswordFields workflow={workflow} />
+          ) : isWaitingForCode ? (
+            <CodeField workflow={workflow} />
+          ) : (
+            <PhoneField workflow={workflow} />
+          )}
+          <Button type="primary" htmlType="submit" loading={isBusy}>
+            {action}
           </Button>
-        ))}
-      </div>
-      {refusal ? <RefusalNotice refusal={refusal} method={method} /> : null}
-      {/* POST, so a submit before the page is ready never puts a password in the address bar. */}
-      <form method="post" noValidate className={styles.form} onSubmit={onSubmit}>
+        </form>
         {method === "password" ? (
-          <PasswordFields workflow={workflow} />
-        ) : isWaitingForCode ? (
-          <CodeField workflow={workflow} />
-        ) : (
-          <PhoneField workflow={workflow} />
-        )}
-        <Button type="primary" htmlType="submit" loading={isBusy}>
-          {action}
-        </Button>
-      </form>
-      <p className={styles.quiet}>{t("signIn.help")}</p>
-    </main>
+          <div className={styles.form}>
+            <p>{t("signIn.forgotten.body")}</p>
+            <Button disabled={isBusy} onClick={() => choose("phone")}>
+              {t("signIn.forgotten.action")}
+            </Button>
+          </div>
+        ) : null}
+        <p className={styles.quiet}>{t("signIn.help")}</p>
+      </main>
+    </>
   );
 }

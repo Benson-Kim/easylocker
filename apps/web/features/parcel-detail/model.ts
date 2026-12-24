@@ -67,7 +67,9 @@ const destinationLabels = {
 function recipientItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
   const { recipient, destination } = parcel;
   const { address, place, name } = destination;
-  const where = [name, address?.text, address?.landmark, place?.area].filter(Boolean).join(", ");
+  // The API names an address after its landmark or its text, so the name would be said twice.
+  const parts = address ? [address.text, address.landmark] : [name, place?.area];
+  const where = parts.filter(Boolean).join(", ");
   return [
     { label: t("parcel.recipient.name"), value: recipient.name },
     { label: t("parcel.recipient.phone"), value: recipient.phone },

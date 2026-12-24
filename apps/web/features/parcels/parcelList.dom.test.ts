@@ -1,0 +1,204 @@
+// @vitest-environment happy-dom
+import { cleanup, screen, waitFor } from "@testing-library/react";
+import { createElement, useState } from "react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+import { button, lost, press, refused, setScreen, showPage, type } from "../../lib/testing/page";
+import { noFilters } from "./model";
+import { ParcelList } from "./ParcelList";
+import type { ParcelListPort, ParcelPage, ParcelSummary, UnsentBooking } from "./port";
+import type { ParcelListOptions } from "./useParcelList";
+
+vi.mock("next/navigation", () => ({
+  useServerInsertedHTML: () => undefined,
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+const load = vi.fn<ParcelListPort["load"]>();
+const port: ParcelListPort = { load };
+const parcel = (n: number, more: Partial<ParcelSummary> = {}): ParcelSummary => ({
+  id: `p${n}`,
+  trackingNumber: "4821709355128",
+  recipientName: `Recipient ${n}`,
+  destination: { kind: "locker", place: "Kisumu Mega Plaza" },
+  status: "IN_LOCKER",
+  deliveryUnconfirmed: false,
+  payOnDelivery: { minor: 240_000, currency: "KES" },
+  bookedAt: Date.parse("2026-12-22T07:00:00Z"),
+  ...more,
+});
+const page = (more: Partial<ParcelPage> = {}): ParcelPage => ({
+  asOf: Date.now(),
+  parcels: [parcel(1)],
+  nextCursor: null,
+  ...more,
+});
+const waiting: UnsentBooking = {
+  key: "d1",
+  href: "/book?draft=d1",
+  recipientName: "Faith Wanjiku",
+  destination: { kind: "door", place: "Nyeri" },
+  payOnDelivery: null,
+  savedAt: Date.now(),
+  state: "NOT_SENT",
+};
+
+function Page(options: Partial<ParcelListOptions>) {
+  const [filters, onFilter] = useState(noFilters);
+  const fixed = { port, unsent: [], online: true, canBook: true };
+  return createElement(ParcelList, { ...fixed, ...options, filters, onFilter });
+}
+const open = (options: Partial<ParcelListOptions> = {}) => showPage(createElement(Page, options));
+const asked = () => load.mock.calls.at(-1) ?? [];
+
+beforeEach(() => {
+  load.mockReset().mockResolvedValue(page());
+  setScreen("phone");
+});
+afterEach(cleanup);
+
+describe("the parcel list", () => {
+  test.each(["phone", "wide"] as const)(
+    "shows every fact of a parcel on a %s screen",
+    async (size) => {
+      setScreen(size);
+      open();
+      const link = await screen.findByRole("link", { name: /Recipient 1|4821/ });
+      expect(link.getAttribute("href")).toBe("/parcels/p1");
+      for (const text of [
+        /4821.7093.55128/,
+        /Kisumu Mega Plaza/,
+        /In locker/,
+        /KES.2,400/,
+        /22 December/,
+      ]) {
+        expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+      }
+      expect(screen.getByText(/^As of \d\d:\d\d$/)).toBeTruthy();
+    },
+  );
+
+  test("says it is loading", () => {
+    load.mockReturnValue(new Promise(() => undefined));
+    open();
+    expect(screen.getByRole("status").textContent).toContain("Loading your parcels");
+  });
+
+  test("an empty list invites a first booking, and only if the person may book", async () => {
+    load.mockResolvedValue(page({ parcels: [] }));
+    open();
+    expect(await screen.findByText("No parcels yet")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Book a parcel" })).toBeTruthy();
+    cleanup();
+    open({ canBook: false });
+    await screen.findByText("No parcels yet");
+    expect(screen.queryByRole("link", { name: "Book a parcel" })).toBeNull();
+  });
+
+  test("an error shows the reference and can be tried again", async () => {
+    load.mockRejectedValue(refused(500, "internal", { reference: "E7K4MQ29" }));
+    open();
+    expect(await screen.findByText(/E7K4.MQ29/)).toBeTruthy();
+    load.mockResolvedValue(page());
+    await press(button("Try again"));
+    expect(await screen.findByText("Recipient 1")).toBeTruthy();
+  });
+
+  test("no permission names the role that gives it", async () => {
+    load.mockRejectedValue(refused(403, "missing_permission", { givenByRole: "seller_admin" }));
+    open();
+    expect(await screen.findByText(/It comes with the role Seller manager/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  test("offline still shows what is saved on this device", async () => {
+    load.mockRejectedValue(lost());
+    open({ online: false, unsent: [waiting] });
+    expect(await screen.findByText("We could not reach our system")).toBeTruthy();
+    expect(screen.getByText("Faith Wanjiku")).toBeTruthy();
+    expect(screen.getByText(/Not a booking yet/)).toBeTruthy();
+  });
+
+  test("coming back online loads again by itself", async () => {
+    const { rerender } = open({ online: false });
+    await screen.findByText("Recipient 1");
+    const before = load.mock.calls.length;
+    const { pageElement } = await import("../../lib/testing/page");
+    rerender(pageElement(createElement(Page, { online: true })));
+    await waitFor(() => expect(load.mock.calls.length).toBeGreaterThan(before));
+  });
+
+  test("an old list says how old it is and offers a refresh", async () => {
+    load.mockResolvedValue(page({ asOf: Date.now() - 32 * 60_000 }));
+    open();
+    expect(await screen.findByText(/This list is 32 minutes old/)).toBeTruthy();
+    load.mockRejectedValue(lost());
+    await press(button("Refresh"));
+    expect(await screen.findByText("We could not refresh this list")).toBeTruthy();
+    expect(screen.getByText("Recipient 1")).toBeTruthy();
+  });
+});
+
+describe("finding a parcel", () => {
+  test("a search goes to the server and starts from the first page", async () => {
+    load.mockResolvedValue(page({ nextCursor: "c2" }));
+    open();
+    await screen.findByText("Recipient 1");
+    await press(button("Next"));
+    expect(asked()[1]).toBe("c2");
+    type("Search by code, name or phone", "Achieng");
+    await press(button("Find"));
+    expect(asked()[0]).toMatchObject({ search: "Achieng" });
+    expect(asked()[1]).toBeNull();
+  });
+
+  test("what needs attention is one press away and can be undone", async () => {
+    open();
+    await screen.findByText("Recipient 1");
+    load.mockResolvedValue(page({ parcels: [] }));
+    await press(button("Needs my attention"));
+    expect(asked()[0]).toMatchObject({ needsAttention: true });
+    expect(button("Needs my attention").getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByText("No parcel matches")).toBeTruthy();
+    const [clear] = screen.getAllByRole("button", { name: "Show all parcels" });
+    if (clear) await press(clear);
+    expect(asked()[0]).toEqual(noFilters);
+  });
+
+  test("dates and destinations are sent as filters and counted", async () => {
+    open();
+    await screen.findByText("Recipient 1");
+    await press(button("Filters"));
+    type("Booked from", "2026-12-01");
+    await press(screen.getByRole("checkbox", { name: "Locker" }));
+    expect(asked()[0]).toMatchObject({ bookedFrom: "2026-12-01", destinations: ["LOCKER"] });
+    expect(button("Filters: 2")).toBeTruthy();
+  });
+
+  test("a filter the server refuses can still be changed", async () => {
+    open();
+    await screen.findByText("Recipient 1");
+    load.mockRejectedValue(refused(422, "validation_failed"));
+    await press(button("Needs my attention"));
+    expect(await screen.findByText("We could not load your parcels")).toBeTruthy();
+    expect(button("Show all parcels")).toBeTruthy();
+  });
+
+  test("paging follows the cursors and goes back the same way", async () => {
+    load.mockImplementation(async (_, cursor) =>
+      cursor === null
+        ? page({ nextCursor: "c2" })
+        : page({ parcels: [parcel(2)], nextCursor: null }),
+    );
+    open({ unsent: [waiting] });
+    await screen.findByText("Recipient 1");
+    expect(screen.getByText("Faith Wanjiku")).toBeTruthy();
+    await press(button("Next"));
+    expect(await screen.findByText("Recipient 2")).toBeTruthy();
+    expect(screen.queryByText("Faith Wanjiku")).toBeNull();
+    expect(button("Next").hasAttribute("disabled")).toBe(true);
+    await press(button("Previous"));
+    expect(await screen.findByText("Recipient 1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "4" })).toBeNull();
+  });
+});

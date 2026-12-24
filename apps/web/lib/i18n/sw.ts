@@ -193,10 +193,10 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
     "Kifurushi {count} kimehifadhiwa kwenye kompyuta hii pekee. Ukiondoka sasa, kitafutwa na hakiwezi kurudishwa.",
   "signOut.consequence.computer.other":
     "Vifurushi {count} vimehifadhiwa kwenye kompyuta hii pekee. Ukiondoka sasa, vitafutwa na haviwezi kurudishwa.",
-  "signOut.advice.phone.one": "Usiondoke. Mtandao ukirudi, fungua ukurasa huu ili kitumwe.",
-  "signOut.advice.phone.other": "Usiondoke. Mtandao ukirudi, fungua ukurasa huu ili vitumwe.",
-  "signOut.advice.computer.one": "Usiondoke. Mtandao ukirudi, acha ukurasa huu wazi ili kitumwe.",
-  "signOut.advice.computer.other": "Usiondoke. Mtandao ukirudi, acha ukurasa huu wazi ili vitumwe.",
+  "signOut.advice.phone.one": "Usiondoke. Kifungue kwenye vifurushi vyako ukitume kwanza.",
+  "signOut.advice.phone.other": "Usiondoke. Vifungue kwenye vifurushi vyako uvitume kwanza.",
+  "signOut.advice.computer.one": "Usiondoke. Kifungue kwenye vifurushi vyako ukitume kwanza.",
+  "signOut.advice.computer.other": "Usiondoke. Vifungue kwenye vifurushi vyako uvitume kwanza.",
   "signOut.stay": "Usiondoke",
   "signOut.confirm.one": "Ondoka na ukifute",
   "signOut.confirm.other": "Ondoka na uvifute",
@@ -333,7 +333,7 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "pager.page": "Ukurasa {page}",
 
   "destination.door": "Mlangoni",
-  "destination.point": "Kituo cha kuchukulia",
+  "destination.point": "Kituo cha kuchukua",
   "destination.locker": "Kabati",
 
   "service.SAME_DAY": "Siku hiyo hiyo",
@@ -401,7 +401,7 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "signIn.tooMany.later": "Kuingia kumesimama kwa sasa. Jaribu tena baada ya dakika chache.",
   "signIn.broken.title": "Hatukuweza kukuingiza",
 
-  "parcels.column.date": "Kilisajiliwa",
+  "parcels.column.date": "Lini",
   "parcels.column.payOnDelivery": "Kulipa wakati wa kupokea",
   "parcels.bookedOn": "Kilisajiliwa {date}",
   "parcels.pages": "Kurasa za vifurushi",

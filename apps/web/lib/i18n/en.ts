@@ -126,14 +126,11 @@ export const en = {
     "{count} booking is saved only on this computer. If you sign out now, it is deleted and cannot be brought back.",
   "signOut.consequence.computer.other":
     "{count} bookings are saved only on this computer. If you sign out now, they are deleted and cannot be brought back.",
-  "signOut.advice.phone.one":
-    "Stay signed in. When the network is back, open this page to send it.",
-  "signOut.advice.phone.other":
-    "Stay signed in. When the network is back, open this page to send them.",
-  "signOut.advice.computer.one":
-    "Stay signed in. When the network is back, keep this page open to send it.",
+  "signOut.advice.phone.one": "Stay signed in. Open it from your parcels and send it first.",
+  "signOut.advice.phone.other": "Stay signed in. Open them from your parcels and send them first.",
+  "signOut.advice.computer.one": "Stay signed in. Open it from your parcels and send it first.",
   "signOut.advice.computer.other":
-    "Stay signed in. When the network is back, keep this page open to send them.",
+    "Stay signed in. Open them from your parcels and send them first.",
   "signOut.stay": "Stay signed in",
   "signOut.confirm.one": "Sign out and delete it",
   "signOut.confirm.other": "Sign out and delete them",
@@ -395,7 +392,7 @@ export const en = {
   "signIn.tooMany.later": "Sign-in is stopped for now. Try again in a few minutes.",
   "signIn.broken.title": "We could not sign you in",
 
-  "parcels.column.date": "Booked",
+  "parcels.column.date": "When",
   "parcels.column.payOnDelivery": "Pay on delivery",
   "parcels.bookedOn": "Booked {date}",
   "parcels.pages": "Pages of parcels",

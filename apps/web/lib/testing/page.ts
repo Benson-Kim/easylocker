@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen } from "@testing-library/react";
 import { createElement, type ReactElement, StrictMode } from "react";
 
 import { ThemeProvider } from "../../theme/ThemeProvider";
@@ -9,6 +9,9 @@ import { ClockProvider } from "../clock/ClockProvider";
 import { TimeZoneProvider } from "../format/TimeZoneProvider";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import type { Language } from "../i18n/translate";
+
+// The first page of a file waits for its modules, which takes seconds on a busy machine.
+configure({ asyncUtilTimeout: 5_000 });
 
 export const NOW = Date.parse("2026-12-24T11:12:00Z");
 
