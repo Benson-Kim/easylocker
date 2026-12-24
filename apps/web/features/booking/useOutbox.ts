@@ -36,8 +36,12 @@ export interface OutboxOptions {
 
 const none: readonly Draft[] = [];
 
+/** Also a 429, but it answers this very booking and can last a day, so asking again is no use. */
+const PAY_ON_DELIVERY_PAUSED = "pay_on_delivery_paused";
+
 /** Turned away before the booking itself was read. An earlier try may still have gone through. */
 function isNotLookedAt({ status, code }: Problem): boolean {
+  if (code === PAY_ON_DELIVERY_PAUSED) return false;
   return [401, 403, 429].includes(status) || code === ORGANISATION_CHANGED;
 }
 

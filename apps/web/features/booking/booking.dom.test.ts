@@ -194,6 +194,13 @@ describe("when the server says no", () => {
     await waitFor(() => expect(document.activeElement).toBe(amount));
   });
 
+  test("paused pay on delivery is a refusal, not something to keep asking", async () => {
+    await refuse(refused(429, "pay_on_delivery_paused", { retryAt: Date.now() + 3_600_000 }));
+    expect((await screen.findAllByText(/paused for your organisation/)).length).toBeGreaterThan(0);
+    expect(kept()[0]).toMatchObject({ attempt: null });
+    expect(port.book).toHaveBeenCalledTimes(1);
+  });
+
   test("a field error lands on its field and keeps the rest", async () => {
     const fields = [
       { location: ["body", "recipient", "phone", "number"], kind: "value", message: "no" },

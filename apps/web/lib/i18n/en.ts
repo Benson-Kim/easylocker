@@ -608,6 +608,8 @@ export const en = {
   "book.refused.placeFull": "This place is full. Choose another.",
   "book.refused.mustPrepay":
     "This recipient has to pay before we send. Take the payment first, then book with nothing to pay on delivery.",
+  "book.refused.payOnDeliveryPaused":
+    "Pay on delivery is paused for your organisation for now. Leave this amount empty to book, or try again later.",
   "book.refused.organisationChanged":
     "You changed organisation in another tab. This booking is saved on this device for the organisation it was made for.",
   "book.refused.noPermission": "Your account may not book parcels here.",

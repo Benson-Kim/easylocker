@@ -614,6 +614,8 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "book.refused.placeFull": "Kituo hiki kimejaa. Chagua kingine.",
   "book.refused.mustPrepay":
     "Mpokeaji huyu lazima alipe kabla hatujatuma. Pokea malipo kwanza, kisha utume bila cha kulipa wakati wa kupokea.",
+  "book.refused.payOnDeliveryPaused":
+    "Kulipa wakati wa kupokea kumesimamishwa kwa shirika lako kwa sasa. Acha kiasi hiki wazi ili utume, au jaribu tena baadaye.",
   "book.refused.organisationChanged":
     "Ulibadilisha shirika kwenye kichupo kingine. Maelezo haya yamehifadhiwa kwenye kifaa hiki kwa shirika lililohusika.",
   "book.refused.noPermission": "Akaunti yako hairuhusiwi kutuma vifurushi hapa.",

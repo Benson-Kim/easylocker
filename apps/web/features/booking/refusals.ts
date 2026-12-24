@@ -32,6 +32,7 @@ const refusals: Readonly<Record<string, Refusal>> = {
   no_capacity: { message: "book.refused.placeFull", field: "place" },
   parcel_does_not_fit: { message: "book.problem.tooBig", field: "place" },
   recipient_must_prepay: { message: "book.refused.mustPrepay", field: "payOnDelivery" },
+  pay_on_delivery_paused: { message: "book.refused.payOnDeliveryPaused", field: "payOnDelivery" },
   phone_not_confirmed: { message: "book.problem.phoneAgain", field: "phoneAgain" },
   invalid_phone: { message: "book.problem.phone", field: "phone" },
   prohibited_items_not_accepted: { message: "book.problem.acceptsRule", field: "acceptsRule" },
