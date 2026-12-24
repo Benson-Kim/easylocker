@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "Two to ten digits, the last a check digit, with an optional RO prefix that is removed.",
   "rule": "normalise_identifier",
+  "runtimes": ["python", "typescript"],
   "confidence": "unverified",
   "cases": [
     {
@@ -11,7 +13,10 @@
         "kind": "CUI",
         "value": "14399840"
       },
-      "expected": "14399840"
+      "expected": {
+        "value": "14399840",
+        "recognised": true
+      }
     },
     {
       "name": "with prefix",
@@ -21,7 +26,10 @@
         "kind": "CUI",
         "value": "RO 14399840"
       },
-      "expected": "14399840"
+      "expected": {
+        "value": "14399840",
+        "recognised": true
+      }
     },
     {
       "name": "lower-case prefix",
@@ -31,7 +39,10 @@
         "kind": "CUI",
         "value": "ro14399840"
       },
-      "expected": "14399840"
+      "expected": {
+        "value": "14399840",
+        "recognised": true
+      }
     },
     {
       "name": "shortest",
@@ -41,7 +52,23 @@
         "kind": "CUI",
         "value": "19"
       },
-      "expected": "19"
+      "expected": {
+        "value": "19",
+        "recognised": true
+      }
+    },
+    {
+      "name": "remainder ten becomes zero",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "230"
+      },
+      "expected": {
+        "value": "230",
+        "recognised": true
+      }
     },
     {
       "name": "wrong check digit",

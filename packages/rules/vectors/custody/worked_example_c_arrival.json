@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "Two shops claim one parcel.",
   "rule": "judge_event",
+  "runtimes": ["python", "typescript", "firmware"],
   "cases": [
     {
       "name": "shop Y's receipt applies first",
@@ -25,12 +27,14 @@
           "sequence": 10,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "shop-1",
-            "status": "ACTIVE",
+            "status_at_receipt": "ACTIVE",
             "revoked_at_sequence": null,
             "rider_id": null,
             "location_id": "shop",
@@ -43,9 +47,11 @@
               "kind": "RIDER",
               "id": "r1"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -57,7 +63,9 @@
       "expected": {
         "outcome": "APPLY",
         "reason": null,
-        "flags": []
+        "flags": [],
+        "movement": "TRANSFER",
+        "reported_by": "RECEIVING"
       }
     },
     {
@@ -83,12 +91,14 @@
           "sequence": 10,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "shopx-1",
-            "status": "ACTIVE",
+            "status_at_receipt": "ACTIVE",
             "revoked_at_sequence": null,
             "rider_id": null,
             "location_id": "shopx",
@@ -101,9 +111,11 @@
               "kind": "LOCATION",
               "id": "shop"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -115,7 +127,9 @@
       "expected": {
         "outcome": "PENDING",
         "reason": null,
-        "flags": []
+        "flags": [],
+        "movement": "TRANSFER",
+        "reported_by": "RECEIVING"
       }
     }
   ]

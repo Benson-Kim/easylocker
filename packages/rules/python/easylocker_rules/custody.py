@@ -1,7 +1,9 @@
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
-from typing import Literal
+from typing import Literal, get_args
+
+from easylocker_rules.checks import require_flag, require_integer, require_member
 
 HolderKind = Literal["SELLER", "RIDER", "LOCATION", "COMPARTMENT", "RECIPIENT", "OPERATOR"]
 MovementKind = Literal[
@@ -15,67 +17,125 @@ MovementKind = Literal[
     "TAKE_CUSTODY",
 ]
 EventKind = MovementKind | Literal["MANUAL"]
+Side = Literal["RELEASING", "RECEIVING"]
 GrantPurpose = Literal["COLLECT", "TRANSFER", "DEPOSIT", "HANDOVER", "RETURN", "SERVICE"]
 DeviceStatus = Literal["REGISTERED", "ACTIVE", "SUSPENDED", "REVOKED"]
+SequenceStatus = Literal["NEW", "SAME_EVENT", "DIFFERENT_EVENT"]
+ParcelState = Literal[
+    "BOOKED",
+    "READY",
+    "IN_TRANSIT",
+    "AT_HUB",
+    "OUT_FOR_DELIVERY",
+    "AT_POINT",
+    "IN_LOCKER",
+    "DISPUTED",
+    "EXPIRED",
+    "RETURNING",
+    "IN_CUSTODY",
+    "DELIVERED",
+    "RETURNED",
+    "CANCELLED",
+    "LOST",
+    "DAMAGED",
+    "DISPOSED",
+]
 Outcome = Literal["APPLY", "DUPLICATE", "PENDING", "CONFLICT", "QUARANTINED"]
 Reason = Literal[
     "MALFORMED",
     "BAD_SIGNATURE",
     "BROKEN_CHAIN",
+    "SEQUENCE_REUSED",
     "REVOKED_DEVICE",
+    "DEVICE_NOT_ACTIVE",
     "WRONG_DEVICE",
-    "AFTER_TERMINAL",
+    "BAD_TIME",
     "BAD_GRANT",
     "GRANT_REUSED",
+    "AFTER_TERMINAL",
+    "WRONG_STATE",
     "NOT_HOLDER",
 ]
-Flag = Literal["FLAG_DEVICE", "KNOWN_RISK"]
+Flag = Literal["FLAG_DEVICE", "CLOCK_SUSPECT", "CONFIRMS_PAIR", "UNCONFIRMED", "KNOWN_RISK"]
 
-TERMINAL_STATES = frozenset({"DELIVERED", "RETURNED", "CANCELLED", "LOST", "DAMAGED", "DISPOSED"})
+TERMINAL_STATES: frozenset[ParcelState] = frozenset(
+    {"DELIVERED", "RETURNED", "CANCELLED", "LOST", "DAMAGED", "DISPOSED"}
+)
+
+_CLOSED_TO_DELIVERY: frozenset[ParcelState] = frozenset(
+    {"BOOKED", "DISPUTED", "IN_CUSTODY", "RETURNING"}
+)
+_PAIRED: frozenset[MovementKind] = frozenset({"TRANSFER", "RETURN"})
 
 
 @dataclass(frozen=True)
-class _Movement:
-    from_kinds: frozenset[HolderKind]
-    to_kinds: frozenset[HolderKind]
-    purpose: GrantPurpose | None = None
-    grant_optional_to: frozenset[HolderKind] = frozenset()
+class Credential:
+    """What a hand-off between two kinds of holder needs. `purpose` is None when no code exists."""
 
-    def allows(self, from_kind: HolderKind, to_kind: HolderKind) -> bool:
-        return from_kind in self.from_kinds and to_kind in self.to_kinds
-
-    def needs_grant(self, to_kind: HolderKind) -> bool:
-        return self.purpose is not None and to_kind not in self.grant_optional_to
+    purpose: GrantPurpose | None
+    required: bool
+    reporters: tuple[Side, ...]
 
 
-_CARRIERS: frozenset[HolderKind] = frozenset({"RIDER", "LOCATION"})
-_STORES: frozenset[HolderKind] = frozenset({"LOCATION", "COMPARTMENT"})
+_EITHER_SIDE = Credential("TRANSFER", False, ("RELEASING", "RECEIVING"))
+_EITHER_SIDE_WITH_CODE = Credential("TRANSFER", True, ("RELEASING", "RECEIVING"))
 
-_MOVEMENTS: Mapping[MovementKind, tuple[_Movement, ...]] = MappingProxyType(
+_ROUTES: tuple[
+    tuple[MovementKind, tuple[HolderKind, ...], tuple[HolderKind, ...], Credential], ...
+] = (
+    ("COLLECT", ("SELLER",), ("RIDER",), Credential("COLLECT", True, ("RECEIVING",))),
+    ("COLLECT", ("SELLER",), ("LOCATION",), Credential("COLLECT", False, ("RECEIVING",))),
+    ("TRANSFER", ("RIDER",), ("RIDER",), _EITHER_SIDE_WITH_CODE),
+    ("TRANSFER", ("RIDER",), ("LOCATION",), _EITHER_SIDE),
+    ("TRANSFER", ("LOCATION",), ("RIDER", "LOCATION"), _EITHER_SIDE),
+    ("DEPOSIT", ("RIDER",), ("COMPARTMENT",), Credential("DEPOSIT", True, ("RECEIVING",))),
+    (
+        "HANDOVER",
+        ("RIDER", "LOCATION", "COMPARTMENT"),
+        ("RECIPIENT",),
+        Credential("HANDOVER", True, ("RELEASING",)),
+    ),
+    (
+        "PUT_BACK",
+        ("RECIPIENT",),
+        ("LOCATION", "COMPARTMENT"),
+        Credential(None, False, ("RECEIVING",)),
+    ),
+    ("RETURN", ("RIDER",), ("RIDER",), _EITHER_SIDE_WITH_CODE),
+    ("RETURN", ("RIDER",), ("LOCATION",), _EITHER_SIDE),
+    ("RETURN", ("LOCATION", "COMPARTMENT", "OPERATOR"), ("RIDER", "LOCATION"), _EITHER_SIDE),
+    (
+        "RETURN_HANDOVER",
+        ("RIDER", "LOCATION"),
+        ("SELLER",),
+        Credential("RETURN", True, ("RELEASING",)),
+    ),
+    (
+        "TAKE_CUSTODY",
+        ("SELLER", "RIDER", "LOCATION", "COMPARTMENT", "RECIPIENT"),
+        ("OPERATOR",),
+        Credential(None, False, ("RECEIVING",)),
+    ),
+)
+
+_CREDENTIALS: Mapping[tuple[MovementKind, HolderKind, HolderKind], Credential] = MappingProxyType(
     {
-        "COLLECT": (
-            _Movement(frozenset({"SELLER"}), _CARRIERS, "COLLECT", frozenset({"LOCATION"})),
-        ),
-        "TRANSFER": (
-            _Movement(frozenset({"RIDER"}), frozenset({"LOCATION"}), "TRANSFER", _CARRIERS),
-            _Movement(frozenset({"LOCATION"}), _CARRIERS, "TRANSFER", _CARRIERS),
-        ),
-        "DEPOSIT": (_Movement(frozenset({"RIDER"}), frozenset({"COMPARTMENT"}), "DEPOSIT"),),
-        "HANDOVER": (_Movement(_CARRIERS | _STORES, frozenset({"RECIPIENT"}), "HANDOVER"),),
-        "PUT_BACK": (_Movement(frozenset({"RECIPIENT"}), _STORES),),
-        "RETURN": (
-            _Movement(
-                _CARRIERS | _STORES | frozenset({"OPERATOR"}), _CARRIERS, "TRANSFER", _CARRIERS
-            ),
-        ),
-        "RETURN_HANDOVER": (_Movement(_CARRIERS, frozenset({"SELLER"}), "RETURN"),),
-        "TAKE_CUSTODY": (
-            _Movement(
-                _CARRIERS | _STORES | frozenset({"SELLER", "RECIPIENT"}), frozenset({"OPERATOR"})
-            ),
-        ),
+        (kind, from_kind, to_kind): credential
+        for kind, from_kinds, to_kinds, credential in _ROUTES
+        for from_kind in from_kinds
+        for to_kind in to_kinds
     }
 )
+
+
+def _movement_between(from_kind: HolderKind, to_kind: HolderKind) -> MovementKind | None:
+    return next((kind for kind, *ends in _CREDENTIALS if ends == [from_kind, to_kind]), None)
+
+
+def credential_for(from_kind: HolderKind, to_kind: HolderKind) -> Credential | None:
+    """None when no movement joins these kinds. A return leg needs the same as a transfer."""
+    movement = _movement_between(from_kind, to_kind)
+    return None if movement is None else _CREDENTIALS[movement, from_kind, to_kind]
 
 
 @dataclass(frozen=True)
@@ -95,33 +155,43 @@ class CustodyEvent:
     grant_id: str | None
     occurred_at_ms: int
 
-    def movement(self) -> tuple[MovementKind, _Movement] | None:
-        """A MANUAL event takes the rules of the movement its holders describe."""
+    def __post_init__(self) -> None:
+        require_integer(self.occurred_at_ms)
+
+    def movement(self) -> MovementKind | None:
+        """A MANUAL event is judged as the movement its holders describe."""
+        ends = self.from_holder.kind, self.to_holder.kind
         if self.from_holder == self.to_holder:
             return None
-        for kind, variants in _MOVEMENTS.items():
-            if self.kind not in (kind, "MANUAL"):
-                continue
-            for movement in variants:
-                if movement.allows(self.from_holder.kind, self.to_holder.kind):
-                    return kind, movement
-        return None
+        if self.kind == "MANUAL":
+            return _movement_between(*ends)
+        return self.kind if (self.kind, *ends) in _CREDENTIALS else None
 
 
 @dataclass(frozen=True)
 class Device:
     id: str
-    status: DeviceStatus
+    status_at_receipt: DeviceStatus
     revoked_at_sequence: int | None = None
     rider_id: str | None = None
     location_id: str | None = None
     compartment_ids: frozenset[str] = frozenset()
     is_operations: bool = False
 
-    def accepts_sequence(self, sequence: int) -> bool:
-        if self.status == "ACTIVE":
-            return True
-        return self.revoked_at_sequence is not None and sequence <= self.revoked_at_sequence
+    def __post_init__(self) -> None:
+        require_member(self.status_at_receipt, get_args(DeviceStatus))
+        require_flag(self.is_operations)
+        if self.revoked_at_sequence is not None:
+            require_integer(self.revoked_at_sequence)
+
+    def standing_problem(self, sequence: int) -> Reason | None:
+        if self.status_at_receipt == "ACTIVE":
+            return None
+        if self.status_at_receipt != "REVOKED":
+            return "DEVICE_NOT_ACTIVE"
+        if self.revoked_at_sequence is not None and sequence <= self.revoked_at_sequence:
+            return None
+        return "REVOKED_DEVICE"
 
     def speaks_for(self, holder: Holder) -> bool:
         if holder.kind == "RIDER":
@@ -132,33 +202,59 @@ class Device:
             return holder.id in self.compartment_ids
         return holder.kind == "OPERATOR" and self.is_operations
 
-    def may_report(self, event: CustodyEvent) -> bool:
-        if event.to_holder.kind == "OPERATOR":
-            return self.speaks_for(event.to_holder)
-        return self.speaks_for(event.from_holder) or self.speaks_for(event.to_holder)
-
 
 @dataclass(frozen=True)
 class Receipt:
-    """What the server established about the signed envelope when the event arrived."""
+    """What the server established about the signed envelope when the event arrived.
+
+    `prev_hash_matches` compares with the stored event at `sequence - 1`, never the newest one.
+    `previous_effective_at_ms` is `effective_time_ms` of that same event.
+    """
 
     sequence: int
     signature_valid: bool
     prev_hash_matches: bool
-    sequence_seen: bool
+    sequence_status: SequenceStatus
+    received_at_ms: int
+    previous_effective_at_ms: int | None
+
+    def __post_init__(self) -> None:
+        require_integer(self.sequence, minimum=1)
+        require_flag(self.signature_valid)
+        require_flag(self.prev_hash_matches)
+        require_member(self.sequence_status, get_args(SequenceStatus))
+        require_integer(self.received_at_ms)
+        if self.previous_effective_at_ms is not None:
+            require_integer(self.previous_effective_at_ms)
 
 
 @dataclass(frozen=True)
 class Delivery:
+    """The applied HANDOVER that made the parcel DELIVERED."""
+
     device_id: str
-    occurred_at_ms: int
+    from_holder: Holder
+    effective_at_ms: int
+
+    def __post_init__(self) -> None:
+        require_integer(self.effective_at_ms)
 
 
 @dataclass(frozen=True)
 class Parcel:
-    state: str
+    state: ParcelState
     holder: Holder
+    payment_outstanding: bool = False
     delivery: Delivery | None = None
+
+    def __post_init__(self) -> None:
+        require_member(self.state, get_args(ParcelState))
+        require_flag(self.payment_outstanding)
+
+    def forbids(self, movement: MovementKind) -> bool:
+        if movement in ("HANDOVER", "DEPOSIT"):
+            return self.state in _CLOSED_TO_DELIVERY
+        return movement == "COLLECT" and self.state == "BOOKED" and self.payment_outstanding
 
 
 @dataclass(frozen=True)
@@ -169,21 +265,44 @@ class Grant:
     purpose: GrantPurpose
     not_before_ms: int
     expires_at_ms: int
+    offline_cap_ms: int
+    bound_rider_id: str | None = None
     consumed: bool = False
     consumed_handover_id: str | None = None
     revoked: bool = False
+    locked: bool = False
 
-    def covers(self, event: CustodyEvent, purpose: GrantPurpose | None, skew_ms: int) -> bool:
+    def __post_init__(self) -> None:
+        require_member(self.purpose, get_args(GrantPurpose))
+        require_integer(self.not_before_ms)
+        require_integer(self.expires_at_ms, minimum=self.not_before_ms + 1)
+        require_integer(self.offline_cap_ms)
+        for flag in (self.consumed, self.revoked, self.locked):
+            require_flag(flag)
+
+    def covers(self, event: CustodyEvent, purpose: GrantPurpose | None) -> bool:
+        riders = [
+            holder.id for holder in (event.from_holder, event.to_holder) if holder.kind == "RIDER"
+        ]
         return (
             self.id == event.grant_id
             and self.parcel_id == event.parcel_id
             and self.leg_id in (None, event.leg_id)
             and self.purpose == purpose
-            and self.not_before_ms - skew_ms <= event.occurred_at_ms < self.expires_at_ms + skew_ms
+            and (self.bound_rider_id is None or self.bound_rider_id in riders)
+            and not self.locked
         )
 
-    def spent_elsewhere(self, handover_id: str) -> bool:
-        return self.consumed and self.consumed_handover_id != handover_id
+    def in_time(self, effective_ms: int, received_ms: int, skew_ms: int) -> bool:
+        return (
+            self.not_before_ms - skew_ms <= effective_ms < self.expires_at_ms + skew_ms
+            and received_ms - effective_ms <= self.offline_cap_ms
+        )
+
+    def spent_for(self, event: CustodyEvent, movement: MovementKind) -> bool:
+        if not self.consumed:
+            return False
+        return movement not in _PAIRED or self.consumed_handover_id != event.handover_id
 
 
 @dataclass(frozen=True)
@@ -191,14 +310,22 @@ class AppliedHandover:
     """The already applied event that carries the judged event's handover_id, if any."""
 
     handover_id: str
+    parcel_id: str
     device_id: str
+    reported_by: Side
     from_holder: Holder
     to_holder: Holder
 
-    def is_other_half_of(self, event: CustodyEvent, device_id: str) -> bool:
+    def __post_init__(self) -> None:
+        require_member(self.reported_by, get_args(Side))
+
+    def is_completed_by(self, event: CustodyEvent, device: Device) -> bool:
+        other = self.to_holder if self.reported_by == "RELEASING" else self.from_holder
         return (
-            self.device_id != device_id
+            self.device_id != device.id
+            and device.speaks_for(other)
             and self.handover_id == event.handover_id
+            and self.parcel_id == event.parcel_id
             and self.from_holder == event.from_holder
             and self.to_holder == event.to_holder
         )
@@ -210,91 +337,179 @@ class CustodySettings:
     dispute_window_ms: int
     pending_window_ms: int
 
+    def __post_init__(self) -> None:
+        for value in (self.clock_skew_ms, self.dispute_window_ms, self.pending_window_ms):
+            require_integer(value)
+
 
 @dataclass(frozen=True)
 class CustodyContext:
+    """`parcel` is None while the server does not know the parcel."""
+
     device: Device
-    parcel: Parcel
+    parcel: Parcel | None
     grant: Grant | None
+    paper_code_valid: bool
     applied_handover: AppliedHandover | None
     settings: CustodySettings
+
+    def __post_init__(self) -> None:
+        require_flag(self.paper_code_valid)
 
 
 @dataclass(frozen=True)
 class Decision:
+    """`movement` is what was judged, also for MANUAL. `reported_by` is the reporting side."""
+
     outcome: Outcome
     reason: Reason | None = None
     flags: tuple[Flag, ...] = ()
+    movement: MovementKind | None = None
+    reported_by: Side | None = None
+
+
+def effective_time_ms(occurred_at_ms: int, previous_effective_at_ms: int | None) -> int:
+    require_integer(occurred_at_ms)
+    if previous_effective_at_ms is None:
+        return occurred_at_ms
+    require_integer(previous_effective_at_ms)
+    return max(occurred_at_ms, previous_effective_at_ms)
+
+
+def judge_envelope(receipt: Receipt, device: Device) -> Decision | None:
+    """Judge what every device event shares, custody or not. None means it may be used."""
+    if not receipt.signature_valid:
+        return Decision("QUARANTINED", "BAD_SIGNATURE", ("FLAG_DEVICE",))
+    if not receipt.prev_hash_matches:
+        return Decision("QUARANTINED", "BROKEN_CHAIN", ("FLAG_DEVICE",))
+    if receipt.sequence_status == "SAME_EVENT":
+        return Decision("DUPLICATE")
+    if receipt.sequence_status == "DIFFERENT_EVENT":
+        return Decision("QUARANTINED", "SEQUENCE_REUSED", ("FLAG_DEVICE",))
+    problem = device.standing_problem(receipt.sequence)
+    return None if problem is None else Decision("CONFLICT", problem)
 
 
 def judge_event(event: CustodyEvent | None, receipt: Receipt, context: CustodyContext) -> Decision:
     """Judge a newly received event. `event` is None when its payload did not parse."""
     if event is None or event.movement() is None:
         return Decision("QUARANTINED", "MALFORMED")
-    if not receipt.signature_valid:
-        return Decision("QUARANTINED", "BAD_SIGNATURE", ("FLAG_DEVICE",))
-    if not receipt.prev_hash_matches:
-        return Decision("QUARANTINED", "BROKEN_CHAIN", ("FLAG_DEVICE",))
-    if receipt.sequence_seen:
-        return Decision("DUPLICATE")
-    if not context.device.accepts_sequence(receipt.sequence):
-        return Decision("CONFLICT", "REVOKED_DEVICE")
-    if not context.device.may_report(event):
-        return Decision("CONFLICT", "WRONG_DEVICE")
-    return _judge_against_parcel(event, context)
+    return judge_envelope(receipt, context.device) or _judge_movement(event, receipt, context)
 
 
 def rejudge_pending_event(
-    event: CustodyEvent, context: CustodyContext, received_at_ms: int, now_ms: int
+    event: CustodyEvent, receipt: Receipt, context: CustodyContext, now_ms: int
 ) -> Decision:
-    """Judge a stored PENDING event again. Its receipt checks passed when it arrived."""
-    decision = _judge_against_parcel(event, context)
-    window_over = now_ms - received_at_ms >= context.settings.pending_window_ms
+    """Judge a stored PENDING event again, with the receipt and device status it arrived with."""
+    require_integer(now_ms)
+    decision = _judge_movement(event, receipt, context)
+    window_over = now_ms - receipt.received_at_ms >= context.settings.pending_window_ms
     if decision.outcome == "PENDING" and window_over:
-        return Decision("CONFLICT", "NOT_HOLDER")
+        return replace(decision, outcome="CONFLICT", reason="NOT_HOLDER")
     return decision
 
 
-def _judge_against_parcel(event: CustodyEvent, context: CustodyContext) -> Decision:
-    resolved = event.movement()
-    if resolved is None:
+def _judge_movement(event: CustodyEvent, receipt: Receipt, context: CustodyContext) -> Decision:
+    movement = event.movement()
+    if movement is None:
         return Decision("QUARANTINED", "MALFORMED")
-    kind, movement = resolved
-    applied = context.applied_handover
+    credential = _CREDENTIALS[movement, event.from_holder.kind, event.to_holder.kind]
+    reported_by = _reporting_side(event, credential, context.device)
+    decision = (
+        Decision("CONFLICT", "WRONG_DEVICE")
+        if reported_by is None
+        else _judge_reported(event, movement, credential, reported_by, receipt, context)
+    )
+    previous = receipt.previous_effective_at_ms
+    clock_went_back = previous is not None and event.occurred_at_ms < previous
+    flags: tuple[Flag, ...] = ("CLOCK_SUSPECT",) if clock_went_back else ()
+    return replace(
+        decision, flags=flags + decision.flags, movement=movement, reported_by=reported_by
+    )
+
+
+def _reporting_side(event: CustodyEvent, credential: Credential, device: Device) -> Side | None:
+    if "RECEIVING" in credential.reporters and device.speaks_for(event.to_holder):
+        return "RECEIVING"
+    if "RELEASING" in credential.reporters and device.speaks_for(event.from_holder):
+        return "RELEASING"
+    return None
+
+
+def _judge_reported(
+    event: CustodyEvent,
+    movement: MovementKind,
+    credential: Credential,
+    reported_by: Side,
+    receipt: Receipt,
+    context: CustodyContext,
+) -> Decision:
+    settings, parcel, applied = context.settings, context.parcel, context.applied_handover
+    if event.occurred_at_ms > receipt.received_at_ms + settings.clock_skew_ms:
+        return Decision("CONFLICT", "BAD_TIME")
+    if parcel is None:
+        return Decision("PENDING")
     if (
-        kind in ("TRANSFER", "RETURN")
+        movement in _PAIRED
         and applied is not None
-        and applied.is_other_half_of(event, context.device.id)
+        and applied.is_completed_by(event, context.device)
     ):
-        return Decision("DUPLICATE")
-
-    grant = context.grant
-    if event.grant_id is None:
-        if movement.needs_grant(event.to_holder.kind):
-            return Decision("CONFLICT", "BAD_GRANT")
-    elif grant is None or not grant.covers(event, movement.purpose, context.settings.clock_skew_ms):
-        return Decision("CONFLICT", "BAD_GRANT")
-    elif grant.spent_elsewhere(event.handover_id):
-        return Decision("CONFLICT", "GRANT_REUSED")
-
-    refusal = _terminal_refusal(kind, event, context)
+        return Decision("DUPLICATE", flags=("CONFIRMS_PAIR",))
+    effective_ms = effective_time_ms(event.occurred_at_ms, receipt.previous_effective_at_ms)
+    refusal = (
+        _credential_problem(event, movement, credential, effective_ms, receipt, context)
+        or _terminal_problem(event, movement, effective_ms, parcel, context)
+        or ("WRONG_STATE" if parcel.forbids(movement) else None)
+    )
     if refusal is not None:
         return Decision("CONFLICT", refusal)
-    if event.from_holder != context.parcel.holder:
+    if event.from_holder != parcel.holder:
         return Decision("PENDING")
-    used_revoked = event.grant_id is not None and grant is not None and grant.revoked
-    return Decision("APPLY", flags=("KNOWN_RISK",) if used_revoked else ())
+    flags: tuple[Flag, ...] = ()
+    if movement in _PAIRED and reported_by == "RELEASING" and event.grant_id is None:
+        flags = ("UNCONFIRMED",)
+    elif event.grant_id is not None and context.grant is not None and context.grant.revoked:
+        flags = ("KNOWN_RISK",)
+    return Decision("APPLY", flags=flags)
 
 
-def _terminal_refusal(
-    kind: MovementKind, event: CustodyEvent, context: CustodyContext
+def _credential_problem(
+    event: CustodyEvent,
+    movement: MovementKind,
+    credential: Credential,
+    effective_ms: int,
+    receipt: Receipt,
+    context: CustodyContext,
 ) -> Reason | None:
-    parcel = context.parcel
+    if event.grant_id is None:
+        paper_missing = event.kind == "MANUAL" and not context.paper_code_valid
+        return "BAD_GRANT" if credential.required or paper_missing else None
+    grant = context.grant
+    if (
+        grant is None
+        or not grant.covers(event, credential.purpose)
+        or not grant.in_time(effective_ms, receipt.received_at_ms, context.settings.clock_skew_ms)
+    ):
+        return "BAD_GRANT"
+    return "GRANT_REUSED" if grant.spent_for(event, movement) else None
+
+
+def _terminal_problem(
+    event: CustodyEvent,
+    movement: MovementKind,
+    effective_ms: int,
+    parcel: Parcel,
+    context: CustodyContext,
+) -> Reason | None:
     if parcel.state not in TERMINAL_STATES:
         return None
-    if kind != "PUT_BACK" or parcel.state != "DELIVERED" or parcel.delivery is None:
-        return "AFTER_TERMINAL"
-    if parcel.delivery.device_id != context.device.id:
-        return "WRONG_DEVICE"
-    elapsed = event.occurred_at_ms - parcel.delivery.occurred_at_ms
-    return None if 0 <= elapsed < context.settings.dispute_window_ms else "AFTER_TERMINAL"
+    delivery = parcel.delivery
+    may_put_back = (
+        movement == "PUT_BACK"
+        and parcel.state == "DELIVERED"
+        and delivery is not None
+        and delivery.device_id == context.device.id
+        and delivery.from_holder == event.to_holder
+        and 0 <= effective_ms - delivery.effective_at_ms < context.settings.dispute_window_ms
+    )
+    return None if may_put_back else "AFTER_TERMINAL"

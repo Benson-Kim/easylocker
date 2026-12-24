@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "Asking for an unregistered combination is a caller error, not an invalid identifier.",
   "rule": "normalise_identifier",
+  "runtimes": ["python", "typescript"],
   "cases": [
     {
       "name": "unknown country",
@@ -29,10 +31,10 @@
     {
       "name": "kind for another party type",
       "input": {
-        "country": "KE",
+        "country": "RO",
         "party_type": "individual",
-        "kind": "BUSINESS_REGISTRATION",
-        "value": "PVT-AB12CDE"
+        "kind": "CUI",
+        "value": "14399840"
       },
       "expected": {
         "error": "INVALID_INPUT"

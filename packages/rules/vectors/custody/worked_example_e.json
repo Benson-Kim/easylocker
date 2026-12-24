@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "A phone reported lost. The revocation point is sequence 210.",
   "rule": "judge_event",
+  "runtimes": ["python", "typescript", "firmware"],
   "cases": [
     {
       "name": "event 211",
@@ -25,12 +27,14 @@
           "sequence": 211,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "phone-r1",
-            "status": "REVOKED",
+            "status_at_receipt": "REVOKED",
             "revoked_at_sequence": 210,
             "rider_id": "r1",
             "location_id": null,
@@ -43,9 +47,11 @@
               "kind": "RIDER",
               "id": "r1"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -57,7 +63,9 @@
       "expected": {
         "outcome": "CONFLICT",
         "reason": "REVOKED_DEVICE",
-        "flags": []
+        "flags": [],
+        "movement": null,
+        "reported_by": null
       }
     },
     {
@@ -83,12 +91,14 @@
           "sequence": 212,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "phone-r1",
-            "status": "REVOKED",
+            "status_at_receipt": "REVOKED",
             "revoked_at_sequence": 210,
             "rider_id": "r1",
             "location_id": null,
@@ -101,9 +111,11 @@
               "kind": "RIDER",
               "id": "r1"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -115,7 +127,9 @@
       "expected": {
         "outcome": "CONFLICT",
         "reason": "REVOKED_DEVICE",
-        "flags": []
+        "flags": [],
+        "movement": null,
+        "reported_by": null
       }
     },
     {
@@ -141,12 +155,14 @@
           "sequence": 213,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "phone-r1",
-            "status": "REVOKED",
+            "status_at_receipt": "REVOKED",
             "revoked_at_sequence": 210,
             "rider_id": "r1",
             "location_id": null,
@@ -159,9 +175,11 @@
               "kind": "RIDER",
               "id": "r1"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -173,7 +191,9 @@
       "expected": {
         "outcome": "CONFLICT",
         "reason": "REVOKED_DEVICE",
-        "flags": []
+        "flags": [],
+        "movement": null,
+        "reported_by": null
       }
     },
     {
@@ -199,12 +219,14 @@
           "sequence": 214,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "phone-r1",
-            "status": "REVOKED",
+            "status_at_receipt": "REVOKED",
             "revoked_at_sequence": 210,
             "rider_id": "r1",
             "location_id": null,
@@ -217,9 +239,11 @@
               "kind": "RIDER",
               "id": "r1"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -231,7 +255,9 @@
       "expected": {
         "outcome": "CONFLICT",
         "reason": "REVOKED_DEVICE",
-        "flags": []
+        "flags": [],
+        "movement": null,
+        "reported_by": null
       }
     },
     {
@@ -257,12 +283,14 @@
           "sequence": 215,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "phone-r1",
-            "status": "REVOKED",
+            "status_at_receipt": "REVOKED",
             "revoked_at_sequence": 210,
             "rider_id": "r1",
             "location_id": null,
@@ -275,9 +303,11 @@
               "kind": "RIDER",
               "id": "r1"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -289,7 +319,9 @@
       "expected": {
         "outcome": "CONFLICT",
         "reason": "REVOKED_DEVICE",
-        "flags": []
+        "flags": [],
+        "movement": null,
+        "reported_by": null
       }
     },
     {
@@ -315,12 +347,14 @@
           "sequence": 216,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "phone-r1",
-            "status": "REVOKED",
+            "status_at_receipt": "REVOKED",
             "revoked_at_sequence": 210,
             "rider_id": "r1",
             "location_id": null,
@@ -333,9 +367,11 @@
               "kind": "RIDER",
               "id": "r1"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -347,7 +383,9 @@
       "expected": {
         "outcome": "CONFLICT",
         "reason": "REVOKED_DEVICE",
-        "flags": []
+        "flags": [],
+        "movement": null,
+        "reported_by": null
       }
     },
     {
@@ -373,12 +411,14 @@
           "sequence": 217,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "phone-r1",
-            "status": "REVOKED",
+            "status_at_receipt": "REVOKED",
             "revoked_at_sequence": 210,
             "rider_id": "r1",
             "location_id": null,
@@ -391,9 +431,11 @@
               "kind": "RIDER",
               "id": "r1"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -405,7 +447,9 @@
       "expected": {
         "outcome": "CONFLICT",
         "reason": "REVOKED_DEVICE",
-        "flags": []
+        "flags": [],
+        "movement": null,
+        "reported_by": null
       }
     },
     {
@@ -431,12 +475,14 @@
           "sequence": 218,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "phone-r1",
-            "status": "REVOKED",
+            "status_at_receipt": "REVOKED",
             "revoked_at_sequence": 210,
             "rider_id": "r1",
             "location_id": null,
@@ -449,9 +495,11 @@
               "kind": "RIDER",
               "id": "r1"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -463,7 +511,9 @@
       "expected": {
         "outcome": "CONFLICT",
         "reason": "REVOKED_DEVICE",
-        "flags": []
+        "flags": [],
+        "movement": null,
+        "reported_by": null
       }
     },
     {
@@ -489,12 +539,14 @@
           "sequence": 219,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "phone-r1",
-            "status": "REVOKED",
+            "status_at_receipt": "REVOKED",
             "revoked_at_sequence": 210,
             "rider_id": "r1",
             "location_id": null,
@@ -507,9 +559,11 @@
               "kind": "RIDER",
               "id": "r1"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -521,7 +575,9 @@
       "expected": {
         "outcome": "CONFLICT",
         "reason": "REVOKED_DEVICE",
-        "flags": []
+        "flags": [],
+        "movement": null,
+        "reported_by": null
       }
     }
   ]

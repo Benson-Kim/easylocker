@@ -1,34 +1,69 @@
 # Shared rules
 
-Pure rules that more than one runtime needs, written once in Python (`python/easylocker_rules`) and once in TypeScript (`src`). The JSON files in `vectors/` are the specification both must pass, and the firmware will run them too. Nothing here reads a clock, a random source, a database or a file.
+Pure rules that more than one runtime needs, written once in Python (`python/easylocker_rules`) and once in TypeScript (`src`). The JSON files in `vectors/` are the specification both must pass, and the firmware will run its share of them too. The rules read no clock, random source, database or file. `HandoverCodeChecker` is the one exception: it owns stored state, through a store and a clock you pass in.
 
 ## Vectors
 
-Each file names one `rule` and lists cases of `name`, `input` and `expected`. Keys are snake case; the TypeScript suite converts them. Times are whole milliseconds since 1970 UTC. An expected value of `{"error": "INVALID_INPUT"}` means the caller broke the contract and the rule raises `InvalidRuleInputError`. A file with `"confidence": "unverified"` describes a format that has not been checked against an official source.
+`vector.schema.json` describes the format, and the TypeScript suite checks every file against it. Each file names one `rule` and lists cases of `name`, `input` and `expected`.
+
+- Keys are snake case; the TypeScript suite converts them. Times are whole milliseconds since 1970 UTC.
+- `runtimes` lists who must pass the file. The firmware needs only `custody/` and `verifier/`.
+- An expected value of `{"error": "INVALID_INPUT"}` means the caller broke the contract and the rule raises `InvalidRuleInputError`.
+- A case with `"layer": "parse"` cannot be written in a typed runtime such as C. That runtime skips it and must refuse the same input while parsing.
+- `"confidence": "unverified"` marks a format not confirmed by an official source.
 
 To change a rule, change its vector first, watch both suites fail, then change both implementations.
 
 ## What the caller must do
 
-- **Tracking number:** pass a cryptographic random source, and rely on the unique index for collisions.
-- **Handover code:** store the returned state durably before showing the result or opening a door, and run one verification at a time per device. Stop offering a grant once a revocation arrives. On a runtime without Web Crypto (React Native), pass an `HmacSha256` implementation.
-- **Custody:** present events from one device in sequence order and hold back anything after a gap, because the hash chain cannot be checked across one. Fill `CustodyContext` under the parcel's row lock. Use `judgeEvent` on arrival and `rejudgePendingEvent` afterwards.
+**Tracking number**
+- Pass a cryptographic random source, retry when the unique index reports a collision, and rate limit public lookup.
 
-## Custody: where the document left a choice
+**Handover code**
+- Use `HandoverCodeChecker` on a device. It runs one check at a time and saves before giving the outcome. The plain functions leave both to you.
+- Use `check` when the parcel is known, and `checkKeypad` when only a suffix and a code are typed.
+- Losing the stored state gives fresh attempts and forgets used codes. Keep it, and the key, in hardware-backed storage where there is any. The server's single consumption is the real control.
+- Keep a grant's record until the grant has expired, or a clock set back could reuse it.
+- A clock that once ran ahead expires grants early, because the latest time seen wins. Correct `last_seen_ms` only from server time.
+- Stop offering a grant once its revocation arrives.
+- The device key is a random secret per device, never the signing key or anything derived from it.
+- The rule accepts 4 to 10 digits. The issuer picks one length; six is a sensible start.
+- A typed code is no protection against the releasing party, whose device holds the key and the verifier. Tell the recipient at once when a parcel is marked delivered.
+- On a runtime without Web Crypto (React Native), pass an `HmacSha256` implementation.
+- Never log a `CodeEntry`, a verifier or a device key.
 
-`docs/domain/custody.md` is the source. These are the readings the vectors fix.
+**Custody**
+- Validate each payload before building the event, and pass `null` when it does not parse. TypeScript cannot tell `1.0` from `1`.
+- Present one device's events in sequence order and hold back anything after a gap.
+- `prev_hash_matches` compares with the stored event at `sequence - 1`. Comparing with the newest event would flag honest resends.
+- `status_at_receipt` is the device's status when the event arrived, not when it is judged. Keep the receipt with a pending event and pass it again.
+- Store `effective_time_ms` with every event, custody or not. Run `judge_envelope` for events that are not custody events.
+- Fill `CustodyContext` under the parcel's row lock. Look up `applied_handover` by `handover_id` and parcel, and store the decision's `reported_by` with each applied event.
+- Judge pending events again in server receipt order until none changes.
+- On `CONFIRMS_PAIR`, mark the first event confirmed. On `UNCONFIRMED`, start the alert timer.
+- The rule does not judge: whether `RETURN` is on a return leg, door events for `DEPOSIT`, the item being inside for `PUT_BACK`, the two approvers and reason for `TAKE_CUSTODY`, the signed booking for a drop-off, or payment.
+- `MANUAL` on a return leg between a rider and a location is reported as `TRANSFER`. The leg says which it is.
+
+**Identifiers**
+- `recognised: false` means warn, never refuse.
+- A match does not prove that the number exists. Romanian birth dates in the future are accepted, and Kenyan registration numbers with leading zeros are kept as typed.
+
+## Custody: readings the vectors fix
+
+`docs/domain/custody.md` is the specification. Where it leaves room, the vectors settle it like this.
 
 | Topic | Reading |
 |---|---|
-| Order of checks | 1, 2, 3, 4, 5, 9, 7, 8, 6, 10. Example D needs `GRANT_REUSED` on a parcel that is already delivered, so the grant checks come before the terminal check. The second half of a transfer often arrives after delivery, so the pair check does too |
-| `PUT_BACK` | The only movement out of `DELIVERED`. Another device gives `WRONG_DEVICE`; outside the window gives `AFTER_TERMINAL` |
-| Other half of a pair | Same `handover_id`, another device, and the same two holders. Also applies to `RETURN` |
-| Re-checking a pending event | Runs only the parcel checks. The receipt checks were settled on arrival |
-| Pending window | Counted from server receipt, and ends exactly at the limit |
-| Revocation point | The recorded sequence itself is still accepted. A suspended or unpaired device gives `REVOKED_DEVICE` |
-| Missing grant | `BAD_GRANT` wherever a code is required. Not required for `TRANSFER`, `RETURN`, `PUT_BACK`, `TAKE_CUSTODY`, or `COLLECT` at a location |
-| Grant for a transfer | Needs a `TRANSFER` purpose, so a recipient's code cannot authorise one |
-| Skew allowance | Applied to both ends of the grant's validity |
-| `MANUAL` | Takes the rules of the movement its two holders describe, including the need for a code |
-| `TAKE_CUSTODY` | Only an operations device may report it |
-| Movements not in the event table | `QUARANTINED` as malformed, including rider to rider |
+| Paper code | Stands in only where the movement itself needs no code. A `MANUAL` handover to a recipient still needs the recipient's code, because a handover without one can never read as delivered |
+| Unknown parcel | `PENDING` straight after the time check. Its grant or paper code cannot be judged until the parcel exists |
+| Offline cap | Measured from the event's effective time to server receipt. Exactly at the cap is still in time |
+| `CLOCK_SUSPECT` | Set when `occurred_at` is earlier than the effective time of the device's previous event. Added to any outcome after the envelope checks |
+| Device that speaks for both sides | Counts as the receiver, and cannot confirm itself |
+| Bound rider | Must be one of the event's two holders |
+| `PUT_BACK` on another device, to another holder or too late | `AFTER_TERMINAL` |
+| Reused sequence number | Reason `SEQUENCE_REUSED` |
+| Pair of `TRANSFER` and `RETURN` | The kinds are not compared, because a keyed event may name either |
+
+## Open question
+
+A correct code entered again returns `ALREADY_USED`, and so does a wrong one. If a door jams after acceptance, the customer cannot prove themselves again on that device. The locker flow must decide how to release the parcel.

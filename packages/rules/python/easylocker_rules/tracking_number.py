@@ -2,6 +2,7 @@ import re
 from collections.abc import Callable
 
 from easylocker_rules.errors import InvalidRuleInputError
+from easylocker_rules.text import clean_pasted
 
 RANDOM_DIGITS = 12
 
@@ -39,7 +40,7 @@ def generate_tracking_number(random_below: Callable[[int], int]) -> str:
 
 
 def parse_tracking_number(text: str) -> str | None:
-    compact = _SEPARATORS.sub("", text)
+    compact = _SEPARATORS.sub("", clean_pasted(text))
     if not _FORMAT.fullmatch(compact) or _damm(compact) != 0:
         return None
     return compact

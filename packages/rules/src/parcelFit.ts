@@ -1,4 +1,4 @@
-import { InvalidRuleInputError } from "./errors";
+import { requireInteger } from "./checks";
 
 export type FitProblem = "TOO_LARGE" | "TOO_HEAVY";
 
@@ -11,9 +11,7 @@ export interface ParcelSize {
 
 function sortedSides(size: ParcelSize): number[] {
   const sides = [size.lengthMm, size.widthMm, size.heightMm];
-  if (![...sides, size.weightG].every((value) => Number.isSafeInteger(value) && value > 0)) {
-    throw new InvalidRuleInputError("sizes and weights must be positive whole numbers");
-  }
+  for (const value of [...sides, size.weightG]) requireInteger(value, 1);
   return sides.sort((a, b) => a - b);
 }
 

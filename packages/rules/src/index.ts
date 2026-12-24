@@ -1,3 +1,4 @@
+export * from "./codeChecker";
 export * from "./custody";
 export * from "./errors";
 export * from "./handoverCode";

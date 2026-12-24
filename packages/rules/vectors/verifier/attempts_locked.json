@@ -1,28 +1,50 @@
 {
-  "description": "The grant locks when failed attempts reach its limit, and the right code no longer helps.",
+  "format_version": 1,
+  "description": "A grant locks when its own failed attempts reach its limit. Other grants are not affected.",
   "rule": "verify_handover_code",
+  "runtimes": ["python", "typescript", "firmware"],
   "cases": [
     {
       "name": "last allowed attempt can succeed",
       "input": {
         "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
         "grant": {
-          "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
-          "verifier": "1b4a9510de4f99cfe42011d8485af3279921bef8e9f780631b74b3120facaf7b",
-          "not_before_ms": 1798070400000,
-          "expires_at_ms": 1798156800000,
-          "attempt_limit": 5
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
         },
         "code": "482915",
         "phone_suffix": "5678",
-        "failed_attempts": 4,
-        "used_grant_ids": [],
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 4,
+              "used": false
+            }
+          }
+        },
         "now_ms": 1798074000000
       },
       "expected": {
         "outcome": "ACCEPTED",
-        "failed_attempts": 4,
-        "used_grant_ids": ["3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b"]
+        "state": {
+          "last_seen_ms": 1798074000000,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 4,
+              "used": true
+            }
+          }
+        }
       }
     },
     {
@@ -30,22 +52,42 @@
       "input": {
         "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
         "grant": {
-          "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
-          "verifier": "1b4a9510de4f99cfe42011d8485af3279921bef8e9f780631b74b3120facaf7b",
-          "not_before_ms": 1798070400000,
-          "expires_at_ms": 1798156800000,
-          "attempt_limit": 5
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
         },
         "code": "000000",
         "phone_suffix": "5678",
-        "failed_attempts": 4,
-        "used_grant_ids": [],
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 4,
+              "used": false
+            }
+          }
+        },
         "now_ms": 1798074000000
       },
       "expected": {
         "outcome": "WRONG_CODE",
-        "failed_attempts": 5,
-        "used_grant_ids": []
+        "state": {
+          "last_seen_ms": 1798074000000,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 5,
+              "used": false
+            }
+          }
+        }
       }
     },
     {
@@ -53,22 +95,42 @@
       "input": {
         "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
         "grant": {
-          "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
-          "verifier": "1b4a9510de4f99cfe42011d8485af3279921bef8e9f780631b74b3120facaf7b",
-          "not_before_ms": 1798070400000,
-          "expires_at_ms": 1798156800000,
-          "attempt_limit": 5
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
         },
         "code": "482915",
         "phone_suffix": "5678",
-        "failed_attempts": 5,
-        "used_grant_ids": [],
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 5,
+              "used": false
+            }
+          }
+        },
         "now_ms": 1798074000000
       },
       "expected": {
         "outcome": "LOCKED",
-        "failed_attempts": 5,
-        "used_grant_ids": []
+        "state": {
+          "last_seen_ms": 1798074000000,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 5,
+              "used": false
+            }
+          }
+        }
       }
     },
     {
@@ -76,22 +138,42 @@
       "input": {
         "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
         "grant": {
-          "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
-          "verifier": "1b4a9510de4f99cfe42011d8485af3279921bef8e9f780631b74b3120facaf7b",
-          "not_before_ms": 1798070400000,
-          "expires_at_ms": 1798156800000,
-          "attempt_limit": 5
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
         },
         "code": "482915",
         "phone_suffix": "5678",
-        "failed_attempts": 9,
-        "used_grant_ids": [],
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 9,
+              "used": false
+            }
+          }
+        },
         "now_ms": 1798074000000
       },
       "expected": {
         "outcome": "LOCKED",
-        "failed_attempts": 9,
-        "used_grant_ids": []
+        "state": {
+          "last_seen_ms": 1798074000000,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 9,
+              "used": false
+            }
+          }
+        }
       }
     },
     {
@@ -99,22 +181,42 @@
       "input": {
         "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
         "grant": {
-          "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
-          "verifier": "1b4a9510de4f99cfe42011d8485af3279921bef8e9f780631b74b3120facaf7b",
-          "not_before_ms": 1798070400000,
-          "expires_at_ms": 1798156800000,
-          "attempt_limit": 5
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
         },
         "code": "482915",
         "phone_suffix": "5678",
-        "failed_attempts": 5,
-        "used_grant_ids": [],
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 5,
+              "used": false
+            }
+          }
+        },
         "now_ms": 1798160400000
       },
       "expected": {
         "outcome": "LOCKED",
-        "failed_attempts": 5,
-        "used_grant_ids": []
+        "state": {
+          "last_seen_ms": 1798160400000,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 5,
+              "used": false
+            }
+          }
+        }
       }
     },
     {
@@ -122,22 +224,89 @@
       "input": {
         "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
         "grant": {
-          "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
-          "verifier": "1b4a9510de4f99cfe42011d8485af3279921bef8e9f780631b74b3120facaf7b",
-          "not_before_ms": 1798070400000,
-          "expires_at_ms": 1798156800000,
-          "attempt_limit": 1
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 1
+          },
+          "verifier": "7da4b15172d7d7271f09605330888fdd9d9aa074b5f9b0a820d697a1ff85d3a4"
         },
         "code": "482915",
         "phone_suffix": "5678",
-        "failed_attempts": 1,
-        "used_grant_ids": [],
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 1,
+              "used": false
+            }
+          }
+        },
         "now_ms": 1798074000000
       },
       "expected": {
         "outcome": "LOCKED",
-        "failed_attempts": 1,
-        "used_grant_ids": []
+        "state": {
+          "last_seen_ms": 1798074000000,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 1,
+              "used": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "another grant's failures do not count",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "9a7c6e50-1b2d-4c3f-a4e5-f60718293a4b": {
+              "failed_attempts": 9,
+              "used": false
+            }
+          }
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "outcome": "ACCEPTED",
+        "state": {
+          "last_seen_ms": 1798074000000,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 0,
+              "used": true
+            },
+            "9a7c6e50-1b2d-4c3f-a4e5-f60718293a4b": {
+              "failed_attempts": 9,
+              "used": false
+            }
+          }
+        }
       }
     }
   ]

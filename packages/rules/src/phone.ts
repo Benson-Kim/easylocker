@@ -1,4 +1,5 @@
 import { InvalidRuleInputError } from "./errors";
+import { cleanPasted } from "./text";
 
 interface PhoneCountry {
   readonly callingCode: string;
@@ -32,7 +33,7 @@ export function normalisePhone(text: string, defaultCountry: string): string | n
   if (home === undefined) {
     throw new InvalidRuleInputError("no phone rule is registered for this country");
   }
-  const compact = text.replace(/[ .()\u00a0-]/g, "");
+  const compact = cleanPasted(text).replace(/[ .()-]/g, "");
   const international = /^(?:\+|00)([0-9]+)$/.exec(compact)?.[1];
   if (international !== undefined) {
     for (const country of PHONE_COUNTRIES.values()) {

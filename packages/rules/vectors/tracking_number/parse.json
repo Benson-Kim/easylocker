@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "Returns the plain thirteen digits, or null.",
   "rule": "parse_tracking_number",
+  "runtimes": ["python", "typescript"],
   "cases": [
     {
       "name": "plain",
@@ -20,6 +22,13 @@
       "name": "grouped with hyphens",
       "input": {
         "text": "4829-1507-3612-0"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "en dashes and direction marks",
+      "input": {
+        "text": "\u200e4829\u2013150736120\u200f"
       },
       "expected": "4829150736120"
     },

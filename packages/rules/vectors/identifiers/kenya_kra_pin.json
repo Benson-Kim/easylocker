@@ -1,7 +1,8 @@
 {
-  "description": "Shape only: A (individual) or P (business), nine digits, one letter. No check-letter algorithm is known.",
+  "format_version": 1,
+  "description": "Shape published by the revenue authority: A or P, nine digits, one letter. A business may hold an A PIN because sole traders do. No rule for the final letter is published, so a match does not prove the PIN exists.",
   "rule": "normalise_identifier",
-  "confidence": "unverified",
+  "runtimes": ["python", "typescript"],
   "cases": [
     {
       "name": "individual",
@@ -11,17 +12,36 @@
         "kind": "KRA_PIN",
         "value": "A123456789B"
       },
-      "expected": "A123456789B"
+      "expected": {
+        "value": "A123456789B",
+        "recognised": true
+      }
     },
     {
-      "name": "business",
+      "name": "company",
       "input": {
         "country": "KE",
         "party_type": "business",
         "kind": "KRA_PIN",
         "value": "P051234567X"
       },
-      "expected": "P051234567X"
+      "expected": {
+        "value": "P051234567X",
+        "recognised": true
+      }
+    },
+    {
+      "name": "sole trader registered as a business",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "KRA_PIN",
+        "value": "A123456789B"
+      },
+      "expected": {
+        "value": "A123456789B",
+        "recognised": true
+      }
     },
     {
       "name": "lower case and spaces",
@@ -31,25 +51,18 @@
         "kind": "KRA_PIN",
         "value": " a123 456 789b "
       },
-      "expected": "A123456789B"
+      "expected": {
+        "value": "A123456789B",
+        "recognised": true
+      }
     },
     {
-      "name": "business PIN for an individual",
+      "name": "company PIN for an individual",
       "input": {
         "country": "KE",
         "party_type": "individual",
         "kind": "KRA_PIN",
         "value": "P051234567X"
-      },
-      "expected": null
-    },
-    {
-      "name": "individual PIN for a business",
-      "input": {
-        "country": "KE",
-        "party_type": "business",
-        "kind": "KRA_PIN",
-        "value": "A123456789B"
       },
       "expected": null
     },
@@ -60,6 +73,16 @@
         "party_type": "individual",
         "kind": "KRA_PIN",
         "value": "A12345678B"
+      },
+      "expected": null
+    },
+    {
+      "name": "ten digits",
+      "input": {
+        "country": "KE",
+        "party_type": "individual",
+        "kind": "KRA_PIN",
+        "value": "A1234567890B"
       },
       "expected": null
     },
@@ -100,6 +123,26 @@
         "party_type": "individual",
         "kind": "KRA_PIN",
         "value": "B123456789B"
+      },
+      "expected": null
+    },
+    {
+      "name": "other first letter for a business",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "KRA_PIN",
+        "value": "C123456789B"
+      },
+      "expected": null
+    },
+    {
+      "name": "non-ASCII letter",
+      "input": {
+        "country": "KE",
+        "party_type": "individual",
+        "kind": "KRA_PIN",
+        "value": "A123456789\u0392"
       },
       "expected": null
     }

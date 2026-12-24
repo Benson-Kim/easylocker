@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "One code used at two offline devices of the same point.",
   "rule": "judge_event",
+  "runtimes": ["python", "typescript", "firmware"],
   "cases": [
     {
       "name": "the first handover applies",
@@ -25,12 +27,14 @@
           "sequence": 10,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "shop-1",
-            "status": "ACTIVE",
+            "status_at_receipt": "ACTIVE",
             "revoked_at_sequence": null,
             "rider_id": null,
             "location_id": "shop",
@@ -43,6 +47,7 @@
               "kind": "LOCATION",
               "id": "shop"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": {
@@ -52,10 +57,14 @@
             "purpose": "HANDOVER",
             "not_before_ms": 1798070400000,
             "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
             "consumed": false,
             "consumed_handover_id": null,
-            "revoked": false
+            "revoked": false,
+            "locked": false
           },
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -67,7 +76,9 @@
       "expected": {
         "outcome": "APPLY",
         "reason": null,
-        "flags": []
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
       }
     },
     {
@@ -93,12 +104,14 @@
           "sequence": 10,
           "signature_valid": true,
           "prev_hash_matches": true,
-          "sequence_seen": false
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
         },
         "context": {
           "device": {
             "id": "shop-2",
-            "status": "ACTIVE",
+            "status_at_receipt": "ACTIVE",
             "revoked_at_sequence": null,
             "rider_id": null,
             "location_id": "shop",
@@ -111,9 +124,14 @@
               "kind": "RECIPIENT",
               "id": "rcp"
             },
+            "payment_outstanding": false,
             "delivery": {
               "device_id": "shop-1",
-              "occurred_at_ms": 1798110000000
+              "from_holder": {
+                "kind": "LOCATION",
+                "id": "shop"
+              },
+              "effective_at_ms": 1798110000000
             }
           },
           "grant": {
@@ -123,10 +141,14 @@
             "purpose": "HANDOVER",
             "not_before_ms": 1798070400000,
             "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
             "consumed": true,
             "consumed_handover_id": "h2",
-            "revoked": false
+            "revoked": false,
+            "locked": false
           },
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
@@ -138,7 +160,9 @@
       "expected": {
         "outcome": "CONFLICT",
         "reason": "GRANT_REUSED",
-        "flags": []
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
       }
     }
   ]

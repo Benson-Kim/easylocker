@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "Thirteen digits: sex and century, birth date, county, serial, check digit. The county is not checked. All numbers are made up.",
   "rule": "normalise_identifier",
+  "runtimes": ["python", "typescript"],
   "confidence": "unverified",
   "cases": [
     {
@@ -11,7 +13,10 @@
         "kind": "CNP",
         "value": "1800101221144"
       },
-      "expected": "1800101221144"
+      "expected": {
+        "value": "1800101221144",
+        "recognised": true
+      }
     },
     {
       "name": "remainder ten becomes one",
@@ -21,7 +26,10 @@
         "kind": "CNP",
         "value": "1900101400081"
       },
-      "expected": "1900101400081"
+      "expected": {
+        "value": "1900101400081",
+        "recognised": true
+      }
     },
     {
       "name": "29 February 2000",
@@ -31,7 +39,66 @@
         "kind": "CNP",
         "value": "5000229400019"
       },
-      "expected": "5000229400019"
+      "expected": {
+        "value": "5000229400019",
+        "recognised": true
+      }
+    },
+    {
+      "name": "foreign resident born 29 February 2000",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "9000229400016"
+      },
+      "expected": {
+        "value": "9000229400016",
+        "recognised": true
+      }
+    },
+    {
+      "name": "resident born 1999",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "7991231400018"
+      },
+      "expected": {
+        "value": "7991231400018",
+        "recognised": true
+      }
+    },
+    {
+      "name": "29 February 2100 rule: 1900 only for digit one",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "2000229400013"
+      },
+      "expected": null
+    },
+    {
+      "name": "31 November",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "1801131221141"
+      },
+      "expected": null
+    },
+    {
+      "name": "31 June",
+      "input": {
+        "country": "RO",
+        "party_type": "individual",
+        "kind": "CNP",
+        "value": "1800631221149"
+      },
+      "expected": null
     },
     {
       "name": "29 February 1900 did not exist",
@@ -51,7 +118,10 @@
         "kind": "CNP",
         "value": "7000229400012"
       },
-      "expected": "7000229400012"
+      "expected": {
+        "value": "7000229400012",
+        "recognised": true
+      }
     },
     {
       "name": "wrong check digit",

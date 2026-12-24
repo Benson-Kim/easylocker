@@ -1,5 +1,7 @@
+from easylocker_rules.code_checker import HandoverCodeChecker, VerifierStateStore
 from easylocker_rules.custody import (
     AppliedHandover,
+    Credential,
     CustodyContext,
     CustodyEvent,
     CustodySettings,
@@ -10,6 +12,9 @@ from easylocker_rules.custody import (
     Holder,
     Parcel,
     Receipt,
+    credential_for,
+    effective_time_ms,
+    judge_envelope,
     judge_event,
     rejudge_pending_event,
 )
@@ -17,12 +22,17 @@ from easylocker_rules.errors import InvalidRuleInputError
 from easylocker_rules.handover_code import (
     ArmedGrant,
     CodeEntry,
+    GrantTerms,
+    GrantUse,
+    KeypadLimit,
+    KeypadVerification,
     Verification,
     VerifierState,
     make_verifier,
     verify_handover_code,
+    verify_keypad_entry,
 )
-from easylocker_rules.identifiers import identifier_kinds, normalise_identifier
+from easylocker_rules.identifiers import Identifier, identifier_kinds, normalise_identifier
 from easylocker_rules.parcel_fit import ParcelSize, fit_problems, parcel_fits
 from easylocker_rules.phone import normalise_phone, phone_suffix
 from easylocker_rules.tracking_number import generate_tracking_number, parse_tracking_number
@@ -31,6 +41,7 @@ __all__ = [
     "AppliedHandover",
     "ArmedGrant",
     "CodeEntry",
+    "Credential",
     "CustodyContext",
     "CustodyEvent",
     "CustodySettings",
@@ -38,16 +49,26 @@ __all__ = [
     "Delivery",
     "Device",
     "Grant",
+    "GrantTerms",
+    "GrantUse",
+    "HandoverCodeChecker",
     "Holder",
+    "Identifier",
     "InvalidRuleInputError",
+    "KeypadLimit",
+    "KeypadVerification",
     "Parcel",
     "ParcelSize",
     "Receipt",
     "Verification",
     "VerifierState",
+    "VerifierStateStore",
+    "credential_for",
+    "effective_time_ms",
     "fit_problems",
     "generate_tracking_number",
     "identifier_kinds",
+    "judge_envelope",
     "judge_event",
     "make_verifier",
     "normalise_identifier",
@@ -57,4 +78,5 @@ __all__ = [
     "phone_suffix",
     "rejudge_pending_event",
     "verify_handover_code",
+    "verify_keypad_entry",
 ]

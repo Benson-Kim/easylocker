@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "Sizes and weights are positive whole numbers.",
   "rule": "fit_problems",
+  "runtimes": ["python", "typescript"],
   "cases": [
     {
       "name": "zero side",
@@ -64,9 +66,73 @@
     },
     {
       "name": "fractional side",
+      "layer": "parse",
       "input": {
         "parcel": {
           "length_mm": 1.5,
+          "width_mm": 1,
+          "height_mm": 1,
+          "weight_g": 1
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "side given as text",
+      "layer": "parse",
+      "input": {
+        "parcel": {
+          "length_mm": "10",
+          "width_mm": 1,
+          "height_mm": 1,
+          "weight_g": 1
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing weight",
+      "layer": "parse",
+      "input": {
+        "parcel": {
+          "length_mm": 1,
+          "width_mm": 1,
+          "height_mm": 1,
+          "weight_g": null
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "beyond the safe integer range",
+      "layer": "parse",
+      "input": {
+        "parcel": {
+          "length_mm": 9007199254740992,
           "width_mm": 1,
           "height_mm": 1,
           "weight_g": 1

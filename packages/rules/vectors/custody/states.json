@@ -1,0 +1,2637 @@
+{
+  "format_version": 1,
+  "description": "Only the listed pairs of movement and state are refused, because the server's state can lag behind honest offline work.",
+  "rule": "judge_event",
+  "runtimes": ["python", "typescript", "firmware"],
+  "cases": [
+    {
+      "name": "handover while booked",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "BOOKED",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "WRONG_STATE",
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "handover while ready",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "READY",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "handover while in_transit",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "handover while at_hub",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_HUB",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "handover while out_for_delivery",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "OUT_FOR_DELIVERY",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "handover while at_point",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "handover while in_locker",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_LOCKER",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "handover while disputed",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "DISPUTED",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "WRONG_STATE",
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "handover while expired",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "EXPIRED",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "handover while returning",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "RETURNING",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "WRONG_STATE",
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "handover while in_custody",
+      "input": {
+        "event": {
+          "kind": "HANDOVER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "to_holder": {
+            "kind": "RECIPIENT",
+            "id": "rcp"
+          },
+          "handover_id": "h2",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798110000000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "shop-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "shop",
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_CUSTODY",
+            "holder": {
+              "kind": "LOCATION",
+              "id": "shop"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "HANDOVER",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "WRONG_STATE",
+        "flags": [],
+        "movement": "HANDOVER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "deposit while booked",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "BOOKED",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "WRONG_STATE",
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "deposit while ready",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "READY",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "deposit while in_transit",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "deposit while at_hub",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_HUB",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "deposit while out_for_delivery",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "OUT_FOR_DELIVERY",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "deposit while at_point",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "deposit while in_locker",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_LOCKER",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "deposit while disputed",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "DISPUTED",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "WRONG_STATE",
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "deposit while expired",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "EXPIRED",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "deposit while returning",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "RETURNING",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "WRONG_STATE",
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "deposit while in_custody",
+      "input": {
+        "event": {
+          "kind": "DEPOSIT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "COMPARTMENT",
+            "id": "c1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "locker-1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": null,
+            "location_id": "locker",
+            "compartment_ids": ["c1", "c2"],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_CUSTODY",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "DEPOSIT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "WRONG_STATE",
+        "flags": [],
+        "movement": "DEPOSIT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "transfer while booked",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "BOOKED",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "transfer while ready",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "READY",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "transfer while in_transit",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_TRANSIT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "transfer while at_hub",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_HUB",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "transfer while out_for_delivery",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "OUT_FOR_DELIVERY",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "transfer while at_point",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "AT_POINT",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "transfer while in_locker",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_LOCKER",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "transfer while disputed",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "DISPUTED",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "transfer while expired",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "EXPIRED",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "transfer while returning",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "RETURNING",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "transfer while in_custody",
+      "input": {
+        "event": {
+          "kind": "TRANSFER",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "to_holder": {
+            "kind": "LOCATION",
+            "id": "shop"
+          },
+          "handover_id": "h1",
+          "grant_id": null,
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "IN_CUSTODY",
+            "holder": {
+              "kind": "RIDER",
+              "id": "r1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": null,
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": ["UNCONFIRMED"],
+        "movement": "TRANSFER",
+        "reported_by": "RELEASING"
+      }
+    },
+    {
+      "name": "collection while booked with a payment due",
+      "input": {
+        "event": {
+          "kind": "COLLECT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "SELLER",
+            "id": "s1"
+          },
+          "to_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "BOOKED",
+            "holder": {
+              "kind": "SELLER",
+              "id": "s1"
+            },
+            "payment_outstanding": true,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "COLLECT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "WRONG_STATE",
+        "flags": [],
+        "movement": "COLLECT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "collection while booked with nothing due",
+      "input": {
+        "event": {
+          "kind": "COLLECT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "SELLER",
+            "id": "s1"
+          },
+          "to_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "BOOKED",
+            "holder": {
+              "kind": "SELLER",
+              "id": "s1"
+            },
+            "payment_outstanding": false,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "COLLECT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "COLLECT",
+        "reported_by": "RECEIVING"
+      }
+    },
+    {
+      "name": "collection when ready with a payment due",
+      "input": {
+        "event": {
+          "kind": "COLLECT",
+          "parcel_id": "p1",
+          "leg_id": "leg-1",
+          "from_holder": {
+            "kind": "SELLER",
+            "id": "s1"
+          },
+          "to_holder": {
+            "kind": "RIDER",
+            "id": "r1"
+          },
+          "handover_id": "h1",
+          "grant_id": "g1",
+          "occurred_at_ms": 1798102800000
+        },
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "context": {
+          "device": {
+            "id": "phone-r1",
+            "status_at_receipt": "ACTIVE",
+            "revoked_at_sequence": null,
+            "rider_id": "r1",
+            "location_id": null,
+            "compartment_ids": [],
+            "is_operations": false
+          },
+          "parcel": {
+            "state": "READY",
+            "holder": {
+              "kind": "SELLER",
+              "id": "s1"
+            },
+            "payment_outstanding": true,
+            "delivery": null
+          },
+          "grant": {
+            "id": "g1",
+            "parcel_id": "p1",
+            "leg_id": "leg-1",
+            "purpose": "COLLECT",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "offline_cap_ms": 259200000,
+            "bound_rider_id": null,
+            "consumed": false,
+            "consumed_handover_id": null,
+            "revoked": false,
+            "locked": false
+          },
+          "paper_code_valid": false,
+          "applied_handover": null,
+          "settings": {
+            "clock_skew_ms": 600000,
+            "dispute_window_ms": 1800000,
+            "pending_window_ms": 172800000
+          }
+        }
+      },
+      "expected": {
+        "outcome": "APPLY",
+        "reason": null,
+        "flags": [],
+        "movement": "COLLECT",
+        "reported_by": "RECEIVING"
+      }
+    }
+  ]
+}

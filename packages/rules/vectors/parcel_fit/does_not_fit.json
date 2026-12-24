@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "Every problem is reported, size first.",
   "rule": "fit_problems",
+  "runtimes": ["python", "typescript"],
   "cases": [
     {
       "name": "longest side one over",

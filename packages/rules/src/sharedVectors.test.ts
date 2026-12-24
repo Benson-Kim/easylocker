@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import Ajv from "ajv";
 import { describe, expect, test } from "vitest";
 
 import * as rules from "./index";
@@ -16,8 +17,6 @@ interface VectorFile {
   cases: VectorCase[];
 }
 
-type Input<T> = T & Record<string, unknown>;
-
 const INVALID = { error: "INVALID_INPUT" };
 const vectorDir = fileURLToPath(new URL("../vectors/", import.meta.url));
 
@@ -32,21 +31,36 @@ function camelise(value: unknown): unknown {
   );
 }
 
-function fromHex(hex: string): rules.Bytes {
+function fromHex(hex: string): Uint8Array {
   return Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
 }
 
-type RawContext = Omit<rules.CustodyContext, "device"> & {
-  device: Omit<rules.Device, "compartmentIds"> & { compartmentIds: string[] };
-};
-
-function toContext(raw: RawContext): rules.CustodyContext {
-  const compartmentIds = new Set(raw.device.compartmentIds);
-  return { ...raw, device: { ...raw.device, compartmentIds } };
+function snakeise(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(snakeise);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [
+      key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`),
+      snakeise(inner),
+    ]),
+  );
 }
 
-function runner<T>(run: (input: Input<T>) => unknown): (input: unknown) => Promise<unknown> {
-  return async (input) => run(camelise(input) as Input<T>);
+type RawDevice = Omit<rules.Device, "compartmentIds"> & { compartmentIds: string[] };
+type RawContext = Omit<rules.CustodyContext, "device"> & { device: RawDevice };
+type CodeInput = rules.CodeEntry & { deviceKeyHex: string };
+type CheckInput = CodeInput & { state: rules.VerifierState; nowMs: number };
+
+function toDevice(raw: RawDevice): rules.Device {
+  return { ...raw, compartmentIds: new Set(raw.compartmentIds) };
+}
+
+function toContext(raw: RawContext): rules.CustodyContext {
+  return { ...raw, device: toDevice(raw.device) };
+}
+
+function runner<T>(run: (input: T) => unknown): (input: unknown) => Promise<unknown> {
+  return async (input) => snakeise(await run(camelise(input) as T));
 }
 
 const RUNNERS: Record<string, (input: unknown) => Promise<unknown>> = {
@@ -60,31 +74,30 @@ const RUNNERS: Record<string, (input: unknown) => Promise<unknown>> = {
     return rules.generateTrackingNumber(() => remaining.shift() ?? Number.NaN);
   }),
   parse_tracking_number: runner<{ text: string }>(({ text }) => rules.parseTrackingNumber(text)),
-  make_verifier: runner<rules.CodeEntry & { deviceKeyHex: string; grantId: string }>((input) =>
-    rules.makeVerifier(fromHex(input.deviceKeyHex), input.grantId, input),
+  make_verifier: runner<CodeInput & { terms: rules.GrantTerms }>((input) =>
+    rules.makeVerifier(fromHex(input.deviceKeyHex), input.terms, input),
   ),
-  verify_handover_code: runner<
-    rules.CodeEntry & {
-      deviceKeyHex: string;
-      grant: rules.ArmedGrant;
-      failedAttempts: number;
-      usedGrantIds: string[];
-      nowMs: number;
-    }
-  >(async (input) => {
-    const { outcome, state } = await rules.verifyHandoverCode(
+  verify_handover_code: runner<CheckInput & { grant: rules.ArmedGrant }>((input) =>
+    rules.verifyHandoverCode(
       fromHex(input.deviceKeyHex),
       input.grant,
       input,
-      { failedAttempts: input.failedAttempts, usedGrantIds: new Set(input.usedGrantIds) },
+      input.state,
       input.nowMs,
-    );
-    return {
-      outcome,
-      failed_attempts: state.failedAttempts,
-      used_grant_ids: [...state.usedGrantIds].sort(),
-    };
-  }),
+    ),
+  ),
+  verify_keypad_entry: runner<
+    CheckInput & { grants: rules.ArmedGrant[]; limit: rules.KeypadLimit }
+  >((input) =>
+    rules.verifyKeypadEntry(
+      fromHex(input.deviceKeyHex),
+      input.grants,
+      input,
+      input.state,
+      input.nowMs,
+      input.limit,
+    ),
+  ),
   normalise_phone: runner<{ text: string; defaultCountry: string }>((input) =>
     rules.normalisePhone(input.text, input.defaultCountry),
   ),
@@ -98,6 +111,15 @@ const RUNNERS: Record<string, (input: unknown) => Promise<unknown>> = {
   identifier_kinds: runner<{ country: string; partyType: rules.PartyType }>((input) =>
     rules.identifierKinds(input.country, input.partyType),
   ),
+  judge_envelope: runner<{ receipt: rules.Receipt; device: RawDevice }>((input) =>
+    rules.judgeEnvelope(input.receipt, toDevice(input.device)),
+  ),
+  effective_time_ms: runner<{ occurredAtMs: number; previousEffectiveAtMs: number | null }>(
+    (input) => rules.effectiveTimeMs(input.occurredAtMs, input.previousEffectiveAtMs),
+  ),
+  credential_for: runner<{ fromKind: rules.HolderKind; toKind: rules.HolderKind }>((input) =>
+    rules.credentialFor(input.fromKind, input.toKind),
+  ),
   judge_event: runner<{
     event: rules.CustodyEvent | null;
     receipt: rules.Receipt;
@@ -105,16 +127,11 @@ const RUNNERS: Record<string, (input: unknown) => Promise<unknown>> = {
   }>((input) => rules.judgeEvent(input.event, input.receipt, toContext(input.context))),
   rejudge_pending_event: runner<{
     event: rules.CustodyEvent;
+    receipt: rules.Receipt;
     context: RawContext;
-    receivedAtMs: number;
     nowMs: number;
   }>((input) =>
-    rules.rejudgePendingEvent(
-      input.event,
-      toContext(input.context),
-      input.receivedAtMs,
-      input.nowMs,
-    ),
+    rules.rejudgePendingEvent(input.event, input.receipt, toContext(input.context), input.nowMs),
   ),
 };
 
@@ -141,4 +158,16 @@ describe.each(files)("$name", ({ content }) => {
 test("every rule has vectors and no file is empty", () => {
   expect(new Set(files.map(({ content }) => content.rule))).toEqual(new Set(Object.keys(RUNNERS)));
   expect(files.every(({ content }) => content.cases.length > 0)).toBe(true);
+});
+
+test("every vector file matches the schema", () => {
+  const schemaPath = fileURLToPath(new URL("../vector.schema.json", import.meta.url));
+  const schema = JSON.parse(readFileSync(schemaPath, "utf8")) as object;
+  const validate = new Ajv({ allErrors: true }).compile(schema);
+  const problems = files.flatMap(({ name, content }) =>
+    validate(content)
+      ? []
+      : (validate.errors ?? []).map(({ dataPath, message }) => `${name}${dataPath} ${message}`),
+  );
+  expect(problems).toEqual([]);
 });

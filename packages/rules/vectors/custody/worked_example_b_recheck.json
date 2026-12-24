@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "The later event arrives first, and is judged again.",
   "rule": "rejudge_pending_event",
+  "runtimes": ["python", "typescript", "firmware"],
   "cases": [
     {
       "name": "rider 2's transfer applies once the desk is the holder",
@@ -21,12 +23,18 @@
           "grant_id": null,
           "occurred_at_ms": 1798106400000
         },
-        "received_at_ms": 1798106400000,
-        "now_ms": 1798113600000,
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798106400000,
+          "previous_effective_at_ms": null
+        },
         "context": {
           "device": {
             "id": "phone-r2",
-            "status": "ACTIVE",
+            "status_at_receipt": "ACTIVE",
             "revoked_at_sequence": null,
             "rider_id": "r2",
             "location_id": null,
@@ -39,21 +47,26 @@
               "kind": "LOCATION",
               "id": "desk"
             },
+            "payment_outstanding": false,
             "delivery": null
           },
           "grant": null,
+          "paper_code_valid": false,
           "applied_handover": null,
           "settings": {
             "clock_skew_ms": 600000,
             "dispute_window_ms": 1800000,
             "pending_window_ms": 172800000
           }
-        }
+        },
+        "now_ms": 1798113600000
       },
       "expected": {
         "outcome": "APPLY",
         "reason": null,
-        "flags": []
+        "flags": [],
+        "movement": "TRANSFER",
+        "reported_by": "RECEIVING"
       }
     }
   ]

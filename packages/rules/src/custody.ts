@@ -1,3 +1,29 @@
+import { requireFlag, requireInteger, requireMember } from "./checks";
+
+const PARCEL_STATES = [
+  "BOOKED",
+  "READY",
+  "IN_TRANSIT",
+  "AT_HUB",
+  "OUT_FOR_DELIVERY",
+  "AT_POINT",
+  "IN_LOCKER",
+  "DISPUTED",
+  "EXPIRED",
+  "RETURNING",
+  "IN_CUSTODY",
+  "DELIVERED",
+  "RETURNED",
+  "CANCELLED",
+  "LOST",
+  "DAMAGED",
+  "DISPOSED",
+] as const;
+const DEVICE_STATUSES = ["REGISTERED", "ACTIVE", "SUSPENDED", "REVOKED"] as const;
+const SEQUENCE_STATUSES = ["NEW", "SAME_EVENT", "DIFFERENT_EVENT"] as const;
+const PURPOSES = ["COLLECT", "TRANSFER", "DEPOSIT", "HANDOVER", "RETURN", "SERVICE"] as const;
+const SIDES = ["RELEASING", "RECEIVING"] as const;
+
 export type HolderKind = "SELLER" | "RIDER" | "LOCATION" | "COMPARTMENT" | "RECIPIENT" | "OPERATOR";
 export type MovementKind =
   | "COLLECT"
@@ -9,20 +35,27 @@ export type MovementKind =
   | "RETURN_HANDOVER"
   | "TAKE_CUSTODY";
 export type EventKind = MovementKind | "MANUAL";
-export type GrantPurpose = "COLLECT" | "TRANSFER" | "DEPOSIT" | "HANDOVER" | "RETURN" | "SERVICE";
-export type DeviceStatus = "REGISTERED" | "ACTIVE" | "SUSPENDED" | "REVOKED";
+export type Side = (typeof SIDES)[number];
+export type GrantPurpose = (typeof PURPOSES)[number];
+export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
+export type SequenceStatus = (typeof SEQUENCE_STATUSES)[number];
+export type ParcelState = (typeof PARCEL_STATES)[number];
 export type Outcome = "APPLY" | "DUPLICATE" | "PENDING" | "CONFLICT" | "QUARANTINED";
 export type Reason =
   | "MALFORMED"
   | "BAD_SIGNATURE"
   | "BROKEN_CHAIN"
+  | "SEQUENCE_REUSED"
   | "REVOKED_DEVICE"
+  | "DEVICE_NOT_ACTIVE"
   | "WRONG_DEVICE"
-  | "AFTER_TERMINAL"
+  | "BAD_TIME"
   | "BAD_GRANT"
   | "GRANT_REUSED"
+  | "AFTER_TERMINAL"
+  | "WRONG_STATE"
   | "NOT_HOLDER";
-export type Flag = "FLAG_DEVICE" | "KNOWN_RISK";
+export type Flag = "FLAG_DEVICE" | "CLOCK_SUSPECT" | "CONFIRMS_PAIR" | "UNCONFIRMED" | "KNOWN_RISK";
 
 export interface Holder {
   readonly kind: HolderKind;
@@ -42,7 +75,7 @@ export interface CustodyEvent {
 
 export interface Device {
   readonly id: string;
-  readonly status: DeviceStatus;
+  readonly statusAtReceipt: DeviceStatus;
   readonly revokedAtSequence: number | null;
   readonly riderId: string | null;
   readonly locationId: string | null;
@@ -54,14 +87,26 @@ export interface Device {
 export interface Receipt {
   readonly sequence: number;
   readonly signatureValid: boolean;
+  /** Compares with the stored event at `sequence - 1`, never the newest one. */
   readonly prevHashMatches: boolean;
-  readonly sequenceSeen: boolean;
+  readonly sequenceStatus: SequenceStatus;
+  readonly receivedAtMs: number;
+  /** `effectiveTimeMs` of the stored event at `sequence - 1`. */
+  readonly previousEffectiveAtMs: number | null;
+}
+
+/** The applied HANDOVER that made the parcel DELIVERED. */
+export interface Delivery {
+  readonly deviceId: string;
+  readonly fromHolder: Holder;
+  readonly effectiveAtMs: number;
 }
 
 export interface Parcel {
-  readonly state: string;
+  readonly state: ParcelState;
   readonly holder: Holder;
-  readonly delivery: { readonly deviceId: string; readonly occurredAtMs: number } | null;
+  readonly paymentOutstanding: boolean;
+  readonly delivery: Delivery | null;
 }
 
 export interface Grant {
@@ -71,15 +116,20 @@ export interface Grant {
   readonly purpose: GrantPurpose;
   readonly notBeforeMs: number;
   readonly expiresAtMs: number;
+  readonly offlineCapMs: number;
+  readonly boundRiderId: string | null;
   readonly consumed: boolean;
   readonly consumedHandoverId: string | null;
   readonly revoked: boolean;
+  readonly locked: boolean;
 }
 
 /** The already applied event that carries the judged event's handoverId, if any. */
 export interface AppliedHandover {
   readonly handoverId: string;
+  readonly parcelId: string;
   readonly deviceId: string;
+  readonly reportedBy: Side;
   readonly fromHolder: Holder;
   readonly toHolder: Holder;
 }
@@ -90,29 +140,40 @@ export interface CustodySettings {
   readonly pendingWindowMs: number;
 }
 
+/** `parcel` is null while the server does not know the parcel. */
 export interface CustodyContext {
   readonly device: Device;
-  readonly parcel: Parcel;
+  readonly parcel: Parcel | null;
   readonly grant: Grant | null;
+  readonly paperCodeValid: boolean;
   readonly appliedHandover: AppliedHandover | null;
   readonly settings: CustodySettings;
 }
 
+/** `movement` is what was judged, also for MANUAL. `reportedBy` is the reporting side. */
 export interface Decision {
   readonly outcome: Outcome;
   readonly reason: Reason | null;
   readonly flags: readonly Flag[];
+  readonly movement: MovementKind | null;
+  readonly reportedBy: Side | null;
 }
 
-interface Movement {
-  readonly kind: MovementKind;
+/** What a hand-off between two kinds of holder needs. `purpose` is null when no code exists. */
+export interface Credential {
+  readonly purpose: GrantPurpose | null;
+  readonly required: boolean;
+  readonly reporters: readonly Side[];
+}
+
+interface Route {
+  readonly movement: MovementKind;
   readonly from: readonly HolderKind[];
   readonly to: readonly HolderKind[];
-  readonly purpose: GrantPurpose | null;
-  readonly grantOptionalTo: readonly HolderKind[];
+  readonly credential: Credential;
 }
 
-const TERMINAL_STATES: ReadonlySet<string> = new Set([
+const TERMINAL_STATES: ReadonlySet<ParcelState> = new Set([
   "DELIVERED",
   "RETURNED",
   "CANCELLED",
@@ -120,55 +181,152 @@ const TERMINAL_STATES: ReadonlySet<string> = new Set([
   "DAMAGED",
   "DISPOSED",
 ]);
+const CLOSED_TO_DELIVERY: ReadonlySet<ParcelState> = new Set([
+  "BOOKED",
+  "DISPUTED",
+  "IN_CUSTODY",
+  "RETURNING",
+]);
+const KNOWN = {
+  parcelStates: new Set<string>(PARCEL_STATES),
+  deviceStatuses: new Set<string>(DEVICE_STATUSES),
+  sequenceStatuses: new Set<string>(SEQUENCE_STATUSES),
+  purposes: new Set<string>(PURPOSES),
+  sides: new Set<string>(SIDES),
+};
 
-const CARRIERS: readonly HolderKind[] = ["RIDER", "LOCATION"];
-const STORES: readonly HolderKind[] = ["LOCATION", "COMPARTMENT"];
-const KEEPERS: readonly HolderKind[] = ["RIDER", "LOCATION", "COMPARTMENT"];
-
-function movement(
-  kind: MovementKind,
+function route(
+  movement: MovementKind,
   from: readonly HolderKind[],
   to: readonly HolderKind[],
-  purpose: GrantPurpose | null = null,
-  grantOptionalTo: readonly HolderKind[] = [],
-): Movement {
-  return { kind, from, to, purpose, grantOptionalTo };
+  credential: Credential,
+): Route {
+  return { movement, from, to, credential };
 }
 
-const MOVEMENTS: readonly Movement[] = [
-  movement("COLLECT", ["SELLER"], CARRIERS, "COLLECT", ["LOCATION"]),
-  movement("TRANSFER", ["RIDER"], ["LOCATION"], "TRANSFER", CARRIERS),
-  movement("TRANSFER", ["LOCATION"], CARRIERS, "TRANSFER", CARRIERS),
-  movement("DEPOSIT", ["RIDER"], ["COMPARTMENT"], "DEPOSIT"),
-  movement("HANDOVER", KEEPERS, ["RECIPIENT"], "HANDOVER"),
-  movement("PUT_BACK", ["RECIPIENT"], STORES),
-  movement("RETURN", [...KEEPERS, "OPERATOR"], CARRIERS, "TRANSFER", CARRIERS),
-  movement("RETURN_HANDOVER", CARRIERS, ["SELLER"], "RETURN"),
-  movement("TAKE_CUSTODY", [...KEEPERS, "SELLER", "RECIPIENT"], ["OPERATOR"]),
+const EITHER_SIDE: Credential = { purpose: "TRANSFER", required: false, reporters: SIDES };
+const EITHER_SIDE_WITH_CODE: Credential = { ...EITHER_SIDE, required: true };
+
+const ROUTES: readonly Route[] = [
+  route("COLLECT", ["SELLER"], ["RIDER"], {
+    purpose: "COLLECT",
+    required: true,
+    reporters: ["RECEIVING"],
+  }),
+  route("COLLECT", ["SELLER"], ["LOCATION"], {
+    purpose: "COLLECT",
+    required: false,
+    reporters: ["RECEIVING"],
+  }),
+  route("TRANSFER", ["RIDER"], ["RIDER"], EITHER_SIDE_WITH_CODE),
+  route("TRANSFER", ["RIDER"], ["LOCATION"], EITHER_SIDE),
+  route("TRANSFER", ["LOCATION"], ["RIDER", "LOCATION"], EITHER_SIDE),
+  route("DEPOSIT", ["RIDER"], ["COMPARTMENT"], {
+    purpose: "DEPOSIT",
+    required: true,
+    reporters: ["RECEIVING"],
+  }),
+  route("HANDOVER", ["RIDER", "LOCATION", "COMPARTMENT"], ["RECIPIENT"], {
+    purpose: "HANDOVER",
+    required: true,
+    reporters: ["RELEASING"],
+  }),
+  route("PUT_BACK", ["RECIPIENT"], ["LOCATION", "COMPARTMENT"], {
+    purpose: null,
+    required: false,
+    reporters: ["RECEIVING"],
+  }),
+  route("RETURN", ["RIDER"], ["RIDER"], EITHER_SIDE_WITH_CODE),
+  route("RETURN", ["RIDER"], ["LOCATION"], EITHER_SIDE),
+  route("RETURN", ["LOCATION", "COMPARTMENT", "OPERATOR"], ["RIDER", "LOCATION"], EITHER_SIDE),
+  route("RETURN_HANDOVER", ["RIDER", "LOCATION"], ["SELLER"], {
+    purpose: "RETURN",
+    required: true,
+    reporters: ["RELEASING"],
+  }),
+  route("TAKE_CUSTODY", ["SELLER", "RIDER", "LOCATION", "COMPARTMENT", "RECIPIENT"], ["OPERATOR"], {
+    purpose: null,
+    required: false,
+    reporters: ["RECEIVING"],
+  }),
 ];
 
+function findRoute(kind: EventKind, from: HolderKind, to: HolderKind): Route | undefined {
+  return ROUTES.find(
+    (candidate) =>
+      (kind === "MANUAL" || kind === candidate.movement) &&
+      candidate.from.includes(from) &&
+      candidate.to.includes(to),
+  );
+}
+
+/** Null when no movement joins these kinds. A return leg needs the same as a transfer. */
+export function credentialFor(from: HolderKind, to: HolderKind): Credential | null {
+  return findRoute("MANUAL", from, to)?.credential ?? null;
+}
+
+function isPaired(movement: MovementKind): boolean {
+  return movement === "TRANSFER" || movement === "RETURN";
+}
+
 function decide(outcome: Outcome, reason: Reason | null = null, flags: Flag[] = []): Decision {
-  return { outcome, reason, flags };
+  return { outcome, reason, flags, movement: null, reportedBy: null };
 }
 
 function sameHolder(a: Holder, b: Holder): boolean {
   return a.kind === b.kind && a.id === b.id;
 }
 
-/** A MANUAL event takes the rules of the movement its holders describe. */
-function movementOf(event: CustodyEvent): Movement | undefined {
-  if (sameHolder(event.fromHolder, event.toHolder)) return undefined;
-  return MOVEMENTS.find(
-    ({ kind, from, to }) =>
-      (event.kind === kind || event.kind === "MANUAL") &&
-      from.includes(event.fromHolder.kind) &&
-      to.includes(event.toHolder.kind),
-  );
+/** A MANUAL event is judged as the movement its holders describe. */
+function routeOf({ kind, fromHolder, toHolder }: CustodyEvent): Route | undefined {
+  if (sameHolder(fromHolder, toHolder)) return undefined;
+  return findRoute(kind, fromHolder.kind, toHolder.kind);
 }
 
-function acceptsSequence(device: Device, sequence: number): boolean {
-  if (device.status === "ACTIVE") return true;
-  return device.revokedAtSequence !== null && sequence <= device.revokedAtSequence;
+function requireDevice(device: Device): void {
+  requireMember(device.statusAtReceipt, KNOWN.deviceStatuses);
+  requireFlag(device.isOperations);
+  if (device.revokedAtSequence !== null) requireInteger(device.revokedAtSequence);
+}
+
+function requireReceipt(receipt: Receipt): void {
+  requireInteger(receipt.sequence, 1);
+  requireFlag(receipt.signatureValid);
+  requireFlag(receipt.prevHashMatches);
+  requireMember(receipt.sequenceStatus, KNOWN.sequenceStatuses);
+  requireInteger(receipt.receivedAtMs);
+  if (receipt.previousEffectiveAtMs !== null) requireInteger(receipt.previousEffectiveAtMs);
+}
+
+function requireContext(context: CustodyContext): void {
+  const { device, parcel, grant, appliedHandover, settings } = context;
+  requireDevice(device);
+  requireFlag(context.paperCodeValid);
+  requireInteger(settings.clockSkewMs);
+  requireInteger(settings.disputeWindowMs);
+  requireInteger(settings.pendingWindowMs);
+  if (parcel !== null) {
+    requireMember(parcel.state, KNOWN.parcelStates);
+    requireFlag(parcel.paymentOutstanding);
+    if (parcel.delivery !== null) requireInteger(parcel.delivery.effectiveAtMs);
+  }
+  if (grant !== null) {
+    requireMember(grant.purpose, KNOWN.purposes);
+    requireInteger(grant.notBeforeMs);
+    requireInteger(grant.expiresAtMs, grant.notBeforeMs + 1);
+    requireInteger(grant.offlineCapMs);
+    requireFlag(grant.consumed);
+    requireFlag(grant.revoked);
+    requireFlag(grant.locked);
+  }
+  if (appliedHandover !== null) requireMember(appliedHandover.reportedBy, KNOWN.sides);
+}
+
+function standingProblem(device: Device, sequence: number): Reason | null {
+  if (device.statusAtReceipt === "ACTIVE") return null;
+  if (device.statusAtReceipt !== "REVOKED") return "DEVICE_NOT_ACTIVE";
+  if (device.revokedAtSequence !== null && sequence <= device.revokedAtSequence) return null;
+  return "REVOKED_DEVICE";
 }
 
 function speaksFor(device: Device, holder: Holder): boolean {
@@ -186,79 +344,173 @@ function speaksFor(device: Device, holder: Holder): boolean {
   }
 }
 
-function mayReport(device: Device, event: CustodyEvent): boolean {
-  if (event.toHolder.kind === "OPERATOR") return speaksFor(device, event.toHolder);
-  return speaksFor(device, event.fromHolder) || speaksFor(device, event.toHolder);
+function reportingSide(
+  event: CustodyEvent,
+  { reporters }: Credential,
+  device: Device,
+): Side | null {
+  if (reporters.includes("RECEIVING") && speaksFor(device, event.toHolder)) return "RECEIVING";
+  if (reporters.includes("RELEASING") && speaksFor(device, event.fromHolder)) return "RELEASING";
+  return null;
 }
 
-function isOtherHalf(applied: AppliedHandover, event: CustodyEvent, deviceId: string): boolean {
+function isCompletedBy(applied: AppliedHandover, event: CustodyEvent, device: Device): boolean {
+  const other = applied.reportedBy === "RELEASING" ? applied.toHolder : applied.fromHolder;
   return (
-    applied.deviceId !== deviceId &&
+    applied.deviceId !== device.id &&
+    speaksFor(device, other) &&
     applied.handoverId === event.handoverId &&
+    applied.parcelId === event.parcelId &&
     sameHolder(applied.fromHolder, event.fromHolder) &&
     sameHolder(applied.toHolder, event.toHolder)
   );
 }
 
-function covers(
-  grant: Grant,
-  event: CustodyEvent,
-  purpose: GrantPurpose | null,
-  skewMs: number,
-): boolean {
+function covers(grant: Grant, event: CustodyEvent, purpose: GrantPurpose | null): boolean {
+  const boundRiderTakesPart = [event.fromHolder, event.toHolder].some(
+    ({ kind, id }) => kind === "RIDER" && id === grant.boundRiderId,
+  );
   return (
     grant.id === event.grantId &&
     grant.parcelId === event.parcelId &&
     (grant.legId === null || grant.legId === event.legId) &&
     grant.purpose === purpose &&
-    grant.notBeforeMs - skewMs <= event.occurredAtMs &&
-    event.occurredAtMs < grant.expiresAtMs + skewMs
+    (grant.boundRiderId === null || boundRiderTakesPart) &&
+    !grant.locked
   );
 }
 
-function grantRefusal(
+function isInTime(grant: Grant, effectiveMs: number, receivedMs: number, skewMs: number): boolean {
+  return (
+    grant.notBeforeMs - skewMs <= effectiveMs &&
+    effectiveMs < grant.expiresAtMs + skewMs &&
+    receivedMs - effectiveMs <= grant.offlineCapMs
+  );
+}
+
+function credentialProblem(
   event: CustodyEvent,
-  { purpose, grantOptionalTo }: Movement,
-  { grant, settings }: CustodyContext,
+  { movement, credential }: Route,
+  effectiveMs: number,
+  receipt: Receipt,
+  { grant, paperCodeValid, settings }: CustodyContext,
 ): Reason | null {
   if (event.grantId === null) {
-    return purpose === null || grantOptionalTo.includes(event.toHolder.kind) ? null : "BAD_GRANT";
+    const paperMissing = event.kind === "MANUAL" && !paperCodeValid;
+    return credential.required || paperMissing ? "BAD_GRANT" : null;
   }
-  if (grant === null || !covers(grant, event, purpose, settings.clockSkewMs)) return "BAD_GRANT";
-  return grant.consumed && grant.consumedHandoverId !== event.handoverId ? "GRANT_REUSED" : null;
+  if (
+    grant === null ||
+    !covers(grant, event, credential.purpose) ||
+    !isInTime(grant, effectiveMs, receipt.receivedAtMs, settings.clockSkewMs)
+  ) {
+    return "BAD_GRANT";
+  }
+  const spentHere = isPaired(movement) && grant.consumedHandoverId === event.handoverId;
+  return grant.consumed && !spentHere ? "GRANT_REUSED" : null;
 }
 
-function terminalRefusal(
-  kind: MovementKind,
+function terminalProblem(
   event: CustodyEvent,
-  { parcel, device, settings }: CustodyContext,
+  movement: MovementKind,
+  effectiveMs: number,
+  { state, delivery }: Parcel,
+  { device, settings }: CustodyContext,
 ): Reason | null {
-  if (!TERMINAL_STATES.has(parcel.state)) return null;
-  if (kind !== "PUT_BACK" || parcel.state !== "DELIVERED" || parcel.delivery === null) {
+  if (!TERMINAL_STATES.has(state)) return null;
+  if (movement !== "PUT_BACK" || state !== "DELIVERED" || delivery === null) {
     return "AFTER_TERMINAL";
   }
-  if (parcel.delivery.deviceId !== device.id) return "WRONG_DEVICE";
-  const elapsed = event.occurredAtMs - parcel.delivery.occurredAtMs;
-  return elapsed >= 0 && elapsed < settings.disputeWindowMs ? null : "AFTER_TERMINAL";
+  const elapsed = effectiveMs - delivery.effectiveAtMs;
+  const mayPutBack =
+    delivery.deviceId === device.id &&
+    sameHolder(delivery.fromHolder, event.toHolder) &&
+    elapsed >= 0 &&
+    elapsed < settings.disputeWindowMs;
+  return mayPutBack ? null : "AFTER_TERMINAL";
 }
 
-function judgeAgainstParcel(event: CustodyEvent, context: CustodyContext): Decision {
-  const resolved = movementOf(event);
-  if (resolved === undefined) return decide("QUARANTINED", "MALFORMED");
-  const { device, parcel, grant, appliedHandover } = context;
-  if (
-    (resolved.kind === "TRANSFER" || resolved.kind === "RETURN") &&
-    appliedHandover !== null &&
-    isOtherHalf(appliedHandover, event, device.id)
-  ) {
-    return decide("DUPLICATE");
+function forbids(parcel: Parcel, movement: MovementKind): boolean {
+  if (movement === "HANDOVER" || movement === "DEPOSIT") {
+    return CLOSED_TO_DELIVERY.has(parcel.state);
   }
+  return movement === "COLLECT" && parcel.state === "BOOKED" && parcel.paymentOutstanding;
+}
+
+function judgeReported(
+  event: CustodyEvent,
+  matched: Route,
+  reportedBy: Side,
+  receipt: Receipt,
+  context: CustodyContext,
+): Decision {
+  const { device, parcel, grant, appliedHandover, settings } = context;
+  const { movement } = matched;
+  if (event.occurredAtMs > receipt.receivedAtMs + settings.clockSkewMs) {
+    return decide("CONFLICT", "BAD_TIME");
+  }
+  if (parcel === null) return decide("PENDING");
+  if (
+    isPaired(movement) &&
+    appliedHandover !== null &&
+    isCompletedBy(appliedHandover, event, device)
+  ) {
+    return decide("DUPLICATE", null, ["CONFIRMS_PAIR"]);
+  }
+  const effectiveMs = effectiveTimeMs(event.occurredAtMs, receipt.previousEffectiveAtMs);
   const refusal =
-    grantRefusal(event, resolved, context) ?? terminalRefusal(resolved.kind, event, context);
+    credentialProblem(event, matched, effectiveMs, receipt, context) ??
+    terminalProblem(event, movement, effectiveMs, parcel, context) ??
+    (forbids(parcel, movement) ? "WRONG_STATE" : null);
   if (refusal !== null) return decide("CONFLICT", refusal);
   if (!sameHolder(event.fromHolder, parcel.holder)) return decide("PENDING");
+  if (isPaired(movement) && reportedBy === "RELEASING" && event.grantId === null) {
+    return decide("APPLY", null, ["UNCONFIRMED"]);
+  }
   const usedRevoked = event.grantId !== null && grant?.revoked === true;
   return decide("APPLY", null, usedRevoked ? ["KNOWN_RISK"] : []);
+}
+
+function judgeMovement(event: CustodyEvent, receipt: Receipt, context: CustodyContext): Decision {
+  const matched = routeOf(event);
+  if (matched === undefined) return decide("QUARANTINED", "MALFORMED");
+  const reportedBy = reportingSide(event, matched.credential, context.device);
+  const decision =
+    reportedBy === null
+      ? decide("CONFLICT", "WRONG_DEVICE")
+      : judgeReported(event, matched, reportedBy, receipt, context);
+  const previous = receipt.previousEffectiveAtMs;
+  const clockWentBack = previous !== null && event.occurredAtMs < previous;
+  return {
+    ...decision,
+    flags: clockWentBack ? ["CLOCK_SUSPECT", ...decision.flags] : decision.flags,
+    movement: matched.movement,
+    reportedBy,
+  };
+}
+
+export function effectiveTimeMs(
+  occurredAtMs: number,
+  previousEffectiveAtMs: number | null,
+): number {
+  requireInteger(occurredAtMs);
+  if (previousEffectiveAtMs === null) return occurredAtMs;
+  requireInteger(previousEffectiveAtMs);
+  return Math.max(occurredAtMs, previousEffectiveAtMs);
+}
+
+/** Judge what every device event shares, custody or not. Null means it may be used. */
+export function judgeEnvelope(receipt: Receipt, device: Device): Decision | null {
+  requireReceipt(receipt);
+  requireDevice(device);
+  if (!receipt.signatureValid) return decide("QUARANTINED", "BAD_SIGNATURE", ["FLAG_DEVICE"]);
+  if (!receipt.prevHashMatches) return decide("QUARANTINED", "BROKEN_CHAIN", ["FLAG_DEVICE"]);
+  if (receipt.sequenceStatus === "SAME_EVENT") return decide("DUPLICATE");
+  if (receipt.sequenceStatus === "DIFFERENT_EVENT") {
+    return decide("QUARANTINED", "SEQUENCE_REUSED", ["FLAG_DEVICE"]);
+  }
+  const problem = standingProblem(device, receipt.sequence);
+  return problem === null ? null : decide("CONFLICT", problem);
 }
 
 /** Judge a newly received event. `event` is null when its payload did not parse. */
@@ -267,25 +519,27 @@ export function judgeEvent(
   receipt: Receipt,
   context: CustodyContext,
 ): Decision {
-  if (event === null || movementOf(event) === undefined) return decide("QUARANTINED", "MALFORMED");
-  if (!receipt.signatureValid) return decide("QUARANTINED", "BAD_SIGNATURE", ["FLAG_DEVICE"]);
-  if (!receipt.prevHashMatches) return decide("QUARANTINED", "BROKEN_CHAIN", ["FLAG_DEVICE"]);
-  if (receipt.sequenceSeen) return decide("DUPLICATE");
-  if (!acceptsSequence(context.device, receipt.sequence)) {
-    return decide("CONFLICT", "REVOKED_DEVICE");
-  }
-  if (!mayReport(context.device, event)) return decide("CONFLICT", "WRONG_DEVICE");
-  return judgeAgainstParcel(event, context);
+  requireReceipt(receipt);
+  requireContext(context);
+  if (event !== null) requireInteger(event.occurredAtMs);
+  if (event === null || routeOf(event) === undefined) return decide("QUARANTINED", "MALFORMED");
+  return judgeEnvelope(receipt, context.device) ?? judgeMovement(event, receipt, context);
 }
 
-/** Judge a stored PENDING event again. Its receipt checks passed when it arrived. */
+/** Judge a stored PENDING event again, with the receipt and device status it arrived with. */
 export function rejudgePendingEvent(
   event: CustodyEvent,
+  receipt: Receipt,
   context: CustodyContext,
-  receivedAtMs: number,
   nowMs: number,
 ): Decision {
-  const decision = judgeAgainstParcel(event, context);
-  const windowOver = nowMs - receivedAtMs >= context.settings.pendingWindowMs;
-  return decision.outcome === "PENDING" && windowOver ? decide("CONFLICT", "NOT_HOLDER") : decision;
+  requireReceipt(receipt);
+  requireContext(context);
+  requireInteger(event.occurredAtMs);
+  requireInteger(nowMs);
+  const decision = judgeMovement(event, receipt, context);
+  const windowOver = nowMs - receipt.receivedAtMs >= context.settings.pendingWindowMs;
+  return decision.outcome === "PENDING" && windowOver
+    ? { ...decision, outcome: "CONFLICT", reason: "NOT_HOLDER" }
+    : decision;
 }

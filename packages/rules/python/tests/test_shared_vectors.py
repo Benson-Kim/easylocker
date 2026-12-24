@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable, Iterator
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -22,24 +23,63 @@ def _generate(data: dict[str, Any]) -> str:
     return rules.generate_tracking_number(lambda _limit: next(draws))
 
 
+def _entry(data: dict[str, Any]) -> rules.CodeEntry:
+    return rules.CodeEntry(data["code"], data["phone_suffix"])
+
+
+def _armed(data: dict[str, Any]) -> rules.ArmedGrant:
+    return rules.ArmedGrant(rules.GrantTerms(**data["terms"]), data["verifier"])
+
+
+def _state(data: dict[str, Any]) -> rules.VerifierState:
+    uses = {grant_id: rules.GrantUse(**use) for grant_id, use in data["uses"].items()}
+    return rules.VerifierState(**data | {"uses": uses})
+
+
+def _plain_state(state: rules.VerifierState) -> dict[str, Any]:
+    return {
+        "last_seen_ms": state.last_seen_ms,
+        "keypad_misses": state.keypad_misses,
+        "keypad_locked_until_ms": state.keypad_locked_until_ms,
+        "uses": {grant_id: asdict(use) for grant_id, use in state.uses.items()},
+    }
+
+
 def _make_verifier(data: dict[str, Any]) -> str:
-    entry = rules.CodeEntry(data["code"], data["phone_suffix"])
-    return rules.make_verifier(bytes.fromhex(data["device_key_hex"]), data["grant_id"], entry)
+    key = bytes.fromhex(data["device_key_hex"])
+    return rules.make_verifier(key, rules.GrantTerms(**data["terms"]), _entry(data))
 
 
 def _verify(data: dict[str, Any]) -> dict[str, Any]:
     result = rules.verify_handover_code(
         bytes.fromhex(data["device_key_hex"]),
-        rules.ArmedGrant(**data["grant"]),
-        rules.CodeEntry(data["code"], data["phone_suffix"]),
-        rules.VerifierState(data["failed_attempts"], frozenset(data["used_grant_ids"])),
+        _armed(data["grant"]),
+        _entry(data),
+        _state(data["state"]),
         data["now_ms"],
+    )
+    return {"outcome": result.outcome, "state": _plain_state(result.state)}
+
+
+def _verify_keypad(data: dict[str, Any]) -> dict[str, Any]:
+    result = rules.verify_keypad_entry(
+        bytes.fromhex(data["device_key_hex"]),
+        [_armed(grant) for grant in data["grants"]],
+        _entry(data),
+        _state(data["state"]),
+        data["now_ms"],
+        rules.KeypadLimit(**data["limit"]),
     )
     return {
         "outcome": result.outcome,
-        "failed_attempts": result.state.failed_attempts,
-        "used_grant_ids": sorted(result.state.used_grant_ids),
+        "grant_id": result.grant_id,
+        "state": _plain_state(result.state),
     }
+
+
+def _identifier(data: dict[str, Any]) -> dict[str, Any] | None:
+    found = rules.normalise_identifier(**data)
+    return None if found is None else asdict(found)
 
 
 def _with_holders(data: dict[str, Any]) -> dict[str, Any]:
@@ -50,28 +90,32 @@ def _event(data: dict[str, Any]) -> rules.CustodyEvent:
     return rules.CustodyEvent(**_with_holders(data))
 
 
+def _device(data: dict[str, Any]) -> rules.Device:
+    return rules.Device(**data | {"compartment_ids": frozenset(data["compartment_ids"])})
+
+
+def _parcel(data: dict[str, Any]) -> rules.Parcel:
+    delivery = data["delivery"]
+    if delivery:
+        releasing = rules.Holder(**delivery["from_holder"])
+        delivery = rules.Delivery(**delivery | {"from_holder": releasing})
+    return rules.Parcel(**data | {"holder": rules.Holder(**data["holder"]), "delivery": delivery})
+
+
 def _context(data: dict[str, Any]) -> rules.CustodyContext:
-    device, parcel, applied = data["device"], data["parcel"], data["applied_handover"]
-    delivery = parcel["delivery"]
+    applied = data["applied_handover"]
     return rules.CustodyContext(
-        device=rules.Device(**device | {"compartment_ids": frozenset(device["compartment_ids"])}),
-        parcel=rules.Parcel(
-            state=parcel["state"],
-            holder=rules.Holder(**parcel["holder"]),
-            delivery=rules.Delivery(**delivery) if delivery else None,
-        ),
+        device=_device(data["device"]),
+        parcel=_parcel(data["parcel"]) if data["parcel"] else None,
         grant=rules.Grant(**data["grant"]) if data["grant"] else None,
+        paper_code_valid=data["paper_code_valid"],
         applied_handover=rules.AppliedHandover(**_with_holders(applied)) if applied else None,
         settings=rules.CustodySettings(**data["settings"]),
     )
 
 
 def _decision(decision: rules.Decision) -> dict[str, Any]:
-    return {
-        "outcome": decision.outcome,
-        "reason": decision.reason,
-        "flags": list(decision.flags),
-    }
+    return asdict(decision) | {"flags": list(decision.flags)}
 
 
 def _judge(data: dict[str, Any]) -> dict[str, Any]:
@@ -84,11 +128,23 @@ def _rejudge(data: dict[str, Any]) -> dict[str, Any]:
     return _decision(
         rules.rejudge_pending_event(
             _event(data["event"]),
+            rules.Receipt(**data["receipt"]),
             _context(data["context"]),
-            data["received_at_ms"],
             data["now_ms"],
         )
     )
+
+
+def _judge_envelope(data: dict[str, Any]) -> dict[str, Any] | None:
+    decision = rules.judge_envelope(rules.Receipt(**data["receipt"]), _device(data["device"]))
+    return None if decision is None else _decision(decision)
+
+
+def _credential(data: dict[str, Any]) -> dict[str, Any] | None:
+    credential = rules.credential_for(**data)
+    if credential is None:
+        return None
+    return asdict(credential) | {"reporters": list(credential.reporters)}
 
 
 RUNNERS: dict[str, Callable[[dict[str, Any]], Any]] = {
@@ -99,8 +155,12 @@ RUNNERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "verify_handover_code": _verify,
     "normalise_phone": lambda data: rules.normalise_phone(**data),
     "phone_suffix": lambda data: rules.phone_suffix(**data),
-    "normalise_identifier": lambda data: rules.normalise_identifier(**data),
+    "normalise_identifier": _identifier,
     "identifier_kinds": lambda data: list(rules.identifier_kinds(**data)),
+    "verify_keypad_entry": _verify_keypad,
+    "judge_envelope": _judge_envelope,
+    "effective_time_ms": lambda data: rules.effective_time_ms(**data),
+    "credential_for": _credential,
     "judge_event": _judge,
     "rejudge_pending_event": _rejudge,
 }

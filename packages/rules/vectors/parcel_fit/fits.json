@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "A parcel fits when each sorted side and the weight are within the limit. No clearance is added.",
   "rule": "fit_problems",
+  "runtimes": ["python", "typescript"],
   "cases": [
     {
       "name": "smaller on every side",

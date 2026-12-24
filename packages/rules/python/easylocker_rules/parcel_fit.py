@@ -1,11 +1,9 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from easylocker_rules.errors import InvalidRuleInputError
+from easylocker_rules.checks import require_integer
 
 FitProblem = Literal["TOO_LARGE", "TOO_HEAVY"]
-
-MAX_SAFE_INTEGER = 2**53 - 1
 
 
 @dataclass(frozen=True)
@@ -17,8 +15,7 @@ class ParcelSize:
 
     def __post_init__(self) -> None:
         for value in (self.length_mm, self.width_mm, self.height_mm, self.weight_g):
-            if type(value) is not int or not 0 < value <= MAX_SAFE_INTEGER:
-                raise InvalidRuleInputError("sizes and weights must be positive whole numbers")
+            require_integer(value, minimum=1)
 
     def sorted_sides(self) -> list[int]:
         return sorted((self.length_mm, self.width_mm, self.height_mm))

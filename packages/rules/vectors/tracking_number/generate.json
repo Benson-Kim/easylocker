@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "Twelve random digits, then a Damm check digit. `draws` are the values the random source returns, in order.",
   "rule": "generate_tracking_number",
+  "runtimes": ["python", "typescript"],
   "cases": [
     {
       "name": "ordinary",

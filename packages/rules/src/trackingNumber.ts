@@ -1,4 +1,5 @@
 import { InvalidRuleInputError } from "./errors";
+import { cleanPasted } from "./text";
 
 export const RANDOM_DIGITS = 12;
 
@@ -32,6 +33,6 @@ export function generateTrackingNumber(randomBelow: (limit: number) => number): 
 }
 
 export function parseTrackingNumber(text: string): string | null {
-  const compact = text.replace(/[ -]/g, "");
+  const compact = cleanPasted(text).replace(/[ -]/g, "");
   return FORMAT.test(compact) && damm(compact) === 0 ? compact : null;
 }

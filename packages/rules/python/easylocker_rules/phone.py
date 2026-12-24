@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from easylocker_rules.errors import InvalidRuleInputError
+from easylocker_rules.text import clean_pasted
 
 SUFFIX_DIGITS = 4
 
-_SEPARATORS = re.compile(r"[ .()\u00a0-]")
+_SEPARATORS = re.compile(r"[ .()-]")
 _INTERNATIONAL = re.compile(r"(?:\+|00)([0-9]+)")
 _LOCAL = re.compile(r"[0-9]+")
 _E164 = re.compile(r"\+[1-9][0-9]{7,14}")
@@ -41,7 +42,7 @@ def normalise_phone(text: str, default_country: str) -> str | None:
     home = PHONE_COUNTRIES.get(default_country)
     if home is None:
         raise InvalidRuleInputError("no phone rule is registered for this country")
-    compact = _SEPARATORS.sub("", text)
+    compact = _SEPARATORS.sub("", clean_pasted(text))
     international = _INTERNATIONAL.fullmatch(compact)
     if international:
         candidates = (

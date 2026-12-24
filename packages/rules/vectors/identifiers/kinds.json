@@ -1,6 +1,8 @@
 {
+  "format_version": 1,
   "description": "Which identifiers each party type can give, in display order.",
   "rule": "identifier_kinds",
+  "runtimes": ["python", "typescript"],
   "cases": [
     {
       "name": "KE individual",
@@ -8,7 +10,7 @@
         "country": "KE",
         "party_type": "individual"
       },
-      "expected": ["KRA_PIN"]
+      "expected": ["KRA_PIN", "BUSINESS_REGISTRATION"]
     },
     {
       "name": "KE business",
