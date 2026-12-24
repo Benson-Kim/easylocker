@@ -8,4 +8,5 @@ One line per finished prompt.
 - P08, rules half (2026-12-24): shared rules in Python and TypeScript with 49 vector files in `packages/rules`; contract generation still to do.
 - P08, contracts half (2026-12-24): `packages/contracts` generated from the API with `make contracts`; `make check` fails when it is stale.
 - P04 (2026-12-24): CI workflow, secret scan, dependency audit with dated exceptions, pinned-action and stable-version guards, and `docs/runbooks/repo.md`; not yet run on GitHub.
+- P16, domain only (2026-12-24): parcel aggregate, legs, custody movements, events and proposed ports, with both reviews' findings fixed; commands, storage and routes wait for the kernel.
 - P17, P28 and P32, domain part (2026-12-24): payment, access grant and unlock command state machines with a scripted payment gateway, after deep review; storage, routes and adapters still to do.

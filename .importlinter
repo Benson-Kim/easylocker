@@ -11,6 +11,24 @@ source_modules =
 forbidden_modules =
     app.features
 
+[importlinter:contract:parcel-domain-is-pure]
+name = The parcel domain imports no framework, no infrastructure and no other layer
+type = forbidden
+source_modules =
+    app.features.parcels.domain
+forbidden_modules =
+    app.main
+    app.shared
+    app.features.parcels.ports
+    alembic
+    fastapi
+    httpx
+    pydantic
+    pydantic_settings
+    redis
+    sqlalchemy
+    starlette
+
 [importlinter:contract:money-access-and-doors-are-independent]
 name = Payments, access grants and unlock commands do not import each other
 type = independence

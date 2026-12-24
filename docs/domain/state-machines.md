@@ -14,30 +14,42 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `BOOKED` | `confirm_fee` | Platform fee `PAID`, or seller's fee balance covers it | `READY` | Payment applier | `ParcelReady` |
 | `BOOKED`, `READY` | `cancel` | No custody event applied yet | `CANCELLED` | Seller, operations | `ParcelCancelled` |
 | `BOOKED`, `READY` | `recipient_refuse` | Before first custody event | `CANCELLED` | Recipient (link, USSD) | `ParcelRefusedBeforeDispatch` |
-| `READY` | apply `COLLECT` | Custody checks pass | `IN_TRANSIT` | Custody applier | `ParcelCollected` |
+| `BOOKED`, `READY`, on the way (`IN_TRANSIT`, `AT_HUB`) | `correct_recipient_phone` | New number confirmed; final leg not started | same | Seller, support | `RecipientPhoneCorrected` |
+| `READY`, or `BOOKED` once the fee is settled | apply `COLLECT` | Custody checks pass; platform fee settled | `IN_TRANSIT`; `AT_POINT` if dropped off at the destination point | Custody applier | `ParcelCollected`; `ParcelReady` first if it was `BOOKED` |
 | `IN_TRANSIT` | apply `TRANSFER` to hub or desk that is not the destination | Custody checks | `AT_HUB` | Custody applier | `ParcelAtHub` |
 | `AT_HUB` | apply `TRANSFER` out | Custody checks | `IN_TRANSIT` | Custody applier | `ParcelInTransit` |
-| `IN_TRANSIT` | `start_final_leg` (door) | Rider accepted the delivery job; recipient not refused | `OUT_FOR_DELIVERY` | Rider | `ParcelOutForDelivery` |
+| `IN_TRANSIT` | `start_final_leg` (door) | Rider holds the parcel and accepted the delivery job. After a failed attempt with reason `REFUSED`: only once the parcel is redirected or `accept_redelivery` is recorded | `OUT_FOR_DELIVERY` | Rider | `ParcelOutForDelivery` |
 | `IN_TRANSIT` | apply `TRANSFER` to destination point | Capacity hold exists at that location | `AT_POINT` | Custody applier | `ParcelAtPoint`, sets `pickup_deadline` |
 | `IN_TRANSIT` | apply `DEPOSIT` | Reserved compartment; door events present | `IN_LOCKER` | Custody applier | `ParcelInLocker`, sets `pickup_deadline` |
-| `OUT_FOR_DELIVERY` | `record_failed_attempt` | Reason given | `IN_TRANSIT` | Rider | `DeliveryAttemptFailed` |
-| `IN_TRANSIT` | `redirect` | Recipient consent recorded; new destination has capacity | `IN_TRANSIT` (final leg replaced) | Recipient, support with consent | `ParcelRedirected` |
-| `OUT_FOR_DELIVERY`, `AT_POINT`, `IN_LOCKER` | apply `HANDOVER` | Custody checks; if a fee or pay-on-delivery is due, it is confirmed | `DELIVERED` | Custody applier | `ParcelDelivered` |
+| `OUT_FOR_DELIVERY` | `record_failed_attempt` | Reason from the closed list | `IN_TRANSIT` | Rider | `DeliveryAttemptFailed` |
+| `IN_TRANSIT`, `AT_HUB` | `accept_redelivery` | The last attempt was refused; recipient consent recorded at or after the refusal | same | Recipient, support with consent | `RedeliveryAccepted` |
+| `IN_TRANSIT` | `redirect` | Recipient consent recorded; new destination has capacity; no return leg open | `IN_TRANSIT` (final leg replaced), or `AT_POINT` at once if that point already holds the parcel | Recipient, support with consent | `ParcelRedirected`; `ParcelAtPoint` on arrival |
+| `OUT_FOR_DELIVERY`, `AT_POINT`, `IN_LOCKER`; `IN_TRANSIT`, `AT_HUB`, `EXPIRED` when the server lags behind an offline handover | apply `HANDOVER` | Custody checks; the recipient is this parcel's; if a fee or pay-on-delivery is due, it is confirmed | `DELIVERED` | Custody applier | `ParcelDelivered` |
 | `DELIVERED` | apply `PUT_BACK` | Inside dispute window; same device | `DISPUTED` | Custody applier | `ParcelDisputed` |
 | `AT_POINT`, `IN_LOCKER`, `OUT_FOR_DELIVERY` | `open_dispute` | Case opened at handover ("wrong, empty, damaged") | `DISPUTED` | Recipient via device, support | `ParcelDisputed` |
-| `DISPUTED` | `resolve_dispute` | Case decided | previous holding state, `DELIVERED`, or `RETURNING` | Support | `DisputeResolved` |
+| `DISPUTED` | `attach_case` | The dispute has no case yet (it began with a `PUT_BACK`) | `DISPUTED` | Support | `DisputeCaseAttached` |
+| `DISPUTED` | `resolve_dispute` | The attached case is decided. Resuming on the way needs an open leg or a new final leg | the state that matches where the parcel now is, or `RETURNING` with a new return leg | Support | `DisputeResolved`; `ParcelAtPoint` if it arrived during the dispute |
 | `AT_POINT`, `IN_LOCKER` | `expire` | `pickup_deadline` passed, net of paused time; no handover attempt in its grace period | `EXPIRED` | Expiry job | `ParcelExpired` |
 | `AT_POINT`, `IN_LOCKER` | `extend_deadline` | Location has space; within the extension limit | same | Recipient (USSD), support | `DeadlineExtended` |
-| `EXPIRED`, `DISPUTED`, `IN_TRANSIT` (attempts exhausted) | apply `RETURN` | Return leg exists | `RETURNING` | Custody applier | `ParcelReturning` |
-| `RETURNING` | apply `RETURN_HANDOVER` | Custody checks | `RETURNED` | Custody applier | `ParcelReturned` |
+| `IN_TRANSIT`, `AT_HUB` | `plan_return` | Attempts exhausted, the destination point or locker is unavailable, or the recipient refuses | same (return leg added) | Support, return job | `ReturnPlanned` |
+| `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `plan_return` | Unclaimed; replanned; reclaimed by the seller (one reason per state) | same (return leg added) | Support, return job | `ReturnPlanned` |
+| any non-terminal state after collection | apply `RETURN` | A return leg is open. The event may name an earlier return leg that was replaced while the rider was offline; the open one moves | `RETURNING` | Custody applier | `ParcelReturning`; `DisputeOvertakenByReturn` from `DISPUTED` |
+| `RETURNING`; `IN_TRANSIT`, `AT_HUB`, `AT_POINT`, `EXPIRED` | apply `RETURN_HANDOVER` | Custody checks; a return leg is open; the parcel's own seller | `RETURNED` | Custody applier | `ParcelReturned` |
 | `RETURNING`, `EXPIRED` | apply `TAKE_CUSTODY` | Return failed or seller unreachable; two approvers | `IN_CUSTODY` | Operations | `ParcelInCustody` |
 | `IN_CUSTODY` | `dispose` | Storage period for the country elapsed; approval; rule configured | `DISPOSED` | Operations, second approver | `ParcelDisposed` |
+| `OUT_FOR_DELIVERY`, `AT_POINT` | apply `TRANSFER` | Custody checks | `IN_TRANSIT` (rider), `AT_HUB` (other location) or `AT_POINT` (destination); the pickup deadline is cleared on leaving | Custody applier | as for the new state |
+| `EXPIRED`, `DISPUTED`, `RETURNING` | apply `TRANSFER` | Custody checks | same; only the holder moves | Custody applier | `CustodyChanged` |
+| `READY`, `IN_TRANSIT`, `AT_HUB`, `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `assign_leg`, `reassign_leg`, `fail_leg` | See section 2 | same | Job handler, dispatcher | `LegAssigned`, `LegReplaced` |
 | any non-terminal | `decide_claim` | Claim approved as lost or damaged | `LOST` or `DAMAGED` | Claim approvers | `ParcelLost`, `ParcelDamaged` |
 
 Notes:
 - `pickup_deadline` is set from the location kind's window in settings, in the location's time zone. Time while the location is closed, `OFFLINE` or in `FAULT` does not count.
 - A handover attempt that has started (code accepted) holds off `expire` for the grace period (C15).
-- Nothing sets `DELIVERED` except an applied `HANDOVER` custody event.
+- Nothing sets `DELIVERED` except an applied `HANDOVER` custody event. Resolving a dispute never does.
+- Resolving a dispute moves the pickup deadline by the time the parcel waited there in dispute: from the later of the dispute opening and its arrival, less any pause that already counts.
+- Every applied custody event also emits `CustodyChanged`. Leg changes emit `LegStarted`, `LegCompleted`, `LegClosed` and `LegRiderChanged`.
+- Events carry ids and reason codes from closed lists. Typed notes stay on the parcel or the case.
+- Every amount on a parcel is in the currency of its quote.
 
 ## 2. Parcel leg
 
@@ -48,7 +60,8 @@ Notes:
 | `ASSIGNED` | `start` | Custody event puts the parcel with this leg's carrier | `IN_PROGRESS` | Custody applier |
 | `IN_PROGRESS` | `complete` | Custody event to this leg's destination | `DONE` | Custody applier |
 | `PLANNED`, `ASSIGNED`, `IN_PROGRESS` | `fail` | Reason | `FAILED` | Rider, dispatcher |
-| `PLANNED`, `ASSIGNED` | `replace` | Redirect or reassignment | `SUPERSEDED` | Parcel aggregate |
+| `PLANNED`, `ASSIGNED` | `replace` | Redirect, return, or the parcel ended | `SUPERSEDED` | Parcel aggregate |
+| `ASSIGNED` | `reassign` | New carrier or rider given; who changed it is recorded. A new leg takes its place | `SUPERSEDED` | Dispatcher |
 
 ## 3. Custody event (server side)
 
@@ -56,9 +69,10 @@ Notes:
 |---|---|---|
 | — | Batch received and stored | `RECEIVED` |
 | `RECEIVED` | Checks 1 or 2 fail (custody.md section 5) | `QUARANTINED` |
-| `RECEIVED` | Check 3 or 9 fails | `DUPLICATE` |
-| `RECEIVED` | Checks 4 to 8 fail | `CONFLICT` |
-| `RECEIVED` | Check 10 fails | `PENDING` |
+| `RECEIVED` | Check 3 finds a resend, or check 8 a repeat | `DUPLICATE` |
+| `RECEIVED` | Check 3 finds the same sequence with another hash | `QUARANTINED` |
+| `RECEIVED` | Checks 4 to 6, 9 to 11 or 13 fail | `CONFLICT` |
+| `RECEIVED` | Check 7 or 12 fails | `PENDING` |
 | `RECEIVED`, `PENDING` | All checks pass | `APPLIED` |
 | `PENDING` | Pending window elapsed | `CONFLICT` |
 | `CONFLICT`, `QUARANTINED` | Corrective event written by support | `RESOLVED` |
