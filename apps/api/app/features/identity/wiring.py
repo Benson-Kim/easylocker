@@ -4,8 +4,8 @@ from uuid import UUID
 from sqlalchemy.orm import Session as Database
 
 from app.features.identity.adapters.authentication import SessionAuthenticator
+from app.features.identity.adapters.documents import SqlDecisionLog, SqlDocuments
 from app.features.identity.adapters.lookups import SqlSignInLookups
-from app.features.identity.adapters.rate_limits import SharedRateLimiter, connect
 from app.features.identity.adapters.repositories import (
     SqlLoginCodes,
     SqlMemberships,
@@ -23,15 +23,18 @@ from app.features.identity.adapters.secrets import (
 from app.features.identity.adapters.sign_in_log import LoggedRefusals
 from app.features.identity.commands.account import AccountCommands
 from app.features.identity.commands.codes import CodeCommands
+from app.features.identity.commands.documents import DocumentCommands
 from app.features.identity.commands.first_admin import FirstAdminCommands
 from app.features.identity.commands.members import MemberCommands
 from app.features.identity.commands.organisations import OrganisationCommands
+from app.features.identity.commands.review import SellerReviews
 from app.features.identity.commands.sign_in import PasswordCheck, SignInCommands
 from app.features.identity.commands.throttle import Quota, SignInThrottle
 from app.features.identity.policy import IdentityPolicy
-from app.features.identity.ports import Codes, Passwords, RateLimiter, TaxIds, Tokens
+from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
 from app.features.identity.queries import IdentityQueries
 from app.shared.clock import Clock
+from app.shared.limits import RateLimiter
 from app.shared.secret import Secret
 from app.shared.settings import Settings
 from app.shared.uow import Transactions, UnitOfWork
@@ -102,6 +105,27 @@ class Identity:
             self.quota,
         )
 
+    def seller_reviews(self, uow: UnitOfWork) -> SellerReviews:
+        return SellerReviews(
+            uow.context,
+            SqlOrganisations(uow.session),
+            SqlMemberships(uow.session),
+            SqlDocuments(uow.session),
+            SqlDecisionLog(uow.session),
+            uow.audit,
+            self.policy,
+        )
+
+    def documents(self, uow: UnitOfWork, store: DocumentStore) -> DocumentCommands:
+        return DocumentCommands(
+            uow.context,
+            SqlOrganisations(uow.session),
+            SqlDocuments(uow.session),
+            store,
+            uow.audit,
+            self.policy,
+        )
+
     def first_admin(self, uow: UnitOfWork) -> FirstAdminCommands:
         return FirstAdminCommands(
             uow.context,
@@ -130,14 +154,14 @@ class Identity:
         )
 
 
-def build_identity(settings: Settings, clock: Clock) -> Identity:
+def build_identity(settings: Settings, limiter: RateLimiter) -> Identity:
     ring = settings.login_code_key_ring
     return Identity(
         passwords=Argon2Passwords(),
         tokens=RandomTokens(),
         codes=KeyedCodes(ring),
         tax_ids=EncryptedTaxIds(settings.tax_id_key_ring, settings.tax_id_index_secret),
-        limiter=SharedRateLimiter(connect(str(settings.redis_url)), clock, ring.keys[ring.current]),
+        limiter=limiter,
         policy=IdentityPolicy(),
     )
 

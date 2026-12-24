@@ -1,14 +1,14 @@
 """Sign-in with two proofs, bounded code guesses, and tax numbers unique once checked
 
 Revision ID: 0008
-Revises: 0005
+Revises: 0006
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0008"
-down_revision = "0005"
+down_revision = "0006"
 branch_labels = None
 depends_on = None
 
@@ -30,6 +30,10 @@ def upgrade() -> None:
         TAX_COLUMNS,
         unique=True,
         postgresql_where=sa.text("kyc_level > 0"),
+    )
+    op.execute(
+        "UPDATE organisation SET kyc_level = 1 WHERE kind = 'seller' AND status = 'active'"
+        " AND kyc_level = 0 AND tax_id_blind_index IS NOT NULL"
     )
     op.execute(
         "UPDATE \"user\" SET status = 'active', locked_until = NULL, failed_logins = 0"

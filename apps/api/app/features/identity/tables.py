@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -15,13 +15,14 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.features.identity.domain.document import DocumentKind, ReviewStatus
 from app.features.identity.domain.login_code import MAX_ATTEMPTS
 from app.features.identity.domain.membership import MemberStatus
-from app.features.identity.domain.organisation import LegalType, OrganisationStatus
+from app.features.identity.domain.organisation import Decision, LegalType, OrganisationStatus
 from app.features.identity.domain.roles import OrganisationKind, Role
 from app.features.identity.domain.session import Method
 from app.features.identity.domain.user import UserStatus
-from app.shared.database import REFERENCE, Base, Identified, Updated, one_of
+from app.shared.database import APPEND_ONLY, REFERENCE, Base, Created, Identified, Updated, one_of
 from app.shared.tenancy import Guarded, OrganisationOwned
 from app.shared.versioning import Versioned
 
@@ -92,6 +93,7 @@ class OrganisationRow(Identified, Versioned, Guarded, Updated, Base):
             unique=True,
             postgresql_where=TAX_ID_CHECKED,
         ),
+        Index(None, "kind", "status", "created_at", "id"),
         Index("uq_organisation_operator", "kind", unique=True, postgresql_where=THE_OPERATOR),
         one_of("kind", *(kind.value for kind in OrganisationKind), name="kind"),
         one_of("legal_type", *(kind.value for kind in LegalType), name="legal_type"),
@@ -116,6 +118,48 @@ class OrganisationRow(Identified, Versioned, Guarded, Updated, Base):
     status: Mapped[str] = mapped_column(Text)
     kyc_level: Mapped[int]
     limits: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class OrganisationDecisionRow(Identified, OrganisationOwned, Created, Base):
+    """Why a seller was approved, rejected, suspended or reinstated. The reason is what a person
+    typed, so it stays here and out of the audit trail."""
+
+    __tablename__ = "organisation_decision"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "organisation_version"),
+        one_of("decision", *(decision.value for decision in Decision), name="decision"),
+        CheckConstraint("reason <> ''", name="reason"),
+        {"info": {APPEND_ONLY: True}},
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"))
+    organisation_version: Mapped[int]
+    decision: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text)
+    decided_by: Mapped[UUID] = mapped_column(ForeignKey("user.id"))
+
+
+class DocumentRow(Identified, Versioned, OrganisationOwned, Updated, Base):
+    __tablename__ = "document"
+    __table_args__ = (
+        one_of("kind", *(kind.value for kind in DocumentKind), name="kind"),
+        one_of("review_status", *(status.value for status in ReviewStatus), name="review_status"),
+        CheckConstraint("(review_status = 'pending') = (reviewed_by IS NULL)", name="reviewed"),
+        CheckConstraint("octet_length(content_sha256) = 32", name="content_sha256"),
+        CheckConstraint("size_bytes > 0", name="size_bytes"),
+        UniqueConstraint("object_key"),
+        Index(None, "organisation_id", "created_at", "id"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"))
+    kind: Mapped[str] = mapped_column(Text)
+    object_key: Mapped[str] = mapped_column(Text)
+    content_sha256: Mapped[bytes] = mapped_column(LargeBinary)
+    mime: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int]
+    review_status: Mapped[str] = mapped_column(Text)
+    reviewed_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    expires_on: Mapped[date | None]
 
 
 class MemberRow(Identified, Versioned, OrganisationOwned, Updated, Base):

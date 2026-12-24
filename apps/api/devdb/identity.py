@@ -12,10 +12,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from app.features.identity.adapters.rate_limits import LocalRateLimiter
 from app.features.identity.commands.first_admin import CreateFirstAdmin
 from app.features.identity.consumers import CodeDelivery, notice_consumer, sign_in_code_consumer
-from app.features.identity.domain.limits import Limit
 from app.features.identity.domain.notices import Notice
 from app.features.identity.domain.roles import Role
 from app.features.identity.domain.staff import STAFF_ROLES
@@ -23,20 +21,17 @@ from app.features.identity.ports import SignInCode
 from app.features.identity.wiring import Identity
 from app.shared.consumers import Consumers, Lane
 from app.shared.http.kernel import Kernel
+from app.shared.rate_limits import LocalRateLimiter
 from app.shared.request_context import Actor, RequestContext
 from app.shared.secret import Secret
 from app.shared.uow import Transactions
 from devdb.clock import FrozenClock
+from devdb.limits import NoLimits
 from worker.delivery import LaneWorker
 
 GOOD_PASSWORD = "correct horse battery"  # noqa: S105
 ADMIN_EMAIL = "root@example.test"
 ADMIN_PHONE = "+254712000001"
-
-
-class NoLimits:
-    def wait_for(self, limit: Limit, who: str) -> timedelta | None:
-        return None
 
 
 class Outbox:
@@ -129,6 +124,7 @@ class Service:
         return elsewhere
 
     def lift_limits(self) -> None:
+        self.app.state.rate_limiter = NoLimits()
         self.app.state.identity = replace(self.identity, limiter=NoLimits())
 
     def count_everything(self) -> None:

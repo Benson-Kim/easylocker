@@ -60,7 +60,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 |---|---|---|---|---|
 | I40 | Every route has a policy | Permission-registry walk fails the build for an unprotected route | `test_route_policy_matrix` | P07 |
 | I41 | An actor reads and writes only its organisation's records | Policy ownership check on every load by id | `test_cross_organisation_matrix` (C23) | every feature |
-| I42 | One checked tax id per organisation kind, legal type and country. Before the check it is only a claim | Unique index on the blind index where `kyc_level > 0` | `test_a_tax_number_is_unique_once_checked` | P09 |
+| I42 | One checked tax id per organisation kind, legal type and country. Before the check it is only a claim | Unique index on the blind index where `kyc_level > 0`; approving a seller sets it | `test_two_sellers_approved_at_once_with_one_tax_number_leave_one_active` | P09 |
 | I43 | Stale edits are refused | `version` column; 409 | `test_stale_write_409` | P06 |
 | I44 | Updates are explicit | PUT rejects missing fields; PATCH keeps unspecified ones | `test_put_patch_semantics` | P09 |
 | I45 | The last system admin cannot be removed | Aggregate check under lock | `test_last_admin_protected` | P41 |

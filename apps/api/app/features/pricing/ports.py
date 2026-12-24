@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from app.features.pricing.domain.quoting import QuotedOption, QuoteRequest
+from app.features.pricing.domain.quoting import ChosenAgain
 from app.features.pricing.domain.rate_card import RateCard
 from app.features.pricing.domain.rates import CardKind
 from app.shared.scope import Scope
@@ -33,7 +33,8 @@ class PricingCurrency(Protocol):
 class ParcelQuotes(Protocol):
     """What the parcel feature calls while booking, in its own transaction. See DESIGN.md."""
 
-    def chosen(self, request: QuoteRequest, option_id: str) -> QuotedOption:
-        """Prices the request again and returns the option, with the breakdown the parcel keeps.
-        Raises Conflict with code quote_expired, or quote_changed when a price, a rule or the
-        location is no longer what was quoted."""
+    def chosen(self, option_id: str) -> ChosenAgain:
+        """Prices the choice again and returns it with the breakdown the parcel keeps, and says
+        whether it is still what was quoted. Raises Conflict with code quote_expired, or
+        quote_changed when it is no longer offered at all, and ValidationFailed for an id that
+        is not an option."""

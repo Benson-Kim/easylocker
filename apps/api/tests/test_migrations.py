@@ -18,7 +18,7 @@ from app.shared.database import APPEND_ONLY
 from app.shared.schema_revision import REQUIRED_REVISION, SchemaState, schema_state
 from app.shared.settings import Settings
 
-RESERVED: set[int] = {6, 7}
+RESERVED: set[int] = {7}
 """Numbers another branch has taken and not merged yet."""
 
 
@@ -67,6 +67,7 @@ def test_models_and_migrations_agree(fresh_database: Database) -> None:
 
 
 def described_schema(database: Database) -> set[tuple[str, str]]:
+    """Models cannot say that a constraint is not validated yet, so that is left out."""
     with database.cluster.connect_admin(database.name) as connection:
         constraints = connection.execute(
             "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint"
@@ -77,7 +78,18 @@ def described_schema(database: Database) -> set[tuple[str, str]]:
             "SELECT indexname, indexdef FROM pg_indexes"
             " WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
         ).fetchall()
-    return {(row[0], row[1]) for row in constraints + indexes}
+    return {(row[0], row[1].removesuffix(" NOT VALID")) for row in constraints + indexes}
+
+
+def test_a_new_foreign_key_waits_for_the_next_release_to_be_validated(
+    fresh_database: Database,
+) -> None:
+    """The next migration validates it and empties this list."""
+    with fresh_database.cluster.connect_admin(fresh_database.name) as connection:
+        waiting = connection.execute(
+            "SELECT conname FROM pg_constraint WHERE NOT convalidated"
+        ).fetchall()
+    assert waiting == [("fk_capacity_hold_parcel_id_parcel",)]
 
 
 def test_constraints_and_indexes_agree_to_the_letter(
@@ -181,6 +193,7 @@ def test_required_append_only_tables_are_marked() -> None:
         "audit_entry",
         "opening_exception",
         "opening_hours",
+        "organisation_decision",
         "parcel_event",
         "rate_rule",
         "setting",

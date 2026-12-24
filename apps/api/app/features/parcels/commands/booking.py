@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from app.features.parcels.commands import refusals
 from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.commands.refusals import telling_the_person
+from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Booking, Parcel
 from app.features.parcels.domain.quote import ChosenOption
@@ -20,8 +21,11 @@ from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
     Addresses,
     Capacity,
+    Goal,
     Locations,
     NewPrice,
+    NoRouteError,
+    OtherDestinationError,
     ParcelRepository,
     QuoteAlreadyBookedError,
     Quotes,
@@ -81,6 +85,7 @@ class BookParcelHandler:
         tracking_numbers: TrackingNumbers,
         partners: BookingPartners,
         journal: ParcelJournal,
+        throttle: BookingThrottle,
         *,
         country: str,
     ) -> None:
@@ -91,6 +96,7 @@ class BookParcelHandler:
         self._tracking_numbers = tracking_numbers
         self._partners = partners
         self._journal = journal
+        self._throttle = throttle
         self._country = country
 
     def permit(self) -> None:
@@ -103,13 +109,11 @@ class BookParcelHandler:
         self._require_active(scope.organisation_id)
         seller_id = str(scope.organisation_id)
         with telling_the_person():
-            option = self._priced(command, seller_id)
-            self._require_destination(command.destination, scope)
+            goal = self._goal(command.destination, scope)
+            option = self._priced(command, goal, seller_id)
             booking = self._booking(command, option, seller_id)
-            if not booking.expected_on_delivery.is_zero and self._partners.standings.must_prepay(
-                booking.recipient.phone.e164
-            ):
-                raise refusals.recipient_must_prepay()
+            if not booking.expected_on_delivery.is_zero:
+                self._require_good_standing(booking.recipient.phone.e164, scope.organisation_id)
             parcel = self._store(booking)
         self._reserve(parcel)
         self._journal.record("parcel.booked", parcel)
@@ -120,32 +124,45 @@ class BookParcelHandler:
         if status != ACTIVE:
             raise refusals.seller_not_active(status)
 
-    def _priced(self, command: BookParcel, seller_id: str) -> ChosenOption:
-        found = self._partners.quotes.chosen_option(
-            str(command.quote_id),
-            command.option_id,
-            seller_organisation_id=seller_id,
-            now=self._context.now(),
-        )
+    def _priced(self, command: BookParcel, goal: Goal, seller_id: str) -> ChosenOption:
+        try:
+            found = self._partners.quotes.chosen_option(
+                str(command.quote_id),
+                command.option_id,
+                seller_organisation_id=seller_id,
+                goal=goal,
+            )
+        except OtherDestinationError:
+            raise refusals.destination_mismatch() from None
+        except NoRouteError:
+            raise refusals.no_route() from None
         if found is None:
             raise refusals.quote_not_found()
         if isinstance(found, NewPrice):
             raise refusals.price_changed(found)
-        if found.destination != command.destination:
-            raise refusals.destination_mismatch()
         return found
 
-    def _require_destination(self, destination: Destination, scope: Scope) -> None:
+    def _goal(self, destination: Destination, scope: Scope) -> Goal:
         if destination.address_id is not None:
-            if not self._addresses.is_owned(scope, UUID(destination.address_id)):
+            address = self._addresses.get_owned(scope, UUID(destination.address_id))
+            if address is None:
                 raise refusals.address_not_found()
-            return
+            if address.area is None:
+                raise refusals.address_without_area()
+            return Goal(destination, address.area)
         location_id = destination.location_id or ""
         location = self._partners.locations.cards([location_id]).get(location_id)
-        if location is None or location.kind != destination.kind:
+        if location is None or location.serves_as != destination.kind:
             raise refusals.location_not_found()
         if not location.accepts_parcels:
             raise refusals.location_unavailable(location)
+        return Goal(destination, location.area)
+
+    def _require_good_standing(self, phone: str, seller_id: UUID) -> None:
+        self._throttle.standing_lookup(seller_id)
+        if self._partners.standings.must_prepay(phone):
+            self._throttle.prepay_refusal(seller_id)
+            raise refusals.recipient_must_prepay()
 
     def _booking(self, command: BookParcel, option: ChosenOption, seller_id: str) -> Booking:
         currency = option.total.currency

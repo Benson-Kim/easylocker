@@ -7,10 +7,9 @@ from app.features.identity.domain.limits import (
     PASSWORDS_FROM_NEW_PLACES,
     PASSWORDS_FROM_ONE_PLACE,
     SIGN_INS_PER_ADDRESS,
-    Limit,
 )
-from app.features.identity.ports import RateLimiter, SignInLookups
-from app.shared.errors import TooManyRequests
+from app.features.identity.ports import SignInLookups
+from app.shared.limits import Limit, RateLimiter, count_attempt
 
 
 class Quota:
@@ -19,9 +18,7 @@ class Quota:
 
     def spend(self, who: str, *limits: Limit) -> None:
         for limit in limits:
-            wait = self._limiter.wait_for(limit, who)
-            if wait is not None:
-                raise TooManyRequests(wait)
+            count_attempt(self._limiter, limit, who)
 
     def spend_if_left(self, who: str, *limits: Limit) -> bool:
         return all(self._limiter.wait_for(limit, who) is None for limit in limits)

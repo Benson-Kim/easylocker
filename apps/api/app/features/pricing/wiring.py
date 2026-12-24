@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.features.capacity.queries import OpenDestinations
+from app.features.locations.queries import SqlLocationsForBooking
 from app.features.pricing.adapters import CurrencyFromSettings, SqlRateCards
 from app.features.pricing.commands import RateCardCommands
 from app.features.pricing.policy import PricingPolicy
@@ -27,5 +28,10 @@ def rate_card_queries(session: Session) -> RateCardQueries:
 
 def parcel_quotes(session: Session, now: datetime) -> SqlParcelQuotes:
     return SqlParcelQuotes(
-        session, now, SqlSettingValues(session), OpenDestinations(session), PricingPolicy()
+        session,
+        now,
+        SqlSettingValues(session),
+        OpenDestinations(session),
+        SqlLocationsForBooking(session),
+        PricingPolicy(),
     )

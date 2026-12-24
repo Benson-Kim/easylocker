@@ -8,12 +8,8 @@ import pytest
 from devdb.clock import FrozenClock
 from redis.exceptions import RedisError
 
-from app.features.identity.adapters.rate_limits import (
-    LocalRateLimiter,
-    SharedRateLimiter,
-    connect,
-)
-from app.features.identity.domain.limits import Limit
+from app.shared.limits import Limit
+from app.shared.rate_limits import LocalRateLimiter, SharedRateLimiter, connect
 
 THREE = Limit("test.three", 3, timedelta(minutes=1))
 KEY = b"k" * 32

@@ -3,7 +3,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import ConfigDict, Field, SecretStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from app.features.identity.commands.organisations import (
     RegisterSeller,
@@ -80,7 +80,7 @@ class OrganisationChanges(RequestModel):
         return ReviseOrganisation(organisation_id, self.version, changes)
 
 
-class OrganisationView(ReadView):
+class OrganisationItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -98,6 +98,10 @@ class OrganisationView(ReadView):
     version: int
     created_at: datetime
     updated_at: datetime
+
+
+class OrganisationView(OrganisationItem, ReadView):
+    pass
 
 
 @router.post(

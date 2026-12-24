@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
-from sqlalchemy import exists, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import column, table
@@ -27,6 +27,14 @@ from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
 
 TIMEZONES = table("pg_timezone_names", column("name"))
+_known_timezones: frozenset[str] = frozenset()
+
+
+def _timezone_names(session: Session) -> frozenset[str]:
+    global _known_timezones
+    if not _known_timezones:
+        _known_timezones = frozenset(session.scalars(select(TIMEZONES.c.name)))
+    return _known_timezones
 
 
 class SqlLocations:
@@ -84,8 +92,7 @@ class SqlLocations:
         )
 
     def knows_timezone(self, name: str) -> bool:
-        known = select(exists().select_from(TIMEZONES).where(TIMEZONES.c.name == name))
-        return bool(self._session.scalar(known))
+        return name in _timezone_names(self._session)
 
 
 def _changing_columns(location: Location) -> dict[str, object]:

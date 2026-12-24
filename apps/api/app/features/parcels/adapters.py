@@ -11,7 +11,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.features.parcels.domain.address import Address
+from app.features.parcels.domain.address import Address, Pin
 from app.features.parcels.domain.events import ParcelEvent
 from app.features.parcels.domain.facts import DualApproval
 from app.features.parcels.domain.legs import Carrier, ParcelLeg, Route
@@ -487,6 +487,7 @@ class SqlAddresses:
                 organisation_id=UUID(address.organisation_id),
                 free_text=address.text,
                 landmark=address.landmark,
+                area=address.area,
                 pin_latitude=pin.latitude if pin else None,
                 pin_longitude=pin.longitude if pin else None,
                 pin_confirmed_by="seller" if pin else None,
@@ -499,6 +500,23 @@ class SqlAddresses:
     def is_owned(self, scope: Scope, address_id: UUID) -> bool:
         found = select(AddressRow.id).where(AddressRow.id == address_id)
         return self._session.scalar(within(found, AddressRow, scope)) is not None
+
+    def get_owned(self, scope: Scope, address_id: UUID) -> Address | None:
+        found = select(AddressRow).where(AddressRow.id == address_id)
+        row = self._session.scalars(within(found, AddressRow, scope)).one_or_none()
+        if row is None:
+            return None
+        latitude, longitude = row.pin_latitude, row.pin_longitude
+        return Address(
+            id=str(row.id),
+            organisation_id=str(row.organisation_id),
+            text=row.free_text,
+            landmark=row.landmark,
+            area=row.area,
+            pin=(
+                Pin(latitude, longitude) if latitude is not None and longitude is not None else None
+            ),
+        )
 
 
 class SqlSavedRecipients:

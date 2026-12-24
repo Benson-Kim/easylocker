@@ -30,9 +30,11 @@ If any leg has no rate, the option is left out with a reason. It is never priced
 
 ## The booking port
 
-`ParcelQuotes.chosen(request, option_id)` (SQL: `SqlParcelQuotes`; fake: `InMemoryQuotes`) prices the request again and returns the option with its breakdown, which the parcel stores. It refuses with `quote_expired`, or with `quote_changed` when a price, a rule or the location is no longer what was quoted.
+`ParcelQuotes.chosen(option_id)` (SQL: `SqlParcelQuotes`; fake: `InMemoryQuotes`) prices the same request again. It returns the option as it is now, whether it still stands, and the total that was quoted. An expired option is returned with its end time, and the parcel refuses it.
 
-A quote is not stored. The option id is a fingerprint of the inputs, the rules and the amounts, with its end time. It is not a secret: a client that alters it gets a refusal, not a better price. A quote shows a price and does not lock it.
+A quote is not stored. The option id carries the request that was priced, its end time and a fingerprint of the rules and amounts. It is not a secret and it is not trusted: the price always comes from the rules in force. A client that alters the id gets a refusal or a new price to confirm. A quote shows a price and does not lock it.
+
+`quote_id` is a random number that a parcel keeps, so that one quote books one parcel. The server does not remember it.
 
 ## Invariants
 

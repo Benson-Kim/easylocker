@@ -53,6 +53,7 @@ from easylocker_rules import ParcelSize
 
 __all__ = [
     "BookableLocation",
+    "DirectoryEntry",
     "HandlingTerms",
     "LocationFilter",
     "LocationKind",
@@ -62,6 +63,8 @@ __all__ = [
     "Schedule",
     "SqlLocationsForBooking",
     "box_around",
+    "directory",
+    "hub_for",
     "is_open_in",
     "metres_from",
     "offerable",
@@ -314,3 +317,70 @@ class SqlLocationsForBooking:
             Scope.all_organisations(),
         )
         return self._session.scalars(statement).one_or_none()
+
+
+@dataclass(frozen=True)
+class DirectoryEntry:
+    """What a parcel's seller may know about any place the parcel passes."""
+
+    id: UUID
+    kind: LocationKind
+    name: str
+    area: str
+    status: str
+    organisation_id: UUID
+    accepts_parcels: bool
+    schedule: Schedule
+
+
+def directory(session: Session, locations: Collection[UUID], at: datetime) -> list[DirectoryEntry]:
+    """Three queries, however many locations are asked for. Unknown ids are left out. Free space
+    is not looked at."""
+    if not locations:
+        return []
+    in_force = and_(
+        PointTermsRow.location_id == LocationRow.id,
+        PointTermsRow.effective_from <= cast(_local(at), Date),
+    )
+    known = LocationRow.id.in_(locations)
+    statement = within(
+        within(
+            select(LocationRow, PointTermsRow.id).outerjoin(PointTermsRow, in_force).where(known),
+            LocationRow,
+            Scope.all_organisations(),
+        ),
+        PointTermsRow,
+        known,
+    )
+    rows = session.execute(statement).all()
+    schedules = schedules_of(session, [row.id for row, _ in rows])
+    return [
+        DirectoryEntry(
+            id=row.id,
+            kind=LocationKind(row.kind),
+            name=row.name,
+            area=row.area,
+            status=row.status,
+            organisation_id=row.organisation_id,
+            accepts_parcels=to_location(row).accepts_new_parcels and terms_id is not None,
+            schedule=schedules[row.id],
+        )
+        for row, terms_id in rows
+    ]
+
+
+def hub_for(session: Session, area: str) -> UUID | None:
+    """The oldest active hub in the area, or the oldest active hub anywhere when the area has
+    none. The routing unit replaces this rule with one that knows distance and load."""
+    elsewhere = LocationRow.area_key != area_key(area)
+    statement = (
+        within(select(LocationRow.id), LocationRow, Scope.all_organisations())
+        .where(
+            LocationRow.kind == LocationKind.HUB.value,
+            LocationRow.status == LocationStatus.ACTIVE.value,
+        )
+        .order_by(elsewhere, LocationRow.created_at, LocationRow.id)
+        .limit(1)
+    )
+    found: UUID | None = session.scalar(statement)
+    return found

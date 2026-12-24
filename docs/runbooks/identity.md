@@ -92,7 +92,11 @@ If a seller's only administrator cannot be reached, there is no route to replace
 
 ## Tax numbers
 
-A tax number is a claim until the organisation is checked. Two organisations may give the same one, and the answer does not say so. `audit_entry` has `also_claimed` on the change. Once `kyc_level` is above 0 the database allows it only once for each kind, legal type and country. Whoever checks an organisation must look for other claims first.
+A tax number is a claim until the organisation is checked. Two organisations may give the same one, and the answer does not say so. `audit_entry` has `also_claimed` on the change. Approving a seller settles it: `kyc_level` becomes 1, and the database allows the number only once at that level for each kind, legal type and country. Approving or reinstating a second seller with it is refused with `tax_number_in_use`.
+
+A pending claim by someone else does not stop an approval, or nobody could be approved. The first one approved gets the number, so check that it is theirs. Suspending or rejecting a seller frees the number.
+
+A number given after approval stays a claim: `kyc_level` stays 0 until the seller is suspended and reinstated.
 
 ## Codes that do not arrive
 
@@ -110,6 +114,21 @@ The answer to a failed sign-in is the same for a wrong password, an unknown acco
 | `disabled` | The account is disabled |
 
 Someone who guesses for hours can still get in the way of an owner who has no password and is at an address they never used. That owner can be refused by a code for up to a day. Ask them to try from a place they signed in from before. Setting a password avoids the problem.
+
+## Sellers
+
+Only `operations` decides. A `system_admin` who needs to can give someone that role. `GET /sellers` lists those who wait, oldest first.
+
+| Step | From | To |
+|---|---|---|
+| `approve` | pending | active |
+| `reject` | pending | closed; the tax number can be registered again |
+| `suspend` | active | suspended; no new bookings, existing parcels continue |
+| `reinstate` | suspended | active |
+
+Every step needs a reason and the version that was on the screen. Nobody can decide about an organisation they belong to. Reasons are kept in `organisation_decision` and not in the audit entry, so do not look for them there. The seller is not told: call them.
+
+Documents can be listed and accepted or rejected. There is no way to upload one yet, and approval does not depend on them. Once a seller is approved, its tax number cannot be changed.
 
 ## Not built yet
 

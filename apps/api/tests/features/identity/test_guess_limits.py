@@ -7,8 +7,8 @@ from devdb.identity import ADMIN_EMAIL, ADMIN_PHONE, GOOD_PASSWORD, done, refusa
 
 from app.features.identity.commands.throttle import Quota, SignInThrottle
 from app.features.identity.domain import limits, login_code
-from app.features.identity.domain.limits import Limit
 from app.shared.errors import TooManyRequests
+from app.shared.limits import Limit
 
 HOME, NEW_PLACE = "203.0.113.7", "192.0.2.44"
 REFUSED = (401, "sign_in_failed")

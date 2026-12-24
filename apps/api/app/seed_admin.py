@@ -16,6 +16,7 @@ from app.features.identity.wiring import build_identity
 from app.shared.clock import SystemClock
 from app.shared.engine import build_engine, build_sessions
 from app.shared.errors import AppError
+from app.shared.rate_limits import build_rate_limiter
 from app.shared.request_context import Actor, RequestContext
 from app.shared.secret import Secret
 from app.shared.settings import EnvironmentSettings, get_settings
@@ -39,7 +40,8 @@ def main(arguments: Sequence[str]) -> int:
     try:
         with Transactions(build_sessions(engine), CONSUMERS).begin(context) as uow:
             command = CreateFirstAdmin(chosen.email, chosen.full_name, chosen.phone, password)
-            build_identity(settings, clock).first_admin(uow).create(command)
+            identity = build_identity(settings, build_rate_limiter(settings, clock))
+            identity.first_admin(uow).create(command)
     except AppError as error:
         print(f"nothing changed: {error.message}", file=sys.stderr)
         return 1

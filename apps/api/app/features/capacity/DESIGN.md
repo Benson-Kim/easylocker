@@ -41,6 +41,7 @@ A reservation past `expires_at` stops counting at once. The job `capacity.releas
 ## Left for later
 
 - Every location counts under one size class, `any`. Lockers need a class for each compartment type and a `compartment_id`, which arrive with the locker tables.
-- `parcel_id` and `compartment_id` have no foreign keys until those tables exist.
+- `compartment_id` has no foreign key until that table exists. The one on `parcel_id` does not check rows older than revision 0006 until a later migration validates it.
+- A reservation ends after 24 hours while its parcel stays booked. Nothing reserves the place again.
 - The expiry job stops at the first location that fails and tries again a minute later. A location that always fails would hold up the ones after it; `job.failed` in the log is the sign.
 - Extending a reservation is not needed yet.

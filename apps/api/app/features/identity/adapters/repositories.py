@@ -379,11 +379,28 @@ class SqlOrganisations:
             organisation.id,
             expected_version=expected_version,
             new_version=organisation.version,
-            values=_editable_values(organisation),
+            values=_editable_values(organisation) | {"kyc_level": organisation.kyc_level},
             reach=reach_of_organisations(scope),
         )
 
+    def save_unless_tax_id_held(
+        self, scope: Scope, organisation: Organisation, expected_version: int
+    ) -> bool:
+        try:
+            with self._database.begin_nested():
+                self.save(scope, organisation, expected_version)
+        except IntegrityError:
+            if self._shares_tax_id(organisation, OrganisationRow.kyc_level > 0):
+                return False
+            raise
+        return True
+
     def tax_id_is_claimed_elsewhere(self, organisation: Organisation) -> bool:
+        return self._shares_tax_id(
+            organisation, OrganisationRow.status != OrganisationStatus.CLOSED.value
+        )
+
+    def _shares_tax_id(self, organisation: Organisation, state: ColumnElement[bool]) -> bool:
         if organisation.tax_id is None:
             return False
         claim = and_(
@@ -391,7 +408,7 @@ class SqlOrganisations:
             OrganisationRow.kind == organisation.kind.value,
             OrganisationRow.legal_type == organisation.legal_type.value,
             OrganisationRow.country == organisation.country,
-            OrganisationRow.status != OrganisationStatus.CLOSED.value,
+            state,
             OrganisationRow.id != organisation.id,
         )
         found = within(select(OrganisationRow.id), OrganisationRow, claim).limit(1)

@@ -1,20 +1,6 @@
-from dataclasses import dataclass
 from datetime import timedelta
 
-
-@dataclass(frozen=True)
-class Limit:
-    """At most count attempts in any stretch of time as long as per."""
-
-    name: str
-    count: int
-    per: timedelta
-
-    def when_counting_alone(self) -> "Limit":
-        """Each server counts only what it sees while the shared counter is unreachable, so each
-        allows half."""
-        return Limit(self.name, max(1, self.count // 2), self.per)
-
+from app.shared.limits import Limit
 
 SIGN_INS_PER_ADDRESS = Limit("sign_in.address", 60, timedelta(minutes=5))
 CODE_REQUESTS_PER_ADDRESS = Limit("code_request.address", 30, timedelta(minutes=10))

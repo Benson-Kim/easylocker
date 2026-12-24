@@ -17,6 +17,9 @@ export type Role =
   | "rider"
   | "point_staff";
 
+/** ReviewStatus */
+export type ReviewStatus = "pending" | "accepted" | "rejected";
+
 /**
  * Permission
  * Everything a person can be allowed to do. A feature adds its own here, and identity says
@@ -40,6 +43,8 @@ export type Permission =
   | "notifications.read"
   | "organisations.read"
   | "organisations.register"
+  | "organisations.review"
+  | "organisations.suspend"
   | "organisations.update"
   | "parcels.book"
   | "parcels.cancel"
@@ -112,8 +117,20 @@ export type LegKind =
 /** HoldKind */
 export type HoldKind = "reserved" | "occupied" | "evidence";
 
+/** DocumentKind */
+export type DocumentKind =
+  | "kyc"
+  | "licence"
+  | "insurance"
+  | "permit"
+  | "contract"
+  | "evidence";
+
 /** DestinationKind */
 export type DestinationKind = "door" | "point" | "locker";
+
+/** Decision */
+export type Decision = "approved" | "rejected" | "suspended" | "reinstated";
 
 /** CardStatus */
 export type CardStatus = "draft" | "published" | "retired";
@@ -131,6 +148,8 @@ export type ActorKind =
 
 /** AddressItem */
 export interface AddressItem {
+  /** Area */
+  area: string | null;
   /**
    * Id
    * @format uuid
@@ -148,6 +167,8 @@ export interface AddressItem {
 
 /** AddressView */
 export interface AddressView {
+  /** Area */
+  area: string | null;
   /**
    * As Of
    * @format date-time
@@ -331,6 +352,42 @@ export interface DayExceptionModel {
   on_date: string;
 }
 
+/** DecisionItem */
+export interface DecisionItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Decided By
+   * @format uuid
+   */
+  decided_by: string;
+  decision: Decision;
+  /** Organisation Version */
+  organisation_version: number;
+  /** Reason */
+  reason: string;
+}
+
+/** DecisionRequest */
+export interface DecisionRequest {
+  /**
+   * Reason
+   * Kept for good and shown to the operations team. Leave out personal details.
+   * @minLength 3
+   * @maxLength 500
+   */
+  reason: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** DestinationCapabilities */
 export interface DestinationCapabilities {
   /** Checks Id */
@@ -458,6 +515,73 @@ export interface DestinationWeekday {
    * 0 is Monday.
    */
   weekday: number;
+}
+
+/** DocumentItem */
+export interface DocumentItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Expires On */
+  expires_on: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: DocumentKind;
+  /** Mime */
+  mime: string;
+  review_status: ReviewStatus;
+  /** Reviewed By */
+  reviewed_by: string | null;
+  /** Size Bytes */
+  size_bytes: number;
+  /** Version */
+  version: number;
+}
+
+/** DocumentReview */
+export interface DocumentReview {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** DocumentView */
+export interface DocumentView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Expires On */
+  expires_on: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: DocumentKind;
+  /** Mime */
+  mime: string;
+  review_status: ReviewStatus;
+  /** Reviewed By */
+  reviewed_by: string | null;
+  /** Size Bytes */
+  size_bytes: number;
+  /** Version */
+  version: number;
 }
 
 /** ErrorBody */
@@ -840,6 +964,11 @@ export interface MoneyItem {
 
 /** NewAddress */
 export interface NewAddress {
+  /**
+   * Area
+   * As given for the quote. A parcel to a door needs it.
+   */
+  area?: string | null;
   /** Landmark */
   landmark?: string | null;
   pin?: PinRequest | null;
@@ -868,7 +997,7 @@ export interface NewBooking {
   /**
    * Option Id
    * @minLength 1
-   * @maxLength 64
+   * @maxLength 2600
    * @pattern ^[A-Za-z0-9_-]+$
    */
   option_id: string;
@@ -1655,6 +1784,12 @@ export interface QuoteView {
   missing: MissingOptionItem[];
   /** Options */
   options: QuotedOptionItem[];
+  /**
+   * Quote Id
+   * Send it with the option chosen. It books one parcel.
+   * @format uuid
+   */
+  quote_id: string;
 }
 
 /** QuotedOptionItem */
@@ -2037,6 +2172,101 @@ export interface ScheduleView {
    */
   as_of: string;
   schedule: ScheduleItem;
+  /** Version */
+  version: number;
+}
+
+/** SellerItem */
+export interface SellerItem {
+  /** Code */
+  code: string;
+  /** Country */
+  country: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  legal_type: LegalType;
+  /** Name */
+  name: string;
+  status: OrganisationStatus;
+  /** Version */
+  version: number;
+}
+
+/** SellerPage */
+export interface SellerPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: SellerItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** SellerView */
+export interface SellerView {
+  /** Address */
+  address: string | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Code */
+  code: string;
+  /** Country */
+  country: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Decisions
+   * Newest first, at most 50.
+   */
+  decisions: DecisionItem[];
+  /**
+   * Documents
+   * Newest first, at most 50.
+   */
+  documents: DocumentItem[];
+  /** Email */
+  email: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: OrganisationKind;
+  /** Kyc Level */
+  kyc_level: number;
+  legal_type: LegalType;
+  /** Name */
+  name: string;
+  /** Phone */
+  phone: string;
+  status: OrganisationStatus;
+  /**
+   * Tax Id Masked
+   * The last characters only.
+   */
+  tax_id_masked: string | null;
+  /**
+   * Updated At
+   * @format date-time
+   */
+  updated_at: string;
   /** Version */
   version: number;
 }
@@ -3389,7 +3619,7 @@ export namespace Parcels {
   }
 
   /**
-   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery.
+   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often.
    * @tags parcels
    * @name BookParcelsPost
    * @summary Book
@@ -3851,6 +4081,248 @@ export namespace Recipients {
       "idempotency-key": string;
     };
     export type ResponseBody = RecipientView;
+  }
+}
+
+export namespace Sellers {
+  /**
+   * @description Sellers waiting for a decision, unless another status is asked for. Oldest first.
+   * @tags sellers
+   * @name ListSellersSellersGet
+   * @summary List Sellers
+   * @request GET:/sellers
+   * @secure
+   */
+  export namespace ListSellersSellersGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** @default "pending" */
+      status?: OrganisationStatus;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = SellerPage;
+  }
+
+  /**
+   * No description
+   * @tags sellers
+   * @name ReadSellerSellersOrganisationIdGet
+   * @summary Read Seller
+   * @request GET:/sellers/{organisation_id}
+   * @secure
+   */
+  export namespace ReadSellerSellersOrganisationIdGet {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = SellerView;
+  }
+
+  /**
+   * @description A pending seller may book from now on.
+   * @tags sellers
+   * @name ApproveSellerSellersOrganisationIdApprovePost
+   * @summary Approve Seller
+   * @request POST:/sellers/{organisation_id}/approve
+   * @secure
+   */
+  export namespace ApproveSellerSellersOrganisationIdApprovePost {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SellerView;
+  }
+
+  /**
+   * No description
+   * @tags sellers
+   * @name AcceptDocumentSellersOrganisationIdDocumentsDocumentIdAcceptPost
+   * @summary Accept Document
+   * @request POST:/sellers/{organisation_id}/documents/{document_id}/accept
+   * @secure
+   */
+  export namespace AcceptDocumentSellersOrganisationIdDocumentsDocumentIdAcceptPost {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+      /**
+       * Document Id
+       * @format uuid
+       */
+      documentId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DocumentReview;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DocumentView;
+  }
+
+  /**
+   * No description
+   * @tags sellers
+   * @name RejectDocumentSellersOrganisationIdDocumentsDocumentIdRejectPost
+   * @summary Reject Document
+   * @request POST:/sellers/{organisation_id}/documents/{document_id}/reject
+   * @secure
+   */
+  export namespace RejectDocumentSellersOrganisationIdDocumentsDocumentIdRejectPost {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+      /**
+       * Document Id
+       * @format uuid
+       */
+      documentId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DocumentReview;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DocumentView;
+  }
+
+  /**
+   * No description
+   * @tags sellers
+   * @name ReinstateSellerSellersOrganisationIdReinstatePost
+   * @summary Reinstate Seller
+   * @request POST:/sellers/{organisation_id}/reinstate
+   * @secure
+   */
+  export namespace ReinstateSellerSellersOrganisationIdReinstatePost {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SellerView;
+  }
+
+  /**
+   * @description Closes a pending seller for good. The business can register again.
+   * @tags sellers
+   * @name RejectSellerSellersOrganisationIdRejectPost
+   * @summary Reject Seller
+   * @request POST:/sellers/{organisation_id}/reject
+   * @secure
+   */
+  export namespace RejectSellerSellersOrganisationIdRejectPost {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SellerView;
+  }
+
+  /**
+   * @description Stops new bookings. Parcels already booked go on, and the seller still sees them.
+   * @tags sellers
+   * @name SuspendSellerSellersOrganisationIdSuspendPost
+   * @summary Suspend Seller
+   * @request POST:/sellers/{organisation_id}/suspend
+   * @secure
+   */
+  export namespace SuspendSellerSellersOrganisationIdSuspendPost {
+    export type RequestParams = {
+      /**
+       * Organisation Id
+       * @format uuid
+       */
+      organisationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SellerView;
   }
 }
 
