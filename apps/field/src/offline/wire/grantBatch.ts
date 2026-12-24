@@ -1,7 +1,7 @@
 import type { ArmedGrant, GrantPurpose } from "@easylocker/rules";
 
-import type { SignatureVerifier } from "../ports";
-import { isSignatureText, isSignedBy } from "./envelope";
+import type { SignatureVerifier, Signer } from "../ports";
+import { isMessageSignedBy, isSignedMessage, type Signed, signMessage } from "./envelope";
 import { type HolderRef, isHolder } from "./holder";
 import {
   type Check,
@@ -34,13 +34,14 @@ export type GrantRecord = {
   readonly compartment_id: string | null;
 };
 
-export type GrantBatch = {
+export type GrantBatchBody = {
   readonly device_id: string;
   readonly batch_sequence: number;
   readonly arm: readonly GrantRecord[];
   readonly revoke: readonly string[];
-  readonly signature: string;
 };
+
+export type GrantBatch = Signed<GrantBatchBody>;
 
 const hasGrantShape = hasExactly({
   grant_id: matches(GRANT_ID),
@@ -63,21 +64,23 @@ const isGrant: Check = (value) => {
   return grant.expires_at_ms > grant.not_before_ms;
 };
 
-const isBatch = hasExactly({
+const isBatch = isSignedMessage({
   device_id: isText,
   batch_sequence: isWhole(1),
   arm: isListOf(isGrant),
   revoke: isListOf(matches(GRANT_ID)),
-  signature: isSignatureText,
 });
+
+export function signGrantBatch(body: GrantBatchBody, platform: Signer): Promise<GrantBatch> {
+  return signMessage(GRANT_BATCH_DOMAIN, body, platform);
+}
 
 export function parseGrantBatch(value: unknown): GrantBatch | null {
   return isBatch(value) ? (value as GrantBatch) : null;
 }
 
 export function isGrantBatchSignedBy(batch: GrantBatch, verifier: SignatureVerifier): boolean {
-  const { signature, ...body } = batch;
-  return isSignedBy(verifier, GRANT_BATCH_DOMAIN, body, signature);
+  return isMessageSignedBy(GRANT_BATCH_DOMAIN, batch, verifier);
 }
 
 export function toArmedGrant(grant: GrantRecord): ArmedGrant {

@@ -4,7 +4,8 @@ import { OfflineError } from "./errors";
 import type { RecordTransaction } from "./ports";
 import { readState, writeState } from "./records";
 
-export type StopReason = "REVOKED" | "SERVER_KNOWS_MORE";
+/** The last two mean that this storage is a copy or was restored from one. */
+export type StopReason = "REVOKED" | "SERVER_KNOWS_MORE" | "SERVER_HOLDS_ANOTHER_EVENT";
 
 /** What the server last said about this device and its log. */
 export interface Standing {
@@ -21,6 +22,11 @@ export const NEW_STANDING: Standing = {
   stopped: null,
   clockOffsetMs: null,
 };
+
+/** A revoked device still sends what it wrote before. The other stops end sending too. */
+export function mayStillSend({ stopped }: Standing): boolean {
+  return stopped === null || stopped === "REVOKED";
+}
 
 export async function readStanding(tx: RecordTransaction): Promise<Standing> {
   return (await readState<Standing>(tx, "standing")) ?? NEW_STANDING;

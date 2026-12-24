@@ -18,8 +18,6 @@ export interface FieldRecord<Kind extends RecordableKind = RecordableKind> {
   readonly payload: Payloads[Kind];
   /** Created with the form and kept until the form is done. */
   readonly idempotencyKey: string;
-  /** Allowed on `MANUAL` only: when the hand-off on paper took place. */
-  readonly occurredAtMs?: number;
 }
 
 /** Records what happened without a code. Resolves once the event is on disk. */
@@ -36,9 +34,6 @@ export class Recorder {
     }
     if ("grant_id" in payload && payload.grant_id !== null) {
       throw new OfflineError("KIND_NOT_ALLOWED", "only a checked code can name a grant");
-    }
-    if (entry.occurredAtMs !== undefined && kind !== "MANUAL") {
-      throw new OfflineError("BAD_TIME", "only an entry copied from paper can carry its own time");
     }
     return this.log.append(entry);
   }

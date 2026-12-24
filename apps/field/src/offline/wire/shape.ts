@@ -1,6 +1,6 @@
 export type Check = (value: unknown) => boolean;
 
-type Fields = Readonly<Record<string, Check>>;
+export type Fields = Readonly<Record<string, Check>>;
 
 export const HEX_32_BYTES = /^[0-9a-f]{64}$/;
 export const HEX_64_BYTES = /^[0-9a-f]{128}$/;
@@ -39,21 +39,20 @@ export function isRecord(value: unknown): value is Readonly<Record<string, unkno
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Every required field is present and right, optional ones are right if present, and no others. */
+/** Every field is present and right, and there are no others. A field without a value is null. */
 export const hasExactly =
-  (required: Fields, optional: Fields = {}): Check =>
+  (fields: Fields): Check =>
   (value) => {
     if (!isRecord(value)) return false;
-    const known = { ...required, ...optional };
     return (
-      Object.keys(required).every((name) => Object.hasOwn(value, name)) &&
+      Object.keys(fields).every((name) => Object.hasOwn(value, name)) &&
       Object.entries(value).every(
-        ([name, item]) => Object.hasOwn(known, name) && known[name]?.(item) === true,
+        ([name, item]) => Object.hasOwn(fields, name) && fields[name]?.(item) === true,
       )
     );
   };
 
-/** Like `hasExactly` without optional fields, but a field added later is ignored. */
+/** Like `hasExactly`, but a field added later is ignored. */
 export const hasAtLeast =
   (required: Fields): Check =>
   (value) =>

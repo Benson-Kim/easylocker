@@ -1,6 +1,6 @@
 import { type GrantPurpose, makeVerifier } from "@easylocker/rules";
 
-import { ed25519Signer, nobleHmacSha256, toHex } from "../crypto";
+import { nobleHmacSha256, signerOf, toHex } from "../crypto";
 import { FieldCore } from "../fieldCore";
 import { beginPairing, completePairing } from "../pairing";
 import type { SyncTransport } from "../ports";
@@ -8,8 +8,7 @@ import type { FieldRecord } from "../recorder";
 import { DEFAULT_SETTINGS, type FieldSettings } from "../settings";
 import type { DeviceEvent } from "../wire/deviceEvent";
 import { eventHash, GENESIS_HASH, isEventSignedBy } from "../wire/deviceEvent";
-import { framed } from "../wire/envelope";
-import type { GrantBatch, GrantRecord } from "../wire/grantBatch";
+import { type GrantBatch, type GrantRecord, signGrantBatch } from "../wire/grantBatch";
 import { type Movement, NO_CIRCUMSTANCES } from "../wire/payloads";
 import {
   CountingRandom,
@@ -28,7 +27,7 @@ export const WRONG_CODE = { code: "000000", phoneSuffix: "5678" };
 export const HOUR = 3_600_000;
 
 const VERIFIER_KEY = seedOf(9);
-const platform = ed25519Signer(seedOf(8));
+const platform = signerOf("ed25519", seedOf(8));
 
 export const movement: Movement = {
   ...NO_CIRCUMSTANCES,
@@ -69,7 +68,7 @@ export class TestPhone {
     await beginPairing(phone.keys, phone.random);
     await completePairing(phone, {
       deviceId: DEVICE_ID,
-      platformPublicKey: platform.publicKey,
+      platformKey: { alg: platform.alg, publicKey: platform.publicKey },
       verifierKey: toHex(VERIFIER_KEY),
     });
     return phone;
@@ -129,15 +128,15 @@ export class TestPhone {
   ): Promise<GrantBatch> {
     this.grantBatches += 1;
     const body = { device_id: DEVICE_ID, batch_sequence: this.grantBatches, arm, revoke };
-    const signature = await platform.sign(framed("easylocker/grant-batch/v1", body));
-    return { ...body, signature };
+    return signGrantBatch(body, platform);
   }
 
   /** Every event on the disk, after proving the whole chain with its signatures. */
   async provenEvents(): Promise<readonly DeviceEvent[]> {
     const core = await this.restart();
     if (core.log.health.state !== "SOUND") throw new Error("the log is damaged");
-    const signer = ed25519Signer(
+    const signer = signerOf(
+      "ed25519",
       Uint8Array.from(Buffer.from(this.keys.values.get("signing_seed") ?? "", "hex")),
     );
     const stored = [...this.disk.records]

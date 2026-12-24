@@ -1,22 +1,33 @@
-import { ed25519Signer, ed25519Verifier, fromHex, SEED_BYTES, toHex } from "./crypto";
+import {
+  ALGORITHMS,
+  fromHex,
+  isPublicKeyText,
+  SEED_BYTES,
+  signerOf,
+  toHex,
+  verifierOf,
+} from "./crypto";
 import { OfflineError } from "./errors";
 import { createLog, readQueue } from "./eventLog";
 import type {
   DurableStore,
+  PublicKey,
   RandomSource,
   SecureKeyStore,
   SignatureVerifier,
   Signer,
 } from "./ports";
-import { hasExactly, HEX_32_BYTES, isText, matches } from "./wire/shape";
+import { type Check, hasExactly, HEX_32_BYTES, isOneOf, isText, matches } from "./wire/shape";
 
 const SIGNING_SEED = "signing_seed";
 const PAIRING = "pairing";
+const SIGNING_ALGORITHM = "ed25519";
 
 /** What the server returns when it registers the device's public key. */
 export interface Registration {
   readonly deviceId: string;
-  readonly platformPublicKey: string;
+  /** Checks every grant batch. It is fixed here, so a batch cannot name its own key. */
+  readonly platformKey: PublicKey;
   /** Hexadecimal. A random secret for this device, unrelated to the signing key. */
   readonly verifierKey: string;
 }
@@ -33,27 +44,39 @@ export interface PairingOptions {
   readonly store: DurableStore;
 }
 
+const hasKeyShape = hasExactly({ alg: isOneOf(...ALGORITHMS), publicKey: isText });
+
+const isPublicKey: Check = (value) => {
+  if (!hasKeyShape(value)) return false;
+  const { alg, publicKey } = value as PublicKey;
+  return isPublicKeyText(alg, publicKey);
+};
+
 const isRegistration = hasExactly({
   deviceId: isText,
-  platformPublicKey: matches(HEX_32_BYTES),
+  platformKey: isPublicKey,
   verifierKey: matches(HEX_32_BYTES),
 });
 
 async function readSigner(keys: SecureKeyStore): Promise<Signer | null> {
   const seed = await keys.read(SIGNING_SEED);
-  return seed === null ? null : ed25519Signer(fromHex(seed));
+  return seed === null ? null : signerOf(SIGNING_ALGORITHM, fromHex(seed));
+}
+
+function registeredForm({ alg, publicKey }: PublicKey): PublicKey {
+  return { alg, publicKey };
 }
 
 /** Create the signing key, or find the one an interrupted pairing left. Returns the public key. */
-export async function beginPairing(keys: SecureKeyStore, random: RandomSource): Promise<string> {
+export async function beginPairing(keys: SecureKeyStore, random: RandomSource): Promise<PublicKey> {
   if ((await keys.read(PAIRING)) !== null) {
     throw new OfflineError("ALREADY_PAIRED", "this device is already paired");
   }
   const existing = await readSigner(keys);
-  if (existing !== null) return existing.publicKey;
+  if (existing !== null) return registeredForm(existing);
   const seed = random.bytes(SEED_BYTES);
   await keys.write(SIGNING_SEED, toHex(seed));
-  return ed25519Signer(seed).publicKey;
+  return registeredForm(signerOf(SIGNING_ALGORITHM, seed));
 }
 
 /**
@@ -80,8 +103,8 @@ export async function loadPairing(keys: SecureKeyStore): Promise<Pairing | null>
   const stored = await keys.read(PAIRING);
   const signer = await readSigner(keys);
   if (stored === null || signer === null) return null;
-  const { deviceId, platformPublicKey, verifierKey } = JSON.parse(stored) as Registration;
-  const platform = ed25519Verifier(platformPublicKey);
+  const { deviceId, platformKey, verifierKey } = JSON.parse(stored) as Registration;
+  const platform = verifierOf(platformKey);
   return { deviceId, platform, verifierKey: fromHex(verifierKey), signer };
 }
 

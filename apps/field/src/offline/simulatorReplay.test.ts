@@ -2,10 +2,12 @@ import type { CodeEntry } from "@easylocker/rules";
 import { expect, test } from "vitest";
 
 import { CodeDesk } from "./codeDesk";
-import { ed25519Signer, fromHex } from "./crypto";
+import { fromHex, signerOf } from "./crypto";
 import { createLog, EventLog } from "./eventLog";
 import { GrantVault } from "./grantVault";
-import { FakeClock } from "./testing/fakes";
+import { DEFAULT_SETTINGS } from "./settings";
+import { SyncQueue } from "./syncQueue";
+import { CountingRandom, FakeClock, InstantTimer, ScriptedTransport } from "./testing/fakes";
 import { MemoryDisk, MemoryStore } from "./testing/memoryStore";
 import { readScenario, SCENARIOS, seeds, seedsOf } from "./testing/simulator";
 import type { DeviceEvent } from "./wire/deviceEvent";
@@ -20,15 +22,15 @@ function entryOf(grantId: unknown): CodeEntry {
 
 async function simulatedPhone(deviceId: string) {
   const { signing_seed, mac_seed, platform_seed } = seedsOf(deviceId);
-  const signer = ed25519Signer(fromHex(signing_seed));
+  const signer = signerOf("ed25519", fromHex(signing_seed));
   const store = new MemoryStore(new MemoryDisk());
   const clock = new FakeClock();
   await store.transaction((tx) => createLog(tx, { deviceId, publicKey: signer.publicKey }));
   const log = await EventLog.open({ deviceId, signer, store, clock });
-  const platform = ed25519Signer(fromHex(platform_seed));
+  const platform = signerOf("ed25519", fromHex(platform_seed));
   const vault = new GrantVault({ deviceId, platform, store });
   const desk = new CodeDesk({ verifierKey: fromHex(mac_seed), store, clock, log });
-  return { log, vault, desk, clock };
+  return { log, vault, desk, clock, store };
 }
 
 interface Recorded {
@@ -51,7 +53,8 @@ function byDevice(name: (typeof SCENARIOS)[number]) {
   return phones;
 }
 
-const HONEST = SCENARIOS.filter((name) => name !== "log-tampered" && name !== "sequence-gap");
+const ALTERED: ReadonlySet<string> = new Set(["log-tampered", "sequence-gap", "phone-cloned"]);
+const HONEST = SCENARIOS.filter((name) => !ALTERED.has(name));
 
 test.each(HONEST)("the log rebuilds %s byte for byte", async (name) => {
   for (const [deviceId, { events, grants }] of byDevice(name)) {
@@ -70,4 +73,45 @@ test.each(HONEST)("the log rebuilds %s byte for byte", async (name) => {
     }
     expect(await log.unacknowledged(1_000)).toEqual([...events.values()]);
   }
+});
+
+test("the simulator's answer to a cloned phone stops it and keeps its events", async () => {
+  const batches = readScenario("phone-cloned").flatMap((line) =>
+    line.type === "batch" ? [line] : [],
+  );
+  const [shared, , clash] = batches;
+  if (shared === undefined || clash === undefined) throw new Error("the scenario has changed");
+  const { device_id: deviceId } = clash.batch;
+  const { log, vault, clock, store } = await simulatedPhone(deviceId);
+  const answers = [shared, clash].map(
+    ({ expected_ack }) =>
+      ({ batch_id }: { readonly batch_id: string }) => ({
+        body: { ...(expected_ack as object), batch_id },
+        serverTimeMs: null,
+      }),
+  );
+  const transport = new ScriptedTransport(...answers);
+  const queue = new SyncQueue({
+    deviceId,
+    store,
+    log,
+    grants: vault,
+    transport,
+    clock,
+    timer: new InstantTimer(new Set([DEFAULT_SETTINGS.sync.answerTimeoutMs])),
+    random: new CountingRandom(),
+    settings: DEFAULT_SETTINGS.sync,
+  });
+  const write = async (events: readonly DeviceEvent[]) => {
+    for (const { kind, payload, idempotency_key: idempotencyKey, occurred_at_ms } of events) {
+      clock.now = occurred_at_ms;
+      await log.append({ kind, payload, idempotencyKey });
+    }
+  };
+  await write(shared.batch.events);
+  expect((await queue.sync()).outcome).toBe("IN_SYNC");
+  await write(clash.batch.events);
+  expect((await queue.sync()).outcome).toBe("STOPPED");
+  expect(transport.batches.at(-1)?.events).toEqual(clash.batch.events);
+  expect(await log.unacknowledged(10)).toEqual(clash.batch.events);
 });

@@ -194,7 +194,7 @@ test.each(FAULTS)("a repair interrupted by a %s is finished at the next start", 
 test("pairing can be interrupted anywhere and then finished", async () => {
   const registration = {
     deviceId: DEVICE_ID,
-    platformPublicKey: "ab".repeat(32),
+    platformKey: { alg: "ed25519", publicKey: "ab".repeat(32) } as const,
     verifierKey: "cd".repeat(32),
   };
   for (const failure of ["key 1", "key 2", "disk 1", "disk 5", "disk 8", "disk 9"]) {
@@ -211,7 +211,7 @@ test("pairing can be interrupted anywhere and then finished", async () => {
     phone.disk.restart();
     expect(await loadPairing(phone.keys)).toBeNull();
     const publicKey = await pair();
-    expect((await loadPairing(phone.keys))?.signer.publicKey).toBe(publicKey);
+    expect((await loadPairing(phone.keys))?.signer).toMatchObject(publicKey);
     expect((await phone.open()).log.health).toEqual({ state: "SOUND", repaired: false });
   }
 });

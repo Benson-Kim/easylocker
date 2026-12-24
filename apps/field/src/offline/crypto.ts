@@ -1,12 +1,15 @@
 import { ed25519 } from "@noble/curves/ed25519.js";
+import { p256 } from "@noble/curves/nist.js";
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import type { HmacSha256 } from "@easylocker/rules";
 
-import type { RandomSource, SignatureVerifier, Signer } from "./ports";
+import { OfflineError } from "./errors";
+import type { Algorithm, PublicKey, RandomSource, SignatureVerifier, Signer } from "./ports";
 
 export const SEED_BYTES = 32;
+const KEY_ID_LENGTH = 32;
 
 export const toHex = bytesToHex;
 export const fromHex = hexToBytes;
@@ -17,13 +20,49 @@ export function sha256Hex(message: Uint8Array): string {
 
 export const nobleHmacSha256: HmacSha256 = async (key, message) => hmac(sha256, key, message);
 
-export function ed25519Verifier(publicKey: string): SignatureVerifier {
+/** One algorithm over raw bytes. A signature is always 64 bytes. */
+interface Scheme {
+  readonly publicKeyText: RegExp;
+  publicKeyOf(secret: Uint8Array): Uint8Array;
+  sign(message: Uint8Array, secret: Uint8Array): Uint8Array;
+  verify(signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array): boolean;
+}
+
+const SCHEMES: Readonly<Record<Algorithm, Scheme>> = {
+  ed25519: {
+    publicKeyText: /^[0-9a-f]{64}$/,
+    publicKeyOf: (secret) => ed25519.getPublicKey(secret),
+    sign: (message, secret) => ed25519.sign(message, secret),
+    verify: (signature, message, publicKey) =>
+      ed25519.verify(signature, message, publicKey, { zip215: false }),
+  },
+  p256: {
+    publicKeyText: /^04[0-9a-f]{128}$/,
+    publicKeyOf: (secret) => p256.getPublicKey(secret, false),
+    sign: (message, secret) => p256.sign(message, secret, { lowS: true }),
+    verify: (signature, message, publicKey) =>
+      p256.verify(signature, message, publicKey, { lowS: true }),
+  },
+};
+
+export const ALGORITHMS = Object.keys(SCHEMES) as readonly Algorithm[];
+
+export function isPublicKeyText(alg: Algorithm, publicKey: string): boolean {
+  return SCHEMES[alg].publicKeyText.test(publicKey);
+}
+
+export function verifierOf({ alg, publicKey }: PublicKey): SignatureVerifier {
+  if (!isPublicKeyText(alg, publicKey)) {
+    throw new OfflineError("BAD_KEY", "a public key does not have the form its algorithm needs");
+  }
+  const key = hexToBytes(publicKey);
   return {
+    alg,
     publicKey,
+    keyId: sha256Hex(key).slice(0, KEY_ID_LENGTH),
     accepts: (message, signature) => {
       try {
-        const [signed, key] = [hexToBytes(signature), hexToBytes(publicKey)];
-        return ed25519.verify(signed, message, key, { zip215: false });
+        return SCHEMES[alg].verify(hexToBytes(signature), message, key);
       } catch {
         return false;
       }
@@ -31,10 +70,12 @@ export function ed25519Verifier(publicKey: string): SignatureVerifier {
   };
 }
 
-export function ed25519Signer(seed: Uint8Array): Signer {
+/** Signs in software with a secret held in memory. */
+export function signerOf(alg: Algorithm, secret: Uint8Array): Signer {
+  const scheme = SCHEMES[alg];
   return {
-    ...ed25519Verifier(bytesToHex(ed25519.getPublicKey(seed))),
-    sign: async (message) => bytesToHex(ed25519.sign(message, seed)),
+    ...verifierOf({ alg, publicKey: bytesToHex(scheme.publicKeyOf(secret)) }),
+    sign: async (message) => bytesToHex(scheme.sign(message, secret)),
   };
 }
 

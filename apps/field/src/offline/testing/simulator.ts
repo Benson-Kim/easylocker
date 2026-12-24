@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
+import type { Algorithm } from "../ports";
 import type { EventBatch } from "../wire/batch";
-import type { DeviceEvent } from "../wire/deviceEvent";
 import type { GrantBatch } from "../wire/grantBatch";
 
 const FOLDER = new URL("../../../fixtures/", import.meta.url);
@@ -16,6 +16,7 @@ export const SCENARIOS = [
   "malformed-event",
   "log-tampered",
   "sequence-gap",
+  "phone-cloned",
 ] as const;
 
 export interface DeviceSeeds {
@@ -25,15 +26,21 @@ export interface DeviceSeeds {
   readonly platform_seed: string;
 }
 
-export interface EncodingVector {
-  readonly name: string;
-  readonly wire: DeviceEvent;
-  readonly signed_bytes_hex: string;
-  readonly hash: string;
+interface KeyLine {
+  readonly alg: Algorithm;
+  readonly key_id: string;
+  readonly public_key: string;
+}
+
+interface DeviceLine {
+  readonly type: "device";
+  readonly device_id: string;
+  readonly key: KeyLine;
+  readonly platform_key: KeyLine;
 }
 
 type Line =
-  | { readonly type: "device"; readonly device_id: string; readonly public_key: string }
+  | DeviceLine
   | { readonly type: "batch"; readonly batch: EventBatch; readonly expected_ack: unknown }
   | { readonly type: "grant_batch"; readonly at_ms: number; readonly batch: GrantBatch }
   | { readonly type: "other" };
@@ -44,6 +51,13 @@ export function readScenario(name: (typeof SCENARIOS)[number]): readonly Line[] 
     .trimEnd()
     .split("\n")
     .map((line) => JSON.parse(line) as Line);
+}
+
+export function deviceOf(name: (typeof SCENARIOS)[number], deviceId: string): DeviceLine {
+  for (const line of readScenario(name)) {
+    if (line.type === "device" && line.device_id === deviceId) return line;
+  }
+  throw new Error("no such device in the scenario");
 }
 
 function readJson<Value>(name: string): Value {
@@ -57,12 +71,6 @@ export const seeds = readJson<{
     readonly entry: readonly [string, string];
   }[];
 }>("seeds.json");
-
-export const encoding = readJson<{
-  readonly signing_seed: string;
-  readonly public_key: string;
-  readonly events: readonly EncodingVector[];
-}>("encoding.json");
 
 export function seedsOf(deviceId: string): DeviceSeeds {
   const found = seeds.devices.find(({ device_id }) => device_id === deviceId);

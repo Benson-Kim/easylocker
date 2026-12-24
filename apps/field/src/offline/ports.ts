@@ -36,10 +36,18 @@ export interface SecureKeyStore {
   remove(name: string): Promise<void>;
 }
 
-/** One public key with its algorithm. Nothing outside the implementation names the algorithm. */
-export interface SignatureVerifier {
-  /** Lower-case hexadecimal. */
+export type Algorithm = "ed25519" | "p256";
+
+/** A key as it was registered. A message never decides which algorithm or key checks it. */
+export interface PublicKey {
+  readonly alg: Algorithm;
+  /** Lower-case hexadecimal: 32 bytes for ed25519, the uncompressed point for p256. */
   readonly publicKey: string;
+}
+
+export interface SignatureVerifier extends PublicKey {
+  /** The first half of the SHA-256 of the key bytes. Signed messages carry it. */
+  readonly keyId: string;
   /** False for anything but a genuine signature. It never throws. */
   accepts(message: Uint8Array, signature: string): boolean;
 }

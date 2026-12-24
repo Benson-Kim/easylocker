@@ -13,7 +13,13 @@ import type {
   Timer,
 } from "./ports";
 import { readState, writeState } from "./records";
-import { readStanding, type StopReason, writeStanding } from "./standing";
+import {
+  mayStillSend,
+  readStanding,
+  type Standing,
+  type StopReason,
+  writeStanding,
+} from "./standing";
 import { type BatchAnswer, type EventBatch, parseAnswer } from "./wire/batch";
 
 export type SyncOutcome =
@@ -144,7 +150,7 @@ export class SyncQueue {
       queue: await readQueue(tx),
       events: await log.unacknowledgedWithin(tx, settings.batchSize),
     }));
-    if (standing.stopped === "SERVER_KNOWS_MORE") return "STOPPED";
+    if (!mayStillSend(standing)) return "STOPPED";
     if (events.length === 0) {
       const isClean = log.health.state === "SOUND" && queue.pendingCount === 0;
       return isClean ? "IN_SYNC" : "LOG_DAMAGED";
@@ -168,32 +174,40 @@ export class SyncQueue {
     }
   }
 
+  /**
+   * The mark never passes the batch that was answered. A higher number can cover events this
+   * device wrote since, and the server may hold different ones under those numbers.
+   */
   private settle(
     batch: EventBatch,
     answer: BatchAnswer,
     serverTimeMs: number | null,
   ): Promise<Attempt> {
     const { store, clock, settings } = this.options;
-    const through = answer.acknowledged_through;
-    const tookSome = through >= (batch.events[0]?.sequence ?? 0);
+    const first = batch.events[0]?.sequence ?? 0;
+    const last = batch.events.at(-1)?.sequence ?? 0;
+    const through = Math.min(answer.acknowledged_through, last);
     return store.transaction(async (tx) => {
       const standing = await readStanding(tx);
+      if (!mayStillSend(standing)) return end("STOPPED");
       const { lastSequence } = await readQueue(tx);
       const stopped = stopReason(answer, lastSequence) ?? standing.stopped;
       const offsetMs = serverTimeMs === null ? null : clock.nowMs() - serverTimeMs;
       const isOff = offsetMs !== null && Math.abs(offsetMs) > settings.clockSkewMs;
-      await writeStanding(tx, {
-        acknowledgedThrough: through > lastSequence ? standing.acknowledgedThrough : through,
+      const next: Standing = {
+        acknowledgedThrough: standing.acknowledgedThrough,
         status: standing.status === "REVOKED" ? "REVOKED" : answer.device_status,
         stopped,
         clockOffsetMs: serverTimeMs === null ? standing.clockOffsetMs : isOff ? offsetMs : null,
-      });
+      };
+      const isTrusted = mayStillSend(next);
+      await writeStanding(tx, isTrusted ? { ...next, acknowledgedThrough: through } : next);
       if (stopped !== null && standing.stopped === null) await disarmAll(tx);
       if (serverTimeMs !== null) {
         await correctLatestTimeSeen(tx, serverTimeMs, settings.clockSkewMs);
       }
-      if (through > lastSequence) return end("STOPPED");
-      return tookSome ? PROGRESS : retry("NO_PROGRESS");
+      if (!isTrusted) return end("STOPPED");
+      return through >= first ? PROGRESS : retry("NO_PROGRESS");
     });
   }
 
@@ -214,6 +228,7 @@ export class SyncQueue {
 }
 
 function stopReason(answer: BatchAnswer, lastSequence: number): StopReason | null {
+  if (answer.conflict_at !== null) return "SERVER_HOLDS_ANOTHER_EVENT";
   if (answer.acknowledged_through > lastSequence) return "SERVER_KNOWS_MORE";
   return answer.device_status === "REVOKED" ? "REVOKED" : null;
 }

@@ -18,8 +18,6 @@ export interface EventDraft {
   readonly kind: string;
   readonly payload: JsonObject;
   readonly idempotencyKey: string;
-  /** Only for something that happened earlier, such as an entry copied from paper. */
-  readonly occurredAtMs?: number;
 }
 
 export type Damage =
@@ -234,9 +232,9 @@ export class EventLog {
 
   private async nextEvent(head: Head, draft: EventDraft): Promise<DeviceEvent> {
     const { deviceId, signer, clock } = this.options;
-    const occurredAtMs = draft.occurredAtMs ?? clock.nowMs();
+    const occurredAtMs = clock.nowMs();
     if (!Number.isSafeInteger(occurredAtMs) || occurredAtMs < 0) {
-      throw new OfflineError("BAD_TIME", "the time of the event is not usable");
+      throw new OfflineError("BAD_TIME", "the clock of this device is not usable");
     }
     const event = parseEvent(
       await signEvent(

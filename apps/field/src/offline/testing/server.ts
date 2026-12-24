@@ -20,6 +20,14 @@ export class FakeServer implements SyncTransport {
     return this.answer(batch);
   }
 
+  private conflictAt({ events }: EventBatch): number | null {
+    const differs = (event: DeviceEvent) => {
+      const held = this.events.get(event.sequence);
+      return held !== undefined && eventHash(held) !== eventHash(event);
+    };
+    return events.find(differs)?.sequence ?? null;
+  }
+
   get through(): number {
     let through = 0;
     while (this.events.has(through + 1)) through += 1;
@@ -32,6 +40,7 @@ export class FakeServer implements SyncTransport {
         batch_id: batch.batch_id,
         device_id: batch.device_id,
         acknowledged_through: through,
+        conflict_at: this.conflictAt(batch),
         device_status: this.status,
       },
       serverTimeMs: this.timeMs,

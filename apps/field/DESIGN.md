@@ -9,7 +9,7 @@ One rule shapes the rest: **a promise that resolves means the record is on disk.
 | Module                         | Job                                                                                                  |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `ports.ts`                     | What the core needs from the phone: store, key store, signer, clock, timer, random source, transport |
-| `wire/`                        | Canonical JSON, event bytes and hash, payload checks, batch, answer and grant batch shapes           |
+| `wire/`                        | Signed messages, event bytes and hash, payload checks, batch, answer and grant batch shapes          |
 | `eventLog.ts`                  | The signed chain: append, start-up check and repair, reading what is unsent, retention               |
 | `standing.ts`                  | What the server last said: acknowledged through, device status, clock offset                         |
 | `grantVault.ts`                | Verifiers pushed by the platform, and the stored state of the shared code rule                       |
@@ -58,26 +58,29 @@ A code check adds two things to the same transaction: the attempt or the used ma
 
 ## Failure modes
 
-| What fails                                                                                                    | What happens                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Power or storage fails before the commit                                                                      | Rejects. Nothing is stored. Same key again writes it                                                                                                           |
-| Power fails during or after the commit                                                                        | The caller sees an error or nothing. Same key again returns the stored event                                                                                   |
-| Storage full                                                                                                  | `STORAGE_FULL`. Nothing is stored and no code outcome is shown. Unsent events are untouched                                                                    |
-| Head or key index behind the events                                                                           | Repaired at start, after checking the signatures of the events the head had missed                                                                             |
-| Event altered, missing or out of order; last events gone; wrong key or device; log gone while the keys remain | Log is `DAMAGED`. Recording and code checks are refused. Intact events before the damage still sync                                                            |
-| Answer lost                                                                                                   | Same events sent again under a new batch id. The server keeps the first                                                                                        |
-| Answer for another batch or device, or not in shape                                                           | Counts as no answer                                                                                                                                            |
-| Server acknowledges less than before (restored from backup)                                                   | The phone sends again from there, as far back as it still has events. Older ones are flagged as missing                                                        |
-| Server acknowledges more than the phone ever wrote                                                            | The storage is a copy or was restored. Recording, codes and sending stop until the phone is paired again                                                       |
-| `SUSPENDED` or `REGISTERED`                                                                                   | Movements are still recorded and sent, because parcels are still in someone's hands. Codes are refused. Grants stay for a return to `ACTIVE`                   |
-| `REVOKED`                                                                                                     | Verifiers are erased, recording and codes stop for good. Events already written are still sent, for review                                                     |
-| Server refuses the batch (4xx)                                                                                | Not retried in this run. Shown as `REFUSED`. Events stay                                                                                                       |
-| Clock wrong                                                                                                   | `occurred_at` is the device clock as it is. The offset from server time is shown when it exceeds the skew allowance. Deletion never relies on the device clock |
-| Clock once ran ahead, so codes read as expired                                                                | The latest time seen is lowered to server time at the next answer                                                                                              |
+| What fails                                                                                                    | What happens                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Power or storage fails before the commit                                                                      | Rejects. Nothing is stored. Same key again writes it                                                                                                                                      |
+| Power fails during or after the commit                                                                        | The caller sees an error or nothing. Same key again returns the stored event                                                                                                              |
+| Storage full                                                                                                  | `STORAGE_FULL`. Nothing is stored and no code outcome is shown. Unsent events are untouched                                                                                               |
+| Head or key index behind the events                                                                           | Repaired at start, after checking the signatures of the events the head had missed                                                                                                        |
+| Event altered, missing or out of order; last events gone; wrong key or device; log gone while the keys remain | Log is `DAMAGED`. Recording and code checks are refused. Intact events before the damage still sync                                                                                       |
+| Answer lost                                                                                                   | Same events sent again under a new batch id. The server keeps the first                                                                                                                   |
+| Answer for another batch or device, not in shape, or without `conflict_at`                                    | Counts as no answer                                                                                                                                                                       |
+| Server acknowledges less than before (restored from backup)                                                   | The phone sends again from there, as far back as it still has events. Older ones are flagged as missing                                                                                   |
+| Server acknowledges more than the phone ever wrote                                                            | `SERVER_KNOWS_MORE`: the storage is a copy or was restored. Recording, codes and sending stop until the phone is paired again                                                             |
+| Server holds a different event under one of our numbers (`conflict_at`)                                       | `SERVER_HOLDS_ANOTHER_EVENT`: the same stop. The log is kept, the acknowledged mark stays where it was, and the whole batch still counts as unsent, so `unpair` refuses to drop it unseen |
+| `SUSPENDED` or `REGISTERED`                                                                                   | Movements are still recorded and sent, because parcels are still in someone's hands. Codes are refused. Grants stay for a return to `ACTIVE`                                              |
+| `REVOKED`                                                                                                     | Verifiers are erased, recording and codes stop for good. Events already written are still sent, for review                                                                                |
+| Server refuses the batch (4xx)                                                                                | Not retried in this run. Shown as `REFUSED`. Events stay                                                                                                                                  |
+| Clock wrong                                                                                                   | `occurred_at` is the device clock as it is. The offset from server time is shown when it exceeds the skew allowance. Deletion never relies on the device clock                            |
+| Clock once ran ahead, so codes read as expired                                                                | The latest time seen is lowered to server time at the next answer                                                                                                                         |
 
 ## Sync
 
-`sync()` sends one batch at a time from the acknowledged number, until nothing is waiting. A second call while one runs joins it, and the run looks once more before it ends. Failures wait `random(0, min(cap, base * 2^n))`, or longer if the server says so. A run stops after a fixed number of retries. The next trigger (network back, app opened, new event, background task) starts a new run. The transport and the server client must not retry.
+`sync()` sends one batch at a time from the acknowledged number, until nothing is waiting. A second call while one runs joins it, and the run looks once more before it ends. The acknowledged mark moves to the smaller of `acknowledged_through` and the last number in the answered batch, never further. A higher number may cover events this phone wrote while the answer was on its way, and a restored phone's events are not the ones the server holds. A lost answer moves nothing, so the same events go again and a clash in the lost answer is found the second time.
+
+Failures wait `random(0, min(cap, base * 2^n))`, or longer if the server says so. A run stops after a fixed number of retries. The next trigger (network back, app opened, new event, background task) starts a new run. The transport and the server client must not retry.
 
 ## Retention
 
@@ -92,30 +95,33 @@ Grants and their attempt counts are deleted once they have been expired for `gra
 | Store          | `expo-sqlite` 58.0.20 with SQLCipher         | Atomic commits. In WAL mode with `synchronous=FULL` every commit is fsynced. Own connection, `BEGIN IMMEDIATE` | A phone whose flash lies about fsync can still lose the last commit. Expo's `withExclusiveTransactionAsync` uses a deferred `BEGIN` and is not used |
 | Keys           | `expo-secure-store` 58.0.4                   | Values encrypted with a Keystore AES key, written with `commit()`                                              | The signing key is decrypted into app memory to sign. Malware with root can take it                                                                 |
 | Random         | `expo-crypto` 58.0.9                         | The system's secure random source                                                                              |                                                                                                                                                     |
-| Signer, hashes | `@noble/curves` 2.5.2, `@noble/hashes` 2.5.1 | Ed25519 and SHA-256 in plain JavaScript, the same bytes everywhere                                             | Not hardware backed, not constant time in a JavaScript engine                                                                                       |
+| Signer, hashes | `@noble/curves` 2.5.2, `@noble/hashes` 2.5.1 | Ed25519, P-256 and SHA-256 in plain JavaScript, the same bytes everywhere                                      | Not hardware backed, not constant time in a JavaScript engine                                                                                       |
 | Transport      | `fetch`                                      | HTTPS only, abort on timeout                                                                                   | The sync route is not in the API contract yet, so the URL and headers are passed in                                                                 |
 
-A signing key that never leaves the hardware needs a native module, and on many Android 11 phones a P-256 key rather than Ed25519. That is a wire change for the owner to decide.
+A signing key that never leaves the hardware needs a native module, and on many Android 11 phones a P-256 key rather than Ed25519. The wire format allows it. It needs a second `Signer` and a choice at pairing.
 
 ## Wire format
 
-The shapes are the simulator's at `466fb47`, checked against its output in `fixtures/`. **The envelope is not final.** It is due to gain `v`, `alg` (`ed25519` or `p256`) and `key_id`, a fixed key order and stricter values, with shared vectors in `packages/rules/vectors/`.
+Version 1, as the vectors in `packages/rules/vectors/signed_event/` fix it and the device simulator's README describes it. `wire/signedEventVectors.test.ts` runs every file that names `field_app`. Cases marked `"layer": "parse"` are skipped, because `JSON.parse` hides what they are about.
 
-| What changes                                                 | Where                                                                               |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Canonical form, signed bytes, hash, text form of a signature | `wire/envelope.ts` only                                                             |
-| New fields of the event                                      | `wire/deviceEvent.ts`                                                               |
-| The algorithm                                                | A `Signer` or `SignatureVerifier`, chosen in `pairing.ts`. A message never picks it |
+| What                                                                | Where                                                           |
+| ------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Canonical form, `v`, `alg`, `key_id`, signed bytes, hash, signature | `wire/envelope.ts` only, for events and grant batches           |
+| `ed25519` and `p256`                                                | One table in `crypto.ts`                                        |
+| The key that a message must match                                   | `pairing.ts`: its own key, and the platform's key and algorithm |
 
-An event already on a phone must be sent as it was signed. Before the first real device, a change of format only needs new fixtures. After that, the reader must accept both.
+The phone signs with `ed25519`. It checks grant batches with whatever algorithm the platform's key was registered with. A message that names another algorithm or key is refused before its signature is looked at.
 
-Until the answer carries the hash of the acknowledged event, one loss stays possible. A phone restored from an old copy that has already written past the server's number is told its new events are held, while the server has quarantined them.
+`MANUAL` carries `stated_at_ms`, the time on the paper. Its `occurred_at_ms` is the time of keying, like every other event.
+
+An event already on a phone must be sent as it was signed. After the first real device, a new version means the reader must accept both.
 
 ## Left for the screens
 
 - Create the idempotency key when a form opens and keep it until the form is done.
 - Show success only after `record` or `checkCode` resolves. On `ALREADY_USED` with `usedBySequence`, say that this phone already handed the parcel over.
 - Call `sync()` when the network returns, when the app opens, after each record, and from a background task. Record a `HEARTBEAT` now and then: with nothing to send, the phone does not learn that it was suspended.
-- Warn on `queueAlert`, a clock offset, `DAMAGED`, `STORAGE_FULL` and a stopped device.
+- Warn on `queueAlert`, a clock offset, `DAMAGED`, `STORAGE_FULL` and a stopped device. On the two stops that mean a restored copy, say that the unsent hand-overs need a person to look at them.
+- For a paper entry, ask for the time on the paper and put it in `stated_at_ms`.
 - Block sign-out while events wait. `unpair` refuses unless told the exact number to discard.
 - Expected-parcel lists, right-place checks, photos and the proxy's ID check.

@@ -3,6 +3,7 @@ export type OfflineErrorCode =
   | "STORAGE_FULL"
   | "RECORD_EXISTS"
   | "NOT_ENCODABLE"
+  | "BAD_KEY"
   | "BAD_PAYLOAD"
   | "KIND_NOT_ALLOWED"
   | "BAD_TIME"

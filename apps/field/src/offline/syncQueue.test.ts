@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { retryDelayMs } from "./backoff";
 import { TransportError } from "./errors";
 import { FieldCore } from "./fieldCore";
+import { unpair } from "./pairing";
 import type { DurableStore, SyncTransport } from "./ports";
 import type { SyncSettings } from "./syncQueue";
 import { CountingRandom, InstantTimer, ScriptedTransport } from "./testing/fakes";
@@ -259,6 +260,129 @@ test("a phone restored from a copy stops when the server knows more", async () =
   await expect(restored.record(transfer("fork"))).rejects.toMatchObject({ code: "DEVICE_STOPPED" });
   expect((await restored.sync()).outcome).toBe("STOPPED");
   expect(await pendingOf(restored)).toBe(2);
+});
+
+test("a phone restored from a copy stops when its next event clashes with a held one", async () => {
+  const server = new FakeServer();
+  const { phone, core } = await phoneWith(2, server);
+  await core.sync();
+  const copy = phone.cloned();
+  copy.transport = server;
+  await core.record(transfer("event 3"));
+  await core.record(transfer("event 4"));
+  await core.sync();
+  const restored = await copy.open();
+  const grant = await copy.grant();
+  await restored.grants.accept(await copy.grantBatch([grant]));
+  await restored.record(transfer("fork 3"));
+  await restored.record(transfer("fork 4"));
+  expect((await restored.sync()).outcome).toBe("STOPPED");
+  const asked = server.batches.length;
+  expect((await restored.sync()).outcome).toBe("STOPPED");
+  expect(server.batches).toHaveLength(asked);
+  expect(await pendingOf(restored)).toBe(2);
+  expect(restored.status.getSnapshot().stopped).toBe("SERVER_HOLDS_ANOTHER_EVENT");
+  await expect(restored.record(transfer("5"))).rejects.toMatchObject({ code: "DEVICE_STOPPED" });
+  expect([...copy.disk.records.values()].join()).not.toContain(grant.verifier);
+  await expect(unpair(copy)).rejects.toMatchObject({ code: "UNSENT_EVENTS" });
+  const kept = (await copy.provenEvents()).map(({ idempotency_key }) => idempotency_key);
+  expect(kept).toEqual(["event 1", "event 2", "fork 3", "fork 4"]);
+});
+
+test("a clash whose answer was lost is still found, and nothing counts as sent before", async () => {
+  const server = new FakeServer();
+  const { phone, core } = await phoneWith(1, server);
+  await core.sync();
+  const copy = phone.cloned();
+  for (const n of [2, 3, 4]) await core.record(transfer(`event ${n}`));
+  await core.sync();
+  const marks: number[] = [];
+  let restored: FieldCore | null = null;
+  copy.settings = { ...copy.settings, sync: { ...copy.settings.sync, batchSize: 2 } };
+  copy.transport = new ScriptedTransport(
+    async (batch) => {
+      await server.exchange(batch);
+      throw new TransportError("NO_ANSWER");
+    },
+    async (batch) => {
+      marks.push(await pendingOf(restored as FieldCore));
+      return server.exchange(batch);
+    },
+  );
+  restored = await copy.open();
+  for (const n of [2, 3, 4]) await restored.record(transfer(`fork ${n}`));
+  expect((await restored.sync()).outcome).toBe("STOPPED");
+  expect(sent(server).slice(-2)).toEqual([
+    [2, 3],
+    [2, 3],
+  ]);
+  expect(marks).toEqual([3]);
+  expect(await pendingOf(restored)).toBe(3);
+});
+
+test("the mark never passes the batch that was answered", async () => {
+  const server = new FakeServer();
+  const { phone, core } = await phoneWith(1, server);
+  const copy = phone.cloned();
+  for (const n of [2, 3]) await core.record(transfer(`event ${n}`));
+  await core.sync();
+  let restored: FieldCore | null = null;
+  const pending: number[] = [];
+  copy.transport = new ScriptedTransport(
+    async (batch) => {
+      for (const n of [2, 3]) await restored?.record(transfer(`fork ${n}`));
+      return server.exchange(batch);
+    },
+    async (batch) => {
+      pending.push(await pendingOf(restored as FieldCore));
+      return server.exchange(batch);
+    },
+  );
+  restored = await copy.open();
+  expect((await restored.sync()).outcome).toBe("STOPPED");
+  expect(pending).toEqual([2]);
+  expect(await pendingOf(restored)).toBe(2);
+  expect(restored.status.getSnapshot().stopped).toBe("SERVER_HOLDS_ANOTHER_EVENT");
+});
+
+test("a late answer from another instance cannot undo a stop", async () => {
+  const server = new FakeServer();
+  const { phone, core } = await phoneWith(2, server);
+  const other = await phone.open();
+  phone.transport = new ScriptedTransport();
+  const clash = new ScriptedTransport((batch) => ({
+    body: { ...(server.answer(batch, 2).body as object), conflict_at: 1 },
+    serverTimeMs: null,
+  }));
+  const { keys, store, clock, timer, random, settings } = phone;
+  const stopping = await FieldCore.open({
+    ...{ keys, store, clock, timer, random, settings },
+    transport: clash,
+  });
+  server.status = "REVOKED";
+  const exchange = server.exchange.bind(server);
+  server.exchange = async (batch) => {
+    const answer = await exchange(batch);
+    await stopping.sync();
+    return answer;
+  };
+  expect((await other.sync()).outcome).toBe("STOPPED");
+  expect(await pendingOf(core)).toBe(2);
+  expect(core.status.getSnapshot().stopped).toBe("SERVER_HOLDS_ANOTHER_EVENT");
+});
+
+test("an answer that does not say whether there is a clash is not an answer", async () => {
+  const server = new FakeServer();
+  const vague = new ScriptedTransport((batch) => {
+    const { conflict_at: dropped, ...body } = server.answer(batch, 2).body as {
+      conflict_at: unknown;
+    };
+    void dropped;
+    return { body, serverTimeMs: null };
+  });
+  const { core } = await phoneWith(2, vague);
+  expect((await core.sync()).outcome).toBe("NO_ANSWER");
+  expect(await pendingOf(core)).toBe(2);
 });
 
 test("a wrong clock is reported against server time and cleared when it is right", async () => {

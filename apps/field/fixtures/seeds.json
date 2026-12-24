@@ -71,6 +71,12 @@
       "mac_seed": "ff9cde476103fa20747749cc6ac37ec5d3922c33c3209b3438649256e068899e",
       "platform_seed": "ea6a543f22d04ceb70ca011bb8a563a7b3df2bf25bcb037a0493ca3b0ade0d4a",
       "signing_seed": "76f111bf527122b7aa3c09e03447e9e74761b0ae8589160fbcf1e57bd2c6bf70"
+    },
+    {
+      "device_id": "1c0f5140-5e5e-466e-8fd0-c2128e08d8dd",
+      "mac_seed": "259c512517d6d5ab80cdf492b4fc3c2e36b91d0693123d328df732013b899f45",
+      "platform_seed": "04a73a17e0c97fca5885d3e00cc0db1e7f69d855b9537af2a211df2da4fbcd14",
+      "signing_seed": "4ce17722381cebff55f1889c41a1e08875fbf1a6b801a14a5addb4ed5ade3793"
     }
   ],
   "entries": [

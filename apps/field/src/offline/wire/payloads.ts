@@ -53,7 +53,12 @@ export interface Payloads {
   RETURN_HANDOVER: Movement;
   PUT_BACK: Movement & { readonly item_inside: true };
   TAKE_CUSTODY: Movement & { readonly approver_ids: readonly string[]; readonly reason: string };
-  MANUAL: Movement & { readonly keyed_by: string; readonly paper_code: string | null };
+  MANUAL: Movement & {
+    /** The time on the paper. The event's own time is when it was keyed in. */
+    readonly stated_at_ms: number;
+    readonly keyed_by: string;
+    readonly paper_code: string | null;
+  };
   ATTEMPT_FAILED: {
     readonly parcel_id: string;
     readonly leg_id: string | null;
@@ -116,7 +121,12 @@ const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
     isTakeCustody(value) &&
     isRecord(value) &&
     new Set(value["approver_ids"] as readonly string[]).size >= 2,
-  MANUAL: hasExactly({ ...movementFields, keyed_by: isText, paper_code: orNull(isText) }),
+  MANUAL: hasExactly({
+    ...movementFields,
+    stated_at_ms: isWhole(0),
+    keyed_by: isText,
+    paper_code: orNull(isText),
+  }),
   ATTEMPT_FAILED: hasExactly({
     parcel_id: isText,
     leg_id: orNull(isText),

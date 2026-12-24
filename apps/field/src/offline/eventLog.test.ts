@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { ed25519Signer, toHex } from "./crypto";
+import { signerOf, toHex } from "./crypto";
 import { EventLog } from "./eventLog";
 import { FakeClock, seedOf } from "./testing/fakes";
 import { DEVICE_ID, HOUR, movement, TestPhone, transfer } from "./testing/phone";
@@ -119,7 +119,7 @@ test.each([
 
 test("start-up refuses a log of another device or key", async () => {
   const { store, clock } = await phoneWith(1);
-  const signer = ed25519Signer(seedOf(77));
+  const signer = signerOf("ed25519", seedOf(77));
   const wrongKey = await EventLog.open({ deviceId: DEVICE_ID, signer, store, clock });
   expect(wrongKey.health).toMatchObject({ damage: "WRONG_KEY" });
   const wrongDevice = await EventLog.open({ deviceId: "another", signer, store, clock });
@@ -129,7 +129,8 @@ test("start-up refuses a log of another device or key", async () => {
 
 test("nothing is stored when the signer returns a bad signature", async () => {
   const phone = await phoneWith(1);
-  const good = ed25519Signer(
+  const good = signerOf(
+    "ed25519",
     Uint8Array.from(Buffer.from(phone.keys.values.get("signing_seed") ?? "", "hex")),
   );
   const signer = { ...good, sign: async () => toHex(new Uint8Array(64)) };
@@ -148,14 +149,16 @@ test("only a checked code can write a proven hand-over or name a grant", async (
   await expect(core.record(named)).rejects.toMatchObject({ code: "KIND_NOT_ALLOWED" });
   const broken = { ...transfer("sly"), payload: { ...movement, parcel_id: "" } };
   await expect(core.record(broken)).rejects.toMatchObject({ code: "BAD_PAYLOAD" });
-  const dated = { ...transfer("sly"), occurredAtMs: 5 };
-  await expect(core.record(dated)).rejects.toMatchObject({ code: "BAD_TIME" });
-  const paper = { ...movement, keyed_by: "user-1", paper_code: "35042649" };
-  const event = await core.record({
-    kind: "MANUAL",
-    payload: paper,
-    idempotencyKey: "paper",
-    occurredAtMs: 5,
-  });
-  expect(event).toMatchObject({ sequence: 1, occurred_at_ms: 5 });
+});
+
+test("an entry from paper keeps the time on the paper apart from the time of keying", async () => {
+  const phone = await TestPhone.paired();
+  const core = await phone.open();
+  const payload = { ...movement, stated_at_ms: 5, keyed_by: "user-1", paper_code: "35042649" };
+  const event = await core.record({ kind: "MANUAL", payload, idempotencyKey: "paper" });
+  expect(event).toMatchObject({ occurred_at_ms: phone.clock.now, payload: { stated_at_ms: 5 } });
+  const undated = { ...payload, stated_at_ms: null as unknown as number };
+  await expect(
+    core.record({ kind: "MANUAL", payload: undated, idempotencyKey: "undated" }),
+  ).rejects.toMatchObject({ code: "BAD_PAYLOAD" });
 });
