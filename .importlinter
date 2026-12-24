@@ -10,3 +10,21 @@ source_modules =
     app.shared
 forbidden_modules =
     app.features
+
+[importlinter:contract:parcel-domain-is-pure]
+name = The parcel domain imports no framework, no infrastructure and no other layer
+type = forbidden
+source_modules =
+    app.features.parcels.domain
+forbidden_modules =
+    app.main
+    app.shared
+    app.features.parcels.ports
+    alembic
+    fastapi
+    httpx
+    pydantic
+    pydantic_settings
+    redis
+    sqlalchemy
+    starlette
