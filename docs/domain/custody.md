@@ -71,13 +71,17 @@ Checks 1 to 4 apply to every device event, custody or not. Checked in this order
 | 6 | `occurred_at` is not later than server receipt plus the skew allowance | `CONFLICT: BAD_TIME` |
 | 7 | The parcel is known to the server | `PENDING` (see section 6) |
 | 8 | An event with this kind, `handover_id`, parcel and holders is already applied. From a device of the other holder: the pair is complete and the first event becomes confirmed. From another device of the same holder: a repeat, which confirms nothing. The kinds must match, so a `TRANSFER` never pairs with a `RETURN`. `HANDOVER` and `RETURN_HANDOVER` are never repeats: a second one goes on to check 10 and is `GRANT_REUSED` | `DUPLICATE` |
-| 9 | The grant exists for this parcel, leg, purpose and bound rider, is not locked, and was valid at the event's effective time within the skew allowance, and the event reached the server within the grant's offline cap | `CONFLICT: BAD_GRANT` |
+| 9 | The grant exists for this parcel, leg, purpose and bound rider, and was valid at the event's effective time within the skew allowance, and the event reached the server within the grant's offline cap. A locked grant is refused, unless it had been sent to the reporting device and the event's effective time is before the moment the server recorded the lock; no skew allowance is added there | `CONFLICT: BAD_GRANT` |
 | 10 | The grant is unconsumed. Only a `TRANSFER` or `RETURN` may use a grant consumed by its own `handover_id` | `CONFLICT: GRANT_REUSED` |
 | 11 | The parcel is not in a terminal state (`PUT_BACK` from the delivering holder inside the dispute window is the one exception) | `CONFLICT: AFTER_TERMINAL` |
 | 12 | `from_holder` equals the parcel's current holder | `PENDING` (see section 6) |
 | 13 | The parcel's state does not forbid the movement (table below) | `CONFLICT: WRONG_STATE` |
 
 Effective time is the later of `occurred_at` and the effective time of the device's previous event, so a clock set back after a truthful event gains nothing. An `occurred_at` earlier than the previous event's is flagged `CLOCK_SUSPECT`. An event refused as `BAD_TIME` does not move the device's effective time forward, so one wrong future time cannot make the device's later codes look expired. The skew allowance is the setting `custody.clock_skew_minutes`.
+
+What the server decides about a grant after its code was used does not undo the handover, because an offline device cannot know of it. An event that applies with a grant since locked, revoked or replaced is flagged `KNOWN_RISK`. If the grant was replaced, its replacement is revoked in the same transaction.
+
+A code typed online consumes the grant at once, under the `handover_id` that the custody event will carry. When that event arrives, the grant counts as unconsumed for that `handover_id`, one time. Check 10 refuses every other use.
 
 Forbidden by state, judged only once the holder matches, so a hand-off that syncs before the collection it depends on waits as `PENDING` instead of becoming a permanent conflict. Everything else is allowed, because the server's state can lag behind honest offline work: a handover while `IN_TRANSIT` or `EXPIRED` applies.
 
