@@ -61,8 +61,22 @@ def migrated_template(postgres_cluster: Cluster) -> str:
 
 
 @pytest.fixture
-def database(postgres_cluster: Cluster, migrated_template: str) -> Iterator[Database]:
+def fresh_database(postgres_cluster: Cluster, migrated_template: str) -> Iterator[Database]:
+    """A migrated database of its own, for tests that change the schema or break the server."""
     name = f"test_{secrets.token_hex(6)}"
     postgres_cluster.create_database(name, template=migrated_template)
     yield Database(postgres_cluster, name)
     postgres_cluster.drop_database(name)
+
+
+@pytest.fixture(scope="session")
+def shared_database(postgres_cluster: Cluster, migrated_template: str) -> Database:
+    postgres_cluster.create_database("shared", template=migrated_template)
+    return Database(postgres_cluster, "shared")
+
+
+@pytest.fixture
+def database(shared_database: Database) -> Iterator[Database]:
+    """The shared migrated database, emptied after each test."""
+    yield shared_database
+    shared_database.cluster.empty_tables(shared_database.name)

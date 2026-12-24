@@ -4,7 +4,7 @@ from alembic import context
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 
-from app.shared.models import metadata
+from app.models import metadata
 from app.shared.settings import MigrationSettings
 
 SESSION_LIMITS = "-c lock_timeout=5s -c statement_timeout=300s"

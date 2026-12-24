@@ -11,9 +11,10 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
 from app.main import create_app
+from app.models import metadata
 from app.shared import table_access
 from app.shared.database import APPEND_ONLY
-from app.shared.models import metadata
+from app.shared.schema_revision import REQUIRED_REVISION
 from app.shared.settings import Settings
 
 
@@ -61,6 +62,34 @@ def test_models_and_migrations_agree(database: Database) -> None:
     schema.check(database.owner_url)
 
 
+def described_schema(database: Database) -> set[tuple[str, str]]:
+    with database.cluster.connect_admin(database.name) as connection:
+        constraints = connection.execute(
+            "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint"
+            " WHERE connamespace = 'public'::regnamespace"
+            " AND conrelid IS DISTINCT FROM to_regclass('alembic_version')"
+        ).fetchall()
+        indexes = connection.execute(
+            "SELECT indexname, indexdef FROM pg_indexes"
+            " WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+        ).fetchall()
+    return {(row[0], row[1]) for row in constraints + indexes}
+
+
+def test_constraints_and_indexes_agree_to_the_letter(
+    database: Database, empty_database: Database
+) -> None:
+    engine = create_engine(empty_database.owner_url)
+    metadata.create_all(engine)
+    engine.dispose()
+
+    assert described_schema(database) == described_schema(empty_database)
+
+
+def test_readiness_expects_the_newest_revision() -> None:
+    assert int(schema.head_revision()) == REQUIRED_REVISION
+
+
 def test_revisions_are_numbered_in_order() -> None:
     numbers = sorted(schema.revisions())
 
@@ -92,8 +121,8 @@ def test_app_role_cannot_change_the_schema(database: Database, statement: str) -
         connection.execute(statement)
 
 
-def test_append_only_tables_refuse_update(database: Database) -> None:
-    engine = create_engine(database.owner_url)
+def test_append_only_tables_refuse_update(fresh_database: Database) -> None:
+    engine = create_engine(fresh_database.owner_url)
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE sample_history (id int PRIMARY KEY)"))
         with Operations.context(MigrationContext.configure(connection)):
@@ -109,12 +138,12 @@ def test_append_only_tables_refuse_update(database: Database) -> None:
         with pytest.raises(DBAPIError, match="append-only"), engine.begin() as connection:
             connection.execute(text(mutation))
         with (
-            app_connection(database) as restricted,
+            app_connection(fresh_database) as restricted,
             pytest.raises(psycopg.errors.InsufficientPrivilege),
         ):
             restricted.execute(mutation)
 
-    with app_connection(database) as restricted:
+    with app_connection(fresh_database) as restricted:
         restricted.execute("INSERT INTO sample_history VALUES (2)")
         assert restricted.execute("SELECT count(*) FROM sample_history").fetchone() == (2,)
     engine.dispose()

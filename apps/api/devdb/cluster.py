@@ -1,6 +1,6 @@
 import os
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -32,9 +32,9 @@ def run_tool(name: str, *arguments: str, env: dict[str, str] | None = None) -> N
 
 @dataclass(frozen=True)
 class Passwords:
-    admin: str
-    owner: str
-    app: str
+    admin: str = field(repr=False)
+    owner: str = field(repr=False)
+    app: str = field(repr=False)
 
     def of(self, role: str) -> str:
         return {ADMIN: self.admin, OWNER: self.owner, APP: self.app}[role]
@@ -135,6 +135,16 @@ class Cluster:
             connection.execute(
                 sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))
             )
+
+    def empty_tables(self, name: str) -> None:
+        with self.connect_admin(name) as connection:
+            tables = connection.execute(
+                "SELECT tablename FROM pg_tables"
+                " WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+            ).fetchall()
+            names = sql.SQL(", ").join(sql.Identifier(row[0]) for row in tables)
+            connection.execute("SET session_replication_role = replica")
+            connection.execute(sql.SQL("TRUNCATE {}").format(names))
 
     def provision(self, database: str) -> None:
         run_tool(

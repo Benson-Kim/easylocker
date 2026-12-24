@@ -1,6 +1,8 @@
 [importlinter]
 root_packages =
     app
+    worker
+    devdb
 include_external_packages = True
 
 [importlinter:contract:shared-kernel-is-independent]
@@ -10,3 +12,82 @@ source_modules =
     app.shared
 forbidden_modules =
     app.features
+    app.main
+    app.models
+    worker
+
+[importlinter:contract:feature-layers]
+name = Inside a feature: router, wiring, handlers and adapters, ports, policy, domain
+type = layers
+layers =
+    (router)
+    (wiring)
+    (adapters) | (commands) | (queries)
+    (tables) | (ports)
+    (policy)
+    domain
+containers =
+    app.features.*
+
+[importlinter:contract:feature-core-has-no-infrastructure]
+name = Domain, policy, ports and commands import no framework and no infrastructure
+type = forbidden
+source_modules =
+    app.features.*.domain
+    app.features.*.policy
+    app.features.*.ports
+    app.features.*.commands
+    app.shared.clock
+    app.shared.errors
+    app.shared.ports
+    app.shared.request_context
+forbidden_modules =
+    alembic
+    fastapi
+    psycopg
+    pydantic
+    pydantic_settings
+    sqlalchemy
+    starlette
+
+[importlinter:contract:queries-and-adapters-know-no-http]
+name = Queries and adapters do not import the web framework
+type = forbidden
+source_modules =
+    app.features.*.adapters
+    app.features.*.queries
+    app.features.*.tables
+forbidden_modules =
+    fastapi
+    starlette
+    app.shared.http
+
+[importlinter:contract:router-goes-through-wiring]
+name = Routers do not reach the database or adapters directly
+type = forbidden
+source_modules =
+    app.features.*.router
+forbidden_modules =
+    app.features.*.adapters
+    app.features.*.tables
+    sqlalchemy
+allow_indirect_imports = True
+
+[importlinter:contract:worker-uses-the-kernel-only]
+name = The worker does not import the web application
+type = forbidden
+source_modules =
+    worker
+forbidden_modules =
+    app.main
+    app.shared.http
+    fastapi
+
+[importlinter:contract:development-tools-stay-out]
+name = Running code does not import the development database tools
+type = forbidden
+source_modules =
+    app
+    worker
+forbidden_modules =
+    devdb
