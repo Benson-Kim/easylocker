@@ -1,0 +1,1210 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Shared rule vectors, format 1",
+  "description": "Input names are closed. Value types are open, because cases that expect INVALID_INPUT carry wrong ones.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "description", "rule", "runtimes", "cases"],
+  "properties": {
+    "format_version": {
+      "const": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rule": {
+      "enum": [
+        "fit_problems",
+        "generate_tracking_number",
+        "parse_tracking_number",
+        "make_verifier",
+        "verify_handover_code",
+        "verify_keypad_entry",
+        "normalise_phone",
+        "phone_suffix",
+        "normalise_identifier",
+        "identifier_kinds",
+        "judge_envelope",
+        "effective_time_ms",
+        "credential_for",
+        "judge_event",
+        "rejudge_pending_event"
+      ]
+    },
+    "runtimes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": ["python", "typescript", "firmware"]
+      },
+      "description": "Runtimes that must pass this file."
+    },
+    "confidence": {
+      "enum": ["unverified"],
+      "description": "Present when the format was not confirmed by an official source."
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "input", "expected"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "layer": {
+            "enum": ["parse"],
+            "description": "The input cannot be written in a typed runtime, which must refuse it while parsing instead."
+          },
+          "input": {
+            "type": "object"
+          },
+          "expected": {
+            "description": "The result, or {\"error\": \"INVALID_INPUT\"} when the rule must refuse its input."
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "fit_problems"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["parcel", "limit"],
+                  "properties": {
+                    "parcel": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["length_mm", "width_mm", "height_mm", "weight_g"],
+                      "properties": {
+                        "length_mm": {},
+                        "width_mm": {},
+                        "height_mm": {},
+                        "weight_g": {}
+                      }
+                    },
+                    "limit": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["length_mm", "width_mm", "height_mm", "weight_g"],
+                      "properties": {
+                        "length_mm": {},
+                        "width_mm": {},
+                        "height_mm": {},
+                        "weight_g": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "generate_tracking_number"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["draws"],
+                  "properties": {
+                    "draws": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "parse_tracking_number"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["text"],
+                  "properties": {
+                    "text": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "make_verifier"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["device_key_hex", "terms", "code", "phone_suffix"],
+                  "properties": {
+                    "device_key_hex": {},
+                    "terms": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["grant_id", "not_before_ms", "expires_at_ms", "attempt_limit"],
+                      "properties": {
+                        "grant_id": {},
+                        "not_before_ms": {},
+                        "expires_at_ms": {},
+                        "attempt_limit": {}
+                      }
+                    },
+                    "code": {},
+                    "phone_suffix": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "verify_handover_code"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "device_key_hex",
+                    "grant",
+                    "code",
+                    "phone_suffix",
+                    "state",
+                    "now_ms"
+                  ],
+                  "properties": {
+                    "device_key_hex": {},
+                    "grant": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["terms", "verifier"],
+                      "properties": {
+                        "terms": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "grant_id",
+                            "not_before_ms",
+                            "expires_at_ms",
+                            "attempt_limit"
+                          ],
+                          "properties": {
+                            "grant_id": {},
+                            "not_before_ms": {},
+                            "expires_at_ms": {},
+                            "attempt_limit": {}
+                          }
+                        },
+                        "verifier": {}
+                      }
+                    },
+                    "code": {},
+                    "phone_suffix": {},
+                    "state": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "last_seen_ms",
+                        "keypad_misses",
+                        "keypad_locked_until_ms",
+                        "uses"
+                      ],
+                      "properties": {
+                        "last_seen_ms": {},
+                        "keypad_misses": {},
+                        "keypad_locked_until_ms": {},
+                        "uses": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["failed_attempts", "used"],
+                            "properties": {
+                              "failed_attempts": {},
+                              "used": {}
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "now_ms": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "verify_keypad_entry"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "device_key_hex",
+                    "grants",
+                    "code",
+                    "phone_suffix",
+                    "state",
+                    "now_ms",
+                    "limit"
+                  ],
+                  "properties": {
+                    "device_key_hex": {},
+                    "grants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["terms", "verifier"],
+                        "properties": {
+                          "terms": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "grant_id",
+                              "not_before_ms",
+                              "expires_at_ms",
+                              "attempt_limit"
+                            ],
+                            "properties": {
+                              "grant_id": {},
+                              "not_before_ms": {},
+                              "expires_at_ms": {},
+                              "attempt_limit": {}
+                            }
+                          },
+                          "verifier": {}
+                        }
+                      }
+                    },
+                    "code": {},
+                    "phone_suffix": {},
+                    "state": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "last_seen_ms",
+                        "keypad_misses",
+                        "keypad_locked_until_ms",
+                        "uses"
+                      ],
+                      "properties": {
+                        "last_seen_ms": {},
+                        "keypad_misses": {},
+                        "keypad_locked_until_ms": {},
+                        "uses": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["failed_attempts", "used"],
+                            "properties": {
+                              "failed_attempts": {},
+                              "used": {}
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "now_ms": {},
+                    "limit": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["max_misses", "lockout_ms"],
+                      "properties": {
+                        "max_misses": {},
+                        "lockout_ms": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "normalise_phone"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["text", "default_country"],
+                  "properties": {
+                    "text": {},
+                    "default_country": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "phone_suffix"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["e164"],
+                  "properties": {
+                    "e164": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "normalise_identifier"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["country", "party_type", "kind", "value"],
+                  "properties": {
+                    "country": {},
+                    "party_type": {},
+                    "kind": {},
+                    "value": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "identifier_kinds"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["country", "party_type"],
+                  "properties": {
+                    "country": {},
+                    "party_type": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "judge_envelope"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["receipt", "device"],
+                  "properties": {
+                    "receipt": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "sequence",
+                        "signature_valid",
+                        "prev_hash_matches",
+                        "sequence_status",
+                        "received_at_ms",
+                        "previous_effective_at_ms"
+                      ],
+                      "properties": {
+                        "sequence": {},
+                        "signature_valid": {},
+                        "prev_hash_matches": {},
+                        "sequence_status": {},
+                        "received_at_ms": {},
+                        "previous_effective_at_ms": {}
+                      }
+                    },
+                    "device": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "status_at_receipt",
+                        "revoked_at_sequence",
+                        "rider_id",
+                        "location_id",
+                        "compartment_ids",
+                        "is_operations"
+                      ],
+                      "properties": {
+                        "id": {},
+                        "status_at_receipt": {},
+                        "revoked_at_sequence": {},
+                        "rider_id": {},
+                        "location_id": {},
+                        "compartment_ids": {},
+                        "is_operations": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "effective_time_ms"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["occurred_at_ms", "receipt", "clock_skew_ms"],
+                  "properties": {
+                    "occurred_at_ms": {},
+                    "receipt": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "sequence",
+                        "signature_valid",
+                        "prev_hash_matches",
+                        "sequence_status",
+                        "received_at_ms",
+                        "previous_effective_at_ms"
+                      ],
+                      "properties": {
+                        "sequence": {},
+                        "signature_valid": {},
+                        "prev_hash_matches": {},
+                        "sequence_status": {},
+                        "received_at_ms": {},
+                        "previous_effective_at_ms": {}
+                      }
+                    },
+                    "clock_skew_ms": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "credential_for"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["from_kind", "to_kind"],
+                  "properties": {
+                    "from_kind": {},
+                    "to_kind": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "judge_event"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["event", "receipt", "context"],
+                  "properties": {
+                    "event": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "kind",
+                            "parcel_id",
+                            "leg_id",
+                            "from_holder",
+                            "to_holder",
+                            "handover_id",
+                            "grant_id",
+                            "occurred_at_ms"
+                          ],
+                          "properties": {
+                            "kind": {},
+                            "parcel_id": {},
+                            "leg_id": {},
+                            "from_holder": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["kind", "id"],
+                              "properties": {
+                                "kind": {},
+                                "id": {}
+                              }
+                            },
+                            "to_holder": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["kind", "id"],
+                              "properties": {
+                                "kind": {},
+                                "id": {}
+                              }
+                            },
+                            "handover_id": {},
+                            "grant_id": {},
+                            "occurred_at_ms": {}
+                          }
+                        }
+                      ]
+                    },
+                    "receipt": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "sequence",
+                        "signature_valid",
+                        "prev_hash_matches",
+                        "sequence_status",
+                        "received_at_ms",
+                        "previous_effective_at_ms"
+                      ],
+                      "properties": {
+                        "sequence": {},
+                        "signature_valid": {},
+                        "prev_hash_matches": {},
+                        "sequence_status": {},
+                        "received_at_ms": {},
+                        "previous_effective_at_ms": {}
+                      }
+                    },
+                    "context": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "device",
+                        "parcel",
+                        "leg_kind",
+                        "grant",
+                        "paper_code_valid",
+                        "applied_handover",
+                        "settings"
+                      ],
+                      "properties": {
+                        "device": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "status_at_receipt",
+                            "revoked_at_sequence",
+                            "rider_id",
+                            "location_id",
+                            "compartment_ids",
+                            "is_operations"
+                          ],
+                          "properties": {
+                            "id": {},
+                            "status_at_receipt": {},
+                            "revoked_at_sequence": {},
+                            "rider_id": {},
+                            "location_id": {},
+                            "compartment_ids": {},
+                            "is_operations": {}
+                          }
+                        },
+                        "parcel": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["state", "holder", "payment_outstanding", "delivery"],
+                              "properties": {
+                                "state": {},
+                                "holder": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["kind", "id"],
+                                  "properties": {
+                                    "kind": {},
+                                    "id": {}
+                                  }
+                                },
+                                "payment_outstanding": {},
+                                "delivery": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["device_id", "from_holder", "effective_at_ms"],
+                                      "properties": {
+                                        "device_id": {},
+                                        "from_holder": {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["kind", "id"],
+                                          "properties": {
+                                            "kind": {},
+                                            "id": {}
+                                          }
+                                        },
+                                        "effective_at_ms": {}
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        "leg_kind": {},
+                        "grant": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "parcel_id",
+                                "leg_id",
+                                "purpose",
+                                "not_before_ms",
+                                "expires_at_ms",
+                                "offline_cap_ms",
+                                "bound_rider_id",
+                                "consumed",
+                                "consumed_handover_id",
+                                "revoked",
+                                "locked"
+                              ],
+                              "properties": {
+                                "id": {},
+                                "parcel_id": {},
+                                "leg_id": {},
+                                "purpose": {},
+                                "not_before_ms": {},
+                                "expires_at_ms": {},
+                                "offline_cap_ms": {},
+                                "bound_rider_id": {},
+                                "consumed": {},
+                                "consumed_handover_id": {},
+                                "revoked": {},
+                                "locked": {}
+                              }
+                            }
+                          ]
+                        },
+                        "paper_code_valid": {},
+                        "applied_handover": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind",
+                                "handover_id",
+                                "parcel_id",
+                                "device_id",
+                                "reported_by",
+                                "from_holder",
+                                "to_holder"
+                              ],
+                              "properties": {
+                                "kind": {},
+                                "handover_id": {},
+                                "parcel_id": {},
+                                "device_id": {},
+                                "reported_by": {},
+                                "from_holder": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["kind", "id"],
+                                  "properties": {
+                                    "kind": {},
+                                    "id": {}
+                                  }
+                                },
+                                "to_holder": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["kind", "id"],
+                                  "properties": {
+                                    "kind": {},
+                                    "id": {}
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        "settings": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["clock_skew_ms", "dispute_window_ms", "pending_window_ms"],
+                          "properties": {
+                            "clock_skew_ms": {},
+                            "dispute_window_ms": {},
+                            "pending_window_ms": {}
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "rejudge_pending_event"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["event", "receipt", "context", "now_ms"],
+                  "properties": {
+                    "event": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "parcel_id",
+                        "leg_id",
+                        "from_holder",
+                        "to_holder",
+                        "handover_id",
+                        "grant_id",
+                        "occurred_at_ms"
+                      ],
+                      "properties": {
+                        "kind": {},
+                        "parcel_id": {},
+                        "leg_id": {},
+                        "from_holder": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["kind", "id"],
+                          "properties": {
+                            "kind": {},
+                            "id": {}
+                          }
+                        },
+                        "to_holder": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["kind", "id"],
+                          "properties": {
+                            "kind": {},
+                            "id": {}
+                          }
+                        },
+                        "handover_id": {},
+                        "grant_id": {},
+                        "occurred_at_ms": {}
+                      }
+                    },
+                    "receipt": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "sequence",
+                        "signature_valid",
+                        "prev_hash_matches",
+                        "sequence_status",
+                        "received_at_ms",
+                        "previous_effective_at_ms"
+                      ],
+                      "properties": {
+                        "sequence": {},
+                        "signature_valid": {},
+                        "prev_hash_matches": {},
+                        "sequence_status": {},
+                        "received_at_ms": {},
+                        "previous_effective_at_ms": {}
+                      }
+                    },
+                    "context": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "device",
+                        "parcel",
+                        "leg_kind",
+                        "grant",
+                        "paper_code_valid",
+                        "applied_handover",
+                        "settings"
+                      ],
+                      "properties": {
+                        "device": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "status_at_receipt",
+                            "revoked_at_sequence",
+                            "rider_id",
+                            "location_id",
+                            "compartment_ids",
+                            "is_operations"
+                          ],
+                          "properties": {
+                            "id": {},
+                            "status_at_receipt": {},
+                            "revoked_at_sequence": {},
+                            "rider_id": {},
+                            "location_id": {},
+                            "compartment_ids": {},
+                            "is_operations": {}
+                          }
+                        },
+                        "parcel": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["state", "holder", "payment_outstanding", "delivery"],
+                              "properties": {
+                                "state": {},
+                                "holder": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["kind", "id"],
+                                  "properties": {
+                                    "kind": {},
+                                    "id": {}
+                                  }
+                                },
+                                "payment_outstanding": {},
+                                "delivery": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["device_id", "from_holder", "effective_at_ms"],
+                                      "properties": {
+                                        "device_id": {},
+                                        "from_holder": {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["kind", "id"],
+                                          "properties": {
+                                            "kind": {},
+                                            "id": {}
+                                          }
+                                        },
+                                        "effective_at_ms": {}
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        "leg_kind": {},
+                        "grant": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "parcel_id",
+                                "leg_id",
+                                "purpose",
+                                "not_before_ms",
+                                "expires_at_ms",
+                                "offline_cap_ms",
+                                "bound_rider_id",
+                                "consumed",
+                                "consumed_handover_id",
+                                "revoked",
+                                "locked"
+                              ],
+                              "properties": {
+                                "id": {},
+                                "parcel_id": {},
+                                "leg_id": {},
+                                "purpose": {},
+                                "not_before_ms": {},
+                                "expires_at_ms": {},
+                                "offline_cap_ms": {},
+                                "bound_rider_id": {},
+                                "consumed": {},
+                                "consumed_handover_id": {},
+                                "revoked": {},
+                                "locked": {}
+                              }
+                            }
+                          ]
+                        },
+                        "paper_code_valid": {},
+                        "applied_handover": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "kind",
+                                "handover_id",
+                                "parcel_id",
+                                "device_id",
+                                "reported_by",
+                                "from_holder",
+                                "to_holder"
+                              ],
+                              "properties": {
+                                "kind": {},
+                                "handover_id": {},
+                                "parcel_id": {},
+                                "device_id": {},
+                                "reported_by": {},
+                                "from_holder": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["kind", "id"],
+                                  "properties": {
+                                    "kind": {},
+                                    "id": {}
+                                  }
+                                },
+                                "to_holder": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["kind", "id"],
+                                  "properties": {
+                                    "kind": {},
+                                    "id": {}
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        "settings": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["clock_skew_ms", "dispute_window_ms", "pending_window_ms"],
+                          "properties": {
+                            "clock_skew_ms": {},
+                            "dispute_window_ms": {},
+                            "pending_window_ms": {}
+                          }
+                        }
+                      }
+                    },
+                    "now_ms": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "format_version": 1,
+  "description": "A parcel fits when each sorted side and the weight are within the limit. No clearance is added.",
+  "rule": "fit_problems",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "whole number written with a decimal point",
+      "input": {
+        "parcel": {
+          "length_mm": 400.0,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 1
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "smaller on every side",
+      "input": {
+        "parcel": {
+          "length_mm": 300,
+          "width_mm": 200,
+          "height_mm": 100,
+          "weight_g": 5000
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "exactly the limit",
+      "input": {
+        "parcel": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "rotated to fit",
+      "input": {
+        "parcel": {
+          "length_mm": 200,
+          "width_mm": 400,
+          "height_mm": 300,
+          "weight_g": 10000
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "limit given in another order",
+      "input": {
+        "parcel": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 1
+        },
+        "limit": {
+          "length_mm": 200,
+          "width_mm": 300,
+          "height_mm": 400,
+          "weight_g": 10000
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "sides sort by number, not text",
+      "input": {
+        "parcel": {
+          "length_mm": 90,
+          "width_mm": 1000,
+          "height_mm": 80,
+          "weight_g": 1
+        },
+        "limit": {
+          "length_mm": 1000,
+          "width_mm": 100,
+          "height_mm": 85,
+          "weight_g": 1
+        }
+      },
+      "expected": []
+    }
+  ]
+}

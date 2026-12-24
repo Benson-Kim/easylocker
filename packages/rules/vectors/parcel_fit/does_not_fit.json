@@ -1,0 +1,116 @@
+{
+  "format_version": 1,
+  "description": "Every problem is reported, size first.",
+  "rule": "fit_problems",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "longest side one over",
+      "input": {
+        "parcel": {
+          "length_mm": 401,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 1
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": ["TOO_LARGE"]
+    },
+    {
+      "name": "middle side one over",
+      "input": {
+        "parcel": {
+          "length_mm": 400,
+          "width_mm": 301,
+          "height_mm": 200,
+          "weight_g": 1
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": ["TOO_LARGE"]
+    },
+    {
+      "name": "shortest side one over",
+      "input": {
+        "parcel": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 201,
+          "weight_g": 1
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": ["TOO_LARGE"]
+    },
+    {
+      "name": "smaller volume but too long",
+      "input": {
+        "parcel": {
+          "length_mm": 500,
+          "width_mm": 10,
+          "height_mm": 10,
+          "weight_g": 1
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": ["TOO_LARGE"]
+    },
+    {
+      "name": "one gram over",
+      "input": {
+        "parcel": {
+          "length_mm": 1,
+          "width_mm": 1,
+          "height_mm": 1,
+          "weight_g": 10001
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": ["TOO_HEAVY"]
+    },
+    {
+      "name": "too large and too heavy",
+      "input": {
+        "parcel": {
+          "length_mm": 500,
+          "width_mm": 500,
+          "height_mm": 500,
+          "weight_g": 20000
+        },
+        "limit": {
+          "length_mm": 400,
+          "width_mm": 300,
+          "height_mm": 200,
+          "weight_g": 10000
+        }
+      },
+      "expected": ["TOO_LARGE", "TOO_HEAVY"]
+    }
+  ]
+}

@@ -11,6 +11,8 @@ After review. Changes:
 6. **eIDAS, IP/IK, Romanian consumer and siting rules added** (sections 7.1, 7.5). Correction: Romania's Law 50/1991 was repealed by Law 169/2026, which treats parcel lockers explicitly.
 7. **Reliability proxies** (section 8.1) and **inspect-before-pay** (section 6.5) added.
 
+**Later correction (2026-12-24):** the M-Pesa facts in sections 6.2, 7.2 and 8 were corrected from Safaricom's own documentation, read for [research 11](11-provider-integration-dossier.md), which has the detail and sources.
+
 Compiled 2026-12-24. Web research only, for defensive design. No live system was tested or probed. This is not legal advice; items marked [COUNSEL] need a lawyer or the regulator.
 
 **Status key.** VERIFIED = the page or PDF was fetched and read. REPORTED = vendor marketing, press, search-result summary, or a page that blocked the fetch. INFERRED = reasoning, no source found. "not found" = searched, nothing located. "n/s" = the page showed no date.
@@ -18,7 +20,7 @@ Compiled 2026-12-24. Web research only, for defensive design. No live system was
 **Read this first: what the evidence can and cannot carry.**
 - No locker operator publishes field uptime, MTBF, MTTR, unlock latency, offline frequency or uncollected-parcel rates. Section 8.1 gives proxies from other unattended equipment and says how far to trust them.
 - Public research and incidents on parcel lockers do exist (DHL Packstation, Hive Box face unlock, PickPoint, lock picking and forced entry). No CVE or vendor advisory for locker hardware or firmware was found.
-- EUR-Lex refused every fetch, so most EU primary texts are REPORTED. Safaricom's API documentation needs a login and its tariff pages returned 403, so M-Pesa facts are unconfirmed.
+- EUR-Lex refused every fetch, so most EU primary texts are REPORTED. Safaricom's API documentation is publicly readable (it sometimes answers HTTP 408) and was read for [research 11](11-provider-integration-dossier.md). Its tariff pages returned 403, so M-Pesa fees are still unconfirmed.
 - Working notes with every row sit in the shared notes folder: `04a` to `04d` (first pass), `04e-offline-boards.md`, `04f-apis.md`, `04g-incidents.md`, `04h-kenya.md`, `04i-proxies-inspect-eu.md`.
 
 ---
@@ -413,20 +415,20 @@ INFERRED consequences for the plan: a stuck-door procedure needs a physical key 
 
 InPost's rule is the clearest published precedent: no cash at the locker; the recipient pays in the app, by pay-by-link or BLIK, and the code releases after payment confirms (bliskociebie.inpost.pl, n/s, VERIFIED).
 
-### 6.2 M-Pesa Daraja STK push (third-party guides only; Safaricom's portal returned HTTP 408)
+### 6.2 M-Pesa Daraja STK push (third-party guides, corrected from Safaricom's documentation; see research 11, section 1)
 
 | Item | Value | Source (date), status |
 |---|---|---|
 | Flow | Server posts shortcode, password, phone, amount, callback URL; Daraja returns a CheckoutRequestID; phone prompts for PIN; result is posted to the callback; server replies HTTP 200 | mctaba.com/kb/stk-push-explained, 2026-08, VERIFIED (third-party) |
-| Prompt timeout | About 60 s; typical success 10-30 s; query status by CheckoutRequestID if no callback in ~90 s. Other guides say 30 s or 90 s | same; REPORTED conflict |
-| Result codes | 0 success, 1 insufficient balance, 1032 cancelled, 1037 timeout, 2001 wrong PIN | same, VERIFIED (third-party) |
+| Prompt timeout | **No official figure found.** Guides say 30, 60 or 90 s, or up to 3 minutes; typical success 10-30 s. Query status by CheckoutRequestID if no callback in ~90 s | same; REPORTED conflict |
+| Result codes | 0 success, 1 insufficient balance, 1032 cancelled, 1037 phone unreachable, 2001 wrong PIN. Fifteen codes in all: research 11, section 1.4 | 0 and 1032 VERIFIED (Safaricom); the rest from a third-party copy of Safaricom's page |
 | Callback payload | MerchantRequestID, CheckoutRequestID, ResultCode, ResultDesc; on success CallbackMetadata with Amount, MpesaReceiptNumber, TransactionDate, PhoneNumber | same, VERIFIED (third-party) |
-| Go-live | Sandbox test, signed letter with company registration, shortcode, APIs and callback URLs, Safaricom review, production credentials | dev.to guide, 2025-06 (updated 2026-08), VERIFIED (third-party) |
-| IP whitelisting | Guides conflict (Safaricom whitelists your IPs vs you allow-list Safaricom's callback IPs) | REPORTED conflict |
+| Go-live | Sandbox test, then an online go-live form (shortcode, organisation name, administrator username, one-time code); production credentials by email. One guide's signed letter is not in the current steps | developer.safaricom.co.ke, read 2026-12-24, VERIFIED |
+| IP allow-list | We allow-list Safaricom's callback addresses. Safaricom publishes 12: research 11, section 1.7 | developer.safaricom.co.ke, read 2026-12-24, VERIFIED |
 | Rate limits | No per-app limit found. Platform peaks 6,000 TPS (TechCabal 2025-11; page 403) | REPORTED |
 | C2B, B2C, reversal, Airtel Money, MTN MoMo | not researched in depth | not found |
 
-INFERRED design: use CheckoutRequestID as the idempotency key, treat the callback as eventually consistent, poll status at ~90 s, and make sure the ~60 s prompt fits inside the locker session timeout.
+INFERRED design: use CheckoutRequestID as the idempotency key, treat the callback as eventually consistent, poll status at ~90 s, and keep the locker session timeout configurable, because the prompt's real lifetime is not published. A payment may still succeed after the session ends.
 
 ### 6.3 Cards, SCA and PCI
 
@@ -521,8 +523,8 @@ All items are checklists of requirement to software feature. Rows marked [COUNSE
 | **eTIMS:** all persons in business, VAT-registered or not, issue electronic tax invoices; where a supplier's turnover is up to KES 5m, the purchaser may issue on its behalf | eTIMS invoice for every fee, buyer-initiated invoices for small site hosts, reconciliation export | kra.go.ke, VERIFIED; return validation from 2026 REPORTED (KPMG) |
 | **Persons with Disabilities Act 2025** (repeals the 2003 Act): ICT and information accessibility duties, adjustment orders, penalties reported up to KES 5m and/or 5 years | Accessible web and app; large text, contrast and audio on the kiosk; reachable doors; SMS, USSD or attendant alternative. KS 2952-1:2022 as a test baseline | kenyalaw.org (blocked), law-firm notes, REPORTED. [COUNSEL] |
 | **Customer funds:** payment service providers must be authorised and hold customer money in trust. Whether collecting pay-on-delivery for merchants needs authorisation: **not found** | Customer pays the merchant's own till or paybill; the platform never holds funds; keep payments behind an adapter (a 2026 payments bill is pending) | NPS Act 2011 and 2014 Regulations, REPORTED (official PDFs 404 or blocked). [COUNSEL] required |
-| **M-Pesa (Daraja):** API documents need a login. Acknowledgement is not payment; the outcome arrives by callback, reportedly not retried; C2B callbacks are unsigned; reversal covers C2B, reportedly not B2C | Pending state until callback or status query; scheduled reconciliation; dedupe on receipt and CheckoutRequestID; source allow-list; B2C refunds as a manual case; read the docs under a registered account before design freeze | developer portal landing VERIFIED; the rest third-party, REPORTED |
-| **Charges and limits:** Buy Goods reportedly free to the customer, merchant about 0.5% (cap KES 200, free up to KES 200); Paybill charge depends on the tariff chosen; wallet limits reportedly KES 250,000 per payment and 500,000 per day; B2C maximum figures conflict | Prefer a till for small locker fees; tariff and limits are per-tenant configuration; show any customer charge before the STK prompt | Safaricom tariff pages returned 403; third-party, REPORTED. Confirm with Safaricom |
+| **M-Pesa (Daraja):** API documents are public; only the simulator and Postman collection need a login. Acknowledgement is not payment; the outcome arrives by callback, and Safaricom **discards the result if our server is unavailable**; no callback signature is documented; reversal by API covers C2B, not B2C | Pending state until callback or status query; scheduled reconciliation; dedupe on receipt and CheckoutRequestID; source allow-list; reversing a B2C payout is a manual case; adapter facts are in research 11 | developer.safaricom.co.ke, read 2026-12-24, VERIFIED |
+| **Charges and limits:** Buy Goods reportedly free to the customer; since 7 Aug 2026 the merchant reportedly pays 0.55% (cap KES 200, free up to KES 500); Paybill charge depends on the tariff chosen; limits are KES 250,000 per payment and 500,000 per day | Prefer a till for small locker fees; tariff and limits are per-tenant configuration; show any customer charge before the STK prompt | Limits VERIFIED (developer.safaricom.co.ke, 2026-12-24). Fees third-party, REPORTED: Safaricom tariff pages returned 403. Confirm with Safaricom |
 | CA type approval of radio equipment | Approval number per modem model in the device registry | REPORTED |
 | County permits (Nairobi business and signage permits; structure approval not found) | Per-site permit record with renewal | REPORTED |
 | Not researched: Computer Misuse and Cybercrimes Act, KEBS, SIM registration, courier VAT treatment | | not found |
@@ -594,7 +596,7 @@ Few operator numbers exist. Parameters marked **assumption** have no source and 
 | Battery autonomy | Up to 10 days in darkness (KEBA solar variant); one KEBA article says 30 days and is internally inconsistent | keba.com, 2025-06-03 VERIFIED vendor claim |
 | Local unlock time | 4 s per attempt, up to 2 attempts, 1 s between: ~9 s worst case on the local API | docs.gateway.harborlockers.com (n/s) VERIFIED; the same site's intro page quotes 20 s x 3 |
 | Cloud unlock async timing | Server waits 5 s for reads, 10 s for writes, 15 s for hardware, then returns 202 and a poll URL; rate limit 120 requests/min/key | HG-C (n/s) VERIFIED |
-| STK push prompt window | About 60 s; typical success 10-30 s; poll at ~90 s | mctaba.com, 2026-08, third-party VERIFIED; other guides say 30 or 90 s |
+| STK push prompt window | No official figure found; guides say 30 s to 3 minutes; typical success 10-30 s; poll at ~90 s | mctaba.com, 2026-08, and other guides, REPORTED conflict; research 11, section 1.6 |
 | M-Pesa platform capacity | 6,000 TPS peak, new platform up to 12,000 TPS | techcabal.com, 2025-11, REPORTED |
 | Failed first home deliveries | "Up to 15%" cited in a locker-vendor summary of a University of Washington study; the study PDF was unreadable | parcelpending.com, n/s, REPORTED |
 | Locker effect on truck time | 78% less parking time (same study, via vendor) | REPORTED |
