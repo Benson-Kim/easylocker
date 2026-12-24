@@ -7,6 +7,9 @@ from fastapi import APIRouter, FastAPI
 from app.consumers import CONSUMERS
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
+from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
+from app.features.parcels.wiring import ParcelPartners
+from app.partners import parcel_partners
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -21,7 +24,7 @@ from app.shared.uow import Transactions
 
 logger = logging.getLogger(__name__)
 
-FEATURE_ROUTERS: Sequence[APIRouter] = (identity_router,)
+FEATURE_ROUTERS: Sequence[APIRouter] = (identity_router, *PARCEL_ROUTERS)
 
 
 def create_app(
@@ -30,6 +33,7 @@ def create_app(
     *,
     routers: Sequence[APIRouter] = FEATURE_ROUTERS,
     consumers: Consumers = CONSUMERS,
+    partners: ParcelPartners | None = None,
     authenticate: Authenticate | None = None,
 ) -> FastAPI:
     @asynccontextmanager
@@ -48,6 +52,9 @@ def create_app(
             clock=time,
             hasher=active.request_hasher,
             authenticate=authenticate or identity.authenticator(transactions, time),
+        )
+        app.state.parcel_partners = partners or parcel_partners(
+            in_development=active.in_development
         )
         if active.in_development:
             _publish_documentation(app)

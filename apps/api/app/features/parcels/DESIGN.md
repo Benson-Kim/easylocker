@@ -1,6 +1,6 @@
-# Parcels: domain design
+# Parcels: design
 
-Covers the pure domain layer only. The specification is `docs/domain/`.
+The specification is `docs/domain/`. This page covers the domain first, then storage, commands, reads and routes.
 
 ## Shape
 
@@ -46,10 +46,6 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 | I70 status only through the aggregate | No setters, frozen record | Architecture test |
 | I71 pure domain | import-linter contract | |
 
-## Left out on purpose
-
-Routes, policies, persistence, tracking-number uniqueness, parcel photos, grants, capacity holds, jobs, corrective events, notifications, and computing deadlines from opening hours. `ports.py` is a proposal.
-
 ## Readings chosen where the documents differ or are silent
 
 1. `resolve_dispute` cannot set `DELIVERED` (I08). It resumes or returns.
@@ -71,10 +67,51 @@ Routes, policies, persistence, tracking-number uniqueness, parcel photos, grants
 16. A `RETURN` during a dispute ends the dispute on the parcel; the event names the case, which stays open.
 17. A parcel moved out of its point has no leg to travel until it is redirected, returned or brought back. The move is a fact and is not refused.
 
-## Columns the model needs
+## Storage
 
-- `parcel_leg`: `stage`, `started_at`, `closed_because`, `failure_note`, `assigned_by`.
-- `parcel`: the price as quoted (quote id, total, platform fee, lines), `service`, `failed_attempts`, `door_refused_at`, `redirect_consent_at`, `deadline_paused`, `deadline_extensions`, `in_custody_since`, the cancellation (reason, note), the custody and disposal approvals (two approvers, reason, note).
-- The open dispute: reason, case, start, state to resume, and an unannounced arrival (time, over capacity).
-- The delivery: device, releasing holder, time, earlier state.
-- Unconfirmed hand-offs: a table, or a flag on `custody_event`.
+- `SqlParcels` loads under a row lock, remembers the version it loaded, and compares it on save. Every load by id takes a `Scope` from the policy. A parcel outside it is reported as missing.
+- `parcel_event` is append-only in the database. The journal writes history, audit entry and outbox row in the command's transaction.
+- Two unique indexes settle races: `tracking_number` (another number is tried, five times) and `quote_id` (a quote books one parcel).
+- A parcel's address must belong to the same organisation. The database checks this with a composite foreign key.
+
+## Commands
+
+| Command | Refusals with a code of their own |
+|---|---|
+| `BookParcel` | `seller_not_active`, `quote_not_found`, `quote_expired`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `location_not_found`, `location_unavailable`, `no_capacity`, `recipient_must_prepay`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
+| `CancelParcel` | `not_possible_in_this_state`, `stale_version` |
+| `RequestReturn` | `return_not_possible`, `return_already_planned`, `stale_version` |
+| `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |
+| `AddAddress` | |
+
+- Only an `active` organisation can book. A repeated booking key still returns its first answer after a suspension.
+- Booking reserves space after the parcel is stored, in the same transaction. A refusal undoes everything.
+- A cancelled parcel's space is given back by a consumer of `parcel.cancelled`, which may run twice.
+- The reason of a return comes from the server's facts (`ReturnGrounds`), never from the person asking.
+- An address is never edited. Quotes, bookings and saved recipients refer to it by id.
+- `after_failure` tells the custody applier what to do when the aggregate raises. Only a `RefusedError` becomes a conflict.
+
+## Reads
+
+- Search text is read as the most exact thing it can be: tracking number, phone number, last four digits, then words of a name. Each has an index.
+- "Needs attention" is a parcel that is `BOOKED`, `DISPUTED` or `RETURNING`. Pay on delivery waiting for the seller joins once `cod_record` exists.
+- The timeline names a colleague. For another organisation it gives the organisation and the role. No holder id leaves the server.
+- A hand-off is `unconfirmed` while the parcel still lists it as reported by one side.
+
+## Permissions
+
+`parcels.read`, `parcels.book`, `parcels.cancel`, `parcels.return`, `recipients.read`, `recipients.manage`. Identity's registry says which roles hold them. Each route names one, and `ParcelPolicy` turns it into the records it reaches: one seller's, or every seller's for the operator's staff.
+
+`can_cancel` and `can_request_return` are true only for someone who holds the permission.
+
+## What other features supply
+
+`ports.py` lists it. `app/partners.py` chooses who answers. Whether a seller is active comes from identity everywhere. Stand-ins from `fakes.py` serve local and test environments only. Elsewhere parcels answer 503 until the real adapters are named there.
+
+## Left out on purpose
+
+- Correcting a phone, refusing before dispatch, the share link and photos have no command or route yet.
+- Foreign keys to locations and devices wait for those tables. Those to a leg's carrier and payee wait until the stand-ins stop inventing organisations.
+- `recipient_phone_hash` waits for its first reader and an index key.
+- A seller cannot call back a parcel on its way without grounds.
+- The timeline does not say what proof was taken. That is on `custody_event`.

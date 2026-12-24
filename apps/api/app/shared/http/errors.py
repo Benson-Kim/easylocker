@@ -78,6 +78,9 @@ class ErrorDetail(BaseModel):
     )
     fields: list[FieldProblem] = []
     clash: Clash | None = Field(None, description="Sent with the code stale_version.")
+    details: dict[str, Any] | None = Field(
+        None, description="What a screen needs to explain this code. The route gives its shape."
+    )
     given_by_role: str | None = Field(
         None, description="Sent with the code missing_permission: the role that can give access."
     )
@@ -101,6 +104,7 @@ def error_response(
     *,
     fields: Sequence[FieldProblem] = (),
     clash: Clash | None = None,
+    details: Mapping[str, Any] | None = None,
     given_by_role: str | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
@@ -110,6 +114,7 @@ def error_response(
         reference=reference_for(request_id_in_scope.get() or uuid4().hex),
         fields=list(fields),
         clash=clash,
+        details=dict(details) if details is not None else None,
         given_by_role=given_by_role,
     )
     body = ErrorBody(error=detail).model_dump(mode="json")
@@ -122,6 +127,7 @@ def app_error_response(error: AppError) -> JSONResponse:
         status_of(error),
         error.code,
         error.message,
+        details=error.details,
         given_by_role=giver.role if giver else None,
         headers=retry_header(error.retry_after),
     )

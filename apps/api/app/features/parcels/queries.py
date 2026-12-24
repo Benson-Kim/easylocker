@@ -1,0 +1,451 @@
+import re
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, TypeVar, cast
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, Select, bindparam, false, func, literal_column, select
+from sqlalchemy.orm import Session
+
+from app.features.parcels.domain.legs import OPEN_LEG_STATUSES
+from app.features.parcels.domain.return_request import ReturnGrounds
+from app.features.parcels.domain.transitions import ALLOWED_STATES
+from app.features.parcels.domain.values import DestinationKind
+from app.features.parcels.policy import ParcelPolicy
+from app.features.parcels.ports import LocationCard, Locations, Parties, RiderCard
+from app.features.parcels.tables import (
+    NEEDS_ATTENTION,
+    AddressRow,
+    ParcelEventRow,
+    ParcelLegRow,
+    ParcelRow,
+    SavedRecipientRow,
+)
+from app.shared.errors import NotFound
+from app.shared.pagination import Page, PageRequest, fetch_page
+from app.shared.request_context import Actor
+from app.shared.scope import Scope
+from app.shared.tenancy import within
+from easylocker_rules import normalise_phone, parse_tracking_number
+from easylocker_rules.custody import ParcelState
+
+Entity = TypeVar("Entity", bound=tuple[Any, ...])
+MAX_NAME_WORDS = 5
+MAX_HANDOFFS = 100
+SIMPLE: ColumnElement[Any] = literal_column("'simple'::regconfig")
+_PHONE_SUFFIX = re.compile(r"[0-9]{4}")
+_WORDS = re.compile(r"[^\W_]+")
+
+
+@dataclass(frozen=True)
+class ParcelFilter:
+    search: str | None = field(default=None, repr=False)
+    statuses: Collection[ParcelState] = ()
+    destination_kinds: Collection[DestinationKind] = ()
+    booked_from: datetime | None = None
+    booked_before: datetime | None = None
+    needs_attention: bool = False
+
+
+@dataclass(frozen=True)
+class AddressCard:
+    id: UUID
+    text: str = field(repr=False)
+    landmark: str | None = field(repr=False)
+    pin_latitude: float | None = field(repr=False)
+    pin_longitude: float | None = field(repr=False)
+
+
+@dataclass(frozen=True)
+class DestinationCard:
+    """Either a location or an address. `name` is what a list shows."""
+
+    kind: str
+    name: str | None = field(repr=False)
+    location: LocationCard | None = None
+    address: AddressCard | None = None
+
+
+@dataclass(frozen=True)
+class ParcelSummary:
+    id: UUID
+    version: int
+    created_at: datetime
+    tracking_number: str
+    status: str
+    recipient_name: str = field(repr=False)
+    destination: DestinationCard
+    pay_on_delivery: Decimal
+    currency: str
+
+
+@dataclass(frozen=True)
+class PartyCard:
+    """Who held the parcel. `person` is set only for someone of the reader's own organisation."""
+
+    kind: str
+    organisation: str | None = None
+    place: str | None = None
+    person: str | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True)
+class Handoff:
+    movement: str
+    from_party: PartyCard
+    to_party: PartyCard
+    occurred_at: datetime
+    recorded_at: datetime
+    unconfirmed: bool
+    on_paper: bool
+
+
+@dataclass(frozen=True)
+class ParcelDetail:
+    row: ParcelRow
+    destination: DestinationCard
+    handoffs: Sequence[Handoff]
+    has_earlier_handoffs: bool
+    can_cancel: bool
+    can_request_return: bool
+
+
+@dataclass(frozen=True)
+class RecipientCard:
+    id: UUID
+    version: int
+    created_at: datetime
+    name: str = field(repr=False)
+    phone: str = field(repr=False)
+    email: str | None = field(repr=False)
+    address: AddressCard | None
+
+
+def _name_matches(name: Any, text: str) -> ColumnElement[bool]:
+    """Every word typed starts some word of the name. Only letters and digits are taken from the
+    text, so nothing in it can act as a search operator."""
+    words = _WORDS.findall(text)[:MAX_NAME_WORDS]
+    if not words:
+        return false()
+    query = " & ".join(f"'{word}':*" for word in words)
+    return func.to_tsvector(SIMPLE, name).op("@@", is_comparison=True)(
+        func.to_tsquery(SIMPLE, query)
+    )
+
+
+def _parcel_search(text: str, country: str) -> ColumnElement[bool]:
+    """Reads the text as the most exact thing it can be: a tracking number, a phone number, the
+    last four digits of one, or words of a name. Each has an index of its own."""
+    tracking_number = parse_tracking_number(text)
+    if tracking_number is not None:
+        return ParcelRow.tracking_number == tracking_number
+    phone = normalise_phone(text, country)
+    if phone is not None:
+        return ParcelRow.recipient_phone == phone
+    if _PHONE_SUFFIX.fullmatch(text):
+        return func.right(ParcelRow.recipient_phone, literal_column("4")) == text
+    return _name_matches(ParcelRow.recipient_name, text)
+
+
+def _needs_attention() -> ColumnElement[bool]:
+    """Written into the statement, not sent beside it, so that the partial index can be used.
+    Pay-on-delivery waiting for the seller joins once its record exists."""
+    return ParcelRow.status.in_(
+        bindparam("needs_attention", NEEDS_ATTENTION, expanding=True, literal_execute=True)
+    )
+
+
+def _filtered(
+    statement: Select[tuple[ParcelRow]], wanted: ParcelFilter, country: str
+) -> Select[tuple[ParcelRow]]:
+    if wanted.search:
+        statement = statement.where(_parcel_search(wanted.search, country))
+    if wanted.statuses:
+        statement = statement.where(ParcelRow.status.in_(list(wanted.statuses)))
+    if wanted.destination_kinds:
+        statement = statement.where(ParcelRow.destination_kind.in_(list(wanted.destination_kinds)))
+    if wanted.booked_from:
+        statement = statement.where(ParcelRow.created_at >= wanted.booked_from)
+    if wanted.booked_before:
+        statement = statement.where(ParcelRow.created_at < wanted.booked_before)
+    if wanted.needs_attention:
+        statement = statement.where(_needs_attention())
+    return statement
+
+
+def _as_stored(statement: Select[Entity]) -> Select[Entity]:
+    """A command may have changed the row in this session, past what the session remembers."""
+    return statement.execution_options(populate_existing=True)
+
+
+class ParcelQueries:
+    def __init__(
+        self,
+        session: Session,
+        policy: ParcelPolicy,
+        locations: Locations,
+        parties: Parties,
+        *,
+        country: str,
+        attempt_limit: int,
+    ) -> None:
+        self._session = session
+        self._policy = policy
+        self._locations = locations
+        self._parties = parties
+        self._country = country
+        self._attempt_limit = attempt_limit
+
+    def page(self, actor: Actor, wanted: ParcelFilter, request: PageRequest) -> Page[ParcelSummary]:
+        scope = self._policy.read_parcels(actor)
+        page = fetch_page(
+            self._session,
+            _filtered(within(select(ParcelRow), ParcelRow, scope), wanted, self._country),
+            request,
+            created_at=ParcelRow.created_at,
+            row_id=ParcelRow.id,
+        )
+        destinations = self._destinations(page.items, scope)
+        summaries = [
+            ParcelSummary(
+                id=row.id,
+                version=row.version,
+                created_at=row.created_at,
+                tracking_number=row.tracking_number,
+                status=row.status,
+                recipient_name=row.recipient_name,
+                destination=destinations[row.id],
+                pay_on_delivery=row.cod_expected,
+                currency=row.currency,
+            )
+            for row in page.items
+        ]
+        return Page(summaries, page.next_cursor)
+
+    def one(self, actor: Actor, parcel_id: UUID) -> ParcelDetail:
+        scope = self._policy.read_parcels(actor)
+        found = within(select(ParcelRow).where(ParcelRow.id == parcel_id), ParcelRow, scope)
+        row = self._session.scalars(_as_stored(found)).one_or_none()
+        if row is None:
+            raise NotFound("Parcel not found.")
+        destination = self._destinations([row], scope)[row.id]
+        legs = self._session.scalars(
+            _as_stored(within(select(ParcelLegRow), ParcelLegRow, ParcelLegRow.parcel_id == row.id))
+        ).all()
+        handoffs, has_earlier = self._handoffs(row, legs, actor.organisation_id)
+        return ParcelDetail(
+            row=row,
+            destination=destination,
+            handoffs=handoffs,
+            has_earlier_handoffs=has_earlier,
+            can_cancel=self._policy.may_cancel(actor) and row.status in ALLOWED_STATES["cancel"],
+            can_request_return=self._policy.may_request_return(actor)
+            and self._grounds(row, legs, destination).reason() is not None,
+        )
+
+    def _grounds(
+        self, row: ParcelRow, legs: Sequence[ParcelLegRow], destination: DestinationCard
+    ) -> ReturnGrounds:
+        location = destination.location
+        return ReturnGrounds(
+            status=cast(ParcelState, row.status),
+            already_planned=any(
+                leg.kind == "RETURN" and leg.status in OPEN_LEG_STATUSES for leg in legs
+            ),
+            refused_at_door=row.door_refused_at is not None,
+            failed_attempts=row.failed_attempts,
+            attempt_limit=self._attempt_limit,
+            destination_unavailable=location is not None and not location.accepts_parcels,
+        )
+
+    def _destinations(
+        self, rows: Sequence[ParcelRow], scope: Scope
+    ) -> Mapping[UUID, DestinationCard]:
+        """One lookup for all the locations and one for all the addresses, whatever the page."""
+        location_ids = {str(r.destination_location_id) for r in rows if r.destination_location_id}
+        locations = self._locations.cards(location_ids) if location_ids else {}
+        addresses = _address_cards(self._session, scope, [r.destination_address_id for r in rows])
+        cards = {}
+        for row in rows:
+            location = locations.get(str(row.destination_location_id))
+            address = addresses.get(row.destination_address_id)
+            name = location.name if location else None
+            if address:
+                name = address.landmark or address.text
+            cards[row.id] = DestinationCard(row.destination_kind, name, location, address)
+        return cards
+
+    def _handoffs(
+        self, row: ParcelRow, legs: Sequence[ParcelLegRow], reader: UUID | None
+    ) -> tuple[Sequence[Handoff], bool]:
+        """Oldest first, and only the newest ones when there are too many. Nothing later than the
+        version of the row that was read, so that the two agree."""
+        newest = self._session.scalars(
+            within(select(ParcelEventRow), ParcelEventRow, ParcelEventRow.parcel_id == row.id)
+            .where(
+                ParcelEventRow.type == "CustodyChanged",
+                ParcelEventRow.parcel_version <= row.version,
+            )
+            .order_by(ParcelEventRow.parcel_version.desc(), ParcelEventRow.ordinal.desc())
+            .limit(MAX_HANDOFFS + 1)
+        ).all()
+        events = newest[:MAX_HANDOFFS][::-1]
+        holders = [event.data[side] for event in events for side in ("from_holder", "to_holder")]
+        people = _HolderCards.load(holders, row, legs, self._locations, self._parties, reader)
+        waiting = [_ends(handoff) for handoff in row.unconfirmed_handoffs]
+        handoffs = [
+            Handoff(
+                movement=event.data["movement"],
+                from_party=people.card(event.data["from_holder"]),
+                to_party=people.card(event.data["to_holder"]),
+                occurred_at=event.occurred_at,
+                recorded_at=event.created_at,
+                unconfirmed=_ends(event.data) in waiting,
+                on_paper=event.data["manual"],
+            )
+            for event in events
+        ]
+        return handoffs, len(newest) > MAX_HANDOFFS
+
+
+def _ends(handoff: Mapping[str, Any]) -> tuple[Any, ...]:
+    return handoff["handover_id"], handoff["from_holder"], handoff["to_holder"]
+
+
+@dataclass(frozen=True)
+class _HolderCards:
+    """Turns holders into what this reader may know: the organisation and role of others, and the
+    name of a colleague."""
+
+    places: Mapping[str, LocationCard]
+    riders: Mapping[str, RiderCard]
+    carriers: Mapping[str, str]
+    organisations: Mapping[str, str]
+    seller_id: str
+    destination_id: str
+    reader: str
+
+    @classmethod
+    def load(
+        cls,
+        holders: Sequence[Mapping[str, str]],
+        row: ParcelRow,
+        legs: Sequence[ParcelLegRow],
+        locations: Locations,
+        parties: Parties,
+        reader: UUID | None,
+    ) -> "_HolderCards":
+        seller_id, destination_id = str(row.organisation_id), str(row.destination_location_id)
+        location_ids = {
+            holder["id"] if holder["kind"] == "LOCATION" else destination_id
+            for holder in holders
+            if holder["kind"] in ("LOCATION", "COMPARTMENT")
+        }
+        rider_ids = {holder["id"] for holder in holders if holder["kind"] == "RIDER"}
+        places = locations.cards(location_ids) if location_ids else {}
+        riders = parties.riders(rider_ids) if rider_ids else {}
+        carriers = {
+            str(leg.rider_id): str(leg.carrier_organisation_id)
+            for leg in legs
+            if leg.rider_id and leg.carrier_organisation_id
+        }
+        wanted = {seller_id, *carriers.values()}
+        wanted |= {place.host_organisation_id for place in places.values()}
+        wanted |= {rider.organisation_id for rider in riders.values()}
+        names = parties.organisation_names(wanted) if holders else {}
+        return cls(places, riders, carriers, names, seller_id, destination_id, str(reader))
+
+    def card(self, holder: Mapping[str, str]) -> PartyCard:
+        kind, holder_id = holder["kind"], holder["id"]
+        if kind == "RIDER":
+            return self._rider(holder_id)
+        if kind == "SELLER":
+            return PartyCard(kind, self.organisations.get(self.seller_id))
+        place = self.places.get(self.destination_id if kind == "COMPARTMENT" else holder_id)
+        if kind in ("LOCATION", "COMPARTMENT") and place is not None:
+            return PartyCard(kind, self.organisations.get(place.host_organisation_id), place.name)
+        return PartyCard(kind)
+
+    def _rider(self, rider_id: str) -> PartyCard:
+        rider = self.riders.get(rider_id)
+        if rider is None:
+            return PartyCard("RIDER", self.organisations.get(self.carriers.get(rider_id, "")))
+        name = rider.name if rider.organisation_id == self.reader else None
+        return PartyCard("RIDER", self.organisations.get(rider.organisation_id), person=name)
+
+
+def _address_cards(
+    session: Session, scope: Scope, address_ids: Collection[UUID | None]
+) -> Mapping[UUID | None, AddressCard]:
+    wanted = {address_id for address_id in address_ids if address_id is not None}
+    if not wanted:
+        return {}
+    rows = session.scalars(
+        within(select(AddressRow).where(AddressRow.id.in_(wanted)), AddressRow, scope)
+    )
+    return {
+        row.id: AddressCard(
+            row.id, row.free_text, row.landmark, row.pin_latitude, row.pin_longitude
+        )
+        for row in rows
+    }
+
+
+class RecipientQueries:
+    """A seller's saved recipients and the addresses they entered."""
+
+    def __init__(self, session: Session, policy: ParcelPolicy, *, country: str) -> None:
+        self._session = session
+        self._policy = policy
+        self._country = country
+
+    def page(self, actor: Actor, search: str | None, request: PageRequest) -> Page[RecipientCard]:
+        scope = self._policy.read_recipients(actor)
+        statement = within(select(SavedRecipientRow), SavedRecipientRow, scope)
+        if search:
+            phone = normalise_phone(search, self._country)
+            statement = statement.where(
+                SavedRecipientRow.phone == phone
+                if phone is not None
+                else _name_matches(SavedRecipientRow.name, search)
+            )
+        page = fetch_page(
+            self._session,
+            statement,
+            request,
+            created_at=SavedRecipientRow.created_at,
+            row_id=SavedRecipientRow.id,
+        )
+        return Page(self._cards(page.items, scope), page.next_cursor)
+
+    def one(self, actor: Actor, recipient_id: UUID) -> RecipientCard:
+        scope = self._policy.read_recipients(actor)
+        found = select(SavedRecipientRow).where(SavedRecipientRow.id == recipient_id)
+        found = _as_stored(within(found, SavedRecipientRow, scope))
+        row = self._session.scalars(found).one_or_none()
+        if row is None:
+            raise NotFound("Saved recipient not found.")
+        return self._cards([row], scope)[0]
+
+    def address(self, actor: Actor, address_id: UUID) -> AddressCard:
+        found = _address_cards(self._session, self._policy.book(actor), [address_id])
+        if address_id not in found:
+            raise NotFound("Address not found.")
+        return found[address_id]
+
+    def _cards(self, rows: Sequence[SavedRecipientRow], scope: Scope) -> list[RecipientCard]:
+        addresses = _address_cards(self._session, scope, [row.address_id for row in rows])
+        return [
+            RecipientCard(
+                id=row.id,
+                version=row.version,
+                created_at=row.created_at,
+                name=row.name,
+                phone=row.phone,
+                email=row.email,
+                address=addresses.get(row.address_id),
+            )
+            for row in rows
+        ]
