@@ -1,4 +1,0 @@
-{
-  "description": "Proves that the Python and TypeScript suites read the same vector files.",
-  "cases": [{ "input": "ping", "expected": "ping" }]
-}

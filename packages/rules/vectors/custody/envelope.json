@@ -1,0 +1,589 @@
+{
+  "format_version": 1,
+  "description": "Checks 2 to 4, shared by every device event, custody or not. Null means the event may be used.",
+  "rule": "judge_envelope",
+  "runtimes": ["python", "typescript", "firmware"],
+  "cases": [
+    {
+      "name": "new event from an active device",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "bad signature",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": false,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "BAD_SIGNATURE",
+        "flags": ["FLAG_DEVICE"],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "broken hash chain",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": false,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "BROKEN_CHAIN",
+        "flags": ["FLAG_DEVICE"],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "bad signature before broken chain",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": false,
+          "prev_hash_matches": false,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "BAD_SIGNATURE",
+        "flags": ["FLAG_DEVICE"],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "broken chain before a resend",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": false,
+          "sequence_status": "SAME_EVENT",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "BROKEN_CHAIN",
+        "flags": ["FLAG_DEVICE"],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "bad signature before a reused number",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": false,
+          "prev_hash_matches": true,
+          "sequence_status": "DIFFERENT_EVENT",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "BAD_SIGNATURE",
+        "flags": ["FLAG_DEVICE"],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "resend",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "SAME_EVENT",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "DUPLICATE",
+        "reason": null,
+        "flags": [],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "different event under a used number",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "DIFFERENT_EVENT",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "SEQUENCE_REUSED",
+        "flags": ["FLAG_DEVICE"],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "resend before revoked",
+      "input": {
+        "receipt": {
+          "sequence": 211,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "SAME_EVENT",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "REVOKED",
+          "revoked_at_sequence": 210,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "DUPLICATE",
+        "reason": null,
+        "flags": [],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "reused number before revoked",
+      "input": {
+        "receipt": {
+          "sequence": 211,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "DIFFERENT_EVENT",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "REVOKED",
+          "revoked_at_sequence": 210,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "QUARANTINED",
+        "reason": "SEQUENCE_REUSED",
+        "flags": ["FLAG_DEVICE"],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "revoked, at the revocation point",
+      "input": {
+        "receipt": {
+          "sequence": 210,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "REVOKED",
+          "revoked_at_sequence": 210,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "revoked, after the revocation point",
+      "input": {
+        "receipt": {
+          "sequence": 211,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "REVOKED",
+          "revoked_at_sequence": 210,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "REVOKED_DEVICE",
+        "flags": [],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "revoked with no recorded point",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "d",
+          "status_at_receipt": "REVOKED",
+          "revoked_at_sequence": null,
+          "rider_id": null,
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "REVOKED_DEVICE",
+        "flags": [],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "suspended",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "d",
+          "status_at_receipt": "SUSPENDED",
+          "revoked_at_sequence": null,
+          "rider_id": null,
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "DEVICE_NOT_ACTIVE",
+        "flags": [],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "not yet paired",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "d",
+          "status_at_receipt": "REGISTERED",
+          "revoked_at_sequence": null,
+          "rider_id": null,
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "DEVICE_NOT_ACTIVE",
+        "flags": [],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "suspended is not excused by a revocation point",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "d",
+          "status_at_receipt": "SUSPENDED",
+          "revoked_at_sequence": 999,
+          "rider_id": null,
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "outcome": "CONFLICT",
+        "reason": "DEVICE_NOT_ACTIVE",
+        "flags": [],
+        "movement": null,
+        "reported_by": null
+      }
+    },
+    {
+      "name": "unknown device status",
+      "layer": "parse",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "d",
+          "status_at_receipt": "active",
+          "revoked_at_sequence": null,
+          "rider_id": null,
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "unknown sequence status",
+      "layer": "parse",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "SEEN",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "sequence zero",
+      "input": {
+        "receipt": {
+          "sequence": 0,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing receipt time",
+      "layer": "parse",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": true,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": null,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing signature result",
+      "layer": "parse",
+      "input": {
+        "receipt": {
+          "sequence": 10,
+          "signature_valid": null,
+          "prev_hash_matches": true,
+          "sequence_status": "NEW",
+          "received_at_ms": 1798178400000,
+          "previous_effective_at_ms": null
+        },
+        "device": {
+          "id": "phone-r1",
+          "status_at_receipt": "ACTIVE",
+          "revoked_at_sequence": null,
+          "rider_id": "r1",
+          "location_id": null,
+          "compartment_ids": [],
+          "is_operations": false
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

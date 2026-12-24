@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "description": "Two to ten digits, the last a check digit, with an optional RO prefix that is removed.",
+  "rule": "normalise_identifier",
+  "runtimes": ["python", "typescript"],
+  "confidence": "unverified",
+  "cases": [
+    {
+      "name": "plain",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "14399840"
+      },
+      "expected": {
+        "value": "14399840",
+        "recognised": true
+      }
+    },
+    {
+      "name": "with prefix",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "RO 14399840"
+      },
+      "expected": {
+        "value": "14399840",
+        "recognised": true
+      }
+    },
+    {
+      "name": "lower-case prefix",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "ro14399840"
+      },
+      "expected": {
+        "value": "14399840",
+        "recognised": true
+      }
+    },
+    {
+      "name": "shortest",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "19"
+      },
+      "expected": {
+        "value": "19",
+        "recognised": true
+      }
+    },
+    {
+      "name": "remainder ten becomes zero",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "230"
+      },
+      "expected": {
+        "value": "230",
+        "recognised": true
+      }
+    },
+    {
+      "name": "wrong check digit",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "14399841"
+      },
+      "expected": null
+    },
+    {
+      "name": "leading zero",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "014399840"
+      },
+      "expected": null
+    },
+    {
+      "name": "one digit",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "1"
+      },
+      "expected": null
+    },
+    {
+      "name": "eleven digits",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "12345678901"
+      },
+      "expected": null
+    },
+    {
+      "name": "prefix only",
+      "input": {
+        "country": "RO",
+        "party_type": "business",
+        "kind": "CUI",
+        "value": "RO"
+      },
+      "expected": null
+    }
+  ]
+}

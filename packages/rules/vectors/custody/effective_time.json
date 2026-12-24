@@ -1,0 +1,51 @@
+{
+  "format_version": 1,
+  "description": "The later of the event's own time and the effective time of the device's previous event.",
+  "rule": "effective_time_ms",
+  "runtimes": ["python", "typescript", "firmware"],
+  "cases": [
+    {
+      "name": "first event",
+      "input": {
+        "occurred_at_ms": 1798070400000,
+        "previous_effective_at_ms": null
+      },
+      "expected": 1798070400000
+    },
+    {
+      "name": "clock moved on",
+      "input": {
+        "occurred_at_ms": 1798070400001,
+        "previous_effective_at_ms": 1798070400000
+      },
+      "expected": 1798070400001
+    },
+    {
+      "name": "clock set back",
+      "input": {
+        "occurred_at_ms": 1798066800000,
+        "previous_effective_at_ms": 1798070400000
+      },
+      "expected": 1798070400000
+    },
+    {
+      "name": "same time",
+      "input": {
+        "occurred_at_ms": 1798070400000,
+        "previous_effective_at_ms": 1798070400000
+      },
+      "expected": 1798070400000
+    },
+    {
+      "name": "missing time",
+      "layer": "parse",
+      "input": {
+        "occurred_at_ms": null,
+        "previous_effective_at_ms": 1798070400000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}
