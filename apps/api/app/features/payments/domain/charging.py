@@ -4,8 +4,9 @@ from datetime import datetime
 from uuid import UUID
 
 from app.features.payments.domain.errors import IdempotencyKeyReusedError, InvalidPaymentError
-from app.features.payments.domain.events import PaymentRequested
-from app.features.payments.domain.payment import Direction, Payment, PaymentTerms
+from app.features.payments.domain.events import PaymentDomainEvent, PaymentRequested
+from app.features.payments.domain.payment import Payment
+from app.features.payments.domain.terms import Direction, PaymentTerms
 
 
 @dataclass(frozen=True)
@@ -35,5 +36,21 @@ def open_charge(
             return Charge(payment)
     for payment in earlier:
         if payment.terms.subject == terms.subject and payment.terms.direction is Direction.IN:
-            payment.ensure_allows_another_charge(terms.kind)
+            payment.ensure_allows_another_charge(terms)
     return Charge(Payment(payment_id, terms, now), (PaymentRequested(payment_id),))
+
+
+def flag_double_payments(payments: Sequence[Payment]) -> tuple[PaymentDomainEvent, ...]:
+    """Run after any payment of a subject becomes paid, with every payment of that subject.
+
+    A prompt and the payer's own transfer can both succeed. The first settled one counts.
+    """
+    covered: set[tuple[object, object]] = set()
+    events: tuple[PaymentDomainEvent, ...] = ()
+    paid = [payment for payment in payments if payment.holds_paid_charge]
+    for payment in sorted(paid, key=lambda each: each.settled_at or each.created_at):
+        charge = (payment.terms.subject, payment.terms.kind)
+        if charge in covered:
+            events += payment.note_paid_twice()
+        covered.add(charge)
+    return events

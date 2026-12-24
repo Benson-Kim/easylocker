@@ -26,14 +26,8 @@ class PastCommand:
 
 @dataclass(frozen=True)
 class RateDecision:
-    """A refusal raises an alarm for a person, because an honest locker stays far below the cap."""
-
     allowed: bool
     retry_at: datetime | None = None
-
-    @property
-    def raises_alarm(self) -> bool:
-        return not self.allowed
 
 
 def decide_open(

@@ -20,4 +20,22 @@ class UnexpectedDoorOpening:
     command_id: UUID
 
 
-UnlockEvent = DoorStateQueryDue | UnlockSettled | UnexpectedDoorOpening
+@dataclass(frozen=True)
+class MaintenanceCaseRequired:
+    """Nobody could learn what the door did in time. The case owns the command from here."""
+
+    command_id: UUID
+
+
+@dataclass(frozen=True)
+class RateCapReached:
+    device_id: UUID
+
+
+UnlockEvent = (
+    DoorStateQueryDue
+    | UnlockSettled
+    | UnexpectedDoorOpening
+    | MaintenanceCaseRequired
+    | RateCapReached
+)

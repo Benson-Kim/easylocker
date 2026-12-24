@@ -32,5 +32,21 @@ class RefundAlreadyRequestedError(PaymentError):
     code = "refund_already_requested"
 
 
+class PromptAlreadySentError(PaymentError):
+    code = "prompt_already_sent"
+
+
+class AmountDisputedError(PaymentError):
+    code = "amount_disputed"
+
+
+class ReceiptMissingError(PaymentError):
+    code = "receipt_missing"
+
+
+class NothingHeldError(PaymentError):
+    code = "nothing_held"
+
+
 class RefundTooLargeError(PaymentError):
     code = "refund_too_large"

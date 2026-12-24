@@ -7,6 +7,9 @@ class FinanceCaseReason(str, Enum):
     UNRESOLVED = "unresolved"
     AMOUNT_NOT_CONFIRMED = "amount_not_confirmed"
     PAID_AFTER_CLOSING = "paid_after_closing"
+    PAID_TWICE = "paid_twice"
+    RECEIPT_CONFLICT = "receipt_conflict"
+    OVER_REFUNDED = "over_refunded"
 
 
 @dataclass(frozen=True)

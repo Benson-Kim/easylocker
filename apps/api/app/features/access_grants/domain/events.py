@@ -31,10 +31,14 @@ class DeviceRevocationDue:
 
 @dataclass(frozen=True)
 class KnownRiskUse:
-    """A device accepted a code after the server had revoked it, inside the offline cap."""
+    """A device accepted a code the server had meanwhile revoked, replaced or locked.
+
+    `replaced_by` still opens and must be retired.
+    """
 
     grant_id: UUID
     handover_id: UUID
+    replaced_by: UUID | None = None
 
 
 GrantEvent = (

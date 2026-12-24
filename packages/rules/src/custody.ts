@@ -133,7 +133,10 @@ export interface Grant {
   readonly consumed: boolean;
   readonly consumedHandoverId: string | null;
   readonly revoked: boolean;
-  readonly locked: boolean;
+  /** When the server recorded the lock, in server time. */
+  readonly lockedAtMs: number | null;
+  /** Whether the grant had been sent to the device that reports the event. */
+  readonly sentToDevice: boolean;
 }
 
 /** The already applied event that carries the judged event's handoverId, if any. */
@@ -377,7 +380,8 @@ function requireContext(context: CustodyContext): void {
     requireInteger(grant.offlineCapMs);
     requireFlag(grant.consumed);
     requireFlag(grant.revoked);
-    requireFlag(grant.locked);
+    requireFlag(grant.sentToDevice);
+    if (grant.lockedAtMs !== null) requireInteger(grant.lockedAtMs);
   }
   if (appliedHandover !== null) {
     requireId(appliedHandover.handoverId);
@@ -443,9 +447,13 @@ function covers(grant: Grant, event: CustodyEvent, purpose: GrantPurpose | null)
     grant.parcelId === event.parcelId &&
     (grant.legId === null || grant.legId === event.legId) &&
     grant.purpose === purpose &&
-    (grant.boundRiderId === null || boundRiderTakesPart) &&
-    !grant.locked
+    (grant.boundRiderId === null || boundRiderTakesPart)
   );
+}
+
+/** A device cannot know of a lock the server records after the code was used. */
+function refusesAsLocked({ lockedAtMs, sentToDevice }: Grant, effectiveMs: number): boolean {
+  return lockedAtMs !== null && (!sentToDevice || effectiveMs >= lockedAtMs);
 }
 
 function isInTime(grant: Grant, effectiveMs: number, receivedMs: number, skewMs: number): boolean {
@@ -489,6 +497,7 @@ function credentialProblem(
   if (
     grant === null ||
     !covers(grant, event, credential.purpose) ||
+    refusesAsLocked(grant, effectiveMs) ||
     !isInTime(grant, effectiveMs, receipt.receivedAtMs, settings.clockSkewMs)
   ) {
     return "BAD_GRANT";
@@ -554,8 +563,9 @@ function judgeReported(
   if (isPaired(movement) && reportedBy === "RELEASING" && event.grantId === null) {
     return decide("APPLY", null, ["UNCONFIRMED"]);
   }
-  const usedRevoked = event.grantId !== null && grant?.revoked === true;
-  return decide("APPLY", null, usedRevoked ? ["KNOWN_RISK"] : []);
+  const knownRisk =
+    event.grantId !== null && grant !== null && (grant.revoked || grant.lockedAtMs !== null);
+  return decide("APPLY", null, knownRisk ? ["KNOWN_RISK"] : []);
 }
 
 function judgeMovement(event: CustodyEvent, receipt: Receipt, context: CustodyContext): Decision {

@@ -16,5 +16,9 @@ class GrantAlreadyUsedError(AccessGrantError):
     code = "grant_already_used"
 
 
+class TooManyCodesError(AccessGrantError):
+    code = "too_many_codes"
+
+
 class DeviceUseRefusedError(AccessGrantError):
     code = "device_use_refused"

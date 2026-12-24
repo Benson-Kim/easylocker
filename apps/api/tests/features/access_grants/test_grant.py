@@ -1,4 +1,6 @@
+import pickle
 import traceback
+from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -10,6 +12,7 @@ from app.features.access_grants.domain.errors import (
     GrantAlreadyUsedError,
     GrantNotLiveError,
     InvalidGrantError,
+    TooManyCodesError,
 )
 from app.features.access_grants.domain.events import (
     DeviceRevocationDue,
@@ -31,15 +34,31 @@ from app.features.access_grants.domain.grant import (
     RedeemResult,
     Validity,
 )
-from app.features.access_grants.domain.sealing import CodeSealer
-from easylocker_rules import CodeEntry, InvalidRuleInputError
+from app.features.access_grants.domain.guess_guard import (
+    GuessLimits,
+    GuessScope,
+    RecentFailures,
+    decide_attempt,
+)
+from app.features.access_grants.domain.sealing import CodeSealer, ServerKey
+from easylocker_rules import (
+    CodeEntry,
+    CustodyContext,
+    CustodyEvent,
+    CustodySettings,
+    Device,
+    Holder,
+    Parcel,
+    Receipt,
+    judge_event,
+)
 
 S = GrantStatus
-KEY = bytes(range(32))
+KEY = ServerKey("key-1", bytes(range(32)))
 NOW = datetime(2026, 1, 5, 9, 0, tzinfo=timezone.utc)
 HOUR = timedelta(hours=1)
 VALID = Validity(NOW, NOW + 12 * HOUR)
-LIMITS = GrantLimits(online_cap=72 * HOUR, offline_cap=24 * HOUR, attempt_limit=3)
+LIMITS = GrantLimits(online_cap=72 * HOUR, offline_cap=24 * HOUR, attempt_limit=3, max_codes=3)
 ALLOWANCE = DeviceUseAllowance(offline_cap=24 * HOUR, clock_skew=timedelta(minutes=5))
 DEVICE, OTHER_DEVICE = UUID(int=50), UUID(int=51)
 HANDOVER, OTHER_HANDOVER = UUID(int=60), UUID(int=61)
@@ -93,8 +112,8 @@ def grant_in(status, **changes) -> AccessGrant:
     return grant
 
 
-def used(handover=HANDOVER, at=NOW, received=None, riders=frozenset()) -> DeviceUse:
-    return DeviceUse(handover, at, received or at, riders)
+def used(handover=HANDOVER, at=NOW, received=None, riders=frozenset(), device=DEVICE) -> DeviceUse:
+    return DeviceUse(device, handover, at, received or at, riders)
 
 
 @pytest.mark.parametrize("status", S)
@@ -170,14 +189,19 @@ def test_expire(status) -> None:
 def test_a_device_rejection_counts_only_on_a_live_grant(status) -> None:
     grant = grant_in(status)
     before = grant.attempts
-    grant.record_device_rejection()
+    if status is S.ISSUED:
+        with pytest.raises(DeviceUseRefusedError):
+            grant.record_device_rejection(DEVICE, 1, NOW)
+        return
+    grant.record_device_rejection(DEVICE, 1, NOW)
+    grant.record_device_rejection(DEVICE, 1, NOW)
     assert grant.attempts == before + (status in LIVE)
 
 
 @pytest.mark.parametrize("status", S)
 def test_a_release_made_by_a_device(status) -> None:
     grant = grant_in(status)
-    if status is S.LOCKED:
+    if status in {S.LOCKED, S.ISSUED}:
         with pytest.raises(DeviceUseRefusedError):
             grant.record_device_use(used(), ALLOWANCE)
         return
@@ -225,9 +249,9 @@ def test_wrong_codes_lock_at_the_limit_and_the_count_survives() -> None:
 
 
 def test_the_last_attempt_may_still_be_the_right_code() -> None:
-    grant = grant_in(S.ISSUED)
+    grant = grant_in(S.PUSHED)
     grant.redeem(WRONG, HANDOVER, KEY, NOW)
-    grant.record_device_rejection()
+    grant.record_device_rejection(DEVICE, 1, NOW)
     assert grant.redeem(RIGHT, HANDOVER, KEY, NOW).result is RedeemResult.ACCEPTED
     assert grant.attempts == 2
 
@@ -235,8 +259,8 @@ def test_the_last_attempt_may_still_be_the_right_code() -> None:
 def test_device_rejections_and_server_rejections_share_one_limit() -> None:
     grant = grant_in(S.PUSHED)
     grant.redeem(WRONG, HANDOVER, KEY, NOW)
-    grant.record_device_rejection()
-    assert GrantLocked(grant.id) in grant.record_device_rejection()
+    grant.record_device_rejection(DEVICE, 1, NOW)
+    assert GrantLocked(grant.id) in grant.record_device_rejection(DEVICE, 2, NOW)
 
 
 @pytest.mark.parametrize(
@@ -342,7 +366,8 @@ def test_an_overdue_grant_is_not_armed_even_before_the_clock_job_runs() -> None:
 @pytest.mark.parametrize("purpose", GrantPurpose)
 def test_every_purpose_maps_to_the_shared_custody_rule(purpose) -> None:
     grant = issue(scope(purpose)).grant
-    assert grant.as_custody_grant(24 * HOUR).purpose == purpose.name
+    grant.push(DEVICE, NOW)
+    assert grant.as_custody_grant(DEVICE, HANDOVER, 24 * HOUR).purpose == purpose.name
 
 
 def test_required_parts_are_checked_at_issue() -> None:
@@ -350,15 +375,15 @@ def test_required_parts_are_checked_at_issue() -> None:
         issue(suffix=None)
     with pytest.raises(InvalidGrantError):
         scope(GrantPurpose.TRANSFER, leg_id=None)
-    with pytest.raises(InvalidRuleInputError):
-        issue(limits=GrantLimits(72 * HOUR, 24 * HOUR, attempt_limit=0))
+    with pytest.raises(InvalidGrantError):
+        issue(limits=GrantLimits(72 * HOUR, 24 * HOUR, attempt_limit=0, max_codes=3))
 
 
-@pytest.mark.parametrize("code", ["48291", "4829150", "48291a", "٤٨٢٩١٥"])
+@pytest.mark.parametrize("code", ["48291", "4829150", "48291a", "٤٨٢٩١٥", 482915])
 def test_a_generator_that_breaks_the_code_format_is_refused_without_naming_the_code(code) -> None:
     with pytest.raises(InvalidGrantError) as caught:
         issue(code=code)
-    assert code not in "".join(traceback.format_exception_only(caught.type, caught.value))
+    assert str(code) not in "".join(traceback.format_exception_only(caught.type, caught.value))
 
 
 def test_no_secret_appears_in_a_repr_or_an_error() -> None:
@@ -375,7 +400,7 @@ def test_no_secret_appears_in_a_repr_or_an_error() -> None:
         assert CODE not in text
         assert SUFFIX not in text
         assert grant.sealed.verifier not in text
-        assert repr(KEY) not in text
+        assert repr(KEY.secret) not in text
 
 
 def test_the_plain_code_is_not_kept_on_the_grant() -> None:
@@ -383,3 +408,133 @@ def test_the_plain_code_is_not_kept_on_the_grant() -> None:
     assert issued.entry == RIGHT
     assert not any(CODE in str(value) for value in vars(issued.grant).values())
     assert CODE not in str(vars(issued.grant.sealed))
+
+
+MINUTE = timedelta(minutes=1)
+
+
+def test_a_release_made_before_the_device_knew_of_the_lock_counts() -> None:
+    grant = grant_in(S.ARMED)
+    grant.redeem(WRONG, HANDOVER, KEY, NOW)
+    synced = NOW + HOUR
+    grant.record_device_rejection(DEVICE, 1, synced)
+    grant.record_device_rejection(DEVICE, 2, synced)
+    assert grant.status is S.LOCKED
+
+    events = grant.record_device_use(used(at=NOW + MINUTE, received=synced), ALLOWANCE)
+
+    assert grant.status is S.CONSUMED
+    assert KnownRiskUse(grant.id, HANDOVER) in events
+
+
+@pytest.mark.parametrize("wrong", [{"at": NOW + HOUR}, {"at": NOW, "device": OTHER_DEVICE}])
+def test_a_use_after_the_lock_or_by_a_device_without_the_grant_is_refused(wrong) -> None:
+    grant = grant_in(S.ARMED)
+    for _ in range(3):
+        grant.redeem(WRONG, HANDOVER, KEY, NOW + HOUR)
+    with pytest.raises(DeviceUseRefusedError):
+        grant.record_device_use(used(**wrong), ALLOWANCE)
+    assert grant.status is S.LOCKED
+
+
+@pytest.mark.parametrize("mode", DeliveryMode)
+def test_a_device_cannot_claim_a_grant_it_was_never_sent(mode) -> None:
+    grant = issue(scope(mode=mode)).grant
+    with pytest.raises(DeviceUseRefusedError):
+        grant.record_device_use(used(), ALLOWANCE)
+    assert grant.status is S.ISSUED
+
+
+def judge(grant: AccessGrant, handover=HANDOVER) -> tuple[str, str | None]:
+    shop, scope = Holder("LOCATION", "shop"), grant.scope
+    event = CustodyEvent(
+        kind="HANDOVER",
+        parcel_id=str(scope.parcel_id),
+        leg_id=str(scope.leg_id),
+        from_holder=shop,
+        to_holder=Holder("RECIPIENT", "recipient"),
+        handover_id=str(handover),
+        grant_id=str(grant.id),
+        occurred_at_ms=grant.sealed.terms.not_before_ms,
+    )
+    received = grant.sealed.terms.not_before_ms + 1_000
+    context = CustodyContext(
+        device=Device(str(DEVICE), "ACTIVE", None, None, "shop", frozenset(), False),
+        parcel=Parcel("AT_POINT", shop),
+        leg_kind="LINE_HAUL",
+        grant=grant.as_custody_grant(DEVICE, handover, 24 * HOUR),
+        paper_code_valid=False,
+        applied_handover=None,
+        settings=CustodySettings(300_000, 1_800_000, 172_800_000),
+    )
+    decision = judge_event(event, Receipt(1, True, True, "NEW", received, None), context)
+    return decision.outcome, decision.reason
+
+
+@pytest.mark.parametrize("mode", DeliveryMode)
+def test_an_online_handover_is_delivered(mode) -> None:
+    grant = issue(scope(mode=mode)).grant
+    grant.redeem(RIGHT, HANDOVER, KEY, NOW)
+
+    assert judge(grant, OTHER_HANDOVER) == ("CONFLICT", "BAD_GRANT")
+    assert judge(grant) == ("APPLY", None)
+    assert grant.record_device_use(used(), ALLOWANCE) == ()
+    assert judge(grant) == ("CONFLICT", "GRANT_REUSED")
+
+
+def test_the_rule_and_the_grant_agree_about_a_device_without_the_grant() -> None:
+    assert judge(issue().grant) == ("CONFLICT", "BAD_GRANT")
+    assert judge(grant_in(S.ARMED)) == ("APPLY", None)
+    assert judge(grant_in(S.CONSUMED), OTHER_HANDOVER) == ("CONFLICT", "GRANT_REUSED")
+
+
+def test_regenerating_stops_at_the_limit_so_guesses_stay_bounded() -> None:
+    grant = grant_in(S.ARMED)
+    for number in (2, 3):
+        grant = regenerate(grant, number).grant
+    with pytest.raises(TooManyCodesError):
+        regenerate(grant, 4)
+    assert (grant.generation, grant.status) == (3, S.ISSUED)
+
+
+@pytest.mark.parametrize(
+    ("failures", "exceeded"),
+    [
+        ((4, 19, 9), ()),
+        ((5, 19, 9), (GuessScope.PARCEL,)),
+        ((4, 20, 9), (GuessScope.LOCATION,)),
+        ((9, 99, 10), (GuessScope.PARCEL, GuessScope.LOCATION, GuessScope.SOURCE)),
+    ],
+)
+def test_guesses_are_limited_per_parcel_location_and_source(failures, exceeded) -> None:
+    decision = decide_attempt(RecentFailures(*failures), GuessLimits(5, 20, 10))
+    assert decision.exceeded == exceeded
+    assert decision.allowed is (not exceeded)
+
+
+def test_revoking_an_overdue_grant_expires_it_and_still_tells_the_devices() -> None:
+    grant = grant_in(S.ARMED)
+    assert grant.revoke(VALID.expires_at) == (DeviceRevocationDue(grant.id, DEVICE),)
+    assert grant.status is S.EXPIRED
+
+
+def test_use_of_a_replaced_grant_names_the_one_that_still_opens() -> None:
+    grant = grant_in(S.ARMED)
+    fresh = regenerate(grant, now=NOW + HOUR).grant
+    events = grant.record_device_use(used(received=NOW + 2 * HOUR), ALLOWANCE)
+    assert KnownRiskUse(grant.id, HANDOVER, replaced_by=fresh.id) in events
+
+
+def test_a_changed_server_key_is_an_error_and_not_a_wrong_code() -> None:
+    grant = grant_in(S.ARMED)
+    with pytest.raises(InvalidGrantError):
+        grant.redeem(RIGHT, HANDOVER, ServerKey("key-2", bytes(32)), NOW)
+    assert grant.attempts == 0
+
+
+def test_a_fresh_code_cannot_be_serialised() -> None:
+    issued = issue()
+    with pytest.raises(TypeError):
+        asdict(issued)
+    with pytest.raises(TypeError):
+        pickle.dumps(issued)

@@ -31,6 +31,9 @@ class Money:
     def is_zero(self) -> bool:
         return self.amount == 0
 
+    def is_whole(self) -> bool:
+        return self.amount == self.amount.to_integral_value()
+
     def plus(self, other: "Money") -> "Money":
         self._require_same_currency(other)
         return Money(self.amount + other.amount, self.currency)
