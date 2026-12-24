@@ -1,0 +1,19 @@
+title = "EasyLocker"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "connection-string-password"
+description = "Connection string with an embedded password for a host that is not local"
+regex = '''(?i)\b(?:postgres(?:ql)?|redis|rediss|amqps?|mysql)(?:\+[a-z0-9]+)?://[^\s:/@'"]*:([^\s/@'"]+)@[^\s'"]+'''
+secretGroup = 1
+keywords = ["postgres", "redis", "amqp", "mysql"]
+
+[[rules.allowlists]]
+description = "Local hosts and unfilled placeholders"
+regexTarget = "match"
+regexes = [
+  '''@(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:/|$)''',
+  '''://CHANGE_ME:CHANGE_ME@''',
+]

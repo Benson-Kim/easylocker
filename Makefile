@@ -5,9 +5,13 @@ VENV := .venv
 BIN := $(VENV)/bin
 PY_PACKAGES := apps/api apps/worker apps/ussd apps/device-sim packages/rules/python
 PY_SOURCES := apps packages/rules/python infra
+TOOLS := .make
+TOOLS_BIN := $(TOOLS)/bin
+TOOLS_VENV := $(TOOLS)/dist/venv
+TOOLS_READY := $(TOOLS_VENV)/.installed
 COMPOSE := docker compose --env-file .env -f infra/docker-compose.yml
 
-.PHONY: help install install-py install-js lock up up-docker down-docker migrate check check-py check-js format
+.PHONY: help install install-py install-js lock up up-docker down-docker migrate check check-py check-js format audit secrets workflows
 
 help:
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -56,3 +60,22 @@ check-js:
 	npm run lint
 	npm run types
 	npm test
+
+$(TOOLS_READY): .github/requirements/tools.txt
+	test -d $(TOOLS_VENV) || python3 -m venv $(TOOLS_VENV)
+	$(TOOLS_VENV)/bin/pip install -q --only-binary :all: --require-hashes -r $<
+	touch $@
+
+audit: $(TOOLS_READY) ## Fail on known vulnerabilities and pre-release dependencies
+	$(TOOLS_VENV)/bin/python .github/scripts/check_stable_versions.py
+	$(TOOLS_VENV)/bin/pip-audit --disable-pip --require-hashes -r requirements/dev.txt
+	npm audit
+
+secrets: ## Scan commits and working files with gitleaks
+	.github/scripts/install-tool.sh gitleaks $(TOOLS_BIN)
+	.github/scripts/scan-secrets.sh $(TOOLS_BIN)/gitleaks
+
+workflows: $(TOOLS_READY) ## Lint workflows and fail on unpinned actions
+	$(TOOLS_VENV)/bin/python .github/scripts/check_action_pins.py
+	.github/scripts/install-tool.sh actionlint $(TOOLS_BIN)
+	$(TOOLS_BIN)/actionlint
