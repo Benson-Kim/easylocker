@@ -5,3 +5,4 @@ ruff
 mypy
 import-linter
 pip-tools
+cryptography

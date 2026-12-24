@@ -14,6 +14,7 @@ interface VectorCase {
 
 interface VectorFile {
   rule: string;
+  runtimes: string[];
   cases: VectorCase[];
 }
 
@@ -145,7 +146,9 @@ const files = readdirSync(vectorDir, { recursive: true, encoding: "utf8" })
     content: JSON.parse(readFileSync(`${vectorDir}${name}`, "utf8")) as VectorFile,
   }));
 
-describe.each(files)("$name", ({ content }) => {
+const ours = files.filter(({ content }) => content.runtimes.includes("typescript"));
+
+describe.each(ours)("$name", ({ content }) => {
   test.each(content.cases)("$name", async ({ input, expected }) => {
     const run = RUNNERS[content.rule];
     if (run === undefined) throw new Error(`no runner for ${content.rule}`);
@@ -158,7 +161,7 @@ describe.each(files)("$name", ({ content }) => {
 });
 
 test("every rule has vectors and no file is empty", () => {
-  expect(new Set(files.map(({ content }) => content.rule))).toEqual(new Set(Object.keys(RUNNERS)));
+  expect(new Set(ours.map(({ content }) => content.rule))).toEqual(new Set(Object.keys(RUNNERS)));
   expect(files.every(({ content }) => content.cases.length > 0)).toBe(true);
 });
 

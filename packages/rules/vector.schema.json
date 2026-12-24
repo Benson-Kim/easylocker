@@ -29,7 +29,10 @@
         "effective_time_ms",
         "credential_for",
         "judge_event",
-        "rejudge_pending_event"
+        "rejudge_pending_event",
+        "canonical_json",
+        "sign_event",
+        "read_event"
       ]
     },
     "runtimes": {
@@ -37,7 +40,7 @@
       "minItems": 1,
       "uniqueItems": true,
       "items": {
-        "enum": ["python", "typescript", "firmware"]
+        "enum": ["python", "typescript", "firmware", "simulator", "field_app"]
       },
       "description": "Runtimes that must pass this file."
     },
@@ -1198,6 +1201,91 @@
                       }
                     },
                     "now_ms": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "canonical_json"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["json"],
+                  "properties": {
+                    "json": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "sign_event"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["alg", "private_key_hex", "event"],
+                  "properties": {
+                    "alg": {},
+                    "private_key_hex": {},
+                    "event": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "read_event"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["alg", "public_key", "event_json"],
+                  "properties": {
+                    "alg": {},
+                    "public_key": {},
+                    "event_json": {}
                   }
                 }
               }

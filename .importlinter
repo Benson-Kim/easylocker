@@ -1,6 +1,7 @@
 [importlinter]
 root_packages =
     app
+    device_sim
 include_external_packages = True
 
 [importlinter:contract:shared-kernel-is-independent]
@@ -10,3 +11,10 @@ source_modules =
     app.shared
 forbidden_modules =
     app.features
+
+[importlinter:contract:simulator-and-server-are-independent]
+name = The device simulator and the server do not import each other
+type = independence
+modules =
+    app
+    device_sim
