@@ -1,0 +1,21 @@
+# Decision records
+
+| ADR | Decision |
+|---|---|
+| [0001](0001-market-kenya-first.md) | D1 First market: Kenya |
+| [0002](0002-three-businesses-one-launch.md) | D2 Business model: all three lines, launched together |
+| [0003](0003-money-fee-only.md) | D3 Money: the platform collects only its own fee |
+| [0004](0004-contracts-are-party-agreements.md) | D4 Contracts: an agreement with a party in a role |
+| [0005](0005-lockers-local-rs485-build.md) | D5 Locker hardware: local build on RS-485 lock boards |
+| [0006](0006-proof-by-one-time-code.md) | D6 Proof of handover: a code the receiver holds |
+| [0007](0007-signed-event-log-sync.md) | D7 Sync: a signed event log per device, server as judge |
+| [0008](0008-channels-share-commands.md) | D8 Channels: every channel calls the same commands |
+| [0009](0009-one-operator-parties-as-organisations.md) | D9 Tenancy: one operator, parties as organisations |
+| [0010](0010-riders-three-sources.md) | D10 Riders: sellers' own, partner couriers, freelance and employed |
+| [0011](0011-routing-suggested.md) | D11 Routing: suggested, never forced |
+| [0012](0012-stack.md) | D12 Stack |
+| [0013](0013-providers-behind-ports.md) | D13 Providers: ports, two SMS providers, two payment paths |
+| [0014](0014-licence-both-routes.md) | D14 Courier licence: through licensed carriers and our own |
+| [0015](0015-compliance-records-gate-activation.md) | D15 Compliance records gate activation |
+| [0016](0016-launch-scale.md) | H40 Launch scale: city |
+| [0017](0017-unclaimed-goods.md) | H61 Unclaimed goods: hold, then dispose on legal advice |

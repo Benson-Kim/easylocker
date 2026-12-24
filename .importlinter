@@ -1,0 +1,12 @@
+[importlinter]
+root_packages =
+    app
+include_external_packages = True
+
+[importlinter:contract:shared-kernel-is-independent]
+name = The shared kernel does not import features
+type = forbidden
+source_modules =
+    app.shared
+forbidden_modules =
+    app.features

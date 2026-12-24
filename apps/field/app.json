@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "EasyLocker Field",
+    "slug": "easylocker-field",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "platforms": ["android"],
+    "android": { "package": "ke.easylocker.field" }
+  }
+}

@@ -1,0 +1,231 @@
+# Data model
+
+PostgreSQL. Conventions for every table unless stated:
+
+- `id uuid` primary key; `created_at`, `updated_at timestamptz not null`.
+- `version int not null default 1` on rows two people can edit (marked **v**).
+- Append-only tables (marked **A**) have no `updated_at`; the application role has no `UPDATE` or `DELETE` on them and a trigger refuses both.
+- Money is `numeric(12,2)` with a `currency char(3)` beside it. Times are UTC. Enumerations are `text` with a `CHECK`.
+- `?` marks a nullable column. `→` marks a foreign key. **U** unique, **I** indexed.
+- Field types: `text`, `int`, `bool`, `ts` (timestamptz), `date`, `num` (numeric), `json` (jsonb), `bytes` (bytea), `geo` (two `double precision` columns, latitude and longitude).
+
+## Overview
+
+```mermaid
+erDiagram
+    ORGANISATION ||--o{ ORGANISATION_MEMBER : has
+    USER ||--o{ ORGANISATION_MEMBER : joins
+    ORGANISATION ||--o{ CONTRACT : signs
+    ORGANISATION ||--o{ LOCATION : hosts
+    ORGANISATION ||--o{ RATE_CARD : publishes
+    ORGANISATION ||--o{ PARCEL : sends
+    LOCATION ||--o| LOCKER_UNIT : "is (kind locker)"
+    LOCKER_UNIT ||--o{ COMPARTMENT : contains
+    COMPARTMENT_TYPE ||--o{ COMPARTMENT : sizes
+    PARCEL ||--|{ PARCEL_LEG : "travels by"
+    PARCEL ||--o{ PARCEL_EVENT : history
+    PARCEL ||--o{ CUSTODY_EVENT : "held through"
+    PARCEL ||--o{ ACCESS_GRANT : "opened by"
+    PARCEL ||--o{ CAPACITY_HOLD : reserves
+    PARCEL ||--o| COD_RECORD : "may expect"
+    PARCEL ||--o{ PAYMENT : "fee for"
+    PARCEL ||--o{ CASE : about
+    PARCEL_LEG ||--o| JOB : "done as"
+    PARCEL_LEG }o--o{ MANIFEST : "listed on"
+    DEVICE ||--o{ DEVICE_EVENT : logs
+    DEVICE_EVENT ||--o| CUSTODY_EVENT : "may be"
+    DEVICE ||--o{ GRANT_BATCH : receives
+    GRANT_BATCH }o--o{ ACCESS_GRANT : carries
+    LOCATION ||--o{ DEVICE : "paired to"
+    USER ||--o{ DEVICE : "paired to"
+    LOCATION ||--o{ CAPACITY_HOLD : limits
+    COMPARTMENT ||--o{ CAPACITY_HOLD : holds
+    CUSTODY_EVENT }o--o{ CUSTODY_EXCEPTION : "disputed in"
+    PAYMENT ||--o{ PAYMENT_EVENT : "moved by"
+    CASE ||--o| CLAIM : "may raise"
+```
+
+## 1. Identity
+
+**user** **v** — `phone text? U` (E.164), `email text? U`, `password_hash text?` (argon2id), `full_name text`, `status text` (active, locked, disabled), `failed_logins int`, `locked_until ts?`, `last_login_at ts?`. Check: phone or email present.
+
+**session** — `user_id →`, `token_hash bytes U`, `device_id →?`, `created_ip inet`, `expires_at ts I`, `revoked_at ts?`.
+
+**login_code** — `user_id →`, `code_hmac bytes`, `expires_at ts`, `attempts int`, `consumed_at ts?`. One live code per user (partial **U** where unconsumed).
+
+**role** — `key text U` (system_admin, operations, support, finance, maintenance, seller_admin, seller_staff, carrier_dispatcher, rider, point_staff). Permissions are a registry in code, not a table.
+
+**organisation** **v** — `kind text` (operator, seller, carrier, point_host, site_host), `code text` (**U** with kind), `legal_type text` (individual, business), `name text`, `tax_id_ciphertext bytes?`, `tax_id_blind_index bytes?` (**U** with `kind`, `legal_type`, `country`), `country char(2)`, `phone text`, `email text?`, `address text?`, `status text` (pending, active, suspended, closed), `kyc_level int`, `limits json`. One row of kind operator.
+
+**organisation_member** — `organisation_id →`, `user_id →`, `role_id →`, `status text`. **U** `(organisation_id, user_id, role_id)`.
+
+**document** — `organisation_id →?`, `rider_profile_id →?`, `kind text` (kyc, licence, insurance, permit, contract, evidence), `object_key text`, `content_sha256 bytes`, `mime text`, `size_bytes int`, `review_status text` (pending, accepted, rejected), `reviewed_by →?`, `expires_on date?`.
+
+**compliance_record** **v** — `subject_kind text` (organisation, location, device, rider), `subject_id uuid I`, `kind text` (courier_licence, data_protection_registration, site_permit, type_approval, rider_registration, insurance), `reference text`, `status text` (valid, expired, revoked, pending), `valid_from date`, `valid_to date? I`, `document_id →?`.
+
+## 2. Parties
+
+**seller_profile** — `organisation_id → U`, `default_till text?` (payee for pay-on-delivery), `fee_balance num`, `currency`, `prepay_required bool`.
+
+**carrier_profile** — `organisation_id → U`, `accepts_platform_jobs bool`, `waybill_prefix text?`, `plan text?`.
+
+**rider_profile** **v** — `user_id → U`, `organisation_id →` (seller, carrier or operator), `engagement text` (seller_own, partner, freelance, employed), `status text` (applied, vetted, active, suspended, left), `photo_object_key text?`, `vehicle_kind text` (motorcycle, bicycle, van, foot), `hired_on date?`. No salary column (H14).
+
+**saved_recipient** **v** — `organisation_id →`, `name text`, `phone text`, `email text?`, `address_id →?`. **U** `(organisation_id, phone)`.
+
+**notification_preference** — `subject_kind text`, `subject_id uuid`, `event_type text`, `channel text`, `enabled bool`. **U** on the four.
+
+**recipient_flag** — `phone_hash bytes U`, `prepay_required bool`, `accessibility_low_door bool`, `refusals int`, `preferred_language text?`. Keyed by a hash of the phone so it survives across sellers without building a profile.
+
+## 3. Places
+
+**location** **v** — `organisation_id →` (host), `kind text` (point, desk, hub, locker), `code text` (**U** per organisation), `name text`, `address text`, `landmark text?`, `position geo I`, `plus_code text?`, `timezone text`, `status text` (planned, active, offline, fault, draining, inactive, suspended), `capabilities json` (takes_counter_payment, checks_id, has_printer, inspection_allowed), `max_parcel dims+weight`, `contract_id →?`, `placement_start date?`, `placement_end date?`, `last_contact_at ts?`.
+
+**opening_hours** — `location_id →`, `weekday int`, `opens time`, `closes time`. **opening_exception** — `location_id →`, `on_date date`, `closed bool`, `opens time?`, `closes time?`.
+
+**point_terms** **v** — `location_id → U`, `commission_per_parcel num`, `currency`, `max_parcels int`, `max_hold_days int`, `effective_from date`.
+
+**locker_unit** — `location_id → U`, `serial text U`, `capabilities json` (door_sensor, occupancy_sensor, camera, keypad, screen, offline_codes, battery_report), `battery_pct int?`, `on_mains bool?`, `payment_methods text[]` (replaces LOCKER_PAYMENT_METHOD).
+
+**compartment_type** — `key text U` (S, M, L, …), `inner_length_mm`, `inner_width_mm`, `inner_height_mm int`, `max_weight_g int`.
+
+**compartment** **v** — `locker_unit_id →`, `number int` (**U** with unit), `compartment_type_id →`, `physical_state text` (in_service, out_of_service, door_fault), `low_reach bool`, `bus_address int`, `bus_channel int`.
+
+**address** — `free_text text`, `landmark text?`, `pin geo?`, `pin_confirmed_by text?` (recipient, seller, none), `plus_code text?`, `area text?`.
+
+**delivery_place** — `phone_hash bytes I`, `area text`, `position geo`, `confidence real`, `verified_handovers int`, `last_used_at ts`. **U** `(phone_hash, area)`. Written only from code-verified door handovers.
+
+## 4. Commercial
+
+**rate_card** **v** — `organisation_id →` (carrier, rider group, point host, or operator for the markup), `name text`, `currency`, `status text` (draft, published, retired), `effective_from ts`, `effective_to ts?`.
+
+**rate_rule** — `rate_card_id →`, `leg_kind text` (collect, line_haul, door, point_handling, locker_handling, return), `service text` (same_day, next_day, standard), `zone_from text?`, `zone_to text?`, `weight_from_g int`, `weight_to_g int`, `price num`, `payee_organisation_id →`.
+
+**contract** **v** — `number text U`, `organisation_id →`, `kind text` (site_purchase, site_lease, point_hosting, carrier_service, seller_plan, rider_employment), `status text`, `signed_at ts?`, `signer_name text?`, `signed_document_id →?`, `signed_file_sha256 bytes?`, `terminates_on date?`.
+
+**contract_site_purchase** — `contract_id → U`, `cadastral_number text`, `purchase_value num`, `currency`, `ownership_transfer_date date`.
+**contract_site_lease** — `contract_id → U`, `rental_start date`, `rental_end date?`, `monthly_rent num`, `currency`, `notice_period_days int`. Check: end after start.
+**contract_terms** — `contract_id → U`, `terms json` for the other kinds (commission, plan price, shift pattern), validated per kind in the aggregate.
+
+A deferred trigger checks that the detail row matches `contract.kind`.
+
+## 5. Parcel
+
+**parcel** **v** — `tracking_number text U`, `seller_organisation_id → I`, `booked_via text` (portal, link, ussd, desk, api), `recipient_name text`, `recipient_phone text`, `recipient_phone_hash bytes I`, `recipient_email text?`, `length_mm`, `width_mm`, `height_mm`, `weight_g int`, `contents text`, `declared_value num?`, `prohibited_ack_at ts`, `service text`, `destination_kind text` (door, point, locker), `destination_location_id →?`, `destination_address_id →?`, `price_total num`, `currency`, `price_breakdown json` (legs, payees, rule versions), `cod_expected num default 0`, `status text I`, `holder_kind text`, `holder_id uuid?`, `pickup_deadline ts? I`, `deadline_paused_seconds int`, `delivered_at ts?`, `returned_at ts?`, `consent_redirect_at ts?`.
+
+Check: exactly one of `destination_location_id`, `destination_address_id`. Check: `cod_expected = 0` when `destination_kind = 'locker'`.
+
+**parcel_leg** — `parcel_id →`, `seq int` (**U** with parcel), `kind text` (collect, line_haul, final, return), `from_kind`, `from_id`, `to_kind`, `to_id`, `carrier_organisation_id →?`, `rider_profile_id →?`, `status text`, `price num`, `payee_organisation_id →?`.
+
+**parcel_event** **A** — `parcel_id → I`, `type text`, `from_status text?`, `to_status text?`, `actor_kind text` (user, device, job, system), `actor_id uuid?`, `cause_id uuid?` (custody event, payment, case), `occurred_at ts`, `data json`.
+
+**parcel_photo** — `parcel_id →`, `stage text` (booking, collect, deposit, handover, dispute), `object_key text`, `content_sha256 bytes`, `taken_by_device →?`.
+
+## 6. Custody and devices
+
+**device** **v** — `kind text` (field_phone, desk, locker_controller, operations), `public_key bytes`, `key_fingerprint bytes U`, `user_id →?`, `location_id →?`, `status text` (registered, active, suspended, revoked), `app_version text`, `release_ring int`, `last_contact_at ts? I`, `last_sequence bigint`, `revoked_at_sequence bigint?`, `battery_pct int?`. Check: `user_id` or `location_id` present.
+
+**device_event** **A** — `device_id →`, `sequence bigint` (**U** with device), `kind text`, `payload json`, `prev_hash bytes`, `signature bytes`, `occurred_at ts`, `received_at ts I`, `applied_state text` (received, applied, duplicate, pending, conflict, quarantined, resolved), `applied_at ts?`. `applied_state` is the one column the applier may update, through a dedicated function.
+
+**custody_event** **A** — `device_event_id →? U`, `parcel_id → I`, `leg_id →?`, `kind text`, `from_kind`, `from_id`, `to_kind`, `to_id`, `handover_id uuid I`, `grant_id →?`, `occurred_at ts`, `position geo?`, `distance_m int?`, `manual bool`, `corrects uuid[]?` (for `CORRECTIVE`), `resolver_user_id →?`.
+
+**custody_exception** **v** — `parcel_id → I`, `kind text` (not_holder, grant_reused, bad_grant, revoked_device, wrong_device, after_terminal, quarantined), `device_event_ids uuid[]`, `status text`, `case_id →?`, `resolved_by →?`, `resolution text?`.
+
+**capacity_hold** — `parcel_id →`, `location_id →`, `compartment_id →?`, `kind text` (reserved, occupied, evidence), `size_class text`, `expires_at ts?`, `released_at ts?`. Partial **U** `(compartment_id) where released_at is null`; partial **U** `(parcel_id) where released_at is null`.
+
+**access_grant** **v** — `parcel_id → I`, `leg_id →?`, `purpose text` (collect, deposit, handover, return, service), `code_ciphertext bytes?` (cleared on consume), `verifier bytes`, `phone_suffix_hmac bytes?`, `delivery_mode text` (online, offline), `not_before ts`, `expires_at ts`, `status text`, `attempts int`, `consumed_at ts?`, `consumed_handover_id uuid?`, `revoked_at ts?`, `bound_rider_profile_id →?`.
+
+**grant_batch** — `device_id →`, `sequence bigint` (**U** with device), `signature bytes`, `sent_at ts`, `acknowledged_at ts?`. **grant_batch_item** — `grant_batch_id →`, `access_grant_id →`, `action text` (arm, revoke).
+
+**access_log** **A** — `location_id →?`, `compartment_id →?`, `parcel_id →?`, `actor_kind text` (grant, user, device, override), `actor_id uuid?`, `action text` (collect, deposit, handover, return, service, override, code_rejected, tamper), `outcome text`, `device_event_id →?`, `occurred_at ts I`, `reason text?`.
+
+**unlock_command** — `idempotency_key text U`, `compartment_id →`, `parcel_id →?`, `reason text` (paid_release, phone_unlock, service, override), `status text`, `nonce bytes`, `expires_at ts`, `sent_at ts?`, `settled_at ts?`.
+
+**override** **A** — `user_id →`, `approver_user_id →?`, `subject_kind text`, `subject_id uuid`, `reason text`, `expires_at ts`.
+
+## 7. Work
+
+**job** **v** — `parcel_leg_id → U`, `kind text` (collect, deliver, return), `status text`, `offered_pay num?`, `currency`, `rider_profile_id →?`, `accepted_at ts?`, `arrived_at ts?`, `completed_at ts?`, `fault_attribution text?` (rider, recipient, seller, platform, location).
+
+**delivery_attempt** **A** — `job_id →`, `reason text` (not_found, not_answering, refused, unsafe, closed), `position geo?`, `occurred_at ts`, `calls_made int`.
+
+**manifest** **v** — `number text U`, `from_kind`, `from_id`, `to_kind`, `to_id`, `status text`, `closed_count int?`, `received_count int?`. **manifest_line** — `manifest_id →`, `parcel_id →` (**U** together), `paper_code_hmac bytes`, `received_state text?` (ok, missing, extra, damaged).
+
+**route_suggestion** — `rider_profile_id →`, `for_date date`, `ordered_job_ids uuid[]`, `engine text`, `followed_order uuid[]?`.
+
+**shift** — `rider_profile_id →`, `starts_at ts`, `ends_at ts`. Exclusion constraint on overlapping ranges per rider.
+
+**vehicle** **v** — `organisation_id →`, `registration_number text U`, `chassis_number text U`, `make`, `model`, `fuel_type text`, `average_consumption num?`, `last_service_date date?`, `status text`. **vehicle_usage** — `vehicle_id →`, `rider_profile_id →`, `period tstzrange`, `odometer_start int`, `odometer_end int?`, `fuel_litres num?`, `notes text?`. Exclusion constraints on overlapping `period` per vehicle and per rider.
+
+## 8. Money
+
+**payment** **v** — `subject_kind text` (parcel, invoice, fee_topup), `subject_id uuid I`, `direction text` (in, out), `kind text` (platform_fee, storage_extension, subscription, site_rent, penalty, refund), `amount num`, `currency`, `method text` (mpesa_stk, mpesa_paybill, bank_transfer, card), `status text`, `provider text`, `provider_reference text?` (**U** with provider), `idempotency_key text U`, `payer_phone text?`, `refund_of →?`, `unknown_since ts?`. Check: `amount > 0`. No kind for pay-on-delivery exists.
+
+**payment_event** **A** — `payment_id →?`, `provider text`, `provider_event_id text` (**U** with provider), `raw json`, `received_at ts`, `applied bool`.
+
+**release_entitlement** — `parcel_id →`, `payment_id → U`, `valid_until ts`, `used_at ts?`, `pushed_to_device_at ts?`.
+
+**cod_record** **v** — `parcel_id → U`, `expected num`, `currency`, `payee_till text`, `status text`, `claimed_at ts?`, `confirmed_at ts?`, `confirmed_by_kind text?` (seller_session, seller_ussd, till_integration), `confirmed_by_id uuid?`, `provider_reference text?`. Holds no balance.
+
+**settlement_statement** — `organisation_id →`, `period daterange` (**U** together), `status text`, `totals json`, `document_id →?`.
+
+**invoice** **v** — `number text U`, `contract_id →`, `period daterange` (**U** with contract), `direction text`, `status text`, `total num`, `currency`, `due_on date`. **invoice_line** — `invoice_id →`, `description text`, `quantity num`, `unit_price num`, `amount num`.
+
+## 9. Messaging
+
+**notification** — `recipient_kind text` (user, organisation, parcel_recipient), `recipient_id uuid?`, `address text` (phone or email), `parcel_id →?`, `event_type text`, `channel text` (sms, email, push, in_app, ussd_push), `template_key text`, `template_version int`, `language text`, `provider text?`, `provider_reference text?`, `status text`, `attempts int`, `dedupe_key text U`, `sent_at ts?`, `delivered_at ts?`. Rendered bodies containing codes are not stored.
+
+**ussd_session** — `session_ref text U`, `phone text I`, `flow text`, `step int`, `state json`, `committed bool`, `expires_at ts`.
+
+**consent_record** **A** — `phone_hash bytes I`, `kind text` (messaging, redirect, proxy_pickup), `granted bool`, `channel text`, `parcel_id →?`, `occurred_at ts`.
+
+## 10. Support and operations
+
+**case** **v** — `reference text U`, `parcel_id →? I`, `kind text` (not_received, wrong_or_empty, damaged, cannot_collect, payment_query, custody_exception, other), `status text`, `owner_user_id →?`, `opened_by_kind text`, `summary text`. **case_entry** **A** — `case_id →`, `author_user_id →?`, `kind text` (note, call, assisted_action, status_change), `body text`.
+
+**claim** **v** — `case_id → U`, `parcel_id →`, `kind text` (lost, damaged), `amount_claimed num`, `amount_approved num?`, `currency`, `cap_applied num`, `status text`, `approver_1 →?`, `approver_2 →?`. Check: approvers differ from each other and from the submitter.
+
+**maintenance_ticket** **v** — `subject_kind text` (location, compartment, device, vehicle), `subject_id uuid`, `kind text`, `status text`, `assignee_user_id →?`, `auto bool`, `opened_reason text`.
+
+**setting** **A** — `key text`, `scope_kind text?`, `scope_id uuid?`, `value json`, `effective_from ts`, `changed_by →`. Current value is the latest row at or before now for the narrowest scope. Known keys are a typed registry in code; unknown keys are refused.
+
+**country_rule** — `country char(2)`, `kind text` (identifier, retention, unclaimed_goods, message_footer), `rule json`, `effective_from date`.
+
+**release_ring** — `ring int U`, `target_version text`, `halted bool`.
+
+**outbox** — `topic text`, `payload json`, `available_at ts I`, `attempts int`, `claimed_until ts?`, `done_at ts?`, `dead bool`.
+**audit_entry** **A** — `actor_user_id →?`, `organisation_id →?`, `request_id text`, `action text`, `subject_kind text`, `subject_id uuid`, `schema_version int`, `snapshot json`, `occurred_at ts`.
+**idempotency_record** — `key text`, `scope text` (**U** together), `request_hash bytes`, `response json`, `expires_at ts`.
+**job_run** — `job_name text`, `started_at ts`, `finished_at ts?`, `outcome text`, `rows int`.
+
+## 11. Indexes that carry the load
+
+| Query | Index |
+|---|---|
+| Seller's parcels, newest first | `parcel (seller_organisation_id, created_at desc, id)` |
+| Expiry job | `parcel (pickup_deadline) where status in ('AT_POINT','IN_LOCKER')` |
+| Parcels held at a location | `parcel (holder_kind, holder_id) where status not in (terminal)` |
+| Nearest open locations | `location (kind, status)` plus a bounding-box range on latitude and longitude |
+| Apply device events in order | `device_event (device_id, sequence)`; `device_event (applied_state, received_at) where applied_state in ('received','pending')` |
+| Pending custody for a parcel | `custody_event (parcel_id, occurred_at)` |
+| Outbox claim | `outbox (available_at) where done_at is null and dead = false` |
+| Unknown payments | `payment (unknown_since) where status = 'UNKNOWN'` |
+| Unconfirmed notifications | `notification (status, sent_at) where status = 'SENT'` |
+| Compliance lapsing | `compliance_record (valid_to) where status = 'valid'` |
+
+## 12. What happened to each README entity
+
+| README entity | Here |
+|---|---|
+| CLIENT | `organisation` (kind seller or site_host) with `seller_profile` |
+| CONTRACT, PURCHASE_CONTRACT_DETAIL, LEASE_CONTRACT_DETAIL | `contract`, `contract_site_purchase`, `contract_site_lease` |
+| LOCKER | `location` (kind locker) with `locker_unit` |
+| LOCKER_PAYMENT_METHOD | `locker_unit.payment_methods` |
+| COMPARTMENT | `compartment`, `compartment_type`; status RESERVED / OCCUPIED replaced by `capacity_hold` |
+| RECIPIENT | Snapshot columns on `parcel`; `saved_recipient`; `pickup_code_hash` replaced by `access_grant` |
+| PARCEL | `parcel`, `parcel_leg`, `parcel_event` |
+| ACCESS_LOG | `access_log`, backed by `device_event` and `custody_event` |
+| NOTIFICATION | `notification` |
+| PAYMENT | `payment`, `payment_event`; `refundable_value` becomes `parcel.cod_expected` and `cod_record` |
+| COURIER | `rider_profile` (salary dropped) |
+| VEHICLE, VEHICLE_USAGE | `vehicle`, `vehicle_usage` |

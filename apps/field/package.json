@@ -1,0 +1,21 @@
+{
+  "name": "@easylocker/field",
+  "private": true,
+  "version": "0.0.0",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "types": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@easylocker/contracts": "file:../../packages/contracts",
+    "@easylocker/rules": "file:../../packages/rules",
+    "expo": "58.1.5",
+    "react": "19.3.1",
+    "react-native": "0.89.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4"
+  }
+}

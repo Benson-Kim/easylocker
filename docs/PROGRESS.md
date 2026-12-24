@@ -1,0 +1,7 @@
+# Progress
+
+One line per finished prompt.
+
+- P01 (2026-12-24): decisions recorded as ADRs 0001 to 0017.
+- P02 (2026-12-24): domain documents written in `docs/domain/`.
+- P03 (2026-12-24): monorepo scaffold; `make check` runs format, lint, types and tests for every app.

@@ -1,0 +1,12 @@
+line-length = 100
+target-version = "py310"
+extend-exclude = ["sim", "prototype", "apps/api/migrations/versions"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "PT", "RUF"]
+
+[lint.per-file-ignores]
+"**/tests/*" = ["S101"]
+
+[lint.isort]
+known-first-party = ["app", "worker", "ussd_gateway", "device_sim", "easylocker_rules"]
