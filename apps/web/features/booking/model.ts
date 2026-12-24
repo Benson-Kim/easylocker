@@ -157,6 +157,11 @@ export function isKnownArea(name: string, { areas }: BookingRules): boolean {
   return areas === null || areas.some((area) => areaKey(area) === areaKey(name));
 }
 
+/** The area by the name everyone else reads, however it was typed. */
+export function listedArea(name: string, { areas }: BookingRules): string {
+  return areas?.find((area) => areaKey(area) === areaKey(name)) ?? name.trim();
+}
+
 /** An answer to an older list says nothing about the newest one. */
 export function currentAnswer(
   { refusedGoods }: BookingForm,
@@ -255,7 +260,7 @@ export function quoteRequestOf(
       ? { fromArea, size, to: { placeId: form.place.id } }
       : null;
   }
-  const area = form.toArea.trim();
+  const area = listedArea(form.toArea, rules);
   return area === "" || !isKnownArea(area, rules) ? null : { fromArea, size, to: { area } };
 }
 

@@ -227,7 +227,7 @@ describe("what a seller must say and set first", () => {
     port.collectionAddress.mockResolvedValue(collection);
     await press(button("Save for all parcels"));
     expect(port.setCollectionAddress).toHaveBeenCalledWith(
-      { version: 0, area: "westlands", text: "Shop 4", landmark: null },
+      { version: 0, area: "Westlands", text: "Shop 4", landmark: null },
       expect.any(String),
     );
     expect(await screen.findByText("Westlands, Shop 4")).toBeTruthy();
@@ -355,11 +355,17 @@ describe("when the server says no", () => {
     open();
     await toReview();
     port.book.mockRejectedValueOnce(refused(409, "pickup_area_mismatch"));
-    port.collectionAddress.mockResolvedValue({ ...collection, version: 3, area: "Nairobi CBD" });
+    let answer: (value: typeof collection) => void = () => undefined;
+    port.collectionAddress.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await press(button("Confirm booking"));
+    expect(button("Confirm booking")).toHaveProperty("disabled", true);
+    await press(button("Confirm booking"));
+    expect(port.book).toHaveBeenCalledTimes(1);
+    answer({ ...collection, version: 3, area: "Nairobi CBD" });
     await waitFor(() =>
       expect(port.quote.mock.calls.at(-1)?.[0]).toMatchObject({ fromArea: "Nairobi CBD" }),
     );
+    await waitFor(() => expect(button("Confirm booking")).toHaveProperty("disabled", false));
   });
 
   test("a list that changed is loaded again and asked again", async () => {

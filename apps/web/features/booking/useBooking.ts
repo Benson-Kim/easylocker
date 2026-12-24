@@ -15,6 +15,7 @@ import {
   type FieldProblems,
   hasProblems,
   isStarted,
+  listedArea,
   problemsIn,
   quoteRequestOf,
   type Section,
@@ -105,6 +106,9 @@ export function useBooking(options: BookingOptions) {
       ? { ...offered, quote: priceChange.quote, total: priceChange.after }
       : offered;
 
+  /** A price is on screen, but something it depends on is being asked for again. */
+  const isChecking = online && (known.isLoading || quote.isLoading);
+
   const stored = outbox.drafts.find(({ id }) => id === draft.id) ?? null;
   const receipt = outbox.receipts[draft.id];
   const isUnanswered = stored !== null && draftState(stored) === "noReply" && !isSending;
@@ -184,7 +188,7 @@ export function useBooking(options: BookingOptions) {
     const input = {
       text: typed.address.trim(),
       landmark: typed.landmark.trim() || null,
-      area: typed.toArea.trim(),
+      area: listedArea(typed.toArea, rules),
     };
     const intent = intentFor(current.addressIntent, input, newIdempotencyKey);
     if (current.address?.request === intent.request) return current;
@@ -212,7 +216,7 @@ export function useBooking(options: BookingOptions) {
       saveForLater();
       return;
     }
-    if (!option) return;
+    if (!option || isChecking) return;
     setIsSending(true);
     setRefusal(null);
     try {
@@ -247,6 +251,7 @@ export function useBooking(options: BookingOptions) {
     result,
     online,
     isSending,
+    isChecking,
     corrections,
     isStored: stored !== null,
     change,

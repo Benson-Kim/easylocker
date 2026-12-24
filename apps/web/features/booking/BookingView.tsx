@@ -47,7 +47,7 @@ function useStepFocus({ step, corrections }: BookingWorkflow) {
 }
 
 function Actions({ workflow, isWide }: { workflow: BookingWorkflow; isWide: boolean }) {
-  const { step, online, option, isSending, next, back, review, confirm } = workflow;
+  const { step, online, option, isSending, isChecking, next, back, review, confirm } = workflow;
   const { t } = useLanguage();
   if (step === "review") {
     return (
@@ -55,7 +55,7 @@ function Actions({ workflow, isWide }: { workflow: BookingWorkflow; isWide: bool
         <Button
           type="primary"
           loading={isSending}
-          disabled={online && !option}
+          disabled={online && (!option || isChecking)}
           onClick={() => void confirm()}
         >
           {t(online ? "book.confirm" : "book.saveOffline")}

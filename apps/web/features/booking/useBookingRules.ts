@@ -11,6 +11,7 @@ export interface KnownRules {
   /** Null when the seller has none, undefined while nobody can say. */
   collection: CollectionAddress | null | undefined;
   hasFailed: boolean;
+  isLoading: boolean;
   reload: () => void;
 }
 
@@ -43,6 +44,7 @@ export function useBookingRules(port: BookingPort, online: boolean): KnownRules 
     goods: valueOf(goods.state) ?? null,
     collection: valueOf(collection.state),
     hasFailed: [areas, goods, collection].some(({ state }) => state.kind === "failed"),
+    isLoading: [areas, goods, collection].some(({ isLoading }) => isLoading),
     reload,
   };
 }

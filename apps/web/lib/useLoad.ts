@@ -24,9 +24,11 @@ type Load<Value> = (signal: AbortSignal) => Promise<Value>;
 export function useLoad<Value>(load: Load<Value>) {
   const clock = useClock();
   const [attempt, setAttempt] = useState(0);
-  const [settled, setSettled] = useState<{ load: Load<Value>; state: LoadState<Value> } | null>(
-    null,
-  );
+  const [settled, setSettled] = useState<{
+    load: Load<Value>;
+    attempt: number;
+    state: LoadState<Value>;
+  } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,6 +36,7 @@ export function useLoad<Value>(load: Load<Value>) {
       if (controller.signal.aborted) return;
       setSettled((before) => ({
         load,
+        attempt,
         state: next(before && before.load === load ? before.state : null),
       }));
     };
@@ -56,5 +59,7 @@ export function useLoad<Value>(load: Load<Value>) {
   }, []);
   const state: LoadState<Value> =
     settled && settled.load === load ? settled.state : { kind: "loading" };
-  return { state, reload };
+  /** True until the newest request is settled, also while an older answer is still shown. */
+  const isLoading = settled?.load !== load || settled.attempt !== attempt;
+  return { state, isLoading, reload };
 }

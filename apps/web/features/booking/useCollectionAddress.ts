@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { useMutation } from "../../lib/api/useMutation";
-import { addressProblems, type AddressProblems, type AddressValues } from "./model";
+import { addressProblems, type AddressProblems, type AddressValues, listedArea } from "./model";
 import type { BookingPort } from "./port";
 import type { BookingWorkflow } from "./useBooking";
 
@@ -53,7 +53,7 @@ export function useCollectionAddress(workflow: BookingWorkflow, port: BookingPor
       if (Object.keys(found).length > 0) return;
       void run({
         version: collection?.version ?? 0,
-        area: values.area.trim(),
+        area: listedArea(values.area, rules),
         text: values.text.trim(),
         landmark: values.landmark.trim() || null,
       });

@@ -39,7 +39,7 @@ export function useQuote({ ask, request, online }: QuoteOptions) {
       asked === null ? Promise.resolve(null) : ask(JSON.parse(asked) as QuoteRequest, signal),
     [ask, asked],
   );
-  const { state, reload } = useLoad(load);
+  const { state, isLoading, reload } = useLoad(load);
 
   const quote = state.kind === "ready" ? state.value : null;
   const endsAt =
@@ -61,5 +61,5 @@ export function useQuote({ ask, request, online }: QuoteOptions) {
     if (state.kind === "failed") return { kind: "failed", failure: state.failure };
     return state.value ? { kind: "ready", quote: state.value } : { kind: "loading" };
   })();
-  return { state: current, reload };
+  return { state: current, isLoading, reload };
 }
