@@ -1,16 +1,29 @@
+from collections.abc import Mapping
 from datetime import timedelta
+from typing import Any
 
 
 class AppError(Exception):
-    """A refusal the caller can act on. Messages are shown to users, so they carry no secrets."""
+    """A refusal the caller can act on. Messages are shown to users, so they carry no secrets.
+
+    details holds what a screen needs besides the message, such as an old and a new price. The
+    route documents its shape. It is sent only when the error is raised, not with Refused.
+    """
 
     code = "error"
     message = "The request could not be completed."
     retry_after: timedelta | None = None
 
-    def __init__(self, message: str | None = None, *, code: str | None = None) -> None:
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        code: str | None = None,
+        details: Mapping[str, Any] | None = None,
+    ) -> None:
         self.message = message or type(self).message
         self.code = code or type(self).code
+        self.details = details
         super().__init__(self.message)
 
 

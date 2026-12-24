@@ -12,6 +12,246 @@
         "title": "ActorKind",
         "type": "string"
       },
+      "AddressItem": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "pin_latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Latitude"
+          },
+          "pin_longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Longitude"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "landmark",
+          "pin_latitude",
+          "pin_longitude"
+        ],
+        "title": "AddressItem",
+        "type": "object"
+      },
+      "AddressView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "pin_latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Latitude"
+          },
+          "pin_longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Longitude"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "text",
+          "landmark",
+          "pin_latitude",
+          "pin_longitude"
+        ],
+        "title": "AddressView",
+        "type": "object"
+      },
+      "BookingReceipt": {
+        "description": "Kept whole, so a repeated booking gets exactly the first answer. It has nothing personal\nin it for that reason.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "destination_kind": {
+            "enum": [
+              "DOOR",
+              "POINT",
+              "LOCKER"
+            ],
+            "title": "Destination Kind",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pay_on_delivery": {
+            "title": "Pay On Delivery",
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceView"
+          },
+          "service": {
+            "enum": [
+              "SAME_DAY",
+              "NEXT_DAY",
+              "STANDARD"
+            ],
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "BOOKED",
+              "READY",
+              "IN_TRANSIT",
+              "AT_HUB",
+              "OUT_FOR_DELIVERY",
+              "AT_POINT",
+              "IN_LOCKER",
+              "DISPUTED",
+              "EXPIRED",
+              "RETURNING",
+              "IN_CUSTODY",
+              "DELIVERED",
+              "RETURNED",
+              "CANCELLED",
+              "LOST",
+              "DAMAGED",
+              "DISPOSED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "version",
+          "created_at",
+          "tracking_number",
+          "status",
+          "service",
+          "destination_kind",
+          "price",
+          "pay_on_delivery"
+        ],
+        "title": "BookingReceipt",
+        "type": "object"
+      },
+      "Cancellation": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "CHANGED_MIND",
+              "BOOKED_BY_MISTAKE",
+              "NOT_PAID",
+              "SOLD_ELSEWHERE",
+              "OTHER"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "Cancellation",
+        "type": "object"
+      },
       "Clash": {
         "description": "The record as it is now, for someone whose copy was out of date.",
         "properties": {
@@ -57,6 +297,132 @@
         "title": "Clash",
         "type": "object"
       },
+      "DestinationLabel": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "DOOR",
+              "POINT",
+              "LOCKER"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "DestinationLabel",
+        "type": "object"
+      },
+      "DestinationRequest": {
+        "additionalProperties": false,
+        "description": "A door takes address_id. A point or a locker takes location_id.",
+        "properties": {
+          "address_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Id"
+          },
+          "kind": {
+            "enum": [
+              "DOOR",
+              "POINT",
+              "LOCKER"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "DestinationRequest",
+        "type": "object"
+      },
+      "DestinationView": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AddressItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "DOOR",
+              "POINT",
+              "LOCKER"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "location",
+          "address"
+        ],
+        "title": "DestinationView",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "error": {
@@ -85,6 +451,19 @@
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a screen needs to explain this code. The route gives its shape.",
+            "title": "Details"
           },
           "fields": {
             "default": [],
@@ -145,6 +524,1144 @@
         "title": "FieldProblem",
         "type": "object"
       },
+      "HandoffView": {
+        "description": "`unconfirmed` means only one side has reported it so far.",
+        "properties": {
+          "from_party": {
+            "$ref": "#/components/schemas/PartyView"
+          },
+          "movement": {
+            "title": "Movement",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "on_paper": {
+            "title": "On Paper",
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "to_party": {
+            "$ref": "#/components/schemas/PartyView"
+          },
+          "unconfirmed": {
+            "title": "Unconfirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "movement",
+          "from_party",
+          "to_party",
+          "occurred_at",
+          "recorded_at",
+          "unconfirmed",
+          "on_paper"
+        ],
+        "title": "HandoffView",
+        "type": "object"
+      },
+      "LocationView": {
+        "properties": {
+          "accepts_parcels": {
+            "title": "Accepts Parcels",
+            "type": "boolean"
+          },
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "POINT",
+              "LOCKER",
+              "DESK",
+              "HUB"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "opening_hours": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningHoursView"
+            },
+            "title": "Opening Hours",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "area",
+          "status",
+          "accepts_parcels",
+          "opening_hours"
+        ],
+        "title": "LocationView",
+        "type": "object"
+      },
+      "NewAddress": {
+        "additionalProperties": false,
+        "properties": {
+          "landmark": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "pin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PinRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "NewAddress",
+        "type": "object"
+      },
+      "NewBooking": {
+        "additionalProperties": false,
+        "properties": {
+          "accepts_prohibited_items_rule": {
+            "title": "Accepts Prohibited Items Rule",
+            "type": "boolean"
+          },
+          "contents": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Contents",
+            "type": "string"
+          },
+          "declared_value": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared Value"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/DestinationRequest"
+          },
+          "option_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Option Id",
+            "type": "string"
+          },
+          "pay_on_delivery": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Pay On Delivery"
+          },
+          "quote_id": {
+            "format": "uuid",
+            "title": "Quote Id",
+            "type": "string"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/RecipientRequest"
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeRequest"
+          }
+        },
+        "required": [
+          "quote_id",
+          "option_id",
+          "destination",
+          "recipient",
+          "size",
+          "contents",
+          "accepts_prohibited_items_rule",
+          "pay_on_delivery"
+        ],
+        "title": "NewBooking",
+        "type": "object"
+      },
+      "NewRecipient": {
+        "additionalProperties": false,
+        "properties": {
+          "address_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/PhoneRequest"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ],
+        "title": "NewRecipient",
+        "type": "object"
+      },
+      "OpeningHoursView": {
+        "properties": {
+          "closes": {
+            "title": "Closes",
+            "type": "string"
+          },
+          "opens": {
+            "title": "Opens",
+            "type": "string"
+          },
+          "weekday": {
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "opens",
+          "closes"
+        ],
+        "title": "OpeningHoursView",
+        "type": "object"
+      },
+      "ParcelItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/DestinationLabel"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pay_on_delivery": {
+            "title": "Pay On Delivery",
+            "type": "string"
+          },
+          "recipient_name": {
+            "title": "Recipient Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "BOOKED",
+              "READY",
+              "IN_TRANSIT",
+              "AT_HUB",
+              "OUT_FOR_DELIVERY",
+              "AT_POINT",
+              "IN_LOCKER",
+              "DISPUTED",
+              "EXPIRED",
+              "RETURNING",
+              "IN_CUSTODY",
+              "DELIVERED",
+              "RETURNED",
+              "CANCELLED",
+              "LOST",
+              "DAMAGED",
+              "DISPOSED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "created_at",
+          "tracking_number",
+          "status",
+          "recipient_name",
+          "destination",
+          "pay_on_delivery",
+          "currency"
+        ],
+        "title": "ParcelItem",
+        "type": "object"
+      },
+      "ParcelPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ParcelItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "ParcelPage",
+        "type": "object"
+      },
+      "ParcelStanding": {
+        "description": "What changes when a seller cancels a parcel or asks for it back. Kept whole for a repeat,\nso it has nothing personal in it. Read the parcel for the rest.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "can_request_return": {
+            "title": "Can Request Return",
+            "type": "boolean"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CHANGED_MIND",
+                  "BOOKED_BY_MISTAKE",
+                  "NOT_PAID",
+                  "SOLD_ELSEWHERE",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "BOOKED",
+              "READY",
+              "IN_TRANSIT",
+              "AT_HUB",
+              "OUT_FOR_DELIVERY",
+              "AT_POINT",
+              "IN_LOCKER",
+              "DISPUTED",
+              "EXPIRED",
+              "RETURNING",
+              "IN_CUSTODY",
+              "DELIVERED",
+              "RETURNED",
+              "CANCELLED",
+              "LOST",
+              "DAMAGED",
+              "DISPOSED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "version",
+          "tracking_number",
+          "status",
+          "cancel_reason",
+          "can_cancel",
+          "can_request_return"
+        ],
+        "title": "ParcelStanding",
+        "type": "object"
+      },
+      "ParcelView": {
+        "description": "`handoffs` holds the newest 100, oldest first.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "booked_via": {
+            "enum": [
+              "PORTAL",
+              "LINK",
+              "USSD",
+              "DESK",
+              "API"
+            ],
+            "title": "Booked Via",
+            "type": "string"
+          },
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "can_request_return": {
+            "title": "Can Request Return",
+            "type": "boolean"
+          },
+          "cancel_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Note"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CHANGED_MIND",
+                  "BOOKED_BY_MISTAKE",
+                  "NOT_PAID",
+                  "SOLD_ELSEWHERE",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
+          "contents": {
+            "title": "Contents",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "declared_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared Value"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/DestinationView"
+          },
+          "failed_attempts": {
+            "title": "Failed Attempts",
+            "type": "integer"
+          },
+          "handoffs": {
+            "items": {
+              "$ref": "#/components/schemas/HandoffView"
+            },
+            "title": "Handoffs",
+            "type": "array"
+          },
+          "has_earlier_handoffs": {
+            "title": "Has Earlier Handoffs",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pay_on_delivery": {
+            "title": "Pay On Delivery",
+            "type": "string"
+          },
+          "pickup_deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Deadline"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceView"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/RecipientOnParcel"
+          },
+          "returned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned At"
+          },
+          "service": {
+            "enum": [
+              "SAME_DAY",
+              "NEXT_DAY",
+              "STANDARD"
+            ],
+            "title": "Service",
+            "type": "string"
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeView"
+          },
+          "status": {
+            "enum": [
+              "BOOKED",
+              "READY",
+              "IN_TRANSIT",
+              "AT_HUB",
+              "OUT_FOR_DELIVERY",
+              "AT_POINT",
+              "IN_LOCKER",
+              "DISPUTED",
+              "EXPIRED",
+              "RETURNING",
+              "IN_CUSTODY",
+              "DELIVERED",
+              "RETURNED",
+              "CANCELLED",
+              "LOST",
+              "DAMAGED",
+              "DISPOSED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "version",
+          "created_at",
+          "tracking_number",
+          "status",
+          "booked_via",
+          "service",
+          "recipient",
+          "size",
+          "contents",
+          "declared_value",
+          "destination",
+          "price",
+          "pay_on_delivery",
+          "failed_attempts",
+          "pickup_deadline",
+          "delivered_at",
+          "returned_at",
+          "cancel_reason",
+          "cancel_note",
+          "handoffs",
+          "has_earlier_handoffs",
+          "can_cancel",
+          "can_request_return"
+        ],
+        "title": "ParcelView",
+        "type": "object"
+      },
+      "PartyView": {
+        "description": "`person` is set only for someone of your own organisation.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "SELLER",
+              "RIDER",
+              "LOCATION",
+              "COMPARTMENT",
+              "RECIPIENT",
+              "OPERATOR"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          }
+        },
+        "required": [
+          "kind",
+          "organisation",
+          "place",
+          "person"
+        ],
+        "title": "PartyView",
+        "type": "object"
+      },
+      "PhoneRequest": {
+        "additionalProperties": false,
+        "description": "The same number typed twice.",
+        "properties": {
+          "confirmation": {
+            "maxLength": 24,
+            "minLength": 7,
+            "title": "Confirmation",
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 24,
+            "minLength": 7,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "confirmation"
+        ],
+        "title": "PhoneRequest",
+        "type": "object"
+      },
+      "PinRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "PinRequest",
+        "type": "object"
+      },
+      "PriceLineView": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "amount"
+        ],
+        "title": "PriceLineView",
+        "type": "object"
+      },
+      "PriceView": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PriceLineView"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "total",
+          "lines"
+        ],
+        "title": "PriceView",
+        "type": "object"
+      },
+      "RecipientChanges": {
+        "additionalProperties": false,
+        "description": "A field left out keeps its value. Null clears email and address_id.",
+        "properties": {
+          "address_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhoneRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RecipientChanges",
+        "type": "object"
+      },
+      "RecipientItem": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AddressItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "created_at",
+          "name",
+          "phone",
+          "email",
+          "address"
+        ],
+        "title": "RecipientItem",
+        "type": "object"
+      },
+      "RecipientOnParcel": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "email"
+        ],
+        "title": "RecipientOnParcel",
+        "type": "object"
+      },
+      "RecipientPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecipientItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "RecipientPage",
+        "type": "object"
+      },
+      "RecipientRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/PhoneRequest"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ],
+        "title": "RecipientRequest",
+        "type": "object"
+      },
+      "RecipientView": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AddressItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "version",
+          "created_at",
+          "name",
+          "phone",
+          "email",
+          "address"
+        ],
+        "title": "RecipientView",
+        "type": "object"
+      },
+      "ReturnRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ReturnRequest",
+        "type": "object"
+      },
       "SavedBy": {
         "description": "Who saved a record, without a name: the reader may work for another organisation.",
         "properties": {
@@ -182,6 +1699,71 @@
         ],
         "title": "SavedBy",
         "type": "object"
+      },
+      "SizeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "height_mm": {
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Height Mm",
+            "type": "integer"
+          },
+          "length_mm": {
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Length Mm",
+            "type": "integer"
+          },
+          "weight_g": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Weight G",
+            "type": "integer"
+          },
+          "width_mm": {
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Width Mm",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "length_mm",
+          "width_mm",
+          "height_mm",
+          "weight_g"
+        ],
+        "title": "SizeRequest",
+        "type": "object"
+      },
+      "SizeView": {
+        "properties": {
+          "height_mm": {
+            "title": "Height Mm",
+            "type": "integer"
+          },
+          "length_mm": {
+            "title": "Length Mm",
+            "type": "integer"
+          },
+          "weight_g": {
+            "title": "Weight G",
+            "type": "integer"
+          },
+          "width_mm": {
+            "title": "Width Mm",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "length_mm",
+          "width_mm",
+          "height_mm",
+          "weight_g"
+        ],
+        "title": "SizeView",
+        "type": "object"
       }
     }
   },
@@ -191,6 +1773,133 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/addresses": {
+      "post": {
+        "description": "An address is never edited: enter a corrected one. Quotes, bookings and saved recipients\nrefer to it by id.",
+        "operationId": "enter_address_addresses_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-User"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Organisation"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAddress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Enter Address",
+        "tags": [
+          "recipients"
+        ]
+      }
+    },
     "/health/live": {
       "get": {
         "operationId": "live_health_live_get",
@@ -298,6 +2007,1288 @@
         "summary": "Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/parcels": {
+      "get": {
+        "description": "Newest first. `search` takes a tracking number, a phone number, its last four digits, or\nwords of the recipient's name.",
+        "operationId": "list_parcels_parcels_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "BOOKED",
+                  "READY",
+                  "IN_TRANSIT",
+                  "AT_HUB",
+                  "OUT_FOR_DELIVERY",
+                  "AT_POINT",
+                  "IN_LOCKER",
+                  "DISPUTED",
+                  "EXPIRED",
+                  "RETURNING",
+                  "IN_CUSTODY",
+                  "DELIVERED",
+                  "RETURNED",
+                  "CANCELLED",
+                  "LOST",
+                  "DAMAGED",
+                  "DISPOSED"
+                ],
+                "type": "string"
+              },
+              "maxItems": 17,
+              "title": "Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "destination_kind",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "DOOR",
+                  "POINT",
+                  "LOCKER"
+                ],
+                "type": "string"
+              },
+              "maxItems": 3,
+              "title": "Destination Kind",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "booked_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Booked From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "booked_before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Booked Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "needs_attention",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Needs Attention",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-User"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Organisation"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "List Parcels",
+        "tags": [
+          "parcels"
+        ]
+      },
+      "post": {
+        "description": "Refused with `price_changed` when the price moved: `details` then holds the new quote_id\nand option_id, and the amounts before and after. Refused with `recipient_must_prepay` when\nthe recipient may not pay on delivery.",
+        "operationId": "book_parcels_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-User"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Organisation"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBooking"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Book",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}": {
+      "get": {
+        "operationId": "read_parcel_parcels__parcel_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-User"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Organisation"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Read Parcel",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/cancel": {
+      "post": {
+        "description": "Only before collection.",
+        "operationId": "cancel_parcels__parcel_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-User"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Organisation"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Cancellation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelStanding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/return": {
+      "post": {
+        "description": "The server decides from its own facts whether a return is possible, and why.",
+        "operationId": "ask_for_return_parcels__parcel_id__return_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-User"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Organisation"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelStanding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Ask For Return",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/recipients": {
+      "get": {
+        "operationId": "list_recipients_recipients_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-User"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Organisation"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "List Recipients",
+        "tags": [
+          "recipients"
+        ]
+      },
+      "post": {
+        "operationId": "save_recipient_recipients_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-User"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Organisation"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRecipient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Save Recipient",
+        "tags": [
+          "recipients"
+        ]
+      }
+    },
+    "/recipients/{recipient_id}": {
+      "get": {
+        "operationId": "read_recipient_recipients__recipient_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recipient_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Recipient Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-User"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Organisation"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Read Recipient",
+        "tags": [
+          "recipients"
+        ]
+      },
+      "patch": {
+        "operationId": "edit_recipient_recipients__recipient_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recipient_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Recipient Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-User"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Organisation"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-stub-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Stub-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipientChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Edit Recipient",
+        "tags": [
+          "recipients"
         ]
       }
     }

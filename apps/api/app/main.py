@@ -5,6 +5,9 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 
 from app.consumers import CONSUMERS
+from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
+from app.features.parcels.wiring import ParcelPartners
+from app.partners import parcel_partners
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -19,7 +22,7 @@ from app.shared.uow import Transactions
 
 logger = logging.getLogger(__name__)
 
-FEATURE_ROUTERS: Sequence[APIRouter] = ()
+FEATURE_ROUTERS: Sequence[APIRouter] = PARCEL_ROUTERS
 
 
 def create_app(
@@ -28,6 +31,7 @@ def create_app(
     *,
     routers: Sequence[APIRouter] = FEATURE_ROUTERS,
     consumers: Consumers = CONSUMERS,
+    partners: ParcelPartners | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -40,6 +44,9 @@ def create_app(
             transactions=Transactions(build_sessions(engine), consumers),
             clock=clock or SystemClock(),
             hasher=active.request_hasher,
+        )
+        app.state.parcel_partners = partners or parcel_partners(
+            in_development=active.in_development
         )
         if active.in_development:
             _publish_documentation(app)

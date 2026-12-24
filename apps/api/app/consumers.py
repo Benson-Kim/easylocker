@@ -1,3 +1,5 @@
+from app.features.parcels.consumers import parcel_consumers
+from app.partners import configured_parcel_partners
 from app.shared.consumers import Consumers
 
-CONSUMERS = Consumers()
+CONSUMERS = Consumers(parcel_consumers(configured_parcel_partners))

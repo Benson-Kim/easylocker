@@ -72,7 +72,7 @@ erDiagram
 
 **rider_profile** **v** — `user_id → U`, `organisation_id →` (seller, carrier or operator), `engagement text` (seller_own, partner, freelance, employed), `status text` (applied, vetted, active, suspended, left), `photo_object_key text?`, `vehicle_kind text` (motorcycle, bicycle, van, foot), `hired_on date?`. No salary column (H14).
 
-**saved_recipient** **v** — `organisation_id →`, `name text`, `phone text`, `email text?`, `address_id →?`. **U** `(organisation_id, phone)`.
+**saved_recipient** **v** — `organisation_id →`, `name text`, `phone text`, `email text?`, `address_id →?` (of the same organisation). **U** `(organisation_id, phone)`.
 
 **notification_preference** — `subject_kind text`, `subject_id uuid`, `event_type text`, `channel text`, `enabled bool`. **U** on the four.
 
@@ -92,7 +92,7 @@ erDiagram
 
 **compartment** **v** — `locker_unit_id →`, `number int` (**U** with unit), `compartment_type_id →`, `physical_state text` (in_service, out_of_service, door_fault), `low_reach bool`, `bus_address int`, `bus_channel int`.
 
-**address** — `free_text text`, `landmark text?`, `pin geo?`, `pin_confirmed_by text?` (recipient, seller, none), `plus_code text?`, `area text?`.
+**address** — `organisation_id →` (who entered it, **U** with `id`), `free_text text`, `landmark text?`, `pin geo?`, `pin_confirmed_by text?` (recipient, seller; empty when nobody has), `plus_code text?`, `area text?`. Never edited: a correction is a new row.
 
 **delivery_place** — `phone_hash bytes I`, `area text`, `position geo`, `confidence real`, `verified_handovers int`, `last_used_at ts`. **U** `(phone_hash, area)`. Written only from code-verified door handovers.
 
@@ -112,13 +112,13 @@ A deferred trigger checks that the detail row matches `contract.kind`.
 
 ## 5. Parcel
 
-**parcel** **v** — `tracking_number text U`, `seller_organisation_id → I`, `booked_via text` (portal, link, ussd, desk, api), `recipient_name text`, `recipient_phone text`, `recipient_phone_hash bytes I`, `recipient_email text?`, `length_mm`, `width_mm`, `height_mm`, `weight_g int`, `contents text`, `declared_value num?`, `prohibited_ack_at ts`, `service text`, `destination_kind text` (door, point, locker), `destination_location_id →?`, `destination_address_id →?`, `price_total num`, `currency`, `price_breakdown json` (legs, payees, rule versions), `cod_expected num default 0`, `status text I`, `holder_kind text`, `holder_id uuid?`, `pickup_deadline ts? I`, `deadline_paused_seconds int`, `delivered_at ts?`, `returned_at ts?`, `consent_redirect_at ts?`.
+**parcel** **v** — `tracking_number text U`, `seller_organisation_id → I`, `booked_via text` (portal, link, ussd, desk, api), `recipient_name text`, `recipient_phone text`, `recipient_phone_hash bytes I`, `recipient_email text?`, `length_mm`, `width_mm`, `height_mm`, `weight_g int`, `contents text`, `declared_value num?`, `prohibited_ack_at ts`, `service text`, `destination_kind text` (door, point, locker), `destination_location_id →?`, `destination_address_id →?`, `quote_id uuid U`, `price_total num`, `platform_fee num`, `currency`, `price_breakdown json` (label, amount, payee, rule version), `cod_expected num`, `status text I`, `holder_kind text`, `holder_id uuid` (the parcel's own id for the recipient), `unconfirmed_handoffs json`, `failed_attempts int`, `door_refused_at ts?`, `redirect_consent_at ts?`, `cancel_reason text?`, `cancel_note text?`, `pickup_deadline ts? I`, `deadline_paused interval`, `deadline_extensions int`, `delivered_at ts?`, `delivered_by_device_id uuid?`, `delivered_from_kind`, `delivered_from_id`, `delivered_from_status`, `dispute_reason text?`, `dispute_case_id uuid?`, `dispute_opened_at ts?`, `dispute_resume_status text?`, `dispute_arrived_at ts?`, `dispute_over_capacity bool?`, `in_custody_since ts?`, `custody_approval json?`, `disposal_approval json?`, `returned_at ts?`. `created_at` is when it was booked. The destination address belongs to the same organisation. `recipient_phone_hash` waits for its first reader and an index key. Enumerated values are stored in capitals, as the domain names them.
 
 Check: exactly one of `destination_location_id`, `destination_address_id`. Check: `cod_expected = 0` when `destination_kind = 'locker'`.
 
-**parcel_leg** — `parcel_id →`, `seq int` (**U** with parcel), `kind text` (collect, line_haul, final, return), `from_kind`, `from_id`, `to_kind`, `to_id`, `carrier_organisation_id →?`, `rider_profile_id →?`, `status text`, `price num`, `payee_organisation_id →?`.
+**parcel_leg** — `parcel_id →`, `seq int` (**U** with parcel), `stage int`, `kind text` (collect, line_haul, final, return), `from_kind`, `from_id`, `to_kind`, `to_id`, `carrier_organisation_id →?`, `rider_id uuid?` (the same id a `RIDER` holder has), `status text`, `price num` (in the parcel's currency), `payee_organisation_id →?`, `started_at ts?`, `closed_because text?`, `failure_note text`, `assigned_by uuid?`.
 
-**parcel_event** **A** — `parcel_id → I`, `type text`, `from_status text?`, `to_status text?`, `actor_kind text` (user, device, job, system), `actor_id uuid?`, `cause_id uuid?` (custody event, payment, case), `occurred_at ts`, `data json`.
+**parcel_event** **A** — `parcel_id →`, `parcel_version int`, `ordinal int` (**U** together, in the order it happened), `type text`, `schema_version int`, `from_status text?`, `to_status text`, `actor_kind text` (person, device, provider, system, anonymous), `actor_id uuid?`, `cause_id uuid?` (custody event, payment, case), `occurred_at ts`, `data json`.
 
 **parcel_photo** — `parcel_id →`, `stage text` (booking, collect, deposit, handover, dispute), `object_key text`, `content_sha256 bytes`, `taken_by_device →?`.
 
@@ -214,6 +214,9 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 | Query | Index |
 |---|---|
 | Seller's parcels, newest first | `parcel (seller_organisation_id, created_at desc, id)` |
+| A seller's parcels by status, destination kind, phone, last four digits | `parcel (seller_organisation_id, …)`, one index each |
+| A seller's parcels that need attention | `parcel (seller_organisation_id, created_at, id) where status in ('BOOKED','DISPUTED','RETURNING')` |
+| Search by words of a recipient's name | GIN on `to_tsvector('simple', recipient_name)`; the same on `saved_recipient.name` |
 | Expiry job | `parcel (pickup_deadline) where status in ('AT_POINT','IN_LOCKER')` |
 | Parcels held at a location | `parcel (holder_kind, holder_id) where status not in (terminal)` |
 | Nearest open locations | `location (kind, status)` plus a bounding-box range on latitude and longitude |

@@ -1,0 +1,218 @@
+"""What a seller sees of a parcel. No collection code, no person of another organisation, and no
+id of who holds it."""
+
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
+
+from app.features.parcels.domain.facts import CancelReason
+from app.features.parcels.domain.parcel import Parcel
+from app.features.parcels.domain.quote import Service
+from app.features.parcels.domain.record import BookedVia
+from app.features.parcels.domain.values import DestinationKind
+from app.features.parcels.queries import ParcelDetail
+from app.features.parcels.router.addresses import AddressItem
+from app.shared.http.views import ReadView
+from easylocker_rules.custody import HolderKind, ParcelState
+
+
+class _Shown(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class OpeningHoursView(_Shown):
+    weekday: int
+    opens: str
+    closes: str
+
+
+class LocationView(_Shown):
+    id: UUID
+    kind: Literal["POINT", "LOCKER", "DESK", "HUB"]
+    name: str
+    area: str
+    status: str
+    accepts_parcels: bool
+    opening_hours: list[OpeningHoursView]
+
+
+class DestinationLabel(_Shown):
+    kind: DestinationKind
+    name: str | None
+
+
+class DestinationView(DestinationLabel):
+    location: LocationView | None
+    address: AddressItem | None
+
+
+class ParcelItem(_Shown):
+    id: UUID
+    version: int
+    created_at: datetime
+    tracking_number: str
+    status: ParcelState
+    recipient_name: str
+    destination: DestinationLabel
+    pay_on_delivery: Decimal
+    currency: str
+
+
+class ParcelPage(ReadView):
+    items: list[ParcelItem]
+    next_cursor: str | None
+
+
+class RecipientOnParcel(BaseModel):
+    name: str
+    phone: str
+    email: str | None
+
+
+class SizeView(BaseModel):
+    length_mm: int
+    width_mm: int
+    height_mm: int
+    weight_g: int
+
+
+class PriceLineView(BaseModel):
+    label: str
+    amount: Decimal
+
+
+class PriceView(BaseModel):
+    currency: str
+    total: Decimal
+    lines: list[PriceLineView]
+
+
+class PartyView(_Shown):
+    """`person` is set only for someone of your own organisation."""
+
+    kind: HolderKind
+    organisation: str | None
+    place: str | None
+    person: str | None
+
+
+class HandoffView(_Shown):
+    """`unconfirmed` means only one side has reported it so far."""
+
+    movement: str
+    from_party: PartyView
+    to_party: PartyView
+    occurred_at: datetime
+    recorded_at: datetime
+    unconfirmed: bool
+    on_paper: bool
+
+
+class ParcelView(ReadView):
+    """`handoffs` holds the newest 100, oldest first."""
+
+    id: UUID
+    version: int
+    created_at: datetime
+    tracking_number: str
+    status: ParcelState
+    booked_via: BookedVia
+    service: Service
+    recipient: RecipientOnParcel
+    size: SizeView
+    contents: str
+    declared_value: Decimal | None
+    destination: DestinationView
+    price: PriceView
+    pay_on_delivery: Decimal
+    failed_attempts: int
+    pickup_deadline: datetime | None
+    delivered_at: datetime | None
+    returned_at: datetime | None
+    cancel_reason: CancelReason | None
+    cancel_note: str | None
+    handoffs: list[HandoffView]
+    has_earlier_handoffs: bool
+    can_cancel: bool
+    can_request_return: bool
+
+
+class ParcelStanding(ReadView):
+    """What changes when a seller cancels a parcel or asks for it back. Kept whole for a repeat,
+    so it has nothing personal in it. Read the parcel for the rest."""
+
+    id: UUID
+    version: int
+    tracking_number: str
+    status: ParcelState
+    cancel_reason: CancelReason | None
+    can_cancel: bool
+    can_request_return: bool
+
+
+class BookingReceipt(ReadView):
+    """Kept whole, so a repeated booking gets exactly the first answer. It has nothing personal
+    in it for that reason."""
+
+    id: UUID
+    version: int
+    created_at: datetime
+    tracking_number: str
+    status: ParcelState
+    service: Service
+    destination_kind: DestinationKind
+    price: PriceView
+    pay_on_delivery: Decimal
+
+
+def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
+    row = detail.row
+    same = (
+        "id version created_at tracking_number status booked_via service contents declared_value"
+        " failed_attempts pickup_deadline delivered_at returned_at cancel_reason cancel_note"
+    )
+    return {
+        **{name: getattr(row, name) for name in same.split()},
+        "recipient": {
+            "name": row.recipient_name,
+            "phone": row.recipient_phone,
+            "email": row.recipient_email,
+        },
+        "size": {name: getattr(row, name) for name in SizeView.model_fields},
+        "destination": detail.destination,
+        "price": {
+            "currency": row.currency,
+            "total": row.price_total,
+            "lines": [
+                {"label": line["label"], "amount": line["amount"]} for line in row.price_breakdown
+            ],
+        },
+        "pay_on_delivery": row.cod_expected,
+        "handoffs": detail.handoffs,
+        "has_earlier_handoffs": detail.has_earlier_handoffs,
+        "can_cancel": detail.can_cancel,
+        "can_request_return": detail.can_request_return,
+    }
+
+
+def booking_receipt(parcel: Parcel) -> dict[str, Any]:
+    record = parcel.record
+    price = record.price
+    return {
+        "id": record.id,
+        "version": record.version,
+        "created_at": record.booked_at,
+        "tracking_number": record.tracking_number.value,
+        "status": record.status,
+        "service": record.service,
+        "destination_kind": record.destination.kind,
+        "price": {
+            "currency": price.total.currency,
+            "total": price.total.amount,
+            "lines": [{"label": line.label, "amount": line.amount.amount} for line in price.lines],
+        },
+        "pay_on_delivery": record.expected_on_delivery.amount,
+    }

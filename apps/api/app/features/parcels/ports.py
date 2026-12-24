@@ -1,45 +1,152 @@
-"""Proposed. What the command layer will need; the adapters follow with the shared kernel."""
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Literal, Protocol
+from uuid import UUID
 
-from typing import Protocol
-
+from app.features.parcels.domain.address import Address
+from app.features.parcels.domain.events import ParcelEvent
 from app.features.parcels.domain.facts import CustodyFacts, PaymentFacts
+from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan
+from app.features.parcels.domain.record import ParcelRecord
+from app.features.parcels.domain.saved_recipient import SavedRecipient
 from app.features.parcels.domain.values import TrackingNumber
-from easylocker_rules import CustodyEvent, Holder
-
-
-class ParcelRepository(Protocol):
-    """Remembers the version it loaded, and refuses to save over a newer one."""
-
-    def get_owned(self, parcel_id: str, *, seller_organisation_id: str) -> Parcel | None:
-        """Locks the row. None when the parcel is not this seller's, as if it did not exist."""
-
-    def get_for_custody(self, parcel_id: str) -> Parcel | None:
-        """Locks the row. For the custody applier and jobs only, which act for no organisation."""
-
-    def add(self, parcel: Parcel) -> None:
-        """Raises `TrackingNumberTakenError` when the unique index refuses the number."""
-
-    def save(self, parcel: Parcel) -> None:
-        """Stores `parcel.version`, which may be several commands past the loaded one."""
+from app.shared.scope import Scope
+from easylocker_rules import CustodyEvent, ParcelSize
 
 
 class TrackingNumberTakenError(Exception):
     pass
 
 
+class QuoteAlreadyBookedError(Exception):
+    pass
+
+
+class PhoneAlreadySavedError(Exception):
+    pass
+
+
+class ParcelRepository(Protocol):
+    """Remembers the version it loaded, and refuses to save over a newer one."""
+
+    def get_owned(self, scope: Scope, parcel_id: UUID) -> Parcel | None:
+        """Locks the row. None when the parcel is outside the scope, as if it did not exist."""
+
+    def get_for_custody(self, parcel_id: UUID) -> Parcel | None:
+        """Locks the row. For the custody applier and jobs only, which act for no organisation."""
+
+    def is_owned(self, scope: Scope, parcel_id: UUID) -> bool:
+        """Takes no lock."""
+
+    def add(self, parcel: Parcel) -> None:
+        """Raises `TrackingNumberTakenError` or `QuoteAlreadyBookedError`."""
+
+    def save(self, parcel: Parcel) -> None:
+        """Stores `parcel.version`, which may be several commands past the loaded one."""
+
+
+class ParcelHistory(Protocol):
+    def append(self, events: Collection[ParcelEvent], *, cause_id: UUID | None = None) -> None:
+        """In the order given. The rows can never be changed or removed."""
+
+
+class Addresses(Protocol):
+    def add(self, address: Address, now: datetime) -> None: ...
+
+    def is_owned(self, scope: Scope, address_id: UUID) -> bool: ...
+
+
+class SavedRecipients(Protocol):
+    def add(self, recipient: SavedRecipient, now: datetime) -> None:
+        """Raises `PhoneAlreadySavedError`."""
+
+    def get_owned(self, scope: Scope, recipient_id: UUID) -> SavedRecipient | None:
+        """Locks the row."""
+
+    def is_owned(self, scope: Scope, recipient_id: UUID) -> bool: ...
+
+    def save(self, recipient: SavedRecipient, now: datetime) -> None:
+        """Raises `PhoneAlreadySavedError`."""
+
+
 class TrackingNumbers(Protocol):
     def next(self) -> TrackingNumber: ...
 
 
+@dataclass(frozen=True)
+class NewPrice:
+    """The quote no longer holds. The same option now costs `after`, under a new quote."""
+
+    quote_id: str
+    option_id: str
+    before: Money
+    after: Money
+
+
 class Quotes(Protocol):
-    def chosen_option(self, quote_id: str, option_id: str, seller_id: str) -> ChosenOption | None:
-        """The server's own copy. A client sends ids, never prices."""
+    def chosen_option(
+        self, quote_id: str, option_id: str, *, seller_organisation_id: str, now: datetime
+    ) -> ChosenOption | NewPrice | None:
+        """The server's own copy. A client sends ids, never prices. None when this seller has no
+        such quote. An expired quote whose price still stands comes back as it was."""
+
+
+class Capacity(Protocol):
+    def reserve(self, parcel_id: str, location_id: str, size: ParcelSize) -> bool:
+        """In the caller's transaction. False when the location has no room."""
+
+    def release(self, parcel_id: str) -> None:
+        """Harmless when repeated, or when nothing is held."""
+
+
+@dataclass(frozen=True)
+class OpeningHours:
+    """In the location's own time. `weekday` is 0 for Monday."""
+
+    weekday: int
+    opens: str
+    closes: str
+
+
+@dataclass(frozen=True)
+class LocationCard:
+    id: str
+    kind: Literal["POINT", "LOCKER", "DESK", "HUB"]
+    name: str
+    area: str
+    status: str
+    accepts_parcels: bool
+    host_organisation_id: str
+    opening_hours: tuple[OpeningHours, ...] = ()
+
+
+class Locations(Protocol):
+    def cards(self, location_ids: Collection[str]) -> Mapping[str, LocationCard]:
+        """Unknown ids are left out. One query, however many are asked for."""
+
+
+class RecipientStandings(Protocol):
+    def must_prepay(self, phone: str) -> bool: ...
+
+
+@dataclass(frozen=True)
+class RiderCard:
+    name: str = field(repr=False)
+    organisation_id: str
+
+
+class Parties(Protocol):
+    def organisation_names(self, organisation_ids: Collection[str]) -> Mapping[str, str]: ...
+
+    def riders(self, rider_ids: Collection[str]) -> Mapping[str, RiderCard]: ...
 
 
 class ReturnLegs(Protocol):
-    def plan(self, parcel_id: str, holder: Holder) -> LegPlan: ...
+    def plan(self, record: ParcelRecord) -> LegPlan:
+        """From where the parcel is now to its seller, priced by the server."""
 
 
 class ParcelPayments(Protocol):

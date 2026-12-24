@@ -178,3 +178,13 @@ forbidden_modules =
     redis
     sqlalchemy
     starlette
+
+[importlinter:contract:parcels-know-no-money-access-or-doors]
+name = Parcels do not import payments, access grants or unlock commands
+type = forbidden
+source_modules =
+    app.features.parcels
+forbidden_modules =
+    app.features.payments
+    app.features.access_grants
+    app.features.unlock_commands

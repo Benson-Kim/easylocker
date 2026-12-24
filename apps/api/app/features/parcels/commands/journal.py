@@ -1,0 +1,42 @@
+from collections.abc import Mapping
+from types import MappingProxyType
+from uuid import UUID
+
+from app.features.parcels.domain.events import ParcelCancelled, ParcelEvent
+from app.features.parcels.domain.parcel import Parcel
+from app.features.parcels.events import PARCEL_CANCELLED
+from app.features.parcels.ports import ParcelHistory
+from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject, Topic
+
+ANNOUNCED: Mapping[type[ParcelEvent], Topic] = MappingProxyType({ParcelCancelled: PARCEL_CANCELLED})
+"""Which parcel events leave through the outbox. A topic needs a consumer, so each is added here
+together with the first feature that listens."""
+
+
+class ParcelJournal:
+    """Writes down what a command did, in its transaction: history, audit and outbox. Every
+    command that saves a parcel ends here, holding the parcel's lock."""
+
+    def __init__(self, history: ParcelHistory, audit: AuditTrail, outbox: Outbox) -> None:
+        self._history = history
+        self._audit = audit
+        self._outbox = outbox
+
+    def record(self, action: str, parcel: Parcel, *, cause_id: UUID | None = None) -> None:
+        events = parcel.pull_events()
+        subject = Subject("parcel", UUID(parcel.id))
+        self._history.append(events, cause_id=cause_id)
+        self._audit.record(
+            AuditRecord(
+                action,
+                subject,
+                {"status": parcel.status, "events": [type(event).__name__ for event in events]},
+                version=parcel.version,
+            )
+        )
+        for event in events:
+            topic = ANNOUNCED.get(type(event))
+            if topic is not None:
+                self._outbox.enqueue(
+                    topic, {"version": event.header.parcel_version}, subject=subject
+                )

@@ -1,0 +1,195 @@
+import re
+from collections.abc import Callable
+from dataclasses import fields, is_dataclass, replace
+from typing import Any
+from uuid import UUID, uuid4, uuid5
+
+import pytest
+from devdb.callers import Caller, settings_for
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.features.parcels.adapters import SqlParcelHistory, SqlParcels
+from app.features.parcels.consumers import parcel_consumers
+from app.features.parcels.domain.parcel import Parcel
+from app.features.parcels.domain.values import Destination, TrackingNumber
+from app.features.parcels.fakes import LOCKER, POINT, FakePartners
+from app.features.parcels.tables import AddressRow
+from app.main import create_app
+from app.partners import stand_ins
+from app.shared.consumers import Consumers
+from app.shared.request_context import Actor, RequestContext
+
+PHONE = "+254712345678"
+WORLD_ID = re.compile(
+    r"(seller|rider|hub|point|compartment|parcel|operator|address|locker|quote|rule|carrier|leg"
+    r"|device|case|ops|payment|handover)-[a-z0-9-]+"
+)
+IDS = UUID("8d5a6c0e-7a0b-4a4b-9e3c-0d6a3f0b9a11")
+
+
+class Seller(Caller):
+    """Someone signed in for a seller, with the stand-in partners behind the API."""
+
+    def __init__(
+        self, client: TestClient, fakes: FakePartners, clock: Any, role: str = "seller_admin"
+    ) -> None:
+        super().__init__(client)
+        self.headers["X-Stub-Role"] = role
+        self.fakes, self.clock = fakes, clock
+
+    def colleague(self, role: str) -> "Seller":
+        other = Seller(self.client, self.fakes, self.clock, role)
+        other.organisation_id = other.headers["X-Stub-Organisation"] = self.organisation_id
+        return other
+
+    def offer(self, destination: Destination | None = None, **changes: Any) -> Any:
+        place = destination or Destination("POINT", location_id=POINT)
+        return self.fakes.quotes.offer(self.organisation_id, place, self.clock.now(), **changes)
+
+    def booking(self, option: Any = None, **changes: Any) -> dict[str, Any]:
+        option = option or self.offer()
+        place = option.destination
+        return {
+            "quote_id": option.quote_id,
+            "option_id": "next-day",
+            "destination": {
+                "kind": place.kind,
+                "location_id": place.location_id,
+                "address_id": place.address_id,
+            },
+            "recipient": {
+                "name": "Achieng Otieno",
+                "phone": {"number": "0712345678", "confirmation": PHONE},
+                "email": "achieng@example.org",
+            },
+            "size": {"length_mm": 300, "width_mm": 200, "height_mm": 100, "weight_g": 1500},
+            "contents": "Leather shoes",
+            "declared_value": "3000.00",
+            "accepts_prohibited_items_rule": True,
+            "pay_on_delivery": "0",
+            **changes,
+        }
+
+    def book(self, option: Any = None, **changes: Any) -> Any:
+        response = self.send("POST", "/parcels", self.booking(option, **changes))
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    def address(self, text: str = "Third floor, Moi Avenue") -> Any:
+        response = self.send("POST", "/addresses", {"text": text, "landmark": "Blue gate"})
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    def recipient(self, **changes: Any) -> Any:
+        body = {
+            "name": "Achieng Otieno",
+            "phone": {"number": "0712345678", "confirmation": "0712345678"},
+            **changes,
+        }
+        response = self.send("POST", "/recipients", body)
+        assert response.status_code == 201, response.text
+        return response.json()
+
+
+@pytest.fixture
+def fakes() -> FakePartners:
+    return FakePartners()
+
+
+@pytest.fixture
+def api(database, clock, fakes) -> FastAPI:
+    partners = stand_ins(fakes)
+    return create_app(
+        settings_for(database),
+        clock,
+        consumers=Consumers(parcel_consumers(lambda: partners)),
+        partners=partners,
+    )
+
+
+@pytest.fixture
+def sign_in(fakes, clock) -> Callable[[TestClient], Seller]:
+    return lambda client: Seller(client, fakes, clock)
+
+
+@pytest.fixture
+def seller(client, sign_in) -> Seller:
+    return sign_in(client)
+
+
+@pytest.fixture
+def rival(client, sign_in) -> Seller:
+    return sign_in(client)
+
+
+@pytest.fixture
+def begin(client, api, clock) -> Callable[..., Any]:
+    def start(organisation_id: str | None = None) -> Any:
+        organisation = UUID(organisation_id) if organisation_id else uuid4()
+        actor = Actor.person(uuid4(), organisation, role="seller_admin")
+        context = RequestContext(actor, "request-1", clock)
+        return api.state.kernel.transactions.begin(context)
+
+    return start
+
+
+def with_real_ids(value: Any, named: dict[str, str], salt: str) -> Any:
+    """The domain tests name things "rider-1". Storage takes UUIDs."""
+    if isinstance(value, str):
+        if WORLD_ID.fullmatch(value):
+            return named.get(value) or str(uuid5(IDS, salt + value))
+        return value
+    if isinstance(value, tuple):
+        return tuple(with_real_ids(item, named, salt) for item in value)
+    if is_dataclass(value) and not isinstance(value, type):
+        parts = {
+            item.name: with_real_ids(getattr(value, item.name), named, salt)
+            for item in fields(value)
+            if item.init
+        }
+        return replace(value, **parts)
+    return value
+
+
+@pytest.fixture
+def real(world) -> Callable[..., Any]:
+    """A stored parcel in any state, with ids the database takes and a number of its own."""
+    count = iter(range(1, 10_000))
+
+    def make(status: str, seller_id: str | None = None, **options: Any) -> Any:
+        salt = str(next(count))
+        named = {
+            "seller-1": seller_id or str(uuid4()),
+            "point-1": POINT,
+            "locker-1": LOCKER,
+            **options.pop("named", {}),
+        }
+        digits = iter(int(d) for d in f"{salt:0>4}" * 8)
+        number = TrackingNumber.generate(lambda _: next(digits))
+        record = with_real_ids(world.record(status, **options), named, salt)
+        return replace(record, tracking_number=number)
+
+    return make
+
+
+@pytest.fixture
+def store(begin) -> Callable[[Any], Any]:
+    def keep(record: Any, *events: Any) -> Any:
+        with begin(record.seller_organisation_id) as uow:
+            if record.destination.address_id:
+                uow.session.add(
+                    AddressRow(
+                        id=UUID(record.destination.address_id),
+                        organisation_id=UUID(record.seller_organisation_id),
+                        free_text="Third floor",
+                        created_at=record.booked_at,
+                        updated_at=record.booked_at,
+                    ),
+                )
+                uow.session.flush()
+            SqlParcels(uow.session, uow.context.now).add(Parcel(record))
+            SqlParcelHistory(uow.session, uow.context).append(events)
+        return record
+
+    return keep

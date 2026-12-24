@@ -133,11 +133,15 @@ def test_a_domain_may_be_a_module_or_a_package(path: str, expected: bool) -> Non
     assert is_domain(Path(path)) is expected
 
 
-def test_running_code_uses_no_fakes() -> None:
+STAND_INS = APP / "partners.py"
+
+
+def test_only_the_partners_module_uses_fakes() -> None:
+    """It gives them to local and test environments only, which test_partners checks."""
     offenders = [
         path.name
         for path in running_code()
-        if path.stem != "fakes"
+        if path.stem != "fakes" and path != STAND_INS
         for node in ast.walk(ast.parse(path.read_text()))
         if any("fakes" in module.split(".") for module in imported_modules(node))
     ]
