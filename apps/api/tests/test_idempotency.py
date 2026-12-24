@@ -122,6 +122,6 @@ def test_an_expired_key_starts_afresh_and_is_purged(caller, clock, api, rows) ->
     assert second.status_code == 201
     assert second.json()["id"] != first["id"]
     clock.advance(RETENTION + timedelta(seconds=1))
-    with api.state.kernel.sessions.begin() as session:
+    with api.state.kernel.transactions.sessions.begin() as session:
         assert purge_expired(session, clock.now()) == 1
     assert rows("idempotency_record") == 0

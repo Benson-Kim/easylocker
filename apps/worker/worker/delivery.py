@@ -1,115 +1,116 @@
 import logging
 import threading
-from collections.abc import Mapping
+import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta
-from typing import Any, Protocol
-from uuid import UUID
+from datetime import timedelta
+from typing import Any
+from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select, update
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import and_, exists, or_, select, update
+from sqlalchemy.orm import Session, aliased
 
 from app.shared.clock import Clock
-from app.shared.idempotency import purge_expired
+from app.shared.consumers import LEASE, Consumer, Consumers, Lane, Message, PermanentFailure, Work
+from app.shared.errors import AppError, Conflict, Unavailable
 from app.shared.logs import log_event, request_id_in_scope
 from app.shared.outbox import OutboxRow
-from worker.retry import RetryBudget, RetryPolicy
+from app.shared.ports import Subject
+from app.shared.request_context import Actor, ActorKind, RequestContext
+from app.shared.uow import Transactions
+from worker.retry import RetryBudget
 
 logger = logging.getLogger("worker.outbox")
 
+MAX_LOST_CLAIMS = 5
+IDLE_WAIT = timedelta(seconds=1)
+
 
 @dataclass(frozen=True)
-class Message:
-    """Delivered at least once. Handlers pass id to the provider as the deduplication key."""
-
+class Claim:
     id: UUID
-    topic: str
-    payload: Mapping[str, Any]
-    request_id: str
-    attempt: int
-
-
-class Handler(Protocol):
-    def __call__(self, message: Message, timeout: timedelta) -> None: ...
-
-
-class PermanentFailure(Exception):
-    """Trying again cannot help."""
-
-
-class NoHandler(Exception):
-    pass
+    message: Message
+    consumer: Consumer
+    lost_claims: int
+    age: timedelta
 
 
 @dataclass(frozen=True)
-class Timing:
-    lease: timedelta = timedelta(seconds=60)
-    handler_timeout: timedelta = timedelta(seconds=10)
-    idle_wait: timedelta = timedelta(seconds=1)
-    purge_every: timedelta = timedelta(hours=1)
+class Running:
+    """What a thread is delivering now, for the watchdog. started is a monotonic time."""
 
-    def __post_init__(self) -> None:
-        if self.handler_timeout * 2 > self.lease:
-            raise ValueError("the lease must be at least twice the handler timeout")
+    message_id: UUID
+    consumer: Consumer
+    started: float
 
 
-class OutboxWorker:
+class LaneWorker:
+    """Delivers one lane's messages, one at a time. A lane may have several of these."""
+
     def __init__(
         self,
-        sessions: sessionmaker[Session],
-        handlers: Mapping[str, Handler],
+        transactions: Transactions,
+        consumers: Consumers,
         clock: Clock,
         *,
-        policy: RetryPolicy | None = None,
+        lane: Lane = Lane.DEFAULT,
         budget: RetryBudget | None = None,
-        timing: Timing | None = None,
+        idle_wait: timedelta = IDLE_WAIT,
     ) -> None:
-        self._sessions = sessions
-        self._handlers = handlers
+        self._transactions = transactions
+        self._consumers = consumers
         self._clock = clock
-        self._policy = policy or RetryPolicy()
+        self._lane = lane
         self._budget = budget or RetryBudget()
-        self._timing = timing or Timing()
-        self._purge_due: datetime | None = None
+        self._idle_wait = idle_wait
+        self.running: Running | None = None
 
     def run(self, stop: threading.Event) -> None:
-        log_event(logger, logging.INFO, "worker.started", topics=sorted(self._handlers))
         while not stop.is_set():
             try:
                 busy = self.deliver_next()
-                self._purge_when_due()
-            except SQLAlchemyError as error:
-                log_event(logger, logging.ERROR, "worker.database_failed", failure=error)
+            except Exception as error:
+                log_event(
+                    logger,
+                    logging.ERROR,
+                    "worker.loop_failed",
+                    failure=error,
+                    lane=self._lane.value,
+                )
                 busy = False
             if not busy:
-                stop.wait(self._timing.idle_wait.total_seconds())
-        log_event(logger, logging.INFO, "worker.stopped")
+                stop.wait(self._idle_wait.total_seconds())
 
     def deliver_next(self) -> bool:
-        message = self._claim()
-        if message is None:
+        claim = self._claim()
+        if claim is None:
             return False
-        token = request_id_in_scope.set(message.request_id)
+        token = request_id_in_scope.set(claim.message.request_id)
+        self.running = Running(claim.message.id, claim.consumer, time.monotonic())
         try:
-            self._deliver(message)
+            self._deliver(claim)
         finally:
+            self.running = None
             request_id_in_scope.reset(token)
         return True
 
-    def _claim(self) -> Message | None:
+    def _claim(self) -> Claim | None:
+        """Only consumers this release knows are claimed. Messages for others wait for a worker
+        that has them."""
         now = self._clock.now()
         due = select(OutboxRow).where(
+            OutboxRow.lane == self._lane.value,
+            OutboxRow.consumer.in_(self._consumers.names()),
             OutboxRow.done_at.is_(None),
             ~OutboxRow.dead,
             OutboxRow.available_at <= now,
             or_(OutboxRow.claimed_until.is_(None), OutboxRow.claimed_until <= now),
+            self._is_next_for_its_subject(),
         )
         if not self._budget.allows_retry(now):
             due = due.where(OutboxRow.attempts == 0)
-        with self._sessions.begin() as session:
+        with self._transactions.sessions.begin() as session:
             row = session.scalars(
-                due.order_by(OutboxRow.available_at, OutboxRow.id)
+                due.order_by(OutboxRow.available_at, OutboxRow.position)
                 .limit(1)
                 .with_for_update(skip_locked=True)
             ).one_or_none()
@@ -117,63 +118,109 @@ class OutboxWorker:
                 return None
             if row.attempts > 0:
                 self._budget.spend()
+            if row.claimed_until is not None:
+                row.lost_claims += 1
             row.attempts += 1
-            row.claimed_until = now + self._timing.lease
+            row.claim_id = uuid4()
+            row.claimed_until = now + LEASE
             row.updated_at = now
-            return Message(row.id, row.topic, row.payload, row.request_id, row.attempts)
+            return Claim(
+                id=row.claim_id,
+                message=_message(row),
+                consumer=self._consumers.named(row.consumer),
+                lost_claims=row.lost_claims,
+                age=now - row.due_since,
+            )
 
-    def _deliver(self, message: Message) -> None:
-        if message.attempt > self._policy.max_attempts:
-            self._bury(message, "LeaseExpired")
-            return
-        handler = self._handlers.get(message.topic)
-        try:
-            if handler is None:
-                raise NoHandler(message.topic)
-            handler(message, self._timing.handler_timeout)
-        except Exception as error:
-            self._fail(message, error)
-        else:
-            self._settle(message, done_at=self._clock.now(), last_error=None)
-            self._log(logging.INFO, "outbox.delivered", message)
-
-    def _fail(self, message: Message, error: Exception) -> None:
-        reason = type(error).__name__
-        if isinstance(error, PermanentFailure) or self._policy.exhausted(message.attempt):
-            self._bury(message, reason, error)
-            return
-        delay = self._policy.delay(message.attempt)
-        self._settle(message, available_at=self._clock.now() + delay, last_error=reason)
-        self._log(
-            logging.WARNING,
-            "outbox.retry_scheduled",
-            message,
-            failure=error,
-            delay_seconds=round(delay.total_seconds(), 1),
+    def _is_next_for_its_subject(self) -> Any:
+        earlier = aliased(OutboxRow)
+        return or_(
+            OutboxRow.consumer.not_in(self._consumers.ordered_names()),
+            ~exists().where(
+                and_(
+                    earlier.consumer == OutboxRow.consumer,
+                    earlier.subject_kind == OutboxRow.subject_kind,
+                    earlier.subject_id == OutboxRow.subject_id,
+                    earlier.position < OutboxRow.position,
+                    earlier.done_at.is_(None),
+                )
+            ),
         )
 
-    def _bury(self, message: Message, reason: str, error: Exception | None = None) -> None:
-        self._settle(message, dead=True, last_error=reason)
-        self._log(logging.ERROR, "outbox.dead_lettered", message, failure=error, reason=reason)
+    def _context(self, claim: Claim) -> RequestContext:
+        actor = Actor.system(claim.message.actor.organisation_id)
+        return RequestContext(actor, claim.message.request_id, self._clock)
 
-    def _settle(self, message: Message, **changes: Any) -> None:
+    def _deliver(self, claim: Claim) -> None:
+        if claim.lost_claims >= MAX_LOST_CLAIMS:
+            self._bury(claim, "LeaseExpired")
+            return
+        deadline = self._clock.now() + claim.consumer.timeout
+        work = Work(self._transactions, self._context(claim), deadline)
+        try:
+            claim.consumer.handle(claim.message, work)
+        except Exception as error:
+            self._fail(claim, error)
+        else:
+            if self._settle(claim, done_at=self._clock.now(), last_error=None):
+                self._log(logging.INFO, "outbox.delivered", claim)
+
+    def _fail(self, claim: Claim, error: Exception) -> None:
+        reason = type(error).__name__
+        retry = claim.consumer.retry
+        if _is_permanent(error) or retry.exhausted(claim.message.attempt, claim.age):
+            self._bury(claim, reason, error)
+            return
+        delay = retry.delay(claim.message.attempt)
+        next_try = self._clock.now() + delay
+        if self._settle(claim, available_at=next_try, last_error=reason, lost_claims=0):
+            self._log(
+                logging.WARNING,
+                "outbox.retry_scheduled",
+                claim,
+                failure=error,
+                delay_seconds=round(delay.total_seconds(), 1),
+            )
+
+    def _bury(self, claim: Claim, reason: str, error: Exception | None = None) -> None:
+        changes = {"dead": True, "last_error": reason}
+        on_dead = claim.consumer.on_dead
+        try:
+            with self._transactions.begin(self._context(claim)) as uow:
+                buried = self._release(uow.session, claim, **changes)
+                if buried and on_dead is not None:
+                    on_dead(claim.message, uow)
+        except Exception as failure:
+            if on_dead is None:
+                raise
+            self._log(logging.ERROR, "outbox.on_dead_failed", claim, failure=failure)
+            buried = self._settle(claim, **changes)
+        if buried:
+            self._log(logging.ERROR, "outbox.dead_lettered", claim, failure=error, reason=reason)
+
+    def _settle(self, claim: Claim, **changes: Any) -> bool:
+        with self._transactions.sessions.begin() as session:
+            return self._release(session, claim, **changes)
+
+    def _release(self, session: Session, claim: Claim, **changes: Any) -> bool:
         """Only the current claim may settle a row. A worker that outlived its lease changes
-        nothing, because the newer claim raised the attempt number."""
-        with self._sessions.begin() as session:
-            settled = session.execute(
-                update(OutboxRow)
-                .where(OutboxRow.id == message.id, OutboxRow.attempts == message.attempt)
-                .values(claimed_until=None, updated_at=self._clock.now(), **changes)
-                .returning(OutboxRow.id)
-            ).first()
+        nothing, because the newer claim has another id."""
+        settled = session.execute(
+            update(OutboxRow)
+            .where(OutboxRow.id == claim.message.id, OutboxRow.claim_id == claim.id)
+            .values(claimed_until=None, claim_id=None, updated_at=self._clock.now(), **changes)
+            .returning(OutboxRow.id)
+            .execution_options(synchronize_session=False)
+        ).first()
         if settled is None:
-            self._log(logging.WARNING, "outbox.claim_lost", message)
+            self._log(logging.WARNING, "outbox.claim_lost", claim)
+        return settled is not None
 
     def _log(
         self,
         level: int,
         event: str,
-        message: Message,
+        claim: Claim,
         *,
         failure: Exception | None = None,
         **fields: Any,
@@ -183,17 +230,30 @@ class OutboxWorker:
             level,
             event,
             failure=failure,
-            outbox_id=message.id,
-            topic=message.topic,
-            attempt=message.attempt,
+            outbox_id=str(claim.message.id),
+            topic=claim.message.topic,
+            consumer=claim.consumer.name,
+            attempt=claim.message.attempt,
             **fields,
         )
 
-    def _purge_when_due(self) -> None:
-        now = self._clock.now()
-        if self._purge_due is not None and now < self._purge_due:
-            return
-        with self._sessions.begin() as session:
-            removed = purge_expired(session, now)
-        self._purge_due = now + self._timing.purge_every
-        log_event(logger, logging.INFO, "idempotency.purged", rows=removed)
+
+def _is_permanent(error: Exception) -> bool:
+    if isinstance(error, AppError):
+        return not isinstance(error, Conflict | Unavailable)
+    return isinstance(error, PermanentFailure)
+
+
+def _message(row: OutboxRow) -> Message:
+    subject = (
+        Subject(row.subject_kind, row.subject_id) if row.subject_kind and row.subject_id else None
+    )
+    return Message(
+        id=row.id,
+        topic=row.topic,
+        payload=row.payload,
+        subject=subject,
+        actor=Actor(ActorKind(row.actor_kind), row.actor_id, row.organisation_id),
+        request_id=row.request_id,
+        attempt=row.attempts,
+    )

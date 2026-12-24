@@ -1,6 +1,6 @@
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from app.shared.database import Base, Identified, Updated
 from app.shared.errors import IdempotencyKeyReused
 from app.shared.request_context import Actor
+from app.shared.sensitive import refuse_sensitive
 
 RETENTION = timedelta(days=30)
 
@@ -35,14 +36,17 @@ class WriteRequest:
 
 
 @dataclass(frozen=True)
-class StoredResponse:
-    status_code: int
-    body: Any
-    replayed: bool = False
+class Outcome:
+    record: Mapping[str, Any]
+    replayed: bool
 
 
-def scope_of(actor: Actor) -> str:
-    return f"{actor.organisation_id}:{actor.user_id}"
+def person_scope(actor: Actor) -> str:
+    return f"{actor.kind.value}:{actor.organisation_id}:{actor.id}"
+
+
+def public_scope(route: str) -> str:
+    return f"public:{route}"
 
 
 def hash_request(method: str, path: str, query: str, body: Any) -> bytes:
@@ -51,12 +55,12 @@ def hash_request(method: str, path: str, query: str, body: Any) -> bytes:
 
 
 def run_once(
-    session: Session, request: WriteRequest, now: datetime, work: Callable[[], StoredResponse]
-) -> StoredResponse:
-    """Run work and store its response in the caller's transaction.
+    session: Session, request: WriteRequest, now: datetime, work: Callable[[], Mapping[str, Any]]
+) -> Outcome:
+    """Run work and store the record it returns, in the caller's transaction.
 
     A concurrent request with the same key waits on the unique index until the first one commits,
-    then replays its response, or runs if the first one rolled back.
+    then gets its record, or runs if the first one rolled back.
     """
     row = _claim(session, request, now)
     if row is None:
@@ -68,13 +72,14 @@ def run_once(
         if row.expires_at > now:
             if row.request_hash != request.request_hash:
                 raise IdempotencyKeyReused
-            return StoredResponse(row.response["status_code"], row.response["body"], replayed=True)
+            return Outcome(row.response, replayed=True)
         row.request_hash = request.request_hash
-    response = work()
-    row.response = {"status_code": response.status_code, "body": response.body}
+    record = work()
+    refuse_sensitive(record, "the stored response")
+    row.response = dict(record)
     row.expires_at = now + RETENTION
     row.updated_at = now
-    return response
+    return Outcome(record, replayed=False)
 
 
 def _claim(session: Session, request: WriteRequest, now: datetime) -> IdempotencyRow | None:

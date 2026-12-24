@@ -2,7 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from worker.retry import RetryBudget, RetryPolicy
+from app.shared.retry import RetryPolicy
+from worker.retry import RetryBudget
 
 START = datetime(2030, 1, 1, tzinfo=timezone.utc)
 
@@ -19,10 +20,23 @@ def test_delay_doubles_up_to_the_cap_with_jitter(
     assert policy.delay(attempts) == timedelta(seconds=seconds)
 
 
-def test_policy_gives_up_at_the_limit() -> None:
+def test_an_attempt_limit_ends_the_retries() -> None:
     policy = RetryPolicy(max_attempts=3)
+    young = timedelta(0)
 
-    assert [policy.exhausted(attempts) for attempts in (2, 3, 4)] == [False, True, True]
+    assert [policy.exhausted(attempts, young) for attempts in (2, 3, 4)] == [False, True, True]
+
+
+def test_the_window_ends_the_retries_only_after_a_few_attempts() -> None:
+    policy = RetryPolicy(give_up_after=timedelta(hours=1))
+
+    assert not policy.exhausted(50, timedelta(minutes=59))
+    assert policy.exhausted(5, timedelta(hours=1))
+    assert not policy.exhausted(4, timedelta(days=3))
+
+
+def test_a_policy_may_never_give_up() -> None:
+    assert not RetryPolicy(give_up_after=None).exhausted(10_000, timedelta(days=365))
 
 
 def test_budget_runs_out_and_refills_with_time() -> None:

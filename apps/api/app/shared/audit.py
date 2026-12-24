@@ -6,19 +6,25 @@ from sqlalchemy import Index, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from app.shared.database import APPEND_ONLY, Base, Created, Identified
+from app.shared.database import APPEND_ONLY, Base, Created, Identified, one_of
 from app.shared.ports import AuditRecord
-from app.shared.request_context import RequestContext
+from app.shared.request_context import ActorKind, RequestContext
+from app.shared.sensitive import refuse_sensitive
 
 
 class AuditEntryRow(Identified, Created, Base):
     __tablename__ = "audit_entry"
     __table_args__ = (
+        one_of("actor_kind", *(kind.value for kind in ActorKind), name="actor_kind"),
         Index(None, "subject_kind", "subject_id", "occurred_at"),
+        Index(None, "organisation_id", "occurred_at"),
+        Index(None, "request_id"),
         {"info": {APPEND_ONLY: True}},
     )
 
-    actor_user_id: Mapped[UUID | None]
+    actor_kind: Mapped[str] = mapped_column(Text)
+    actor_id: Mapped[UUID | None]
+    on_behalf_of: Mapped[UUID | None]
     organisation_id: Mapped[UUID | None]
     request_id: Mapped[str] = mapped_column(Text)
     action: Mapped[str] = mapped_column(Text)
@@ -35,15 +41,19 @@ class SqlAuditTrail:
         self._context = context
 
     def record(self, entry: AuditRecord) -> None:
+        refuse_sensitive(entry.snapshot, f"the audit snapshot of {entry.action}")
         now = self._context.now()
+        actor = self._context.actor
         self._session.add(
             AuditEntryRow(
-                actor_user_id=self._context.actor.user_id,
-                organisation_id=self._context.actor.organisation_id,
+                actor_kind=actor.kind.value,
+                actor_id=actor.id,
+                on_behalf_of=actor.on_behalf_of,
+                organisation_id=actor.organisation_id,
                 request_id=self._context.request_id,
                 action=entry.action,
-                subject_kind=entry.subject_kind,
-                subject_id=entry.subject_id,
+                subject_kind=entry.subject.kind,
+                subject_id=entry.subject.id,
                 schema_version=entry.schema_version,
                 snapshot=dict(entry.snapshot),
                 occurred_at=now,

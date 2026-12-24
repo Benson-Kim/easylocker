@@ -1,24 +1,33 @@
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from sqlalchemy.orm import sessionmaker
+from fastapi import APIRouter, FastAPI
 
-from app.features.note.router import router as note_router
+from app.consumers import CONSUMERS
 from app.shared.clock import Clock, SystemClock
-from app.shared.engine import build_engine
+from app.shared.consumers import Consumers
+from app.shared.engine import build_engine, build_sessions
 from app.shared.http.errors import ErrorBody, install_error_handlers
 from app.shared.http.health import router as health_router
 from app.shared.http.kernel import Kernel
-from app.shared.http.middleware import RequestEnvelope
+from app.shared.http.middleware import BodyLimit, RequestEnvelope
 from app.shared.logs import configure_logging, log_event
 from app.shared.settings import Settings, get_settings
+from app.shared.uow import Transactions
 
 logger = logging.getLogger(__name__)
 
+FEATURE_ROUTERS: Sequence[APIRouter] = ()
 
-def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
+
+def create_app(
+    settings: Settings | None = None,
+    clock: Clock | None = None,
+    *,
+    routers: Sequence[APIRouter] = FEATURE_ROUTERS,
+    consumers: Consumers = CONSUMERS,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging()
@@ -27,23 +36,38 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         app.state.kernel = Kernel(
             settings=active,
             engine=engine,
-            sessions=sessionmaker(engine, expire_on_commit=False),
+            transactions=Transactions(build_sessions(engine), consumers),
             clock=clock or SystemClock(),
         )
-        log_event(logger, logging.INFO, "app.started", stub_actor=active.stub_actor_enabled)
+        if active.in_development:
+            _publish_documentation(app)
+        if active.stub_actor_enabled:
+            log_event(logger, logging.WARNING, "app.stub_actor_enabled")
+        log_event(logger, logging.INFO, "app.started", environment=active.environment)
         yield
         engine.dispose()
 
     app = FastAPI(
         title="EasyLocker API",
         lifespan=lifespan,
+        openapi_url=None,
+        docs_url=None,
+        redoc_url=None,
         responses={422: {"model": ErrorBody}, "default": {"model": ErrorBody}},
     )
+    app.add_middleware(BodyLimit)
     app.add_middleware(RequestEnvelope)
     install_error_handlers(app)
-    app.include_router(health_router)
-    app.include_router(note_router)
+    for router in (health_router, *routers):
+        app.include_router(router)
     return app
+
+
+def _publish_documentation(app: FastAPI) -> None:
+    if app.openapi_url is None:
+        app.openapi_url = "/openapi.json"
+        app.docs_url = "/docs"
+        app.setup()
 
 
 app = create_app()

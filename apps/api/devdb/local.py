@@ -44,6 +44,7 @@ def start() -> None:
         cluster.create_database(DATABASE)
     write_private(
         "db.env",
+        "ENVIRONMENT=local\n"
         f"DATABASE_URL={cluster.url(APP, DATABASE)}\n"
         f"MIGRATION_DATABASE_URL={cluster.url(OWNER, DATABASE)}\n",
     )

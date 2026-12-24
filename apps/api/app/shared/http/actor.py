@@ -13,11 +13,11 @@ def stub_actor(
     x_stub_user: Annotated[UUID | None, Header()] = None,
     x_stub_organisation: Annotated[UUID | None, Header()] = None,
 ) -> Actor:
-    """STUB, to be replaced by real sign-in. Believes the caller's headers, so it refuses everyone
-    unless STUB_ACTOR_ENABLED is set, which settings allow only in local and test environments."""
+    """STUB, to be replaced by real sign-in. It believes the caller's headers, so it refuses
+    everyone unless STUB_ACTOR_ENABLED is set. Settings allow that only in local and test."""
     if not kernel.settings.stub_actor_enabled or not x_stub_user or not x_stub_organisation:
         raise Unauthenticated
-    return Actor(user_id=x_stub_user, organisation_id=x_stub_organisation)
+    return Actor.person(x_stub_user, x_stub_organisation)
 
 
-CurrentActor = Annotated[Actor, Depends(stub_actor)]
+CurrentPerson = Annotated[Actor, Depends(stub_actor)]

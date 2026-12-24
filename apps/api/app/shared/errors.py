@@ -48,3 +48,8 @@ class IdempotencyKeyReused(ValidationFailed):
 class Unavailable(AppError):
     code = "unavailable"
     message = "The service is busy. Try again shortly."
+
+
+class TooLarge(AppError):
+    code = "request_too_large"
+    message = "The request is too large."

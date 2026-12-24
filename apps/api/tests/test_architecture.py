@@ -1,14 +1,18 @@
 import ast
+import importlib
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
+from devdb.sample.consumers import SAMPLE_CONSUMERS
 
+from app.consumers import CONSUMERS
+from app.shared.ports import Topic
 from app.shared.settings import REPOSITORY_ROOT
 
 APP = REPOSITORY_ROOT / "apps" / "api" / "app"
 WORKER = REPOSITORY_ROOT / "apps" / "worker" / "worker"
-PUBLIC_FEATURE_MODULES = {"commands", "queries"}
+SAMPLE = REPOSITORY_ROOT / "apps" / "api" / "devdb" / "sample"
+PUBLIC_FEATURE_MODULES = {"commands", "events", "queries", "wiring"}
 
 
 def status_writes(source: str, *, in_domain: bool) -> Iterator[int]:
@@ -41,7 +45,7 @@ def status_writes(source: str, *, in_domain: bool) -> Iterator[int]:
 def test_architecture_status_writers() -> None:
     offenders = [
         f"{path.relative_to(REPOSITORY_ROOT)}:{line}"
-        for root in (APP, WORKER)
+        for root in (APP, WORKER, SAMPLE)
         for path in root.rglob("*.py")
         for line in status_writes(path.read_text(), in_domain=path.name == "domain.py")
     ]
@@ -90,7 +94,9 @@ def test_no_feature_file_is_outside_the_layer_rule() -> None:
         "__init__",
         "adapters",
         "commands",
+        "consumers",
         "domain",
+        "events",
         "policy",
         "ports",
         "queries",
@@ -98,5 +104,25 @@ def test_no_feature_file_is_outside_the_layer_rule() -> None:
         "tables",
         "wiring",
     }
-    found = {Path(path).stem for path in (APP / "features").rglob("*.py")}
+    features = [folder for folder in (APP / "features").iterdir() if folder.is_dir()]
+    found = {
+        path.relative_to(folder).parts[0].removesuffix(".py")
+        for folder in (*features, SAMPLE)
+        for path in folder.rglob("*.py")
+    }
     assert found <= known
+
+
+def declared_topics(package: str) -> set[Topic]:
+    events = importlib.import_module(f"{package}.events")
+    return {value for value in vars(events).values() if isinstance(value, Topic)}
+
+
+def test_every_declared_topic_has_a_consumer() -> None:
+    features = [path.parent.name for path in (APP / "features").glob("*/events.py")]
+    for name in features:
+        for topic in declared_topics(f"app.features.{name}"):
+            assert CONSUMERS.for_topic(topic.name), topic.name
+    sample = declared_topics("devdb.sample")
+    assert len(sample) == 3
+    assert all(SAMPLE_CONSUMERS.for_topic(topic.name) for topic in sample)

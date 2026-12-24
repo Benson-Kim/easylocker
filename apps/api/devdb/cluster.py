@@ -2,10 +2,12 @@ import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlencode
 
 import psycopg
 from psycopg import sql
+from typing_extensions import LiteralString
 
 POSTGRES_BIN = Path(os.environ.get("POSTGRES_BIN", "/usr/lib/postgresql/19/bin"))
 ROLES_SQL = Path(__file__).resolve().parents[1] / "provision" / "roles.sql"
@@ -15,7 +17,14 @@ APP = "easylocker_app"
 SYSTEM_CLUSTER_PORTS = frozenset({5432, 5433, 5434})
 
 
+MAX_SOCKET_PATH = 107
+
+
 def run_tool(name: str, *arguments: str, env: dict[str, str] | None = None) -> None:
+    if not (POSTGRES_BIN / name).is_file():
+        raise RuntimeError(
+            f"{POSTGRES_BIN / name} is missing. Install PostgreSQL 19, or set POSTGRES_BIN."
+        )
     clean = {key: value for key, value in os.environ.items() if not key.startswith("PG")}
     result = subprocess.run(  # noqa: S603
         [str(POSTGRES_BIN / name), *arguments],
@@ -23,7 +32,7 @@ def run_tool(name: str, *arguments: str, env: dict[str, str] | None = None) -> N
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
-        timeout=60,
+        timeout=180,
         check=False,
     )
     if result.returncode != 0:
@@ -53,6 +62,8 @@ class Cluster:
     def __post_init__(self) -> None:
         if self.port in SYSTEM_CLUSTER_PORTS:
             raise ValueError(f"port {self.port} belongs to a system cluster")
+        if self.socket_dir and len(f"{self.socket_dir}/.s.PGSQL.{self.port}") > MAX_SOCKET_PATH:
+            raise ValueError(f"{self.socket_dir} is too long for a unix socket; shorten TMPDIR")
 
     @property
     def host(self) -> str:
@@ -108,7 +119,7 @@ class Cluster:
             password=self.passwords.admin,
             dbname=database,
             autocommit=True,
-            connect_timeout=5,
+            connect_timeout=30,
         )
 
     def url(self, role: str, database: str) -> str:
@@ -142,9 +153,26 @@ class Cluster:
                 "SELECT tablename FROM pg_tables"
                 " WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
             ).fetchall()
+            guards = connection.execute(
+                "SELECT t.tgrelid::regclass::text, t.tgname FROM pg_trigger t"
+                " JOIN pg_proc p ON p.oid = t.tgfoid WHERE p.proname = 'refuse_mutation'"
+            ).fetchall()
             names = sql.SQL(", ").join(sql.Identifier(row[0]) for row in tables)
-            connection.execute("SET session_replication_role = replica")
-            connection.execute(sql.SQL("TRUNCATE {}").format(names))
+            with connection.transaction():
+                self._switch_guards(connection, guards, "DISABLE")
+                connection.execute(sql.SQL("TRUNCATE {}").format(names))
+                self._switch_guards(connection, guards, "ENABLE ALWAYS")
+
+    @staticmethod
+    def _switch_guards(
+        connection: psycopg.Connection, guards: list[Any], mode: LiteralString
+    ) -> None:
+        for table, trigger in guards:
+            connection.execute(
+                sql.SQL("ALTER TABLE {} {} TRIGGER {}").format(
+                    sql.Identifier(table), sql.SQL(mode), sql.Identifier(trigger)
+                )
+            )
 
     def provision(self, database: str) -> None:
         run_tool(

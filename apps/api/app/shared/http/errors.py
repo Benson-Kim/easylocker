@@ -15,10 +15,12 @@ from app.shared.errors import (
     Conflict,
     Forbidden,
     NotFound,
+    TooLarge,
     Unauthenticated,
     Unavailable,
     ValidationFailed,
 )
+from app.shared.failures import database_facts
 from app.shared.logs import log_event, request_id_in_scope
 
 logger = logging.getLogger(__name__)
@@ -31,9 +33,12 @@ STATUS_BY_ERROR: Mapping[type[AppError], int] = {
     Forbidden: 403,
     NotFound: 404,
     Conflict: 409,
+    TooLarge: 413,
     Unavailable: 503,
 }
-CODE_BY_STATUS = {404: "not_found", 405: "method_not_allowed"}
+CODE_BY_STATUS = {404: "not_found", 405: "method_not_allowed", 413: TooLarge.code}
+UNIQUE_VIOLATION = "23505"
+EXCLUSION_VIOLATION = "23P01"
 
 
 class FieldProblem(BaseModel):
@@ -104,12 +109,15 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(DataError)
     async def unstorable(_: Request, error: DataError) -> JSONResponse:
-        log_event(logger, logging.WARNING, "database.value_refused", failure=error)
+        log_event(logger, logging.WARNING, "database.value_refused", **database_facts(error))
         return app_error_response(ValidationFailed())
 
     @app.exception_handler(IntegrityError)
     async def clash(_: Request, error: IntegrityError) -> JSONResponse:
-        log_event(logger, logging.WARNING, "database.constraint_refused", failure=error)
+        facts = database_facts(error)
+        if facts.get("sqlstate") not in {UNIQUE_VIOLATION, EXCLUSION_VIOLATION}:
+            raise error
+        log_event(logger, logging.WARNING, "database.constraint_refused", **facts)
         return app_error_response(Conflict())
 
     @app.exception_handler(OperationalError)

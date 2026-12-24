@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from devdb import schema
+from devdb import sample_schema, schema
 from devdb.cluster import APP, OWNER, Cluster, Passwords
 
 TEMPLATE = "migrated_template"
+SAMPLE_TEMPLATE = "sample_template"
 
 
 @dataclass(frozen=True)
@@ -70,13 +71,30 @@ def fresh_database(postgres_cluster: Cluster, migrated_template: str) -> Iterato
 
 
 @pytest.fixture(scope="session")
-def shared_database(postgres_cluster: Cluster, migrated_template: str) -> Database:
-    postgres_cluster.create_database("shared", template=migrated_template)
+def sample_template(postgres_cluster: Cluster, migrated_template: str) -> str:
+    """The migrated schema plus the sample feature's tables."""
+    postgres_cluster.create_database(SAMPLE_TEMPLATE, template=migrated_template)
+    sample_schema.create(postgres_cluster.url(OWNER, SAMPLE_TEMPLATE))
+    return SAMPLE_TEMPLATE
+
+
+@pytest.fixture
+def fresh_sample_database(postgres_cluster: Cluster, sample_template: str) -> Iterator[Database]:
+    """As fresh_database, with the sample feature's tables."""
+    name = f"test_{secrets.token_hex(6)}"
+    postgres_cluster.create_database(name, template=sample_template)
+    yield Database(postgres_cluster, name)
+    postgres_cluster.drop_database(name)
+
+
+@pytest.fixture(scope="session")
+def shared_database(postgres_cluster: Cluster, sample_template: str) -> Database:
+    postgres_cluster.create_database("shared", template=sample_template)
     return Database(postgres_cluster, "shared")
 
 
 @pytest.fixture
 def database(shared_database: Database) -> Iterator[Database]:
-    """The shared migrated database, emptied after each test."""
+    """The shared database with the sample tables, emptied after each test."""
     yield shared_database
     shared_database.cluster.empty_tables(shared_database.name)

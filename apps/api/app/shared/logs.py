@@ -5,25 +5,36 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any
 
+from app.shared.failures import describe_failure
 from app.shared.redaction import redact, redact_text
+
+UNREDACTABLE = "[unredactable]"
 
 request_id_in_scope: ContextVar[str | None] = ContextVar("request_id", default=None)
 
-_FORMATTER = logging.Formatter()
-
 
 class RedactionFilter(logging.Filter):
-    """Rewrites the record itself, so nothing after this filter sees the original values."""
+    """Rewrites the record itself, so nothing after this filter sees the original values.
+
+    It never raises. What cannot be redacted is dropped.
+    """
 
     def filter(self, record: logging.LogRecord) -> bool:
-        record.msg = redact_text(record.getMessage())
+        failure = record.exc_info[1] if record.exc_info else None
+        try:
+            message = redact_text(record.getMessage())
+            fields = redact(getattr(record, "fields", None) or {})
+            described = describe_failure(failure) if failure else None
+            stack = redact_text(record.stack_info) if record.stack_info else None
+        except Exception:
+            message, fields, stack = UNREDACTABLE, {}, None
+            described = type(failure).__name__ if failure else None
+        record.msg = message
         record.args = None
-        record.fields = redact(getattr(record, "fields", {}))
-        if record.exc_info:
-            record.exc_text = redact_text(_FORMATTER.formatException(record.exc_info))
-            record.exc_info = None
-        if record.stack_info:
-            record.stack_info = redact_text(record.stack_info)
+        record.fields = fields
+        record.exc_info = None
+        record.exc_text = described
+        record.stack_info = stack
         return True
 
 
@@ -34,7 +45,7 @@ class JsonFormatter(logging.Formatter):
             "time": datetime.fromtimestamp(record.created, timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "event": record.getMessage(),
+            "event": record.msg,
         }
         request_id = request_id_in_scope.get()
         if request_id is not None:
@@ -73,3 +84,5 @@ def configure_logging() -> None:
         server.handlers = []
         server.propagate = True
     logging.getLogger("uvicorn.access").disabled = True
+    for client in ("httpx", "httpx2", "httpcore", "httpcore2"):
+        logging.getLogger(client).setLevel(logging.WARNING)

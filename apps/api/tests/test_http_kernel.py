@@ -2,14 +2,14 @@ import json
 
 import pytest
 from devdb import schema
-from devdb.callers import Caller, settings_for
+from devdb.callers import Caller, sample_app, settings_for
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.main import create_app
-from app.shared.http.dependencies import write_gate
+from app.shared.http.writes import is_write_entry
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -27,27 +27,35 @@ def test_every_response_has_an_id_and_errors_quote_it(client: TestClient) -> Non
     assert client.get("/health/live").headers["X-Request-Id"] != refused.headers["X-Request-Id"]
 
 
-@pytest.mark.parametrize(
-    ("supplied", "kept"),
-    [
-        ("web-3f9a2c71", True),
-        ("short", False),
-        ("x" * 65, False),
-        ('bad"value-here', False),
-        ("0712345678", False),
-    ],
-)
-def test_a_callers_request_id_is_kept_only_when_harmless(
-    client: TestClient, supplied: str, kept: bool
-) -> None:
-    returned = client.get("/health/live", headers={"X-Request-Id": supplied}).headers[
-        "X-Request-Id"
+def test_error_reference_is_server_generated(capsys, database) -> None:
+    supplied = "victim-request-id-abc"
+    with TestClient(sample_app(database)) as client:
+        first, second = (
+            client.get("/nowhere", headers={"X-Request-Id": supplied}) for _ in range(2)
+        )
+
+    references = {response.json()["error"]["reference"] for response in (first, second)}
+    assert len(references) == 2
+    assert supplied not in references
+    finished = [
+        line for line in log_lines(capsys.readouterr().out) if line["event"] == "request.finished"
     ]
-    assert (returned == supplied) is kept
+    assert [line["client_request_id"] for line in finished] == [supplied, supplied]
+
+
+@pytest.mark.parametrize("supplied", ["short", "x" * 65, 'bad"value-here'])
+def test_a_malformed_client_request_id_is_not_logged(capsys, database, supplied: str) -> None:
+    with TestClient(sample_app(database)) as client:
+        client.get("/health/live", headers={"X-Request-Id": supplied})
+
+    (finished,) = (
+        line for line in log_lines(capsys.readouterr().out) if line["event"] == "request.finished"
+    )
+    assert finished["client_request_id"] is None
 
 
 def test_a_crash_answers_with_a_reference_and_no_detail(capsys, database) -> None:
-    app = create_app(settings_for(database))
+    app = sample_app(database)
 
     @app.get("/crash")
     def crash() -> None:
@@ -69,7 +77,7 @@ def test_a_crash_answers_with_a_reference_and_no_detail(capsys, database) -> Non
 
 def test_a_planted_code_is_redacted_from_logs(capsys, database) -> None:
     planted = ["483920", "0712345678", "A123456789Z"]
-    with TestClient(create_app(settings_for(database))) as client:
+    with TestClient(sample_app(database)) as client:
         caller = Caller(client)
         caller.write_note(title=f"Code {planted[0]}", body=" ".join(planted))
         caller.get("/notes", params={"cursor": planted[0]})
@@ -92,7 +100,7 @@ def test_validation_errors_do_not_echo_what_was_sent(caller) -> None:
 
 
 def test_the_log_names_the_route_not_the_address(capsys, database) -> None:
-    with TestClient(create_app(settings_for(database))) as client:
+    with TestClient(sample_app(database)) as client:
         note = Caller(client).write_note()
         Caller(client).get(f"/notes/{note['id']}")
 
@@ -109,8 +117,7 @@ def test_requests_without_an_actor_are_refused(client: TestClient) -> None:
 
 
 def test_the_stub_actor_is_off_by_default(database) -> None:
-    settings = settings_for(database, stub_actor_enabled=False)
-    with TestClient(create_app(settings)) as client:
+    with TestClient(sample_app(database, stub_actor_enabled=False)) as client:
         assert Caller(client).get("/notes").status_code == 401
 
 
@@ -153,12 +160,12 @@ def api_routes(app: FastAPI) -> list[tuple[str, set[str], set[str]]]:
     return found
 
 
-def test_every_write_route_passes_through_the_write_gate(api: FastAPI) -> None:
+def test_every_write_route_has_exactly_one_write_entry(api: FastAPI) -> None:
     writing = [route for route in api_routes(api) if route[1] & WRITE_METHODS]
 
-    assert len(writing) >= 4
+    assert len(writing) >= 7
     for path, _, calls in writing:
-        assert write_gate in calls, path
+        assert len([call for call in calls if is_write_entry(call)]) == 1, path
 
 
 def test_ready_when_the_schema_is_current(client: TestClient) -> None:
@@ -168,9 +175,9 @@ def test_ready_when_the_schema_is_current(client: TestClient) -> None:
 def test_not_ready_while_the_schema_is_behind(empty_database) -> None:
     with TestClient(create_app(settings_for(empty_database))) as client:
         assert client.get("/health/ready").status_code == 503
-        schema.upgrade(empty_database.owner_url, "0002")
+        schema.upgrade(empty_database.owner_url, "0001")
         behind = client.get("/health/ready")
-        assert (behind.status_code, behind.json()["database"]) == (503, "behind")
+        assert (behind.status_code, behind.json()) == (503, {"status": "not_ready"})
         schema.upgrade(empty_database.owner_url)
         assert client.get("/health/ready").status_code == 200
 
@@ -179,18 +186,18 @@ def test_ready_when_the_schema_is_ahead_of_this_release(fresh_database) -> None:
     with fresh_database.cluster.connect_admin(fresh_database.name) as connection:
         connection.execute("UPDATE alembic_version SET version_num = '9000'")
 
-    with TestClient(create_app(settings_for(fresh_database))) as client:
+    with TestClient(sample_app(fresh_database)) as client:
         assert client.get("/health/ready").status_code == 200
 
 
-def test_database_loss_is_a_clean_failure_and_live_stays_up(fresh_database) -> None:
-    with TestClient(create_app(settings_for(fresh_database))) as client:
+def test_database_loss_is_a_clean_failure_and_live_stays_up(fresh_sample_database) -> None:
+    with TestClient(sample_app(fresh_sample_database)) as client:
         caller = Caller(client)
         caller.write_note()
-        fresh_database.cluster.drop_database(fresh_database.name)
+        fresh_sample_database.cluster.drop_database(fresh_sample_database.name)
 
         ready = client.get("/health/ready")
-        assert (ready.status_code, ready.json()["database"]) == (503, "unreachable")
+        assert (ready.status_code, ready.json()) == (503, {"status": "not_ready"})
         assert client.get("/health/live").status_code == 200
         refused = caller.get("/notes")
         assert (refused.status_code, refused.json()["error"]["code"]) == (503, "unavailable")

@@ -12,51 +12,81 @@ source_modules =
     app.shared
 forbidden_modules =
     app.features
+    app.consumers
     app.main
     app.models
     worker
 
 [importlinter:contract:feature-layers]
-name = Inside a feature: router, wiring, handlers and adapters, ports, policy, domain
+name = Inside a feature: router and consumers, wiring, commands and adapters, ports, policy, domain
 type = layers
 layers =
-    (router)
+    (router) | (consumers)
     (wiring)
     (adapters) | (commands) | (queries)
     (tables) | (ports)
     (policy)
-    domain
+    (domain) | (events)
 containers =
     app.features.*
+    devdb.sample
 
 [importlinter:contract:feature-core-has-no-infrastructure]
-name = Domain, policy, ports and commands import no framework and no infrastructure
+name = Domain, policy, events, ports and commands import no framework, network or infrastructure
 type = forbidden
 source_modules =
     app.features.*.domain
     app.features.*.policy
     app.features.*.ports
     app.features.*.commands
+    app.features.*.events
+    devdb.sample.domain
+    devdb.sample.policy
+    devdb.sample.ports
+    devdb.sample.commands
+    devdb.sample.events
     app.shared.clock
     app.shared.errors
+    app.shared.outcomes
     app.shared.ports
     app.shared.request_context
+    app.shared.retry
+    app.shared.scope
+    app.shared.secret
+    app.shared.sensitive
 forbidden_modules =
     alembic
     fastapi
+    http
+    httpx2
     psycopg
+    requests
+    smtplib
+    socket
+    urllib
     pydantic
     pydantic_settings
     sqlalchemy
     starlette
 
 [importlinter:contract:queries-and-adapters-know-no-http]
-name = Queries and adapters do not import the web framework
+name = Queries, adapters, wiring and consumers do not import the web framework
 type = forbidden
 source_modules =
     app.features.*.adapters
     app.features.*.queries
     app.features.*.tables
+    app.features.*.wiring
+    app.features.*.consumers
+    devdb.sample.adapters
+    devdb.sample.queries
+    devdb.sample.tables
+    devdb.sample.wiring
+    devdb.sample.consumers
+    app.consumers
+    app.shared.consumers
+    app.shared.dead_letters
+    app.shared.uow
 forbidden_modules =
     fastapi
     starlette
@@ -67,9 +97,12 @@ name = Routers do not reach the database or adapters directly
 type = forbidden
 source_modules =
     app.features.*.router
+    devdb.sample.router
 forbidden_modules =
     app.features.*.adapters
     app.features.*.tables
+    devdb.sample.adapters
+    devdb.sample.tables
     sqlalchemy
 allow_indirect_imports = True
 

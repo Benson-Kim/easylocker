@@ -8,7 +8,7 @@ from devdb import schema
 from devdb.fixtures import Database
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, OperationalError
 
 from app.main import create_app
 from app.models import metadata
@@ -58,8 +58,8 @@ def test_downgrade_to_base_leaves_nothing_behind(empty_database: Database) -> No
     assert functions(empty_database) == set()
 
 
-def test_models_and_migrations_agree(database: Database) -> None:
-    schema.check(database.owner_url)
+def test_models_and_migrations_agree(fresh_database: Database) -> None:
+    schema.check(fresh_database.owner_url)
 
 
 def described_schema(database: Database) -> set[tuple[str, str]]:
@@ -77,13 +77,13 @@ def described_schema(database: Database) -> set[tuple[str, str]]:
 
 
 def test_constraints_and_indexes_agree_to_the_letter(
-    database: Database, empty_database: Database
+    fresh_database: Database, empty_database: Database
 ) -> None:
     engine = create_engine(empty_database.owner_url)
     metadata.create_all(engine)
     engine.dispose()
 
-    assert described_schema(database) == described_schema(empty_database)
+    assert described_schema(fresh_database) == described_schema(empty_database)
 
 
 def test_readiness_expects_the_newest_revision() -> None:
@@ -161,11 +161,50 @@ def test_every_append_only_model_is_protected_in_the_database(database: Database
             guarded = connection.execute(
                 "SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid"
                 " WHERE t.tgrelid = %s::regclass AND p.proname = 'refuse_mutation'"
-                " AND t.tgenabled = 'O'",
+                " AND t.tgenabled = 'A'",
                 (table.name,),
             ).fetchone()
             protected = privileges == (False, False, False) and guarded == (1,)
             assert protected == bool(table.info.get(APPEND_ONLY)), table.name
+
+
+def test_required_append_only_tables_are_marked() -> None:
+    marked = {table.name for table in metadata.tables.values() if table.info.get(APPEND_ONLY)}
+
+    assert marked >= {"audit_entry"}
+
+
+def test_replica_mode_does_not_skip_the_append_only_guard(fresh_database: Database) -> None:
+    with fresh_database.cluster.connect_admin(fresh_database.name) as connection:
+        connection.execute("SET session_replication_role = replica")
+        with pytest.raises(psycopg.errors.RestrictViolation, match="append-only"):
+            connection.execute("UPDATE audit_entry SET action = 'forged'")
+
+
+def test_only_tables_that_expire_grant_delete(fresh_database: Database) -> None:
+    with fresh_database.cluster.connect_admin(fresh_database.name) as connection:
+        deletable = {
+            table
+            for table in metadata.tables
+            if connection.execute(
+                "SELECT has_table_privilege('easylocker_app', %s, 'DELETE')", (table,)
+            ).fetchone()
+            == (True,)
+        }
+    assert deletable == {"idempotency_record"}
+
+
+def test_two_deployments_cannot_migrate_at_once(empty_database: Database) -> None:
+    owner = create_engine(empty_database.owner_url)
+    with owner.begin() as other:
+        other.execute(text("SELECT pg_advisory_xact_lock(7310194)"))
+        with pytest.raises(OperationalError, match="lock timeout"):
+            schema.upgrade(empty_database.owner_url)
+        assert "outbox" not in relations(empty_database)
+
+    schema.upgrade(empty_database.owner_url)
+    assert "outbox" in relations(empty_database)
+    owner.dispose()
 
 
 def test_app_start_does_not_migrate(empty_database: Database) -> None:
@@ -173,6 +212,7 @@ def test_app_start_does_not_migrate(empty_database: Database) -> None:
         _env_file=None,
         database_url=empty_database.app_url,
         redis_url="redis://localhost:1/0",
+        environment="test",
     )
 
     with TestClient(create_app(settings)) as client:

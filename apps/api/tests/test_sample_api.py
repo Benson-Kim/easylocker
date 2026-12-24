@@ -11,16 +11,17 @@ def test_write_read_and_audit(caller, rows, database) -> None:
     assert (rows("note"), rows("audit_entry"), rows("outbox")) == (1, 1, 1)
     with database.cluster.connect_admin(database.name) as connection:
         audited = connection.execute(
-            "SELECT action, subject_id::text, organisation_id::text, actor_user_id::text,"
-            " schema_version, snapshot->>'title', length(request_id) > 0 FROM audit_entry"
+            "SELECT action, subject_id::text, organisation_id::text, actor_kind, actor_id::text,"
+            " schema_version, snapshot, length(request_id) > 0 FROM audit_entry"
         ).fetchone()
     assert audited == (
         "note.written",
         note["id"],
         caller.organisation_id,
+        "person",
         caller.headers["X-Stub-User"],
         1,
-        note["title"],
+        {"status": "active", "version": 1, "wrong_guesses": 0},
         True,
     )
 
@@ -190,3 +191,11 @@ def test_text_the_database_cannot_hold_is_a_validation_error(caller) -> None:
 @pytest.mark.parametrize("path", ["/notes/1", "/notes/1%20OR%201=1", "/notes/'"])
 def test_an_id_that_is_not_a_uuid_is_refused(caller, path: str) -> None:
     assert caller.get(path).status_code == 422
+
+
+@pytest.mark.parametrize("version", ["1", True, 1.0, 1.5, None])
+def test_version_must_be_an_integer(caller, version) -> None:
+    note = caller.write_note()
+    body = {"version": version, "title": "New"}
+
+    assert caller.send("PATCH", f"/notes/{note['id']}", body).status_code == 422

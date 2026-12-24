@@ -1,12 +1,13 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
 
 from app.models import metadata
 from app.shared.settings import MigrationSettings
 
+MIGRATION_LOCK = 7_310_194
 SESSION_LIMITS = "-c lock_timeout=5s -c statement_timeout=300s"
 
 if context.config.config_file_name is not None:
@@ -38,6 +39,7 @@ def run_online() -> None:
             compare_server_default=True,
         )
         with context.begin_transaction():
+            connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": MIGRATION_LOCK})
             context.run_migrations()
 
 

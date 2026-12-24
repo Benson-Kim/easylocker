@@ -2,28 +2,30 @@ import logging
 from collections.abc import Iterator
 
 import pytest
-from devdb.callers import Caller, settings_for
+from devdb.callers import Caller, sample_app
 from devdb.clock import FrozenClock
 from devdb.fixtures import (
     Database,
     database,
     empty_database,
     fresh_database,
+    fresh_sample_database,
     migrated_template,
     postgres_cluster,
+    sample_template,
     shared_database,
 )
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.main import create_app
-
 __all__ = [
     "database",
     "empty_database",
     "fresh_database",
+    "fresh_sample_database",
     "migrated_template",
     "postgres_cluster",
+    "sample_template",
     "shared_database",
 ]
 
@@ -43,7 +45,7 @@ def clock() -> FrozenClock:
 
 @pytest.fixture
 def api(database: Database, clock: FrozenClock) -> FastAPI:
-    return create_app(settings_for(database), clock)
+    return sample_app(database, clock)
 
 
 @pytest.fixture
@@ -69,3 +71,12 @@ def rows(database: Database):
             return connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0]  # noqa: S608
 
     return count
+
+
+@pytest.fixture
+def query(database: Database):
+    def run(statement: str) -> list[tuple]:
+        with database.cluster.connect_admin(database.name) as connection:
+            return connection.execute(statement).fetchall()
+
+    return run

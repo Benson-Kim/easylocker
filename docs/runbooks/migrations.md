@@ -13,7 +13,7 @@ An administrator runs `apps/api/provision/roles.sql` once per database; its head
 
 ## Local database
 
-`make db-start` creates and starts a private Postgres under `.local/` on 127.0.0.1 port 54390 and writes both connection settings to `.local/db.env`. That file takes precedence over `.env` while it exists. `make db-stop` stops the server, removes `db.env` and keeps the data. Set `DB_PORT` to use another port, on both commands. The ports of this machine's system clusters are refused.
+`make db-start` creates and starts a private Postgres under `.local/` on 127.0.0.1 port 54390 and writes both connection settings, and `ENVIRONMENT=local`, to `.local/db.env`. Variables set in the shell win over that file, which is how CI keeps `ENVIRONMENT=ci`. That file takes precedence over `.env` while it exists. `make db-stop` stops the server, removes `db.env` and keeps the data. Set `DB_PORT` to use another port, on both commands. The ports of this machine's system clusters are refused.
 
 ## Deploy order
 
@@ -22,7 +22,7 @@ An administrator runs `apps/api/provision/roles.sql` once per database; its head
 3. Roll out the new release.
 4. Run the contract step in a later release, never in this one.
 
-During step 3 the previous release runs against the new schema. Readiness allows for that: a release is ready when the database is at its own revision or a later one, and not ready when the database is behind it.
+During step 3 the previous release runs against the new schema. Readiness allows for that: a release is ready when the database is at its own revision or a later one, and not ready when the database is behind it. The health answer says only `not_ready`; the reason is in the log line `readiness.failed`.
 
 ## Expand, then contract
 
@@ -45,9 +45,10 @@ Backfills on large tables run in batches outside the migration transaction.
 
 - Revisions are numbered `0001`, `0002` and so on, in one line. Two branches that take the same number conflict at merge; renumber the later one. Readiness compares these numbers.
 - Do not edit a migration that has been deployed. Write a new one.
-- Grant access in the migration that creates the table, with `allow_read_write` or `make_append_only` from `app/shared/table_access.py`. A table without a grant is invisible to the application.
-- Mark an append-only model with `info={"append_only": True}`. A test compares that mark with the actual grants and trigger.
+- Grant access in the migration that creates the table, with `allow_insert_update` or `make_append_only` from `app/shared/table_access.py`. Add `allow_delete` only for rows that expire. A table without a grant is invisible to the application.
+- Mark an append-only model with `info={"append_only": True}`. A test compares that mark with the actual grants and trigger. Add the table to the required list in `test_required_append_only_tables_are_marked` too, so a forgotten mark fails.
 - The meaning of the helpers in `app/shared/table_access.py` is part of history. Add a new helper instead of changing one.
+- Two deployments cannot migrate at once. The second waits up to 5 seconds for the first, then fails without changing anything.
 - Migrations wait at most 5 seconds for a lock, then fail and roll back. Run again at a quieter moment instead of raising the limit.
 
 ## Going back
@@ -57,3 +58,9 @@ Backfills on large tables run in batches outside the migration transaction.
 ## Failure
 
 A migration runs in one transaction, so a failure leaves the schema as it was. The exception is `CREATE INDEX CONCURRENTLY`, which can leave an invalid index behind: drop it, then run again.
+
+## Known limits
+
+- Free text can hold anything. Audit snapshots, outbox payloads and stored responses refuse fields with a sensitive name (code, token, phone, address and so on) and anything wrapped in `Secret`. They cannot tell that a field called `reason` contains a phone number. `audit_entry` is append-only, so such text cannot be removed by the application. Put changed field names and non-personal values in snapshots, not what people typed.
+- The application role can insert audit rows, so someone who controls the application could add false ones. It cannot change or remove existing rows.
+- An administrator can still disable the append-only trigger. Keep `MIGRATION_DATABASE_URL` away from the API and worker hosts.

@@ -16,3 +16,4 @@ coverage/
 .make/
 .import_linter_cache/
 next-env.d.ts
+.local/

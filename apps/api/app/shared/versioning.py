@@ -5,8 +5,9 @@ from uuid import UUID
 from sqlalchemy import update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from app.shared.database import Base
 from app.shared.errors import StaleVersion
+from app.shared.scope import Scope
+from app.shared.tenancy import OrganisationOwned, within
 
 
 class Versioned:
@@ -14,20 +15,28 @@ class Versioned:
     version: Mapped[int] = mapped_column(default=1)
 
 
+class VersionedRecord(Versioned, OrganisationOwned):
+    pass
+
+
 def update_versioned(
     session: Session,
-    table: type[Base],
+    table: type[VersionedRecord],
     row_id: UUID,
     *,
+    scope: Scope,
     expected_version: int,
     values: Mapping[str, Any],
 ) -> None:
-    columns = table.__table__.c
     changed = session.execute(
-        update(table)
-        .where(columns.id == row_id, columns.version == expected_version)
-        .values(**values, version=expected_version + 1)
-        .returning(columns.id)
+        within(
+            update(table)
+            .where(table.id == row_id, table.version == expected_version)
+            .values(**values, version=expected_version + 1),
+            table,
+            scope,
+        )
+        .returning(table.id)
         .execution_options(synchronize_session=False)
     )
     if changed.first() is None:
