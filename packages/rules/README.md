@@ -42,6 +42,7 @@ To change a rule, change its vector first, watch both suites fail, then change b
 - Fill `CustodyContext` under the parcel's row lock. Look up `applied_handover` by `handover_id` and parcel. It is the event that was applied, never a later `DUPLICATE`. Its `kind` is the kind recorded on the event (`MANUAL` stays `MANUAL`, not the decision's `movement`), and its `reported_by` comes from the decision, so store both.
 - Judge pending events again in server receipt order until none changes.
 - On `DUPLICATE` with `CONFIRMS_PAIR`, mark the first event confirmed. On `DUPLICATE` without it, only acknowledge: an unconfirmed event stays unconfirmed. On `UNCONFIRMED`, start the alert timer.
+- Fill `locked_at_ms` with the server time of the lock and `sent_to_device` for the device that reports the event, not for any other device that holds the grant.
 - Pass the kind of the event's leg as `leg_kind`, or `null` when the event names no known leg.
 - The rule does not judge: door events for `DEPOSIT`, the item being inside for `PUT_BACK`, the two approvers and reason for `TAKE_CUSTODY`, the signed booking for a drop-off, or payment.
 
@@ -59,6 +60,7 @@ To change a rule, change its vector first, watch both suites fail, then change b
 | `MANUAL` for another movement | `BAD_GRANT` even with a valid grant, judged with the grant checks. A wrong device, a bad time or an unknown parcel is reported first |
 | Unknown parcel | `PENDING` straight after the time check. Its grant or paper code cannot be judged until the parcel exists |
 | Holder before state | A handover that arrives before its collection is `PENDING`, also when the parcel is disputed or the leg is wrong. The state is judged once the holder matches |
+| Locked grant | Refused from the moment the server recorded the lock. A code used earlier still applies, as a known risk, if the grant had been sent to the reporting device. The skew allowance is not added, so a doubtful case goes to support |
 | Offline cap | Measured from the event's effective time to server receipt. Exactly at the cap is still in time |
 | `CLOCK_SUSPECT` | Set when `occurred_at` is earlier than the effective time of the device's previous event. Added to any outcome after the envelope checks |
 | Future time | Never moves the effective time forward, also when an earlier check refused the event or it is not a custody event |

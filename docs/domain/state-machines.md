@@ -109,8 +109,11 @@ A locker parcel is not dispatched until its deposit and pickup grants are `ARMED
 | `PENDING` | Provider: cancelled by user | `CANCELLED` |
 | `PENDING` | Provider: prompt timed out | `EXPIRED` |
 | `PENDING` | No callback within `payment.callback_wait_seconds` | `UNKNOWN` |
+| `PENDING` | The provider did not answer our request | `UNKNOWN` |
 | `UNKNOWN` | Status query answers | `PAID`, `FAILED`, `CANCELLED` or `EXPIRED` |
 | `UNKNOWN` | Unresolved at `payment.unknown_deadline_hours` | stays `UNKNOWN`, opens a finance case |
+| `UNKNOWN` | Finance returned the held money | `FAILED` |
+| `FAILED`, `CANCELLED`, `EXPIRED` | Finance accepts money the provider confirmed late | `PAID` |
 | `PAID` | Refund payment(s) reach `PAID` | `PARTIALLY_REFUNDED`, `REFUNDED` |
 
 A provider callback never settles a payment by itself. It is stored as evidence (amount, currency, provider receipt) and triggers an immediate status query; only the query's answer moves the state, and a query that disagrees with the callback's amount leaves the payment `UNKNOWN` with a finance case. Queries run within a budget per payment and per provider. No client or device call moves a payment. A late provider event for a settled payment is recorded and ignored.

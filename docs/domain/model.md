@@ -136,9 +136,17 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **capacity_hold** — `parcel_id →`, `location_id →`, `compartment_id →?`, `kind text` (reserved, occupied, evidence), `size_class text`, `expires_at ts?`, `released_at ts?`. Partial **U** `(compartment_id) where released_at is null`; partial **U** `(parcel_id) where released_at is null`.
 
-**access_grant** **v** — `parcel_id → I`, `leg_id →?`, `purpose text` (collect, deposit, handover, return, service), `code_ciphertext bytes?` (cleared on consume), `verifier bytes`, `phone_suffix_hmac bytes?`, `delivery_mode text` (online, offline), `not_before ts`, `expires_at ts`, `status text`, `attempts int`, `consumed_at ts?`, `consumed_handover_id uuid?`, `revoked_at ts?`, `bound_rider_profile_id →?`.
+**access_grant** **v** — `parcel_id → I`, `leg_id →?`, `purpose text` (collect, deposit, handover, return, transfer, service), `code_ciphertext bytes?` (cleared on every final state), `verifier bytes` (the server's own), `generation int`, `replaced_by →?`, `locked_at ts?`, `server_key_id text`, `custody_event_due bool`, `phone_suffix_hmac bytes?`, `delivery_mode text` (online, offline), `not_before ts`, `expires_at ts`, `status text`, `attempts int`, `consumed_at ts?`, `consumed_handover_id uuid?`, `revoked_at ts?`, `bound_rider_profile_id →?`.
 
-**grant_batch** — `device_id →`, `sequence bigint` (**U** with device), `signature bytes`, `sent_at ts`, `acknowledged_at ts?`. **grant_batch_item** — `grant_batch_id →`, `access_grant_id →`, `action text` (arm, revoke).
+**grant_batch** — `device_id →`, `sequence bigint` (**U** with device), `signature bytes`, `sent_at ts`, `acknowledged_at ts?`. **grant_batch_item** — `grant_batch_id →`, `access_grant_id →`, `action text` (arm, revoke), `verifier bytes` (each device has its own key), `acknowledged_at ts?`, `last_rejection_sequence bigint?`.
+
+Payment, grant and unlock columns added by the domain work, to be folded into the entries above when their tables are built:
+
+- **payment**: `subject_kind` gains `storage_extension`. `provider_reference` becomes `prompt_reference text?` (**U** with provider). Adds `account_reference text?`, `prompt_sent_at ts?`, `first_heard_at ts?`, `settled_at ts?`, `reported_amount num?`, `reported_currency text?`, `confirmed_amount num?`, `confirmed_currency text?`, `reported_receipt text?`, `confirmed_receipt text?`, `paid_but_unsettled bool`, `held_amount num?`, `held_currency text?`, `returns_held_money bool` (on refunds), `query_due bool`, `queries_asked int`, `next_query_at ts?` **I**.
+- **payment_query** (new): `payment_id →`, `provider text`, `asked_at ts` **I**, `answered_at ts?`. Its id is the query id.
+- **payment_event**: `provider_event_id` is the prompt reference plus a hash of verdict, amount and receipt, because M-Pesa sends no id.
+- **unlock_command**: adds `device_id →`, `unknown_since ts?`, `closed_since_unknown bool`, `case_raised_at ts?`; `nonce` becomes `bytes` **U**.
+- **case**: for finance cases raised by a payment, unique (payment_id, reason).
 
 **access_log** **A** — `location_id →?`, `compartment_id →?`, `parcel_id →?`, `actor_kind text` (grant, user, device, override), `actor_id uuid?`, `action text` (collect, deposit, handover, return, service, override, code_rejected, tamper), `outcome text`, `device_event_id →?`, `occurred_at ts I`, `reason text?`.
 
@@ -162,7 +170,7 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 ## 8. Money
 
-**payment** **v** — `subject_kind text` (parcel, invoice, fee_topup), `subject_id uuid I`, `direction text` (in, out), `kind text` (platform_fee, storage_extension, subscription, site_rent, penalty, refund), `amount num`, `currency`, `method text` (mpesa_stk, mpesa_paybill, bank_transfer, card), `status text`, `provider text`, `provider_reference text?` (**U** with provider), `idempotency_key text U`, `payer_phone text?`, `refund_of →?`, `unknown_since ts?`. Check: `amount > 0`. No kind for pay-on-delivery exists.
+**payment** **v** — `subject_kind text` (parcel, invoice, fee_topup), `subject_id uuid I`, `direction text` (in, out), `kind text` (platform_fee, storage_extension, subscription, site_rent, penalty, refund), `amount num`, `currency`, `method text` (mpesa_stk, mpesa_paybill, airtel_money, bank_transfer, pesalink, crypto, card), `status text`, `provider text`, `provider_reference text?` (**U** with provider), `idempotency_key text U`, `payer_phone text?`, `refund_of →?`, `unknown_since ts?`. Check: `amount > 0`. No kind for pay-on-delivery exists.
 
 **payment_event** **A** — `payment_id →?`, `provider text`, `provider_event_id text` (**U** with provider), `raw json`, `received_at ts`, `applied bool`.
 

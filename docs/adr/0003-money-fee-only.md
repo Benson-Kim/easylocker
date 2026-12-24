@@ -8,7 +8,7 @@ Status: accepted, 2026-12-24
 
 ## Decision
 
-Prepaid by default. The platform collects only its own fee, by M-Pesa. Pay-on-delivery is paid by the recipient to the seller's own till, recorded as `cod_expected` and reconciled; it is never held by the platform or carried by a rider. No field device can mark anything paid.
+Prepaid by default. The platform collects only its own fee. The methods are in ADR 0018. Pay-on-delivery is paid by the recipient to the seller's own till, recorded as `cod_expected` and reconciled; it is never held by the platform or carried by a rider. No field device can mark anything paid.
 
 ## Consequences
 

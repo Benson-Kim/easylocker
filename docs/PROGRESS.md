@@ -9,3 +9,4 @@ One line per finished prompt.
 - P08, contracts half (2026-12-24): `packages/contracts` generated from the API with `make contracts`; `make check` fails when it is stale.
 - P04 (2026-12-24): CI workflow, secret scan, dependency audit with dated exceptions, pinned-action and stable-version guards, and `docs/runbooks/repo.md`; not yet run on GitHub.
 - P05 and P06 (2026-12-24): database roles, migrations and private Postgres; shared kernel with keyed idempotency, scope guard, versioned saves, audit, outbox worker with lanes, and runbooks in `docs/runbooks/`; not yet run on GitHub.
+- P17, P28 and P32, domain part (2026-12-24): payment, access grant and unlock command state machines with a scripted payment gateway, after deep review; storage, routes and adapters still to do.
