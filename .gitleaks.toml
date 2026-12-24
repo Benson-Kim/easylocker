@@ -5,15 +5,28 @@ useDefault = true
 
 [[rules]]
 id = "connection-string-password"
-description = "Connection string with an embedded password for a host that is not local"
-regex = '''(?i)\b(?:postgres(?:ql)?|redis|rediss|amqps?|mysql)(?:\+[a-z0-9]+)?://[^\s:/@'"]*:([^\s/@'"]+)@[^\s'"]+'''
+description = "Data store URL with an embedded password for a host that is not local"
+regex = '''(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?)(?:\+[a-z0-9]+)?://[^\s:/@'"]*:([^\s@'"]+)@[^\s'"]+'''
 secretGroup = 1
-keywords = ["postgres", "redis", "amqp", "mysql"]
+keywords = ["postgres", "mysql", "mariadb", "mongodb", "redis", "amqp"]
 
 [[rules.allowlists]]
 description = "Local hosts and unfilled placeholders"
 regexTarget = "match"
 regexes = [
-  '''@(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:/|$)''',
-  '''://CHANGE_ME:CHANGE_ME@''',
+  '''^[^@]*@(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:/|$)''',
+  '''^[^@:]*://CHANGE_ME:CHANGE_ME@''',
+  '''^[^@:]*://[^@:]*:<[a-z_-]+>@''',
 ]
+
+[[rules]]
+id = "web-url-password"
+description = "Web URL with an embedded password for a host that is not local"
+regex = '''(?i)\bhttps?://[^\s:/@'"]+:([^\s/@'"]+)@[^\s'"]+'''
+secretGroup = 1
+keywords = ["http"]
+
+[[rules.allowlists]]
+description = "Local hosts"
+regexTarget = "match"
+regexes = ['''^[^@]*@(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:/|$)''']

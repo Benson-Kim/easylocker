@@ -1,9 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-gitleaks="$(realpath "${1:?usage: scan-secrets.sh <gitleaks binary>}")"
+usage="usage: scan-secrets.sh <gitleaks binary> [--staged]"
+gitleaks="$(realpath "${1:?$usage}")"
+mode="${2:-all}"
 cd "$(git rev-parse --show-toplevel)"
-config="$PWD/.gitleaks.toml"
+
+options=(
+  --no-banner
+  --redact
+  --verbose
+  --ignore-gitleaks-allow
+  --max-archive-depth 2
+  --config "$PWD/.gitleaks.toml"
+  --gitleaks-ignore-path "$PWD/.gitleaksignore"
+)
+
+case "$mode" in
+  --staged) exec "$gitleaks" git "${options[@]}" --pre-commit --staged . ;;
+  all) ;;
+  *)
+    echo "$usage" >&2
+    exit 2
+    ;;
+esac
 
 snapshot="$(mktemp -d)"
 trap 'rm -rf "$snapshot"' EXIT
@@ -17,7 +37,7 @@ git ls-files --cached --others --exclude-standard -z |
 
 status=0
 echo "Commits reachable from HEAD:"
-"$gitleaks" git --no-banner --redact --verbose --config "$config" --log-opts=HEAD . || status=1
+"$gitleaks" git "${options[@]}" --log-opts="-m HEAD" . || status=1
 echo "Tracked and unignored files:"
-(cd "$snapshot" && "$gitleaks" dir --no-banner --redact --verbose --config "$config" .) || status=1
+(cd "$snapshot" && "$gitleaks" dir "${options[@]}" .) || status=1
 exit "$status"

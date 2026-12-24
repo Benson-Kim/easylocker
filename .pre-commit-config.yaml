@@ -7,8 +7,7 @@ repos:
         language: system
         entry: >-
           bash -c '.github/scripts/install-tool.sh gitleaks .make/bin &&
-          .make/bin/gitleaks git --pre-commit --staged --redact --verbose
-          --no-banner --config .gitleaks.toml .'
+          .github/scripts/scan-secrets.sh .make/bin/gitleaks --staged'
         pass_filenames: false
         always_run: true
       - id: ruff-check

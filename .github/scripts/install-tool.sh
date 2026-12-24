@@ -29,15 +29,23 @@ case "$tool" in
     ;;
 esac
 
-target="$directory/$tool-$version"
-if [[ ! -x "$target" ]]; then
-  work="$(mktemp -d)"
-  trap 'rm -rf "$work"' EXIT
-  curl --fail --silent --show-error --location --proto '=https' \
+mkdir -p "$directory"
+work="$(mktemp -d "$directory/.install.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+
+verified() {
+  echo "$sha256  $1" | sha256sum --check --status
+}
+
+if ! { [[ -f "$directory/$archive" ]] && verified "$directory/$archive"; }; then
+  curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
     --connect-timeout 10 --max-time 120 --retry 3 --output "$work/$archive" "$url"
-  echo "$sha256  $work/$archive" | sha256sum --check --quiet
-  tar -xzf "$work/$archive" -C "$work" "$tool"
-  mkdir -p "$directory"
-  install -m 0755 "$work/$tool" "$target"
+  if ! verified "$work/$archive"; then
+    echo "$archive does not match its pinned SHA-256" >&2
+    exit 1
+  fi
+  mv -f "$work/$archive" "$directory/$archive"
 fi
-ln -sfn "$tool-$version" "$directory/$tool"
+tar -xzf "$directory/$archive" -C "$work" "$tool"
+chmod 0755 "$work/$tool"
+mv -f "$work/$tool" "$directory/$tool"
