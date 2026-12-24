@@ -27,6 +27,8 @@ Every pull request into `develop`, `release` or `main` runs `.github/workflows/c
 
 As of 2026-12-24 these workflows have never run on GitHub. actionlint accepts them and their commands pass locally, except where this runbook says otherwise. Expect to correct something on the first pull request.
 
+The `check` job installs PostgreSQL 19 on the runner from the PostgreSQL project's signed apt repository and starts the same private cluster as a development machine (`make db-start`). Exact apt versions disappear from that repository, so the minor version floats within 19 and the job prints which one it got. The apt steps could not be tested on a development machine; if the first run fails there, start with the `Install PostgreSQL 19` step. Redis runs as a service container pinned by digest.
+
 The field app is not built in CI yet. Its build job waits for the field app work; until then only its lint, types and tests are checked.
 
 The workflow uses no repository secrets, its token can only read contents, and it never uses `pull_request_target`. Keep it that way: a pull request from a fork runs code nobody has reviewed.
@@ -118,7 +120,8 @@ Other pins:
 
 - **Actions:** find the commit of the new release with `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<version>*'`. If a `^{}` line is shown, use its SHA. Change the SHA and the version comment together, then run `make verify-pins`.
 - **gitleaks and actionlint:** change the version and the SHA-256 in `install-tool.sh`, taking the SHA-256 from the release's checksums file.
-- **Service images:** change the tag and digest in `ci.yml`, and the tag in `infra/docker-compose.yml`.
+- **Redis:** change the tag and digest in `ci.yml`, and the tag in `infra/docker-compose.yml`.
+- **PostgreSQL major version:** change the package name and path in `ci.yml`, the default program path used by the database tests, and the tag in `infra/docker-compose.yml`.
 - **Python and Node:** change `.python-version` or `.nvmrc`. The Python version is also in `ruff.toml`, `mypy.ini` and each `pyproject.toml`.
 
 The tools lockfile is not part of `make audit`. On Python 3.10 it holds `filelock` 4.1.0, which has published advisories whose fixes need Python 3.11. So known-vulnerable code is present in the tools environment, on development machines and in the `audit` and `workflows` jobs. Python 3.10 itself is past end of life; moving off it is the owner's decision. Until then audit the file by hand, and add it to `make audit` after the move:

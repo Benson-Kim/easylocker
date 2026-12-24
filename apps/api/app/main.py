@@ -1,14 +1,80 @@
-from fastapi import FastAPI
+import logging
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI
+
+from app.consumers import CONSUMERS
+from app.shared.clock import Clock, SystemClock
+from app.shared.consumers import Consumers
+from app.shared.engine import build_engine, build_sessions
+from app.shared.http.errors import ErrorBody, install_error_handlers
+from app.shared.http.health import router as health_router
+from app.shared.http.kernel import Kernel
+from app.shared.http.middleware import MAX_BODY_BYTES, BodyLimit, RequestEnvelope
+from app.shared.http.writes import refuse_unstorable_views
+from app.shared.logs import configure_logging, log_event
+from app.shared.settings import Settings, get_settings
+from app.shared.uow import Transactions
+
+logger = logging.getLogger(__name__)
+
+FEATURE_ROUTERS: Sequence[APIRouter] = ()
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="EasyLocker API")
+def create_app(
+    settings: Settings | None = None,
+    clock: Clock | None = None,
+    *,
+    routers: Sequence[APIRouter] = FEATURE_ROUTERS,
+    consumers: Consumers = CONSUMERS,
+) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        configure_logging()
+        active = settings or get_settings()
+        engine = build_engine(str(active.database_url))
+        app.state.kernel = Kernel(
+            settings=active,
+            engine=engine,
+            transactions=Transactions(build_sessions(engine), consumers),
+            clock=clock or SystemClock(),
+            hasher=active.request_hasher,
+        )
+        if active.in_development:
+            _publish_documentation(app)
+        if active.stub_actor_enabled:
+            log_event(logger, logging.WARNING, "app.stub_actor_enabled")
+        log_event(logger, logging.INFO, "app.started", environment=active.environment)
+        yield
+        engine.dispose()
 
-    @app.get("/health/live")
-    def live() -> dict[str, str]:
-        return {"status": "ok"}
-
+    app = FastAPI(
+        title="EasyLocker API",
+        lifespan=lifespan,
+        openapi_url=None,
+        docs_url=None,
+        redoc_url=None,
+        responses={
+            413: {"model": ErrorBody, "description": f"The body is over {MAX_BODY_BYTES} bytes."},
+            422: {"model": ErrorBody},
+            "default": {"model": ErrorBody},
+        },
+    )
+    app.add_middleware(BodyLimit)
+    app.add_middleware(RequestEnvelope)
+    install_error_handlers(app)
+    for router in (health_router, *routers):
+        refuse_unstorable_views(router.routes)
+        app.include_router(router)
     return app
+
+
+def _publish_documentation(app: FastAPI) -> None:
+    if app.openapi_url is None:
+        app.openapi_url = "/openapi.json"
+        app.docs_url = "/docs"
+        app.setup()
 
 
 app = create_app()

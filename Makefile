@@ -12,7 +12,7 @@ TOOLS_READY := $(TOOLS_VENV)/.installed
 PIP_COMPILE := $(BIN)/pip-compile -q --generate-hashes --allow-unsafe --strip-extras $(foreach p,$(UPGRADE),--upgrade-package $(p))
 COMPOSE := docker compose --env-file .env -f infra/docker-compose.yml
 
-.PHONY: help install install-py install-js lock up up-docker down-docker migrate check check-py check-js format lock-tools tools build-web audit secrets workflows verify-pins ci
+.PHONY: help install install-py install-js lock up up-docker down-docker db-start db-stop migrate check check-py check-js format lock-tools tools build-web audit secrets workflows verify-pins ci
 
 help:
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -42,7 +42,13 @@ up-docker: ## Start postgres, redis and mailpit in containers instead
 down-docker:
 	$(COMPOSE) down
 
-migrate: ## Apply database migrations
+db-start: ## Start a project-local Postgres under .local/ (DB_PORT overrides the port)
+	cd apps/api && ../../$(BIN)/python -m devdb.local start
+
+db-stop: ## Stop the project-local Postgres; its data is kept
+	cd apps/api && ../../$(BIN)/python -m devdb.local stop
+
+migrate: ## Apply database migrations as the owner role in MIGRATION_DATABASE_URL
 	cd apps/api && ../../$(BIN)/alembic upgrade head
 
 format: ## Rewrite files to the house format
