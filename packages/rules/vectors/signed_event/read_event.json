@@ -2,7 +2,7 @@
   "format_version": 1,
   "description": "What the receiver makes of one event. The algorithm and the key come from the registration, never from the event",
   "rule": "read_event",
-  "runtimes": ["simulator", "field_app", "firmware"],
+  "runtimes": ["python", "simulator", "field_app", "firmware"],
   "cases": [
     {
       "name": "ed25519: genuine",

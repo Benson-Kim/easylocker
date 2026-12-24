@@ -1,0 +1,66 @@
+# Custody: design
+
+Devices report hand-offs in signed logs. This feature stores the logs, judges each event with the shared rule in `packages/rules`, and moves the parcel when the rule says so.
+
+## The path of a batch
+
+1. `ReceiveBatch` stores every entry in one transaction, with the device row locked. An entry that is unreadable, foreign, too far ahead or a second one under its number goes to `stray_event` when it has no number of its own.
+2. `Applier.judge_next` judges one event in one transaction, strictly by number. It stops at a gap.
+3. The answer says what became of each entry, up to which number everything is held, and the lowest number at which another event is held.
+
+A request judges at most 500 events. The job `custody.judge_waiting` goes on from there, and also after a crash.
+
+Locks are taken in this order: device, parcel, grant.
+
+## What an event can become
+
+| Rule says | Written in the same transaction |
+|---|---|
+| `APPLY` | Parcel moved through `Parcel.apply_custody`, `custody_event`, grant spent, access log, outbox, then the parcel's waiting events are judged again |
+| `DUPLICATE` | The first half of a pair becomes confirmed |
+| `PENDING` | Nothing moves. Judged again after every movement of the parcel, and by `custody.recheck_pending` when the window ends |
+| `CONFLICT`, `QUARANTINED` | A `custody_exception` for support |
+
+If the rule accepts and the parcel's own rules refuse, the outcome is `WRONG_STATE` and `detail` names the refusal.
+
+A fault of ours never becomes an exception. `ApplyFaultError` leaves the event `received`, stops that device's log, writes `custody.log_stopped` and is tried again by the job. When a partner is not available the whole batch answers 503. What was stored stays stored, and the device sends the batch again.
+
+## What people decide
+
+Accepting a refused event applies it through the parcel now, spends no grant and writes `CORRECTIVE`. Rejecting writes `CORRECTIVE` with the same holder on both sides. Neither edits an earlier row. Nobody decides about a device they use or paired. A gap can be closed once its alert is due, with the exact numbers the person saw.
+
+## Ports
+
+| Port | Answered today by | Needs |
+|---|---|---|
+| `Parcels` | `app/partners/custody.py`, over the real aggregate, real places and real people | Nothing |
+| Its payment facts | `NoFeePaid`: a fee is owed while the parcel is `BOOKED`, and nobody paid on delivery | `facts_for(record)` from the payment tables, read once for each event in the applier's transaction |
+| `Grants` | `NoGrants`: no code was ever issued | `for_event` locks the grant and sets `sent_to_device` and `locked_at_ms`. `consume` runs in the same transaction, never refuses, and revokes the replacement of a replaced grant. `revoke_all_on` may be repeated |
+| `PaperCodes` | `NoPaperCodes`: no manifest was printed | A manifest line with this code, hand-over and parcel |
+| `Compartments` | `NoCompartments`: no locker is fitted | The compartments of a locker, the location of each, and which parcel one is reserved for |
+
+The answers are the same in every environment. They are true today, so an event that uses a code is `BAD_GRANT`, and a parcel whose fee is owed cannot be collected (`WRONG_STATE`). The fakes in `fakes.py` are for tests.
+
+## Places
+
+Everything here commits with the event, or not at all.
+
+| Movement | The parcel's place |
+|---|---|
+| To its destination | The reservation becomes occupied. Without one it is occupied all the same and `ParcelAtPoint` says `over_capacity`. The audit entry says whether the location is over its limit |
+| Through a hub | The reservation at the destination stays. The hub counts nothing |
+| Out of the place it is in | Freed |
+| Handed over, on its way back, returned, or in the platform's custody | Freed, also when only reserved |
+| `PUT_BACK` | Taken again and kept as evidence |
+
+The time to collect is `pickup.staffed_window_hours` or `pickup.locker_window_hours`, counted in opening hours. A location without opening hours is counted around the clock.
+
+## Invariants
+
+I01 to I07, I09, I41, I65 and I66, each by the test that `docs/domain/invariants.md` names.
+
+## Left for later
+
+- A parcel on its way back takes no place where it waits.
+- `ATTEMPT_FAILED` is stored and changes nothing.
+- The dispute window is a constant of 30 minutes.

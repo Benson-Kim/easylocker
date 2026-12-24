@@ -382,8 +382,11 @@ def test_both_parcel_capacities_answer_alike(places: Places, real: bool) -> None
     assert refusal(lambda: capacity.reserve(two, there, HUGE)) == "parcel_does_not_fit"
     assert refusal(lambda: capacity.reserve(two, uuid4(), SMALL)) == "not_found"
     assert refusal(lambda: capacity.keep_as_evidence(one)) == "parcel_not_there"
+    assert capacity.vacate(one) is False
     assert capacity.occupy(one, here).unexpected is False
     assert capacity.occupy(two, here).over_limit is True
     assert refusal(lambda: capacity.reserve(one, here, SMALL)) == "parcel_already_held"
     assert capacity.release(one) is True
     assert capacity.release(one) is False
+    assert capacity.vacate(two) is True
+    assert capacity.vacate(two) is False

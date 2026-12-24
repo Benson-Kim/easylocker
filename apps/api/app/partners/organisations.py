@@ -3,7 +3,11 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.features.identity.queries import organisation_names, organisation_status
+from app.features.identity.queries import (
+    are_active_members,
+    organisation_names,
+    organisation_status,
+)
 from app.features.parcels.ports import RiderCard
 
 
@@ -33,3 +37,12 @@ class NoFlaggedRecipients:
 
     def must_prepay(self, phone: str) -> bool:
         return False
+
+
+class StaffApprovers:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def are_staff(self, person_ids: tuple[str, ...], organisation_id: str) -> bool:
+        people = {UUID(person) for person in person_ids}
+        return are_active_members(self._session, people, UUID(organisation_id))

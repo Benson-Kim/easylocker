@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "easylocker-rules"
 version = "0.0.0"
 requires-python = ">=3.10"
+dependencies = ["cryptography"]
 
 [tool.setuptools.packages.find]
 include = ["easylocker_rules*"]

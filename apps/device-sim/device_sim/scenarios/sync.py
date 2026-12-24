@@ -19,6 +19,7 @@ from device_sim.faults import (
 )
 from device_sim.journal import PowerCut
 from device_sim.payloads import HolderRef
+from device_sim.requests import SyncRequest
 from device_sim.scenarios.base import Scenario
 from device_sim.scenarios.worked_examples import PHONE_HEARTBEAT
 from device_sim.stage import (
@@ -32,7 +33,7 @@ from device_sim.stage import (
     conflict,
     quarantined,
 )
-from device_sim.wire import BatchAck, DeviceEvent, EventBatch
+from device_sim.wire import BatchAck, DeviceEvent
 
 
 def _hand_ins(stage: Stage, phone: Unit, shop: HolderRef, count: int) -> list[DeviceEvent]:
@@ -50,7 +51,7 @@ def phone_offline_all_day(stage: Stage) -> None:
     parcel = stage.parcel("READY")
     collect = stage.issue([phone], parcel, "COLLECT", parcel.seller, phone.holder)
     other = stage.parcel("IN_TRANSIT", phone.holder)
-    offline: Offline[EventBatch, BatchAck] = Offline(
+    offline: Offline[SyncRequest, BatchAck] = Offline(
         stage.clock, stage.clock.now_ms(), stage.clock.now_ms() + DAY_MS // 2
     )
     stage.at(9)

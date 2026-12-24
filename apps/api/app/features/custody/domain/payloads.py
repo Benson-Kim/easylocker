@@ -1,0 +1,238 @@
+"""What a payload of each kind holds. Every field is present, and null when it has no value, so one
+fact has one form and one hash."""
+
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any, cast, get_args
+
+from easylocker_rules import CustodyEvent, Holder
+from easylocker_rules.custody import EventKind, HolderKind
+
+Check = Callable[[Any], bool]
+Fields = Mapping[str, Check]
+
+_UUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def _id(value: Any) -> bool:
+    """One spelling for each id, or two spellings would be two parcels."""
+    return isinstance(value, str) and _UUID.fullmatch(value) is not None
+
+
+def _text(value: Any) -> bool:
+    return isinstance(value, str) and 1 <= len(value) <= 200
+
+
+def _whole(least: int, most: int | None = None) -> Check:
+    return lambda value: type(value) is int and value >= least and (most is None or value <= most)
+
+
+def _flag(value: Any) -> bool:
+    return isinstance(value, bool)
+
+
+def _maybe(check: Check) -> Check:
+    return lambda value: value is None or check(value)
+
+
+def _among(*names: str) -> Check:
+    return lambda value: isinstance(value, str) and value in names
+
+
+def _record(fields: Fields) -> Check:
+    return lambda value: (
+        isinstance(value, dict)
+        and value.keys() == fields.keys()
+        and all(check(value[name]) for name, check in fields.items())
+    )
+
+
+def _list_of(check: Check) -> Check:
+    return lambda value: isinstance(value, list) and all(check(item) for item in value)
+
+
+def _two_people(value: Any) -> bool:
+    return _list_of(_id)(value) and len(set(value)) >= 2
+
+
+_HOLDER = _record({"kind": _among(*get_args(HolderKind)), "id": _id})
+_MOVEMENT: Fields = MappingProxyType(
+    {
+        "parcel_id": _id,
+        "leg_id": _maybe(_id),
+        "from_holder": _HOLDER,
+        "to_holder": _HOLDER,
+        "handover_id": _id,
+        "grant_id": _maybe(_id),
+        "position": _maybe(
+            _record(
+                {
+                    "lat_e7": _whole(-900_000_000, 900_000_000),
+                    "lon_e7": _whole(-1_800_000_000, 1_800_000_000),
+                    "accuracy_m": _whole(0),
+                }
+            )
+        ),
+        "distance_to_place_m": _maybe(_whole(0)),
+        "evidence_refs": _list_of(
+            _record(
+                {
+                    "kind": _among("PHOTO", "SIGNATURE"),
+                    "sha256": lambda value: (
+                        isinstance(value, str) and _SHA256.fullmatch(value) is not None
+                    ),
+                }
+            )
+        ),
+    }
+)
+_DOOR = _record(
+    {
+        "opened_sequence": _maybe(_whole(1)),
+        "closed_sequence": _maybe(_whole(1)),
+        "occupied": _maybe(_flag),
+    }
+)
+
+CUSTODY_FIELDS: Mapping[str, Fields] = MappingProxyType(
+    {
+        "COLLECT": _MOVEMENT,
+        "TRANSFER": _MOVEMENT,
+        "DEPOSIT": {**_MOVEMENT, "door": _DOOR},
+        "HANDOVER": _MOVEMENT,
+        "PUT_BACK": {**_MOVEMENT, "item_inside": lambda value: value is True},
+        "RETURN": _MOVEMENT,
+        "RETURN_HANDOVER": _MOVEMENT,
+        "TAKE_CUSTODY": {**_MOVEMENT, "approver_ids": _two_people, "reason": _text},
+        "MANUAL": {
+            **_MOVEMENT,
+            "stated_at_ms": _whole(0),
+            "keyed_by": _text,
+            "paper_code": _maybe(_text),
+        },
+    }
+)
+
+OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
+    {
+        "ATTEMPT_FAILED": {
+            "parcel_id": _id,
+            "leg_id": _maybe(_id),
+            "reason": _among("NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED"),
+        },
+        "DOOR_OPENED": {
+            "compartment_id": _id,
+            "cause": _among("GRANT", "COMMAND", "UNCOMMANDED", "FOUND_AT_BOOT"),
+            "grant_id": _maybe(_id),
+            "command_id": _maybe(_id),
+        },
+        "DOOR_CLOSED": {"compartment_id": _id, "occupied": _maybe(_flag)},
+        "CODE_ACCEPTED": {"compartment_id": _id, "grant_id": _id},
+        "CODE_REJECTED": {
+            "reason": _among(
+                "WRONG_CODE", "ALREADY_USED", "LOCKED", "NOT_YET_VALID", "EXPIRED", "KEYPAD_LOCKED"
+            ),
+            "grant_id": _maybe(_id),
+        },
+        "CONTENTS_UNKNOWN": {
+            "compartment_id": _id,
+            "grant_id": _id,
+            "parcel_id": _id,
+            "reason": _among("DOOR_NOT_SEEN_OPEN", "POWER_LOST", "ANOTHER_CODE_USED"),
+            "occupied": _maybe(_flag),
+        },
+        "TAMPER": {
+            "reason": _among("DOOR_OPENED_UNCOMMANDED", "COMMAND_FLOOD"),
+            "compartment_id": _maybe(_id),
+        },
+        "HEARTBEAT": {
+            "battery_pct": _whole(0, 100),
+            "mains": _flag,
+            "unsynced": _whole(0),
+            "booted": _flag,
+            "open_compartment_ids": _list_of(_id),
+        },
+        "OPEN_FAILED": {
+            "compartment_id": _id,
+            "reason": _among("LOCK_DID_NOT_MOVE", "DOOR_NOT_SEEN_OPEN", "POWER_LOST"),
+            "grant_id": _maybe(_id),
+            "command_id": _maybe(_id),
+        },
+    }
+)
+
+
+@dataclass(frozen=True)
+class DoorProof:
+    """Numbers of the controller's own door events. Both are None when the power was out."""
+
+    opened_sequence: int | None
+    closed_sequence: int | None
+    occupied: bool | None
+
+
+@dataclass(frozen=True)
+class CustodyReport:
+    """A custody event as a device reported it, with what only some kinds carry."""
+
+    event: CustodyEvent
+    fields: Mapping[str, Any]
+
+    @property
+    def stated_at_ms(self) -> int | None:
+        return self.fields.get("stated_at_ms")
+
+    @property
+    def paper_code(self) -> str | None:
+        return self.fields.get("paper_code")
+
+    @property
+    def door(self) -> DoorProof | None:
+        door = self.fields.get("door")
+        return DoorProof(**door) if door else None
+
+    @property
+    def item_inside(self) -> bool:
+        return self.fields.get("item_inside") is True
+
+    @property
+    def approver_ids(self) -> tuple[str, ...]:
+        return tuple(self.fields.get("approver_ids", ()))
+
+    @property
+    def reason(self) -> str:
+        return str(self.fields.get("reason", ""))
+
+
+@dataclass(frozen=True)
+class Observation:
+    """An event that moves no parcel."""
+
+    kind: str
+    fields: Mapping[str, Any]
+
+
+def read_payload(
+    kind: str, payload: Mapping[str, Any], occurred_at_ms: int
+) -> CustodyReport | Observation | None:
+    """None for an unknown kind, and for a payload that does not match its kind exactly."""
+    if kind in CUSTODY_FIELDS:
+        if not _record(CUSTODY_FIELDS[kind])(payload):
+            return None
+        event = CustodyEvent(
+            kind=cast(EventKind, kind),
+            parcel_id=payload["parcel_id"],
+            leg_id=payload["leg_id"],
+            from_holder=Holder(**payload["from_holder"]),
+            to_holder=Holder(**payload["to_holder"]),
+            handover_id=payload["handover_id"],
+            grant_id=payload["grant_id"],
+            occurred_at_ms=occurred_at_ms,
+        )
+        return CustodyReport(event, payload)
+    if kind in OBSERVATION_FIELDS and _record(OBSERVATION_FIELDS[kind])(payload):
+        return Observation(kind, payload)
+    return None

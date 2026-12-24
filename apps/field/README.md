@@ -113,15 +113,52 @@ With the Keystore module as well:
 | Create with a challenge, online and offline                                | A chain that the server accepts, or a key without one                 |
 | Copy all app data to another rooted phone                                  | The copy cannot sign                                                  |
 
-## What the server must do
+## Signing requests (to be built in the app)
 
-None of this exists yet. The words are those of the device registry.
+The server takes pairing and sync requests only when the device has signed them. The app does not do this yet, so today they are refused.
+
+| Request               | Purpose | Key                                            | Also needed                                  |
+| --------------------- | ------- | ---------------------------------------------- | -------------------------------------------- |
+| `POST /devices`       | `pair`  | The new key, the one named in the body         | The person's session and an `Idempotency-Key` |
+| `POST /device-events` | `sync`  | The key of the device named in `device_id`     | Nothing. Send no session                     |
+
+**The header** is `Device-Signature`: 128 characters of lower-case hexadecimal, made as for an event. Ed25519, or P-256 as `r` then low `s`, never DER.
+
+**What is signed** is these bytes, one after the other, with single newlines (0x0A) and none at the end:
+
+```
+easylocker/device-request/v1
+sync
+{the request body, byte for byte as it is sent}
+```
+
+- Turn the body into bytes once, sign those bytes and send those bytes. Letting the network library write the JSON again breaks the signature. The JSON need not be canonical.
+- Nothing else is signed: not the address, the headers or the time. The purpose keeps a pairing request from being used as a sync.
+- `alg` and `key_id` are not sent for a sync. The server takes them from the registration.
+
+**Clock allowance: none.** The server does not compare any time in the request with its own, so a phone with a wrong clock can still sync. `sent_at_ms` is required and is only a note. Each event's `occurred_at_ms` has its own rule: more than `custody.clock_skew_minutes` (10) after the server's receipt is `BAD_TIME`.
+
+**Replay rule.** There is no nonce, and a request sent again is always safe. The server keeps each event once by device and `sequence`, answers a repeat with the same marks, and never applies it twice. The same key paired again gives the same device. So after a lost answer, send again; a new `batch_id` and signature are fine. When repeating a pairing, use the same `Idempotency-Key` only with the same body.
+
+| Answer | Meaning                                                                 | What the app does                                      |
+| ------ | ----------------------------------------------------------------------- | ------------------------------------------------------ |
+| 401    | No signature, a wrong one, or a device the server does not know         | Keep the log. Do not repeat in a loop; show a problem  |
+| 422    | The body has the wrong shape, or a pairing has no signature at all      | Keep the log and report it                             |
+| 503    | Busy, or a part is not available. Some events may be stored already     | Send the same batch again later, with backoff          |
+
+A revoked or suspended device goes on signing. It gets 200 with its `device_status`, and its events are kept for review.
+
+To test it, `request_signature` in each `batch` line of `fixtures/*.jsonl` is the signature over that batch written as JSON with sorted names, no spaces and everything outside ASCII escaped. The simulator's `requests.py` has the same rule in Python.
+
+## What the server does
+
+Built in `apps/api/app/features/devices`. When it pairs, the app may also send `kind`, `locationId`, `appVersion` and `model`.
 
 1. **Register a key.** Take `key`, `claimedProtection` and `replaces`. Store the claim apart from anything an attestation proves. Return a device id, the platform's key and a verifier key. The same public key sent again returns the same device, because the answer can be lost.
 2. **Never put a new key on an old device id.** A new key is a new device record with its own log from number 1. The app refuses a registration that reuses the old id.
 3. **Prove who is asking before accepting `replaces`.** The request is not signed by the old key, which is gone. Ask for a signed-in person and a second proof, such as a supervisor. The old device must belong to the same person or shop.
 4. **Retire the old record in the same transaction**, with the reason `KEY_LOST`, the time and who approved it. Revoke its access grants. Use the highest number the server holds as the revocation point.
-5. **Compare `lastSequence` with that number.** A higher one means events were given up on the phone: open a custody exception for each missing number. Null means the old log is gone: open one for the device.
+5. **Compare `lastSequence` with that number.** A higher one means events were given up on the phone: open one custody exception that names the first and the last missing number. Null means the old log is gone: open one for the device.
 6. **Keep taking the old device's events after the loss**, up to the moment it is retired. The signed-in person sends them, and the signature proves the device. Later ones are kept and go to review.
 7. **Do not treat a loss as fraud.** Count losses by phone model and app version.
 8. **Give support a view** of phones that stopped sending. A phone in `STORE_LOCKED` cannot report it.

@@ -364,6 +364,24 @@ def organisation_names(database: Database, organisations: Collection[UUID]) -> d
     return {found: name for found, name in database.execute(statement)}
 
 
+def are_active_members(
+    database: Database, user_ids: Collection[UUID], organisation_id: UUID
+) -> bool:
+    """Whether every one of these people may act for the organisation now."""
+    members = (
+        select(MemberRow.user_id)
+        .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
+        .where(
+            MemberRow.user_id.in_(user_ids),
+            MemberRow.status == MemberStatus.ACTIVE.value,
+            OrganisationRow.status != OrganisationStatus.CLOSED.value,
+        )
+    )
+    mine = within(members, OrganisationRow, OrganisationRow.id == organisation_id)
+    found = database.scalars(within(mine, MemberRow, Scope.organisation(organisation_id)))
+    return set(found) == set(user_ids)
+
+
 def organisation_status(database: Database, organisation_id: UUID) -> str | None:
     """Holds the organisation's row until the transaction ends, so a suspension either comes
     first and is seen here, or waits for this work to finish."""

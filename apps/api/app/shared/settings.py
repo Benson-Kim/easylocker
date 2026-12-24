@@ -50,6 +50,8 @@ class Settings(CodeSettings):
     request_hash_keys: Keys
     tax_id_keys: Keys
     tax_id_index_key: Keys
+    device_verifier_keys: Keys
+    platform_signing_key: Keys
 
     @property
     def request_hasher(self) -> RequestHasher:
@@ -59,12 +61,28 @@ class Settings(CodeSettings):
     def tax_id_key_ring(self) -> KeyRing:
         return KeyRing.parse(self.tax_id_keys.get_secret_value())
 
+    @property
+    def device_verifier_key_ring(self) -> KeyRing:
+        return KeyRing.parse(self.device_verifier_keys.get_secret_value())
+
     @field_validator("tax_id_index_key")
     @classmethod
     def refuse_a_second_index_key(cls, value: SecretStr) -> SecretStr:
         if len(KeyRing.parse(value.get_secret_value()).keys) != 1:
             raise ValueError("the index is made with exactly one key; see the identity runbook")
         return value
+
+    @field_validator("platform_signing_key")
+    @classmethod
+    def refuse_a_second_signing_key(cls, value: SecretStr) -> SecretStr:
+        if len(KeyRing.parse(value.get_secret_value()).keys) != 1:
+            raise ValueError("devices know exactly one platform key; see the devices runbook")
+        return value
+
+    @property
+    def platform_signing_secret(self) -> bytes:
+        ring = KeyRing.parse(self.platform_signing_key.get_secret_value())
+        return ring.keys[ring.current]
 
     @property
     def tax_id_index_secret(self) -> bytes:

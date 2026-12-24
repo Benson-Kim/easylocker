@@ -55,6 +55,10 @@ class InMemoryCapacity:
     def release(self, parcel_id: UUID) -> bool:
         return self._holds.pop(parcel_id, None) is not None
 
+    def vacate(self, parcel_id: UUID) -> bool:
+        hold = self._holds.get(parcel_id)
+        return hold is not None and hold.is_there and self.release(parcel_id)
+
     def _space(self, location_id: UUID) -> Space:
         if location_id not in self._spaces:
             raise NotFound("Location not found.")

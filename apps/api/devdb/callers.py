@@ -34,6 +34,8 @@ TEST_KEYS = {
         "login_code_keys": "c",
         "tax_id_keys": "x",
         "tax_id_index_key": "i",
+        "device_verifier_keys": "v",
+        "platform_signing_key": "p",
     }.items()
 }
 

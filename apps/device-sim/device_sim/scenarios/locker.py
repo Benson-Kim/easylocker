@@ -14,6 +14,7 @@ from device_sim.faults import (
 )
 from device_sim.journal import PowerCut
 from device_sim.messages import CommandReply, DeviceCommand
+from device_sim.requests import SyncRequest
 from device_sim.scenarios.base import Scenario
 from device_sim.stage import (
     APPLIED,
@@ -25,7 +26,7 @@ from device_sim.stage import (
     ParcelUnit,
     Stage,
 )
-from device_sim.wire import BatchAck, DeviceEvent, EventBatch
+from device_sim.wire import BatchAck, DeviceEvent
 from easylocker_rules import CodeEntry
 
 
@@ -140,7 +141,7 @@ def mass_open(stage: Stage) -> None:
 def locker_offline_all_day(stage: Stage) -> None:
     locker = stage.locker("locker")
     waiting = [_stored(stage, locker, number) for number in (1, 2, 3)]
-    offline: Offline[EventBatch, BatchAck] = Offline(
+    offline: Offline[SyncRequest, BatchAck] = Offline(
         stage.clock, stage.clock.now_ms(), stage.clock.now_ms() + 24 * HOUR_MS
     )
     for hour, item in zip((9, 13, 17), waiting, strict=True):
@@ -209,7 +210,7 @@ def city_outage(stage: Stage) -> None:
     in_locker = _stored(stage, locker, 1)
     moving = stage.parcel("IN_TRANSIT", phone.holder, destination=desk.holder)
     code = stage.issue([desk], moving, "HANDOVER", desk.holder, moving.recipient)
-    dark: Offline[EventBatch, BatchAck] = Offline(
+    dark: Offline[SyncRequest, BatchAck] = Offline(
         stage.clock, stage.clock.now_ms(), stage.clock.now_ms() + 10 * HOUR_MS
     )
     locker.controller.set_mains(False)

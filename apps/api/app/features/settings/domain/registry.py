@@ -43,6 +43,41 @@ CAPACITY_RESERVATION_HOURS = SettingKey(
     DOWN_TO_LOCATION,
     in_use=True,
 )
+CUSTODY_CLOCK_SKEW_MINUTES = SettingKey(
+    "custody.clock_skew_minutes",
+    "How far a device's clock may differ from the server's.",
+    WholeNumber(0, 120),
+    10,
+    in_use=True,
+)
+CUSTODY_GAP_ALERT_HOURS = SettingKey(
+    "custody.gap_alert_hours",
+    "How long a missing device event may stay missing before a ticket is raised.",
+    WholeNumber(1, 24 * 14),
+    24,
+    in_use=True,
+)
+CUSTODY_PAPER_MAX_AGE_DAYS = SettingKey(
+    "custody.paper_max_age_days",
+    "How old the time written on paper may be when it is keyed in.",
+    WholeNumber(1, 60),
+    7,
+    in_use=True,
+)
+CUSTODY_PENDING_WINDOW_HOURS = SettingKey(
+    "custody.pending_window_hours",
+    "How long an event waits for an earlier hand-off from another device.",
+    WholeNumber(1, 24 * 14),
+    48,
+    in_use=True,
+)
+CUSTODY_UNCONFIRMED_ALERT_HOURS = SettingKey(
+    "custody.unconfirmed_alert_hours",
+    "How long a hand-off may be recorded by one side only.",
+    WholeNumber(1, 24 * 14),
+    24,
+    in_use=True,
+)
 PRICING_CURRENCY = SettingKey(
     "pricing.currency",
     "The currency every quote is made in.",
@@ -57,41 +92,34 @@ PRICING_QUOTE_VALID_MINUTES = SettingKey(
     30,
     in_use=True,
 )
+PICKUP_LOCKER_WINDOW_HOURS = SettingKey(
+    "pickup.locker_window_hours",
+    "Hours in service a parcel may wait in a locker.",
+    WholeNumber(1, 24 * 30),
+    48,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
+PICKUP_STAFFED_WINDOW_HOURS = SettingKey(
+    "pickup.staffed_window_hours",
+    "Opening hours a parcel may wait at a point or desk.",
+    WholeNumber(1, 24 * 30),
+    48,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
 
 _KEYS: tuple[SettingKey[Any], ...] = (
     CAPACITY_RESERVATION_HOURS,
     PRICING_CURRENCY,
     PRICING_QUOTE_VALID_MINUTES,
-    SettingKey(
-        "custody.clock_skew_minutes",
-        "How far a device's clock may differ from the server's.",
-        WholeNumber(0, 120),
-        10,
-    ),
-    SettingKey(
-        "custody.gap_alert_hours",
-        "How long a missing device event may stay missing before a ticket is raised.",
-        WholeNumber(1, 24 * 14),
-        24,
-    ),
-    SettingKey(
-        "custody.paper_max_age_days",
-        "How old the time written on paper may be when it is keyed in.",
-        WholeNumber(1, 60),
-        7,
-    ),
-    SettingKey(
-        "custody.pending_window_hours",
-        "How long an event waits for an earlier hand-off from another device.",
-        WholeNumber(1, 24 * 14),
-        48,
-    ),
-    SettingKey(
-        "custody.unconfirmed_alert_hours",
-        "How long a hand-off may be recorded by one side only.",
-        WholeNumber(1, 24 * 14),
-        24,
-    ),
+    CUSTODY_CLOCK_SKEW_MINUTES,
+    CUSTODY_GAP_ALERT_HOURS,
+    CUSTODY_PAPER_MAX_AGE_DAYS,
+    CUSTODY_PENDING_WINDOW_HOURS,
+    CUSTODY_UNCONFIRMED_ALERT_HOURS,
+    PICKUP_LOCKER_WINDOW_HOURS,
+    PICKUP_STAFFED_WINDOW_HOURS,
     SettingKey(
         "grants.code_length",
         "How many digits a one-time code has.",
@@ -140,20 +168,6 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         "How long a started handover holds off the pickup deadline.",
         WholeNumber(0, 120),
         15,
-    ),
-    SettingKey(
-        "pickup.locker_window_hours",
-        "Hours in service a parcel may wait in a locker.",
-        WholeNumber(1, 24 * 30),
-        48,
-        DOWN_TO_LOCATION,
-    ),
-    SettingKey(
-        "pickup.staffed_window_hours",
-        "Opening hours a parcel may wait at a point or desk.",
-        WholeNumber(1, 24 * 30),
-        48,
-        DOWN_TO_LOCATION,
     ),
 )
 

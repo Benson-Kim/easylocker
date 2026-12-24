@@ -18,6 +18,7 @@ from device_sim.grants import GrantVault
 from device_sim.journal import DurableState, Flash, Journal
 from device_sim.messages import GrantBatch, GrantRecord
 from device_sim.payloads import PAYLOADS, CodeRejected, Movement, Payload
+from device_sim.requests import Purpose, SyncRequest, request_body, request_message
 from device_sim.signing import PublicKey, SigningKey
 from device_sim.transport import SyncLink
 from device_sim.wire import BatchAck, DeviceEvent, DeviceStanding, EventBatch
@@ -222,6 +223,13 @@ class SimulatedDevice:
         )
         return self.record(MOVEMENT_OF_PURPOSE[grant.purpose], movement)
 
+    def sign_request(self, purpose: Purpose, body: bytes) -> str:
+        """For the Device-Signature header. The body must then be sent byte for byte."""
+        return self.signing_key.sign(request_message(purpose, body))
+
+    def sign_batch(self, batch: EventBatch) -> SyncRequest:
+        return SyncRequest(batch, self.sign_request("sync", request_body(batch.to_wire())))
+
     def batches(self, size: int = DEFAULT_BATCH_SIZE) -> Sequence[EventBatch]:
         """Every event the server has not acknowledged, oldest first."""
         waiting = self._log.unacknowledged()
@@ -248,7 +256,7 @@ class SimulatedDevice:
             if self.stopped:
                 break
             try:
-                ack = link.exchange(batch)
+                ack = link.exchange(self.sign_batch(batch))
             except LinkUnreachableError:
                 break
             except NoAnswerError:

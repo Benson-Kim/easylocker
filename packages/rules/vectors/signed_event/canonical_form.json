@@ -2,7 +2,7 @@
   "format_version": 1,
   "description": "The one byte form of a signed message, before the domain line is put in front",
   "rule": "canonical_json",
-  "runtimes": ["simulator", "field_app", "firmware"],
+  "runtimes": ["python", "simulator", "field_app", "firmware"],
   "cases": [
     {
       "name": "names are sorted and spaces dropped",

@@ -11,6 +11,7 @@ One hold is one parcel's place at one location, from the reservation until the p
 | `reserve` | not accepting, does not fit, full, or the parcel has a place elsewhere | Repeating it for the same place changes nothing |
 | `occupy` | never, for a location that exists | An arrival is a fact. The answer says when it was unexpected or over the limit |
 | `keep_as_evidence` | the parcel is not there yet | The place stays taken |
+| `vacate` | never | The parcel left. Returns False, and keeps the place, when it was only reserved |
 | `release` | never | Returns False when there was nothing to release |
 
 `DrainLocations` stops new parcels. The location becomes inactive in the transaction that releases its last hold.

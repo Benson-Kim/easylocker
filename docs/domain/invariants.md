@@ -8,7 +8,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 |---|---|---|---|---|
 | I01 | A parcel has exactly one holder | `parcel.holder_kind/holder_id` written only by `CustodyApplier.apply` under `SELECT … FOR UPDATE` on the parcel | `test_custody_property_one_holder` (random interleavings of two devices) | P18 |
 | I02 | A device event is applied at most once | Unique `(device_id, sequence)` on `device_event` | `test_duplicate_batch_is_noop` | P18 |
-| I03 | A hand-off is accepted only from the current holder | Check 10 in `packages/rules` custody rule; otherwise `PENDING` then `CONFLICT` | Shared vectors `custody/not_holder_*.json`; `test_two_devices_claim_one_parcel` (C29) | P08, P18 |
+| I03 | A hand-off is accepted only from the current holder | Check 12 in `packages/rules` custody rule; otherwise `PENDING` then `CONFLICT` | Shared vectors `custody/not_holder_*.json`; `test_two_devices_claim_one_parcel` (C29) | P08, P18 |
 | I04 | A conflict never overwrites | Applier has no branch that changes holder on `CONFLICT`; both events kept | `test_conflict_keeps_both_events_and_holder` | P18 |
 | I05 | Events from one device apply in sequence order | Applier selects the lowest unapplied sequence; gaps wait | `test_gap_waits_then_applies` | P18 |
 | I06 | A malformed or badly signed event blocks nothing else | `QUARANTINED` state; applier continues | `test_poison_event_quarantined` (C33) | P18 |

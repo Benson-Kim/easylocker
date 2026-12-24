@@ -35,9 +35,20 @@ from easylocker_rules.handover_code import (
 from easylocker_rules.identifiers import Identifier, identifier_kinds, normalise_identifier
 from easylocker_rules.parcel_fit import ParcelSize, fit_problems, parcel_fits
 from easylocker_rules.phone import normalise_phone, phone_suffix
+from easylocker_rules.signed_event import (
+    GENESIS_HASH,
+    PUBLISHED_TEST_KEY_IDS,
+    PublicKey,
+    SignedEvent,
+    canonical_json,
+    read_event,
+    read_json,
+)
 from easylocker_rules.tracking_number import generate_tracking_number, parse_tracking_number
 
 __all__ = [
+    "GENESIS_HASH",
+    "PUBLISHED_TEST_KEY_IDS",
     "AppliedHandover",
     "ArmedGrant",
     "CodeEntry",
@@ -59,10 +70,13 @@ __all__ = [
     "KeypadVerification",
     "Parcel",
     "ParcelSize",
+    "PublicKey",
     "Receipt",
+    "SignedEvent",
     "Verification",
     "VerifierState",
     "VerifierStateStore",
+    "canonical_json",
     "credential_for",
     "effective_time_ms",
     "fit_problems",
@@ -76,6 +90,8 @@ __all__ = [
     "parcel_fits",
     "parse_tracking_number",
     "phone_suffix",
+    "read_event",
+    "read_json",
     "rejudge_pending_event",
     "verify_handover_code",
     "verify_keypad_entry",

@@ -32,4 +32,10 @@ def page_request(
     return PageRequest(limit=limit, cursor=cursor)
 
 
+async def raw_body(request: Request) -> bytes:
+    """The body exactly as it was sent, for a signature over it."""
+    return await request.body()
+
+
+RawBody = Annotated[bytes, Depends(raw_body)]
 Paging = Annotated[PageRequest, Depends(page_request)]

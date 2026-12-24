@@ -13,8 +13,9 @@ from device_sim.clock import DAY_MS, HOUR_MS, MINUTE_MS, Clock
 from device_sim.encoding import LARGEST_INTEGER
 from device_sim.errors import BatchRefusedError, PublishedKeyError, UnreadableMessageError
 from device_sim.payloads import CUSTODY_PAYLOADS, Manual, Movement, parse_payload
+from device_sim.requests import SyncRequest
 from device_sim.signing import PUBLISHED_TEST_KEY_IDS, PublicKey
-from device_sim.wire import GENESIS_HASH, BatchAck, DeviceEvent, DeviceStanding, EventBatch
+from device_sim.wire import GENESIS_HASH, BatchAck, DeviceEvent, DeviceStanding
 from easylocker_rules import (
     AppliedHandover,
     CustodyContext,
@@ -298,10 +299,13 @@ class ReferenceServer:
         self._judge_in_order(registration)
         return decision
 
-    def exchange(self, batch: EventBatch) -> BatchAck:
+    def exchange(self, request: SyncRequest) -> BatchAck:
+        batch = request.batch
         registration = self._devices.get(batch.device_id)
         if registration is None:
             raise BatchRefusedError("unknown device")
+        if not registration.public_key.verifies(request.message, request.signature):
+            raise BatchRefusedError("not signed by this device")
         self._batch_count += 1
         numbered = list(zip(registration.numbers(batch.events), batch.events, strict=True))
         repeats = [self._receive(registration, number, event) for number, event in numbered]

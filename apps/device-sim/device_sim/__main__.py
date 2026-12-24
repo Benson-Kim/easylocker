@@ -3,6 +3,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from device_sim.recordings import field_app_files
 from device_sim.scenarios import SCENARIOS
 
 EXIT_MISMATCH = 1
@@ -19,6 +20,8 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("scenario", choices=sorted(SCENARIOS), metavar="scenario")
     run.add_argument("--seed", default="1", help="same seed, same bytes (default: 1)")
     run.add_argument("--out", type=Path, help="write JSON lines here instead of to the screen")
+    record = actions.add_parser("record", help="write the field app's recordings and seeds")
+    record.add_argument("folder", type=Path)
     return parser
 
 
@@ -50,10 +53,18 @@ def _run(name: str, seed: str, out: Path | None) -> int:
     return 0
 
 
+def _record(folder: Path) -> int:
+    for name, content in field_app_files():
+        (folder / name).write_bytes(content)
+    return 0
+
+
 def main(arguments: Sequence[str] | None = None) -> int:
     options = _parser().parse_args(arguments)
     if options.action == "list":
         return _list()
+    if options.action == "record":
+        return _record(options.folder)
     return _run(options.scenario, options.seed, options.out)
 
 

@@ -64,6 +64,10 @@ class CapacityHold:
             uuid4(), parcel_id, location_id, HoldKind.OCCUPIED, size_class, None, None, now, now
         )
 
+    @property
+    def is_there(self) -> bool:
+        return self.released_at is None and self.kind is not HoldKind.RESERVED
+
     def has_expired(self, now: datetime) -> bool:
         return self.released_at is None and self.expires_at is not None and self.expires_at <= now
 
