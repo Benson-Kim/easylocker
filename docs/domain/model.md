@@ -216,7 +216,9 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 | Query | Index |
 |---|---|
 | Seller's parcels, newest first | `parcel (seller_organisation_id, created_at desc, id)` |
-| A seller's parcels by status, destination kind, phone, last four digits | `parcel (seller_organisation_id, …)`, one index each |
+| A seller's parcels by status, destination kind | `parcel (seller_organisation_id, …)`, one index each |
+| Parcels by phone, last four digits, for one seller or for staff | `parcel (recipient_phone, seller_organisation_id)` and the same for the last four digits |
+| Every seller's parcels, for staff | `parcel (created_at, id)`, `parcel (status, created_at, id)` |
 | A seller's parcels that need attention | `parcel (seller_organisation_id, created_at, id) where status in ('BOOKED','DISPUTED','RETURNING')` |
 | Search by words of a recipient's name | GIN on `to_tsvector('simple', recipient_name)`; the same on `saved_recipient.name` |
 | Expiry job | `parcel (pickup_deadline) where status in ('AT_POINT','IN_LOCKER')` |

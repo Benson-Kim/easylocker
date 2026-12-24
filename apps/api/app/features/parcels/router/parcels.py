@@ -37,6 +37,8 @@ from app.features.parcels.wiring import (
     parcel_queries,
     request_return,
 )
+from app.shared.access import Permission
+from app.shared.http.access import requires
 from app.shared.http.dependencies import Paging, RequestModel
 from app.shared.http.reads import SignedInReads
 from app.shared.http.writes import Latest, SignedInWrites, Writes
@@ -149,7 +151,7 @@ def parcel_filter(
     )
 
 
-@router.get("", response_model=ParcelPage)
+@router.get("", response_model=ParcelPage, dependencies=[requires(Permission.PARCELS_READ)])
 def list_parcels(
     reads: SignedInReads,
     partners: Partners,
@@ -165,7 +167,9 @@ def list_parcels(
     )
 
 
-@router.get("/{parcel_id}", response_model=ParcelView)
+@router.get(
+    "/{parcel_id}", response_model=ParcelView, dependencies=[requires(Permission.PARCELS_READ)]
+)
 def read_parcel(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
     actor = reads.context.actor
     return reads.run(
@@ -174,7 +178,12 @@ def read_parcel(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> An
     )
 
 
-@router.post("", status_code=201, response_model=BookingReceipt)
+@router.post(
+    "",
+    status_code=201,
+    response_model=BookingReceipt,
+    dependencies=[requires(Permission.PARCELS_BOOK)],
+)
 def book(sent: NewBooking, writes: SignedInWrites, partners: Partners) -> Any:
     """Refused with `price_changed` when the price moved: `details` then holds the new quote_id
     and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when
@@ -201,7 +210,11 @@ def _standing(uow: UnitOfWork, partners: ParcelPartners, parcel: Parcel) -> dict
     return parcel_answer(queries.one(uow.context.actor, UUID(parcel.id)))
 
 
-@router.post("/{parcel_id}/cancel", response_model=ParcelStanding)
+@router.post(
+    "/{parcel_id}/cancel",
+    response_model=ParcelStanding,
+    dependencies=[requires(Permission.PARCELS_CANCEL)],
+)
 def cancel(parcel_id: UUID, sent: Cancellation, writes: SignedInWrites, partners: Partners) -> Any:
     """Only before collection."""
     command = CancelParcel(parcel_id, sent.version, sent.reason, sent.note)
@@ -213,7 +226,11 @@ def cancel(parcel_id: UUID, sent: Cancellation, writes: SignedInWrites, partners
     )
 
 
-@router.post("/{parcel_id}/return", response_model=ParcelStanding)
+@router.post(
+    "/{parcel_id}/return",
+    response_model=ParcelStanding,
+    dependencies=[requires(Permission.PARCELS_RETURN)],
+)
 def ask_for_return(
     parcel_id: UUID, sent: ReturnRequest, writes: SignedInWrites, partners: Partners
 ) -> Any:

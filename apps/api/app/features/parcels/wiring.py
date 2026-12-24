@@ -23,6 +23,7 @@ from app.features.parcels.ports import (
     Quotes,
     RecipientStandings,
     ReturnLegs,
+    Sellers,
     TrackingNumbers,
 )
 from app.features.parcels.queries import ParcelQueries, RecipientQueries
@@ -43,6 +44,7 @@ class ParcelPartners:
     standings: Callable[[Session], RecipientStandings]
     parties: Callable[[Session], Parties]
     return_legs: Callable[[Session], ReturnLegs]
+    sellers: Callable[[Session], Sellers]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -69,6 +71,7 @@ def book_parcel(uow: UnitOfWork, partners: ParcelPartners) -> BookParcelHandler:
             partners.capacity(uow.session),
             partners.locations(uow.session),
             partners.standings(uow.session),
+            partners.sellers(uow.session),
         ),
         journal(uow),
         country=COUNTRY,

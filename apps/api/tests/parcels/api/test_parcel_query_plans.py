@@ -12,6 +12,7 @@ from devdb.fixtures import Database
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 
+from app.features.identity.domain.roles import OrganisationKind, Role, access_of
 from app.features.parcels.fakes import FakeLocations, FakeParties
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.queries import ParcelFilter, ParcelQueries, RecipientQueries
@@ -27,6 +28,10 @@ CREATE TEMP TABLE maker AS
          (ARRAY['DELIVERED','DELIVERED','DELIVERED','DELIVERED','RETURNED','CANCELLED','AT_HUB',
                 'READY','DELIVERED','BOOKED'])[1 + (n / {SELLERS}) % 10] AS status
   FROM generate_series(1, {TOTAL}) AS n;
+INSERT INTO organisation (id, version, created_at, updated_at, kind, code, legal_type, name,
+  country, phone, status, kyc_level, limits)
+SELECT DISTINCT seller, 1, now(), now(), 'seller', seller::text, 'business', 'Shop', 'KE',
+  '+254700000000', 'active', 0, '{{}}'::jsonb FROM maker;
 INSERT INTO parcel (id, version, created_at, updated_at, seller_organisation_id, tracking_number,
   booked_via, recipient_name, recipient_phone, length_mm, width_mm, height_mm, weight_g, contents,
   prohibited_ack_at, service, destination_kind, destination_location_id, quote_id, price_total,
@@ -47,9 +52,15 @@ FROM (SELECT *, gen_random_uuid() AS id,
 INSERT INTO saved_recipient (id, version, created_at, updated_at, organisation_id, name, phone)
 SELECT gen_random_uuid(), 1, now(), now(), seller, 'Person' || n, '+2547' || lpad(n::text, 8, '0')
 FROM maker;
+UPDATE parcel SET status = 'IN_TRANSIT' WHERE status = 'AT_HUB' AND created_at < '2030-01-02';
 """  # noqa: S608
 
-ACTOR = Actor.person(uuid4(), UUID("00000000-0000-4000-8000-000000000003"), role="seller_admin")
+ACTOR = Actor.person(
+    uuid4(),
+    UUID("00000000-0000-4000-8000-000000000003"),
+    access=access_of([Role.SELLER_ADMIN], OrganisationKind.SELLER),
+)
+STAFF = Actor.person(uuid4(), uuid4(), access=access_of([Role.SUPPORT], OrganisationKind.OPERATOR))
 START = FrozenClock().now().replace(day=1, hour=0)
 
 
@@ -147,6 +158,30 @@ def test_the_common_filters_read_only_what_they_show(
         session, ParcelPolicy(), FakeLocations(), FakeParties(), country="KE", attempt_limit=3
     )
     found = explained(session, lambda: queries.page(ACTOR, wanted, PageRequest()))
+
+    require_narrow(found, most)
+
+
+STAFF_FILTERS = {
+    "nothing": (ParcelFilter(), 30),
+    "status": (ParcelFilter(statuses=["AT_HUB"]), 600),
+    "rare and old status": (ParcelFilter(statuses=["IN_TRANSIT"]), 60),
+    "destination": (ParcelFilter(destination_kinds=["LOCKER"]), 600),
+    "phone": (ParcelFilter(search="0731699757"), 5),
+    "last four digits": (ParcelFilter(search="9757"), 60),
+    "name": (ParcelFilter(search="person4003"), 60),
+}
+
+
+@pytest.mark.parametrize("name", STAFF_FILTERS)
+def test_staff_who_see_every_seller_do_not_read_the_whole_table(
+    session: Session, name: str
+) -> None:
+    wanted, most = STAFF_FILTERS[name]
+    queries = ParcelQueries(
+        session, ParcelPolicy(), FakeLocations(), FakeParties(), country="KE", attempt_limit=3
+    )
+    found = explained(session, lambda: queries.page(STAFF, wanted, PageRequest()))
 
     require_narrow(found, most)
 

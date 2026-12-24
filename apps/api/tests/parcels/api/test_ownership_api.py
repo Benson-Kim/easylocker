@@ -2,8 +2,9 @@ from uuid import uuid4
 
 import pytest
 
-from app.features.parcels.policy import HELD_BY, ParcelPermission, ParcelPolicy
-from app.shared.errors import Forbidden
+from app.features.parcels.policy import ParcelPolicy
+from app.shared.access import Access, Permission
+from app.shared.errors import Forbidden, MissingPermission
 from app.shared.request_context import Actor
 
 
@@ -101,15 +102,43 @@ ROUTES = [
 ]
 
 
-@pytest.mark.parametrize("role", ["rider", "point_staff", "carrier_dispatcher", "operations", ""])
+@pytest.mark.parametrize("role", ["rider", "point_staff", "finance", "system_admin", ""])
 def test_roles_without_the_permission_are_refused_everywhere(seller, belongings, role) -> None:
     outsider = seller.colleague(role)
-    if not role:
-        del outsider.headers["X-Stub-Role"]
     for method, path, body in ROUTES:
         sent = seller.booking() if body == "booking" else body
         response = outsider.send(method, path.format(**belongings), sent)
         assert response.status_code == 403, f"{method} {path}"
+        assert response.json()["error"]["code"] == "missing_permission"
+
+
+@pytest.mark.parametrize("role", ["operations", "support"])
+def test_the_operators_staff_read_every_sellers_parcels_and_change_none(
+    seller, rival, belongings, role
+) -> None:
+    other = rival.book()["id"]
+    staff = seller.colleague(role)
+    staff.organisation_id = str(uuid4())
+
+    seen = staff.get("/parcels").json()["items"]
+    detail = staff.get(f"/parcels/{other}").json()
+
+    assert {item["id"] for item in seen} == {belongings["parcel"], other}
+    assert (detail["can_cancel"], detail["can_request_return"]) == (False, False)
+    assert rival.get(f"/parcels/{other}").json()["can_cancel"] is True
+    for method, path, body in ROUTES:
+        if path.startswith("/parcels") and method == "GET":
+            continue
+        sent = seller.booking() if body == "booking" else body
+        assert staff.send(method, path.format(**belongings), sent).status_code == 403
+
+
+def test_a_carriers_dispatcher_sees_no_sellers_parcels_here(seller, belongings) -> None:
+    dispatcher = seller.colleague("carrier_dispatcher")
+    dispatcher.organisation_id = str(uuid4())
+
+    assert dispatcher.get("/parcels").json()["items"] == []
+    assert dispatcher.get(f"/parcels/{belongings['parcel']}").status_code == 404
 
 
 def test_nobody_gets_in_without_signing_in(client, belongings) -> None:
@@ -127,27 +156,28 @@ def test_staff_see_the_same_parcels_as_their_administrator(seller, belongings) -
 
 
 def test_the_policy_names_a_permission_for_each_question() -> None:
-    policy = ParcelPolicy()
-    questions = [
-        policy.read_parcels,
-        policy.book,
-        policy.cancel,
-        policy.request_return,
-        policy.read_recipients,
-        policy.manage_recipients,
-    ]
-    assert len(questions) == len(ParcelPermission)
-    organisation = uuid4()
-    for role in ("seller_admin", "seller_staff"):
-        actor = Actor.person(uuid4(), organisation, role=role)
-        assert {question(actor).organisation_id for question in questions} == {organisation}
-    refused = [
-        Actor.anonymous(),
-        Actor.device(uuid4(), organisation),
-        Actor.person(uuid4(), organisation, role="support"),
-    ]
-    for actor in refused:
-        for question in questions:
-            with pytest.raises(Forbidden):
-                question(actor)
-    assert set(HELD_BY) == {"seller_admin", "seller_staff"}
+    policy, organisation = ParcelPolicy(), uuid4()
+    questions = {
+        Permission.PARCELS_READ: policy.read_parcels,
+        Permission.PARCELS_BOOK: policy.book,
+        Permission.PARCELS_CANCEL: policy.cancel,
+        Permission.PARCELS_RETURN: policy.request_return,
+        Permission.RECIPIENTS_READ: policy.read_recipients,
+        Permission.RECIPIENTS_MANAGE: policy.manage_recipients,
+    }
+    for permission, question in questions.items():
+        holder = Actor.person(uuid4(), organisation, access=Access(own={permission}))
+        others = Actor.person(
+            uuid4(), organisation, access=Access(own=set(Permission) - {permission})
+        )
+        assert question(holder).organisation_id == organisation
+        for refused in (others, Actor.anonymous(), Actor.device(uuid4(), organisation)):
+            with pytest.raises(MissingPermission):
+                question(refused)
+
+
+def test_a_new_record_needs_one_seller() -> None:
+    everywhere = Actor.person(uuid4(), uuid4(), access=Access(everywhere=set(Permission)))
+    for question in (ParcelPolicy().book, ParcelPolicy().manage_recipients):
+        with pytest.raises(Forbidden, match="Choose the seller"):
+            question(everywhere)

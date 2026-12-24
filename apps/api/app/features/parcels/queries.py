@@ -240,8 +240,9 @@ class ParcelQueries:
             destination=destination,
             handoffs=handoffs,
             has_earlier_handoffs=has_earlier,
-            can_cancel=row.status in ALLOWED_STATES["cancel"],
-            can_request_return=self._grounds(row, legs, destination).reason() is not None,
+            can_cancel=self._policy.may_cancel(actor) and row.status in ALLOWED_STATES["cancel"],
+            can_request_return=self._policy.may_request_return(actor)
+            and self._grounds(row, legs, destination).reason() is not None,
         )
 
     def _grounds(

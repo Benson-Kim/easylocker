@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 
 import pytest
@@ -29,6 +30,16 @@ ROUTES = {
     "POST /organisations/{organisation_id}/members": "users.manage",
     "PUT /organisations/{organisation_id}/members/{member_id}/role": "users.manage",
     "POST /organisations/{organisation_id}/members/{member_id}/remove": "users.manage",
+    "GET /parcels": "parcels.read",
+    "POST /parcels": "parcels.book",
+    "GET /parcels/{parcel_id}": "parcels.read",
+    "POST /parcels/{parcel_id}/cancel": "parcels.cancel",
+    "POST /parcels/{parcel_id}/return": "parcels.return",
+    "GET /recipients": "recipients.read",
+    "POST /recipients": "recipients.manage",
+    "GET /recipients/{recipient_id}": "recipients.read",
+    "PATCH /recipients/{recipient_id}": "recipients.manage",
+    "POST /addresses": "recipients.manage",
 }
 """Who may call each route. A new route is added here, so its rule is a decision someone made."""
 
@@ -71,7 +82,7 @@ def path_for(route: str, person) -> tuple[str, str]:
     method, path = route.split(" ")
     unknown = "00000000-0000-4000-8000-000000000000"
     path = path.replace("{organisation_id}", person.organisation_id)
-    return method, path.replace("{member_id}", unknown).replace("{invitation_id}", unknown)
+    return method, re.sub(r"\{\w+\}", unknown, path)
 
 
 def test_nobody_gets_in_without_signing_in(service, admin) -> None:

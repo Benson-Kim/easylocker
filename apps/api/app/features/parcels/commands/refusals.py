@@ -25,6 +25,15 @@ def recipient_not_found() -> NotFound:
     return NotFound("Saved recipient not found.")
 
 
+def seller_not_active(status: str | None) -> Conflict:
+    reason = (
+        "Your organisation is waiting for approval. You can book once it is approved."
+        if status == "pending"
+        else "Your organisation cannot book parcels now. Contact support."
+    )
+    return Conflict(reason, code="seller_not_active", details={"status": status})
+
+
 def quote_not_found() -> NotFound:
     return NotFound("This quote was not found. Ask for a new price.", code="quote_not_found")
 

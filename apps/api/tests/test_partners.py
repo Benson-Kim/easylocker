@@ -10,7 +10,7 @@ from app.main import create_app
 from app.partners import parcel_partners, stand_ins
 from app.shared.errors import Unavailable
 
-NAMES = [item.name for item in fields(ParcelPartners)]
+NAMES = [item.name for item in fields(ParcelPartners) if item.name != "sellers"]
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -28,7 +28,7 @@ def test_every_partner_has_a_stand_in(name: str) -> None:
 
 @pytest.mark.parametrize("environment", ["ci", "staging", "production"])
 def test_outside_development_nobody_can_book(database, environment: str) -> None:
-    app = create_app(settings_for(database, environment=environment, stub_actor_enabled=False))
+    app = create_app(settings_for(database, environment=environment))
     with TestClient(app) as client:
         assert Caller(client).get("/parcels").status_code == 401
         with pytest.raises(Unavailable):

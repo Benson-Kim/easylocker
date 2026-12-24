@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.features.parcels.commands.recipients import AddAddress
 from app.features.parcels.router.fields import AddressText, Landmark
 from app.features.parcels.wiring import add_address, recipient_queries
+from app.shared.access import Permission
+from app.shared.http.access import requires
 from app.shared.http.dependencies import RequestModel
 from app.shared.http.views import ReadView
 from app.shared.http.writes import Replay, SignedInWrites, replays
@@ -39,7 +41,12 @@ class AddressView(AddressItem, ReadView):
     pass
 
 
-@router.post("", status_code=201, response_model=AddressView)
+@router.post(
+    "",
+    status_code=201,
+    response_model=AddressView,
+    dependencies=[requires(Permission.RECIPIENTS_MANAGE)],
+)
 @replays(
     Replay.rebuilt(
         keep=lambda address: {"id": str(address.id)},

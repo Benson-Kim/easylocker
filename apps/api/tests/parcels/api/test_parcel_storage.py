@@ -102,8 +102,9 @@ def test_a_save_over_a_newer_version_is_refused(real, store, begin, world) -> No
 
 def test_a_taken_tracking_number_leaves_the_transaction_usable(real, store, begin) -> None:
     first = store(real("BOOKED"))
-    clash = replace(real("BOOKED"), tracking_number=first.tracking_number)
-    second = real("BOOKED")
+    seller_id = first.seller_organisation_id
+    clash = replace(real("BOOKED", seller_id), tracking_number=first.tracking_number)
+    second = real("BOOKED", seller_id)
     with begin() as uow:
         parcels = SqlParcels(uow.session, uow.context.now)
         with pytest.raises(TrackingNumberTakenError):

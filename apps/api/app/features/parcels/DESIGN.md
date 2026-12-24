@@ -78,12 +78,13 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 
 | Command | Refusals with a code of their own |
 |---|---|
-| `BookParcel` | `quote_not_found`, `quote_expired`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `location_not_found`, `location_unavailable`, `no_capacity`, `recipient_must_prepay`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
+| `BookParcel` | `seller_not_active`, `quote_not_found`, `quote_expired`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `location_not_found`, `location_unavailable`, `no_capacity`, `recipient_must_prepay`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
 | `CancelParcel` | `not_possible_in_this_state`, `stale_version` |
 | `RequestReturn` | `return_not_possible`, `return_already_planned`, `stale_version` |
 | `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |
 | `AddAddress` | |
 
+- Only an `active` organisation can book. A repeated booking key still returns its first answer after a suspension.
 - Booking reserves space after the parcel is stored, in the same transaction. A refusal undoes everything.
 - A cancelled parcel's space is given back by a consumer of `parcel.cancelled`, which may run twice.
 - The reason of a return comes from the server's facts (`ReturnGrounds`), never from the person asking.
@@ -99,16 +100,18 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 
 ## Permissions
 
-`parcels.read`, `parcels.book`, `parcels.cancel`, `parcels.return`, `recipients.read`, `recipients.manage`. `ParcelPolicy._scope` is the only place that decides whether one is held. The identity feature's registry replaces its body.
+`parcels.read`, `parcels.book`, `parcels.cancel`, `parcels.return`, `recipients.read`, `recipients.manage`. Identity's registry says which roles hold them. Each route names one, and `ParcelPolicy` turns it into the records it reaches: one seller's, or every seller's for the operator's staff.
+
+`can_cancel` and `can_request_return` are true only for someone who holds the permission.
 
 ## What other features supply
 
-`ports.py` lists it. `app/partners.py` chooses who answers. Stand-ins from `fakes.py` serve local and test environments only. Elsewhere parcels answer 503 until the real adapters are named there.
+`ports.py` lists it. `app/partners.py` chooses who answers. Whether a seller is active comes from identity everywhere. Stand-ins from `fakes.py` serve local and test environments only. Elsewhere parcels answer 503 until the real adapters are named there.
 
 ## Left out on purpose
 
 - Correcting a phone, refusing before dispatch, the share link and photos have no command or route yet.
-- Foreign keys to organisations, locations and devices wait for those tables.
+- Foreign keys to locations and devices wait for those tables. Those to a leg's carrier and payee wait until the stand-ins stop inventing organisations.
 - `recipient_phone_hash` waits for its first reader and an index key.
 - A seller cannot call back a parcel on its way without grounds.
 - The timeline does not say what proof was taken. That is on `custody_event`.

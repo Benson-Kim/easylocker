@@ -128,6 +128,11 @@ class Locations(Protocol):
         """Unknown ids are left out. One query, however many are asked for."""
 
 
+class Sellers(Protocol):
+    def status(self, organisation_id: UUID) -> str | None:
+        """`active` when the seller may do business. None when there is no such organisation."""
+
+
 class RecipientStandings(Protocol):
     def must_prepay(self, phone: str) -> bool: ...
 

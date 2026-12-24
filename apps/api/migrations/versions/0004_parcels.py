@@ -33,6 +33,7 @@ def upgrade() -> None:
     sa.Column('created_at', MOMENT, nullable=False),
     sa.CheckConstraint("pin_confirmed_by IN ('recipient', 'seller')", name=op.f('ck_address_pin_confirmed_by')),
     sa.CheckConstraint('(pin_latitude IS NULL) = (pin_longitude IS NULL) AND pin_latitude BETWEEN -90 AND 90 AND pin_longitude BETWEEN -180 AND 180', name=op.f('ck_address_pin')),
+    sa.ForeignKeyConstraint(['organisation_id'], ['organisation.id'], name=op.f('fk_address_organisation_id_organisation')),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_address')),
     sa.UniqueConstraint('organisation_id', 'id', name=op.f('uq_address_organisation_id_id')),
     )
@@ -109,6 +110,7 @@ def upgrade() -> None:
     sa.CheckConstraint('cod_expected >= 0 AND declared_value >= 0 AND platform_fee >= 0 AND platform_fee <= price_total', name=op.f('ck_parcel_amounts')),
     sa.CheckConstraint('length_mm > 0 AND width_mm > 0 AND height_mm > 0 AND weight_g > 0', name=op.f('ck_parcel_size')),
     sa.ForeignKeyConstraint(['seller_organisation_id', 'destination_address_id'], ['address.organisation_id', 'address.id'], name=op.f('fk_parcel_seller_organisation_id_destination_address_id_address')),
+    sa.ForeignKeyConstraint(['seller_organisation_id'], ['organisation.id'], name=op.f('fk_parcel_seller_organisation_id_organisation')),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_parcel')),
     sa.UniqueConstraint('quote_id', name=op.f('uq_parcel_quote_id')),
     sa.UniqueConstraint('tracking_number', name=op.f('uq_parcel_tracking_number')),
@@ -119,8 +121,10 @@ def upgrade() -> None:
     op.create_index('ix_parcel_recipient_name_words', 'parcel', [sa.literal_column("to_tsvector('simple'::regconfig, recipient_name)")], postgresql_using='gin')
     op.create_index(op.f('ix_parcel_seller_organisation_id_created_at_id'), 'parcel', ['seller_organisation_id', 'created_at', 'id'])
     op.create_index(op.f('ix_parcel_seller_organisation_id_destination_kind_created_at_id'), 'parcel', ['seller_organisation_id', 'destination_kind', 'created_at', 'id'])
-    op.create_index('ix_parcel_seller_organisation_id_phone_suffix', 'parcel', ['seller_organisation_id', sa.literal_column('"right"(recipient_phone, 4)')])
-    op.create_index(op.f('ix_parcel_seller_organisation_id_recipient_phone'), 'parcel', ['seller_organisation_id', 'recipient_phone'])
+    op.create_index('ix_parcel_phone_suffix_seller_organisation_id', 'parcel', [sa.literal_column('"right"(recipient_phone, 4)'), 'seller_organisation_id'])
+    op.create_index(op.f('ix_parcel_recipient_phone_seller_organisation_id'), 'parcel', ['recipient_phone', 'seller_organisation_id'])
+    op.create_index(op.f('ix_parcel_created_at_id'), 'parcel', ['created_at', 'id'])
+    op.create_index(op.f('ix_parcel_status_created_at_id'), 'parcel', ['status', 'created_at', 'id'])
     op.create_index(op.f('ix_parcel_seller_organisation_id_status_created_at_id'), 'parcel', ['seller_organisation_id', 'status', 'created_at', 'id'])
     op.create_table('saved_recipient',
     sa.Column('name', sa.Text(), nullable=False),
@@ -133,6 +137,7 @@ def upgrade() -> None:
     sa.Column('updated_at', MOMENT, nullable=False),
     sa.Column('created_at', MOMENT, nullable=False),
     sa.ForeignKeyConstraint(['organisation_id', 'address_id'], ['address.organisation_id', 'address.id'], name=op.f('fk_saved_recipient_organisation_id_address_id_address')),
+    sa.ForeignKeyConstraint(['organisation_id'], ['organisation.id'], name=op.f('fk_saved_recipient_organisation_id_organisation')),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_saved_recipient')),
     sa.UniqueConstraint('organisation_id', 'phone', name=op.f('uq_saved_recipient_organisation_id_phone')),
     )

@@ -57,7 +57,7 @@ class AddressRow(Identified, OrganisationOwned, Updated, Base):
         ),
     )
 
-    organisation_id: Mapped[UUID]
+    organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"))
     free_text: Mapped[str] = mapped_column(Text)
     landmark: Mapped[str | None] = mapped_column(Text)
     pin_latitude: Mapped[float | None]
@@ -82,7 +82,7 @@ class SavedRecipientRow(Identified, Versioned, OrganisationOwned, Updated, Base)
         ),
     )
 
-    organisation_id: Mapped[UUID]
+    organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"))
     name: Mapped[str] = mapped_column(Text)
     phone: Mapped[str] = mapped_column(Text)
     email: Mapped[str | None] = mapped_column(Text)
@@ -151,11 +151,13 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         Index(None, "seller_organisation_id", "created_at", "id"),
         Index(None, "seller_organisation_id", "status", "created_at", "id"),
         Index(None, "seller_organisation_id", "destination_kind", "created_at", "id"),
-        Index(None, "seller_organisation_id", "recipient_phone"),
+        Index(None, "created_at", "id"),
+        Index(None, "status", "created_at", "id"),
+        Index(None, "recipient_phone", "seller_organisation_id"),
         Index(
-            "ix_parcel_seller_organisation_id_phone_suffix",
-            "seller_organisation_id",
+            "ix_parcel_phone_suffix_seller_organisation_id",
             text('"right"(recipient_phone, 4)'),
+            "seller_organisation_id",
         ),
         Index(
             "ix_parcel_recipient_name_words",
@@ -182,7 +184,9 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         ),
     )
 
-    organisation_id: Mapped[UUID] = mapped_column("seller_organisation_id")
+    organisation_id: Mapped[UUID] = mapped_column(
+        "seller_organisation_id", ForeignKey("organisation.id")
+    )
     tracking_number: Mapped[str] = mapped_column(Text)
     booked_via: Mapped[str] = mapped_column(Text)
     recipient_name: Mapped[str] = mapped_column(Text)

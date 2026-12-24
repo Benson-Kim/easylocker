@@ -9,6 +9,8 @@ from app.features.parcels.commands.recipients import EditRecipient, PhoneEntry, 
 from app.features.parcels.router.addresses import AddressItem
 from app.features.parcels.router.fields import Email, Name, Phone, SearchText, Version
 from app.features.parcels.wiring import recipient_queries, saved_recipients
+from app.shared.access import Permission
+from app.shared.http.access import requires
 from app.shared.http.dependencies import Paging, RequestModel
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
@@ -85,7 +87,7 @@ REBUILT = Replay.rebuilt(
 )
 
 
-@router.get("", response_model=RecipientPage)
+@router.get("", response_model=RecipientPage, dependencies=[requires(Permission.RECIPIENTS_READ)])
 def list_recipients(
     reads: SignedInReads, paging: Paging, search: Annotated[SearchText | None, Query()] = None
 ) -> Any:
@@ -96,7 +98,11 @@ def list_recipients(
     )
 
 
-@router.get("/{recipient_id}", response_model=RecipientView)
+@router.get(
+    "/{recipient_id}",
+    response_model=RecipientView,
+    dependencies=[requires(Permission.RECIPIENTS_READ)],
+)
 def read_recipient(recipient_id: UUID, reads: SignedInReads) -> Any:
     actor = reads.context.actor
     return reads.run(
@@ -104,7 +110,12 @@ def read_recipient(recipient_id: UUID, reads: SignedInReads) -> Any:
     )
 
 
-@router.post("", status_code=201, response_model=RecipientView)
+@router.post(
+    "",
+    status_code=201,
+    response_model=RecipientView,
+    dependencies=[requires(Permission.RECIPIENTS_MANAGE)],
+)
 @replays(REBUILT)
 def save_recipient(sent: NewRecipient, writes: SignedInWrites) -> Any:
     command = SaveRecipient(sent.name, sent.phone.entry(), sent.email, sent.address_id)
@@ -119,7 +130,11 @@ def save_recipient(sent: NewRecipient, writes: SignedInWrites) -> Any:
     )
 
 
-@router.patch("/{recipient_id}", response_model=RecipientView)
+@router.patch(
+    "/{recipient_id}",
+    response_model=RecipientView,
+    dependencies=[requires(Permission.RECIPIENTS_MANAGE)],
+)
 @replays(REBUILT)
 def edit_recipient(recipient_id: UUID, sent: RecipientChanges, writes: SignedInWrites) -> Any:
     command = EditRecipient(recipient_id, sent.version, sent.changes())

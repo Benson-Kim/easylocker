@@ -26,6 +26,7 @@ from app.features.parcels.ports import (
     QuoteAlreadyBookedError,
     Quotes,
     RecipientStandings,
+    Sellers,
     TrackingNumbers,
     TrackingNumberTakenError,
 )
@@ -34,6 +35,7 @@ from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
 
 TRACKING_NUMBER_TRIES = 5
+ACTIVE = "active"
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,7 @@ class BookingPartners:
     capacity: Capacity
     locations: Locations
     standings: RecipientStandings
+    sellers: Sellers
 
 
 class BookParcelHandler:
@@ -97,6 +100,7 @@ class BookParcelHandler:
         scope = self._policy.book(self._context.actor)
         if scope.organisation_id is None:
             raise Forbidden
+        self._require_active(scope.organisation_id)
         seller_id = str(scope.organisation_id)
         with telling_the_person():
             option = self._priced(command, seller_id)
@@ -110,6 +114,11 @@ class BookParcelHandler:
         self._reserve(parcel)
         self._journal.record("parcel.booked", parcel)
         return parcel
+
+    def _require_active(self, seller_id: UUID) -> None:
+        status = self._partners.sellers.status(seller_id)
+        if status != ACTIVE:
+            raise refusals.seller_not_active(status)
 
     def _priced(self, command: BookParcel, seller_id: str) -> ChosenOption:
         found = self._partners.quotes.chosen_option(

@@ -290,3 +290,20 @@ def test_booking_gives_up_when_no_number_is_free(seller, monkeypatch, rows) -> N
 
     assert seller.send("POST", "/parcels", seller.booking()).status_code == 503
     assert rows("parcel") == 1
+
+
+@pytest.mark.parametrize("status", ["pending", "suspended", "closed"])
+def test_only_an_active_seller_can_book(seller, query, database, status) -> None:
+    key, body = uuid4().hex, seller.booking()
+    first = seller.send("POST", "/parcels", body, key=key)
+    with database.cluster.connect_admin(database.name) as connection:
+        connection.execute("UPDATE organisation SET status = %s", (status,))
+
+    refused = seller.send("POST", "/parcels", seller.booking())
+    repeated = seller.send("POST", "/parcels", body, key=key)
+
+    error = refused.json()["error"]
+    assert (refused.status_code, error["code"]) == (409, "seller_not_active")
+    assert error["details"] == {"status": status}
+    assert (repeated.status_code, repeated.json()["id"]) == (201, first.json()["id"])
+    assert query("SELECT count(*) FROM parcel") == [(1,)]

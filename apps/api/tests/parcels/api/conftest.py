@@ -5,10 +5,17 @@ from typing import Any
 from uuid import UUID, uuid4, uuid5
 
 import pytest
-from devdb.callers import Caller, settings_for
+from devdb.callers import Caller, settings_for, stub_sign_in
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.features.identity.adapters.repositories import SqlOrganisations
+from app.features.identity.domain.organisation import (
+    LegalType,
+    Organisation,
+    OrganisationStatus,
+)
+from app.features.identity.domain.roles import OrganisationKind, Role, access_of
 from app.features.parcels.adapters import SqlParcelHistory, SqlParcels
 from app.features.parcels.consumers import parcel_consumers
 from app.features.parcels.domain.parcel import Parcel
@@ -19,6 +26,8 @@ from app.main import create_app
 from app.partners import stand_ins
 from app.shared.consumers import Consumers
 from app.shared.request_context import Actor, RequestContext
+from app.shared.scope import Scope
+from app.shared.secret import Secret
 
 PHONE = "+254712345678"
 WORLD_ID = re.compile(
@@ -28,6 +37,31 @@ WORLD_ID = re.compile(
 IDS = UUID("8d5a6c0e-7a0b-4a4b-9e3c-0d6a3f0b9a11")
 
 
+def signed_in_with_roles(token: Secret | None) -> Actor:
+    """Believes the caller about who they are, and gives what the registry gives their role."""
+    actor = stub_sign_in(token)
+    roles = [Role(actor.role)] if actor.role else []
+    return replace(actor, access=access_of(roles, OrganisationKind.SELLER))
+
+
+def register(uow: Any, organisation_id: str) -> None:
+    """An active seller, unless it is there already."""
+    organisations, seller_id = SqlOrganisations(uow.session), UUID(organisation_id)
+    if organisations.find(Scope.organisation(seller_id), seller_id) is None:
+        business = Organisation.register(
+            seller_id,
+            OrganisationKind.SELLER,
+            f"S-{organisation_id}",
+            LegalType.BUSINESS,
+            "Mama Mboga",
+            "KE",
+            PHONE,
+            uow.context.now(),
+        )
+        business.status = OrganisationStatus.ACTIVE
+        organisations.add(business)
+
+
 class Seller(Caller):
     """Someone signed in for a seller, with the stand-in partners behind the API."""
 
@@ -35,12 +69,12 @@ class Seller(Caller):
         self, client: TestClient, fakes: FakePartners, clock: Any, role: str = "seller_admin"
     ) -> None:
         super().__init__(client)
-        self.headers["X-Stub-Role"] = role
+        self.role = role
         self.fakes, self.clock = fakes, clock
 
     def colleague(self, role: str) -> "Seller":
         other = Seller(self.client, self.fakes, self.clock, role)
-        other.organisation_id = other.headers["X-Stub-Organisation"] = self.organisation_id
+        other.organisation_id = self.organisation_id
         return other
 
     def offer(self, destination: Destination | None = None, **changes: Any) -> Any:
@@ -105,12 +139,32 @@ def api(database, clock, fakes) -> FastAPI:
         clock,
         consumers=Consumers(parcel_consumers(lambda: partners)),
         partners=partners,
+        authenticate=signed_in_with_roles,
     )
 
 
 @pytest.fixture
-def sign_in(fakes, clock) -> Callable[[TestClient], Seller]:
-    return lambda client: Seller(client, fakes, clock)
+def bodies(fakes, clock) -> Callable[[TestClient, str], Seller]:
+    """Builds requests for a seller who signs in some other way."""
+
+    def make(client: TestClient, organisation_id: str) -> Seller:
+        made = Seller(client, fakes, clock)
+        made.organisation_id = organisation_id
+        return made
+
+    return make
+
+
+@pytest.fixture
+def sign_in(api, fakes, clock) -> Callable[[TestClient], Seller]:
+    def start(client: TestClient) -> Seller:
+        seller = Seller(client, fakes, clock)
+        context = RequestContext(Actor.system(), "request-1", clock)
+        with api.state.kernel.transactions.begin(context) as uow:
+            register(uow, seller.organisation_id)
+        return seller
+
+    return start
 
 
 @pytest.fixture
@@ -177,6 +231,7 @@ def real(world) -> Callable[..., Any]:
 def store(begin) -> Callable[[Any], Any]:
     def keep(record: Any, *events: Any) -> Any:
         with begin(record.seller_organisation_id) as uow:
+            register(uow, record.seller_organisation_id)
             if record.destination.address_id:
                 uow.session.add(
                     AddressRow(
