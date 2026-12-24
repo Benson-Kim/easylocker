@@ -3,20 +3,23 @@
 import { ButtonLink } from "../../components/ButtonLink";
 import { PageHeader } from "../../components/PageHeader";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { HOME_PATH } from "../../lib/navigation/returnPath";
 import styles from "./Home.module.css";
 
-export function Home({ showDemo }: { showDemo: boolean }) {
+/** A way in for people working on the product. Everyone else goes straight to their parcels. */
+export function Home() {
   const { t } = useLanguage();
   return (
     <main className={styles.page}>
       <PageHeader title={t("app.name")} />
-      {showDemo ? (
-        <div>
-          <ButtonLink type="primary" href="/demo">
-            {t("home.demo")}
-          </ButtonLink>
-        </div>
-      ) : null}
+      <div>
+        <ButtonLink type="primary" href={HOME_PATH}>
+          {t("nav.parcels")}
+        </ButtonLink>
+      </div>
+      <div>
+        <ButtonLink href="/demo">{t("home.demo")}</ButtonLink>
+      </div>
     </main>
   );
 }

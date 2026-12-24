@@ -1,0 +1,261 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { ApiFailure } from "../../lib/api/failure";
+import { intentAfter, intentFor, newIdempotencyKey } from "../../lib/api/intent";
+import type { Problem } from "../../lib/api/problem";
+import { useClock } from "../../lib/clock/ClockProvider";
+import { priceChangeOf } from "./adapter";
+import { type Draft, draftState, isKeySpent, newDraft } from "./drafts";
+import {
+  type BookingForm,
+  bookingRequest,
+  type FieldProblems,
+  hasProblems,
+  isStarted,
+  problemsIn,
+  quoteRequestOf,
+  type Section,
+  SECTIONS,
+} from "./model";
+import {
+  type BookingPort,
+  ORGANISATION_CHANGED,
+  type PriceChange,
+  type QuoteOption,
+  type Receipt,
+} from "./port";
+import { fieldProblemsFrom, refusalFor, sectionOf } from "./refusals";
+import type { Outbox } from "./useOutbox";
+import { useQuote } from "./useQuote";
+
+export type Step = Section | "review";
+
+export type BookingResult =
+  | { kind: "booked"; receipt: Receipt }
+  /** Sent, and nobody can say yet whether it arrived. */
+  | { kind: "noReply"; isTooOldToAsk: boolean }
+  /** Kept on this device. It is not a booking. `isKept` is false when only this page holds it. */
+  | { kind: "saved"; isKept: boolean };
+
+/** Why the last try did not book anything. */
+export interface BookingRefusal {
+  code: string;
+  reference: string | null;
+  /** The server's own words, for a code this page does not know. */
+  message: string;
+}
+
+/** Where the person last sent from. It belongs to the device, not to a booking. */
+export interface CollectionArea {
+  read: () => string;
+  write: (area: string) => void;
+}
+
+export interface BookingOptions {
+  port: BookingPort;
+  outbox: Outbox;
+  online: boolean;
+  /** A booking to go on with, or null for a new one. */
+  initial: Draft | null;
+  collectionArea: CollectionArea;
+  /** Told about every change, so work is not lost when the page goes away. Null when none is left. */
+  onWork: (draft: Draft | null) => void;
+  /** The session no longer works for this organisation, or has ended. */
+  onSessionLost: () => void;
+}
+
+export function useBooking(options: BookingOptions) {
+  const { port, outbox, online, initial, collectionArea, onWork, onSessionLost } = options;
+  const clock = useClock();
+  const [draft, setDraft] = useState<Draft>(() => {
+    if (initial) return initial;
+    const fresh = newDraft(newIdempotencyKey, clock());
+    return { ...fresh, form: { ...fresh.form, fromArea: collectionArea.read() } };
+  });
+  const [step, setStep] = useState<Step>("recipient");
+  const [problems, setProblems] = useState<FieldProblems>({});
+  const [refusal, setRefusal] = useState<BookingRefusal | null>(
+    initial?.refusal ? { ...initial.refusal, message: "" } : null,
+  );
+  const [priceChange, setPriceChange] = useState<PriceChange | null>(null);
+  /** Counts the times something was found wrong, so the page can go to it each time. */
+  const [corrections, setCorrections] = useState(0);
+  const [isSending, setIsSending] = useState(false);
+  const [ownResult, setOwnResult] = useState<BookingResult | null>(null);
+
+  const { form } = draft;
+  const request = useMemo(() => quoteRequestOf(form), [form]);
+  const quote = useQuote({ ask: port.quote, request, online });
+  const offered =
+    quote.state.kind === "ready"
+      ? (quote.state.quote.options.find(({ service }) => service === form.service) ?? null)
+      : null;
+  const option: QuoteOption | null =
+    offered && priceChange
+      ? { ...offered, quote: priceChange.quote, total: priceChange.after }
+      : offered;
+
+  const stored = outbox.drafts.find(({ id }) => id === draft.id) ?? null;
+  const receipt = outbox.receipts[draft.id];
+  const isUnanswered = stored !== null && draftState(stored) === "noReply" && !isSending;
+  const result: BookingResult | null = receipt
+    ? { kind: "booked", receipt }
+    : isUnanswered
+      ? { kind: "noReply", isTooOldToAsk: isKeySpent(stored, clock()) }
+      : ownResult;
+
+  // An answer to an earlier try can arrive while this page waits for it.
+  if (stored && stored.refusal && draft.attempt && !isSending) {
+    setDraft(stored);
+    setRefusal({ ...stored.refusal, message: "" });
+  }
+
+  const hasWork = result === null && isStarted(form);
+  useEffect(() => {
+    onWork(hasWork ? draft : null);
+  }, [onWork, hasWork, draft]);
+  useEffect(() => {
+    if (!hasWork) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasWork]);
+
+  const setForm = useCallback((next: BookingForm) => {
+    setDraft((before) => ({ ...before, form: next }));
+  }, []);
+  const change = useCallback((values: Partial<BookingForm>) => {
+    setDraft((before) => ({ ...before, form: { ...before.form, ...values } }));
+    setPriceChange(null);
+    setProblems((before) =>
+      Object.fromEntries(Object.entries(before).filter(([field]) => !(field in values))),
+    );
+  }, []);
+
+  /** Shows what is wrong and goes to the first place it can be fixed. */
+  const isAccepted = (sections: readonly Section[]): boolean => {
+    const checked = online ? sections : sections.filter((section) => section !== "service");
+    const found = problemsIn(form, checked);
+    setProblems(found);
+    const first = sectionOf(found);
+    if (first) {
+      setStep(first);
+      setCorrections((count) => count + 1);
+    }
+    return !hasProblems(found);
+  };
+
+  const refuse = (problem: Problem) => {
+    const { code, reference, message } = problem;
+    if (code === ORGANISATION_CHANGED || problem.status === 401) onSessionLost();
+    const known = refusalFor(code);
+    const found = fieldProblemsFrom(problem.fields);
+    if (known?.field) found[known.field] = known.message;
+    setProblems(found);
+    setRefusal({ code, reference, message });
+    const changed = priceChangeOf(problem);
+    setPriceChange(changed);
+    if (known?.needsNewPrice && !changed) quote.reload();
+    const section = sectionOf(found);
+    if (section) setStep(section);
+    setCorrections((count) => count + 1);
+  };
+
+  /** Null when the address could not be entered, and then nothing was booked either. */
+  const withAddress = async (current: Draft): Promise<Draft | null> => {
+    const { form: typed } = current;
+    if (typed.kind !== "DOOR") return current;
+    const input = {
+      text: typed.address.trim(),
+      landmark: typed.landmark.trim() || null,
+      area: typed.toArea.trim(),
+    };
+    const intent = intentFor(current.addressIntent, input, newIdempotencyKey);
+    if (current.address?.request === intent.request) return current;
+    try {
+      const id = await port.enterAddress(input, intent.key);
+      const next = { ...current, addressIntent: null, address: { id, request: intent.request } };
+      setDraft(next);
+      return next;
+    } catch (error) {
+      setDraft({ ...current, addressIntent: intentAfter(intent, error) });
+      if (error instanceof ApiFailure && error.isRefusal) refuse(error.problem);
+      else setRefusal({ code: "not_sent", reference: null, message: "" });
+      return null;
+    }
+  };
+
+  const saveForLater = () => {
+    const kept = outbox.save({ ...draft, savedAt: clock(), attempt: null });
+    setOwnResult({ kind: "saved", isKept: kept });
+  };
+
+  const confirm = async () => {
+    if (isSending || !isAccepted(SECTIONS)) return;
+    if (!online) {
+      saveForLater();
+      return;
+    }
+    if (!option) return;
+    setIsSending(true);
+    setRefusal(null);
+    try {
+      const ready = await withAddress(draft);
+      if (!ready) return;
+      const attempt = {
+        request: bookingRequest(ready.form, option, ready.address?.id ?? null),
+        price: option.total,
+        confirmedAt: clock(),
+      };
+      const answer = await outbox.send(ready, attempt);
+      if (answer.kind === "refused") setDraft(answer.draft);
+      if (answer.kind === "noReply") setDraft({ ...ready, attempt });
+      if (answer.kind === "refused" || answer.kind === "notLookedAt") refuse(answer.problem);
+      if (answer.kind === "booked") collectionArea.write(ready.form.fromArea.trim());
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return {
+    draft,
+    form,
+    step,
+    problems,
+    refusal,
+    priceChange,
+    quote,
+    option,
+    result,
+    online,
+    isSending,
+    corrections,
+    isStored: stored !== null,
+    change,
+    setForm,
+    goTo: setStep,
+    next: () => {
+      if (step === "review") return;
+      const at = SECTIONS.indexOf(step);
+      if (isAccepted([step])) setStep(SECTIONS[at + 1] ?? "review");
+    },
+    back: () => {
+      const at = step === "review" ? SECTIONS.length : SECTIONS.indexOf(step);
+      setStep(SECTIONS[at - 1] ?? "recipient");
+    },
+    review: () => {
+      if (isAccepted(SECTIONS)) setStep("review");
+    },
+    confirm,
+    saveForLater,
+    checkRecipient: () => isAccepted(["recipient"]),
+    discard: () => {
+      outbox.remove(draft.id);
+      onWork(null);
+    },
+  };
+}
+
+export type BookingWorkflow = ReturnType<typeof useBooking>;

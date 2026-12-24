@@ -1,0 +1,94 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { useMutation } from "../../lib/api/useMutation";
+import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { useLoad } from "../../lib/useLoad";
+import { actionProblem, needsReload, parcelScreen } from "./model";
+import type { CancelReason, ParcelDetailPort } from "./port";
+
+const MINUTE = 60_000;
+const STALE_AFTER = 15 * MINUTE;
+
+export type ParcelAction = "cancel" | "return";
+
+export interface ParcelDetailOptions {
+  port: ParcelDetailPort;
+  parcelId: string;
+  online: boolean;
+}
+
+export function useParcelDetail({ port, parcelId, online }: ParcelDetailOptions) {
+  const messages = useLanguage();
+  const format = useTimeFormat();
+  const load = useCallback((signal: AbortSignal) => port.load(parcelId, signal), [port, parcelId]);
+  const { state, reload } = useLoad(load);
+  const parcel = state.kind === "ready" ? state.value : null;
+
+  const [open, setOpen] = useState<ParcelAction | null>(null);
+  const [done, setDone] = useState<ParcelAction | null>(null);
+  const [reason, setReason] = useState<CancelReason>("CHANGED_MIND");
+  const [note, setNote] = useState("");
+  const finish = (action: ParcelAction) => {
+    setOpen(null);
+    setDone(action);
+    reload();
+  };
+  const cancel = useMutation(port.cancel, () => finish("cancel"));
+  const giveBack = useMutation(port.requestReturn, () => finish("return"));
+
+  const current = open === "return" ? giveBack : cancel;
+  const problem = actionProblem(current.state);
+  const mustReload = needsReload(problem);
+  useEffect(() => {
+    if (mustReload) reload();
+  }, [mustReload, reload]);
+
+  const wasOnline = useRef(online);
+  useEffect(() => {
+    if (online && !wasOnline.current) reload();
+    wasOnline.current = online;
+  }, [online, reload]);
+
+  const screen = useMemo(
+    () => (parcel ? parcelScreen(parcel, messages, format) : null),
+    [parcel, messages, format],
+  );
+
+  return {
+    state,
+    screen,
+    reload,
+    online,
+    staleAfter: online ? STALE_AFTER : undefined,
+    done,
+    dialog: {
+      open,
+      problem,
+      isBusy: current.state.kind === "running",
+      /** False when the newest copy says the moment for this has passed. */
+      isStillPossible: open === "return" ? !!parcel?.canRequestReturn : !!parcel?.canCancel,
+      reason,
+      note,
+      setReason,
+      setNote,
+      start: (action: ParcelAction) => {
+        cancel.reset();
+        giveBack.reset();
+        setDone(null);
+        setOpen(action);
+      },
+      close: () => setOpen(null),
+      confirm: () => {
+        if (!parcel) return;
+        const { id, version } = parcel;
+        if (open === "return") void giveBack.run({ parcelId: id, version });
+        else void cancel.run({ parcelId: id, version, reason, note: note.trim() });
+      },
+    },
+  };
+}
+
+export type ParcelDetailWorkflow = ReturnType<typeof useParcelDetail>;

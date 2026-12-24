@@ -1,34 +1,92 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useLoad } from "../../lib/useLoad";
-import { LIST_STALE_AFTER, parcelRow, unsentRow } from "./model";
-import type { ParcelListPort, UnsentBooking } from "./port";
+import {
+  filterCount,
+  isFiltered,
+  LIST_STALE_AFTER,
+  noFilters,
+  parcelRow,
+  unsentRow,
+} from "./model";
+import type { ParcelFilters, ParcelListPort, UnsentBooking } from "./port";
 
 export interface ParcelListOptions {
   port: ParcelListPort;
   unsent: readonly UnsentBooking[];
   online: boolean;
+  /** Kept by the caller, so coming back from a parcel shows the same list. */
+  filters: ParcelFilters;
+  onFilter: (filters: ParcelFilters) => void;
+  canBook: boolean;
+  onLoaded?: ((asOf: number) => void) | undefined;
 }
 
-export function useParcelList({ port, unsent, online }: ParcelListOptions) {
+export function useParcelList(options: ParcelListOptions) {
+  const { port, unsent, online, filters, onFilter, canBook, onLoaded } = options;
   const messages = useLanguage();
   const format = useTimeFormat();
-  const { state, reload } = useLoad(port.load);
+  /** The cursor of every page opened so far. The first page has none. */
+  const [cursors, setCursors] = useState<readonly (string | null)[]>([null]);
+  const cursor = cursors.at(-1) ?? null;
+  const load = useCallback(
+    (signal: AbortSignal) => port.load(filters, cursor, signal),
+    [port, filters, cursor],
+  );
+  const { state, reload } = useLoad(load);
+
+  const wasOnline = useRef(online);
+  useEffect(() => {
+    if (online && !wasOnline.current) reload();
+    wasOnline.current = online;
+  }, [online, reload]);
+
+  const asOf = state.kind === "ready" ? state.value.asOf : null;
+  useEffect(() => {
+    if (asOf !== null) onLoaded?.(asOf);
+  }, [asOf, onLoaded]);
+
+  const isFirstPage = cursors.length === 1;
+  const filtered = isFiltered(filters);
   const rows = useMemo(() => {
-    if (state.kind !== "ready") return [];
-    return [
-      ...unsent.map((booking) => unsentRow(booking, messages, format)),
-      ...state.value.parcels.map((parcel) => parcelRow(parcel, messages)),
-    ];
-  }, [state, unsent, messages, format]);
+    const parcels = state.kind === "ready" ? state.value.parcels : [];
+    return parcels.map((parcel) => parcelRow(parcel, messages, format));
+  }, [state, messages, format]);
+  const unsentRows = useMemo(
+    () => unsent.map((booking) => unsentRow(booking, messages, format)),
+    [unsent, messages, format],
+  );
+
+  const filter = (change: Partial<ParcelFilters>) => {
+    setCursors([null]);
+    onFilter({ ...filters, ...change });
+  };
+  const nextCursor = state.kind === "ready" ? state.value.nextCursor : null;
   return {
     state,
-    rows,
+    rows: isFirstPage && !filtered ? [...unsentRows, ...rows] : rows,
+    /** Bookings on this device stay visible when the list itself cannot be loaded. */
+    unsentRows,
     reload,
+    online,
+    canBook,
     staleAfter: online ? LIST_STALE_AFTER : undefined,
+    filters,
+    filter,
+    filterCount: filterCount(filters),
+    isFiltered: filtered,
+    clearFilters: () => {
+      setCursors([null]);
+      onFilter(noFilters);
+    },
+    paging: {
+      page: cursors.length,
+      previous: isFirstPage ? null : () => setCursors((opened) => opened.slice(0, -1)),
+      next: nextCursor ? () => setCursors((opened) => [...opened, nextCursor]) : null,
+    },
   };
 }

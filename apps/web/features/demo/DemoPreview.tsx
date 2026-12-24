@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { HrefProvider } from "../../components/RouteLink";
 import { ClockProvider } from "../../lib/clock/ClockProvider";
 import { canOpen, menuFor } from "../../lib/navigation/menu";
 import { BookingConflict } from "../booking-edit/BookingConflict";
+import { noFilters } from "../parcels/model";
 import { ParcelList } from "../parcels/ParcelList";
 import { PaymentStatus } from "../payment/PaymentStatus";
 import { AppShell } from "../shell/AppShell";
@@ -43,6 +44,7 @@ function DemoPage({ selection }: { selection: DemoSelection }) {
   const session = sampleSession(selection.person, selection.organisation);
   const organisation = currentOrganisation(session);
   const page = place === null || place === "booking" || place === "signedOut" ? null : place;
+  const [filters, setFilters] = useState(noFilters);
   const port = useMemo(() => sampleParcelList(scenario.list), [scenario.list]);
 
   const refusedPage =
@@ -71,6 +73,9 @@ function DemoPage({ selection }: { selection: DemoSelection }) {
       port={port}
       unsent={sampleUnsent[scenario.unsent]}
       online={sampleSync[scenario.sync].online}
+      filters={filters}
+      onFilter={setFilters}
+      canBook={canOpen("book", organisation.permissions)}
     />
   );
 }

@@ -2,33 +2,59 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { describeFailure, type LoadFailure } from "./apiFailure";
+import { describeFailure, type LoadFailure } from "./api/failure";
 import { useClock } from "./clock/ClockProvider";
 
 export type LoadState<Value> =
-  { kind: "loading" } | { kind: "ready"; value: Value } | { kind: "failed"; failure: LoadFailure };
+  | { kind: "loading" }
+  | {
+      kind: "ready";
+      value: Value;
+      /** The last try to refresh did not reach the server, so the value is as old as it says. */
+      isRefreshFailed?: boolean;
+    }
+  | { kind: "failed"; failure: LoadFailure };
 
-/** Loads on mount and on reload, and drops an answer that a newer request has replaced. */
-export function useLoad<Value>(load: (signal: AbortSignal) => Promise<Value>) {
+type Load<Value> = (signal: AbortSignal) => Promise<Value>;
+
+/**
+ * Loads on mount, on reload and when `load` changes. An answer that a newer request has replaced
+ * is dropped, and a value never stays on screen for a question it does not answer.
+ */
+export function useLoad<Value>(load: Load<Value>) {
   const clock = useClock();
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<LoadState<Value>>({ kind: "loading" });
+  const [settled, setSettled] = useState<{ load: Load<Value>; state: LoadState<Value> } | null>(
+    null,
+  );
 
   useEffect(() => {
     const controller = new AbortController();
-    const settle = (next: LoadState<Value>) => {
-      if (!controller.signal.aborted) setState(next);
+    const settle = (next: (before: LoadState<Value> | null) => LoadState<Value>) => {
+      if (controller.signal.aborted) return;
+      setSettled((before) => ({
+        load,
+        state: next(before && before.load === load ? before.state : null),
+      }));
     };
     load(controller.signal).then(
-      (value) => settle({ kind: "ready", value }),
-      (error: unknown) => settle({ kind: "failed", failure: describeFailure(error, clock()) }),
+      (value) => settle(() => ({ kind: "ready", value })),
+      (error: unknown) =>
+        settle((before) => {
+          const failure = describeFailure(error, clock());
+          return before?.kind === "ready" && failure.kind === "unreachable"
+            ? { ...before, isRefreshFailed: true }
+            : { kind: "failed", failure };
+        }),
     );
     return () => controller.abort();
   }, [load, clock, attempt]);
 
   const reload = useCallback(() => {
-    setState((current) => (current.kind === "failed" ? { kind: "loading" } : current));
+    setSettled((before) => (before?.state.kind === "failed" ? null : before));
     setAttempt((count) => count + 1);
   }, []);
+  const state: LoadState<Value> =
+    settled && settled.load === load ? settled.state : { kind: "loading" };
   return { state, reload };
 }

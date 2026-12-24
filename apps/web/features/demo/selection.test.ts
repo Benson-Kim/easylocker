@@ -3,9 +3,16 @@ import { describe, expect, test } from "vitest";
 import { parseTrackingNumber } from "@easylocker/rules";
 import { isDemoEnabled } from "../../lib/demoAccess";
 import { formatReference } from "../../lib/format/reference";
+import { createTimeFormat } from "../../lib/format/values";
 import { parcelRow } from "../parcels/model";
 import { createTranslator } from "../../lib/i18n/translate";
-import { samplePages, samplePayment, sampleSession, sampleSync } from "./sampleData";
+import {
+  DEMO_TIME_ZONE,
+  samplePages,
+  samplePayment,
+  sampleSession,
+  sampleSync,
+} from "./sampleData";
 import { parseSelection, previewHref, resolveInPreview } from "./selection";
 
 describe("demo address", () => {
@@ -58,7 +65,9 @@ describe("sample data follows the real rules", () => {
 
   test("an unconfirmed hand-off shows Unknown, not the last known place", () => {
     const parcel = samplePages.fresh.parcels.find((row) => row.deliveryUnconfirmed);
-    expect(parcel && parcelRow(parcel, createTranslator("en"))).toMatchObject({
+    expect(
+      parcel && parcelRow(parcel, createTranslator("en"), createTimeFormat("en", DEMO_TIME_ZONE)),
+    ).toMatchObject({
       status: { domain: "parcel", code: "UNKNOWN" },
       note: "No delivery result yet",
     });

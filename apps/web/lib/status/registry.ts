@@ -110,6 +110,8 @@ const looks = {
   sync: {
     NOT_SENT: { tone: "attention", Icon: CloudUploadOutlined },
     SENDING: { tone: "moving", Icon: SyncOutlined },
+    NO_REPLY: unknownLook,
+    REFUSED: { tone: "failed", Icon: CloseCircleFilled },
   },
 } satisfies Record<string, Record<string, StatusLook>>;
 

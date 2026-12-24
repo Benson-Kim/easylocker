@@ -11,17 +11,20 @@ export interface StateMessageProps {
   title: string;
   children: ReactNode;
   actions?: ReactNode;
+  /** Inside a page that already has its title. */
+  isPart?: boolean;
 }
 
 /** A whole page that has nothing to list: empty, failed or not allowed. */
 export function StateMessage(props: StateMessageProps) {
-  const { Icon, isFailure = false, title, children, actions } = props;
+  const { Icon, isFailure = false, title, children, actions, isPart = false } = props;
+  const Heading = isPart ? "h2" : "h1";
   return (
     <Result
       className={styles.message ?? ""}
       classNames={{ icon: styles.iconBox ?? "", extra: styles.actions ?? "" }}
       icon={<Icon className={`${styles.icon} ${isFailure ? styles.failed : ""}`} />}
-      title={<h1 className={styles.title}>{title}</h1>}
+      title={<Heading className={styles.title}>{title}</Heading>}
       subTitle={<div className={styles.body}>{children}</div>}
       extra={actions}
     />

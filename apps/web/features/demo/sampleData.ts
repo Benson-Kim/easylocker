@@ -10,6 +10,7 @@ import { samplePermissions } from "./samplePermissions";
 export const DEMO_TIME_ZONE = "Africa/Nairobi";
 
 const at = (time: string) => Date.parse(`2026-12-24T${time}:00+03:00`);
+const on = (day: number) => Date.parse(`2026-12-${day}T10:00:00+03:00`);
 export const DEMO_NOW = at("14:12");
 export const demoClock = () => DEMO_NOW;
 
@@ -93,7 +94,8 @@ const parcels: ParcelPage["parcels"] = [
     destination: { kind: "locker", place: "Kisumu Mega Plaza" },
     status: "IN_LOCKER",
     deliveryUnconfirmed: false,
-    fee: kes(250),
+    payOnDelivery: null,
+    bookedAt: on(22),
   },
   {
     id: "sample-2",
@@ -102,7 +104,8 @@ const parcels: ParcelPage["parcels"] = [
     destination: { kind: "door", place: "Thika Section 9" },
     status: "OUT_FOR_DELIVERY",
     deliveryUnconfirmed: false,
-    fee: kes(380),
+    payOnDelivery: kes(2_400),
+    bookedAt: on(23),
   },
   {
     id: "sample-3",
@@ -111,7 +114,8 @@ const parcels: ParcelPage["parcels"] = [
     destination: { kind: "point", place: "Nakuru" },
     status: "AT_POINT",
     deliveryUnconfirmed: true,
-    fee: kes(300),
+    payOnDelivery: kes(1_150),
+    bookedAt: on(22),
   },
   {
     id: "sample-4",
@@ -120,31 +124,34 @@ const parcels: ParcelPage["parcels"] = [
     destination: { kind: "door", place: "Eldoret Kapsoya" },
     status: "DELIVERED",
     deliveryUnconfirmed: false,
-    fee: kes(450),
+    payOnDelivery: null,
+    bookedAt: on(20),
   },
 ];
 
 export const samplePages = {
-  fresh: { asOf: DEMO_NOW, parcels },
-  lastSync: { asOf: at("13:32"), parcels },
-  stale: { asOf: at("13:40"), parcels },
-  empty: { asOf: DEMO_NOW, parcels: [] },
+  fresh: { asOf: DEMO_NOW, parcels, nextCursor: null },
+  lastSync: { asOf: at("13:32"), parcels, nextCursor: null },
+  stale: { asOf: at("13:40"), parcels, nextCursor: null },
+  empty: { asOf: DEMO_NOW, parcels: [], nextCursor: null },
 } satisfies Record<string, ParcelPage>;
 
 const unsent: readonly UnsentBooking[] = [
   {
     key: "draft-1",
+    href: "/book?draft=draft-1",
     recipientName: "Faith Wanjiku",
     destination: { kind: "point", place: "Nyeri" },
-    fee: kes(300),
+    payOnDelivery: null,
     savedAt: at("14:08"),
     state: "NOT_SENT",
   },
   {
     key: "draft-2",
+    href: "/book?draft=draft-2",
     recipientName: "Ali Hassan",
     destination: { kind: "door", place: "Mombasa Nyali" },
-    fee: kes(520),
+    payOnDelivery: kes(1_800),
     savedAt: at("13:51"),
     state: "NOT_SENT",
   },
@@ -154,7 +161,8 @@ export const sampleUnsent = {
   none: [],
   both: unsent,
   oneSending: unsent.slice(0, 1).map((booking) => ({ ...booking, state: "SENDING" as const })),
-  one: unsent.slice(0, 1),
+  oneRefused: unsent.slice(0, 1).map((booking) => ({ ...booking, state: "REFUSED" as const })),
+  oneNoReply: unsent.slice(0, 1).map((booking) => ({ ...booking, state: "NO_REPLY" as const })),
 } satisfies Record<string, readonly UnsentBooking[]>;
 
 const settled: SyncState = {

@@ -1,0 +1,77 @@
+import type { ApiClient } from "../../lib/api/client";
+import { moneyFromApi } from "../../lib/format/amount";
+import type { Money } from "../../lib/format/values";
+import type { ParcelDetailPort, ParcelDetails } from "./port";
+
+type ParcelDto = Awaited<ReturnType<ApiClient["parcel"]>>;
+
+const instant = (value: string | null) => (value === null ? null : Date.parse(value));
+const due = (money: Money) => (money.minor > 0 ? money : null);
+
+export function parcelDetails(answer: ParcelDto): ParcelDetails {
+  const { destination, price, size } = answer;
+  const { currency } = price;
+  return {
+    id: answer.id,
+    version: answer.version,
+    asOf: Date.parse(answer.as_of),
+    trackingNumber: answer.tracking_number,
+    status: answer.status,
+    service: answer.service,
+    bookedAt: Date.parse(answer.created_at),
+    recipient: answer.recipient,
+    destination: {
+      kind: destination.kind,
+      name: destination.name,
+      address: destination.address,
+      place: destination.location && {
+        area: destination.location.area,
+        status: destination.location.status,
+        hours: destination.location.opening_hours,
+      },
+    },
+    size: {
+      lengthMm: size.length_mm,
+      widthMm: size.width_mm,
+      heightMm: size.height_mm,
+      weightG: size.weight_g,
+    },
+    contents: answer.contents,
+    declaredValue:
+      answer.declared_value === null ? null : moneyFromApi(answer.declared_value, currency),
+    payOnDelivery: due(moneyFromApi(answer.pay_on_delivery, currency)),
+    price: {
+      total: moneyFromApi(price.total, currency),
+      lines: price.lines.map(({ label, amount }) => ({
+        kind: label,
+        amount: moneyFromApi(amount, currency),
+      })),
+    },
+    handoffs: answer.handoffs.map((handoff) => ({
+      from: handoff.from_party,
+      to: handoff.to_party,
+      occurredAt: Date.parse(handoff.occurred_at),
+      recordedAt: Date.parse(handoff.recorded_at),
+      isUnconfirmed: handoff.unconfirmed,
+      isOnPaper: handoff.on_paper,
+    })),
+    hasEarlierHandoffs: answer.has_earlier_handoffs,
+    pickupDeadline: instant(answer.pickup_deadline),
+    failedAttempts: answer.failed_attempts,
+    cancellation: answer.cancel_reason && {
+      reason: answer.cancel_reason,
+      note: answer.cancel_note,
+    },
+    canCancel: answer.can_cancel,
+    canRequestReturn: answer.can_request_return,
+  };
+}
+
+export function parcelDetailAdapter(api: ApiClient): ParcelDetailPort {
+  return {
+    load: async (parcelId, signal) => parcelDetails(await api.parcel(parcelId, signal)),
+    cancel: ({ parcelId, version, reason, note }, key) =>
+      api.cancelParcel(parcelId, { version, reason, ...(note ? { note } : {}) }, key),
+    requestReturn: ({ parcelId, version }, key) => api.requestReturn(parcelId, { version }, key),
+  };
+}

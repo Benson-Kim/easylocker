@@ -1,0 +1,29 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-lg);
+  max-width: var(--el-measure-message-width);
+  margin: 0 auto;
+  padding: var(--el-space-md);
+}
+
+.language {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-md);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--el-space-xs);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}
