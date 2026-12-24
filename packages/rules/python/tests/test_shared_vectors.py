@@ -136,6 +136,10 @@ def _rejudge(data: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def _effective_time(data: dict[str, Any]) -> int | None:
+    return rules.effective_time_ms(**data | {"receipt": rules.Receipt(**data["receipt"])})
+
+
 def _judge_envelope(data: dict[str, Any]) -> dict[str, Any] | None:
     decision = rules.judge_envelope(rules.Receipt(**data["receipt"]), _device(data["device"]))
     return None if decision is None else _decision(decision)
@@ -160,7 +164,7 @@ RUNNERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "identifier_kinds": lambda data: list(rules.identifier_kinds(**data)),
     "verify_keypad_entry": _verify_keypad,
     "judge_envelope": _judge_envelope,
-    "effective_time_ms": lambda data: rules.effective_time_ms(**data),
+    "effective_time_ms": _effective_time,
     "credential_for": _credential,
     "judge_event": _judge,
     "rejudge_pending_event": _rejudge,

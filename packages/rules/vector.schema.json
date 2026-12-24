@@ -600,10 +600,30 @@
                 "input": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["occurred_at_ms", "previous_effective_at_ms"],
+                  "required": ["occurred_at_ms", "receipt", "clock_skew_ms"],
                   "properties": {
                     "occurred_at_ms": {},
-                    "previous_effective_at_ms": {}
+                    "receipt": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "sequence",
+                        "signature_valid",
+                        "prev_hash_matches",
+                        "sequence_status",
+                        "received_at_ms",
+                        "previous_effective_at_ms"
+                      ],
+                      "properties": {
+                        "sequence": {},
+                        "signature_valid": {},
+                        "prev_hash_matches": {},
+                        "sequence_status": {},
+                        "received_at_ms": {},
+                        "previous_effective_at_ms": {}
+                      }
+                    },
+                    "clock_skew_ms": {}
                   }
                 }
               }
@@ -860,6 +880,7 @@
                               "type": "object",
                               "additionalProperties": false,
                               "required": [
+                                "kind",
                                 "handover_id",
                                 "parcel_id",
                                 "device_id",
@@ -868,6 +889,7 @@
                                 "to_holder"
                               ],
                               "properties": {
+                                "kind": {},
                                 "handover_id": {},
                                 "parcel_id": {},
                                 "device_id": {},
@@ -1127,6 +1149,7 @@
                               "type": "object",
                               "additionalProperties": false,
                               "required": [
+                                "kind",
                                 "handover_id",
                                 "parcel_id",
                                 "device_id",
@@ -1135,6 +1158,7 @@
                                 "to_holder"
                               ],
                               "properties": {
+                                "kind": {},
                                 "handover_id": {},
                                 "parcel_id": {},
                                 "device_id": {},

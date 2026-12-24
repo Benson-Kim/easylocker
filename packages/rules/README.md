@@ -37,10 +37,11 @@ To change a rule, change its vector first, watch both suites fail, then change b
 - Present one device's events in sequence order and hold back anything after a gap.
 - `prev_hash_matches` compares with the stored event at `sequence - 1`. Comparing with the newest event would flag honest resends.
 - `status_at_receipt` is the device's status when the event arrived, not when it is judged. Keep the receipt with a pending event and pass it again.
-- Store `effective_time_ms` with every event, custody or not. Run `judge_envelope` for events that are not custody events.
-- Fill `CustodyContext` under the parcel's row lock. Look up `applied_handover` by `handover_id` and parcel, and store the decision's `reported_by` with each applied event.
+- Store the result of `effective_time_ms` with every event whose signature and chain check out, custody or not and whatever its outcome, and pass it as `previous_effective_at_ms` for the next one. It leaves out a time refused as `BAD_TIME`, and is `null` until the device has sent a usable time. For a payload that did not parse, carry the previous value forward.
+- Run `judge_envelope` for events that are not custody events.
+- Fill `CustodyContext` under the parcel's row lock. Look up `applied_handover` by `handover_id` and parcel. It is the event that was applied, never a later `DUPLICATE`. Its `kind` is the kind recorded on the event (`MANUAL` stays `MANUAL`, not the decision's `movement`), and its `reported_by` comes from the decision, so store both.
 - Judge pending events again in server receipt order until none changes.
-- On `CONFIRMS_PAIR`, mark the first event confirmed. On `UNCONFIRMED`, start the alert timer.
+- On `DUPLICATE` with `CONFIRMS_PAIR`, mark the first event confirmed. On `DUPLICATE` without it, only acknowledge: an unconfirmed event stays unconfirmed. On `UNCONFIRMED`, start the alert timer.
 - Pass the kind of the event's leg as `leg_kind`, or `null` when the event names no known leg.
 - The rule does not judge: door events for `DEPOSIT`, the item being inside for `PUT_BACK`, the two approvers and reason for `TAKE_CUSTODY`, the signed booking for a drop-off, or payment.
 
@@ -54,16 +55,21 @@ To change a rule, change its vector first, watch both suites fail, then change b
 
 | Topic | Reading |
 |---|---|
-| Paper code | Stands in only where the movement itself needs no code. A `MANUAL` handover to a recipient still needs the recipient's code, because a handover without one can never read as delivered |
+| Paper code | Stands in only where the movement itself needs no code. A keyed rider collection or rider-to-rider hand-off still needs the other party's code |
+| `MANUAL` for another movement | `BAD_GRANT` even with a valid grant, judged with the grant checks. A wrong device, a bad time or an unknown parcel is reported first |
 | Unknown parcel | `PENDING` straight after the time check. Its grant or paper code cannot be judged until the parcel exists |
+| Holder before state | A handover that arrives before its collection is `PENDING`, also when the parcel is disputed or the leg is wrong. The state is judged once the holder matches |
 | Offline cap | Measured from the event's effective time to server receipt. Exactly at the cap is still in time |
 | `CLOCK_SUSPECT` | Set when `occurred_at` is earlier than the effective time of the device's previous event. Added to any outcome after the envelope checks |
-| Device that speaks for both sides | Counts as the receiver, and cannot confirm itself |
+| Future time | Never moves the effective time forward, also when an earlier check refused the event or it is not a custody event |
+| Device that speaks for both sides | Counts as the receiver. It cannot confirm a hand-off reported by itself or by another device of a holder it speaks for |
 | Bound rider | Must be one of the event's two holders |
 | `PUT_BACK` on another device, to another holder or too late | `AFTER_TERMINAL` |
 | Reused sequence number | Reason `SEQUENCE_REUSED` |
 | `RETURN` off a return leg | `WRONG_STATE`, also when the event names no known leg. A `MANUAL` event on a return leg is judged as a `RETURN` |
-| Pair of `TRANSFER` and `RETURN` | The kinds are not compared, because a keyed event may name either |
+| Same event from another device | The kinds must match. A `MANUAL` event does not name its movement, so it matches the kind the other device recorded, and the reverse |
+| Same event from the same device | Not a repeat. It gets a new sequence number only through a fault, so it goes through the remaining checks |
+| Code spent twice under one `handover_id` | `HANDOVER` and `RETURN_HANDOVER` are never a repeat. The second is `GRANT_REUSED`, as in worked example D, because support must see a code used at two devices |
 
 ## Open question
 

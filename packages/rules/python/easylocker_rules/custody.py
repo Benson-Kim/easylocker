@@ -73,6 +73,8 @@ _CLOSED_TO_DELIVERY: frozenset[ParcelState] = frozenset(
     {"BOOKED", "DISPUTED", "IN_CUSTODY", "RETURNING"}
 )
 _PAIRED: frozenset[MovementKind] = frozenset({"TRANSFER", "RETURN"})
+_KEYED_FROM_PAPER: frozenset[MovementKind] = frozenset({"COLLECT", "TRANSFER", "RETURN"})
+_PROVED_BY_CODE_ALONE: frozenset[MovementKind] = frozenset({"HANDOVER", "RETURN_HANDOVER"})
 
 
 @dataclass(frozen=True)
@@ -185,6 +187,9 @@ class CustodyEvent:
             return "RETURN" if is_return else _movement_between(*ends)
         return self.kind if (self.kind, *ends) in _CREDENTIALS else None
 
+    def may_stand_for(self, movement: MovementKind) -> bool:
+        return self.kind != "MANUAL" or movement in _KEYED_FROM_PAPER
+
 
 @dataclass(frozen=True)
 class Device:
@@ -229,7 +234,7 @@ class Receipt:
     """What the server established about the signed envelope when the event arrived.
 
     `prev_hash_matches` compares with the stored event at `sequence - 1`, never the newest one.
-    `previous_effective_at_ms` is `effective_time_ms` of that same event.
+    `previous_effective_at_ms` is the `effective_time_ms` stored with that same event.
     """
 
     sequence: int
@@ -336,8 +341,12 @@ class Grant:
 
 @dataclass(frozen=True)
 class AppliedHandover:
-    """The already applied event that carries the judged event's handover_id, if any."""
+    """The already applied event that carries the judged event's handover_id, if any.
 
+    `kind` is the kind the event was recorded with, so MANUAL stays MANUAL.
+    """
+
+    kind: EventKind
     handover_id: str
     parcel_id: str
     device_id: str
@@ -351,12 +360,17 @@ class AppliedHandover:
         self.from_holder.require_known_kind()
         self.to_holder.require_known_kind()
         require_member(self.reported_by, get_args(Side))
+        require_member(self.kind, (*get_args(MovementKind), "MANUAL"))
 
-    def is_completed_by(self, event: CustodyEvent, device: Device) -> bool:
-        other = self.to_holder if self.reported_by == "RELEASING" else self.from_holder
+    @property
+    def reporter(self) -> Holder:
+        return self.from_holder if self.reported_by == "RELEASING" else self.to_holder
+
+    def is_reported_again_by(self, event: CustodyEvent, device: Device) -> bool:
+        """A MANUAL event does not name its movement, so it matches any kind."""
         return (
             self.device_id != device.id
-            and device.speaks_for(other)
+            and (self.kind == event.kind or "MANUAL" in (self.kind, event.kind))
             and self.handover_id == event.handover_id
             and self.parcel_id == event.parcel_id
             and self.from_holder == event.from_holder
@@ -404,12 +418,25 @@ class Decision:
     reported_by: Side | None = None
 
 
-def effective_time_ms(occurred_at_ms: int, previous_effective_at_ms: int | None) -> int:
+def effective_time_ms(occurred_at_ms: int, receipt: Receipt, clock_skew_ms: int) -> int | None:
+    """The device's effective time after this event, to store with it whatever its outcome.
+
+    A time too far ahead of receipt leaves it where it was, which is None before any usable time.
+    """
     require_integer(occurred_at_ms)
-    if previous_effective_at_ms is None:
-        return occurred_at_ms
-    require_integer(previous_effective_at_ms)
-    return int(max(occurred_at_ms, previous_effective_at_ms))
+    require_integer(clock_skew_ms)
+    if _is_ahead(occurred_at_ms, receipt, clock_skew_ms):
+        return receipt.previous_effective_at_ms
+    return _not_before_previous(occurred_at_ms, receipt)
+
+
+def _is_ahead(occurred_at_ms: int, receipt: Receipt, clock_skew_ms: int) -> bool:
+    return occurred_at_ms > receipt.received_at_ms + clock_skew_ms
+
+
+def _not_before_previous(occurred_at_ms: int, receipt: Receipt) -> int:
+    previous = receipt.previous_effective_at_ms
+    return occurred_at_ms if previous is None else max(occurred_at_ms, previous)
 
 
 def judge_envelope(receipt: Receipt, device: Device) -> Decision | None:
@@ -480,33 +507,46 @@ def _judge_reported(
     receipt: Receipt,
     context: CustodyContext,
 ) -> Decision:
-    settings, parcel, applied = context.settings, context.parcel, context.applied_handover
-    if event.occurred_at_ms > receipt.received_at_ms + settings.clock_skew_ms:
+    parcel = context.parcel
+    if _is_ahead(event.occurred_at_ms, receipt, context.settings.clock_skew_ms):
         return Decision("CONFLICT", "BAD_TIME")
     if parcel is None:
         return Decision("PENDING")
-    if (
-        movement in _PAIRED
-        and applied is not None
-        and applied.is_completed_by(event, context.device)
-    ):
-        return Decision("DUPLICATE", flags=("CONFIRMS_PAIR",))
-    effective_ms = effective_time_ms(event.occurred_at_ms, receipt.previous_effective_at_ms)
-    refusal = (
-        _credential_problem(event, movement, credential, effective_ms, receipt, context)
-        or _terminal_problem(event, movement, effective_ms, parcel, context)
-        or _state_problem(movement, parcel, context.leg_kind)
-    )
+    repeat = _judge_repeat(event, movement, context)
+    if repeat is not None:
+        return repeat
+    effective_ms = _not_before_previous(event.occurred_at_ms, receipt)
+    refusal = _credential_problem(
+        event, movement, credential, effective_ms, receipt, context
+    ) or _terminal_problem(event, movement, effective_ms, parcel, context)
     if refusal is not None:
         return Decision("CONFLICT", refusal)
     if event.from_holder != parcel.holder:
         return Decision("PENDING")
+    if _state_forbids(movement, parcel, context.leg_kind):
+        return Decision("CONFLICT", "WRONG_STATE")
     flags: tuple[Flag, ...] = ()
     if movement in _PAIRED and reported_by == "RELEASING" and event.grant_id is None:
         flags = ("UNCONFIRMED",)
     elif event.grant_id is not None and context.grant is not None and context.grant.revoked:
         flags = ("KNOWN_RISK",)
     return Decision("APPLY", flags=flags)
+
+
+def _judge_repeat(
+    event: CustodyEvent, movement: MovementKind, context: CustodyContext
+) -> Decision | None:
+    """A code spent twice on a recipient or seller is never a repeat: it must reach support."""
+    applied, device = context.applied_handover, context.device
+    if (
+        applied is None
+        or movement in _PROVED_BY_CODE_ALONE
+        or not event.may_stand_for(movement)
+        or not applied.is_reported_again_by(event, device)
+    ):
+        return None
+    same_holder = device.speaks_for(applied.reporter)
+    return Decision("DUPLICATE", flags=() if same_holder else ("CONFIRMS_PAIR",))
 
 
 def _credential_problem(
@@ -517,6 +557,8 @@ def _credential_problem(
     receipt: Receipt,
     context: CustodyContext,
 ) -> Reason | None:
+    if not event.may_stand_for(movement):
+        return "BAD_GRANT"
     if event.grant_id is None:
         paper_missing = event.kind == "MANUAL" and not context.paper_code_valid
         return "BAD_GRANT" if credential.required or paper_missing else None
@@ -530,11 +572,9 @@ def _credential_problem(
     return "GRANT_REUSED" if grant.spent_for(event, movement) else None
 
 
-def _state_problem(
-    movement: MovementKind, parcel: Parcel, leg_kind: LegKind | None
-) -> Reason | None:
+def _state_forbids(movement: MovementKind, parcel: Parcel, leg_kind: LegKind | None) -> bool:
     off_return_leg = movement == "RETURN" and leg_kind != "RETURN"
-    return "WRONG_STATE" if off_return_leg or parcel.forbids(movement) else None
+    return off_return_leg or parcel.forbids(movement)
 
 
 def _terminal_problem(
