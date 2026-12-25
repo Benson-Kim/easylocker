@@ -20,10 +20,10 @@ test.each([
   ["/money"],
   undefined,
 ])("%j leads to the start instead", (value) => {
-  expect(returnPath(value)).toBe("/parcels");
+  expect(returnPath(value)).toBe("/home");
 });
 
 test("the way back is kept in the address of the sign-in page", () => {
   expect(signInHref("/parcels/abc")).toBe("/sign-in?next=%2Fparcels%2Fabc");
-  expect(signInHref("/parcels")).toBe("/sign-in");
+  expect(signInHref("/home")).toBe("/sign-in");
 });

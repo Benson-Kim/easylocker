@@ -1,5 +1,5 @@
 const HERE = "https://here.invalid";
-export const HOME_PATH = "/parcels";
+export const HOME_PATH = "/home";
 export const SIGN_IN_PATH = "/sign-in";
 
 /**

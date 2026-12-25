@@ -6,7 +6,7 @@ import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { HOME_PATH } from "../../lib/navigation/returnPath";
 import styles from "./Home.module.css";
 
-/** A way in for people working on the product. Everyone else goes straight to their parcels. */
+/** A way in for people working on the product. Everyone else goes straight to their own home page. */
 export function Home() {
   const { t } = useLanguage();
   return (
@@ -14,7 +14,7 @@ export function Home() {
       <PageHeader title={t("app.name")} />
       <div>
         <ButtonLink type="primary" href={HOME_PATH}>
-          {t("nav.parcels")}
+          {t("nav.home")}
         </ButtonLink>
       </div>
       <div>

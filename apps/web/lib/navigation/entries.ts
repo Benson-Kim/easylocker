@@ -6,6 +6,7 @@ export interface NavigationPage {
 }
 
 export const pages = {
+  home: { label: "nav.home", path: "/home" },
   problems: { label: "nav.problems", path: "/problems" },
   manifests: { label: "nav.manifests", path: "/manifests" },
   cases: { label: "nav.cases", path: "/cases" },
@@ -20,6 +21,7 @@ export const pages = {
   users: { label: "nav.users", path: "/users" },
   compliance: { label: "nav.compliance", path: "/compliance" },
   audit: { label: "nav.audit", path: "/audit" },
+  drafts: { label: "nav.drafts", path: "/drafts" },
   recipients: { label: "nav.recipients", path: "/recipients" },
   vehicles: { label: "nav.vehicles", path: "/vehicles" },
   dashboard: { label: "nav.dashboard", path: "/dashboard" },
@@ -33,10 +35,12 @@ export const pages = {
 export type PageId = keyof typeof pages;
 
 /**
- * The one map from menu entry to permission, in menu order. Manifests appears twice because
+ * The one map from menu entry to permission, in menu order. Only sellers may book, so booking also
+ * opens the pages that are about booking. Manifests appears twice because
  * dispatchers work from it and operations only look things up in it; the first match wins.
  */
 export const menuEntries = [
+  { page: "home", permission: "parcels.book" },
   { page: "problems", permission: "custody_exceptions.read" },
   { page: "manifests", permission: "manifests.dispatch" },
   { page: "cases", permission: "cases.read" },
@@ -44,6 +48,7 @@ export const menuEntries = [
   { page: "places", permission: "locations.read" },
   { page: "book", permission: "parcels.book" },
   { page: "money", permission: "seller_money.read" },
+  { page: "drafts", permission: "parcels.book" },
   { page: "riders", permission: "riders.read" },
   { page: "payments", permission: "payments.read" },
   { page: "refunds", permission: "refunds.read" },

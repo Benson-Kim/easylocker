@@ -3,12 +3,14 @@ import {
   BankOutlined,
   BellOutlined,
   CarOutlined,
+  CloudUploadOutlined,
   ContactsOutlined,
   CustomerServiceOutlined,
   DashboardOutlined,
   EnvironmentOutlined,
   ExclamationCircleOutlined,
   FileTextOutlined,
+  HomeOutlined,
   InboxOutlined,
   PlusCircleOutlined,
   ProfileOutlined,
@@ -27,6 +29,8 @@ export const pageIcons: Record<
   PageId,
   ComponentType<{ className?: string; "aria-hidden"?: boolean }>
 > = {
+  home: HomeOutlined,
+  drafts: CloudUploadOutlined,
   problems: ExclamationCircleOutlined,
   manifests: ProfileOutlined,
   cases: CustomerServiceOutlined,

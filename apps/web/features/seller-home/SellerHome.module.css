@@ -1,0 +1,125 @@
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--el-measure-phone-width) / 2.5), 1fr));
+  gap: var(--el-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: var(--el-space-xxs) var(--el-space-xs);
+  height: 100%;
+  min-height: var(--el-measure-choice-row);
+  padding: var(--el-space-sm) var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+  color: var(--el-color-text);
+  text-decoration: none;
+}
+
+a.tile:hover {
+  border-color: var(--el-color-control-border);
+  color: var(--el-color-text);
+}
+
+.attention {
+  border-color: var(--el-tone-attention-edge);
+  background: var(--el-tone-attention-fill);
+}
+
+.value {
+  font-size: var(--el-font-heading-size);
+  line-height: var(--el-font-heading-line);
+  font-weight: var(--el-font-bold);
+}
+
+.label {
+  grid-column: 1;
+}
+
+.icon {
+  grid-row: 1;
+  grid-column: 2;
+  font-size: var(--el-size-icon);
+  line-height: var(--el-font-body-line);
+}
+
+.attention .icon {
+  color: var(--el-tone-attention-text);
+}
+
+.sections {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  gap: var(--el-space-md);
+}
+
+.sections > * {
+  flex: 1 1 var(--el-shell-option-basis);
+}
+
+.sections:empty {
+  display: none;
+}
+
+.quietText {
+  color: var(--el-color-text-secondary);
+}
+
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-sm);
+  max-width: var(--el-measure-form-width);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--el-space-sm);
+  padding: var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+}
+
+.taskIcon {
+  align-self: flex-start;
+  font-size: var(--el-size-icon);
+  line-height: var(--el-font-body-line);
+}
+
+.taskWords {
+  flex: 1 1 calc(var(--el-measure-phone-width) / 2);
+  min-width: 0;
+}
+
+.taskTitle {
+  font-size: var(--el-font-body-size);
+  line-height: var(--el-font-body-line);
+}
+
+.taskState {
+  font-weight: var(--el-font-bold);
+}
+
+.done {
+  color: var(--el-tone-done-text);
+}
+
+.waiting {
+  color: var(--el-tone-moving-text);
+}
+
+.needsYou {
+  color: var(--el-tone-attention-text);
+}

@@ -10,6 +10,7 @@ import { newDraft } from "../booking/drafts";
 import { deviceDrafts } from "../booking/draftStorage";
 import { doorForm } from "../booking/testing";
 import { BookPage } from "./BookPage";
+import { HomePage } from "./HomePage";
 import { OtherPage } from "./OtherPage";
 import { ParcelsPage } from "./ParcelsPage";
 import { Portal } from "./Portal";
@@ -200,10 +201,13 @@ describe("the session", () => {
     open(parcels());
     expect(await screen.findByText("No parcels yet")).toBeTruthy();
     const menus = screen.getAllByRole("navigation", { name: "Main menu" });
-    for (const menu of menus) {
-      const links = within(menu).getAllByRole("link");
-      expect(links.map((link) => link.textContent)).toEqual(["Parcels", "Book", "Money"]);
-    }
+    const names = menus.map((menu) =>
+      within(menu)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    );
+    const all = ["Home", "Parcels", "Book", "Money", "Drafts"];
+    expect(names).toEqual([all, all.slice(0, 3)]);
     expect(button(/Njeri Fabrics/)).toBeTruthy();
     expect(screen.getByText("Grace Njeri")).toBeTruthy();
   });
@@ -215,6 +219,27 @@ describe("the session", () => {
     cleanup();
     open(createElement(BookPage, { draftId: null }));
     expect(await screen.findByText("You cannot open Book")).toBeTruthy();
+  });
+
+  test("a seller lands on their home, and anyone else on their first page", async () => {
+    open(createElement(HomePage));
+    expect(await screen.findByText("Get ready to send")).toBeTruthy();
+    cleanup();
+    server.permissions = ["parcels.read"];
+    open(createElement(HomePage));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/parcels"));
+  });
+
+  test("a link to a group of parcels asks for that group only", async () => {
+    open(createElement(ParcelsPage, { view: "waiting" }));
+    await screen.findByRole("heading", { name: "Parcels" });
+    const asked = api.mock.calls
+      .map(([input]) => String(input))
+      .filter((url) => /parcels/.test(url));
+    expect(asked.length).toBeGreaterThan(0);
+    for (const url of asked) {
+      expect(new URL(url).searchParams.getAll("status")).toEqual(["AT_POINT", "IN_LOCKER"]);
+    }
   });
 
   test("a page that has no screen yet says so", async () => {
@@ -251,7 +276,7 @@ describe("the session", () => {
   test("nobody signed in leads to the sign-in page", async () => {
     server.signedIn = false;
     open(parcels());
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/sign-in"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/sign-in?next=%2Fparcels"));
     expect(cookies.jar).toBe("");
   });
 

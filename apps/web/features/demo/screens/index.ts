@@ -1,4 +1,6 @@
 import { bookingScreen } from "./booking";
+import { firstHomeScreen } from "./firstHome";
+import { homeScreen } from "./home";
 import { parcelDetailScreen } from "./parcelDetail";
 import { parcelListScreen } from "./parcelList";
 import { recipientsScreen } from "./recipients";
@@ -10,6 +12,8 @@ export const demoScreens = {
   A2: parcelListScreen,
   A3: parcelDetailScreen,
   A4: bookingScreen,
+  B2: firstHomeScreen,
+  C1: homeScreen,
   C3: recipientsScreen,
 } as const satisfies Record<string, DemoScreen>;
 
@@ -29,6 +33,7 @@ export function screenState(id: DemoScreenId, wanted: unknown): string {
 type Target = { id: DemoScreenId; state?: string };
 
 const addresses: readonly (readonly [RegExp, Target])[] = [
+  [/^\/home$/, { id: "C1" }],
   [/^\/parcels$/, { id: "A2" }],
   [/^\/parcels\/[^/]+$/, { id: "A3" }],
   [/^\/book$/, { id: "A4" }],

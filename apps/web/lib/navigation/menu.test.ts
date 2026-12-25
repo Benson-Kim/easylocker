@@ -9,7 +9,11 @@ const menuOf = (...roles: RoleKey[]) => menuFor(roles.flatMap((role) => samplePe
 
 describe("menu by role, in the order the boards draw it", () => {
   test.each([
-    ["seller_admin", ["parcels", "book", "money"], ["recipients", "notifications"]],
+    [
+      "seller_admin",
+      ["home", "parcels", "book"],
+      ["money", "drafts", "recipients", "notifications"],
+    ],
     ["carrier_dispatcher", ["manifests", "parcels", "riders"], ["vehicles", "notifications"]],
     ["operations", ["problems", "parcels", "places"], ["dashboard", "manifests", "notifications"]],
     ["support", ["cases", "parcels", "claims"], ["notifications"]],
@@ -52,14 +56,22 @@ describe("menu rules", () => {
     expect(canOpen("money", samplePermissions.seller_admin)).toBe(true);
   });
 
+  test("only sellers get the pages about booking", () => {
+    for (const role of ROLE_KEYS) {
+      const isSeller = role.startsWith("seller_");
+      expect(menuOf(role).all.includes("home"), role).toBe(isSeller);
+      expect(menuOf(role).all.includes("drafts"), role).toBe(isSeller);
+    }
+  });
+
   test("role names and unknown permissions give nothing", () => {
     expect(menuFor(["system_admin", "everything"]).all).toEqual([]);
   });
 
-  test("every page is in the map and every permission is used once", () => {
+  test("every page is in the map, and no entry is there twice", () => {
     expect(new Set(menuEntries.map(({ page }) => page))).toEqual(new Set(Object.keys(pages)));
-    const permissions = menuEntries.map(({ permission }) => permission);
-    expect(new Set(permissions).size).toBe(permissions.length);
+    const entries = menuEntries.map(({ page, permission }) => `${page} ${permission}`);
+    expect(new Set(entries).size).toBe(entries.length);
   });
 
   test("page ids are checked against the map, not the prototype", () => {

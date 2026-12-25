@@ -5,6 +5,7 @@ import {
   type TimeFormat,
 } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
+import type { ParcelView } from "../../lib/navigation/parcelViews";
 import type { StatusDomain } from "../../lib/status/registry";
 import type { Destination, ParcelFilters, ParcelSummary, UnsentBooking } from "./port";
 
@@ -19,6 +20,17 @@ export const noFilters: ParcelFilters = {
   bookedTo: null,
   needsAttention: false,
 };
+
+const viewFilters: Record<ParcelView, Partial<ParcelFilters>> = {
+  attention: { needsAttention: true },
+  transit: { statuses: ["IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY"] },
+  waiting: { statuses: ["AT_POINT", "IN_LOCKER"] },
+  delivered: { statuses: ["DELIVERED"] },
+};
+
+export function filtersFor(view: ParcelView): ParcelFilters {
+  return { ...noFilters, ...viewFilters[view] };
+}
 
 export function isFiltered(filters: ParcelFilters): boolean {
   return filters.search.trim() !== "" || filters.needsAttention || filterCount(filters) > 0;
