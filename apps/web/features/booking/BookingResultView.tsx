@@ -7,9 +7,11 @@ import type { ReactNode } from "react";
 import { ButtonLink } from "../../components/ButtonLink";
 import { CopyButton } from "../../components/CopyButton";
 import { DetailList } from "../../components/DetailList";
+import { FreshActions } from "../../components/FreshActions";
 import { PageHeader } from "../../components/PageHeader";
 import { Section } from "../../components/Section";
 import { StatusTag } from "../../components/StatusTag";
+import { useArrival } from "../../components/useArrival";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatMoney, formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -33,13 +35,14 @@ export interface BookingResultViewProps {
 }
 
 function Layout(props: { title: string; children: ReactNode; actions: ReactNode }) {
+  const heading = useArrival();
   return (
     <div className={styles.page}>
-      <PageHeader title={props.title} />
+      <PageHeader title={props.title} headingRef={heading} />
       <div className={styles.layout}>
         <div className={styles.main}>{props.children}</div>
         <div className={styles.aside}>
-          <div className={styles.actions}>{props.actions}</div>
+          <FreshActions className={styles.actions}>{props.actions}</FreshActions>
         </div>
       </div>
     </div>

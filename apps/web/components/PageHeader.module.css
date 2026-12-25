@@ -21,6 +21,10 @@
   font-weight: var(--el-font-bold);
 }
 
+.title:focus {
+  outline: none;
+}
+
 .heading {
   display: flex;
   flex-wrap: wrap;

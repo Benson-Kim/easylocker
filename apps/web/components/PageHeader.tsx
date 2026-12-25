@@ -1,5 +1,5 @@
 import { LeftOutlined } from "@ant-design/icons";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import styles from "./PageHeader.module.css";
 import { RouteLink } from "./RouteLink";
@@ -12,6 +12,8 @@ export interface PageHeaderProps {
   tag?: ReactNode;
   detail?: ReactNode;
   action?: ReactNode;
+  /** Lets a page move focus here when it opens. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 export function BackLink({ href, label }: { href: string; label: string }) {
@@ -23,13 +25,16 @@ export function BackLink({ href, label }: { href: string; label: string }) {
   );
 }
 
-export function PageHeader({ title, back, tag, detail, action }: PageHeaderProps) {
+export function PageHeader(props: PageHeaderProps) {
+  const { title, back, tag, detail, action, headingRef } = props;
   return (
     <div className={styles.header}>
       <div className={styles.words}>
         {back ? <BackLink {...back} /> : null}
         <div className={styles.heading}>
-          <h1 className={styles.title}>{title}</h1>
+          <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
+            {title}
+          </h1>
           {tag}
         </div>
         {detail}

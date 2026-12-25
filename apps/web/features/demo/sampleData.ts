@@ -1,4 +1,5 @@
 import type { SyncState } from "../../components/syncNotices";
+import { type Clock, systemClock } from "../../lib/clock/ClockProvider";
 import type { Money } from "../../lib/format/values";
 import type { RoleKey } from "../../lib/navigation/roles";
 import type { BookingEdit } from "../booking-edit/model";
@@ -12,7 +13,9 @@ export const DEMO_TIME_ZONE = "Africa/Nairobi";
 const at = (time: string) => Date.parse(`2026-12-24T${time}:00+03:00`);
 const on = (day: number) => Date.parse(`2026-12-${day}T10:00:00+03:00`);
 export const DEMO_NOW = at("14:12");
-export const demoClock = () => DEMO_NOW;
+const openedAt = systemClock();
+/** Starts at the sample time and then runs, because some of what pages do depends on time passing. */
+export const demoClock: Clock = () => DEMO_NOW + systemClock() - openedAt;
 
 const kes = (shillings: number): Money => ({ minor: shillings * 100, currency: "KES" });
 

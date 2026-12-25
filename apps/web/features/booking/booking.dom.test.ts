@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -7,6 +7,7 @@ import {
   button,
   field,
   lost,
+  NOW,
   pageElement,
   press,
   refused,
@@ -91,6 +92,45 @@ beforeEach(() => {
   canSetCollection = true;
 });
 afterEach(cleanup);
+
+describe("the page that says what happened", () => {
+  let now = NOW;
+  const openTimed = (online: boolean) =>
+    render(pageElement(pageOf(draftOf(), online), "en", () => now));
+  /** What the second press of a double press lands on, once the first has changed the page. */
+  const second = async (name: string) => press(await screen.findByRole("button", { name }));
+
+  test.each([
+    [true, "Confirm booking", "The parcel is booked"],
+    [false, "Save on this device", "Saved on this device only"],
+  ])("online %s: it is at the top, said aloud and not skipped", async (online, name, title) => {
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    openTimed(online);
+    if (online) await screen.findByRole("radio", { name: /Next day/ });
+    await press(button("Check the booking"));
+    scrollTo.mockClear();
+    await press(button(name));
+    await second("Book another");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: title }));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    now += 999;
+    await second("Book another");
+    expect(screen.getByRole("heading", { level: 1, name: title })).toBeTruthy();
+    now += 1;
+    await second("Book another");
+    expect(screen.queryByRole("heading", { level: 1, name: title })).toBeNull();
+    expect(port.book).toHaveBeenCalledTimes(online ? 1 : 0);
+  });
+
+  test("a clock that was set back does not lock the buttons", async () => {
+    openTimed(false);
+    await press(button("Check the booking"));
+    await press(button("Save on this device"));
+    now -= 3_600_000;
+    await second("Book another");
+    expect(screen.queryByText("Saved on this device only")).toBeNull();
+  });
+});
 
 describe("booking a parcel", () => {
   test("goes from the form through a review to a tracking number", async () => {
@@ -507,15 +547,17 @@ describe("offline and unanswered", () => {
     }
   });
 
-  test("the person can ask again at once, and that uses the same key too", async () => {
+  test("the person can ask again, and that uses the same key too", async () => {
+    let ahead = 0;
     port.book.mockRejectedValue(lost());
-    open();
+    render(pageElement(pageOf(draftOf()), "en", () => Date.now() + ahead));
     await toReview();
     await press(button("Confirm booking"));
     const check = await screen.findByRole("button", { name: /Check again/ });
     const before = port.book.mock.calls.length;
     port.book.mockResolvedValue(receipt);
     await waitFor(() => expect(check.className).not.toContain("loading"));
+    ahead = 1_000;
     await press(button(/Check again/));
     expect(await screen.findByText("The parcel is booked")).toBeTruthy();
     expect(port.book.mock.calls.length).toBeGreaterThan(before);

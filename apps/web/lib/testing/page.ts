@@ -5,7 +5,7 @@ import { ThemeProvider } from "../../theme/ThemeProvider";
 import { breakpoint } from "../../theme/tokens";
 import { ApiFailure } from "../api/failure";
 import { type Problem, unreachable } from "../api/problem";
-import { ClockProvider } from "../clock/ClockProvider";
+import { type Clock, ClockProvider } from "../clock/ClockProvider";
 import { TimeZoneProvider } from "../format/TimeZoneProvider";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import type { Language } from "../i18n/translate";
@@ -15,10 +15,14 @@ configure({ asyncUtilTimeout: 5_000 });
 
 export const NOW = Date.parse("2026-12-24T11:12:00Z");
 
-export function pageElement(page: ReactElement, language: Language = "en"): ReactElement {
+export function pageElement(
+  page: ReactElement,
+  language: Language = "en",
+  clock: Clock = () => Date.now(),
+): ReactElement {
   const zoned = createElement(TimeZoneProvider, { timeZone: "Africa/Nairobi", children: page });
   const themed = createElement(ThemeProvider, { nonce: undefined, children: zoned });
-  const timed = createElement(ClockProvider, { clock: () => Date.now(), children: themed });
+  const timed = createElement(ClockProvider, { clock, children: themed });
   const worded = createElement(LanguageProvider, { initial: language, children: timed });
   return createElement(StrictMode, null, worded);
 }
