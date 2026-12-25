@@ -1,5 +1,7 @@
 "use client";
 
+import "./messages";
+
 import { Select } from "antd";
 import { type ReactNode, useId } from "react";
 

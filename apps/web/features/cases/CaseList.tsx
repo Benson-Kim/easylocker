@@ -1,10 +1,11 @@
 "use client";
 
 import { CustomerServiceOutlined, FlagOutlined } from "@ant-design/icons";
-import { Table, type TableProps } from "antd";
+import type { TableProps } from "antd";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { PagedView } from "../../components/PagedView";
+import { RowsTable } from "../../components/RowsTable";
 import { RecordCard } from "../../components/RecordCard";
 import { RouteLink } from "../../components/RouteLink";
 import { StatusTag } from "../../components/StatusTag";
@@ -41,7 +42,7 @@ function Rows({ rows }: { rows: readonly CaseRow[] }) {
       </ul>
     );
   }
-  const columns: TableProps<CaseRow>["columns"] = [
+  const columns: NonNullable<TableProps<CaseRow>["columns"]> = [
     {
       key: "reference",
       title: t("reference.label"),
@@ -70,13 +71,11 @@ function Rows({ rows }: { rows: readonly CaseRow[] }) {
     { key: "changed", dataIndex: "changed", title: t("cases.column.changed") },
   ];
   return (
-    <Table<CaseRow>
-      className={styles.table ?? ""}
-      aria-label={t("nav.problems")}
+    <RowsTable<CaseRow>
+      label={t("nav.problems")}
+      className={styles.table}
       columns={columns}
-      dataSource={rows}
-      rowKey="key"
-      pagination={false}
+      rows={rows}
     />
   );
 }

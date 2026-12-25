@@ -1,0 +1,8 @@
+{
+  "limits": {
+    "/sign-in": 375,
+    "/home": 420,
+    "/parcels": 445,
+    "/book": 460
+  }
+}

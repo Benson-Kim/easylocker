@@ -1,5 +1,7 @@
 "use client";
 
+import "./messages";
+
 import { StatusTag } from "../../components/StatusTag";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { LANGUAGES } from "../../lib/i18n/translate";

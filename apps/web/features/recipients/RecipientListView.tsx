@@ -6,13 +6,15 @@ import {
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
-import { Button, type InputRef, Table, type TableProps } from "antd";
+import { Button, type InputRef } from "antd";
+import type { TableProps } from "antd";
 import { useRef } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { FocusOnShow } from "../../components/FocusOnShow";
 import { Notice } from "../../components/Notice";
 import { type NothingToList, PagedView } from "../../components/PagedView";
+import { RowsTable } from "../../components/RowsTable";
 import { SearchBox } from "../../components/SearchBox";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useIsWide } from "../../theme/useIsWide";
@@ -63,7 +65,7 @@ function Rows(props: Omit<RowActionsProps, "row"> & { rows: readonly RecipientRo
       </ul>
     );
   }
-  const columns: TableProps<RecipientRow>["columns"] = [
+  const columns: NonNullable<TableProps<RecipientRow>["columns"]> = [
     { key: "name", dataIndex: "name", title: t("parcel.recipient.name"), width: "25%" },
     { key: "phone", dataIndex: "phone", title: t("parcel.recipient.phone"), width: "20%" },
     {
@@ -79,13 +81,11 @@ function Rows(props: Omit<RowActionsProps, "row"> & { rows: readonly RecipientRo
     },
   ];
   return (
-    <Table<RecipientRow>
-      className={styles.table ?? ""}
-      aria-label={t("nav.recipients")}
+    <RowsTable<RecipientRow>
+      label={t("nav.recipients")}
+      className={styles.table}
       columns={columns}
-      dataSource={rows}
-      rowKey="key"
-      pagination={false}
+      rows={rows}
     />
   );
 }

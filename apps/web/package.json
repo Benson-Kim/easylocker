@@ -4,8 +4,9 @@
   "version": "0.0.0",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && npm run weight",
     "start": "next start",
+    "weight": "node scripts/checkPageWeight.mts",
     "types": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

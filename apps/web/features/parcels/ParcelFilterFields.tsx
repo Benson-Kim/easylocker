@@ -1,6 +1,7 @@
 "use client";
 
-import { Checkbox, Input, Select } from "antd";
+import { Checkbox, Input } from "antd";
+import { lazy, Suspense } from "react";
 
 import { Field } from "../../components/Field";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -8,6 +9,7 @@ import type { MessageKey } from "../../lib/i18n/translate";
 import { statusCodes, statusEntry } from "../../lib/status/registry";
 import styles from "./ParcelFilterBar.module.css";
 import type { DestinationFilter, ParcelFilters } from "./port";
+import type SelectMany from "./SelectMany";
 
 const DESTINATIONS = [
   { value: "DOOR", label: "destination.door" },
@@ -25,17 +27,37 @@ export interface ParcelFilterFieldsProps {
   isCompact: boolean;
 }
 
-interface BoxesProps<Value extends string> {
+interface ManyProps<Value extends string> {
   title: string;
+  /** Shown while none is chosen, where the choices are out of sight. */
+  placeholder: string;
   chosen: readonly Value[];
   options: { value: Value; label: string }[];
   isDisabled: boolean;
+  isCompact: boolean;
   onChoose: (chosen: Value[]) => void;
 }
 
-/** Every choice is on the page, so nothing opens over the sheet and a screen reader finds each. */
-function Boxes<Value extends string>(props: BoxesProps<Value>) {
-  const { title, chosen, options, isDisabled, onChoose } = props;
+/** Only wide screens have it, so a phone never downloads it. */
+const LaterSelect = lazy(() => import("./SelectMany")) as unknown as typeof SelectMany;
+
+/**
+ * A list that opens, or on a phone a box for every choice: nothing opens over the sheet there, and
+ * a screen reader finds each one.
+ */
+function Many<Value extends string>(props: ManyProps<Value>) {
+  const { title, chosen, options, isDisabled, isCompact, onChoose } = props;
+  if (isCompact) {
+    return (
+      <Field label={title}>
+        {(control) => (
+          <Suspense fallback={<Input id={control.id} disabled />}>
+            <LaterSelect<Value> {...props} control={control} />
+          </Suspense>
+        )}
+      </Field>
+    );
+  }
   return (
     <fieldset className={styles.group}>
       <legend className={styles.legend}>{title}</legend>
@@ -60,58 +82,24 @@ export function ParcelFilterFields(props: ParcelFilterFieldsProps) {
   const destinations = DESTINATIONS.map(({ value, label }) => ({ value, label: t(label) }));
   return (
     <>
-      {isCompact ? (
-        <Field label={t("parcels.column.status")}>
-          {(control) => (
-            <Select
-              {...control}
-              mode="multiple"
-              allowClear
-              maxTagCount="responsive"
-              showSearch={false}
-              disabled={isDisabled}
-              placeholder={t("parcels.filter.anyStatus")}
-              value={[...filters.statuses]}
-              onChange={(chosen: string[]) => onFilter({ statuses: chosen })}
-              options={statuses}
-            />
-          )}
-        </Field>
-      ) : (
-        <Boxes
-          title={t("parcels.column.status")}
-          chosen={filters.statuses}
-          options={statuses}
-          isDisabled={isDisabled}
-          onChoose={(chosen) => onFilter({ statuses: chosen })}
-        />
-      )}
-      {isCompact ? (
-        <Field label={t("parcels.column.destination")}>
-          {(control) => (
-            <Select
-              {...control}
-              mode="multiple"
-              allowClear
-              maxTagCount="responsive"
-              showSearch={false}
-              disabled={isDisabled}
-              placeholder={t("parcels.filter.anyPlace")}
-              value={[...filters.destinations]}
-              onChange={(chosen: DestinationFilter[]) => onFilter({ destinations: chosen })}
-              options={destinations}
-            />
-          )}
-        </Field>
-      ) : (
-        <Boxes
-          title={t("parcels.column.destination")}
-          chosen={filters.destinations}
-          options={destinations}
-          isDisabled={isDisabled}
-          onChoose={(chosen) => onFilter({ destinations: chosen })}
-        />
-      )}
+      <Many
+        title={t("parcels.column.status")}
+        placeholder={t("parcels.filter.anyStatus")}
+        chosen={filters.statuses}
+        options={statuses}
+        isDisabled={isDisabled}
+        isCompact={isCompact}
+        onChoose={(chosen) => onFilter({ statuses: chosen })}
+      />
+      <Many
+        title={t("parcels.column.destination")}
+        placeholder={t("parcels.filter.anyPlace")}
+        chosen={filters.destinations}
+        options={destinations}
+        isDisabled={isDisabled}
+        isCompact={isCompact}
+        onChoose={(chosen) => onFilter({ destinations: chosen })}
+      />
       <Field label={t("parcels.filter.from")}>
         {(control) => (
           <Input

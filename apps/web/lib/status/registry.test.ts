@@ -68,8 +68,8 @@ describe("status registry", () => {
     for (const code of statusCodes(domain)) {
       const entry = statusEntry(domain, code);
       expect(tone).toHaveProperty(entry.tone);
-      expect(en[entry.label]).toBeTruthy();
-      expect(en[entry.meaning]).toBeTruthy();
+      expect(en).toHaveProperty([entry.label]);
+      expect(en).toHaveProperty([entry.meaning]);
     }
   });
 

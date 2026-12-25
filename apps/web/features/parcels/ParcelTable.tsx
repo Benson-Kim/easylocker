@@ -1,8 +1,9 @@
 "use client";
 
-import { Skeleton, Table, type TableProps } from "antd";
+import type { TableProps } from "antd";
 
 import { RouteLink } from "../../components/RouteLink";
+import { RowsTable } from "../../components/RowsTable";
 import { StatusTag } from "../../components/StatusTag";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { ParcelRow } from "./model";
@@ -43,7 +44,7 @@ function StatusCell({ row }: { row: ParcelRow }) {
 
 export function ParcelTable({ rows }: { rows: readonly ParcelRow[] }) {
   const { t } = useLanguage();
-  const columns: TableProps<ParcelRow>["columns"] = [
+  const columns: NonNullable<TableProps<ParcelRow>["columns"]> = [
     {
       key: "code",
       title: t("parcels.column.code"),
@@ -83,25 +84,11 @@ export function ParcelTable({ rows }: { rows: readonly ParcelRow[] }) {
     },
   ];
   return (
-    <Table<ParcelRow>
-      className={styles.table ?? ""}
-      aria-label={t("parcels.title")}
+    <RowsTable<ParcelRow>
+      label={t("parcels.title")}
+      className={styles.table}
       columns={columns}
-      dataSource={rows}
-      rowKey="key"
-      pagination={false}
+      rows={rows}
     />
-  );
-}
-
-const PLACEHOLDERS = ["first", "second", "third", "fourth", "fifth"];
-
-export function ParcelTableLoading() {
-  return (
-    <div className={styles.tableLoading} aria-hidden>
-      {PLACEHOLDERS.map((key) => (
-        <Skeleton key={key} active={false} title={false} paragraph={{ rows: 1, width: "90%" }} />
-      ))}
-    </div>
   );
 }

@@ -12,6 +12,7 @@ import { freshness } from "../../components/freshness";
 import { Notice } from "../../components/Notice";
 import { PageHeader } from "../../components/PageHeader";
 import { Pager } from "../../components/Pager";
+import { RowsTableLoading } from "../../components/RowsTable";
 import { StateMessage } from "../../components/StateMessage";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -21,7 +22,7 @@ import type { ParcelRow } from "./model";
 import { ParcelCards, ParcelCardsLoading } from "./ParcelCards";
 import { ParcelFilterBar } from "./ParcelFilterBar";
 import styles from "./ParcelList.module.css";
-import { ParcelTable, ParcelTableLoading } from "./ParcelTable";
+import { ParcelTable } from "./ParcelTable";
 import type { useParcelList } from "./useParcelList";
 
 export type ParcelListViewProps = ReturnType<typeof useParcelList>;
@@ -102,7 +103,7 @@ function Content(props: ParcelListViewProps) {
   if (state.kind === "loading") {
     return page(
       <p>{t("parcels.loading")}</p>,
-      isWide ? <ParcelTableLoading /> : <ParcelCardsLoading />,
+      isWide ? <RowsTableLoading /> : <ParcelCardsLoading />,
     );
   }
   if (state.kind === "failed") {

@@ -14,7 +14,15 @@ export type PluralKey = {
 
 export type MessageParams = Record<string, string | number>;
 
-const catalogues: Record<Language, Messages> = { en, sw };
+const catalogues: Record<Language, Messages & Partial<Record<MessageKey, string>>> = {
+  en: { ...en },
+  sw: { ...sw },
+};
+
+/** Words that only some pages need, added by the page that needs them. */
+export function addMessages(more: Record<Language, Partial<Record<MessageKey, string>>>): void {
+  for (const language of LANGUAGES) Object.assign(catalogues[language], more[language]);
+}
 
 export function isLanguage(value: unknown): value is Language {
   return LANGUAGES.some((language) => language === value);
@@ -39,7 +47,7 @@ export interface Translator {
 export function createTranslator(language: Language): Translator {
   const messages = catalogues[language];
   const rules = new Intl.PluralRules(language);
-  const t: Translator["t"] = (key, params = {}) => fill(messages[key], params);
+  const t: Translator["t"] = (key, params = {}) => fill(messages[key] ?? key, params);
   return {
     language,
     t,

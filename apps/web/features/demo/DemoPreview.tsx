@@ -1,5 +1,7 @@
 "use client";
 
+import "./messages";
+
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 

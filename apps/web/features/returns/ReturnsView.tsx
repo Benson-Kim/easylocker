@@ -1,11 +1,12 @@
 "use client";
 
 import { RollbackOutlined } from "@ant-design/icons";
-import { Table, type TableProps } from "antd";
+import type { TableProps } from "antd";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { Choice } from "../../components/Choice";
 import { PagedView } from "../../components/PagedView";
+import { RowsTable } from "../../components/RowsTable";
 import { RecordCard } from "../../components/RecordCard";
 import { RouteLink } from "../../components/RouteLink";
 import { StatusTag } from "../../components/StatusTag";
@@ -42,7 +43,7 @@ function Rows({ rows }: { rows: readonly ReturnRow[] }) {
       </ul>
     );
   }
-  const columns: TableProps<ReturnRow>["columns"] = [
+  const columns: NonNullable<TableProps<ReturnRow>["columns"]> = [
     {
       key: "code",
       title: t("parcels.column.code"),
@@ -67,13 +68,11 @@ function Rows({ rows }: { rows: readonly ReturnRow[] }) {
     { key: "toDo", dataIndex: "toDo", title: t("returns.column.toDo") },
   ];
   return (
-    <Table<ReturnRow>
-      className={styles.table ?? ""}
-      aria-label={t("nav.returns")}
+    <RowsTable<ReturnRow>
+      label={t("nav.returns")}
+      className={styles.table}
       columns={columns}
-      dataSource={rows}
-      rowKey="key"
-      pagination={false}
+      rows={rows}
     />
   );
 }

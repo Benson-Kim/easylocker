@@ -1,14 +1,24 @@
 import { describe, expect, test } from "vitest";
 
-import { en, type MessageKey } from "./en";
+import { demoEn } from "./demo.en";
+import { demoSw } from "./demo.sw";
+import { en as ownEn, type MessageKey } from "./en";
 import { languageCookie, languageFrom } from "./languagePreference";
-import { sw, swahiliReviewState } from "./sw";
+import { sw as ownSw, swahiliReviewState } from "./sw";
 import { createTranslator, fill } from "./translate";
 
+const en = { ...ownEn, ...demoEn };
+const sw = { ...ownSw, ...demoSw };
 const keys = Object.keys(en) as MessageKey[];
 const placeholders = (text: string) => [...text.matchAll(/\{\w+\}/g)].map(String).sort();
 
 describe("catalogues", () => {
+  test("hold no text of the demo, which every seller would download", () => {
+    for (const catalogue of [ownEn, ownSw]) {
+      expect(Object.keys(catalogue).filter((key) => key.startsWith("demo."))).toEqual([]);
+    }
+  });
+
   test("both languages have the same keys", () => {
     expect(Object.keys(sw).sort()).toEqual([...keys].sort());
   });

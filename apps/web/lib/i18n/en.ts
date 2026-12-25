@@ -1,3 +1,4 @@
+import type { demoEn } from "./demo.en";
 import { sellerEn } from "./seller.en";
 
 export const en = {
@@ -751,59 +752,10 @@ export const en = {
 
   "home.demo": "Open the demo",
 
-  "demo.title": "Demo",
-  "demo.intro":
-    "Sample people, parcels and places. Nothing here is real, and nothing is sent anywhere.",
-  "demo.swahiliNote": "All Swahili text is a draft and is waiting for a fluent reviewer.",
-  "demo.controls": "What to show",
-  "demo.state": "State",
-  "demo.role": "Person",
-  "demo.organisation": "Organisation",
-  "demo.language": "Language",
-  "demo.width": "Screen width",
-  "demo.width.phone": "Phone, 360",
-  "demo.width.tablet": "Tablet, 768",
-  "demo.width.wide": "Wide, 1280",
-  "demo.openAlone": "Open this screen on its own",
-  "demo.frame": "Screen preview",
-  "demo.showScreens": "Screens",
-  "demo.showStatuses": "Status tags",
-  "demo.statusCode": "Code",
-  "demo.statusTag": "Tag",
-  "demo.statusMeaning": "What it means",
-  "demo.page.booking": "Booking details",
-  "demo.notBuilt.title": "{page} is not built yet",
-  "demo.notBuilt.body": "The menu entry is here so you can check who sees it.",
-  "demo.signedOut.title": "You are signed out",
-  "demo.signedOut.body": "The demo stops here. Go back to start again.",
-  "demo.signedOut.again": "Start again",
-  "demo.domain.payment": "Payment",
-  "demo.domain.payOnDelivery": "Pay on delivery",
-  "demo.domain.parcel": "Parcel",
-  "demo.domain.location": "Location",
-  "demo.domain.custodyException": "Custody exception",
-  "demo.domain.sync": "Not sent yet",
-  "demo.scenario.ready": "1. Working normally",
-  "demo.scenario.loading": "2. Loading",
-  "demo.scenario.empty": "3. Empty",
-  "demo.scenario.error": "4. Error with reference",
-  "demo.scenario.noPermission": "5. No permission",
-  "demo.scenario.offline": "6. Offline and unsynced",
-  "demo.scenario.stale": "7. Stale, with as-of time",
-  "demo.scenario.editedElsewhere": "8. Edited by someone else",
-  "demo.scenario.unknown": "9. Unknown result",
-  "demo.scenario.signOut": "10. Before something that cannot be undone",
-  "demo.scenario.organisations": "11. Changing organisation",
-  "demo.scenario.more": "12. More menu open (phones)",
-  "demo.scenario.offlineEmpty": "Banner: offline, nothing waiting",
-  "demo.scenario.sending": "Banner: back online, sending",
-  "demo.scenario.sent": "Banner: all sent",
-  "demo.scenario.refused": "Banner: one was refused",
-  "demo.scenario.noReply": "Banner: sent, but no reply came back",
-  "demo.scenario.crash": "A page that stops working",
-
   ...sellerEn,
 } as const;
 
-export type MessageKey = keyof typeof en;
-export type Messages = Record<MessageKey, string>;
+type OwnKey = keyof typeof en;
+/** The demo adds its own words when it is opened. Only its pages may use them. */
+export type MessageKey = OwnKey | keyof typeof demoEn;
+export type Messages = Record<OwnKey, string>;
