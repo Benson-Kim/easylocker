@@ -138,7 +138,7 @@ export function DestinationFields({ workflow, port, canSetCollection }: Destinat
           {t("book.kind")}
         </p>
         <p className={styles.quiet}>
-          {t(rules.payOnDelivery ? "book.kind.payHint" : "book.payOnDelivery.notYet")}
+          {t(rules.payOnDelivery === false ? "book.payOnDelivery.noTill" : "book.kind.payHint")}
         </p>
         <Choice
           label={t("book.kind")}

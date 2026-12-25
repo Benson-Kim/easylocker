@@ -26,7 +26,6 @@ import { StateMessage } from "../../components/StateMessage";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
-import { parcelViewHref } from "../../lib/navigation/parcelViews";
 import { useIsWide } from "../../theme/useIsWide";
 import { FirstTasks } from "./FirstTasks";
 import type { CountTile, Group } from "./model";
@@ -187,7 +186,7 @@ export function SellerHomeView(workflow: SellerHomeWorkflow) {
       <div className={styles.sections}>
         {screen.claims ? (
           <Section title={t("home.payOnDelivery")}>
-            <RouteLink href={parcelViewHref("attention")} className={styles.claims}>
+            <RouteLink href={pages.payOnDelivery.path} className={styles.claims}>
               {screen.claims}
             </RouteLink>
           </Section>

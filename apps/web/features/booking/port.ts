@@ -149,6 +149,8 @@ export interface BookingPort {
   /** Every area we serve, by its own name. */
   areas: (signal: AbortSignal) => Promise<readonly string[]>;
   refusedGoods: (signal: AbortSignal) => Promise<RefusedGoodsList>;
+  /** Whether this seller can book with pay on delivery now. It needs a till on file. */
+  takesPayOnDelivery: (signal: AbortSignal) => Promise<boolean>;
   /** Null while there is none. */
   collectionAddress: (signal: AbortSignal) => Promise<CollectionAddress | null>;
   /** `version` is the one on screen, or 0 when there was none. */

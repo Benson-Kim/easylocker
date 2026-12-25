@@ -74,13 +74,11 @@ export interface BookingOptions {
   /** The session no longer works for this organisation, or has ended. */
   onSessionLost: () => void;
   startsAt?: Step;
-  /** Whether a recipient can really pay when the parcel is handed over. */
-  offersPayOnDelivery: boolean;
 }
 
 export function useBooking(options: BookingOptions) {
   const { port, outbox, online, initial, collectionArea, onSessionLost } = options;
-  const { startsAt = "recipient", offersPayOnDelivery } = options;
+  const { startsAt = "recipient" } = options;
   const clock = useClock();
   const [held, setDraft] = useState<Draft>(() => {
     if (initial) return initial;
@@ -98,10 +96,10 @@ export function useBooking(options: BookingOptions) {
   const [ownResult, setOwnResult] = useState<BookingResult | null>(null);
 
   const known = useBookingRules(port, online);
-  const { areas, goods, collection } = known;
+  const { areas, goods, collection, payOnDelivery } = known;
   const rules = useMemo<BookingRules>(
-    () => ({ areas, goods, payOnDelivery: offersPayOnDelivery }),
-    [areas, goods, offersPayOnDelivery],
+    () => ({ areas, goods, payOnDelivery }),
+    [areas, goods, payOnDelivery],
   );
   const fromArea = collection === undefined ? held.form.fromArea : (collection?.area ?? "");
   const draft = useMemo<Draft>(

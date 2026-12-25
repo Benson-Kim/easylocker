@@ -1,5 +1,6 @@
 import { formatMoney } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
+import { TILL_PATH } from "../../lib/navigation/entries";
 import { parcelViewHref, type ParcelView } from "../../lib/navigation/parcelViews";
 import type { HomeCounts, HomeSummary } from "./port";
 
@@ -88,17 +89,17 @@ function registration(
   };
 }
 
-function till({ number }: { number: string }, { t }: Words): Task {
+function till({ number }: { number: string | null }, { t }: Words): Task {
   return {
     id: "till",
     title: t("home.task.till"),
     state: "done",
-    body: t("home.task.till.done", { number }),
+    body: number === null ? t("home.task.till.isSet") : t("home.task.till.done", { number }),
     href: null,
   };
 }
 
-/** What a new seller still has to do. The till is left out while the server knows nothing of it. */
+/** What a new seller still has to do. The till is left out while nobody can say if there is one. */
 export function firstTasks(summary: HomeSummary, seller: Seller, words: Words): Task[] {
   const { t } = words;
   const isActive = seller.status === "active";
@@ -110,7 +111,7 @@ export function firstTasks(summary: HomeSummary, seller: Seller, words: Words): 
       title: t("home.task.till"),
       state: "toDo",
       body: t("home.task.till.toDo"),
-      href: null,
+      href: TILL_PATH,
     });
   }
   tasks.push({
@@ -126,6 +127,16 @@ export function firstTasks(summary: HomeSummary, seller: Seller, words: Words): 
       ? task
       : { ...task, body: t("home.task.administrator"), href: null },
   );
+}
+
+/** Null when nobody waits, or when it is not this person's to answer. */
+function claimWords(claims: HomeSummary["claims"], { t, plural }: Words): string | null {
+  if (claims === undefined || claims?.count === 0) return null;
+  if (claims === null) return t("home.claims.unknown");
+  const { count, amount, isMore } = claims;
+  return isMore
+    ? t("home.claims.many", { count })
+    : plural("home.claims", count, { amount: formatMoney(amount) });
 }
 
 export interface HomeScreen {
@@ -150,10 +161,7 @@ export function homeScreen(summary: HomeSummary, seller: Seller, words: Words): 
     tasks,
     progress: words.t("home.first.progress", { done, total: tasks.length }),
     feeBalance: feeBalance && formatMoney(feeBalance),
-    claims:
-      claims && claims.count > 0
-        ? words.plural("home.claims", claims.count, { amount: formatMoney(claims.amount) })
-        : null,
+    claims: claimWords(claims, words),
     canBook: seller.canBook && seller.status === "active",
   };
 }

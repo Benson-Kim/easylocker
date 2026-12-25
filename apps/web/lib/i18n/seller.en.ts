@@ -738,8 +738,4 @@ export const sellerEn = {
   "organisation.type.business": "Business",
   "organisation.contact": "Contact",
   "organisation.email": "Email",
-  "book.payOnDelivery.notYet": "Pay on delivery is not available yet.",
-  "book.removed.notYet.body": "Pay on delivery is not available yet.",
-  "book.removed.notYet.review": "{amount} removed. Pay on delivery is not available yet.",
-  "book.review.noPay.notYet": "Not available yet",
 } as const;

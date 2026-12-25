@@ -2,6 +2,7 @@ import type { WriteTrouble } from "../../components/WriteProblem";
 import type { MutationState } from "../../lib/api/useMutation";
 import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
 import type { Translator } from "../../lib/i18n/translate";
+import { pages } from "../../lib/navigation/entries";
 import type { NotificationKind, SellerNotification } from "./port";
 
 type Words = Pick<Translator, "t">;
@@ -55,7 +56,10 @@ export function notificationRow(
   return {
     key: one.id,
     kind: one.kind,
-    href: `/parcels/${encodeURIComponent(one.parcelId)}`,
+    href:
+      one.kind === "PAYMENT_CLAIMED"
+        ? pages.payOnDelivery.path
+        : `/parcels/${encodeURIComponent(one.parcelId)}`,
     title: words.t(`notifications.${one.kind}.title`),
     text: textOf(one, words, format),
     code: formatTrackingNumber(one.trackingNumber),

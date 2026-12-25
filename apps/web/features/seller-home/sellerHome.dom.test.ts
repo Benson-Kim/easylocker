@@ -21,7 +21,7 @@ const summary = (more: Partial<HomeSummary> = {}): HomeSummary => ({
   hasParcels: true,
   counts: { needsAttention: 5, inTransit: 12, waiting: 4, deliveredThisWeek: 9 },
   feeBalance: { minor: 124_000, currency: "KES" },
-  claims: { count: 2, amount: { minor: 445_000, currency: "KES" } },
+  claims: { count: 2, amount: { minor: 445_000, currency: "KES" }, isMore: false },
   ...more,
 });
 const uncounted = { counts: null, feeBalance: null, claims: null };
@@ -93,8 +93,8 @@ describe("the home page", () => {
     expect(screen.getByText(/KES.1,240/)).toBeTruthy();
     expect(screen.getByText("2 drafts on this phone are waiting to be sent.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Book a parcel" })).toBeTruthy();
-    const claims = screen.getByRole("link", { name: /2 recipients say they paid you KES.4,450/ });
-    expect(claims.getAttribute("href")).toBe("/parcels?show=attention");
+    const claims = screen.getByRole("link", { name: /2 buyers say they paid you KES.4,450/ });
+    expect(claims.getAttribute("href")).toBe("/pay-on-delivery");
     expect(screen.getByText(/^As of/)).toBeTruthy();
   });
 
@@ -153,18 +153,80 @@ describe("the home page", () => {
   });
 });
 
-test("the adapter asks for one parcel and invents no number", async () => {
-  const parcels = vi.fn(async () => ({
-    as_of: "2026-12-24T11:12:00Z",
-    items: [],
-    next_cursor: null,
-  }));
-  const port = sellerHomeAdapter({ parcels } as unknown as ApiClient);
-  const answer = await port.load(new AbortController().signal);
-  expect(parcels).toHaveBeenCalledWith({ limit: 1 }, expect.any(AbortSignal));
-  expect(answer).toEqual({
-    asOf: Date.parse("2026-12-24T11:12:00Z"),
-    hasParcels: false,
-    ...uncounted,
+describe("the adapter", () => {
+  const as_of = "2026-12-24T11:12:00Z";
+  const signal = new AbortController().signal;
+  const page = (items: object[] = [], next_cursor: string | null = null) =>
+    vi.fn(async () => ({ as_of, items, next_cursor }));
+  const till = (number: string | null) => vi.fn(async () => ({ till: number }));
+  const reader = { answersPayments: true, seesTill: true };
+  const read = (api: object, who = reader) => sellerHomeAdapter(api as ApiClient, who).load(signal);
+  const claim = (amount: string) => ({ amount, currency: "KES" });
+
+  test("asks a new seller's till and no payments, and invents no number", async () => {
+    const [parcels, payments] = [page(), page()];
+    const answer = await read({ parcels, payments, till: till("000000") });
+    expect(parcels).toHaveBeenCalledWith({ limit: 1 }, signal);
+    expect(payments).not.toHaveBeenCalled();
+    expect(answer).toEqual({
+      asOf: Date.parse(as_of),
+      hasParcels: false,
+      counts: null,
+      feeBalance: null,
+      till: { number: "000000" },
+    });
+    expect((await read({ parcels, till: till(null) })).till).toBeNull();
   });
+
+  test("keeps the till's number from whoever may not change it", async () => {
+    const who = { ...reader, seesTill: false };
+    const answer = await read({ parcels: page(), till: till("000000") }, who);
+    expect(answer.till).toEqual({ number: null });
+  });
+
+  test("adds up what buyers say they paid, and says when there are more", async () => {
+    const parcels = page([{}]);
+    const payments = page([claim("3500.00"), claim("950.50")], "next");
+    const { claims } = await read({ parcels, payments });
+    expect(payments).toHaveBeenCalledWith({ status: ["CLAIMED_PAID"], limit: 25 }, signal);
+    expect(claims).toEqual({
+      count: 2,
+      isMore: true,
+      amount: { minor: 445_050, currency: "KES" },
+    });
+  });
+
+  test("home still opens when payments or the till cannot be read", async () => {
+    const down = vi.fn(() => Promise.reject(lost()));
+    expect((await read({ parcels: page([{}]), payments: down })).claims).toBeNull();
+    expect("till" in (await read({ parcels: page(), till: down }))).toBe(false);
+  });
+
+  test("payments are not asked for whoever may not answer them", async () => {
+    const payments = page();
+    const who = { ...reader, answersPayments: false };
+    expect("claims" in (await read({ parcels: page([{}]), payments }, who))).toBe(false);
+    expect(payments).not.toHaveBeenCalled();
+  });
+});
+
+test.each([
+  [{ count: 25, amount: { minor: 100, currency: "KES" }, isMore: true }, /More than 25 buyers/],
+  [null, "See who says they paid you"],
+])("claims that are not all known never read as none", async (claims, words) => {
+  load.mockResolvedValue(summary({ claims }));
+  open();
+  const link = await screen.findByRole("link", { name: words });
+  expect(link.getAttribute("href")).toBe("/pay-on-delivery");
+});
+
+test("a new administrator is led to the till, and staff hear who sets it", async () => {
+  load.mockResolvedValue(summary({ hasParcels: false, till: null }));
+  open();
+  const way = await screen.findByRole("link", { name: "Set the till" });
+  expect(way.getAttribute("href")).toBe("/organisation/till");
+  cleanup();
+  open({ seller: { ...seller, isAdministrator: false } });
+  await screen.findByRole("heading", { name: /Set your till/ });
+  expect(screen.queryByRole("link", { name: "Set the till" })).toBeNull();
 });

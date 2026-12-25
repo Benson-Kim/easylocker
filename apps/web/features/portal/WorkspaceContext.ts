@@ -11,8 +11,11 @@ import type { RecipientsPort } from "../recipients/port";
 import type { RecipientDone } from "../recipients/useRecipientList";
 import type { LabelPort } from "../label/port";
 import type { RegistrationPort } from "../registration/port";
+import type { OrganisationPort } from "../organisation/port";
+import type { PayOnDeliveryPort } from "../pay-on-delivery/port";
 import type { ReturnsPort } from "../returns/port";
 import type { SellerHomePort } from "../seller-home/port";
+import type { TillPort } from "../till/port";
 import type { HeldOrganisation } from "../session/port";
 
 /** What the pages of one organisation share. It is thrown away when the organisation changes. */
@@ -24,6 +27,11 @@ export interface Workspace {
   recipients: RecipientsPort;
   sellerHome: SellerHomePort;
   returns: ReturnsPort;
+  payOnDelivery: PayOnDeliveryPort;
+  till: TillPort;
+  organisationDetails: OrganisationPort;
+  /** Where this person sets the till. Null when they may not. */
+  tillHref: string | null;
   label: LabelPort;
   registration: RegistrationPort;
   outbox: Outbox;

@@ -19,6 +19,8 @@ export interface ParcelLinks {
   another?: string;
   label?: string;
   problem?: string;
+  /** Where a payment on delivery is answered. */
+  payment?: string;
 }
 
 export interface ParcelDetailOptions {

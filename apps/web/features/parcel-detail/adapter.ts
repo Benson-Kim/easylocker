@@ -40,6 +40,7 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
     declaredValue:
       answer.declared_value === null ? null : moneyFromApi(answer.declared_value, currency),
     payOnDelivery: due(moneyFromApi(answer.pay_on_delivery, currency)),
+    payOnDeliveryStatus: answer.pay_on_delivery_status,
     price: {
       total: moneyFromApi(price.total, currency),
       lines: price.lines.map(({ label, amount }) => ({
@@ -58,6 +59,7 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
     })),
     hasEarlierHandoffs: answer.has_earlier_handoffs,
     pickupDeadline: instant(answer.pickup_deadline),
+    deadlinePausedSince: instant(answer.deadline_paused_since),
     failedAttempts: answer.failed_attempts,
     cancellation: answer.cancel_reason && {
       reason: answer.cancel_reason,

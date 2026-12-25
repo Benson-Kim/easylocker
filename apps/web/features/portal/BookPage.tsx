@@ -9,7 +9,6 @@ import { newIdempotencyKey } from "../../lib/api/intent";
 import { useClock } from "../../lib/clock/ClockProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
-import { switches } from "../../lib/switches";
 import { useLoad } from "../../lib/useLoad";
 import { Booking, BookingNotAllowed } from "../booking/Booking";
 import { newDraft } from "../booking/drafts";
@@ -75,7 +74,6 @@ function BookingPage({ draftId, copied = null, isReview = false }: BookingPagePr
       online={online}
       initial={draft}
       startsAt={step}
-      offersPayOnDelivery={switches.payOnDelivery}
       takesFocus={round > 0 || isAnswered}
       collectionArea={collectionArea}
       labelHref={labelHref}
@@ -84,6 +82,7 @@ function BookingPage({ draftId, copied = null, isReview = false }: BookingPagePr
         canPick: permissions.includes("recipients.read"),
         canSave: permissions.includes("recipients.manage"),
         canSetCollection: permissions.includes("organisations.update"),
+        tillHref: workspace.tillHref,
       }}
       onAnother={() => {
         setRound((count) => count + 1);

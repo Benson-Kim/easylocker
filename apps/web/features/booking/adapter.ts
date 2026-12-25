@@ -81,6 +81,7 @@ export function bookingAdapter(api: ApiClient, organisationId: string, clock: Cl
       const { list_version, categories } = await api.refusedGoods(signal);
       return { version: list_version, categories };
     },
+    takesPayOnDelivery: async (signal) => (await api.till(signal)).pay_on_delivery_available,
     collectionAddress: async (signal) => {
       try {
         const { version, address } = await api.collectionAddress(signal);

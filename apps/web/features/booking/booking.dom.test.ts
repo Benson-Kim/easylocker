@@ -53,13 +53,13 @@ const draftOf = (form = doorForm): Draft =>
   newDraft(() => `draft-key-${(made += 1)}`, Date.now(), form);
 
 interface PageProps {
-  offersPayOnDelivery?: boolean;
+  tillHref?: string | null;
   initial: Draft | null;
   online?: boolean;
   startsAt?: Step;
 }
 
-function Page({ initial, online = true, startsAt, offersPayOnDelivery = true }: PageProps) {
+function Page({ initial, online = true, startsAt, tillHref = "/organisation/till" }: PageProps) {
   const outbox = useOutbox({ store, book: port.book, owner, online });
   const [round, setRound] = useState(0);
   return createElement(Booking, {
@@ -69,9 +69,8 @@ function Page({ initial, online = true, startsAt, offersPayOnDelivery = true }: 
     online,
     initial: round === 0 ? initial : null,
     collectionArea,
-    offersPayOnDelivery,
     onSessionLost,
-    access: { canPick: true, canSave: true, canSetCollection },
+    access: { canPick: true, canSave: true, canSetCollection, tillHref },
     onAnother: () => setRound(round + 1),
     onDiscarded: vi.fn(),
     ...(startsAt ? { startsAt } : {}),
@@ -687,46 +686,64 @@ describe("what a seller must say and set first", () => {
   });
 });
 
-describe("while pay on delivery cannot be confirmed", () => {
-  const openLive = (form = doorForm, startsAt: Step = "destination") => {
+describe("while the seller has no till on file", () => {
+  const AMOUNT = "Amount the recipient pays you, if any";
+  const openWithoutTill = (more: Partial<PageProps> = {}) => {
+    port.takesPayOnDelivery.mockResolvedValue(false);
     setScreen("phone");
-    return showPage(
-      createElement(Page, { initial: draftOf(form), startsAt, offersPayOnDelivery: false }),
-    );
+    return showPage(createElement(Page, { initial: draftOf(), startsAt: "destination", ...more }));
   };
 
-  test("it is not offered, says so, and the steps are counted without it", async () => {
-    openLive();
-    expect(screen.getByText("Step 3 of 5")).toBeTruthy();
-    expect(screen.getByText("Pay on delivery is not available yet.")).toBeTruthy();
-    expect(screen.queryByText(/recipient can pay on delivery/)).toBeNull();
-    await press(button(/^Next:/));
-    await screen.findByRole("radio", { name: /Next day/ });
-    await press(button("Next: check and confirm"));
-    expect(screen.getByText("Step 5 of 5")).toBeTruthy();
-    expect(screen.queryByLabelText("Amount the recipient pays you, if any")).toBeNull();
+  test("pay on delivery is offered with the till first, and with the way there", async () => {
+    openWithoutTill({ startsAt: "payment" });
+    expect(await screen.findByText("Set your till first")).toBeTruthy();
+    expect(screen.queryByLabelText(AMOUNT)).toBeNull();
+    const way = screen.getByRole("link", { name: "Set the till" });
+    expect(way.getAttribute("href")).toBe("/organisation/till");
+    expect(screen.getByText(/What you typed for this booking is kept on this device/)).toBeTruthy();
+    expect(screen.getByText("Step 5 of 6")).toBeTruthy();
+  });
+
+  test("whoever may not set it hears who can, and gets no link", async () => {
+    openWithoutTill({ startsAt: "payment", tillHref: null });
+    expect(
+      await screen.findByText(/An administrator of your organisation does this\./),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Set the till" })).toBeNull();
   });
 
   test("an amount a draft already has is said to be removed, and is not sent", async () => {
-    openLive({ ...doorForm, payOnDelivery: "500" });
-    expect(screen.getByText(/^The amount to collect, KES.500, will be removed$/)).toBeTruthy();
-    cleanup();
-    openLive({ ...doorForm, payOnDelivery: "500" }, "review");
+    openWithoutTill({
+      initial: draftOf({ ...doorForm, payOnDelivery: "500" }),
+      startsAt: "review",
+    });
     expect(
-      screen.getByText(/^KES.500 removed\. Pay on delivery is not available yet\.$/),
+      await screen.findByText(/^KES.500 removed\. Set your till first to be paid on delivery\.$/),
     ).toBeTruthy();
     await waitFor(() => expect(button("Confirm booking")).toHaveProperty("disabled", false));
     await press(button("Confirm booking"));
     expect(port.book.mock.calls[0]?.[0]).toMatchObject({ payOnDelivery: "0" });
   });
 
-  test("on a wide screen its section stays, with the reason and no field", async () => {
-    showPage(createElement(Page, { initial: draftOf(), offersPayOnDelivery: false }));
-    const section = within(screen.getByRole("region", { name: "5. Pay on delivery" }));
-    expect(section.getByText("Pay on delivery is not available yet.")).toBeTruthy();
-    expect(section.queryByRole("textbox")).toBeNull();
-    await screen.findByRole("radio", { name: /Next day/ });
+  test("a till that is gone at the last moment is refused plainly, and then asked for", async () => {
+    setScreen("wide");
+    showPage(createElement(Page, { initial: draftOf({ ...doorForm, payOnDelivery: "500" }) }));
+    await toReview();
+    port.takesPayOnDelivery.mockResolvedValue(false);
+    port.book.mockRejectedValueOnce(refused(409, "till_needed"));
+    await press(button("Confirm booking"));
+    expect(await screen.findByText(/Your organisation has no till on file/)).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Set the till" })).toBeTruthy();
+    expect(screen.queryByLabelText(AMOUNT)).toBeNull();
   });
+});
+
+test("an amount is kept and sent while nobody can say if there is a till", async () => {
+  port.takesPayOnDelivery.mockRejectedValue(refused(503, "unavailable"));
+  open(draftOf({ ...doorForm, payOnDelivery: "500" }));
+  await toReview();
+  await press(button("Confirm booking"));
+  expect(port.book.mock.calls[0]?.[0]).toMatchObject({ payOnDelivery: "500" });
 });
 
 describe("changing one part from the review", () => {

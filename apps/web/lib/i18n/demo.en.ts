@@ -147,5 +147,4 @@ export const demoEn = {
   "demo.state.notATill": "Not a till number",
   "demo.state.signInAgain": "Sign in again first",
   "demo.state.tillSaved": "Till saved",
-  "demo.state.noPayOnDelivery": "Pay on delivery switched off, as it is live",
 } as const;

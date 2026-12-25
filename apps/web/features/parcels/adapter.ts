@@ -45,6 +45,7 @@ export function parcelListAdapter(api: ApiClient, timeZone: string): ParcelListP
             status: item.status,
             deliveryUnconfirmed: false,
             payOnDelivery: payOnDelivery.minor > 0 ? payOnDelivery : null,
+            payOnDeliveryStatus: item.pay_on_delivery_status,
             bookedAt: Date.parse(item.created_at),
           };
         }),

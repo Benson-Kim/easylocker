@@ -151,7 +151,15 @@ const saved: readonly SavedRecipient[] = [
 
 export type BookOutcome = "booked" | "noAnswer" | "sending" | "priceChanged" | "mustPrepay";
 
-export function sampleBookingPort(outcome: BookOutcome, isPriced = true): BookingPort {
+interface SampleSeller {
+  isPriced?: boolean;
+  hasTill?: boolean;
+}
+
+export function sampleBookingPort(
+  outcome: BookOutcome,
+  { isPriced = true, hasTill = true }: SampleSeller = {},
+): BookingPort {
   const page = <Item>(items: readonly Item[]) =>
     Promise.resolve({ asOf: DEMO_NOW, items, nextCursor: null });
   let tries = 0;
@@ -162,6 +170,7 @@ export function sampleBookingPort(outcome: BookOutcome, isPriced = true): Bookin
         version: 1,
         categories: ["CASH", "MEDICINES", "ALCOHOL", "TOBACCO", "PERISHABLES"],
       }),
+    takesPayOnDelivery: () => Promise.resolve(hasTill),
     collectionAddress: () =>
       Promise.resolve({ version: 1, area: "Nairobi CBD", text: "River Road", landmark: null }),
     setCollectionAddress: () => Promise.resolve(undefined),

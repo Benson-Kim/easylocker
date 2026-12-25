@@ -149,5 +149,4 @@ export const demoSw: Record<keyof typeof demoEn, string> = {
   "demo.state.notATill": "Si nambari ya till",
   "demo.state.signInAgain": "Ingia tena kwanza",
   "demo.state.tillSaved": "Till imehifadhiwa",
-  "demo.state.noPayOnDelivery": "Kulipa wakati wa kupokea kumezimwa, kama ilivyo sasa",
 };

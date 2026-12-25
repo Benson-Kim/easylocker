@@ -746,8 +746,4 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "organisation.type.business": "Biashara",
   "organisation.contact": "Mawasiliano",
   "organisation.email": "Barua pepe",
-  "book.payOnDelivery.notYet": "Kulipa wakati wa kupokea bado hakupatikani.",
-  "book.removed.notYet.body": "Kulipa wakati wa kupokea bado hakupatikani.",
-  "book.removed.notYet.review": "{amount} imeondolewa. Kulipa wakati wa kupokea bado hakupatikani.",
-  "book.review.noPay.notYet": "Bado haipatikani",
 };

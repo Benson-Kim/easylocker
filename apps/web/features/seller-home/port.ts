@@ -15,10 +15,16 @@ export interface HomeSummary {
   counts: HomeCounts | null;
   /** Null when the server sends none, or this person may not see it. */
   feeBalance: Money | null;
-  /** Recipients who say they paid. Null when the server sends none. */
-  claims: { count: number; amount: Money } | null;
-  /** Where recipients pay the seller. Undefined while the server knows no such thing. */
-  till?: { number: string } | null;
+  /**
+   * Buyers who say they paid and wait for an answer. `isMore` when there are others besides.
+   * Null when nobody can say, and undefined when this person may not answer them.
+   */
+  claims?: { count: number; amount: Money; isMore: boolean } | null;
+  /**
+   * Where buyers pay the seller. Null while there is none, and undefined when it was not asked.
+   * The number is null for whoever may not change it.
+   */
+  till?: { number: string | null } | null;
   /** Why a document has to be sent again. */
   refusedDocument?: string | null;
 }
