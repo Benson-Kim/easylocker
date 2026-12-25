@@ -35,11 +35,18 @@ Accepting a refused event applies it through the parcel now, spends no grant and
 |---|---|---|
 | `Parcels` | `app/partners/custody.py`, over the real aggregate, real places and real people | Nothing |
 | Its payment facts | `KnownPayments`: a fee is owed while the parcel is `BOOKED`. What is paid on delivery is what the seller answered | The fee from the payment tables. It is read once for each event in the applier's transaction |
+| Its payment claims | Pay on delivery | Nothing |
 | `Grants` | `NoGrants`: no code was ever issued | `for_event` locks the grant and sets `sent_to_device` and `locked_at_ms`. `consume` runs in the same transaction, never refuses, and revokes the replacement of a replaced grant. `revoke_all_on` may be repeated |
 | `PaperCodes` | `NoPaperCodes`: no manifest was printed | A manifest line with this code, hand-over and parcel |
 | `Compartments` | `NoCompartments`: no locker is fitted | The compartments of a locker, the location of each, and which parcel one is reserved for |
 
 The answers are the same in every environment. They are true today, so an event that uses a code is `BAD_GRANT`, and a parcel whose fee is owed cannot be collected (`WRONG_STATE`). The fakes in `fakes.py` are for tests.
+
+## A recipient says they paid
+
+`PAYMENT_CLAIMED` moves no parcel. The applier passes it on only when the device speaks for the holder, under the parcel's lock. A claim can arrive before the hand-off that made the device the holder, so it waits as `PENDING` and is judged again with the hand-offs. When it waited in vain it is closed with `CLAIM_NOT_COUNTED` and raises no exception, because the seller can answer without it.
+
+An API or worker of the release before this one does not know the kind and would quarantine it. Release a device app that sends it only when every server has this release.
 
 ## Places
 

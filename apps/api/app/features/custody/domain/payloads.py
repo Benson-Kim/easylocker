@@ -122,8 +122,13 @@ EARLIER_FIELDS: Mapping[str, Fields] = MappingProxyType(
 """The form an earlier release of the device app sends. It names two people. They must have approved
 in their own sessions all the same."""
 
+PAYMENT_CLAIMED = "PAYMENT_CLAIMED"
+"""A recipient told whoever holds the parcel that they paid the seller. It is what they said, not
+a payment."""
+
 OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
     {
+        PAYMENT_CLAIMED: {"parcel_id": _id},
         "ATTEMPT_FAILED": {
             "parcel_id": _id,
             "leg_id": _maybe(_id),

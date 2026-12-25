@@ -4,7 +4,7 @@ features. The answers are the same in every environment."""
 from app.features.capacity.wiring import capacity_commands
 from app.features.custody.wiring import CustodyPartners
 from app.features.parcels.wiring import ParcelPartners
-from app.features.pay_on_delivery.wiring import TillPartners
+from app.features.pay_on_delivery.wiring import TillPartners, claiming
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.partners.booking import BookableQuotes
@@ -44,6 +44,7 @@ TILL_PARTNERS = TillPartners(administrators=AdministratorsOfSellers)
 
 PARCEL_FACTS = ParcelFacts(
     payments=KnownPayments,
+    claims=claiming,
     places=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     sites=lambda session: NoCompartments(),
     approvals=ApprovedCustody,

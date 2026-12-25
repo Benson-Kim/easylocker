@@ -81,6 +81,10 @@ class LockedParcel(Protocol):
     def confirm(self, event: CustodyEvent, decision: Decision, *, cause_id: UUID) -> None:
         """Raises ApplyFaultError."""
 
+    def payment_claimed(self, event_id: UUID) -> None:
+        """The recipient told its holder that they paid the seller. This moves nothing and
+        releases nothing. Harmless when it was said before or nothing is owed."""
+
 
 class Parcels(Protocol):
     def lock(self, parcel_id: UUID) -> LockedParcel | None:

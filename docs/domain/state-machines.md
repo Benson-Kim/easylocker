@@ -145,7 +145,7 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 | From | Command | Guard | To | Who |
 |---|---|---|---|---|
 | — | created with the parcel | `cod_expected > 0`; payee till on file | `EXPECTED` | Booking |
-| `EXPECTED` | `claim_paid` | — | `CLAIMED_PAID` | Recipient (tells the rider or point; device records the claim) |
+| `EXPECTED` | `claim_paid` | The device speaks for the holder of the parcel | `CLAIMED_PAID` | Recipient (tells the rider or point; the device records `PAYMENT_CLAIMED`) |
 | `EXPECTED`, `CLAIMED_PAID` | `confirm` | From the seller's authenticated session or USSD, or from an authorised till notification | `CONFIRMED` | Seller, integration |
 | `CLAIMED_PAID` | `dispute` | Seller says not received | `DISPUTED` | Seller |
 | `EXPECTED`, `CLAIMED_PAID`, `DISPUTED` | `waive` | Seller releases without payment; reason | `WAIVED` | Seller |

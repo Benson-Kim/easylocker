@@ -15,6 +15,7 @@ from app.features.pay_on_delivery.adapters import (
 )
 from app.features.pay_on_delivery.commands.answering import Answering
 from app.features.pay_on_delivery.commands.chasing import Chasing
+from app.features.pay_on_delivery.commands.claiming import Claiming
 from app.features.pay_on_delivery.commands.expecting import Expecting
 from app.features.pay_on_delivery.commands.till import TillCommands
 from app.features.pay_on_delivery.domain.record import CodStatus
@@ -44,6 +45,12 @@ class TillPartners:
 
 def expecting(uow: UnitOfWork) -> Expecting:
     return Expecting(uow.context, SqlCodRecords(uow.session), uow.audit)
+
+
+def claiming(uow: UnitOfWork) -> Claiming:
+    """For whatever hears a recipient say that they paid. It has locked the parcel and checked
+    who heard it."""
+    return Claiming(uow.context, SqlCodRecords(uow.session), uow.audit)
 
 
 def answering(uow: UnitOfWork) -> Answering:

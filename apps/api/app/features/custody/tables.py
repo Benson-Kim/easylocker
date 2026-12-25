@@ -89,8 +89,7 @@ class DeviceEventOutcomeRow(Guarded, Base):
             name="awaiting",
         ),
         CheckConstraint(
-            "num_nonnulls(parcel_id, handover_id) IN (0, 2)"
-            " AND (applied_state <> 'pending' OR parcel_id IS NOT NULL)",
+            "parcel_id IS NOT NULL OR (handover_id IS NULL AND applied_state <> 'pending')",
             name="names_parcel",
         ),
         Index(

@@ -67,6 +67,11 @@ class Payments(Protocol):
         """Read once per event: the rule and the aggregate must see the same answer."""
 
 
+class PaymentClaims(Protocol):
+    def paid(self, parcel_id: UUID, event_id: UUID) -> bool:
+        """What the recipient told the holder. The parcel is locked. It never releases it."""
+
+
 class CompartmentSites(Protocol):
     def location_of(self, compartment_id: str) -> str | None: ...
 
@@ -84,6 +89,7 @@ class Approvals(Protocol):
 @dataclass(frozen=True)
 class ParcelFacts:
     payments: Callable[[Session], Payments]
+    claims: Callable[[UnitOfWork], PaymentClaims]
     places: Callable[[UnitOfWork], Places]
     sites: Callable[[Session], CompartmentSites]
     approvals: Callable[[UnitOfWork], Approvals]
@@ -168,6 +174,9 @@ class ParcelInHand:
             raise ApplyFaultError(type(error).__name__) from error
         if self._parcel.version != before:
             self._record("parcel.handover_confirmed", cause_id)
+
+    def payment_claimed(self, event_id: UUID) -> None:
+        self._facts.claims(self._uow).paid(UUID(self._parcel.id), event_id)
 
     def _record(self, action: str, cause_id: UUID) -> None:
         self._saved.save(self._parcel)

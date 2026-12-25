@@ -8,7 +8,7 @@ from uuid import UUID
 from easylocker_rules import Decision
 from easylocker_rules.custody import Flag, MovementKind, Reason, Side
 
-ServerFlag = Flag | Literal["AFTER_GAP", "STATED_TIME_SUSPECT"]
+ServerFlag = Flag | Literal["AFTER_GAP", "STATED_TIME_SUSPECT", "CLAIM_NOT_COUNTED"]
 UNKNOWN_PARCEL = "UNKNOWN_PARCEL"
 WAITING_FOR_HOLDER = "WAITING_FOR_HOLDER"
 

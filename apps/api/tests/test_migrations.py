@@ -369,6 +369,25 @@ def test_a_parcel_that_already_expects_a_payment_gets_a_record_after_the_upgrade
     assert not {"cod_record", "seller_profile"} & relations(empty_database)
 
 
+def test_a_claim_that_waits_is_closed_when_the_schema_goes_back(empty_database: Database) -> None:
+    schema.upgrade(empty_database.owner_url)
+    event, parcel = uuid4(), uuid4()
+    with empty_database.cluster.connect_admin(empty_database.name) as connection:
+        connection.execute("SET session_replication_role = replica")
+        connection.execute(
+            "INSERT INTO device_event_outcome (device_event_id, applied_state, flags, own_flags,"
+            " parcel_id, received_at, awaiting_confirmation)"
+            " VALUES (%s, 'pending', '{}', '{}', %s, now(), false)",
+            (event, parcel),
+        )
+
+    schema.downgrade(empty_database.owner_url, "0016")
+
+    with empty_database.cluster.connect_admin(empty_database.name) as connection:
+        left = connection.execute("SELECT applied_state, parcel_id FROM device_event_outcome")
+        assert left.fetchall() == [("applied", None)]
+
+
 def test_app_start_does_not_migrate(empty_database: Database) -> None:
     settings = Settings(
         _env_file=None,

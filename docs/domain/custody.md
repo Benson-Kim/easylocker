@@ -35,7 +35,9 @@ Acceptance is what ends the releasing side's liability. An event reported by the
 | `TAKE_CUSTODY` | any holder → operator | Operations device, reason, and the approval of two different people of operations, each given in their own session before. The device names the approval, not the people |
 | `MANUAL` | a `COLLECT`, `TRANSFER` or `RETURN` keyed in from paper | The paper manifest's printed per-parcel code, which resolves to the manifest line's `handover_id`; flagged `manual`, with the person who keyed it. Without a grant or a valid paper code it is `BAD_GRANT`. A paper code never stands in for the recipient's or the seller's own code: `HANDOVER`, `DEPOSIT`, `PUT_BACK`, `RETURN_HANDOVER` and `TAKE_CUSTODY` cannot be reported as `MANUAL`. `occurred_at` is the time of keying; the time written on the paper goes in `stated_at` |
 
-Events that do not move the parcel are also logged by devices and synced the same way, but are not custody events: `ATTEMPT_FAILED` (with reason), `DOOR_OPENED`, `DOOR_CLOSED`, `CODE_REJECTED`, `TAMPER`, `HEARTBEAT`, `CODE_ACCEPTED` (a locker accepted a code; stored together with the code's use, before the door moves), `OPEN_FAILED` (a door was told to open and no opening was seen: `LOCK_DID_NOT_MOVE`, `DOOR_NOT_SEEN_OPEN` or `POWER_LOST`), `CONTENTS_UNKNOWN` (the controller cannot say whether the parcel is inside; opens a custody exception).
+Events that do not move the parcel are also logged by devices and synced the same way, but are not custody events: `ATTEMPT_FAILED` (with reason), `DOOR_OPENED`, `DOOR_CLOSED`, `CODE_REJECTED`, `TAMPER`, `HEARTBEAT`, `CODE_ACCEPTED` (a locker accepted a code; stored together with the code's use, before the door moves), `OPEN_FAILED` (a door was told to open and no opening was seen: `LOCK_DID_NOT_MOVE`, `DOOR_NOT_SEEN_OPEN` or `POWER_LOST`), `CONTENTS_UNKNOWN` (the controller cannot say whether the parcel is inside; opens a custody exception), `PAYMENT_CLAIMED` (the recipient says they paid the seller; holds only `parcel_id`).
+
+`PAYMENT_CLAIMED` is evidence of what was said. It moves the pay-on-delivery record from `EXPECTED` to `CLAIMED_PAID` and releases nothing. It counts only from a device that speaks for the parcel's holder. Until that device is the holder it is `PENDING`, for as long as a hand-off would be. After that, or once the parcel has ended, it is `APPLIED` with the flag `CLAIM_NOT_COUNTED` and nobody has to look at it. No event says that a payment was confirmed: such a kind is unknown and `QUARANTINED`.
 
 ## 4. What a device records
 
@@ -95,7 +97,7 @@ Forbidden by state, judged only once the holder matches, so a hand-off that sync
 | `COLLECT` | `BOOKED` with a payment the parcel requires still outstanding |
 | `RETURN` | any state, when the event's leg is not of kind return or names no known leg |
 
-Payment rules stay in the parcel aggregate (I32).
+Payment rules stay in the parcel aggregate (I32). A `HANDOVER` before the seller confirmed or waived a payment on delivery is `CONFLICT: WRONG_STATE` with `PaymentOutstanding`. Support can accept it only after the seller has.
 
 If all pass: in one transaction, under a row lock on the parcel, the event is stored as `APPLIED`, the grant is consumed, the holder changes, the leg and parcel states advance, the places the parcel leaves and enters are counted, and outbox messages are written.
 

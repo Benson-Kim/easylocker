@@ -106,6 +106,12 @@ class AttemptFailed(Payload):
     reason: Literal["NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED"]
 
 
+class PaymentClaimed(Payload):
+    """The recipient says that they paid the seller. Nobody at the device can confirm it."""
+
+    parcel_id: Text
+
+
 class DoorOpened(Payload):
     compartment_id: Text
     cause: Literal["GRANT", "COMMAND", "UNCOMMANDED", "FOUND_AT_BOOT"]
@@ -183,6 +189,7 @@ CUSTODY_PAYLOADS: Mapping[str, type[Movement]] = MappingProxyType(
 OBSERVATION_PAYLOADS: Mapping[str, type[Payload]] = MappingProxyType(
     {
         "ATTEMPT_FAILED": AttemptFailed,
+        "PAYMENT_CLAIMED": PaymentClaimed,
         "DOOR_OPENED": DoorOpened,
         "DOOR_CLOSED": DoorClosed,
         "CODE_ACCEPTED": CodeAccepted,
