@@ -1,6 +1,6 @@
 from collections.abc import Collection, Mapping
 from datetime import datetime, timedelta
-from typing import Literal, NoReturn
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -13,7 +13,6 @@ from app.features.locations.queries import (
     directory,
 )
 from app.features.parcels.domain.facts import Arrival
-from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.ports import LocationCard, OpeningHours, PlaceClosedError
 from app.features.settings.queries import (
     PICKUP_LOCKER_WINDOW_HOURS,
@@ -152,10 +151,3 @@ def _card(entry: DirectoryEntry) -> LocationCard:
             for day in entry.schedule.weekly
         ),
     )
-
-
-class NoReturnRoutes:
-    """Nobody plans or prices the way back yet. The routing unit replaces this."""
-
-    def plan(self, record: ParcelRecord) -> NoReturn:
-        raise Unavailable("Returns cannot be arranged here yet. Contact support.")

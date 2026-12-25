@@ -81,7 +81,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 |---|---|
 | `BookParcel` | `seller_not_active`, `quote_not_found`, `no_route`, `quote_expired`, `collection_address_needed`, `pickup_area_mismatch`, `daily_parcel_limit`, `declared_value_needed`, `declared_value_too_high`, `staffed_point_needed`, `drop_off_not_found`, `drop_off_unavailable`, `contents_refused`, `refused_goods_list_changed`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `address_without_area`, `location_not_found`, `location_unavailable`, `no_capacity`, `till_needed`, `recipient_must_prepay`, `pay_on_delivery_paused`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
 | `CancelParcel` | `not_possible_in_this_state`, `stale_version` |
-| `RequestReturn` | `return_not_possible`, `return_already_planned`, `stale_version` |
+| `RequestReturn` | `return_not_possible`, `return_already_planned`, `return_not_priced`, `stale_version` |
 | `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |
 | `AddAddress` | |
 | `SetCollectionAddress` | `address_not_found`, `address_without_area`, `unknown_area`, `stale_version` |
@@ -121,7 +121,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 | Rider names in `Parties` | Nobody yet: no name is shown |
 | `PayOnDelivery`, `PaymentStandings` | Pay on delivery, in the booking's own transaction |
 | `RecipientStandings` | Nobody yet: no recipient is flagged |
-| `ReturnLegs` | Nobody yet: a return answers 503 |
+| `ReturnLegs` | One leg from where the parcel is to its seller, at the price of a `return` rule in force. Without one the answer is `return_not_priced` |
 
 ### The route rule
 

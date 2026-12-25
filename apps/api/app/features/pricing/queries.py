@@ -28,10 +28,19 @@ from app.features.pricing.domain.quoting import (
     compose,
     expiry,
     pick,
+    price_line,
     route_between,
 )
 from app.features.pricing.domain.rate_card import CardStatus
-from app.features.pricing.domain.rates import CardKind, LegKind, Rate, RuleTerms, Service
+from app.features.pricing.domain.rates import (
+    CardKind,
+    Leg,
+    LegKind,
+    Rate,
+    RuleTerms,
+    Service,
+    best_rate,
+)
 from app.features.pricing.policy import PricingPolicy
 from app.features.pricing.tables import RateCardRow, RateRuleRow, to_rate, to_terms
 from app.features.settings.queries import (
@@ -226,6 +235,16 @@ class SqlParcelQuotes:
             ),
         )
 
+    def way_back(
+        self, from_area: str, to_area: str, service: Service, weight_g: int, currency: str
+    ) -> PriceLine | None:
+        """What a return costs today. None when no card in force prices it: it is then not free,
+        it has no price. An area nobody knows is empty, and only a rule for any area fits it."""
+        areas = {area_key(area) for area in (from_area, to_area) if area}
+        rates = self._rates(areas, weight_g, currency, LegKind.RETURN)
+        leg = Leg(LegKind.RETURN, from_area, to_area)
+        return price_line(leg, best_rate(rates, leg, service, weight_g))
+
     def _valid_for(self) -> timedelta:
         minutes = self._settings.value(PRICING_QUOTE_VALID_MINUTES, self._now)
         return timedelta(minutes=minutes)
@@ -254,8 +273,12 @@ class SqlParcelQuotes:
         found = self._places.find(location_id, self._now) if location_id else None
         return as_quoted(found) if found and found.accepts_parcels else None
 
-    def _rates(self, areas: set[str], weight_g: int, currency: str) -> Sequence[Rate]:
-        """Every rule in force that could price this parcel between these areas."""
+    def _rates(
+        self, areas: set[str], weight_g: int, currency: str, only: LegKind | None = None
+    ) -> Sequence[Rate]:
+        """Every rule in force that could price this parcel between these areas. A return is not
+        part of what a seller is quoted, so it has to be asked for."""
+        kind = RateRuleRow.leg_kind
         statement = (
             select(RateRuleRow)
             .join(
@@ -267,7 +290,7 @@ class SqlParcelQuotes:
             )
             .where(
                 RateCardRow.currency == currency,
-                RateRuleRow.leg_kind != LegKind.RETURN.value,
+                kind == only.value if only else kind != LegKind.RETURN.value,
                 RateRuleRow.weight_from_g < weight_g,
                 RateRuleRow.weight_to_g >= weight_g,
                 or_(RateRuleRow.zone_from_key.is_(None), RateRuleRow.zone_from_key.in_(areas)),

@@ -44,6 +44,10 @@ class OtherPickupAreaError(Exception):
         self.quoted_area = quoted_area
 
 
+class ReturnNotPricedError(Exception):
+    """No rate card has a price for the way back."""
+
+
 class PlaceClosedError(Exception):
     """The location takes no new parcels."""
 
@@ -286,7 +290,8 @@ class Parties(Protocol):
 
 class ReturnLegs(Protocol):
     def plan(self, record: ParcelRecord) -> LegPlan:
-        """From where the parcel is now to its seller, priced by the server."""
+        """From where the parcel is now to its seller, priced by the server. Raises
+        `ReturnNotPricedError`."""
 
 
 class ParcelPayments(Protocol):

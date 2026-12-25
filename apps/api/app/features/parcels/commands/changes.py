@@ -9,7 +9,12 @@ from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.return_request import ReturnGrounds
 from app.features.parcels.policy import ParcelPolicy
-from app.features.parcels.ports import Locations, ParcelRepository, ReturnLegs
+from app.features.parcels.ports import (
+    Locations,
+    ParcelRepository,
+    ReturnLegs,
+    ReturnNotPricedError,
+)
 from app.shared.errors import StaleVersion
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
@@ -100,8 +105,11 @@ class RequestReturnHandler:
         reason = grounds.reason()
         if reason is None:
             raise refusals.return_not_possible()
-        with telling_the_person():
+        try:
             leg = self._return_legs.plan(parcel.record)
+        except ReturnNotPricedError:
+            raise refusals.return_not_priced() from None
+        with telling_the_person():
             parcel.plan_return(leg, reason, self._attempt_limit, self._context.now())
         self._parcels.save(parcel)
         self._journal.record("parcel.return_requested", parcel)

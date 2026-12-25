@@ -73,7 +73,7 @@ class ParcelPartners:
     locations: Callable[[Session, datetime], Locations]
     standings: Callable[[Session], RecipientStandings]
     parties: Callable[[Session], Parties]
-    return_legs: Callable[[Session], ReturnLegs]
+    return_legs: Callable[[Session, datetime], ReturnLegs]
     sellers: Callable[[Session], Sellers]
     rules: Callable[[Session, datetime], RulesOfSellers]
     limit_changes: Callable[[UnitOfWork], LimitChanges]
@@ -161,7 +161,7 @@ def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHa
         ParcelPolicy(),
         parcels(uow),
         partners.locations(uow.session, uow.context.now()),
-        partners.return_legs(uow.session),
+        partners.return_legs(uow.session, uow.context.now()),
         journal(uow),
         attempt_limit=DELIVERY_ATTEMPT_LIMIT,
     )

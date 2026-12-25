@@ -213,6 +213,12 @@ def return_already_planned() -> Conflict:
     return Conflict("This parcel is already on its way back to you.", code="return_already_planned")
 
 
+def return_not_priced() -> Conflict:
+    return Conflict(
+        "Nobody has set a price for this way back yet. Contact support.", code="return_not_priced"
+    )
+
+
 def _refusal(error: InvalidParcelDataError | RefusedError) -> AppError:
     match error:
         case PhoneNotConfirmedError():

@@ -236,20 +236,20 @@ def _lines(
 ) -> tuple[PriceLine, ...] | None:
     weight = request.size.weight_g
     origin = request.from_area
-    lines = [_priced(leg, best_rate(rates, leg, service, weight)) for leg in legs]
+    lines = [price_line(leg, best_rate(rates, leg, service, weight)) for leg in legs]
     if goal.kind is DestinationKind.LOCKER and goal.place:
         leg = Leg(LegKind.LOCKER_HANDLING, goal.area, goal.area)
         host = goal.place.organisation_id
-        lines.append(_priced(leg, best_rate(rates, leg, service, weight, payee=host)))
+        lines.append(price_line(leg, best_rate(rates, leg, service, weight, payee=host)))
     elif goal.place:
         lines.append(_handled(goal.place, currency))
     fee = Leg(LegKind.PLATFORM_FEE, origin, goal.area)
-    lines.append(_priced(fee, best_rate(rates, fee, service, weight)))
+    lines.append(price_line(fee, best_rate(rates, fee, service, weight)))
     found = tuple(line for line in lines if line is not None)
     return found if len(found) == len(lines) else None
 
 
-def _priced(leg: Leg, rate: Rate | None) -> PriceLine | None:
+def price_line(leg: Leg, rate: Rate | None) -> PriceLine | None:
     if rate is None:
         return None
     return PriceLine(

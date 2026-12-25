@@ -1,16 +1,20 @@
+from dataclasses import replace
 from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
 from devdb.identity import done
+from devdb.places import rule
 from sqlalchemy import event, text
 from sqlalchemy.exc import OperationalError
 
 from app.features.identity.queries import organisation_status
 from app.features.locations.queries import hubs_for
+from app.features.parcels.adapters import SqlParcels
+from app.features.parcels.ports import ReturnNotPricedError
 from app.partners import PARCEL_PARTNERS
 from app.shared.areas import area_key
-from app.shared.errors import Unavailable
+from easylocker_rules import Holder
 
 CBD, WESTLANDS = "Nairobi CBD", "Westlands"
 
@@ -89,9 +93,35 @@ def test_organisations_have_names_and_riders_have_none_yet(market, session) -> N
     assert parties.riders([str(uuid4())]) == {}
 
 
-def test_a_return_cannot_be_planned_yet(market, session) -> None:
-    with pytest.raises(Unavailable):
-        PARCEL_PARTNERS.return_legs(session).plan(None)
+def test_the_way_back_costs_what_a_rate_card_says_and_is_never_free_by_accident(
+    market, session
+) -> None:
+    market.hub(CBD)
+    seller, place = market.seller(), market.place(area=WESTLANDS)
+    booked = done(seller.send("POST", "/parcels", market.to_point(seller, place)))["id"]
+    record = SqlParcels(session, market.service.clock.now).get_for_custody(UUID(booked)).record
+    there = replace(record, status="AT_POINT", holder=Holder("LOCATION", place))
+
+    def planned():
+        now = market.service.clock.now()
+        return PARCEL_PARTNERS.return_legs(session, now).plan(there)
+
+    with pytest.raises(ReturnNotPricedError):
+        planned()
+    market.service.clock.advance(timedelta(seconds=1))
+    from_there = {"zone_from": WESTLANDS, "zone_to": CBD}
+    market.publish(
+        rule("collect", "100.00"),
+        rule("return", "90.00"),
+        rule("return", "80.00", **from_there),
+        rule("return", "70.00", zone_from=CBD, zone_to=WESTLANDS),
+    )
+    session.rollback()
+
+    leg = planned()
+
+    assert (leg.kind, str(leg.price.amount), leg.price.currency) == ("RETURN", "80.00", "KES")
+    assert (leg.from_place.id, leg.to_place.id) == (place, seller.organisation_id)
 
 
 def test_nobody_is_flagged_yet(session) -> None:

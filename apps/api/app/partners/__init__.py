@@ -22,7 +22,8 @@ from app.partners.payments import (
     PaymentsOnDelivery,
     StandingOfPayments,
 )
-from app.partners.places import DirectoryOfPlaces, HeldPlaces, NoReturnRoutes, OccupiedPlaces
+from app.partners.places import DirectoryOfPlaces, HeldPlaces, OccupiedPlaces
+from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings
 
 PARCEL_PARTNERS = ParcelPartners(
@@ -31,7 +32,7 @@ PARCEL_PARTNERS = ParcelPartners(
     locations=DirectoryOfPlaces,
     standings=lambda session: NoFlaggedRecipients(),
     parties=IdentityParties,
-    return_legs=lambda session: NoReturnRoutes(),
+    return_legs=PricedReturns,
     sellers=RegisteredSellers,
     rules=RulesFromSettings,
     limit_changes=lambda uow: LimitsAsSettings(
