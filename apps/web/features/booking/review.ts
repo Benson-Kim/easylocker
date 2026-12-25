@@ -119,7 +119,10 @@ export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }
     {
       section: "service",
       items: [
-        ...(option ? [{ label: t("parcel.service"), value: t(`service.${option.service}`) }] : []),
+        {
+          label: t("parcel.service"),
+          value: form.service ? t(`service.${form.service}`) : t("book.review.noService"),
+        },
       ],
     },
     {

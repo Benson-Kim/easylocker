@@ -19,12 +19,14 @@ import type { SignInPort } from "./port";
 export interface SignInOptions {
   port: SignInPort;
   onSignedIn: () => void;
+  online: boolean;
+  startsWith?: SignInMethod;
 }
 
-export function useSignIn({ port, onSignedIn }: SignInOptions) {
+export function useSignIn({ port, onSignedIn, online, startsWith = "password" }: SignInOptions) {
   const clock = useClock();
   const now = useNow();
-  const [method, setMethod] = useState<SignInMethod>("password");
+  const [method, setMethod] = useState<SignInMethod>(startsWith);
   const [values, setValues] = useState(emptyValues);
   const [problems, setProblems] = useState<SignInProblems>({});
   /** Set once a code was asked for. Null while the person still has to give a phone number. */
@@ -95,6 +97,7 @@ export function useSignIn({ port, onSignedIn }: SignInOptions) {
   };
 
   return {
+    online,
     method,
     /** What the person typed last, and so what a refusal is about. */
     proof: isStaffCodeSent ? ("phone" as const) : method,

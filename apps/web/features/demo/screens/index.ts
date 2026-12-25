@@ -1,9 +1,11 @@
 import { bookingScreen } from "./booking";
 import { parcelDetailScreen } from "./parcelDetail";
 import { parcelListScreen } from "./parcelList";
+import { signInScreen } from "./signIn";
 import type { DemoScreen, DemoState } from "./types";
 
 export const demoScreens = {
+  A1: signInScreen,
   A2: parcelListScreen,
   A3: parcelDetailScreen,
   A4: bookingScreen,

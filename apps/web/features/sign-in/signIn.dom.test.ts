@@ -27,7 +27,7 @@ const port = {
   withCode: vi.fn<SignInPort["withCode"]>(),
 };
 const onSignedIn = vi.fn();
-const open = () => showPage(createElement(SignIn, { port, onSignedIn }));
+const open = (online = true) => showPage(createElement(SignIn, { port, onSignedIn, online }));
 const submit = () => press(button(/^(Sign in|Send a code)$/));
 
 beforeEach(() => {
@@ -48,10 +48,25 @@ async function tryPassword(email = "a@example.com") {
 }
 
 async function reachCode() {
-  await press(button("Phone and code"));
+  await press(screen.getByRole("radio", { name: "Phone and code" }));
   type("Phone number", "0712 000 111");
   await submit();
 }
+
+test("without a network nothing is sent, and the page says why", async () => {
+  open(false);
+  expect(screen.getByText("You are offline")).toBeTruthy();
+  expect(button("Sign in")).toHaveProperty("disabled", true);
+  expect(screen.getByText("You need a network to sign in.")).toBeTruthy();
+});
+
+test("the password can be read before it is sent", async () => {
+  open();
+  type("Password", "a wrong secret");
+  expect(field("Password").type).toBe("password");
+  await press(button("Show the password"));
+  expect(field("Password").type).toBe("text");
+});
 
 describe("with a password", () => {
   test("signs in and forgets what was typed", async () => {
@@ -66,7 +81,7 @@ describe("with a password", () => {
   });
 
   test("what was typed before the page was ready is kept and sent", async () => {
-    const page = pageElement(createElement(SignIn, { port, onSignedIn }));
+    const page = pageElement(createElement(SignIn, { port, onSignedIn, online: true }));
     const container = document.body.appendChild(document.createElement("div"));
     container.innerHTML = renderToString(page);
     for (const [name, value] of [

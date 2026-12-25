@@ -82,6 +82,14 @@ export const sellerEn = {
   "book.numbered": "{number}. {title}",
   "book.payOnDelivery.direct": "This money goes straight to you",
 
+  "signIn.codeTitle": "Enter the code",
+  "signIn.showPassword": "Show the password",
+  "signIn.offline.title": "You are offline",
+  "signIn.offline.body": "Check your network. This page will work again when it is back.",
+  "signIn.offline.button": "You need a network to sign in.",
+
+  "book.review.noService": "Not chosen yet",
+
   "demo.screen": "Screen",
   "demo.screen.shell": "Shell and parcel list",
   "demo.screen.A2": "A2 Parcel list",
@@ -114,4 +122,11 @@ export const sellerEn = {
   "demo.state.result": "Booked",
   "demo.state.draftSaved": "Saved as a draft",
   "demo.state.notActive": "Organisation not approved yet",
+  "demo.screen.A1": "A1 Sign in",
+  "demo.state.wrong": "Wrong details",
+  "demo.state.phone": "Phone number",
+  "demo.state.code": "Code sent",
+  "demo.state.codeWrong": "Code wrong or expired",
+  "demo.state.tooMany": "Too many tries",
+  "demo.state.staffCode": "Password right, code needed",
 } as const;

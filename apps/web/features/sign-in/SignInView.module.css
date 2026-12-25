@@ -7,6 +7,15 @@
   padding: var(--el-space-md);
 }
 
+.card {
+  max-width: var(--el-measure-dialog-width);
+  margin-top: var(--el-space-xxxl);
+  padding: var(--el-space-xxl);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+}
+
 .bar {
   display: flex;
   align-items: center;
@@ -27,14 +36,17 @@
   gap: var(--el-space-md);
 }
 
-.choices {
+.secret {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--el-space-xs);
 }
 
-.choices [aria-pressed="true"] {
-  background: var(--el-color-brand-soft);
+.other {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  padding-top: var(--el-space-md);
+  border-top: var(--el-measure-edge) solid var(--el-color-divider);
 }
 
 .quiet {

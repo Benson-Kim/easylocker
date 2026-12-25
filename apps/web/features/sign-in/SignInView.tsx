@@ -4,17 +4,22 @@ import {
   ClockCircleOutlined,
   CloseCircleFilled,
   DisconnectOutlined,
+  EyeInvisibleOutlined,
+  EyeOutlined,
   LockOutlined,
 } from "@ant-design/icons";
 import { Button, Input } from "antd";
-import { type SyntheticEvent, useEffect, useEffectEvent, useRef } from "react";
+import { type SyntheticEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { Choice } from "../../components/Choice";
 import { Field } from "../../components/Field";
 import { Notice } from "../../components/Notice";
 import { PageHeader } from "../../components/PageHeader";
+import { StepBack } from "../../components/StepHeader";
 import { formatReference } from "../../lib/format/reference";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { useIsWide } from "../../theme/useIsWide";
 import { LanguageSwitch } from "../shell/LanguageSwitch";
 import { CODE_LENGTH, isSignInField, type SignInMethod, type SignInRefusal } from "./model";
 import styles from "./SignInView.module.css";
@@ -96,6 +101,7 @@ function RefusalNotice({ refusal, method }: { refusal: SignInRefusal; method: Si
 
 function PasswordFields({ workflow }: { workflow: SignInWorkflow }) {
   const { t } = useLanguage();
+  const [isShown, setIsShown] = useState(false);
   const { values, problems, change } = workflow;
   return (
     <>
@@ -114,15 +120,23 @@ function PasswordFields({ workflow }: { workflow: SignInWorkflow }) {
       </Field>
       <Field label={t("signIn.password")} problem={problems.password && t(problems.password)}>
         {(control) => (
-          <Input
-            {...control}
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            maxLength={128}
-            value={values.password}
-            onChange={(event) => change("password", event.target.value)}
-          />
+          <div className={styles.secret}>
+            <Input
+              {...control}
+              type={isShown ? "text" : "password"}
+              name="password"
+              autoComplete="current-password"
+              maxLength={128}
+              value={values.password}
+              onChange={(event) => change("password", event.target.value)}
+            />
+            <Button
+              aria-label={t("signIn.showPassword")}
+              aria-pressed={isShown}
+              icon={isShown ? <EyeInvisibleOutlined aria-hidden /> : <EyeOutlined aria-hidden />}
+              onClick={() => setIsShown((shown) => !shown)}
+            />
+          </div>
         )}
       </Field>
     </>
@@ -155,8 +169,7 @@ function PhoneField({ workflow }: { workflow: SignInWorkflow }) {
 
 function CodeField({ workflow }: { workflow: SignInWorkflow }) {
   const { t } = useLanguage();
-  const { values, problems, isStaffCodeSent, isBusy } = workflow;
-  const { change, choose, askForCode, askForStaffCode, changePhone } = workflow;
+  const { values, problems, isStaffCodeSent, change } = workflow;
   return (
     <>
       <p role="status">
@@ -178,17 +191,6 @@ function CodeField({ workflow }: { workflow: SignInWorkflow }) {
           />
         )}
       </Field>
-      <div className={styles.choices}>
-        <Button disabled={isBusy} onClick={isStaffCodeSent ? askForStaffCode : askForCode}>
-          {t("signIn.newCode")}
-        </Button>
-        <Button
-          disabled={isBusy}
-          onClick={isStaffCodeSent ? () => choose("password") : changePhone}
-        >
-          {t(isStaffCodeSent ? "signIn.startAgain" : "signIn.changePhone")}
-        </Button>
-      </div>
     </>
   );
 }
@@ -206,10 +208,15 @@ export function SignInView(workflow: SignInWorkflow) {
     change,
     choose,
     submit,
+    online,
+    changePhone,
+    askForCode,
+    askForStaffCode,
   } = workflow;
   const { t } = useLanguage();
-  const action =
-    method === "phone" && !isWaitingForCode ? t("signIn.sendCode") : t("signIn.submit");
+  const isWide = useIsWide();
+  const isCodeStep = isWaitingForCode || isStaffCodeSent;
+  const action = method === "phone" && !isCodeStep ? t("signIn.sendCode") : t("signIn.submit");
   const form = useRef<HTMLFormElement>(null);
   const adoptTyped = useEffectEvent(() => {
     if (!form.current) return;
@@ -229,38 +236,57 @@ export function SignInView(workflow: SignInWorkflow) {
         <span className={styles.appName}>{t("app.name")}</span>
         <LanguageSwitch />
       </header>
-      <main className={styles.page}>
-        <PageHeader title={t("signIn.title")} />
-        <div role="group" aria-label={t("signIn.method")} className={styles.choices}>
-          {METHODS.map((one) => (
-            <Button
-              key={one}
-              type={one === method ? "primary" : "default"}
-              ghost={one === method}
-              aria-pressed={one === method}
-              disabled={isBusy}
-              onClick={() => choose(one)}
-            >
-              {t(`signIn.method.${one}`)}
-            </Button>
-          ))}
-        </div>
+      {online ? null : (
+        <Notice
+          banner
+          tone="attention"
+          Icon={DisconnectOutlined}
+          title={t("signIn.offline.title")}
+          body={t("signIn.offline.body")}
+        />
+      )}
+      <main className={`${styles.page} ${isWide ? styles.card : ""}`}>
+        {isCodeStep ? (
+          <StepBack
+            label={t(isStaffCodeSent ? "signIn.startAgain" : "signIn.changePhone")}
+            onClick={isStaffCodeSent ? () => choose("password") : changePhone}
+          />
+        ) : null}
+        <PageHeader title={t(isCodeStep ? "signIn.codeTitle" : "signIn.title")} />
+        {isCodeStep ? null : (
+          <Choice
+            label={t("signIn.method")}
+            value={method}
+            isDisabled={isBusy}
+            options={METHODS.map((value) => ({ value, label: t(`signIn.method.${value}`) }))}
+            onChange={choose}
+          />
+        )}
         {refusal ? <RefusalNotice refusal={refusal} method={proof} /> : null}
         {/* POST, so a submit before the page is ready never puts a password in the address bar. */}
         <form ref={form} method="post" noValidate className={styles.form} onSubmit={onSubmit}>
-          {isWaitingForCode || isStaffCodeSent ? (
+          {isCodeStep ? (
             <CodeField workflow={workflow} />
           ) : method === "password" ? (
             <PasswordFields workflow={workflow} />
           ) : (
             <PhoneField workflow={workflow} />
           )}
-          <Button type="primary" htmlType="submit" loading={isBusy}>
+          <Button type="primary" htmlType="submit" loading={isBusy} disabled={!online}>
             {action}
           </Button>
+          {online ? null : <p className={styles.quiet}>{t("signIn.offline.button")}</p>}
         </form>
+        {isCodeStep ? (
+          <Button
+            disabled={isBusy || !online}
+            onClick={isStaffCodeSent ? askForStaffCode : askForCode}
+          >
+            {t("signIn.newCode")}
+          </Button>
+        ) : null}
         {method === "password" && !isStaffCodeSent ? (
-          <div className={styles.form}>
+          <div className={styles.other}>
             <p>{t("signIn.forgotten.body")}</p>
             <Button disabled={isBusy} onClick={() => choose("phone")}>
               {t("signIn.forgotten.action")}

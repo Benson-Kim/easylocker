@@ -88,6 +88,14 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "book.numbered": "{number}. {title}",
   "book.payOnDelivery.direct": "Pesa hizi zinakuja kwako moja kwa moja",
 
+  "signIn.codeTitle": "Andika msimbo",
+  "signIn.showPassword": "Onyesha nenosiri",
+  "signIn.offline.title": "Uko nje ya mtandao",
+  "signIn.offline.body": "Angalia mtandao wako. Ukurasa huu utafanya kazi tena ukirudi.",
+  "signIn.offline.button": "Unahitaji mtandao ili kuingia.",
+
+  "book.review.noService": "Bado haijachaguliwa",
+
   "demo.screen": "Skrini",
   "demo.screen.shell": "Fremu na orodha ya vifurushi",
   "demo.screen.A2": "A2 Orodha ya vifurushi",
@@ -120,4 +128,11 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "demo.state.result": "Kimesajiliwa",
   "demo.state.draftSaved": "Rasimu imehifadhiwa",
   "demo.state.notActive": "Shirika bado halijaidhinishwa",
+  "demo.screen.A1": "A1 Kuingia",
+  "demo.state.wrong": "Maelezo si sahihi",
+  "demo.state.phone": "Namba ya simu",
+  "demo.state.code": "Msimbo umetumwa",
+  "demo.state.codeWrong": "Msimbo si sahihi au umeisha",
+  "demo.state.tooMany": "Majaribio mengi mno",
+  "demo.state.staffCode": "Nenosiri sahihi, msimbo unahitajika",
 };

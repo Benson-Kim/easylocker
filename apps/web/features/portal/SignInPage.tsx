@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { createApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
+import { useOnline } from "../../lib/useOnline";
 import { announceSessionChange } from "../session/sessionChannel";
 import { signInAdapter } from "../sign-in/adapter";
 import { SignIn } from "../sign-in/SignIn";
@@ -13,12 +14,14 @@ import { SignIn } from "../sign-in/SignIn";
 export function SignInPage({ next }: { next: string }) {
   const clock = useClock();
   const router = useRouter();
+  const online = useOnline();
   const [port] = useState(() =>
     signInAdapter(createApiClient({ clock, fetch: (...request) => fetch(...request) })),
   );
   return (
     <SignIn
       port={port}
+      online={online}
       onSignedIn={() => {
         announceSessionChange();
         router.replace(next);
