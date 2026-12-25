@@ -60,7 +60,7 @@ class CustodyPartners:
     grant and the event commit together."""
 
     parcels: Callable[[UnitOfWork], Parcels]
-    grants: Callable[[Session], Grants]
+    grants: Callable[[UnitOfWork], Grants]
     papers: Callable[[Session], PaperCodes]
     compartments: Callable[[Session], Compartments]
 
@@ -98,7 +98,7 @@ def _movements(uow: UnitOfWork, partners: CustodyPartners) -> Movements:
         SqlEventLog(session),
         SqlOutcomes(session),
         SqlChain(session),
-        partners.grants(session),
+        partners.grants(uow),
         partners.papers(session),
         partners.compartments(session),
         session.begin_nested,
@@ -169,7 +169,7 @@ def alerts(uow: UnitOfWork, partners: CustodyPartners) -> Alerts:
         SqlEventLog(session),
         SqlOutcomes(session),
         SqlExceptions(session),
-        partners.grants(session),
+        partners.grants(uow),
         _rules(uow),
     )
 

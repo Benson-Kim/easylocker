@@ -206,6 +206,9 @@ class Movements:
             parcel.confirm(event, decision, cause_id=cause_id)
         self._outcomes.save(first.confirmed(now))
 
+    def wrong_code(self, device: Device, stored: StoredEvent, grant_id: UUID) -> None:
+        self._grants.reject(grant_id, device.id, stored.sequence, device.owner.location_id)
+
     def _evidence(self, device_id: UUID, stored: StoredEvent, report: CustodyReport) -> Evidence:
         return Evidence(
             self._door(device_id, stored, report),

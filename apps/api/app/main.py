@@ -22,7 +22,7 @@ from app.features.pay_on_delivery.router import router as pay_on_delivery_router
 from app.features.pay_on_delivery.wiring import TillPartners
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import router as settings_router
-from app.partners import CUSTODY_PARTNERS, PARCEL_PARTNERS, TILL_PARTNERS
+from app.partners import PARCEL_PARTNERS, TILL_PARTNERS, custody_partners
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -86,9 +86,10 @@ def create_app(
             hasher=active.request_hasher,
             authenticate=authenticate or identity.authenticator(transactions, time),
         )
-        app.state.access_grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring))
+        grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring))
+        app.state.access_grant_tools = grant_tools
         app.state.parcel_partners = partners or PARCEL_PARTNERS
-        app.state.custody_partners = custody or CUSTODY_PARTNERS
+        app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
         app.state.till_partners = tills
         if active.in_development:
             _publish_documentation(app)

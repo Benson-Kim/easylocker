@@ -1,6 +1,14 @@
 """The one place that decides who answers what the parcels and custody features ask of other
 features. The answers are the same in every environment."""
 
+from collections.abc import Callable
+from functools import lru_cache
+
+from app.features.access_grants.wiring import (
+    AccessGrantTools,
+    GrantKeys,
+    grants_for_custody,
+)
 from app.features.capacity.wiring import capacity_commands
 from app.features.custody.wiring import CustodyPartners
 from app.features.parcels.wiring import ParcelPartners
@@ -9,7 +17,7 @@ from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.partners.booking import BookableQuotes
 from app.partners.custody import ParcelFacts, ParcelsForCustody
-from app.partners.not_built import NoCompartments, NoGrants, NoPaperCodes
+from app.partners.not_built import NoCompartments, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
     IdentityParties,
@@ -26,6 +34,7 @@ from app.partners.payments import (
 from app.partners.places import DirectoryOfPlaces, HeldPlaces, OccupiedPlaces
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings
+from app.shared.settings import CodeSettings
 
 PARCEL_PARTNERS = ParcelPartners(
     quotes=BookableQuotes,
@@ -52,9 +61,21 @@ PARCEL_FACTS = ParcelFacts(
     sites=lambda session: NoCompartments(),
     approvals=ApprovedCustody,
 )
-CUSTODY_PARTNERS = CustodyPartners(
-    parcels=lambda uow: ParcelsForCustody(uow, PARCEL_FACTS),
-    grants=lambda session: NoGrants(),
-    papers=lambda session: NoPaperCodes(),
-    compartments=lambda session: NoCompartments(),
-)
+
+
+def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
+    return CustodyPartners(
+        parcels=lambda uow: ParcelsForCustody(uow, PARCEL_FACTS),
+        grants=lambda uow: grants_for_custody(uow, tools()),
+        papers=lambda session: NoPaperCodes(),
+        compartments=lambda session: NoCompartments(),
+    )
+
+
+@lru_cache
+def grant_tools_from_settings() -> AccessGrantTools:
+    """For the worker, which has no application to ask."""
+    return AccessGrantTools(GrantKeys(CodeSettings().grant_code_key_ring))
+
+
+CUSTODY_PARTNERS = custody_partners(grant_tools_from_settings)

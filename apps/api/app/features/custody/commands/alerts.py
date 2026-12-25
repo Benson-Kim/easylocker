@@ -61,6 +61,10 @@ class Alerts:
             )
         )
 
+    def device_revoked(self, device_id: UUID) -> None:
+        """Whoever has the device now finds that no code it was sent opens anything."""
+        self._grants.revoke_all_on(device_id)
+
     def key_lost(self, device_id: UUID, *, lost: bool, first: int | None, last: int | None) -> None:
         """A retired phone's codes stop working, and what it never sent is written down. Losing a
         key is not treated as fraud."""

@@ -10,6 +10,8 @@ One record is one signing key. A phone that loses its key gets a new record, and
 | `approve` | Whoever may manage devices, but never the person who paired it or uses it | The device is not waiting |
 | `suspend`, `reactivate`, `revoke` | The same people; `reactivate` also needs someone else | The device is in another state |
 
+`revoke` writes `device.revoked`, and custody then ends every code the device was sent.
+
 The first device a person or location ever had works at once. Every further one, and every replacement, waits for a second person.
 
 `DeviceLogs` is what custody uses to lock a device and move its log position. `KnownDevices` answers custody and is never used to answer a person.

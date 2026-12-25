@@ -107,6 +107,12 @@ class Grants(Protocol):
     def revoke_all_on(self, device_id: UUID) -> int:
         """Every live grant that was sent to this device. Harmless when repeated."""
 
+    def reject(
+        self, grant_id: UUID, device_id: UUID, sequence: int, location_id: UUID | None
+    ) -> bool:
+        """The device reported a wrong code under this number of its log. It counts once, and
+        only for a grant the device was sent."""
+
 
 class PaperCodes(Protocol):
     def is_printed(self, code: str, handover_id: UUID, parcel_id: UUID) -> bool:

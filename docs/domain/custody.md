@@ -39,6 +39,8 @@ Events that do not move the parcel are also logged by devices and synced the sam
 
 `PAYMENT_CLAIMED` is evidence of what was said. It moves the pay-on-delivery record from `EXPECTED` to `CLAIMED_PAID` and releases nothing. It counts only from a device that speaks for the parcel's holder. Until that device is the holder it is `PENDING`, for as long as a hand-off would be. After that, or once the parcel has ended, it is `APPLIED` with the flag `CLAIM_NOT_COUNTED` and nobody has to look at it. No event says that a payment was confirmed: such a kind is unknown and `QUARANTINED`.
 
+`CODE_REJECTED` with the reason `WRONG_CODE` counts as a wrong try on the grant it names, once for its number and only when that device was sent the grant. At the limit the grant is `LOCKED` for every device.
+
 ## 4. What a device records
 
 ```
@@ -145,7 +147,7 @@ A used revoked code inside its offline cap is **not** a conflict. It applies nor
 
 **D. One code, two devices.** A recipient's code is valid at a point. The point's first phone hands over the parcel offline. Someone then reads the code to a second point phone, also offline. Both events arrive. The first applies; the second is `GRANT_REUSED`. The device-side used-code set prevents this on a single device; across devices it is caught here.
 
-**E. Lost phone.** A rider reports a phone lost at 14:00 and the device is revoked. At 20:00 the phone syncs events 211 to 219. The revocation point is the last sequence the server had seen, 210. All nine are `REVOKED_DEVICE` conflicts for review.
+**E. Lost phone.** A rider reports a phone lost at 14:00 and the device is revoked. Every code it had ends, and the people who hold those codes get new ones. At 20:00 the phone syncs events 211 to 219. The revocation point is the last sequence the server had seen, 210. All nine are `REVOKED_DEVICE` conflicts for review.
 
 **F. Paper.** A desk's phone is dead. It receives twelve parcels against a printed manifest, ticking each and noting the per-parcel code. Next morning the desk keys them in as `MANUAL` events, dated when they are keyed, with yesterday's time as the stated time. They go through the same checks; `manual` is shown on the timeline.
 

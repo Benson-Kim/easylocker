@@ -355,6 +355,8 @@ class Applier:
             device.report_battery(fields["battery_pct"])
         elif seen.kind in ("CODE_REJECTED", "TAMPER"):
             self._tools.chain.log_access(_refused_access(device, stored, seen, effective_at))
+            if fields["reason"] == "WRONG_CODE" and fields["grant_id"]:
+                self._tools.movements.wrong_code(device, stored, UUID(fields["grant_id"]))
         elif seen.kind == "CONTENTS_UNKNOWN":
             self._tools.exceptions.add(
                 CustodyException.open(

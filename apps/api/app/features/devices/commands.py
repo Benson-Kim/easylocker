@@ -15,7 +15,7 @@ from app.features.devices.domain import (
     RevocationReason,
     request_message,
 )
-from app.features.devices.events import DEVICE_KEY_LOST
+from app.features.devices.events import DEVICE_KEY_LOST, DEVICE_REVOKED
 from app.features.devices.policy import DevicePolicy
 from app.features.devices.ports import Devices, Sites, VerifierKeys
 from app.shared.errors import (
@@ -159,6 +159,7 @@ class DeviceCommands:
             version,
             lambda device, now: device.revoke(reason, person, now, after_sequence),
         )
+        self._outbox.enqueue(DEVICE_REVOKED, {}, subject=Subject("device", device_id))
 
     def _owner_for(self, command: PairDevice, scope: Scope) -> Owner:
         actor = self._context.actor
