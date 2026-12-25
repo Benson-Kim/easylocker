@@ -103,6 +103,32 @@ class CapacityHold:
             raise Conflict("This place was already released.", code="hold_released")
 
 
+@dataclass
+class PassingParcel:
+    """A parcel that is at a location on its way to somewhere else, until it leaves. It counts
+    there like any other, and the place kept for it at its destination stays."""
+
+    id: UUID
+    parcel_id: UUID
+    location_id: UUID
+    left_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def arrive(cls, parcel_id: UUID, location_id: UUID, now: datetime) -> "PassingParcel":
+        return cls(uuid4(), parcel_id, location_id, None, now, now)
+
+    def leave(self, now: datetime) -> None:
+        if self.left_at is not None:
+            raise Conflict("The parcel already left this location.", code="hold_released")
+        self.left_at = now
+        self.updated_at = now
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"parcel_id": str(self.parcel_id), "location_id": str(self.location_id)}
+
+
 @dataclass(frozen=True)
 class Space:
     """What one location can take. limits has the most parcels for each size class. A class that

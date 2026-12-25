@@ -6,12 +6,12 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, func, literal, or_, select, tuple_
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, Select, func, literal, null, or_, select, tuple_, union_all
+from sqlalchemy.orm import Session, aliased
 
-from app.features.capacity.domain.hold import HoldKind
+from app.features.capacity.domain.hold import COUNTED, HoldKind
 from app.features.capacity.policy import CapacityPolicy
-from app.features.capacity.tables import CapacityHoldRow
+from app.features.capacity.tables import CapacityHoldRow, PassingParcelRow
 from app.features.locations.queries import (
     BookableLocation,
     LocationFilter,
@@ -34,7 +34,8 @@ from app.shared.tenancy import within
 
 @dataclass(frozen=True)
 class Occupancy:
-    """version is the location's. max_parcels is None when it has no terms."""
+    """version is the location's. max_parcels is None when it has no terms. occupied has the
+    parcels that are on their way through as well."""
 
     location_id: UUID
     status: str
@@ -96,6 +97,7 @@ def _with_room(found: OfferableLocations, now: datetime) -> Select[Any]:
     """Counts as reserve does. It takes no lock, so a place shown here can be gone by the time
     it is reserved."""
     at_location: ColumnElement[bool] = CapacityHoldRow.location_id == found.location.id
+    passing_there: ColumnElement[bool] = PassingParcelRow.location_id == found.location.id
     held = (
         within(select(func.count()).select_from(CapacityHoldRow), CapacityHoldRow, at_location)
         .where(
@@ -105,8 +107,15 @@ def _with_room(found: OfferableLocations, now: datetime) -> Select[Any]:
         .correlate(found.location)
         .scalar_subquery()
     )
-    statement = found.statement.where(held < found.max_parcels)
-    return within(statement, CapacityHoldRow, literal(True))
+    passing = (
+        within(select(func.count()).select_from(PassingParcelRow), PassingParcelRow, passing_there)
+        .where(PassingParcelRow.left_at.is_(None))
+        .correlate(found.location)
+        .scalar_subquery()
+    )
+    statement = found.statement.where(held + passing < found.max_parcels)
+    statement = within(statement, CapacityHoldRow, literal(True))
+    return within(statement, PassingParcelRow, literal(True))
 
 
 class DestinationQueries:
@@ -216,27 +225,31 @@ class CapacityQueries:
             .group_by(CapacityHoldRow.kind)
         )
         held = {kind: count for kind, count in rows}
+        here: ColumnElement[bool] = PassingParcelRow.location_id == location.id
+        passing = self._session.scalar(
+            within(
+                select(func.count()).select_from(PassingParcelRow), PassingParcelRow, here
+            ).where(PassingParcelRow.left_at.is_(None))
+        )
         return Occupancy(
             location_id=location.id,
             status=location.status,
             version=location.version,
             max_parcels=self._limit(actor, location_id),
             reserved=held.get(HoldKind.RESERVED.value, 0),
-            occupied=held.get(HoldKind.OCCUPIED.value, 0),
+            occupied=held.get(HoldKind.OCCUPIED.value, 0) + (passing or 0),
             evidence=held.get(HoldKind.EVIDENCE.value, 0),
         )
 
     def holds(self, actor: Actor, location_id: UUID, request: PageRequest) -> Page[CapacityHoldRow]:
         location = self._locations.one(actor, location_id)
-        statement = within(
-            select(CapacityHoldRow), CapacityHoldRow, CapacityHoldRow.location_id == location.id
-        ).where(CapacityHoldRow.released_at.is_(None))
+        inside = _everything_at(location.id)
         return fetch_page(
             self._session,
-            statement,
+            select(inside),
             request,
-            created_at=CapacityHoldRow.created_at,
-            row_id=CapacityHoldRow.id,
+            created_at=inside.created_at,
+            row_id=inside.id,
         )
 
     def _limit(self, actor: Actor, location_id: UUID) -> int | None:
@@ -244,6 +257,32 @@ class CapacityQueries:
             return self._locations.terms(actor, location_id).agreed.max_parcels
         except NotFound:
             return None
+
+
+def _everything_at(location_id: UUID) -> type[CapacityHoldRow]:
+    """Places held and parcels on their way through as one list. The latter read as occupied."""
+    at_location: ColumnElement[bool] = CapacityHoldRow.location_id == location_id
+    held = within(select(CapacityHoldRow), CapacityHoldRow, at_location).where(
+        CapacityHoldRow.released_at.is_(None)
+    )
+    said = {
+        "kind": literal(HoldKind.OCCUPIED.value),
+        "size_class": literal(COUNTED),
+        "compartment_id": null(),
+        "expires_at": null(),
+        "released_at": null(),
+    }
+    columns = [
+        said[column.key].label(column.key)
+        if column.key in said
+        else PassingParcelRow.__table__.c[column.key]
+        for column in CapacityHoldRow.__table__.columns
+    ]
+    here: ColumnElement[bool] = PassingParcelRow.location_id == location_id
+    passing = within(select(*columns), PassingParcelRow, here).where(
+        PassingParcelRow.left_at.is_(None)
+    )
+    return aliased(CapacityHoldRow, union_all(held, passing).subquery())
 
 
 def due_locations(session: Session, at: datetime, limit: int) -> list[UUID]:

@@ -1,4 +1,6 @@
 import re
+from datetime import datetime, timedelta, timezone
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
@@ -18,6 +20,7 @@ from app.shared.database import APPEND_ONLY
 from app.shared.schema_revision import REQUIRED_REVISION, SchemaState, schema_state
 from app.shared.settings import Settings
 
+MOMENT = datetime(2030, 3, 4, tzinfo=timezone.utc)
 RESERVED: set[int] = set()
 """Numbers another branch has taken and not merged yet."""
 
@@ -231,6 +234,76 @@ def test_two_deployments_cannot_migrate_at_once(empty_database: Database) -> Non
     schema.upgrade(empty_database.owner_url)
     assert "outbox" in relations(empty_database)
     owner.dispose()
+
+
+class OldRecords:
+    """Rows written before an upgrade, without the ones they refer to."""
+
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def _add(self, table: str, **values: object) -> UUID:
+        row = {"id": uuid4(), **values}
+        columns, marks = ", ".join(row), ", ".join(f"%({name})s" for name in row)
+        with self._database.cluster.connect_admin(self._database.name) as connection:
+            connection.execute("SET session_replication_role = replica")
+            connection.execute(
+                f"INSERT INTO {table} ({columns}, created_at, updated_at)"  # noqa: S608
+                f" VALUES ({marks}, now(), now())",
+                row,
+            )
+        return row["id"]
+
+    def location(self) -> UUID:
+        text = dict.fromkeys(("name", "address", "area", "area_key"), "Hub")
+        size = dict.fromkeys(("max_length_mm", "max_width_mm", "max_height_mm"), 1)
+        return self._add(
+            "location", version=1, organisation_id=uuid4(), kind="hub", code=uuid4().hex, **text,
+            latitude=0, longitude=0, timezone="Africa/Nairobi", status="active",
+            capabilities="{}", **size, max_weight_g=1, schedule_version=0,
+        )  # fmt: skip
+
+    def parcel(self, status: str, holder_kind: str, holder: UUID, to: UUID) -> UUID:
+        size = dict.fromkeys(("length_mm", "width_mm", "height_mm", "weight_g"), 1)
+        nothing = dict.fromkeys(
+            ("price_total", "platform_fee", "cod_expected", "failed_attempts"), 0
+        )
+        return self._add(
+            "parcel", version=1, seller_organisation_id=uuid4(), tracking_number=uuid4().hex,
+            booked_via="PORTAL", recipient_name="Test", recipient_phone="+254712000998", **size,
+            contents="Test", prohibited_ack_at=MOMENT, service="STANDARD",
+            destination_kind="POINT", destination_location_id=to, quote_id=uuid4(), **nothing,
+            currency="KES", price_breakdown="[]", status=status, holder_kind=holder_kind,
+            holder_id=holder, unconfirmed_handoffs="[]", pickup_deadline=MOMENT,
+            deadline_paused=timedelta(0), deadline_extensions=0,
+        )  # fmt: skip
+
+    def hold(self, parcel: UUID, location: UUID, kind: str) -> UUID:
+        ends = MOMENT if kind == "reserved" else None
+        return self._add(
+            "capacity_hold", parcel_id=parcel, location_id=location, kind=kind,
+            size_class="any", expires_at=ends,
+        )  # fmt: skip
+
+
+def test_parcels_already_on_their_way_through_are_counted_after_the_upgrade(
+    empty_database: Database,
+) -> None:
+    schema.upgrade(empty_database.owner_url, "0010")
+    old = OldRecords(empty_database)
+    hub, shop = old.location(), old.location()
+    without_place = old.parcel("AT_HUB", "LOCATION", hub, to=shop)
+    with_place = old.parcel("AT_HUB", "LOCATION", hub, to=shop)
+    old.hold(with_place, shop, "reserved")
+    old.hold(old.parcel("AT_POINT", "LOCATION", shop, to=shop), shop, "occupied")
+    old.parcel("LOST", "LOCATION", hub, to=shop)
+    old.parcel("IN_TRANSIT", "RIDER", uuid4(), to=shop)
+
+    schema.upgrade(empty_database.owner_url)
+
+    with empty_database.cluster.connect_admin(empty_database.name) as connection:
+        counted = connection.execute("SELECT parcel_id, location_id FROM passing_parcel")
+        assert set(counted) == {(without_place, hub), (with_place, hub)}
 
 
 def test_app_start_does_not_migrate(empty_database: Database) -> None:

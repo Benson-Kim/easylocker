@@ -177,7 +177,7 @@ When staff list or open another organisation's parcels or saved recipients, `aud
 
 - No message provider is set up. In development the notice goes to the log. Elsewhere the worker does not start without one.
 - The custody applier does not call `before_handover` yet.
-- A drop-off point keeps no place for the parcel, and the pickup is still charged.
+- The pickup is still charged for a parcel that is dropped off. No place is reserved at the drop-off point; the parcel counts there once it is handed in.
 - A seller cannot choose another destination when the place is full. They cancel and book again.
 
 - Correcting a phone, refusing before dispatch, the share link and photos have no command or route yet.

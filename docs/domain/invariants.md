@@ -22,11 +22,11 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 |---|---|---|---|---|
 | I10 | One active hold per compartment | Partial unique index on `capacity_hold (compartment_id) where released_at is null` | `test_50_reservations_10_compartments` (C01) | P33 |
 | I11 | One active hold per parcel | Partial unique index on `capacity_hold (parcel_id) where released_at is null` | `test_parcel_cannot_hold_twice` | P14 |
-| I12 | Holds at a location never exceed its limit per size class | Count under `FOR UPDATE` on the location row in `reserve` | `test_50_reservations_limit_10_point` | P14 |
+| I12 | Holds at a location never exceed its limit per size class | Count under `FOR UPDATE` on the location row in `reserve`, with the parcels on their way through | `test_50_reservations_limit_10_point` | P14 |
 | I13 | Only `ACTIVE` locations with in-service capacity that fits are offered or reserved | `LocationQuery.offerable`; aggregate re-check at reserve | `test_draining_full_closed_never_offered` (C38) | P13, P15 |
 | I14 | No parcel is dispatched to a locker whose grants are not `ARMED` | Guard in `dispatch_to_locker` on `grant_batch.acknowledged_at` | `test_dispatch_blocked_until_ack` | P33 |
 | I15 | A compartment is not reused until closed and confirmed empty | Hold of kind `occupied` released only on door-closed plus empty confirmation by capability | `test_reuse_blocked_until_empty` (C07) | P34 |
-| I16 | A location closes only when empty | `DRAINING → INACTIVE` only when no unreleased hold | `test_drain_then_inactive` (C25) | P14 |
+| I16 | A location closes only when empty | `DRAINING → INACTIVE` only when no unreleased hold and no `passing_parcel` | `test_drain_then_inactive` (C25), `test_a_hub_closes_only_when_the_last_parcel_on_its_way_through_has_left`, `test_a_shop_holding_a_drop_off_for_another_place_stays_open` | P14 |
 
 ## Access
 
@@ -75,7 +75,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I52 | Contract detail matches contract kind | Deferred constraint trigger | `test_wrong_detail_refused_by_db` | P12 |
 | I53 | A contract ends only when its locations are inactive | Guard in `terminate`; otherwise `TERMINATION_SCHEDULED` | `test_termination_blocked` | P12 |
 | I54 | No overlapping shifts or vehicle use | Exclusion constraints | `test_overlap_refused_by_db` | P46 |
-| I55 | A point never holds more than its terms allow | I12 with limits from `point_terms` | `test_point_limit_stops_offers` | P14 |
+| I55 | A point never holds more than its terms allow | I12 with limits from `point_terms` | `test_point_limit_stops_offers`, `test_parcels_on_their_way_through_count_against_the_agreed_limit` | P14 |
 
 ## Pilot rules
 

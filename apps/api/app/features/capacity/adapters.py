@@ -6,8 +6,8 @@ from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.features.capacity.domain.hold import CapacityHold, Space
-from app.features.capacity.tables import CapacityHoldRow, to_hold
+from app.features.capacity.domain.hold import CapacityHold, PassingParcel, Space
+from app.features.capacity.tables import CapacityHoldRow, PassingParcelRow, to_hold, to_passing
 from app.features.locations.commands import LocationCommands, LocationSpaces, LocationStep
 from app.features.settings.queries import (
     CAPACITY_RESERVATION_HOURS,
@@ -25,15 +25,26 @@ class SqlHolds:
     def active_of(self, parcel_id: UUID) -> CapacityHold | None:
         return next(iter(self._held(CapacityHoldRow.parcel_id == parcel_id)), None)
 
+    def passing_of(self, parcel_id: UUID) -> PassingParcel | None:
+        mine = PassingParcelRow.parcel_id == parcel_id
+        row = self._session.scalar(
+            within(select(PassingParcelRow), PassingParcelRow, mine)
+            .where(PassingParcelRow.left_at.is_(None))
+            .execution_options(populate_existing=True)
+        )
+        return to_passing(row) if row else None
+
     def count_active(self, location_id: UUID, size_class: str, at: datetime) -> int:
-        return self._count(
+        held = self._count(
             CapacityHoldRow.location_id == location_id,
             CapacityHoldRow.size_class == size_class,
             or_(CapacityHoldRow.expires_at.is_(None), CapacityHoldRow.expires_at > at),
         )
+        return held + self._count_passing(location_id)
 
     def count_inside(self, location_id: UUID) -> int:
-        return self._count(CapacityHoldRow.location_id == location_id)
+        held = self._count(CapacityHoldRow.location_id == location_id)
+        return held + self._count_passing(location_id)
 
     def expired_at(self, location_id: UUID, at: datetime) -> list[CapacityHold]:
         return self._held(
@@ -67,6 +78,35 @@ class SqlHolds:
             .values(**_changing_columns(hold))
             .execution_options(synchronize_session=False)
         )
+
+    def add_passing(self, parcel: PassingParcel) -> None:
+        self._session.add(
+            PassingParcelRow(
+                id=parcel.id,
+                parcel_id=parcel.parcel_id,
+                location_id=parcel.location_id,
+                left_at=parcel.left_at,
+                created_at=parcel.created_at,
+                updated_at=parcel.updated_at,
+            )
+        )
+        self._session.flush()
+
+    def save_passing(self, parcel: PassingParcel) -> None:
+        one = PassingParcelRow.id == parcel.id
+        self._session.execute(
+            within(update(PassingParcelRow), PassingParcelRow, one)
+            .values(left_at=parcel.left_at, updated_at=parcel.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+
+    def _count_passing(self, location_id: UUID) -> int:
+        here = PassingParcelRow.location_id == location_id
+        statement = select(func.count()).select_from(PassingParcelRow)
+        found = self._session.scalar(
+            within(statement, PassingParcelRow, here).where(PassingParcelRow.left_at.is_(None))
+        )
+        return found or 0
 
     def _held(
         self, condition: ColumnElement[bool], *more: ColumnElement[bool]

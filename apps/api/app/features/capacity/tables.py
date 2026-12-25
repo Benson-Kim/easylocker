@@ -4,11 +4,12 @@ from uuid import UUID
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.features.capacity.domain.hold import CapacityHold, HoldKind
+from app.features.capacity.domain.hold import CapacityHold, HoldKind, PassingParcel
 from app.shared.database import Base, Identified, Updated, one_of
 from app.shared.tenancy import Guarded
 
 HELD = text("released_at IS NULL")
+STILL = text("left_at IS NULL")
 
 
 class CapacityHoldRow(Identified, Guarded, Updated, Base):
@@ -35,6 +36,32 @@ class CapacityHoldRow(Identified, Guarded, Updated, Base):
     size_class: Mapped[str] = mapped_column(Text)
     expires_at: Mapped[datetime | None]
     released_at: Mapped[datetime | None]
+
+
+class PassingParcelRow(Identified, Guarded, Updated, Base):
+    """A parcel that is at a location on its way through, until left_at. It has a table of its own
+    because the same parcel also has a place reserved where it is going."""
+
+    __tablename__ = "passing_parcel"
+    __table_args__ = (
+        Index("uq_passing_parcel_parcel_id", "parcel_id", unique=True, postgresql_where=STILL),
+        Index(None, "location_id", "created_at", "id", postgresql_where=STILL),
+    )
+
+    parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))
+    location_id: Mapped[UUID] = mapped_column(ForeignKey("location.id"))
+    left_at: Mapped[datetime | None]
+
+
+def to_passing(row: PassingParcelRow) -> PassingParcel:
+    return PassingParcel(
+        id=row.id,
+        parcel_id=row.parcel_id,
+        location_id=row.location_id,
+        left_at=row.left_at,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
 
 
 def to_hold(row: CapacityHoldRow) -> CapacityHold:

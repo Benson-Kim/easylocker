@@ -48,9 +48,9 @@ Everything here commits with the event, or not at all.
 | Movement | The parcel's place |
 |---|---|
 | To its destination | The reservation becomes occupied. Without one it is occupied all the same and `ParcelAtPoint` says `over_capacity`. The audit entry says whether the location is over its limit |
-| Through a hub | The reservation at the destination stays. The hub counts nothing |
+| At a hub, or at a shop that is not its destination | Counted there until it leaves, against that place's limit. The reservation at the destination stays |
 | Out of the place it is in | Freed |
-| Handed over, on its way back, returned, or in the platform's custody | Freed, also when only reserved |
+| Handed over, on its way back, returned, or in the platform's custody | Freed, also when only reserved. On its way back it is counted where it waits |
 | `PUT_BACK` | Taken again and kept as evidence |
 
 The time to collect is `pickup.staffed_window_hours` or `pickup.locker_window_hours`, counted in opening hours. A location without opening hours is counted around the clock.
@@ -61,6 +61,5 @@ I01 to I07, I09, I41, I65 and I66, each by the test that `docs/domain/invariants
 
 ## Left for later
 
-- A parcel on its way back takes no place where it waits.
 - `ATTEMPT_FAILED` is stored and changes nothing.
 - The dispute window is a constant of 30 minutes.

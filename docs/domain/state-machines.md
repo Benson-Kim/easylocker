@@ -160,7 +160,7 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 | `ACTIVE`, `OFFLINE` | `report_fault` | Hardware fault, tamper, power lost beyond battery | `FAULT` | Device, maintenance |
 | `FAULT` | `clear_fault` | Ticket closed | `ACTIVE` | Maintenance |
 | `ACTIVE`, `OFFLINE` | `drain` | — | `DRAINING` | Operations, contract termination |
-| `DRAINING` | last parcel leaves | — | `INACTIVE` | Automatic |
+| `DRAINING` | last parcel leaves | Nothing is held there, reserved there or passing through | `INACTIVE` | Automatic |
 | `ACTIVE` | compliance record lapses | — | `SUSPENDED` (no new parcels) | Daily job |
 
 An activation request moves `OPEN → APPROVED`, `DECLINED` or `LAPSED`. It lapses when someone asks again after the location changed. Only operations hold `locations.activate`, so whoever drains a point cannot reopen it.

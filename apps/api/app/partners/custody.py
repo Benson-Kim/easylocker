@@ -41,6 +41,10 @@ class Places(Protocol):
         """Turns the reservation into an occupied place, and says until when the parcel may
         wait. None when there is no such location."""
 
+    def pass_through(self, parcel_id: UUID, location_id: UUID, *, still_expected: bool) -> None:
+        """The parcel is at a location on its way somewhere else, which counts it until it leaves.
+        still_expected says whether the place reserved at its destination stays."""
+
     def keep_as_evidence(self, parcel_id: UUID, location_id: UUID) -> None:
         """The parcel is back where it was handed over, and stays until the dispute ends."""
 
@@ -165,12 +169,16 @@ class ParcelInHand:
         return arrival
 
     def _settle_places(self, places: Places, accepted: AcceptedCustody) -> None:
-        """A hub gives no place to a parcel on its way through: the one it has is reserved at
-        its destination."""
+        """Every place that holds the parcel counts it, also on its way through. The one it has at
+        its destination stays reserved meanwhile."""
         parcel_id, event = UUID(self._parcel.id), accepted.event
+        still_expected = accepted.movement not in NO_LONGER_EXPECTED
         if accepted.movement == "PUT_BACK" and event.to_holder.kind in PLACES:
             places.keep_as_evidence(parcel_id, self._location_of(event.to_holder))
-        elif accepted.movement in NO_LONGER_EXPECTED:
+        elif event.to_holder.kind in PLACES:
+            place = self._location_of(event.to_holder)
+            places.pass_through(parcel_id, place, still_expected=still_expected)
+        elif not still_expected:
             places.give_up(parcel_id)
         elif event.from_holder.kind in PLACES:
             places.leave(parcel_id)

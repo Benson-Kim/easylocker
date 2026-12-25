@@ -49,7 +49,7 @@ Draining is offered by the capacity feature, which knows whether anything is ins
 | # | Held by |
 |---|---|
 | I13 | `offerable`; `Space.admit` checks again when a place is reserved |
-| I16 | `close_when_empty`, called with the count of unreleased holds |
+| I16 | `close_when_empty`, called with the count of everything inside: unreleased holds and parcels on their way through |
 | I41 | Every load is limited to the policy's scope. Another organisation's location is reported as missing |
 | I43 | `version`; the 409 carries the current record |
 | I50 | `activate` refuses while anything is missing. The daily job is still to come |

@@ -36,6 +36,7 @@
 | Offline cap | The longest a verifier may remain valid on a device without contact |
 | Operator | The platform company |
 | Organisation | A seller, carrier, point host, site host or the operator |
+| Passing parcel | A parcel at a shop or hub that is not its destination. It counts there until it leaves |
 | Pay-on-delivery | Money the recipient owes the seller for the goods. Paid to the seller's till; recorded, never held |
 | Pending (custody) | An event waiting for an earlier hand-off from another device to arrive |
 | Phone suffix | The last four digits of the recipient's phone, entered with the code |

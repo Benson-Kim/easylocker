@@ -95,7 +95,7 @@ Forbidden by state, judged only once the holder matches, so a hand-off that sync
 
 Payment rules stay in the parcel aggregate (I32).
 
-If all pass: in one transaction, under a row lock on the parcel, the event is stored as `APPLIED`, the grant is consumed, the holder changes, the leg and parcel states advance, capacity holds are updated, and outbox messages are written.
+If all pass: in one transaction, under a row lock on the parcel, the event is stored as `APPLIED`, the grant is consumed, the holder changes, the leg and parcel states advance, the places the parcel leaves and enters are counted, and outbox messages are written.
 
 Sequence gaps: events from one device are applied strictly in sequence order. A batch that skips a number waits for the missing one. A gap older than the setting `custody.gap_alert_hours` raises a device ticket. Support may then close the gap with a recorded decision that names the device, the missing numbers, the reason and the person. The server never does this by itself. The events behind the gap are then judged. The first one is accepted without the `prev_hash` check, because there is nothing to compare with, and is flagged `AFTER_GAP`. A missing event that arrives later is kept, quarantined as `GAP_CLOSED` and sent for review.
 

@@ -29,7 +29,7 @@ Data mapping notes: `client_code` → `organisation.code`; `cnp_cui` → encrypt
 | Termination and penalty calculation | Kept; formulas are settings | `setting`, `invoice_line` | `Terminate` | P12, P38 |
 | Locker registration with GPS | Kept, generalised to locations | `location`, `locker_unit` | `RegisterLocation` | P13, P32 |
 | Placement date validation | Kept | `location.placement_*` | `RegisterLocation` | P13 |
-| Locker-contract linkage and status | Kept | `location.contract_id`, `location.status` | `ActivateLocation`, `DrainLocation` | P13, P14 |
+| Locker-contract linkage and status | Kept | `location.contract_id`, `location.status`, `capacity_hold`, `passing_parcel` | `ActivateLocation`, `DrainLocation` | P13, P14 |
 | Operational status rules and alerts | Kept, with `OFFLINE` distinct from `FAULT` | `location.status`, `maintenance_ticket` | health monitor | P34, P39 |
 | Locker payment methods | Changed: an attribute of the unit | `locker_unit.payment_methods` | `ConfigureLocker` | P32 |
 | Compartment configuration (type, weight, volume) | Changed: three inner dimensions instead of litres (H05) | `compartment_type`, `compartment` | `ConfigureCompartments` | P32 |

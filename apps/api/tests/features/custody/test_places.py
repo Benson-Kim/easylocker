@@ -94,6 +94,62 @@ def test_a_hub_on_the_way_does_not_cost_the_place_at_the_destination(crew, trip)
     assert places_of(crew.world, parcel) == [(shop.holder.id, "occupied")]
 
 
+def close(crew, unit):
+    """Asks to close the place this device belongs to, and says what it became."""
+    path = f"/locations/{unit.holder.id}"
+    staff = crew.world.caller("operations")
+    sent = {"version": staff.get(path).json()["version"]}
+    answer = staff.send("POST", f"{path}/drain", sent)
+    assert answer.status_code == 200, answer.text
+    return answer.json()["status"]
+
+
+def state_of(crew, unit):
+    found = crew.world.rows("SELECT status FROM location WHERE id = %s", UUID(unit.holder.id))
+    return found[0]["status"]
+
+
+def test_a_hub_closes_only_when_the_last_parcel_on_its_way_through_has_left(crew, trip):
+    rider, shop, parcel = trip
+    hub = crew.desk()
+    crew.send(rider, crew.move(rider, parcel, rider, hub))
+
+    assert close(crew, hub) == "draining"
+
+    crew.send(hub, crew.move(hub, parcel, hub, rider))
+    assert state_of(crew, hub) == "inactive"
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "reserved")]
+
+
+def test_a_shop_holding_a_drop_off_for_another_place_stays_open(crew):
+    shop, end = crew.desk(), crew.desk()
+    seller = HolderRef(kind="SELLER", id=str(uuid4()))
+    parcel = crew.parcel(seller, "READY", to=end.holder)
+    reserve(crew.world, parcel, end.holder)
+    code = Grant(
+        str(uuid4()), parcel, None, "COLLECT", crew.now_ms(), crew.now_ms() + 3_600_000, 3_600_000
+    )
+    crew.world.partners.grants.issue(code)
+    dropped = crew.move(shop, parcel, seller, shop, kind="COLLECT", grant_id=code.id)
+    assert crew.outcomes(crew.send(shop, dropped)) == [("APPLIED", None)]
+
+    assert close(crew, shop) == "draining"
+
+    crew.send(shop, crew.move(shop, parcel, shop, end))
+    crew.send(end, crew.move(end, parcel, shop, end))
+    assert state_of(crew, shop) == "inactive"
+    assert places_of(crew.world, parcel) == [(end.holder.id, "occupied")]
+
+
+def test_a_parcel_on_its_way_back_counts_where_it_waits(crew):
+    rider, hub, leg = crew.phone(), crew.desk(), str(uuid4())
+    parcel = crew.world.parcel("RETURNING", rider.holder.to_rule(), legs={leg: "RETURN"})
+    back = crew.move(rider, parcel, rider, hub, kind="RETURN", leg_id=leg)
+    assert crew.outcomes(crew.send(rider, back)) == [("APPLIED", None)]
+
+    assert close(crew, hub) == "draining"
+
+
 def test_an_arrival_without_a_place_is_still_an_arrival(crew):
     rider, shop = crew.phone(), crew.desk()
     parcel = crew.parcel(rider.holder, to=shop.holder)

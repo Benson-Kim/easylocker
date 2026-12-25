@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from app.features.capacity.domain.hold import COUNTED, CapacityHold, Space
+from app.features.capacity.domain.hold import COUNTED, CapacityHold, PassingParcel, Space
 from app.features.capacity.events import RESERVATION_EXPIRED
 from app.features.capacity.ports import (
     Arrival,
@@ -70,14 +70,32 @@ class CapacityCommands:
                 self._release(current, "capacity.released", now)
             hold = CapacityHold.arrive(parcel_id, location_id, COUNTED, now)
             self._holds.add(hold)
-        held = self._holds.count_active(location_id, COUNTED, now)
-        arrival = Arrival(unexpected=unexpected, over_limit=space.is_over(COUNTED, held))
+        self._leave_passing(parcel_id, now)
+        arrival = self._arrival(space, location_id, unexpected=unexpected, now=now)
         self._record(
             "capacity.occupied",
             hold,
             unexpected=arrival.unexpected,
             over_limit=arrival.over_limit,
         )
+        return arrival
+
+    def pass_through(
+        self, parcel_id: UUID, location_id: UUID, *, keep_reservation: bool
+    ) -> Arrival:
+        now = self._context.now()
+        space, current = self._lock(parcel_id, location_id)
+        earlier = self._holds.passing_of(parcel_id)
+        if earlier is None or earlier.location_id != location_id:
+            self._leave_passing(parcel_id, now)
+            passing = PassingParcel.arrive(parcel_id, location_id, now)
+            self._holds.add_passing(passing)
+        else:
+            passing = earlier
+        if current and (current.is_there or not keep_reservation):
+            self._release(current, "capacity.released", now)
+        arrival = self._arrival(space, location_id, unexpected=False, now=now)
+        self._record_passing("capacity.passing", passing, over_limit=arrival.over_limit)
         return arrival
 
     def keep_as_evidence(self, parcel_id: UUID) -> None:
@@ -90,15 +108,17 @@ class CapacityCommands:
 
     def release(self, parcel_id: UUID) -> bool:
         hold = self._locked_hold(parcel_id)
+        left = self._leave_passing(parcel_id, self._context.now())
         if hold is None:
-            return False
+            return left
         self._release(hold, "capacity.released", self._context.now())
         return True
 
     def vacate(self, parcel_id: UUID) -> bool:
         hold = self._locked_hold(parcel_id)
+        left = self._leave_passing(parcel_id, self._context.now())
         if hold is None or not hold.is_there:
-            return False
+            return left
         self._release(hold, "capacity.released", self._context.now())
         return True
 
@@ -125,38 +145,63 @@ class CapacityCommands:
             raise Conflict("The parcel already has a place.", code="parcel_already_held")
         return current.expires_at
 
+    def _arrival(
+        self, space: Space, location_id: UUID, *, unexpected: bool, now: datetime
+    ) -> Arrival:
+        held = self._holds.count_active(location_id, COUNTED, now)
+        return Arrival(unexpected=unexpected, over_limit=space.is_over(COUNTED, held))
+
     def _locked_hold(self, parcel_id: UUID) -> CapacityHold | None:
-        current = self._holds.active_of(parcel_id)
-        if current is None:
-            return None
-        self._spaces.lock(current.location_id)
-        return self._unmoved(parcel_id, {current.location_id})
+        wanted = self._whereabouts(parcel_id)
+        for location_id in sorted(wanted):
+            self._spaces.lock(location_id)
+        return self._unmoved(parcel_id, wanted)
 
     def _lock(self, parcel_id: UUID, location_id: UUID) -> tuple[Space, CapacityHold | None]:
-        current = self._holds.active_of(parcel_id)
-        wanted = {location_id} | ({current.location_id} if current else set())
+        wanted = {location_id} | self._whereabouts(parcel_id)
         spaces = {found: self._spaces.lock(found) for found in sorted(wanted)}
         space = spaces[location_id]
         if space is None:
             raise NotFound("Location not found.")
         return space, self._unmoved(parcel_id, wanted)
 
+    def _whereabouts(self, parcel_id: UUID) -> set[UUID]:
+        """Every location that counts the parcel now."""
+        found = (self._holds.active_of(parcel_id), self._holds.passing_of(parcel_id))
+        return {held.location_id for held in found if held}
+
     def _unmoved(self, parcel_id: UUID, locked: Collection[UUID]) -> CapacityHold | None:
         """Another request may have moved the parcel between looking and locking."""
-        current = self._holds.active_of(parcel_id)
-        if current and current.location_id not in locked:
+        if self._whereabouts(parcel_id) - set(locked):
             raise Conflict("The parcel was just moved. Try again.", code="parcel_moved")
-        return current
+        return self._holds.active_of(parcel_id)
+
+    def _leave_passing(self, parcel_id: UUID, now: datetime) -> bool:
+        passing = self._holds.passing_of(parcel_id)
+        if passing is None:
+            return False
+        passing.leave(now)
+        self._holds.save_passing(passing)
+        self._record_passing("capacity.passed_on", passing)
+        self._close_if_drained(passing.location_id)
+        return True
 
     def _release(self, hold: CapacityHold, action: str, now: datetime) -> None:
         hold.release(now)
         self._holds.save(hold)
         self._record(action, hold)
-        self._spaces.close_if_drained(hold.location_id, self._holds.count_inside(hold.location_id))
+        self._close_if_drained(hold.location_id)
+
+    def _close_if_drained(self, location_id: UUID) -> None:
+        self._spaces.close_if_drained(location_id, self._holds.count_inside(location_id))
 
     def _record(self, action: str, hold: CapacityHold, **facts: Any) -> None:
         subject = Subject("capacity_hold", hold.id)
         self._audit.record(AuditRecord(action, subject, {**hold.snapshot(), **facts}))
+
+    def _record_passing(self, action: str, parcel: PassingParcel, **facts: Any) -> None:
+        subject = Subject("passing_parcel", parcel.id)
+        self._audit.record(AuditRecord(action, subject, {**parcel.snapshot(), **facts}))
 
 
 @dataclass(frozen=True)

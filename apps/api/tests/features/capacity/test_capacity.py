@@ -211,6 +211,62 @@ def test_drain_then_inactive(places: Places) -> None:
     assert occupancy(places, path)["status"] == "inactive"
 
 
+def passing(places: Places, location: str) -> UUID:
+    """A parcel that is there on its way to another place."""
+    parcel = places.parcel()
+    places.run(
+        lambda uow: capacity_commands(uow).pass_through(
+            parcel, UUID(location), keep_reservation=True
+        )
+    )
+    return parcel
+
+
+def test_a_parcel_on_its_way_through_keeps_a_location_open(places: Places) -> None:
+    location = places.ready()
+    parcel = passing(places, location["id"])
+
+    assert drain(places, location).json()["status"] == "draining"
+
+    assert places.run(lambda uow: capacity_commands(uow).vacate(parcel))
+    assert occupancy(places, location["id"])["status"] == "inactive"
+
+
+def test_parcels_on_their_way_through_count_against_the_agreed_limit(places: Places) -> None:
+    host = places.host()
+    location = places.ready(host, max_parcels=2)["id"]
+    inside = [passing(places, location)]
+    assert offered(places) == [location]
+    inside.append(reserve(places, location))
+
+    assert offered(places) == []
+    assert refusal(lambda: reserve(places, location)) == "location_full"
+    held = occupancy(places, location)
+    assert (held["reserved"], held["occupied"]) == (1, 1)
+
+    pages, cursor = [], ""
+    for _ in inside:
+        page = host.get(f"/locations/{location}/holds?limit=1{cursor}").json()
+        pages += [(item["parcel_id"], item["kind"]) for item in page["items"]]
+        cursor = f"&cursor={page['next_cursor']}"
+    assert sorted(pages) == sorted([(str(inside[0]), "occupied"), (str(inside[1]), "reserved")])
+    assert page["next_cursor"] is None
+
+
+def test_closing_and_an_arrival_on_the_way_through_wait_for_each_other(places: Places) -> None:
+    for _ in range(5):
+        location = places.ready()
+        parcel = passing(places, location["id"])
+        results = at_once(
+            places,
+            lambda place=location: drain(places, place),
+            lambda place=location: passing(places, place["id"]),
+        )
+        assert results == {"accepted": 2}
+        places.run(lambda uow, one=parcel: capacity_commands(uow).vacate(one))
+        assert occupancy(places, location["id"])["status"] == "draining"
+
+
 def test_an_empty_location_closes_at_once(places: Places) -> None:
     location = places.ready()
 
@@ -349,8 +405,8 @@ class Real:
         self._places = places
 
     def __getattr__(self, name: str) -> Any:
-        return lambda *sent: self._places.run(
-            lambda uow: getattr(capacity_commands(uow), name)(*sent)
+        return lambda *sent, **named: self._places.run(
+            lambda uow: getattr(capacity_commands(uow), name)(*sent, **named)
         )
 
 
@@ -390,3 +446,16 @@ def test_both_parcel_capacities_answer_alike(places: Places, real: bool) -> None
     assert capacity.release(one) is False
     assert capacity.vacate(two) is True
     assert capacity.vacate(two) is False
+    capacity.reserve(one, there, SMALL)
+    assert capacity.pass_through(one, here, keep_reservation=True).over_limit is False
+    assert refusal(lambda: capacity.reserve(two, here, SMALL)) == "location_full"
+    assert capacity.pass_through(two, here, keep_reservation=True).over_limit is True
+    assert capacity.vacate(two) is True
+    assert capacity.vacate(two) is False
+    assert capacity.occupy(one, there).unexpected is False
+    capacity.reserve(two, here, SMALL)
+    capacity.pass_through(two, there, keep_reservation=False)
+    capacity.release(one)
+    capacity.reserve(one, here, SMALL)
+    assert capacity.release(two) is True
+    assert capacity.release(two) is False

@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from app.features.capacity.domain.hold import COUNTED, CapacityHold, Space
+from app.features.capacity.domain.hold import COUNTED, CapacityHold, PassingParcel, Space
 from app.features.capacity.ports import Arrival
 from app.shared.clock import Clock
 from app.shared.errors import Conflict, NotFound
@@ -16,6 +16,7 @@ class InMemoryCapacity:
         self._reservation_time = reservation_time
         self._spaces: dict[UUID, Space] = {}
         self._holds: dict[UUID, CapacityHold] = {}
+        self._passing: dict[UUID, PassingParcel] = {}
 
     def put(self, location_id: UUID, space: Space) -> None:
         self._spaces[location_id] = space
@@ -45,7 +46,19 @@ class InMemoryCapacity:
             self._holds[parcel_id] = CapacityHold.arrive(parcel_id, location_id, COUNTED, now)
         else:
             current.occupy(now)
+        self._passing.pop(parcel_id, None)
         return Arrival(unexpected, space.is_over(COUNTED, self._held(location_id, now)))
+
+    def pass_through(
+        self, parcel_id: UUID, location_id: UUID, *, keep_reservation: bool
+    ) -> Arrival:
+        now = self._clock.now()
+        space = self._space(location_id)
+        current = self._holds.get(parcel_id)
+        if current and (current.is_there or not keep_reservation):
+            del self._holds[parcel_id]
+        self._passing[parcel_id] = PassingParcel.arrive(parcel_id, location_id, now)
+        return Arrival(False, space.is_over(COUNTED, self._held(location_id, now)))
 
     def keep_as_evidence(self, parcel_id: UUID) -> None:
         if parcel_id not in self._holds:
@@ -53,11 +66,14 @@ class InMemoryCapacity:
         self._holds[parcel_id].keep_as_evidence(self._clock.now())
 
     def release(self, parcel_id: UUID) -> bool:
-        return self._holds.pop(parcel_id, None) is not None
+        passing = self._passing.pop(parcel_id, None)
+        return self._holds.pop(parcel_id, None) is not None or passing is not None
 
     def vacate(self, parcel_id: UUID) -> bool:
         hold = self._holds.get(parcel_id)
-        return hold is not None and hold.is_there and self.release(parcel_id)
+        if hold is not None and hold.is_there:
+            return self.release(parcel_id)
+        return self._passing.pop(parcel_id, None) is not None
 
     def _space(self, location_id: UUID) -> Space:
         if location_id not in self._spaces:
@@ -68,4 +84,4 @@ class InMemoryCapacity:
         return sum(
             hold.location_id == location_id and not hold.has_expired(now)
             for hold in self._holds.values()
-        )
+        ) + sum(parcel.location_id == location_id for parcel in self._passing.values())

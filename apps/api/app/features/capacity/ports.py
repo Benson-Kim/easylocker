@@ -4,20 +4,24 @@ from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
-from app.features.capacity.domain.hold import CapacityHold, Space
+from app.features.capacity.domain.hold import CapacityHold, PassingParcel, Space
 from easylocker_rules import ParcelSize
 
 
 class Holds(Protocol):
-    """Every method but active_of needs the location of the hold to be locked first."""
+    """Every method but active_of and passing_of needs the location to be locked first."""
 
     def active_of(self, parcel_id: UUID) -> CapacityHold | None: ...
 
+    def passing_of(self, parcel_id: UUID) -> PassingParcel | None:
+        """Where the parcel is, while it is at a location on its way through."""
+
     def count_active(self, location_id: UUID, size_class: str, at: datetime) -> int:
-        """Reservations past their time do not count, released or not."""
+        """With the parcels on their way through. Reservations past their time do not count,
+        released or not."""
 
     def count_inside(self, location_id: UUID) -> int:
-        """Everything not released, so also reservations that are on their way."""
+        """Everything that is there, and the reservations of parcels still on their way."""
 
     def expired_at(self, location_id: UUID, at: datetime) -> Sequence[CapacityHold]: ...
 
@@ -25,6 +29,10 @@ class Holds(Protocol):
         """Raises Conflict when the parcel already holds a place."""
 
     def save(self, hold: CapacityHold) -> None: ...
+
+    def add_passing(self, parcel: PassingParcel) -> None: ...
+
+    def save_passing(self, parcel: PassingParcel) -> None: ...
 
 
 class HostedSpaces(Protocol):
@@ -63,11 +71,17 @@ class ParcelCapacity(Protocol):
 
     def occupy(self, parcel_id: UUID, location_id: UUID) -> Arrival: ...
 
+    def pass_through(
+        self, parcel_id: UUID, location_id: UUID, *, keep_reservation: bool
+    ) -> Arrival:
+        """The parcel is at a location that is not its destination. It leaves the place it was
+        in. keep_reservation is False when it no longer goes to its destination."""
+
     def keep_as_evidence(self, parcel_id: UUID) -> None: ...
 
     def release(self, parcel_id: UUID) -> bool:
         """False when the parcel held no place. Safe to repeat."""
 
     def vacate(self, parcel_id: UUID) -> bool:
-        """The parcel left the place it was in. A reservation at its destination stays, because
-        a parcel that leaves a hub is still on its way there."""
+        """The parcel left the place it was in, also one it only passed through. A reservation at
+        its destination stays, because it is still on its way there."""
