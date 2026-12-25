@@ -622,6 +622,17 @@ export interface AreaList {
   items: AreaItem[];
 }
 
+/** ArmedParcel */
+export interface ArmedParcel {
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Tracking Number */
+  tracking_number: string;
+}
+
 /** BatchAnswer */
 export interface BatchAnswer {
   /**
@@ -823,6 +834,35 @@ export interface CodeRequestView {
    * How long a code works, if one was sent.
    */
   valid_for_seconds: number;
+}
+
+/** CodesForDevice */
+export interface CodesForDevice {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Batches
+   * Signed messages, oldest first, as easylocker/grant-batch/v1 fixes them. Apply them in order, then ask again with the number of the last one, until none comes.
+   */
+  batches: Record<string, any>[];
+  /**
+   * Device Id
+   * @format uuid
+   */
+  device_id: string;
+  /**
+   * Device Status
+   * Only an ACTIVE device is given codes.
+   */
+  device_status: string;
+  /**
+   * Parcels
+   * What is written on the parcels that these messages arm a code for.
+   */
+  parcels: ArmedParcel[];
 }
 
 /** CollectionAddressView */
@@ -4935,6 +4975,41 @@ export namespace DeviceEvents {
       "device-signature"?: string | null;
     };
     export type ResponseBody = BatchAnswer;
+  }
+}
+
+export namespace DeviceGrants {
+  /**
+   * @description What a phone or a desk needs to check codes without network: the codes of parcels on their way to it, or that its rider has or fetches next, and which ones to forget. Asking again changes nothing. A recipient's code comes only once a payment on delivery was confirmed or waived. `unknown_batch` means that the device names a message it was never sent.
+   * @tags access grants
+   * @name SendCodesToDeviceDeviceGrantsPost
+   * @summary Send Codes To Device
+   * @request POST:/device-grants
+   */
+  export namespace SendCodesToDeviceDeviceGrantsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      device_id: string;
+      /**
+       * Held Through
+       * @min 0
+       * @max 9007199254740991
+       */
+      held_through: number;
+    };
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * Over 'easylocker/device-request/v1', a new line, 'grants', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.
+       */
+      "device-signature"?: string | null;
+    };
+    export type ResponseBody = CodesForDevice;
   }
 }
 

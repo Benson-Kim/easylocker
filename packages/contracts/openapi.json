@@ -751,6 +751,25 @@
         "title": "AreaList",
         "type": "object"
       },
+      "ArmedParcel": {
+        "properties": {
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parcel_id",
+          "tracking_number"
+        ],
+        "title": "ArmedParcel",
+        "type": "object"
+      },
       "BatchAnswer": {
         "properties": {
           "acknowledged_through": {
@@ -1136,6 +1155,51 @@
           "valid_for_seconds"
         ],
         "title": "CodeRequestView",
+        "type": "object"
+      },
+      "CodesForDevice": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "batches": {
+            "description": "Signed messages, oldest first, as easylocker/grant-batch/v1 fixes them. Apply them in order, then ask again with the number of the last one, until none comes.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "device_id": {
+            "format": "uuid",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "device_status": {
+            "description": "Only an ACTIVE device is given codes.",
+            "title": "Device Status",
+            "type": "string"
+          },
+          "parcels": {
+            "description": "What is written on the parcels that these messages arm a code for.",
+            "items": {
+              "$ref": "#/components/schemas/ArmedParcel"
+            },
+            "title": "Parcels",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "device_id",
+          "device_status",
+          "batches",
+          "parcels"
+        ],
+        "title": "CodesForDevice",
         "type": "object"
       },
       "CollectionAddressView": {
@@ -11837,6 +11901,108 @@
         "summary": "Receive Device Events",
         "tags": [
           "custody"
+        ]
+      }
+    },
+    "/device-grants": {
+      "post": {
+        "description": "What a phone or a desk needs to check codes without network: the codes of parcels on their\nway to it, or that its rider has or fetches next, and which ones to forget. Asking again\nchanges nothing. A recipient's code comes only once a payment on delivery was confirmed or\nwaived. `unknown_batch` means that the device names a message it was never sent.",
+        "operationId": "send_codes_to_device_device_grants_post",
+        "parameters": [
+          {
+            "description": "Over 'easylocker/device-request/v1', a new line, 'grants', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+            "in": "header",
+            "name": "device-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Over 'easylocker/device-request/v1', a new line, 'grants', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+              "title": "Device-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "`held_through` is the number of the last message the device has applied, and 0 before the\nfirst.",
+                "properties": {
+                  "device_id": {
+                    "format": "uuid",
+                    "title": "Device Id",
+                    "type": "string"
+                  },
+                  "held_through": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "title": "Held Through",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "device_id",
+                  "held_through"
+                ],
+                "title": "CodesAsked",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodesForDevice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Send Codes To Device",
+        "tags": [
+          "access grants"
         ]
       }
     },

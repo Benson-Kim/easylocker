@@ -131,13 +131,25 @@ class GrantBatchRow(Identified, Guarded, Base):
     acknowledged_at: Mapped[datetime | None]
 
 
+HELD = "action = 'arm' AND forgotten_at IS NULL"
+
+
 class GrantBatchItemRow(Identified, Guarded, Base):
+    """forgotten_at is when a later message told the device to forget what this one armed. A
+    device can be sent the same grant again after that."""
+
     __tablename__ = "grant_batch_item"
     __table_args__ = (
         ForeignKeyConstraint(
             ["grant_batch_id", "device_id"], ["grant_batch.id", "grant_batch.device_id"]
         ),
-        UniqueConstraint("access_grant_id", "device_id", "action"),
+        Index(
+            "uq_grant_batch_item_held",
+            "access_grant_id",
+            "device_id",
+            unique=True,
+            postgresql_where=text(HELD),
+        ),
         one_of("action", "arm", "revoke", name="action"),
         one_of("from_kind", *get_args(CustodyHolderKind), name="from_kind"),
         one_of("to_kind", *get_args(CustodyHolderKind), name="to_kind"),
@@ -147,8 +159,10 @@ class GrantBatchItemRow(Identified, Guarded, Base):
             name="content",
         ),
         CheckConstraint("octet_length(verifier) = 32", name="verifier"),
+        CheckConstraint("forgotten_at IS NULL OR action = 'arm'", name="forgotten"),
         Index(None, "grant_batch_id"),
         Index(None, "device_id", "access_grant_id"),
+        Index("ix_grant_batch_item_held", "device_id", postgresql_where=text(HELD)),
     )
 
     grant_batch_id: Mapped[UUID]
@@ -164,6 +178,7 @@ class GrantBatchItemRow(Identified, Guarded, Base):
     compartment_id: Mapped[UUID | None]
     acknowledged_at: Mapped[datetime | None]
     last_rejection_sequence: Mapped[int | None] = mapped_column(BigInteger)
+    forgotten_at: Mapped[datetime | None]
 
 
 class GrantRejectionRow(Identified, Guarded, Created, Base):

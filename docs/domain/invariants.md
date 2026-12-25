@@ -13,7 +13,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I05 | Events from one device apply in sequence order | Applier selects the lowest unapplied sequence; gaps wait | `test_gap_waits_then_applies` | P18 |
 | I06 | A malformed or badly signed event blocks nothing else | `QUARANTINED` state; applier continues | `test_poison_event_quarantined` (C33), `test_a_malformed_approval_refuses_that_event_and_nothing_behind_it` | P18 |
 | I07 | Custody, device, parcel and access history are never edited | No `UPDATE`/`DELETE` grant for the app role; trigger `refuse_mutation` | `test_append_only_tables_refuse_update` | P05, P17 |
-| I08 | `DELIVERED` comes only from an applied `HANDOVER` | No other transition to `DELIVERED` in the aggregate; architecture test on writers of `status` | `test_no_delivered_without_handover_event` | P21 |
+| I08 | `DELIVERED` comes only from an applied `HANDOVER` | No other transition to `DELIVERED` in the aggregate; architecture test on writers of `status` | `test_no_delivered_without_handover_event`, `test_from_the_booking_over_a_hub_and_a_point_to_the_recipient` | P21 |
 | I09 | Corrections are new events | `resolve_exception` inserts a `CORRECTIVE` custody event; no update path | `test_resolution_writes_corrective` | P37 |
 
 ## Capacity
@@ -32,13 +32,14 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 
 | # | Invariant | Enforced by | Proved by | Prompt |
 |---|---|---|---|---|
-| I20 | A grant is consumed once | `UPDATE … WHERE status in (…) AND consumed_at IS NULL` returning one row; device used-code set | `test_two_validations_one_success`; vectors `verifier/used_code_*.json` | P17 |
+| I20 | A grant is consumed once | `UPDATE … WHERE status in (…) AND consumed_at IS NULL` returning one row; device used-code set | `test_two_validations_one_success`, `test_two_phones_that_sync_at_the_same_moment_deliver_once`; vectors `verifier/used_code_*.json` | P17 |
 | I21 | No offline verifier outlives its cap | Expiry inside the signed batch; rule refuses expired entries | Vectors `verifier/expired_*.json` | P08, P17 |
 | I22 | Codes are never stored in clear or logged | `code_ciphertext` under an environment key, cleared on consume; redaction filter | `test_code_absent_from_logs_and_rows` | P06, P17 |
-| I23 | Attempt limits survive restart | Counters persisted on the device and the server | `test_lockout_persists_across_restart` (C16) | P17, P45 |
+| I23 | Attempt limits survive restart, and wrong tries on a device count on the server | Counters persisted on the device and the server; `CODE_REJECTED` counted once per number | `test_lockout_persists_across_restart` (C16), `test_a_wrong_code_or_wrong_digits_open_nothing_and_count`, `test_five_wrong_tries_lock_the_code_on_every_phone` | P17, P45 |
 | I24 | Every door open and every release leaves a log row | Event written durably before the action on the device; `access_log` insert in the applier transaction | `test_release_without_event_impossible` | P20, P34 |
 | I27 | Waiting never uses up the codes of a hand-off, and after the last one with a wrong try each further code needs a checked person | `may_be_followed`; `codes_tried` counts in the database | `test_waiting_alone_never_uses_up_the_codes`, `test_after_the_last_code_support_checks_the_person_for_each_one_more`, `test_one_more_code_for_goods_of_value_takes_two_people` | P17 |
 | I28 | An approval names two different people who each agreed in their own session, and is used once | `Approval.approve`, `Approval.use`; CHECK `two_people` | `test_one_person_asks_and_another_approves`, `test_two_people_approve_in_their_own_sessions_and_the_device_names_the_approval`, `test_two_names_typed_on_the_device_are_not_an_approval` | P17, P18 |
+| I29 | A device has only the codes its own rider or place has to check, loses them when they are no longer needed, and never has the recipient's code before a payment on delivery was answered | `Supplying` compares what it holds with what it needs each time it asks; partial unique index on what a device holds | `test_a_parcel_given_to_another_rider_leaves_the_first_phone_and_can_come_back`, `test_the_phone_gets_the_code_only_after_the_seller_confirmed_the_payment`, `test_a_lost_phone_loses_every_code_and_the_people_get_new_ones` | P17, P18 |
 | I25 | No bulk-open exists | No command or route accepts more than one compartment; per-device rate cap | Route matrix test; `test_mass_open_rate_capped` (C41) | P32 |
 | I26 | An override always has a reason, a time box and, above the threshold, a second approver | `override` row required by `ManualRelease` handler; check that approver differs | `test_override_rules` (C24) | P36 |
 

@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import psycopg
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,7 +16,7 @@ from app.features.parcels.domain.address import Address, Pin
 from app.features.parcels.domain.collection_address import CollectionAddress
 from app.features.parcels.domain.events import ParcelEvent
 from app.features.parcels.domain.facts import DualApproval
-from app.features.parcels.domain.legs import Carrier, ParcelLeg, Route
+from app.features.parcels.domain.legs import OPEN_LEG_STATUSES, Carrier, ParcelLeg, Route
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import Price, PriceLine, RuleVersion
@@ -65,7 +65,7 @@ from app.shared.sensitive import refuse_sensitive
 from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
 from easylocker_rules import Holder
-from easylocker_rules.custody import ParcelState
+from easylocker_rules.custody import TERMINAL_STATES, ParcelState
 
 logger = logging.getLogger(__name__)
 
@@ -390,6 +390,26 @@ class SqlParcels:
     def is_owned(self, scope: Scope, parcel_id: UUID) -> bool:
         found = select(ParcelRow.id).where(ParcelRow.id == parcel_id)
         return self._session.scalar(within(found, ParcelRow, scope)) is not None
+
+    def concerning(self, holder: Holder, after: UUID | None, limit: int) -> list[ParcelRecord]:
+        party = UUID(holder.id)
+        expects = ParcelRow.destination_location_id == party
+        if holder.kind == "RIDER":
+            theirs = and_(
+                ParcelLegRow.rider_id == party, ParcelLegRow.status.in_(OPEN_LEG_STATUSES)
+            )
+            expects = ParcelRow.id.in_(within(select(ParcelLegRow.parcel_id), ParcelLegRow, theirs))
+        has = and_(ParcelRow.holder_kind == holder.kind, ParcelRow.holder_id == party)
+        goes_on = ParcelRow.status.not_in(TERMINAL_STATES)
+        page = within(select(ParcelRow), ParcelRow, and_(goes_on, or_(has, expects)))
+        if after is not None:
+            page = page.where(ParcelRow.id > after)
+        rows = self._session.scalars(page.order_by(ParcelRow.id).limit(limit)).all()
+        mine = ParcelLegRow.parcel_id.in_([row.id for row in rows])
+        legs: dict[UUID, list[ParcelLegRow]] = {row.id: [] for row in rows}
+        for leg in self._session.scalars(within(select(ParcelLegRow), ParcelLegRow, mine)):
+            legs[leg.parcel_id].append(leg)
+        return [to_record(row, legs[row.id]) for row in rows]
 
     def hold_bookings_of(self, seller_id: UUID) -> None:
         key = func.hashtextextended(f"parcels.bookings:{seller_id}", 0)

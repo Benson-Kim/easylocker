@@ -17,7 +17,7 @@ from app.features.parcels.domain.saved_recipient import SavedRecipient
 from app.features.parcels.domain.seller_limits import SellerRecord
 from app.features.parcels.domain.values import Destination, DestinationKind, TrackingNumber
 from app.shared.scope import Scope
-from easylocker_rules import CustodyEvent, ParcelSize
+from easylocker_rules import CustodyEvent, Holder, ParcelSize
 
 
 class TrackingNumberTakenError(Exception):
@@ -63,6 +63,10 @@ class ParcelRepository(Protocol):
 
     def is_owned(self, scope: Scope, parcel_id: UUID) -> bool:
         """Takes no lock."""
+
+    def concerning(self, holder: Holder, after: UUID | None, limit: int) -> list[ParcelRecord]:
+        """Parcels that have not ended and that this rider or location has, is to carry next or
+        is the destination of, in the order of their ids. Takes no lock."""
 
     def hold_bookings_of(self, seller_id: UUID) -> None:
         """Until the transaction ends nobody else books for this seller, so that a count of

@@ -9,7 +9,7 @@ A grant lets one party prove one movement of one parcel with a one-time code.
 | Command | From | To |
 |---|---|---|
 | `issue` | none | `ISSUED` |
-| `push(device)` | `ISSUED`, `PUSHED`, `ARMED` | `PUSHED`, or stays `ARMED` |
+| `push(device)` | `ISSUED`, `PUSHED`, `ARMED` | `PUSHED`, or stays `ARMED`. Sent again after the device was told to forget it, it has to be confirmed again |
 | `acknowledge(device)` | `PUSHED`, `ARMED` | `ARMED`. Too late: no effect |
 | `redeem` (code typed online) | live | `CONSUMED`, `LOCKED`, `EXPIRED`, or the attempt is counted |
 | `record_device_rejection` | any but `CONSUMED` and `LOCKED` | Counted once per device and sequence, `LOCKED` at the limit. On a closed grant only the count changes |
@@ -53,6 +53,7 @@ A grant lets one party prove one movement of one parcel with a one-time code.
 | `Sending` | Resend or replace, for a person | Request |
 | `Redeeming.redeem` | A code typed online. **The caller commits whatever the answer**, because a wrong code was counted | Caller's |
 | `DeviceBatches` | Makes, repeats and acknowledges signed batches | Caller's |
+| `Supplying` | Compares what a device holds with what it needs, and makes the next batch | One for each batch |
 | `GrantsForCustody` | The custody applier's port, and wrong codes from devices | Caller's |
 | `expire_overdue` | Worker job, one transaction per grant | Its own |
 
@@ -65,6 +66,18 @@ Locks are taken in one order: device, parcel, grants by generation and id. Two u
 The code exists in clear in three places in memory: when it is made, when a batch needs a device verifier, and when it is sent. The outbox row holds only the grant's id. The consumer opens the ciphertext when it sends, so a message that waited until the code was used or replaced sends nothing, and the kernel's rule that no secret enters the outbox needs no exception. Each opening to send is audited.
 
 The ciphertext stays while the grant is live, not only until the first delivery. A resend must carry the same code (C12), and a device armed later needs a verifier made from it.
+
+## Which device is sent what
+
+`docs/domain/offline-codes.md` has the table. `domain/supply.py` decides it from the parcel, and `Supplying` works on the difference between that and what the device holds. No event tells it that something changed, so nothing can be missed: a parcel redirected, a rider changed or a payment confirmed shows the next time the device asks.
+
+Each batch is made in a transaction of its own under the device's row lock, and locks its grants in one statement in the usual order. Confirming the earlier ones is another transaction. So two devices of one place that ask at once do not wait for each other in a circle.
+
+The hand-over id in a record is made from the grant's id and the holder. Two phones of one rider that report the same collection therefore report the same hand-over, and the second is a repeat.
+
+`grant_batch_item.forgotten_at` says that a later batch withdrew what this one armed. What a device holds is what was armed and not forgotten. A lost device loses every live grant it was ever sent, because it may have been copied.
+
+The answer also has the tracking number of each parcel in its batches, since a phone scans a label and a grant names an id. It is not signed. A wrong one can only make the phone ask for the wrong parcel's code.
 
 ## Who receives what
 
@@ -90,7 +103,8 @@ An offline device counts alone until it syncs, so the most guesses for one hand-
 
 ## Left for later
 
-- Custody events, locker dispatch (I14) and the desk and locker channels call these commands when they exist. No route redeems a code yet.
+- No route redeems a code online. A phone checks what it was sent.
+- Locker dispatch (I14) and codes for a locker's controller wait for compartments. Transfer codes are never sent to a device: nobody asks for one yet.
 - Looking up the holder's address for a message belongs to the notifier: it is given a holder, not a phone number.
 - Service grants have no form in the signed batch, whose records name two holders. They work online only.
 - When support has to correct a parcel by hand, nothing issues another code.

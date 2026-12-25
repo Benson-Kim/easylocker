@@ -154,7 +154,7 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **approval** **v** — `kind text` (extra_code, take_custody), `subject_id uuid` (the record the step is about; **U** with kind where open), `reason text`, `requested_by →`, `status text` (open, approved, declined, lapsed, used), `expires_at ts`, `decided_by →?` (never the requester when approved), `decided_at ts?`, `used_at ts?`.
 
-**grant_batch** — `device_id →`, `sequence bigint` (**U** with device), `key_id text`, `signature bytes`, `sent_at ts`, `acknowledged_at ts?`. **grant_batch_item** — `grant_batch_id →`, `access_grant_id →`, `action text` (arm, revoke), `verifier bytes?` (each device has its own key), the hand-off the code allows (`handover_id`, `from_kind`, `from_id`, `to_kind`, `to_id`, `compartment_id?`), `acknowledged_at ts?`, `last_rejection_sequence bigint?`. **grant_rejection** (append-only) — `access_grant_id →`, `parcel_id →`, `location_id?`, `source_id` (the device or person that typed it), `created_at`; counts wrong codes across grants. The typed code is never stored.
+**grant_batch** — `device_id →`, `sequence bigint` (**U** with device), `key_id text`, `signature bytes`, `sent_at ts`, `acknowledged_at ts?`. **grant_batch_item** — `grant_batch_id →`, `access_grant_id →`, `action text` (arm, revoke), `verifier bytes?` (each device has its own key), the hand-off the code allows (`handover_id`, `from_kind`, `from_id`, `to_kind`, `to_id`, `compartment_id?`), `acknowledged_at ts?`, `last_rejection_sequence bigint?`, `forgotten_at ts?` (when a later message told the device to forget what this one armed). Partial **U** `(access_grant_id, device_id) where action = 'arm' and forgotten_at is null`; partial **I** `(device_id)` where the same. **grant_rejection** (append-only) — `access_grant_id →`, `parcel_id →`, `location_id?`, `source_id` (the device or person that typed it), `created_at`; counts wrong codes across grants. The typed code is never stored.
 
 Payment, grant and unlock columns added by the domain work, to be folded into the entries above when their tables are built:
 
@@ -233,6 +233,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 | A seller's parcels by status, destination kind | `parcel (seller_organisation_id, …)`, one index each |
 | Parcels by phone, last four digits, for one seller or for staff | `parcel (recipient_phone, seller_organisation_id)` and the same for the last four digits |
 | Every seller's parcels, for staff | `parcel (created_at, id)`, `parcel (status, created_at, id)` |
+| What a place or a rider has to expect | `parcel (destination_location_id)` where the parcel has not ended; `parcel_leg (rider_id)` where the leg is open; `parcel (holder_kind, holder_id)` |
 | A seller's parcels that need attention | `parcel (seller_organisation_id, created_at, id) where status in ('BOOKED','DISPUTED','RETURNING')` |
 | Search by words of a recipient's name | GIN on `to_tsvector('simple', recipient_name)`; the same on `saved_recipient.name` |
 | Expiry job | `parcel (pickup_deadline) where status in ('AT_POINT','IN_LOCKER')` |

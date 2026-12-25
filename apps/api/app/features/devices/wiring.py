@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -8,10 +9,12 @@ from app.features.devices.adapters import (
     SqlDevices,
     platform_public_key,
 )
-from app.features.devices.commands import DeviceCommands, DeviceLogs
+from app.features.devices.commands import DeviceCommands, DeviceLogs, DeviceStatus
 from app.features.devices.policy import DevicePolicy
 from app.features.devices.queries import DeviceQueries
 from app.features.locations.wiring import location_queries
+from app.shared.scope import Scope
+from app.shared.secret import Secret
 from app.shared.settings import Settings
 from app.shared.uow import UnitOfWork
 from easylocker_rules import PublicKey
@@ -34,6 +37,15 @@ class DeviceRegistry:
             uow.outbox,
             DevicePolicy(),
         )
+
+    def hold_active(self, uow: UnitOfWork, device_id: UUID) -> Secret | None:
+        """What this device checks codes with. Its row stays locked until the transaction ends,
+        so it cannot be revoked in between. None unless it is active."""
+        devices = SqlDevices(uow.session)
+        found = devices.lock(Scope.all_organisations(), [device_id]).get(device_id)
+        if found is None or found.status is not DeviceStatus.ACTIVE:
+            return None
+        return self.verifiers.open(device_id, devices.sealed_verifier(device_id))
 
 
 def build_registry(settings: Settings) -> DeviceRegistry:

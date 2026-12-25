@@ -1,4 +1,4 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -19,7 +19,7 @@ from app.features.access_grants.domain.needs import ParcelFacts
 from app.features.access_grants.domain.sealing import CodeGenerator, ServerKey
 from app.shared.scope import Scope
 from app.shared.secret import Secret
-from easylocker_rules import CodeEntry, Grant
+from easylocker_rules import CodeEntry, Grant, Holder
 
 __all__ = ["CodeGenerator"]
 
@@ -31,6 +31,12 @@ class Stored:
     grant: AccessGrant
     holder: CodeHolder
     version: int
+
+
+@dataclass(frozen=True)
+class OpenGrant:
+    id: UUID
+    scope: GrantScope
 
 
 class AccessGrants(Protocol):
@@ -54,8 +60,14 @@ class AccessGrants(Protocol):
 
     def live_on(self, device_id: UUID) -> Sequence[Stored]: ...
 
+    def held_by(self, device_id: UUID) -> Collection[UUID]:
+        """Live grants the device was sent and has not been told to forget. Locks nothing."""
+
     def closed_on(self, device_id: UUID, limit: int) -> Sequence[UUID]:
-        """Grants the device was sent and has not been told to forget. Locks nothing."""
+        """Closed grants the device has not been told to forget. Locks nothing."""
+
+    def open_for(self, parcel_ids: Collection[UUID]) -> Sequence["OpenGrant"]:
+        """What could be sent to a device for these parcels now. Locks nothing."""
 
     def overdue(self, now: datetime, limit: int) -> Sequence[UUID]: ...
 
@@ -96,7 +108,7 @@ class GrantBatches(Protocol):
     def add(self, batch: StoredBatch, sent_at: datetime) -> None:
         """Raises Conflict when another batch took the number."""
 
-    def unacknowledged(self, device_id: UUID, limit: int) -> Sequence[StoredBatch]:
+    def after(self, device_id: UUID, number: int, limit: int) -> Sequence[StoredBatch]:
         """Oldest first, with the bytes that were signed."""
 
     def acknowledge(self, device_id: UUID, through: int, at: datetime) -> Sequence[UUID]:
@@ -118,6 +130,34 @@ class DeviceKeys(Protocol):
     def lock_active(self, device_id: UUID) -> bytes | None:
         """The device's own verifier key, 32 bytes or more. Holds the device's row until the
         transaction ends. None unless the device is active."""
+
+
+@dataclass(frozen=True)
+class DeviceStanding:
+    """`speaks_for` is None for a device that checks no codes for a person or a place, such as a
+    locker's controller."""
+
+    status: str
+    speaks_for: Holder | None
+
+
+class DeviceRegister(DeviceKeys, Protocol):
+    def standing_of(self, device_id: UUID) -> DeviceStanding:
+        """Of a device that has just proved who it is."""
+
+
+class ExpectedParcels(Protocol):
+    def page(self, holder: Holder, after: UUID | None, limit: int) -> Sequence[ParcelFacts]:
+        """Parcels that have not ended and that this holder has, waits for or is to carry, in the
+        order of their ids. Locks nothing."""
+
+    def tracking_numbers(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, str]: ...
+
+
+class AnsweredPayments(Protocol):
+    def among(self, parcel_ids: Collection[UUID]) -> Collection[UUID]:
+        """Those whose seller said that the payment on delivery came, or waived it. An answer is
+        never taken back."""
 
 
 class ServerKeys(Protocol):

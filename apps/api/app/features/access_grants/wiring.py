@@ -1,5 +1,7 @@
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -8,6 +10,7 @@ from app.features.access_grants.adapters import (
     ApprovedByTwo,
     BookedParcels,
     GrantKeys,
+    ParcelsOfHolder,
     PlatformSigner,
     RandomCodes,
     RulesFromSettings,
@@ -19,12 +22,23 @@ from app.features.access_grants.commands.delivering import Delivering
 from app.features.access_grants.commands.expiring import Expiring
 from app.features.access_grants.commands.issuing import Issuing
 from app.features.access_grants.commands.journal import GrantJournal
-from app.features.access_grants.commands.on_devices import DeviceBatches, GrantsForCustody
+from app.features.access_grants.commands.on_devices import (
+    BATCHES_AT_ONCE,
+    DeviceBatches,
+    GrantsForCustody,
+)
 from app.features.access_grants.commands.redeeming import Redeeming
 from app.features.access_grants.commands.sending import Sending
+from app.features.access_grants.commands.supplying import Supplying
 from app.features.access_grants.commands.throttle import SendingThrottle
 from app.features.access_grants.policy import AccessGrantPolicy
-from app.features.access_grants.ports import CodeGenerator, DeviceKeys
+from app.features.access_grants.ports import (
+    AnsweredPayments,
+    CodeGenerator,
+    DeviceKeys,
+    DeviceRegister,
+    StoredBatch,
+)
 from app.features.access_grants.queries import AccessGrantQueries, GrantStanding
 from app.features.approvals.wiring import approvals_in_use
 from app.features.settings.queries import SqlSettingValues
@@ -34,9 +48,13 @@ from app.shared.jobs import Job, job_context
 from app.shared.limits import RateLimiter
 from app.shared.pagination import Page, PageRequest
 from app.shared.ports import AuditRecord, Subject
+from app.shared.request_context import Actor
 from app.shared.uow import Transactions, UnitOfWork
 
-__all__ = ["AccessGrantTools", "GrantKeys", "PlatformSigner"]
+__all__ = ["AccessGrantTools", "GrantKeys", "PlatformSigner", "SupplyPartners"]
+
+ACTIVE = "active"
+InOneTransaction = Callable[[Callable[[UnitOfWork], Any]], Any]
 
 EXPIRED_AT_ONCE = 500
 
@@ -47,6 +65,26 @@ class AccessGrantTools:
 
     keys: GrantKeys
     codes: CodeGenerator = field(default_factory=RandomCodes)
+
+
+@dataclass(frozen=True)
+class SupplyPartners:
+    """What sending codes to devices needs from other features, and the key that signs. sender
+    proves who asks, from the request as it was sent and its signature."""
+
+    sender: Callable[[Session, UUID, bytes, str], Actor | None]
+    register: Callable[[UnitOfWork], DeviceRegister]
+    payments: Callable[[Session], AnsweredPayments]
+    signer: PlatformSigner
+
+
+@dataclass(frozen=True)
+class DeviceSupply:
+    """`tracking_numbers` are those of the parcels that the messages arm a code for."""
+
+    device_status: str
+    batches: Sequence[StoredBatch]
+    tracking_numbers: Mapping[UUID, str]
 
 
 def _grants(uow: UnitOfWork) -> SqlAccessGrants:
@@ -113,6 +151,43 @@ def device_batches(
         _journal(uow),
         uow.audit,
     )
+
+
+def supply(
+    in_one: InOneTransaction,
+    tools: AccessGrantTools,
+    partners: SupplyPartners,
+    device_id: UUID,
+    held_through: int,
+) -> DeviceSupply:
+    """The device says which message it has, and gets what comes after it. Each message is made
+    in a transaction of its own, which locks the grants of that message in one order."""
+
+    def batches(uow: UnitOfWork) -> DeviceBatches:
+        return device_batches(uow, tools, partners.register(uow), partners.signer)
+
+    def next_batch(uow: UnitOfWork) -> bool:
+        return Supplying(
+            partners.register(uow),
+            ParcelsOfHolder(uow),
+            partners.payments(uow.session),
+            _grants(uow),
+            batches(uow),
+        ).next_batch(device_id)
+
+    def answer(uow: UnitOfWork) -> DeviceSupply:
+        waiting = batches(uow).waiting(device_id, held_through)
+        armed = {record.grant.scope.parcel_id for item in waiting for record in item.batch.arm}
+        return DeviceSupply(ACTIVE, waiting, ParcelsOfHolder(uow).tracking_numbers(armed))
+
+    status = in_one(lambda uow: partners.register(uow).standing_of(device_id).status)
+    if status != ACTIVE:
+        return DeviceSupply(status, (), {})
+    in_one(lambda uow: batches(uow).acknowledge(device_id, held_through))
+    for _ in range(BATCHES_AT_ONCE):
+        if not in_one(next_batch):
+            break
+    return in_one(answer)  # type: ignore[no-any-return]
 
 
 def grants_for_custody(uow: UnitOfWork, tools: AccessGrantTools) -> GrantsForCustody:

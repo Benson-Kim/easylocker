@@ -2,7 +2,7 @@ import json
 import logging
 import secrets
 import sys
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any, TextIO
 from uuid import UUID
@@ -12,9 +12,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.hashes import SHA256, Hash
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from sqlalchemy import ColumnElement, and_, exists, func, select, true, update
+from sqlalchemy import ColumnElement, Select, and_, exists, func, select, true, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from app.features.access_grants.domain.batch import Algorithm, ArmedRecord, GrantBatch, HandOff
 from app.features.access_grants.domain.grant import (
@@ -31,7 +31,13 @@ from app.features.access_grants.domain.holder import CodeHolder, HolderKind
 from app.features.access_grants.domain.needs import OpenLeg, ParcelFacts
 from app.features.access_grants.domain.sealing import CODE_DIGITS, ServerKey
 from app.features.access_grants.domain.times import to_ms
-from app.features.access_grants.ports import CodeMessage, RulesInForce, Stored, StoredBatch
+from app.features.access_grants.ports import (
+    CodeMessage,
+    OpenGrant,
+    RulesInForce,
+    Stored,
+    StoredBatch,
+)
 from app.features.access_grants.tables import (
     LIVE_STATUSES,
     AccessGrantRow,
@@ -40,6 +46,7 @@ from app.features.access_grants.tables import (
     GrantRejectionRow,
 )
 from app.features.approvals.commands import ApprovalKind, ApprovalsInUse
+from app.features.parcels.queries import parcel_labels
 from app.features.parcels.wiring import parcels
 from app.features.settings.queries import (
     CUSTODY_CLOCK_SKEW_MINUTES,
@@ -208,22 +215,40 @@ class SqlAccessGrants:
         return self._session.scalar(tried) or 0
 
     def live_on(self, device_id: UUID) -> Sequence[Stored]:
+        """Also those the device was told to forget: whoever has it may have copied them."""
         return self._locked(and_(AccessGrantRow.status.in_(LIVE_STATUSES), _was_sent_to(device_id)))
 
+    def held_by(self, device_id: UUID) -> Collection[UUID]:
+        live = AccessGrantRow.status.in_(LIVE_STATUSES)
+        return self._session.scalars(self._held(device_id, live)).all()
+
     def closed_on(self, device_id: UUID, limit: int) -> Sequence[UUID]:
-        told = aliased(GrantBatchItemRow)
-        closed = and_(
-            AccessGrantRow.status.not_in(LIVE_STATUSES),
-            _was_sent_to(device_id),
-            ~exists().where(
-                told.access_grant_id == AccessGrantRow.id,
-                told.device_id == device_id,
-                told.action == "revoke",
-            ),
+        closed = self._held(device_id, AccessGrantRow.status.not_in(LIVE_STATUSES))
+        return self._session.scalars(closed.order_by(AccessGrantRow.id).limit(limit)).all()
+
+    def _held(self, device_id: UUID, status: ColumnElement[bool]) -> Select[tuple[UUID]]:
+        statement = select(AccessGrantRow.id).join(
+            GrantBatchItemRow, GrantBatchItemRow.access_grant_id == AccessGrantRow.id
         )
-        statement = within(select(AccessGrantRow.id), AccessGrantRow, closed)
-        statement = within(within(statement, told, true()), GrantBatchItemRow, true())
-        return self._session.scalars(statement.order_by(AccessGrantRow.id).limit(limit)).all()
+        held = and_(
+            GrantBatchItemRow.device_id == device_id,
+            GrantBatchItemRow.action == "arm",
+            GrantBatchItemRow.forgotten_at.is_(None),
+        )
+        return within(within(statement, AccessGrantRow, status), GrantBatchItemRow, held)
+
+    def open_for(self, parcel_ids: Collection[UUID]) -> Sequence[OpenGrant]:
+        row = AccessGrantRow
+        opens = and_(
+            row.parcel_id.in_(parcel_ids),
+            row.status.in_(LIVE_STATUSES),
+            row.delivery_mode == DeliveryMode.OFFLINE.value,
+            row.expires_at > self._now,
+        )
+        return [
+            OpenGrant(found.id, _scope(found))
+            for found in self._session.scalars(within(select(row), row, opens))
+        ]
 
     def overdue(self, now: datetime, limit: int) -> Sequence[UUID]:
         due = and_(AccessGrantRow.status.in_(LIVE_STATUSES), AccessGrantRow.expires_at <= now)
@@ -313,9 +338,9 @@ class SqlAccessGrants:
             GrantBatchItemRow.access_grant_id.in_(grant_ids), GrantBatchItemRow.action == "arm"
         )
         return self._session.scalars(
-            within(select(GrantBatchItemRow), GrantBatchItemRow, arms).execution_options(
-                populate_existing=True
-            )
+            within(select(GrantBatchItemRow), GrantBatchItemRow, arms)
+            .order_by(GrantBatchItemRow.forgotten_at)
+            .execution_options(populate_existing=True)
         )
 
 
@@ -347,17 +372,21 @@ def _changing_columns(grant: AccessGrant) -> dict[str, Any]:
     }
 
 
+def _scope(row: AccessGrantRow) -> GrantScope:
+    return GrantScope(
+        row.parcel_id,
+        GrantPurpose(row.purpose),
+        DeliveryMode(row.delivery_mode),
+        row.leg_id,
+        row.bound_rider_id,
+    )
+
+
 def to_grant(row: AccessGrantRow, armed: Iterable[GrantBatchItemRow] = ()) -> AccessGrant:
     items = list(armed)
     return AccessGrant(
         id=row.id,
-        scope=GrantScope(
-            row.parcel_id,
-            GrantPurpose(row.purpose),
-            DeliveryMode(row.delivery_mode),
-            row.leg_id,
-            row.bound_rider_id,
-        ),
+        scope=_scope(row),
         validity=Validity(row.not_before, row.expires_at),
         sealed=ArmedGrant(
             GrantTerms(
@@ -455,6 +484,7 @@ class SqlGrantBatches:
             raise Conflict(
                 "Another message to this device was just sent.", code="batch_number_taken"
             ) from None
+        self._forget(content.device_id, content.revoke, sent_at)
         self._session.add_all(_arm_item(row, record) for record in content.arm)
         self._session.add_all(
             GrantBatchItemRow(
@@ -467,10 +497,21 @@ class SqlGrantBatches:
         )
         self._session.flush()
 
-    def unacknowledged(self, device_id: UUID, limit: int) -> Sequence[StoredBatch]:
-        waiting = and_(
-            GrantBatchRow.device_id == device_id, GrantBatchRow.acknowledged_at.is_(None)
+    def _forget(self, device_id: UUID, grant_ids: Collection[UUID], at: datetime) -> None:
+        held = and_(
+            GrantBatchItemRow.device_id == device_id,
+            GrantBatchItemRow.access_grant_id.in_(grant_ids),
+            GrantBatchItemRow.action == "arm",
+            GrantBatchItemRow.forgotten_at.is_(None),
         )
+        self._session.execute(
+            within(update(GrantBatchItemRow), GrantBatchItemRow, held)
+            .values(forgotten_at=at)
+            .execution_options(synchronize_session=False)
+        )
+
+    def after(self, device_id: UUID, number: int, limit: int) -> Sequence[StoredBatch]:
+        waiting = and_(GrantBatchRow.device_id == device_id, GrantBatchRow.sequence > number)
         rows = self._session.scalars(
             within(select(GrantBatchRow), GrantBatchRow, waiting)
             .order_by(GrantBatchRow.sequence)
@@ -574,29 +615,46 @@ class BookedParcels:
 
     def lock(self, reach: Scope, parcel_id: UUID) -> ParcelFacts | None:
         found = self._parcels.get_owned(reach, parcel_id)
-        if found is None:
-            return None
-        record = found.record
-        declared = record.contents.declared_value
-        return ParcelFacts(
-            id=parcel_id,
-            seller_id=UUID(record.seller_organisation_id),
-            status=record.status,
-            goes_to_locker=record.destination.kind == "LOCKER",
-            open_legs=tuple(
-                OpenLeg(
-                    UUID(leg.id),
-                    leg.kind,
-                    UUID(leg.carrier.rider_id) if leg.carrier and leg.carrier.rider_id else None,
-                )
-                for leg in record.route.open_legs
-            ),
-            phone=record.recipient.phone.e164,
-            declared_value=declared.amount if declared else None,
-        )
+        return _facts(found.record) if found else None
 
     def is_owned(self, reach: Scope, parcel_id: UUID) -> bool:
         return self._parcels.is_owned(reach, parcel_id)
+
+
+class ParcelsOfHolder:
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._session = uow.session
+        self._parcels = parcels(uow)
+
+    def page(self, holder: Holder, after: UUID | None, limit: int) -> Sequence[ParcelFacts]:
+        return [_facts(record) for record in self._parcels.concerning(holder, after, limit)]
+
+    def tracking_numbers(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, str]:
+        labels = parcel_labels(self._session, Scope.all_organisations(), parcel_ids)
+        return {parcel_id: label.tracking_number for parcel_id, label in labels.items()}
+
+
+def _facts(record: Any) -> ParcelFacts:
+    declared, end = record.contents.declared_value, record.destination
+    return ParcelFacts(
+        id=UUID(record.id),
+        seller_id=UUID(record.seller_organisation_id),
+        status=record.status,
+        held_by=record.holder,
+        goes_to_locker=end.kind == "LOCKER",
+        point_id=UUID(end.location_id) if end.kind == "POINT" else None,
+        pays_on_delivery=not record.expected_on_delivery.is_zero,
+        open_legs=tuple(
+            OpenLeg(
+                UUID(leg.id),
+                leg.kind,
+                UUID(leg.carrier.rider_id) if leg.carrier and leg.carrier.rider_id else None,
+            )
+            for leg in record.route.open_legs
+        ),
+        phone=record.recipient.phone.e164,
+        declared_value=declared.amount if declared else None,
+    )
 
 
 class RulesFromSettings:

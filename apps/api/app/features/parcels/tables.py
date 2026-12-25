@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.features.parcels.domain.facts import CancelReason, DisputeReason
-from app.features.parcels.domain.legs import LegStatus
+from app.features.parcels.domain.legs import OPEN_LEG_STATUSES, LegStatus
 from app.features.parcels.domain.quote import Service
 from app.features.parcels.domain.record import BookedVia
 from app.features.parcels.domain.values import DestinationKind, PlaceKind
@@ -198,6 +198,11 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         ),
         Index(
             None,
+            "destination_location_id",
+            postgresql_where=text(f"NOT ({_status_in(sorted(TERMINAL_STATES))})"),
+        ),
+        Index(
+            None,
             "holder_kind",
             "holder_id",
             postgresql_where=text(f"NOT ({_status_in(sorted(TERMINAL_STATES))})"),
@@ -275,6 +280,11 @@ class ParcelLegRow(Identified, Guarded, Updated, Base):
         one_of("from_kind", *get_args(PlaceKind), name="from_kind"),
         one_of("to_kind", *get_args(PlaceKind), name="to_kind"),
         CheckConstraint("price >= 0 AND seq > 0 AND stage > 0", name="numbers"),
+        Index(
+            None,
+            "rider_id",
+            postgresql_where=text(_status_in(sorted(OPEN_LEG_STATUSES))),
+        ),
     )
 
     parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))

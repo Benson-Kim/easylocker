@@ -58,6 +58,7 @@ class Purpose(str, Enum):
 
     PAIR = "pair"
     SYNC = "sync"
+    GRANTS = "grants"
 
 
 def request_message(purpose: Purpose, body: bytes) -> bytes:

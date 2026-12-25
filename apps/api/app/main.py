@@ -22,7 +22,7 @@ from app.features.pay_on_delivery.router import router as pay_on_delivery_router
 from app.features.pay_on_delivery.wiring import TillPartners
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import router as settings_router
-from app.partners import PARCEL_PARTNERS, TILL_PARTNERS, custody_partners
+from app.partners import PARCEL_PARTNERS, TILL_PARTNERS, custody_partners, supply_partners
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -76,7 +76,9 @@ def create_app(
         limiter = rate_limiter or build_rate_limiter(active, time)
         identity = build_identity(active, limiter)
         app.state.identity = identity
-        app.state.devices = build_registry(active)
+        registry = build_registry(active)
+        app.state.devices = registry
+        app.state.supply_partners = supply_partners(registry, active.platform_signing_secret)
         app.state.rate_limiter = limiter
         app.state.kernel = Kernel(
             settings=active,

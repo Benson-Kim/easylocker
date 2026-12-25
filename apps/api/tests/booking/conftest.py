@@ -10,6 +10,7 @@ from devdb.custody import DeviceWorld
 from devdb.identity import Person, Service, done
 from devdb.partners import custody_stand_ins
 from devdb.places import EVERY_DAY, SIZE, new_location, rule, terms_of
+from devdb.road import Road
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -29,7 +30,7 @@ from device_sim.payloads import HolderRef
 from easylocker_rules import Grant
 from worker.delivery import LaneWorker
 
-CBD = "Nairobi CBD"
+CBD, WESTLANDS = "Nairobi CBD", "Westlands"
 PHONE = "0712345678"
 
 
@@ -273,3 +274,90 @@ def counter(market, clock) -> Counter:
     done(seller.send("PUT", "/pay-on-delivery/till", {"version": 0, "till": "55501"}))
     shop = crew.desk(HolderRef(kind="LOCATION", id=place))
     return Counter(market, crew, shop, seller)
+
+
+@dataclass
+class Trip:
+    """A route from the seller over a hub to a point in another area, and phones along it. The
+    application has the partners of a running system, and there is no platform fee, because
+    nothing collects one yet."""
+
+    market: Market
+    road: Road
+    seller: Person
+    hub: str
+    last_hub: str
+    point: str
+    rider: Any
+    hub_desk: Any
+    shop: Any
+
+    @property
+    def clock(self) -> Any:
+        return self.market.service.clock
+
+    @property
+    def seller_holder(self) -> HolderRef:
+        return HolderRef(kind="SELLER", id=self.seller.organisation_id)
+
+    def book(self, **changes: Any) -> str:
+        body = self.market.to_point(self.seller, self.point, **changes)
+        return self._booked(body)
+
+    def book_to_door(self, **changes: Any) -> str:
+        door = {"kind": "DOOR", "address_id": self.market.address(self.seller, WESTLANDS)}
+        quote = self.market.quote(self.seller, to_area=WESTLANDS)
+        return self._booked(self.market.booking(quote, door, **changes))
+
+    def _booked(self, body: dict[str, Any]) -> str:
+        parcel: str = done(self.seller.send("POST", "/parcels", body))["id"]
+        self.road.work()
+        return parcel
+
+    def collected(self, parcel: str) -> str:
+        """The rider fetched it from the seller, with the seller's code."""
+        self.road.assign(parcel, self.rider)
+        self.rider.fetch()
+        assert self.rider.enter(parcel, self.road.code(parcel, "collect")).outcome == "ACCEPTED"
+        assert self.rider.sync()[-1] == ("APPLIED", None)
+        return parcel
+
+    def at_hub(self, parcel: str) -> str:
+        self.collected(parcel)
+        self.hub_desk.take(parcel, self.rider.holder)
+        assert self.hub_desk.sync() == [("APPLIED", None)]
+        self.road.work()
+        return parcel
+
+    def at_point(self, parcel: str) -> str:
+        """Waiting for its recipient, and the shop's phone has what it needs."""
+        self.at_hub(parcel)
+        self.rider.take(parcel, self.hub_desk.holder)
+        assert self.rider.sync() == [("APPLIED", None)]
+        self.shop.take(parcel, self.rider.holder)
+        assert self.shop.sync() == [("APPLIED", None)]
+        self.road.work()
+        self.shop.fetch()
+        return parcel
+
+    def close(self, location: str) -> None:
+        staff = self.market.operations
+        version = done(staff.get(f"/locations/{location}"))["version"]
+        done(staff.send("POST", f"/locations/{location}/drain", {"version": version}))
+
+    def support(self) -> Person:
+        return self.market.service.join(self.market.admin, "support")
+
+
+@pytest.fixture
+def trip(market, clock) -> Trip:
+    clock.advance(timedelta(seconds=1))
+    market.publish(rule("platform_fee", "0.00"), kind="platform")
+    hub, last_hub = market.hub(CBD), market.hub(WESTLANDS)
+    point = market.place(area=WESTLANDS)
+    seller = market.seller()
+    market.set("sellers.staffed_first_parcels", 0)
+    road = Road(market.service, market.admin, market.operations)
+    return Trip(
+        market, road, seller, hub, last_hub, point, road.rider(), road.desk(hub), road.desk(point)
+    )

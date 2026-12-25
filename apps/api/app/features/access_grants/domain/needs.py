@@ -7,7 +7,7 @@ from uuid import UUID
 
 from app.features.access_grants.domain.grant import DeliveryMode, GrantPurpose, GrantScope
 from app.features.access_grants.domain.holder import CodeHolder, HolderKind
-from easylocker_rules import phone_suffix
+from easylocker_rules import Holder, phone_suffix
 from easylocker_rules.custody import TERMINAL_STATES, LegKind, ParcelState
 
 FOLLOWS_THE_PARCEL = frozenset(
@@ -28,15 +28,23 @@ class OpenLeg:
 
 @dataclass(frozen=True)
 class ParcelFacts:
-    """`open_legs` are those not finished yet, in route order."""
+    """`open_legs` are those not finished yet, in route order. `point_id` is the point it goes to,
+    and None for a door and a locker."""
 
     id: UUID
     seller_id: UUID
     status: ParcelState
+    held_by: Holder
     goes_to_locker: bool
+    point_id: UUID | None
+    pays_on_delivery: bool
     open_legs: tuple[OpenLeg, ...]
     phone: str = field(repr=False)
     declared_value: Decimal | None = None
+
+    @property
+    def goes_to_door(self) -> bool:
+        return self.point_id is None and not self.goes_to_locker
 
     @property
     def has_ended(self) -> bool:

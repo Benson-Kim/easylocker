@@ -48,7 +48,7 @@ Data mapping notes: `client_code` → `organisation.code`; `cnp_cui` → encrypt
 | Availability query with locking | Kept | `capacity_hold` | `ReserveCapacity` | P14, P33 |
 | Reservation timeout | Changed: reserved at booking, runs out only while the seller has the parcel, kept from the collection until the arrival (H21) | `capacity_hold.expires_at` | `ReleaseExpiredHolds` | P14 |
 | Courier app scan | Kept | `device_event`, `custody_event` | `COLLECT`, `DEPOSIT`, `TRANSFER` events | P20, P22 |
-| Temporary access code and expiry | Kept | `access_grant` | `IssueGrant` | P17 |
+| Temporary access code and expiry | Kept; each device is sent the codes it has to check ahead of time | `access_grant`, `grant_batch` | `IssueGrant`, `Supplying` | P17, P18 |
 | Placement confirmation with photo | Changed: needs door events; photo or occupancy by capability (H29) | `custody_event`, `parcel_photo` | apply `DEPOSIT` | P33 |
 | Atomic parcel and compartment status update | Kept: one transaction in the custody applier | — | `CustodyApplier.apply` | P18 |
 | Multi-channel notification service | Kept | `notification` | outbox subscribers | P24 |

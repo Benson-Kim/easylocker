@@ -108,7 +108,7 @@ Employed riders (ADR 0010) are assigned jobs within a shift; `accept` is implici
 | From | Command | Guard | To | Who |
 |---|---|---|---|---|
 | — | `issue` | Leg and purpose valid; expiry within the cap for its delivery mode | `ISSUED` | Parcel or job handler |
-| `ISSUED` | `push` | Included in a signed grant batch | `PUSHED` | Sync |
+| `ISSUED` | `push` | Included in a signed grant batch, for a device named in `offline-codes.md`. A payment on delivery was confirmed or waived | `PUSHED` | Sync |
 | `PUSHED` | `acknowledge` | Device acknowledged the batch | `ARMED` | Sync |
 | `ISSUED`, `PUSHED`, `ARMED` | `consume` | Conditional update where unconsumed; attempts under limit | `CONSUMED` | Custody applier, online validation |
 | `ISSUED`, `PUSHED`, `ARMED` | `revoke` | Regenerated, parcel cancelled or redirected | `REVOKED` (every device holding it is told in its next batch) | Seller, support, aggregate |

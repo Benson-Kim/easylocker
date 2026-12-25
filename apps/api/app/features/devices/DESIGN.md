@@ -22,7 +22,7 @@ The new record names the old one, its key id and the last number the phone remem
 
 ## How a device proves who it is
 
-It signs `easylocker/device-request/v1`, a new line, the purpose (`pair` or `sync`), a new line and the body as sent. The signature goes in `Device-Signature`. There is no session and no token. A revoked device is still recognised, because what it signed earlier must reach the server.
+It signs `easylocker/device-request/v1`, a new line, the purpose (`pair`, `sync` or `grants`), a new line and the body as sent. The signature goes in `Device-Signature`. There is no session and no token. A revoked device is still recognised, because what it signed earlier must reach the server.
 
 `claimed_protection` is the device's own word. `verified_protection` stays empty until attestation is checked.
 

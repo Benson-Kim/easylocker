@@ -104,6 +104,7 @@ ROUTES = {
     "POST /devices/{device_id}/reactivate": "devices.manage",
     "POST /devices/{device_id}/revoke": "devices.manage",
     "POST /device-events": DEVICE,
+    "POST /device-grants": DEVICE,
     "POST /devices/{device_id}/close-gap": "device_events.review",
     "GET /custody-exceptions": "custody_exceptions.read",
     "GET /custody-exceptions/{exception_id}": "custody_exceptions.read",
