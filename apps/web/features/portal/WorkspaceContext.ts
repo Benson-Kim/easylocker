@@ -10,6 +10,7 @@ import type { ParcelDetailPort } from "../parcel-detail/port";
 import type { ParcelFilters, ParcelListPort } from "../parcels/port";
 import type { RecipientsPort } from "../recipients/port";
 import type { LabelPort } from "../label/port";
+import type { RegistrationPort } from "../registration/port";
 import type { ReturnsPort } from "../returns/port";
 import type { SellerHomePort } from "../seller-home/port";
 import type { HeldOrganisation } from "../session/port";
@@ -24,6 +25,7 @@ export interface Workspace {
   sellerHome: SellerHomePort;
   returns: ReturnsPort;
   label: LabelPort;
+  registration: RegistrationPort;
   outbox: Outbox;
   online: boolean;
   filters: ParcelFilters;

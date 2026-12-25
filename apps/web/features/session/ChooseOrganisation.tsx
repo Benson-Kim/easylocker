@@ -12,11 +12,12 @@ export interface ChooseOrganisationProps {
   isBusy: boolean;
   onChoose: (organisationId: string) => void;
   onSignOut: () => void;
+  onRegister: () => void;
 }
 
 /** Shown when the session works for no organisation, so there is nothing to list yet. */
 export function ChooseOrganisation(props: ChooseOrganisationProps) {
-  const { session, isBusy, onChoose, onSignOut } = props;
+  const { session, isBusy, onChoose, onSignOut, onRegister } = props;
   const { t } = useLanguage();
   const { organisations, hasInvitations } = session;
   const canChoose = organisations.length > 0;
@@ -32,6 +33,11 @@ export function ChooseOrganisation(props: ChooseOrganisationProps) {
                 {name}
               </Button>
             ))}
+            {canChoose ? null : (
+              <Button type="primary" disabled={isBusy} onClick={onRegister}>
+                {t("register.title")}
+              </Button>
+            )}
             <Button icon={<LogoutOutlined aria-hidden />} disabled={isBusy} onClick={onSignOut}>
               {t("action.signOut")}
             </Button>

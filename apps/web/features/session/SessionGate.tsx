@@ -1,7 +1,7 @@
 "use client";
 
 import { DisconnectOutlined } from "@ant-design/icons";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { FailureState } from "../../components/FailureState";
 import { Notice } from "../../components/Notice";
@@ -20,6 +20,8 @@ export interface SessionGateProps {
   session: ReturnType<typeof useSession>;
   /** Called when the server says nobody is signed in. */
   onSignedOut: () => void;
+  /** The way in for someone who belongs to no organisation. */
+  registration: (leave: () => void) => ReactNode;
   children: (session: CurrentSession, notice: ReactNode) => ReactNode;
 }
 
@@ -46,8 +48,9 @@ function FailedNotice({ state, title }: { state: MutationState; title: MessageKe
   );
 }
 
-export function SessionGate({ session, onSignedOut, children }: SessionGateProps) {
+export function SessionGate({ session, onSignedOut, registration, children }: SessionGateProps) {
   const { t } = useLanguage();
+  const [isRegistering, setIsRegistering] = useState(false);
   const { state, switching, signingOut } = session;
   const isSignedOut = state.kind === "failed" && state.failure.kind === "signedOut";
   const leave = useRef(onSignedOut);
@@ -80,6 +83,14 @@ export function SessionGate({ session, onSignedOut, children }: SessionGateProps
   );
   const { currentOrganisationId } = state.value;
   if (currentOrganisationId === null) {
+    if (isRegistering) {
+      return (
+        <>
+          {notice}
+          {registration(() => setIsRegistering(false))}
+        </>
+      );
+    }
     return (
       <>
         {notice}
@@ -88,6 +99,7 @@ export function SessionGate({ session, onSignedOut, children }: SessionGateProps
           isBusy={isBusy}
           onChoose={(id) => void session.switchOrganisation(id)}
           onSignOut={() => void session.signOut()}
+          onRegister={() => setIsRegistering(true)}
         />
       </>
     );

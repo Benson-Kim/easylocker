@@ -3,6 +3,7 @@ import type {
   Areas,
   CollectionAddress,
   Destinations,
+  Organisations,
   Parcels,
   Quotes,
   Recipients,
@@ -166,6 +167,22 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
       read<Recipients.ListRecipientsRecipientsGet.ResponseBody>("/recipients", signal, {
         ...query,
       }),
+    registerSeller: (
+      body: Organisations.RegisterSellerOrganisationsPost.RequestBody,
+      key: string,
+    ) =>
+      write<Organisations.RegisterSellerOrganisationsPost.ResponseBody>(
+        "POST",
+        "/organisations",
+        key,
+        body,
+      ),
+    organisation: (organisationId: string, signal: AbortSignal) =>
+      read<Organisations.ReadOrganisationOrganisationsOrganisationIdGet.ResponseBody>(
+        `/organisations/${id(organisationId)}`,
+        signal,
+      ),
+
     recipient: (recipientId: string, signal: AbortSignal) =>
       read<Recipients.ReadRecipientRecipientsRecipientIdGet.ResponseBody>(
         `/recipients/${id(recipientId)}`,

@@ -107,6 +107,11 @@ const looks = {
     ESCALATED: { tone: "attention", Icon: RiseOutlined },
     RESOLVED: { tone: "done", Icon: CheckCircleFilled },
   },
+  document: {
+    WAITING: { tone: "moving", Icon: FileSearchOutlined },
+    ACCEPTED: { tone: "done", Icon: CheckCircleFilled },
+    REJECTED: { tone: "failed", Icon: CloseCircleFilled },
+  },
   sync: {
     NOT_SENT: { tone: "attention", Icon: CloudUploadOutlined },
     SENDING: { tone: "moving", Icon: SyncOutlined },

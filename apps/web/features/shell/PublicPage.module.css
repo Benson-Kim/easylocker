@@ -1,0 +1,31 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-lg);
+  max-width: var(--el-measure-message-width);
+  margin: 0 auto;
+  padding: var(--el-space-md);
+}
+
+.card {
+  max-width: var(--el-measure-dialog-width);
+  margin-top: var(--el-space-xxxl);
+  padding: var(--el-space-xxl);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--el-shell-top-bar);
+  padding: 0 var(--el-space-md);
+  background: var(--el-color-ink);
+  color: var(--el-color-on-dark);
+}
+
+.appName {
+  font-weight: var(--el-font-bold);
+}

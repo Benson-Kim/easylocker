@@ -31,7 +31,7 @@ export function HomePage() {
           status,
           canBook: permissions.includes("parcels.book"),
           isAdministrator: permissions.includes("organisations.update"),
-          registrationHref: null,
+          registrationHref: "/registration",
         }}
         onLoaded={onSynced}
       />

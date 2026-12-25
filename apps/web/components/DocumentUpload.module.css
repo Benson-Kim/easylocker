@@ -1,0 +1,43 @@
+.document {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  min-width: 0;
+  padding: var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-control-border);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  border-style: dashed;
+}
+
+.wrong {
+  border: var(--el-measure-edge-strong) solid var(--el-tone-failed-edge);
+}
+
+.label {
+  font-weight: var(--el-font-bold);
+}
+
+.file {
+  display: flex;
+  align-items: baseline;
+  gap: var(--el-space-xs);
+}
+
+.hint {
+  color: var(--el-color-text-secondary);
+}
+
+.problem {
+  color: var(--el-tone-failed-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--el-space-xs);
+}

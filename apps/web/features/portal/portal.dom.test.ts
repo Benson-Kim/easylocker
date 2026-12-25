@@ -106,6 +106,10 @@ const api = vi.fn<typeof fetch>(async (input, init) => {
     server.signedIn = false;
     return json(200, {});
   }
+  if (pathname === "/organisations" && init?.method === "POST") {
+    server.organisations = [seller];
+    return json(201, { id: seller.id, status: "pending" });
+  }
   if (pathname === "/refused-goods") {
     return json(200, { as_of: new Date().toISOString(), list_version: 1, categories: ["CASH"] });
   }
@@ -285,6 +289,26 @@ describe("the session", () => {
     open(parcels());
     expect(await screen.findByText("You are not in an organisation yet")).toBeTruthy();
     expect(button("Sign out")).toBeTruthy();
+  });
+
+  test("a person in no organisation registers as a seller and then works for it", async () => {
+    Object.assign(server, { active: null, organisations: [], status: "pending" });
+    open(createElement(HomePage));
+    await press(await screen.findByRole("button", { name: "Register as a seller" }));
+    await press(button("Next: your details"));
+    type("Full name, as on your ID", "Grace Njeri");
+    type("Phone number", "0712 000 111");
+    await press(button("Register"));
+    expect(await screen.findByText("Get ready to send")).toBeTruthy();
+    expect(server.active).toBe(seller.id);
+    const [sent] = api.mock.calls.filter(([input]) => String(input).endsWith("/organisations"));
+    expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({
+      legal_type: "individual",
+      name: "Grace Njeri",
+      country: "KE",
+      tax_id: null,
+    });
+    expect(new Headers(sent?.[1]?.headers).get("Idempotency-Key")).toBeTruthy();
   });
 
   test("with none chosen the person chooses one", async () => {

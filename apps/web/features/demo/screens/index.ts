@@ -6,6 +6,8 @@ import { labelScreen } from "./label";
 import { parcelDetailScreen } from "./parcelDetail";
 import { parcelListScreen } from "./parcelList";
 import { recipientsScreen } from "./recipients";
+import { registrationScreen } from "./registration";
+import { registrationStatusScreen } from "./registrationStatus";
 import { returnsScreen } from "./returns";
 import { signInScreen } from "./signIn";
 import type { DemoScreen, DemoState } from "./types";
@@ -15,6 +17,8 @@ export const demoScreens = {
   A2: parcelListScreen,
   A3: parcelDetailScreen,
   A4: bookingScreen,
+  B1: registrationScreen,
+  B1status: registrationStatusScreen,
   B2: firstHomeScreen,
   C1: homeScreen,
   C2: draftsScreen,
@@ -45,6 +49,8 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/book$/, { id: "A4" }],
   [/^\/parcels\/[^/]+\/label$/, { id: "C4" }],
   [/^\/returns$/, { id: "C5" }],
+  [/^\/registration$/, { id: "B1status" }],
+  [/^\/sign-in$/, { id: "A1" }],
   [/^\/drafts$/, { id: "C2" }],
   [/^\/recipients$/, { id: "C3" }],
   [/^\/recipients\/new$/, { id: "C3", state: "add" }],

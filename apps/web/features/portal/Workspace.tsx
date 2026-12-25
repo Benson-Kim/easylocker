@@ -23,6 +23,7 @@ import { parcelListAdapter } from "../parcels/adapter";
 import { noFilters } from "../parcels/model";
 import { recipientsAdapter } from "../recipients/adapter";
 import { labelAdapter } from "../label/adapter";
+import { registrationAdapter } from "../registration/adapter";
 import { returnsAdapter } from "../returns/adapter";
 import { sellerHomeAdapter } from "../seller-home/adapter";
 import type { CurrentSession } from "../session/SessionGate";
@@ -73,6 +74,7 @@ export function Workspace(props: WorkspaceProps) {
   const sellerHome = useMemo(() => sellerHomeAdapter(api), [api]);
   const returns = useMemo(() => returnsAdapter(api), [api]);
   const label = useMemo(() => labelAdapter(api), [api]);
+  const registration = useMemo(() => registrationAdapter(api), [api]);
   const outbox = useOutbox({ store, book: booking.book, owner, online });
   const [filters, setFilters] = useState(noFilters);
   const [lastSyncedAt, setLastSyncedAt] = useState(current.asOf);
@@ -106,6 +108,7 @@ export function Workspace(props: WorkspaceProps) {
     sellerHome,
     returns,
     label,
+    registration,
     outbox,
     online,
     filters,

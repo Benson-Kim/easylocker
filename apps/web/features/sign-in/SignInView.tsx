@@ -19,8 +19,7 @@ import { StepBack } from "../../components/StepHeader";
 import { formatReference } from "../../lib/format/reference";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { useIsWide } from "../../theme/useIsWide";
-import { LanguageSwitch } from "../shell/LanguageSwitch";
+import { PublicPage } from "../shell/PublicPage";
 import { CODE_LENGTH, isSignInField, type SignInMethod, type SignInRefusal } from "./model";
 import styles from "./SignInView.module.css";
 import type { SignInWorkflow } from "./useSignIn";
@@ -214,7 +213,6 @@ export function SignInView(workflow: SignInWorkflow) {
     askForStaffCode,
   } = workflow;
   const { t } = useLanguage();
-  const isWide = useIsWide();
   const isCodeStep = isWaitingForCode || isStaffCodeSent;
   const action = method === "phone" && !isCodeStep ? t("signIn.sendCode") : t("signIn.submit");
   const form = useRef<HTMLFormElement>(null);
@@ -231,70 +229,67 @@ export function SignInView(workflow: SignInWorkflow) {
     submit();
   };
   return (
-    <>
-      <header className={styles.bar}>
-        <span className={styles.appName}>{t("app.name")}</span>
-        <LanguageSwitch />
-      </header>
-      {online ? null : (
-        <Notice
-          banner
-          tone="attention"
-          Icon={DisconnectOutlined}
-          title={t("signIn.offline.title")}
-          body={t("signIn.offline.body")}
+    <PublicPage
+      banner={
+        online ? null : (
+          <Notice
+            banner
+            tone="attention"
+            Icon={DisconnectOutlined}
+            title={t("signIn.offline.title")}
+            body={t("signIn.offline.body")}
+          />
+        )
+      }
+    >
+      {isCodeStep ? (
+        <StepBack
+          label={t(isStaffCodeSent ? "signIn.startAgain" : "signIn.changePhone")}
+          onClick={isStaffCodeSent ? () => choose("password") : changePhone}
+        />
+      ) : null}
+      <PageHeader title={t(isCodeStep ? "signIn.codeTitle" : "signIn.title")} />
+      {isCodeStep ? null : (
+        <Choice
+          label={t("signIn.method")}
+          value={method}
+          isDisabled={isBusy}
+          options={METHODS.map((value) => ({ value, label: t(`signIn.method.${value}`) }))}
+          onChange={choose}
         />
       )}
-      <main className={`${styles.page} ${isWide ? styles.card : ""}`}>
+      {refusal ? <RefusalNotice refusal={refusal} method={proof} /> : null}
+      {/* POST, so a submit before the page is ready never puts a password in the address bar. */}
+      <form ref={form} method="post" noValidate className={styles.form} onSubmit={onSubmit}>
         {isCodeStep ? (
-          <StepBack
-            label={t(isStaffCodeSent ? "signIn.startAgain" : "signIn.changePhone")}
-            onClick={isStaffCodeSent ? () => choose("password") : changePhone}
-          />
-        ) : null}
-        <PageHeader title={t(isCodeStep ? "signIn.codeTitle" : "signIn.title")} />
-        {isCodeStep ? null : (
-          <Choice
-            label={t("signIn.method")}
-            value={method}
-            isDisabled={isBusy}
-            options={METHODS.map((value) => ({ value, label: t(`signIn.method.${value}`) }))}
-            onChange={choose}
-          />
+          <CodeField workflow={workflow} />
+        ) : method === "password" ? (
+          <PasswordFields workflow={workflow} />
+        ) : (
+          <PhoneField workflow={workflow} />
         )}
-        {refusal ? <RefusalNotice refusal={refusal} method={proof} /> : null}
-        {/* POST, so a submit before the page is ready never puts a password in the address bar. */}
-        <form ref={form} method="post" noValidate className={styles.form} onSubmit={onSubmit}>
-          {isCodeStep ? (
-            <CodeField workflow={workflow} />
-          ) : method === "password" ? (
-            <PasswordFields workflow={workflow} />
-          ) : (
-            <PhoneField workflow={workflow} />
-          )}
-          <Button type="primary" htmlType="submit" loading={isBusy} disabled={!online}>
-            {action}
+        <Button type="primary" htmlType="submit" loading={isBusy} disabled={!online}>
+          {action}
+        </Button>
+        {online ? null : <p className={styles.quiet}>{t("signIn.offline.button")}</p>}
+      </form>
+      {isCodeStep ? (
+        <Button
+          disabled={isBusy || !online}
+          onClick={isStaffCodeSent ? askForStaffCode : askForCode}
+        >
+          {t("signIn.newCode")}
+        </Button>
+      ) : null}
+      {method === "password" && !isStaffCodeSent ? (
+        <div className={styles.other}>
+          <p>{t("signIn.forgotten.body")}</p>
+          <Button disabled={isBusy} onClick={() => choose("phone")}>
+            {t("signIn.forgotten.action")}
           </Button>
-          {online ? null : <p className={styles.quiet}>{t("signIn.offline.button")}</p>}
-        </form>
-        {isCodeStep ? (
-          <Button
-            disabled={isBusy || !online}
-            onClick={isStaffCodeSent ? askForStaffCode : askForCode}
-          >
-            {t("signIn.newCode")}
-          </Button>
-        ) : null}
-        {method === "password" && !isStaffCodeSent ? (
-          <div className={styles.other}>
-            <p>{t("signIn.forgotten.body")}</p>
-            <Button disabled={isBusy} onClick={() => choose("phone")}>
-              {t("signIn.forgotten.action")}
-            </Button>
-          </div>
-        ) : null}
-        <p className={styles.quiet}>{t("signIn.help")}</p>
-      </main>
-    </>
+        </div>
+      ) : null}
+      <p className={styles.quiet}>{t("signIn.help")}</p>
+    </PublicPage>
   );
 }

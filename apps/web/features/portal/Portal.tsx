@@ -5,9 +5,12 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { createApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
-import { SIGN_IN_PATH, signInHref } from "../../lib/navigation/returnPath";
+import { HOME_PATH, SIGN_IN_PATH, signInHref } from "../../lib/navigation/returnPath";
 import type { Draft } from "../booking/drafts";
 import { deviceDrafts } from "../booking/draftStorage";
+import { useOnline } from "../../lib/useOnline";
+import { registrationAdapter } from "../registration/adapter";
+import { Register } from "../registration/Register";
 import { sessionAdapter } from "../session/adapter";
 import { SessionGate } from "../session/SessionGate";
 import { useSession } from "../session/useSession";
@@ -41,6 +44,8 @@ export function Portal({ children }: { children: ReactNode }) {
     ),
   );
   const port = useMemo(() => sessionAdapter(api), [api]);
+  const registration = useMemo(() => registrationAdapter(api), [api]);
+  const online = useOnline();
 
   const session = useSession({
     port,
@@ -60,7 +65,21 @@ export function Portal({ children }: { children: ReactNode }) {
   const goToSignIn = useCallback(() => router.replace(signInHref(pathname)), [router, pathname]);
 
   return (
-    <SessionGate session={session} onSignedOut={goToSignIn}>
+    <SessionGate
+      session={session}
+      onSignedOut={goToSignIn}
+      registration={(leave) => (
+        <Register
+          port={registration}
+          online={online}
+          onLeave={leave}
+          onRegistered={(organisationId) => {
+            router.replace(HOME_PATH);
+            void session.switchOrganisation(organisationId);
+          }}
+        />
+      )}
+    >
       {(current, notice) => (
         <Workspace
           key={`${current.personId}:${current.currentOrganisationId}`}

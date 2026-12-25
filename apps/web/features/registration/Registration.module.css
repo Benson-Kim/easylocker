@@ -1,0 +1,50 @@
+.page,
+.form,
+.stack,
+.words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.page {
+  gap: var(--el-shell-page-gap);
+  max-width: var(--el-measure-form-width);
+}
+
+.form {
+  gap: var(--el-space-md);
+}
+
+.stack {
+  gap: var(--el-space-xs);
+}
+
+.strong {
+  font-weight: var(--el-font-bold);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}
+
+.option {
+  margin: 0;
+  padding: var(--el-space-sm) var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-control-border);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+}
+
+.chosen {
+  border-color: var(--el-color-ink);
+  box-shadow: inset 0 0 0 var(--el-measure-edge) var(--el-color-ink);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  margin: 0;
+  padding-left: var(--el-space-xl);
+}
