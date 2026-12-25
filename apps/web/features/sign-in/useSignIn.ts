@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation } from "../../lib/api/useMutation";
 import { useClock, useNow } from "../../lib/clock/ClockProvider";
 import {
-  digitsOf,
+  codeIn,
   emptyValues,
   problemsIn,
   refusalIn,
@@ -21,9 +21,17 @@ export interface SignInOptions {
   onSignedIn: () => void;
   online: boolean;
   startsWith?: SignInMethod;
+  /** The way in that was used last on this device. Never the number or the address. */
+  lastMethod?: LastMethod;
 }
 
-export function useSignIn({ port, onSignedIn, online, startsWith = "password" }: SignInOptions) {
+export interface LastMethod {
+  read: () => SignInMethod | null;
+  write: (method: SignInMethod) => void;
+}
+
+export function useSignIn(options: SignInOptions) {
+  const { port, onSignedIn, online, startsWith = "phone", lastMethod } = options;
   const clock = useClock();
   const now = useNow();
   const [method, setMethod] = useState<SignInMethod>(startsWith);
@@ -35,9 +43,12 @@ export function useSignIn({ port, onSignedIn, online, startsWith = "password" }:
   const [isStaffCodeSent, setIsStaffCodeSent] = useState(false);
   const [isPasswordNeeded, setIsPasswordNeeded] = useState(false);
   const [isDone, setIsDone] = useState(false);
+  /** Counts the times something was found wrong, so the page can go to it each time. */
+  const [corrections, setCorrections] = useState(0);
 
   const done = () => {
     setIsDone(true);
+    lastMethod?.write(method);
     setValues(emptyValues);
     onSignedIn();
   };
@@ -69,7 +80,9 @@ export function useSignIn({ port, onSignedIn, online, startsWith = "password" }:
   const accept = (fields: readonly SignInField[]) => {
     const found = problemsIn(values, fields);
     setProblems(found);
-    return Object.keys(found).length === 0;
+    const isRight = Object.keys(found).length === 0;
+    if (!isRight) setCorrections((count) => count + 1);
+    return isRight;
   };
   const resetAll = () => {
     setProblems({});
@@ -92,7 +105,7 @@ export function useSignIn({ port, onSignedIn, online, startsWith = "password" }:
     void password.run({
       email,
       password: values.password,
-      ...(fields.includes("code") ? { code: digitsOf(values.code) } : {}),
+      ...(fields.includes("code") ? { code: codeIn(values.code) ?? "" } : {}),
     });
   };
 
@@ -108,12 +121,18 @@ export function useSignIn({ port, onSignedIn, online, startsWith = "password" }:
     isWaitingForCode,
     isBusy: isDone || [password, code, request].some(({ state }) => state.kind === "running"),
     change: (field: SignInField, value: string) => {
-      setValues((before) => ({ ...before, [field]: value }));
+      const kept = field === "code" ? (codeIn(value) ?? value) : value;
+      setValues((before) => ({ ...before, [field]: kept }));
       setProblems((before) =>
         Object.fromEntries(Object.entries(before).filter(([name]) => name !== field)),
       );
     },
+    corrections,
     choose: startAgain,
+    recallMethod: () => {
+      const last = lastMethod?.read();
+      if (last) setMethod(last);
+    },
     askForStaffCode: () => sendPassword(["email", "password"]),
     changePhone: () => {
       resetAll();
@@ -128,7 +147,7 @@ export function useSignIn({ port, onSignedIn, online, startsWith = "password" }:
       } else if (!isWaitingForCode) {
         if (accept(["phone"])) void request.run(values.phone.trim());
       } else if (accept(["code"])) {
-        void code.run({ phone: values.phone.trim(), code: digitsOf(values.code) });
+        void code.run({ phone: values.phone.trim(), code: codeIn(values.code) ?? "" });
       }
     },
   };

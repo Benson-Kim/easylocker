@@ -575,7 +575,7 @@ export const sellerEn = {
   "demo.state.notActive": "Organisation not approved yet",
   "demo.screen.A1": "A1 Sign in",
   "demo.state.wrong": "Wrong details",
-  "demo.state.phone": "Phone number",
+  "demo.state.password": "Email and password",
   "demo.state.code": "Code sent",
   "demo.state.codeWrong": "Code wrong or expired",
   "demo.state.tooMany": "Too many tries",

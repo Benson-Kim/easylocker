@@ -10,6 +10,7 @@ import { announceSessionChange } from "../session/sessionChannel";
 import { signInAdapter } from "../sign-in/adapter";
 import { SignIn } from "../sign-in/SignIn";
 import { openDeviceDrafts } from "./deviceStore";
+import { deviceLastMethod } from "./lastMethod";
 
 /** `next` has already been checked to be a page of this site. */
 export function SignInPage({ next }: { next: string }) {
@@ -24,6 +25,7 @@ export function SignInPage({ next }: { next: string }) {
     <SignIn
       port={port}
       online={online}
+      lastMethod={deviceLastMethod}
       onSignedIn={() => {
         announceSessionChange();
         router.replace(next);

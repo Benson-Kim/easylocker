@@ -20,7 +20,7 @@ import { formatReference } from "../../lib/format/reference";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { PublicPage } from "../shell/PublicPage";
-import { CODE_LENGTH, isSignInField, type SignInMethod, type SignInRefusal } from "./model";
+import { codeIn, isSignInField, type SignInMethod, type SignInRefusal } from "./model";
 import styles from "./SignInView.module.css";
 import type { SignInWorkflow } from "./useSignIn";
 
@@ -166,6 +166,9 @@ function PhoneField({ workflow }: { workflow: SignInWorkflow }) {
   );
 }
 
+/** Long enough for the whole message, which people copy more easily than six digits of it. */
+const LONGEST_MESSAGE = 1_000;
+
 function CodeField({ workflow }: { workflow: SignInWorkflow }) {
   const { t } = useLanguage();
   const { values, problems, isStaffCodeSent, change } = workflow;
@@ -183,10 +186,17 @@ function CodeField({ workflow }: { workflow: SignInWorkflow }) {
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={CODE_LENGTH + 2}
+            maxLength={LONGEST_MESSAGE}
             autoFocus
             value={values.code}
             onChange={(event) => change("code", event.target.value)}
+            onPaste={(event) => {
+              // The field would join the lines of the message, and the numbers on them.
+              const code = codeIn(event.clipboardData.getData("text"));
+              if (code === null) return;
+              event.preventDefault();
+              change("code", code);
+            }}
           />
         )}
       </Field>
@@ -194,7 +204,7 @@ function CodeField({ workflow }: { workflow: SignInWorkflow }) {
   );
 }
 
-const METHODS = ["password", "phone"] as const;
+const METHODS = ["phone", "password"] as const;
 
 export function SignInView(workflow: SignInWorkflow) {
   const {
@@ -211,6 +221,8 @@ export function SignInView(workflow: SignInWorkflow) {
     changePhone,
     askForCode,
     askForStaffCode,
+    recallMethod,
+    corrections,
   } = workflow;
   const { t } = useLanguage();
   const isCodeStep = isWaitingForCode || isStaffCodeSent;
@@ -218,12 +230,19 @@ export function SignInView(workflow: SignInWorkflow) {
   const form = useRef<HTMLFormElement>(null);
   const adoptTyped = useEffectEvent(() => {
     if (!form.current) return;
+    let isEmpty = true;
     for (const [name, value] of new FormData(form.current)) {
-      if (isSignInField(name) && typeof value === "string" && value) change(name, value);
+      if (!isSignInField(name) || typeof value !== "string" || !value) continue;
+      isEmpty = false;
+      change(name, value);
     }
+    if (isEmpty) recallMethod();
   });
   // On a slow phone people, and password managers, fill the form before the page is ready.
   useEffect(() => adoptTyped(), []);
+  useEffect(() => {
+    if (corrections > 0) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [corrections]);
   const onSubmit = (event: SyntheticEvent) => {
     event.preventDefault();
     submit();

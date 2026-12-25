@@ -12,7 +12,7 @@ import { demoScreen, type DemoScreenProps } from "./types";
 
 const states = {
   ready: { label: "demo.state.ready" },
-  phone: { label: "demo.state.phone" },
+  password: { label: "demo.state.password" },
   code: { label: "demo.state.code" },
   codeWrong: { label: "demo.state.codeWrong" },
   staffCode: { label: "demo.state.staffCode" },
@@ -75,7 +75,7 @@ function Screen({ state, online }: DemoScreenProps<State>) {
     <SignIn
       port={port}
       online={online}
-      startsWith={state === "phone" || state.startsWith("code") ? "phone" : "password"}
+      startsWith={state === "ready" || state.startsWith("code") ? "phone" : "password"}
       onSignedIn={() => setIsDone(true)}
     />
   );

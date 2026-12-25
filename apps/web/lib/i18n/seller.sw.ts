@@ -582,7 +582,7 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "demo.state.notActive": "Shirika bado halijaidhinishwa",
   "demo.screen.A1": "A1 Kuingia",
   "demo.state.wrong": "Maelezo si sahihi",
-  "demo.state.phone": "Namba ya simu",
+  "demo.state.password": "Barua pepe na nenosiri",
   "demo.state.code": "Msimbo umetumwa",
   "demo.state.codeWrong": "Msimbo si sahihi au umeisha",
   "demo.state.tooMany": "Majaribio mengi mno",

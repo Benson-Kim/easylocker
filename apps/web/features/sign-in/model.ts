@@ -19,11 +19,24 @@ const checks: Record<SignInField, (value: string) => MessageKey | null> = {
   password: (value) => (value === "" ? "signIn.problem.password" : null),
   phone: (value) =>
     normalisePhone(value, DEFAULT_COUNTRY) === null ? "signIn.problem.phone" : null,
-  code: (value) => (digitsOf(value).length === CODE_LENGTH ? null : "signIn.problem.code"),
+  code: (value) => (codeIn(value) === null ? "signIn.problem.code" : null),
 };
 
-export function digitsOf(code: string): string {
-  return code.replace(/\D/g, "");
+/** Digits written together or in groups, such as `123 456` or `123-456`. */
+const NUMBERS = /\d(?:[ \u00a0-]?\d)*/g;
+
+/**
+ * The code in what someone typed or pasted, which may be the whole message. Null when there is
+ * none, and also when there are two that differ: only the person can say which one it is.
+ */
+export function codeIn(text: string): string | null {
+  const codes = new Set(
+    [...text.matchAll(NUMBERS)]
+      .map(([number]) => number.replace(/\D/g, ""))
+      .filter((digits) => digits.length === CODE_LENGTH),
+  );
+  const [only] = codes;
+  return codes.size === 1 && only !== undefined ? only : null;
 }
 
 export type SignInProblems = Partial<Record<SignInField, MessageKey>>;

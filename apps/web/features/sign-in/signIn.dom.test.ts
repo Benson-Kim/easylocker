@@ -16,6 +16,7 @@ import {
 } from "../../lib/testing/page";
 import { createApiClient } from "../../lib/api/client";
 import { signInAdapter } from "./adapter";
+import { codeIn } from "./model";
 import type { SignInPort } from "./port";
 import { SignIn } from "./SignIn";
 
@@ -28,6 +29,7 @@ const port = {
 };
 const onSignedIn = vi.fn();
 const open = (online = true) => showPage(createElement(SignIn, { port, onSignedIn, online }));
+const byPassword = () => press(screen.getByRole("radio", { name: "Email and password" }));
 const submit = () => press(button(/^(Sign in|Send a code)$/));
 
 beforeEach(() => {
@@ -42,6 +44,7 @@ afterEach(() => {
 });
 
 async function tryPassword(email = "a@example.com") {
+  if (!screen.queryByLabelText("Email")) await byPassword();
   type("Email", email);
   type("Password", "a wrong secret");
   await submit();
@@ -55,6 +58,7 @@ async function reachCode() {
 
 test("without a network nothing is sent, and the page says why", async () => {
   open(false);
+  await byPassword();
   expect(screen.getByText("You are offline")).toBeTruthy();
   expect(button("Sign in")).toHaveProperty("disabled", true);
   expect(screen.getByText("You need a network to sign in.")).toBeTruthy();
@@ -62,6 +66,7 @@ test("without a network nothing is sent, and the page says why", async () => {
 
 test("the password can be read before it is sent", async () => {
   open();
+  await byPassword();
   type("Password", "a wrong secret");
   expect(field("Password").type).toBe("password");
   await press(button("Show the password"));
@@ -81,29 +86,24 @@ describe("with a password", () => {
   });
 
   test("what was typed before the page was ready is kept and sent", async () => {
-    const page = pageElement(createElement(SignIn, { port, onSignedIn, online: true }));
+    const lastMethod = { read: () => "password" as const, write: vi.fn() };
+    const page = pageElement(createElement(SignIn, { port, onSignedIn, online: true, lastMethod }));
     const container = document.body.appendChild(document.createElement("div"));
     container.innerHTML = renderToString(page);
-    for (const [name, value] of [
-      ["email", "early@example.com"],
-      ["password", "early secret"],
-    ] as const) {
-      const input = container.querySelector<HTMLInputElement>(`input[name=${name}]`);
-      if (input) input.value = value;
-    }
+    const early = container.querySelector<HTMLInputElement>("input[name=phone]");
+    if (early) early.value = "0712 000 111";
     render(page, { container, hydrate: true });
     await submit();
-    expect(port.withPassword).toHaveBeenCalledWith(
-      { email: "early@example.com", password: "early secret" },
-      expect.any(String),
-    );
+    expect(port.requestCode).toHaveBeenCalledWith("0712 000 111", expect.any(String));
     container.remove();
   });
 
   test("asks for what is missing before sending anything", async () => {
     open();
+    await byPassword();
     await submit();
     expect(screen.getAllByRole("alert")).toHaveLength(2);
+    expect(document.activeElement).toBe(field("Email"));
     expect(port.withPassword).not.toHaveBeenCalled();
   });
 
@@ -216,10 +216,81 @@ describe("with a phone and a code", () => {
 
   test("a forgotten password leads to a code", async () => {
     open();
+    await byPassword();
     await press(button("Use a code"));
     expect(field("Phone number")).toBeTruthy();
     fireEvent.submit(document.querySelector("form") as HTMLFormElement);
     expect(port.requestCode).not.toHaveBeenCalled();
+  });
+});
+
+describe("the way in", () => {
+  const chosen = () =>
+    screen.getAllByRole<HTMLInputElement>("radio").find(({ checked }) => checked)?.labels?.[0]
+      ?.textContent;
+
+  test("is by phone first, and then the one that worked last", async () => {
+    open();
+    expect(screen.getAllByRole("radio")[0]?.closest("label")?.textContent).toBe("Phone and code");
+    expect(chosen()).toBe("Phone and code");
+    cleanup();
+    let kept: "phone" | "password" | null = null;
+    const lastMethod = {
+      read: () => kept,
+      write: vi.fn((method: "phone" | "password") => void (kept = method)),
+    };
+    const page = () =>
+      showPage(createElement(SignIn, { port, onSignedIn, online: true, lastMethod }));
+    page();
+    await tryPassword();
+    expect(lastMethod.write.mock.calls).toEqual([["password"]]);
+    cleanup();
+    page();
+    expect(chosen()).toBe("Email and password");
+  });
+});
+
+describe("the code in a message", () => {
+  test.each([
+    ["123456", "123456"],
+    ["123 456", "123456"],
+    ["123-456", "123456"],
+    ["Your code is 123 456. It works for 5 minutes. Do not share it.", "123456"],
+    ["Msimbo wako ni 123456. Usimpe mtu yeyote.\n\n@easylocker.example #123456", "123456"],
+    ["Your code is 123456\n5 minutes left", "123456"],
+    ["Call 0712 345 678 or use 123456", "123456"],
+    ["Old code 111111, new code 222222", null],
+    ["Ref 12, code 3456", null],
+    ["1234567", null],
+    ["", null],
+  ])("%j gives %j", (text, code) => {
+    expect(codeIn(text)).toBe(code);
+  });
+
+  test("a pasted message leaves only the code, and it is what is sent", async () => {
+    open();
+    await reachCode();
+    const box = field("Code from the SMS");
+    fireEvent.paste(box, {
+      clipboardData: { getData: () => "Your code is 123 456\n5 minutes left" },
+    });
+    expect(box.value).toBe("123456");
+    type("Code from the SMS", "Your code is 654 321. Do not share it.");
+    expect(box.value).toBe("654321");
+    await submit();
+    expect(port.withCode).toHaveBeenCalledWith(
+      { phone: "0712 000 111", code: "654321" },
+      expect.any(String),
+    );
+  });
+
+  test("two codes are left for the person to choose from", async () => {
+    open();
+    await reachCode();
+    type("Code from the SMS", "Old code 111111, new code 222222");
+    await submit();
+    expect(screen.getByText("Type the 6 digits from the SMS.")).toBeTruthy();
+    expect(port.withCode).not.toHaveBeenCalled();
   });
 });
 

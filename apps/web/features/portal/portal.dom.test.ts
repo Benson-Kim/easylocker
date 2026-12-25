@@ -491,6 +491,7 @@ test("no script on the page can read the session token", async () => {
   Object.assign(server, { signedIn: false });
   cookies.jar = "";
   showPage(createElement(SignInPage, { next: "/parcels" }));
+  await press(screen.getByRole("radio", { name: "Email and password" }));
   type("Email", "a@example.com");
   type("Password", "right secret");
   await press(button("Sign in"));
@@ -511,6 +512,7 @@ test("no script on the page can read the session token", async () => {
     JSON.stringify({ ...window.localStorage }),
     JSON.stringify({ ...window.sessionStorage }),
   ];
+  expect(window.localStorage.getItem("sign-in-method:1")).toBe("password");
   expect(answers.length).toBeGreaterThan(2);
   for (const text of readable) expect(text).not.toContain(TOKEN);
 });
