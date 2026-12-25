@@ -187,6 +187,27 @@ describe("allow-list", () => {
 });
 
 describe("forwarding", () => {
+  test("one organisation and one recipient can be read, and neither can be deleted", async () => {
+    const { answer, upstream } = open();
+    for (const path of [`/organisations/${ID}`, `/recipients/${ID}`]) {
+      expect((await answer(request("GET", path))).status, path).toBe(200);
+      const gone = await answer(request("DELETE", path, { origin: ORIGIN }));
+      expect(await codeOf(gone), path).toBe("not_forwarded");
+    }
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  test("registering needs a session and passes the tax number on without logging it", async () => {
+    const { answer, upstream, entries } = open();
+    const body = { name: "Njeri", tax_id: { kind: "KRA_PIN", value: "P000000000X" } };
+    const signedOut = await answer(write("/organisations", body, { cookie: "language=en" }));
+    expect(signedOut.status).toBe(401);
+    expect(upstream).not.toHaveBeenCalled();
+    expect((await answer(write("/organisations", body))).status).toBe(200);
+    expect(upstream.mock.calls[0]?.[1].body).toBe(JSON.stringify(body));
+    expect(JSON.stringify(entries)).not.toContain("P000000000X");
+  });
+
   test("carries the request id, the idempotency key and the believable client address", async () => {
     const { answer, upstream } = open();
     await answer(
