@@ -57,6 +57,17 @@ def test_booking_records_the_quote_and_starts_with_the_seller(world):
     assert kinds(parcel) == [events.ParcelBooked]
 
 
+def test_a_parcel_without_a_fee_waits_for_no_payment(world):
+    free = replace(world.option(), platform_fee=world.money(0))
+
+    parcel = Parcel.book(world.booking(option=free), world.now)
+
+    assert (parcel.status, parcel.version) == ("READY", 1)
+    booked, ready = parcel.pull_events()
+    assert (booked.header.to_status, ready.header.to_status) == ("BOOKED", "READY")
+    assert (type(ready).__name__, ready.header.from_status) == ("ParcelReady", "BOOKED")
+
+
 def test_booking_guards(world):
     late = world.now + HOUR
     with pytest.raises(errors.QuoteExpiredError):

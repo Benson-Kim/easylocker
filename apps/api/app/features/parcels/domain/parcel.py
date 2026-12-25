@@ -141,9 +141,11 @@ class Parcel:
 
     @classmethod
     def book(cls, booking: Booking, now: datetime) -> "Parcel":
+        """Without a platform fee there is no payment to wait for, so it is ready at once."""
         require_aware(now)
         option = booking.option
         option.require_usable(booking.size, now)
+        owes_nothing = option.platform_fee.is_zero
         parcel = cls(
             ParcelRecord(
                 id=booking.parcel_id,
@@ -159,7 +161,7 @@ class Parcel:
                 price=option.price,
                 destination=option.destination,
                 expected_on_delivery=booking.expected_on_delivery,
-                status="BOOKED",
+                status="READY" if owes_nothing else "BOOKED",
                 holder=Holder("SELLER", booking.seller_organisation_id),
                 route=Route.planned(option.legs),
                 acceptance=booking.acceptance,
@@ -174,6 +176,9 @@ class Parcel:
                 destination_kind=option.destination.kind,
             )
         )
+        if owes_nothing:
+            header = events.EventHeader(booking.parcel_id, 1, "BOOKED", "READY", now, now)
+            parcel._events.append(events.ParcelReady(header=header))
         return parcel
 
     @property

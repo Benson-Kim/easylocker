@@ -10,7 +10,7 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 
 | From | Command | Guard | To | Who | Events |
 |---|---|---|---|---|---|
-| — | `book` | Quote valid and from the area of the seller's collection address; fits the chosen option; contents and value declared; none of the refused goods; prohibited-items accepted; recipient phone confirmed; within the seller's limits; the first parcels pass a staffed point | `BOOKED` | Seller, carrier desk (walk-in) | `ParcelBooked` |
+| — | `book` | Quote valid and from the area of the seller's collection address; fits the chosen option; contents and value declared; none of the refused goods; prohibited-items accepted; recipient phone confirmed; within the seller's limits; the first parcels pass a staffed point | `BOOKED`; `READY` at once when there is no platform fee | Seller, carrier desk (walk-in) | `ParcelBooked`; `ParcelReady` as well without a fee |
 | `BOOKED` | `confirm_fee` | Platform fee `PAID`, or seller's fee balance covers it | `READY` | Payment applier | `ParcelReady` |
 | `BOOKED`, `READY` | `cancel` | No custody event applied yet | `CANCELLED` | Seller, operations | `ParcelCancelled` |
 | `BOOKED`, `READY` | `recipient_refuse` | Before first custody event | `CANCELLED` | Recipient (link, USSD) | `ParcelRefusedBeforeDispatch` |
