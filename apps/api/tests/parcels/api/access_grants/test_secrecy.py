@@ -107,6 +107,7 @@ def test_the_console_shows_a_code_only_to_a_person(parcel, codes, inbox, caplog)
 
 def test_a_worker_without_a_provider_does_not_start(monkeypatch) -> None:
     """Codes would be made and never arrive."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://app:x@localhost/x")
     for name, value in {**TEST_KEYS, "environment": "production"}.items():
         monkeypatch.setenv(name.upper(), value)
     delivery_from_settings.cache_clear()

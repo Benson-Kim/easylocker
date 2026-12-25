@@ -144,6 +144,7 @@ def test_whoever_takes_the_parcel_in_secures_its_place_first(market) -> None:
 
 
 def test_a_deployment_without_a_message_provider_does_not_start(monkeypatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://app:x@localhost/x")
     monkeypatch.setenv("ENVIRONMENT", "production")
     notices_from_settings.cache_clear()
     with pytest.raises(NoNoticeSender):
