@@ -43,6 +43,7 @@ ROUTES = {
     "GET /parcels/{parcel_id}": "parcels.read",
     "POST /parcels/{parcel_id}/cancel": "parcels.cancel",
     "POST /parcels/{parcel_id}/return": "parcels.return",
+    "POST /parcels/{parcel_id}/rider": "parcels.dispatch",
     "POST /parcels/{parcel_id}/place": "parcels.book",
     "GET /pay-on-delivery": "parcels.read",
     "GET /pay-on-delivery/till": "parcels.book",

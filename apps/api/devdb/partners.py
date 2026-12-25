@@ -7,7 +7,7 @@ from app.features.parcels.fakes import FakePartners
 from app.features.parcels.wiring import ParcelPartners
 from app.partners import PARCEL_FACTS, PARCEL_PARTNERS
 from app.partners.custody import ParcelsForCustody
-from app.partners.organisations import RegisteredSellers
+from app.partners.organisations import RegisteredRiders, RegisteredSellers
 
 
 def _always(partner: Any) -> Any:
@@ -23,6 +23,7 @@ def stand_ins(fakes: FakePartners) -> ParcelPartners:
         standings=_always(fakes.standings),
         parties=_always(fakes.parties),
         return_legs=_always(fakes.return_legs),
+        riders=RegisteredRiders,
         sellers=RegisteredSellers,
         rules=_always(fakes.rules),
         limit_changes=PARCEL_PARTNERS.limit_changes,

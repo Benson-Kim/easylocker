@@ -405,6 +405,20 @@ def all_hold(
     return holders == set(user_ids)
 
 
+def rides_for(database: Database, user_id: UUID) -> list[UUID]:
+    """The active organisations where this person is a rider now, the longest membership first."""
+    statement = (
+        select(MemberRow.organisation_id)
+        .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .where(RoleRow.key == Role.RIDER.value, MemberRow.status == MemberStatus.ACTIVE.value)
+        .order_by(MemberRow.created_at, MemberRow.id)
+    )
+    active = OrganisationRow.status == OrganisationStatus.ACTIVE.value
+    mine = within(statement, OrganisationRow, active)
+    return list(database.scalars(within(mine, MemberRow, MemberRow.user_id == user_id)))
+
+
 def organisation_status(database: Database, organisation_id: UUID) -> str | None:
     """Holds the organisation's row until the transaction ends, so a suspension either comes
     first and is seen here, or waits for this work to finish."""

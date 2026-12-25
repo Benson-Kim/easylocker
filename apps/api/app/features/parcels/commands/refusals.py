@@ -219,6 +219,14 @@ def return_not_priced() -> Conflict:
     )
 
 
+def rider_not_found() -> NotFound:
+    return NotFound("This rider was not found.", code="rider_not_found")
+
+
+def no_leg_to_give() -> Conflict:
+    return Conflict("No part of this parcel's way is waiting for a rider.", code="no_leg_to_give")
+
+
 def _refusal(error: InvalidParcelDataError | RefusedError) -> AppError:
     match error:
         case PhoneNotConfirmedError():

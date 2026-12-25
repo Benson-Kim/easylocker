@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, Field, model_validator
 
 from app.features.parcels.commands.booking import BookParcel
 from app.features.parcels.commands.changes import CancelParcel, RequestReturn
+from app.features.parcels.commands.dispatching import GiveToRider
 from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.domain.facts import CancelReason
 from app.features.parcels.domain.parcel import Parcel
@@ -39,6 +40,7 @@ from app.features.parcels.wiring import (
     book_parcel,
     booking_throttle,
     cancel_parcel,
+    dispatch,
     parcel_queries,
     request_return,
     secure_place,
@@ -154,6 +156,11 @@ class Cancellation(RequestModel):
 
 class ReturnRequest(RequestModel):
     version: Version
+
+
+class RiderChoice(RequestModel):
+    version: Version
+    rider_id: UUID = Field(description="The person's id. They must ride for an active carrier.")
 
 
 def parcel_filter(
@@ -287,6 +294,26 @@ def ask_for_return(
     return writes.run(
         lambda uow: _standing(uow, partners, request_return(uow, partners).handle(command)),
         permit=lambda uow: request_return(uow, partners).permit(parcel_id),
+        view=ParcelStanding,
+        latest=_latest(writes, partners, parcel_id),
+    )
+
+
+@router.post(
+    "/{parcel_id}/rider",
+    response_model=ParcelStanding,
+    dependencies=[requires(Permission.PARCELS_DISPATCH)],
+)
+def give_to_rider(
+    parcel_id: UUID, sent: RiderChoice, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """Says who fetches or carries the parcel on the next part of its way. Their phone then gets
+    the code they have to check there. Refused with `no_leg_to_give` when a rider is already on
+    the last part, or none is left."""
+    command = GiveToRider(parcel_id, sent.version, sent.rider_id)
+    return writes.run(
+        lambda uow: _standing(uow, partners, dispatch(uow, partners).handle(command)),
+        permit=lambda uow: dispatch(uow, partners).permit(parcel_id),
         view=ParcelStanding,
         latest=_latest(writes, partners, parcel_id),
     )

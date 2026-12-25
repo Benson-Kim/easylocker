@@ -139,6 +139,11 @@ class Route:
         return tuple(leg for leg in self.legs if leg.is_open)
 
     @property
+    def next_to_start(self) -> ParcelLeg | None:
+        """The first open leg that nobody is on yet."""
+        return next((leg for leg in self.open_legs if leg.status != "IN_PROGRESS"), None)
+
+    @property
     def final_leg_has_started(self) -> bool:
         return any(leg.kind == "FINAL" and leg.started_at is not None for leg in self.legs)
 

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from app.features.parcels.commands import refusals
 from app.features.parcels.commands.journal import ParcelJournal
+from app.features.parcels.commands.loading import load_at_version
 from app.features.parcels.commands.refusals import telling_the_person
 from app.features.parcels.domain.facts import CancelReason
 from app.features.parcels.domain.parcel import Parcel
@@ -15,9 +16,7 @@ from app.features.parcels.ports import (
     ReturnLegs,
     ReturnNotPricedError,
 )
-from app.shared.errors import StaleVersion
 from app.shared.request_context import RequestContext
-from app.shared.scope import Scope
 
 
 @dataclass(frozen=True)
@@ -32,15 +31,6 @@ class CancelParcel:
 class RequestReturn:
     parcel_id: UUID
     version: int
-
-
-def _load(parcels: ParcelRepository, scope: Scope, parcel_id: UUID, version: int) -> Parcel:
-    parcel = parcels.get_owned(scope, parcel_id)
-    if parcel is None:
-        raise refusals.parcel_not_found()
-    if parcel.version != version:
-        raise StaleVersion
-    return parcel
 
 
 class CancelParcelHandler:
@@ -64,7 +54,7 @@ class CancelParcelHandler:
 
     def handle(self, command: CancelParcel) -> Parcel:
         scope = self._policy.cancel(self._context.actor)
-        parcel = _load(self._parcels, scope, command.parcel_id, command.version)
+        parcel = load_at_version(self._parcels, scope, command.parcel_id, command.version)
         with telling_the_person():
             parcel.cancel(command.reason, self._context.now(), command.note)
         self._parcels.save(parcel)
@@ -98,7 +88,7 @@ class RequestReturnHandler:
 
     def handle(self, command: RequestReturn) -> Parcel:
         scope = self._policy.request_return(self._context.actor)
-        parcel = _load(self._parcels, scope, command.parcel_id, command.version)
+        parcel = load_at_version(self._parcels, scope, command.parcel_id, command.version)
         grounds = self._grounds(parcel.record)
         if grounds.already_planned:
             raise refusals.return_already_planned()

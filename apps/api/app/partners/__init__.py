@@ -14,6 +14,7 @@ from app.partners.organisations import (
     ApprovedCustody,
     IdentityParties,
     NoFlaggedRecipients,
+    RegisteredRiders,
     RegisteredSellers,
 )
 from app.partners.payments import (
@@ -33,6 +34,7 @@ PARCEL_PARTNERS = ParcelPartners(
     standings=lambda session: NoFlaggedRecipients(),
     parties=IdentityParties,
     return_legs=PricedReturns,
+    riders=RegisteredRiders,
     sellers=RegisteredSellers,
     rules=RulesFromSettings,
     limit_changes=lambda uow: LimitsAsSettings(

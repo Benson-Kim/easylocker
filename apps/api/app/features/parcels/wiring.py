@@ -21,6 +21,7 @@ from app.features.parcels.commands.changes import CancelParcelHandler, RequestRe
 from app.features.parcels.commands.collection_address import CollectionAddressHandler
 from app.features.parcels.commands.deadlines import HeldParcel
 from app.features.parcels.commands.disclosure import DisclosureLog, Shown
+from app.features.parcels.commands.dispatching import DispatchHandler
 from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.commands.new_sellers import NewSellerLimits
 from app.features.parcels.commands.places import PlaceKeeper, SecurePlaceHandler
@@ -39,6 +40,7 @@ from app.features.parcels.ports import (
     Quotes,
     RecipientStandings,
     ReturnLegs,
+    Riders,
     RulesOfSellers,
     Sellers,
     TrackingNumbers,
@@ -74,6 +76,7 @@ class ParcelPartners:
     standings: Callable[[Session], RecipientStandings]
     parties: Callable[[Session], Parties]
     return_legs: Callable[[Session, datetime], ReturnLegs]
+    riders: Callable[[Session], Riders]
     sellers: Callable[[Session], Sellers]
     rules: Callable[[Session, datetime], RulesOfSellers]
     limit_changes: Callable[[UnitOfWork], LimitChanges]
@@ -164,6 +167,12 @@ def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHa
         partners.return_legs(uow.session, uow.context.now()),
         journal(uow),
         attempt_limit=DELIVERY_ATTEMPT_LIMIT,
+    )
+
+
+def dispatch(uow: UnitOfWork, partners: ParcelPartners) -> DispatchHandler:
+    return DispatchHandler(
+        uow.context, ParcelPolicy(), parcels(uow), partners.riders(uow.session), journal(uow)
     )
 
 

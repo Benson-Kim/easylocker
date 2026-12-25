@@ -82,6 +82,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 | `BookParcel` | `seller_not_active`, `quote_not_found`, `no_route`, `quote_expired`, `collection_address_needed`, `pickup_area_mismatch`, `daily_parcel_limit`, `declared_value_needed`, `declared_value_too_high`, `staffed_point_needed`, `drop_off_not_found`, `drop_off_unavailable`, `contents_refused`, `refused_goods_list_changed`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `address_without_area`, `location_not_found`, `location_unavailable`, `no_capacity`, `till_needed`, `recipient_must_prepay`, `pay_on_delivery_paused`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
 | `CancelParcel` | `not_possible_in_this_state`, `stale_version` |
 | `RequestReturn` | `return_not_possible`, `return_already_planned`, `return_not_priced`, `stale_version` |
+| `GiveToRider` | `rider_not_found`, `no_leg_to_give`, `not_possible_in_this_state`, `stale_version` |
 | `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |
 | `AddAddress` | |
 | `SetCollectionAddress` | `address_not_found`, `address_without_area`, `unknown_area`, `stale_version` |
@@ -104,7 +105,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 
 ## Permissions
 
-`parcels.read`, `parcels.book`, `parcels.cancel`, `parcels.return`, `recipients.read`, `recipients.manage`. Identity's registry says which roles hold them. Each route names one, and `ParcelPolicy` turns it into the records it reaches: one seller's, or every seller's for the operator's staff.
+`parcels.read`, `parcels.book`, `parcels.cancel`, `parcels.return`, `parcels.dispatch`, `recipients.read`, `recipients.manage`. Identity's registry says which roles hold them. Each route names one, and `ParcelPolicy` turns it into the records it reaches: one seller's, or every seller's for the operator's staff.
 
 `can_cancel` and `can_request_return` are true only for someone who holds the permission.
 
@@ -122,6 +123,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 | `PayOnDelivery`, `PaymentStandings` | Pay on delivery, in the booking's own transaction |
 | `RecipientStandings` | Nobody yet: no recipient is flagged |
 | `ReturnLegs` | One leg from where the parcel is to its seller, at the price of a `return` rule in force. Without one the answer is `return_not_priced` |
+| `Riders` | Identity: whoever is a rider of an active organisation. Licences and vetting are not kept yet (I50, I51) |
 
 ### The route rule
 
@@ -145,6 +147,14 @@ The quote and the legs use the same hubs, so what is charged is what is planned.
 A booking that expects an amount needs a till on file (`till_needed`), which is checked before the recipient's number is looked up. The record is written with the parcel. `commands/deadlines.py` holds the parcel for the feature that makes its recipient wait.
 
 `pay_on_delivery_available` in the list, the parcel and the booking receipt says whether the reader's organisation can use it now. `pay_on_delivery_status` says where the payment of a parcel stands.
+
+## The platform fee
+
+A parcel with a platform fee stays `BOOKED`: it gets no collect code, no rider, and cannot be collected. Without a fee it is `READY` as soon as it is booked. To let a paid one go on, these parts are missing. `features/payments` has the payment's own rules and a scripted gateway, and no tables, commands, routes or adapter. It needs a stored payment for each parcel's fee with its provider events, a gateway for a real provider (the prompt to the seller's phone, a callback route that only keeps evidence, and the status query that alone settles a payment), a route where a seller starts or repeats the payment of a booked parcel, a worker job that asks about payments without an answer, and a consumer that calls `Parcel.confirm_fee` with the settled payment under the parcel's lock, which nothing calls today. A payment that arrives for a cancelled parcel has to go to refunds, which do not exist either. A seller's prepaid fee balance would be a second source for the same call. `KnownPayments` in `app/partners/payments.py` then reads the payment and no longer the parcel's state.
+
+## Who carries it next
+
+`POST /parcels/{id}/rider` gives the first leg nobody is on yet to a rider, so that their phone has the code before they get there. Operations do it until jobs exist. It is a plan and not a fact: whoever takes the parcel has it, and the leg then names them. A new rider on a leg to the seller's door makes a new collect code, because the leg is a new one.
 
 ## Limits on booking
 

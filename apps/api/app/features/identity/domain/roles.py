@@ -89,6 +89,7 @@ RULES = MappingProxyType(
             Permission.ORGANISATIONS_REVIEW,
             Permission.ORGANISATIONS_SUSPEND,
             Permission.ORGANISATIONS_UPDATE,
+            Permission.PARCELS_DISPATCH,
             Permission.PARCELS_READ,
             Permission.PLATFORM_RATES_MANAGE,
             Permission.POINT_TERMS_MANAGE,

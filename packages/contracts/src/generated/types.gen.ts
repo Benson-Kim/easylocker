@@ -89,6 +89,7 @@ export type Permission =
   | "organisations.update"
   | "parcels.book"
   | "parcels.cancel"
+  | "parcels.dispatch"
   | "parcels.read"
   | "parcels.return"
   | "pay_on_delivery.answer"
@@ -3455,6 +3456,22 @@ export interface RevokeDevice {
   version: number;
 }
 
+/** RiderChoice */
+export interface RiderChoice {
+  /**
+   * Rider Id
+   * The person's id. They must ride for an active carrier.
+   * @format uuid
+   */
+  rider_id: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** RoleChange */
 export interface RoleChange {
   /**
@@ -6153,6 +6170,36 @@ export namespace Parcels {
     };
     export type RequestQuery = {};
     export type RequestBody = ReturnRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ParcelStanding;
+  }
+
+  /**
+   * @description Says who fetches or carries the parcel on the next part of its way. Their phone then gets the code they have to check there. Refused with `no_leg_to_give` when a rider is already on the last part, or none is left.
+   * @tags parcels
+   * @name GiveToRiderParcelsParcelIdRiderPost
+   * @summary Give To Rider
+   * @request POST:/parcels/{parcel_id}/rider
+   * @secure
+   */
+  export namespace GiveToRiderParcelsParcelIdRiderPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RiderChoice;
     export type RequestHeaders = {
       /**
        * Idempotency-Key

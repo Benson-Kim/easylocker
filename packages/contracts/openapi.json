@@ -6263,6 +6263,7 @@
           "organisations.update",
           "parcels.book",
           "parcels.cancel",
+          "parcels.dispatch",
           "parcels.read",
           "parcels.return",
           "pay_on_delivery.answer",
@@ -7843,6 +7844,29 @@
           "reason"
         ],
         "title": "RevokeDevice",
+        "type": "object"
+      },
+      "RiderChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "rider_id": {
+            "description": "The person's id. They must ride for an active carrier.",
+            "format": "uuid",
+            "title": "Rider Id",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "rider_id"
+        ],
+        "title": "RiderChoice",
         "type": "object"
       },
       "Role": {
@@ -15636,6 +15660,97 @@
           }
         ],
         "summary": "Ask For Return",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/rider": {
+      "post": {
+        "description": "Says who fetches or carries the parcel on the next part of its way. Their phone then gets\nthe code they have to check there. Refused with `no_leg_to_give` when a rider is already on\nthe last part, or none is left.",
+        "operationId": "give_to_rider_parcels__parcel_id__rider_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiderChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelStanding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Give To Rider",
         "tags": [
           "parcels"
         ]

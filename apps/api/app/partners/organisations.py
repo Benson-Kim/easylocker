@@ -1,4 +1,4 @@
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -11,6 +11,7 @@ from app.features.identity.queries import (
     all_hold,
     organisation_names,
     organisation_status,
+    rides_for,
     seller_standing,
 )
 from app.features.parcels.ports import RiderCard
@@ -45,6 +46,16 @@ class IdentityParties:
     def riders(self, rider_ids: Collection[str]) -> Mapping[str, RiderCard]:
         """No rider has a profile yet, so none has a name to show."""
         return {}
+
+
+class RegisteredRiders:
+    """Nobody keeps licences or vetting of riders yet, so only their membership is asked."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def employers_of(self, rider_id: UUID) -> Sequence[str]:
+        return [str(organisation) for organisation in rides_for(self._session, rider_id)]
 
 
 class NoFlaggedRecipients:

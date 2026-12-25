@@ -60,12 +60,12 @@ Notes:
 | From | Command | Guard | To | Who |
 |---|---|---|---|---|
 | — | `plan` | Created with the booking, or by `redirect` or return | `PLANNED` | Parcel aggregate |
-| `PLANNED` | `assign` | Job accepted, or carrier manifest opened | `ASSIGNED` | Job handler |
+| `PLANNED` | `assign` | Job accepted, or carrier manifest opened. Until jobs exist operations name the rider, who must ride for an active organisation | `ASSIGNED` | Job handler, operations |
 | `ASSIGNED` | `start` | Custody event puts the parcel with this leg's carrier | `IN_PROGRESS` | Custody applier |
 | `IN_PROGRESS` | `complete` | Custody event to this leg's destination | `DONE` | Custody applier |
 | `PLANNED`, `ASSIGNED`, `IN_PROGRESS` | `fail` | Reason | `FAILED` | Rider, dispatcher |
 | `PLANNED`, `ASSIGNED` | `replace` | Redirect, return, or the parcel ended | `SUPERSEDED` | Parcel aggregate |
-| `ASSIGNED` | `reassign` | New carrier or rider given; who changed it is recorded. A new leg takes its place | `SUPERSEDED` | Dispatcher |
+| `ASSIGNED` | `reassign` | New carrier or rider given; who changed it is recorded. A new leg takes its place | `SUPERSEDED` | Dispatcher, operations |
 
 ## 3. Custody event (server side)
 

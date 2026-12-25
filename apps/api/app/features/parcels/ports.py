@@ -1,4 +1,4 @@
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -292,6 +292,11 @@ class ReturnLegs(Protocol):
     def plan(self, record: ParcelRecord) -> LegPlan:
         """From where the parcel is now to its seller, priced by the server. Raises
         `ReturnNotPricedError`."""
+
+
+class Riders(Protocol):
+    def employers_of(self, rider_id: UUID) -> Sequence[str]:
+        """The active organisations this person rides for now. Empty for anyone else."""
 
 
 class ParcelPayments(Protocol):
