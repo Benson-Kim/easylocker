@@ -143,7 +143,7 @@ function Saved({ result, form, onAnother }: Of<"saved">) {
   );
 }
 
-function NoReply({ result, form, isAsking, onAskAgain, onDiscard }: Of<"noReply">) {
+function NoReply({ result, form, isAsking, onAskAgain, onAnother, onDiscard }: Of<"noReply">) {
   const { t } = useLanguage();
   const format = useTimeFormat();
   const { isTooOldToAsk, sentAt } = result;
@@ -163,6 +163,9 @@ function NoReply({ result, form, isAsking, onAskAgain, onDiscard }: Of<"noReply"
             </Button>
           )}
           <ButtonLink href={pages.parcels.path}>{t("parcel.goToList")}</ButtonLink>
+          <Button icon={<PlusOutlined aria-hidden />} onClick={onAnother}>
+            {t("book.another")}
+          </Button>
           {isTooOldToAsk ? <DiscardButton onDiscard={onDiscard} /> : null}
         </>
       }

@@ -441,6 +441,17 @@ export const sellerEn = {
   "notifications.RETURNING.title": "Coming back to you",
   "notifications.RETURNING.text": "It did not reach {name}.",
 
+  "book.unfinished.title": "Go on with the parcel for {name}?",
+  "book.unfinished.titleUnnamed": "Go on with the parcel you started?",
+  "book.unfinished.body":
+    "You did not finish it, so it is not booked. It is kept on this device only. Last changed: {when}.",
+  "book.unfinished.deletes": "If you do not go on with it, what you typed is deleted.",
+  "book.unfinished.keepsDraft":
+    "If you do not go on with it, the draft stays as you last saved it.",
+  "book.unfinished.goOn": "Go on with it",
+  "book.unfinished.startAgain": "Start again",
+  "book.unfinished.openOther": "Leave it and open the other parcel",
+
   "demo.screen": "Screen",
   "demo.screen.shell": "Shell and parcel list",
   "demo.screen.A2": "A2 Parcel list",
@@ -519,4 +530,5 @@ export const sellerEn = {
   "demo.state.case": "One case",
   "demo.state.finished": "Resolved",
   "demo.state.markUnknown": "Marking as read gets no answer",
+  "demo.state.unfinished": "Left half typed",
 } as const;

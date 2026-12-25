@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { FailureState } from "../../components/FailureState";
@@ -11,11 +11,15 @@ import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
 import { useLoad } from "../../lib/useLoad";
 import { Booking, BookingNotAllowed } from "../booking/Booking";
-import { type Draft, newDraft } from "../booking/drafts";
+import { newDraft } from "../booking/drafts";
 import type { BookingForm } from "../booking/model";
+import { type Opened, type Opening, openingOf } from "../booking/opening";
+import { UnfinishedQuestion } from "../booking/UnfinishedQuestion";
 import { formLike, formTo, labelHref } from "./model";
 import { Permitted } from "./Permitted";
 import { useWorkspace } from "./WorkspaceContext";
+
+const emptyBooking: Opened = { kind: "open", draft: null, step: "recipient" };
 
 interface BookingPageProps {
   draftId: string | null;
@@ -29,31 +33,49 @@ function BookingPage({ draftId, copied = null, isReview = false }: BookingPagePr
   const clock = useClock();
   const router = useRouter();
   const workspace = useWorkspace();
-  const { organisation, outbox, booking, online, work, collectionArea } = workspace;
-  const [initial] = useState<Draft | null>(() => {
-    if (copied) return newDraft(newIdempotencyKey, clock(), copied);
-    if (draftId === null) return work.current;
-    if (work.current?.id === draftId) return work.current;
-    return outbox.drafts.find(({ id }) => id === draftId) ?? null;
+  const { organisation, outbox, booking, online, collectionArea } = workspace;
+  const [opening, setOpening] = useState<Opening>(() => {
+    const wanted = copied
+      ? newDraft(newIdempotencyKey, clock(), copied)
+      : (outbox.drafts.find(({ id }) => id === draftId) ?? null);
+    return openingOf({
+      unfinished: outbox.unfinished(),
+      drafts: outbox.drafts,
+      wanted,
+      step: wanted && isReview ? "review" : "recipient",
+    });
   });
+  const [isAnswered, setIsAnswered] = useState(false);
   const [round, setRound] = useState(0);
-  const onWork = useCallback(
-    (draft: Draft | null) => {
-      work.current = draft;
-    },
-    [work],
-  );
   const { permissions } = organisation;
+  if (opening.kind === "ask") {
+    const { unfinished, otherwise } = opening;
+    const answer = (chosen: Opened) => {
+      setIsAnswered(true);
+      setOpening(chosen);
+    };
+    return (
+      <UnfinishedQuestion
+        question={opening}
+        onGoOn={() => answer({ kind: "open", ...unfinished })}
+        onGiveUp={() => {
+          outbox.dropUnfinished(unfinished.draft.id);
+          answer(otherwise);
+        }}
+      />
+    );
+  }
+  const { draft, step }: Opened = round === 0 ? opening : emptyBooking;
   return (
     <Booking
       key={round}
       port={booking}
       outbox={outbox}
       online={online}
-      initial={round === 0 ? initial : null}
-      startsAt={round === 0 && initial && isReview ? "review" : "recipient"}
+      initial={draft}
+      startsAt={step}
+      takesFocus={round > 0 || isAnswered}
       collectionArea={collectionArea}
-      onWork={onWork}
       labelHref={labelHref}
       onSessionLost={workspace.reloadSession}
       access={{

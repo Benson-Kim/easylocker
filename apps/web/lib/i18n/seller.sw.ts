@@ -447,6 +447,16 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "notifications.RETURNING.title": "Kinarudi kwako",
   "notifications.RETURNING.text": "Hakikumfikia {name}.",
 
+  "book.unfinished.title": "Uendelee na kifurushi cha {name}?",
+  "book.unfinished.titleUnnamed": "Uendelee na kifurushi ulichoanza?",
+  "book.unfinished.body":
+    "Hukukimaliza, kwa hiyo hakijasajiliwa. Kimehifadhiwa kwenye kifaa hiki tu. Kilibadilishwa mwisho: {when}.",
+  "book.unfinished.deletes": "Usipoendelea nacho, ulichoandika kitafutwa.",
+  "book.unfinished.keepsDraft": "Usipoendelea nacho, rasimu itabaki kama ulivyoihifadhi mwisho.",
+  "book.unfinished.goOn": "Endelea nacho",
+  "book.unfinished.startAgain": "Anza upya",
+  "book.unfinished.openOther": "Kiache na ufungue kifurushi kingine",
+
   "demo.screen": "Skrini",
   "demo.screen.shell": "Fremu na orodha ya vifurushi",
   "demo.screen.A2": "A2 Orodha ya vifurushi",
@@ -525,4 +535,5 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "demo.state.case": "Kesi moja",
   "demo.state.finished": "Imetatuliwa",
   "demo.state.markUnknown": "Kuweka kuwa zimesomwa hakupati jibu",
+  "demo.state.unfinished": "Iliyoachwa nusu",
 };

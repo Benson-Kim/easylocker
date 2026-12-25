@@ -1,12 +1,16 @@
-import type { Draft, DraftOwner, DraftStore } from "./drafts";
-import { emptyForm } from "./model";
+import type { Draft, DraftOwner, DraftStore, Unfinished } from "./drafts";
+import { emptyForm, STEPS } from "./model";
 
-const PREFIX = "booking-drafts:1:";
+const DRAFTS = "booking-drafts:1:";
+const UNFINISHED = "booking-unfinished:1:";
 type DeviceStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 
-const personPrefix = (personId: string) => `${PREFIX}${personId}:`;
-const keyOf = ({ personId, organisationId }: DraftOwner) =>
-  `${personPrefix(personId)}${organisationId}`;
+const keyIn =
+  (prefix: string) =>
+  ({ personId, organisationId }: DraftOwner) =>
+    `${prefix}${personId}:${organisationId}`;
+const keyOf = keyIn(DRAFTS);
+const unfinishedKeyOf = keyIn(UNFINISHED);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -42,6 +46,21 @@ function parse(text: string | null): Draft[] {
   }
 }
 
+function parseUnfinished(text: string | null): Unfinished | null {
+  try {
+    const stored: unknown = JSON.parse(text ?? "null");
+    if (!isRecord(stored)) return null;
+    const draft = withNewFields(stored.draft);
+    const step = STEPS.find((one) => one === stored.step);
+    const { changedAt } = stored;
+    return isDraft(draft) && step && typeof changedAt === "number"
+      ? { draft, step, changedAt }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Always the same list, because a page that is shown a new one each time never settles. */
 const nothing: readonly Draft[] = [];
 
@@ -65,21 +84,37 @@ export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget):
     cache.set(key, { text, drafts });
     return drafts;
   };
-  const write = (key: string, drafts: readonly Draft[]): boolean => {
-    const text = JSON.stringify(drafts);
+  /** `text` is null when there is nothing left to keep. */
+  const put = (key: string, text: string | null): boolean => {
     memory.delete(key);
     try {
-      if (drafts.length === 0) storage().removeItem(key);
+      if (text === null) storage().removeItem(key);
       else storage().setItem(key, text);
       return true;
     } catch {
-      memory.set(key, text);
+      memory.set(key, text ?? "");
       return false;
-    } finally {
-      announce();
     }
   };
-  const keysOf = (personId: string): string[] => {
+  const write = (key: string, drafts: readonly Draft[]): boolean => {
+    const isKept = put(key, drafts.length === 0 ? null : JSON.stringify(drafts));
+    announce();
+    return isKept;
+  };
+  const readUnfinished = (owner: DraftOwner): Unfinished | null => {
+    const key = unfinishedKeyOf(owner);
+    const held = memory.get(key);
+    if (held !== undefined) return parseUnfinished(held);
+    try {
+      return parseUnfinished(storage().getItem(key));
+    } catch {
+      return null;
+    }
+  };
+  const dropUnfinished = (owner: DraftOwner, draftId: string) => {
+    if (readUnfinished(owner)?.draft.id === draftId) put(unfinishedKeyOf(owner), null);
+  };
+  const keysOf = (prefix: string, personId: string): string[] => {
     const known = new Set(memory.keys());
     try {
       const device = storage();
@@ -87,18 +122,18 @@ export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget):
     } catch {
       // The browser keeps nothing, so memory is all there is.
     }
-    return [...known].filter((key) => key.startsWith(personPrefix(personId)));
+    return [...known].filter((key) => key.startsWith(`${prefix}${personId}:`));
   };
 
   return {
     list: (owner) => read(keyOf(owner)),
     countElsewhere: (owner) =>
-      keysOf(owner.personId)
+      keysOf(DRAFTS, owner.personId)
         .filter((key) => key !== keyOf(owner))
         .reduce((total, key) => total + read(key).length, 0),
     isReadable: () => {
       try {
-        storage().getItem(PREFIX);
+        storage().getItem(DRAFTS);
         return true;
       } catch {
         return false;
@@ -113,8 +148,15 @@ export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget):
         keyOf(owner),
         read(keyOf(owner)).filter(({ id }) => id !== draftId),
       );
+      dropUnfinished(owner, draftId);
     },
-    removeAllOf: (personId) => keysOf(personId).forEach((key) => write(key, [])),
+    removeAllOf: (personId) => {
+      keysOf(UNFINISHED, personId).forEach((key) => put(key, null));
+      keysOf(DRAFTS, personId).forEach((key) => write(key, []));
+    },
+    unfinished: readUnfinished,
+    keepUnfinished: (owner, unfinished) => put(unfinishedKeyOf(owner), JSON.stringify(unfinished)),
+    dropUnfinished,
     subscribe: (onChange) => {
       listeners.add(onChange);
       target.addEventListener("storage", onChange);

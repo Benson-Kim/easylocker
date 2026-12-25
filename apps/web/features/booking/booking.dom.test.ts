@@ -40,7 +40,6 @@ const owner = { personId: "p", organisationId: "o" };
 let storage = fakeStorage();
 let store = deviceDrafts(() => storage, window);
 let port = fakeBookingPort();
-const onWork = vi.fn();
 const onSessionLost = vi.fn();
 const collectionArea = { read: () => "", write: vi.fn() };
 
@@ -64,7 +63,6 @@ function Page({ initial, online = true, startsAt }: PageProps) {
     online,
     initial: round === 0 ? initial : null,
     collectionArea,
-    onWork,
     onSessionLost,
     access: { canPick: true, canSave: true, canSetCollection },
     onAnother: () => setRound(round + 1),
@@ -132,6 +130,61 @@ describe("the page that says what happened", () => {
   });
 });
 
+describe("work that is not finished", () => {
+  const leaves = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented ? "warned" : "quiet";
+  };
+
+  test("is kept as it is typed, with its step and its key, and is no draft", async () => {
+    setScreen("phone");
+    open(null);
+    expect(store.unfinished(owner)).toBeNull();
+    type("Recipient’s name", "Achieng");
+    const first = store.unfinished(owner);
+    expect(first).toMatchObject({ step: "recipient", draft: { form: { name: "Achieng" } } });
+    type("Recipient’s phone number", "0712 000 111");
+    type("Phone number again", "0712 000 111");
+    await press(button(/^Next:/));
+    expect(store.unfinished(owner)).toMatchObject({
+      step: "parcel",
+      draft: { key: first?.draft.key, attempt: null },
+    });
+    expect(kept()).toEqual([]);
+    expect(leaves()).toBe("quiet");
+  });
+
+  test("a stored draft that was only opened is not unfinished work", async () => {
+    store.save(owner, draftOf());
+    open(kept()[0] ?? null);
+    await screen.findByRole("radio", { name: /Next day/ });
+    expect(store.unfinished(owner)).toBeNull();
+    type("Recipient’s name", "Changed");
+    expect(store.unfinished(owner)?.draft.form.name).toBe("Changed");
+    expect(kept()[0]?.form.name).toBe(doorForm.name);
+  });
+
+  test("a browser that refuses to keep it warns before the page is left", () => {
+    store = deviceDrafts(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    }, window);
+    open(null);
+    expect(leaves()).toBe("quiet");
+    type("Recipient’s name", "Achieng");
+    expect(leaves()).toBe("warned");
+  });
+
+  test("while there is no answer it stays, so that the page opens on the attempt again", async () => {
+    port.book.mockRejectedValue(lost());
+    open();
+    await toReview();
+    await press(button("Confirm booking"));
+    await screen.findByText("We do not know yet if this was booked");
+    expect(store.unfinished(owner)?.draft.id).toBe(kept()[0]?.id);
+  });
+});
+
 describe("booking a parcel", () => {
   test("goes from the form through a review to a tracking number", async () => {
     open();
@@ -152,7 +205,7 @@ describe("booking a parcel", () => {
     });
     expect(kept()).toEqual([]);
     expect(collectionArea.write).toHaveBeenCalledWith("Westlands");
-    expect(onWork).toHaveBeenLastCalledWith(null);
+    expect(store.unfinished(owner)).toBeNull();
   });
 
   test("on a phone it is one step at a time, and stops at what is missing", async () => {

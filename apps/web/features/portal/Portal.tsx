@@ -6,7 +6,6 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
 import { HOME_PATH, SIGN_IN_PATH, signInHref } from "../../lib/navigation/returnPath";
-import type { Draft } from "../booking/drafts";
 import { deviceDrafts } from "../booking/draftStorage";
 import { useOnline } from "../../lib/useOnline";
 import { registrationAdapter } from "../registration/adapter";
@@ -23,7 +22,6 @@ export function Portal({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const reload = useRef<() => void>(() => undefined);
-  const work = useRef<Draft | null>(null);
   const person = useRef<string | null>(null);
 
   const [api] = useState(() =>
@@ -50,7 +48,6 @@ export function Portal({ children }: { children: ReactNode }) {
   const session = useSession({
     port,
     onSignedOut: () => {
-      work.current = null;
       if (person.current) store.removeAllOf(person.current);
       forgetCollectionAreas();
       router.replace(SIGN_IN_PATH);
@@ -87,7 +84,6 @@ export function Portal({ children }: { children: ReactNode }) {
           store={store}
           current={current}
           session={session}
-          work={work}
           notice={notice}
         >
           {children}

@@ -73,6 +73,8 @@ export const emptyForm: BookingForm = {
 
 export const SECTIONS = ["recipient", "parcel", "destination", "service", "payment"] as const;
 export type Section = (typeof SECTIONS)[number];
+export const STEPS = [...SECTIONS, "review"] as const;
+export type Step = (typeof STEPS)[number];
 export type Field = Exclude<keyof BookingForm, "saved" | "kind" | "isDroppedOff">;
 export type FieldProblems = Partial<Record<Field, MessageKey>>;
 

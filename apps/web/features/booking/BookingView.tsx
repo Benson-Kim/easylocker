@@ -15,7 +15,7 @@ import { BookingNotices } from "./BookingNotices";
 import { BookingResultView } from "./BookingResultView";
 import { DestinationFields } from "./DestinationFields";
 import { DiscardButton } from "./DiscardButton";
-import { dropOffOf, type Section as SectionId, SECTIONS } from "./model";
+import { dropOffOf, type Section as SectionId, SECTIONS, type Step, STEPS } from "./model";
 import { ParcelFields } from "./ParcelFields";
 import { PaymentFields } from "./PaymentFields";
 import type { BookingPort } from "./port";
@@ -23,9 +23,7 @@ import { PriceSection } from "./PriceSection";
 import { type RecipientAccess, RecipientFields } from "./RecipientFields";
 import { ReviewFields } from "./ReviewFields";
 import { ServiceFields } from "./ServiceFields";
-import type { BookingWorkflow, Step } from "./useBooking";
-
-const STEPS: readonly Step[] = [...SECTIONS, "review"];
+import type { BookingWorkflow } from "./useBooking";
 
 export interface BookingViewProps {
   workflow: BookingWorkflow;
@@ -33,15 +31,17 @@ export interface BookingViewProps {
   access: RecipientAccess & { canSetCollection: boolean };
   /** Where a label can be printed. Left out while there is no such page. */
   labelHref?: ((parcelId: string) => string) | undefined;
+  /** The form takes the place of something else on the same page, so its title is said. */
+  takesFocus?: boolean;
   onAnother: () => void;
   onDiscarded: () => void;
 }
 
 /** Moves to the first field that is wrong, or to the title of a step that has just opened. */
-function useStepFocus({ step, corrections }: BookingWorkflow) {
+function useStepFocus({ step, corrections }: BookingWorkflow, takesFocus: boolean) {
   const page = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const isFirst = useRef(true);
+  const isFirst = useRef(!takesFocus);
   useEffect(() => {
     if (isFirst.current) {
       isFirst.current = false;
@@ -132,11 +132,12 @@ interface HeaderProps {
 }
 
 export function BookingView(props: BookingViewProps) {
-  const { workflow, port, access, labelHref, onAnother, onDiscarded } = props;
+  const { workflow, port, access, labelHref, takesFocus = false } = props;
+  const { onAnother, onDiscarded } = props;
   const { step, result, isStored } = workflow;
   const { t } = useLanguage();
   const isWide = useIsWide();
-  const { page, heading } = useStepFocus(workflow);
+  const { page, heading } = useStepFocus(workflow, takesFocus);
   const discard = () => {
     workflow.discard();
     onDiscarded();
@@ -150,7 +151,10 @@ export function BookingView(props: BookingViewProps) {
         labelHref={labelHref}
         isAsking={workflow.isAsking}
         onAskAgain={workflow.askAgain}
-        onAnother={onAnother}
+        onAnother={() => {
+          workflow.leave();
+          onAnother();
+        }}
         onDiscard={discard}
       />
     );

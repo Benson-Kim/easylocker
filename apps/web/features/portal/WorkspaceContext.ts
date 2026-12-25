@@ -1,8 +1,7 @@
 "use client";
 
-import { createContext, type RefObject, useContext } from "react";
+import { createContext, useContext } from "react";
 
-import type { Draft } from "../booking/drafts";
 import type { BookingPort } from "../booking/port";
 import type { CollectionArea } from "../booking/useBooking";
 import type { Outbox } from "../booking/useOutbox";
@@ -31,8 +30,6 @@ export interface Workspace {
   filters: ParcelFilters;
   setFilters: (filters: ParcelFilters) => void;
   onSynced: (asOf: number) => void;
-  /** The booking being typed, so that a look at another page does not lose it. */
-  work: RefObject<Draft | null>;
   collectionArea: CollectionArea;
   reloadSession: () => void;
 }

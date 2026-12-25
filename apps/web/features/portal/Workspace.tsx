@@ -1,22 +1,14 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import {
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import type { ApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
 import { type PageId, pages } from "../../lib/navigation/entries";
 import { useOnline } from "../../lib/useOnline";
 import { bookingAdapter } from "../booking/adapter";
-import type { Draft, DraftStore } from "../booking/drafts";
+import type { DraftStore } from "../booking/drafts";
 import { useOutbox } from "../booking/useOutbox";
 import { parcelDetailAdapter } from "../parcel-detail/adapter";
 import { parcelListAdapter } from "../parcels/adapter";
@@ -38,8 +30,6 @@ export interface WorkspaceProps {
   store: DraftStore;
   current: CurrentSession;
   session: ReturnType<typeof useSession>;
-  /** Shared with the page that ends the session, which clears it before leaving. */
-  work: RefObject<Draft | null>;
   notice: ReactNode;
   children: ReactNode;
 }
@@ -51,7 +41,7 @@ function pageOf(pathname: string): PageId | null {
 }
 
 export function Workspace(props: WorkspaceProps) {
-  const { api, store, current, session, work, notice, children } = props;
+  const { api, store, current, session, notice, children } = props;
   const clock = useClock();
   const router = useRouter();
   const pathname = usePathname();
@@ -84,19 +74,6 @@ export function Workspace(props: WorkspaceProps) {
   );
   const collectionArea = useMemo(() => deviceCollectionArea(organisationId), [organisationId]);
 
-  const save = useRef(outbox.save);
-  useEffect(() => {
-    save.current = outbox.save;
-  });
-  useEffect(
-    () => () => {
-      // Changing organisation or losing the session must not lose what was typed.
-      if (work.current) save.current(work.current);
-      work.current = null;
-    },
-    [work],
-  );
-
   const { drafts, sending, sent, elsewhere } = outbox;
   const sync = syncState({ online, drafts, sending, sent, elsewhere, lastSyncedAt });
   const value: WorkspaceValue = {
@@ -114,7 +91,6 @@ export function Workspace(props: WorkspaceProps) {
     filters,
     setFilters,
     onSynced,
-    work,
     collectionArea,
     reloadSession: session.reload,
   };

@@ -20,6 +20,7 @@ import {
   quoteRequestOf,
   type Section,
   SECTIONS,
+  type Step,
 } from "./model";
 import {
   type BookingPort,
@@ -32,8 +33,6 @@ import { fieldProblemsFrom, refusalFor, sectionOf } from "./refusals";
 import { useBookingRules } from "./useBookingRules";
 import type { Outbox } from "./useOutbox";
 import { useQuote } from "./useQuote";
-
-export type Step = Section | "review";
 
 export type BookingResult =
   | { kind: "booked"; receipt: Receipt }
@@ -61,15 +60,13 @@ export interface BookingOptions {
   /** A booking to go on with, or null for a new one. */
   initial: Draft | null;
   collectionArea: CollectionArea;
-  /** Told about every change, so work is not lost when the page goes away. Null when none is left. */
-  onWork: (draft: Draft | null) => void;
   /** The session no longer works for this organisation, or has ended. */
   onSessionLost: () => void;
   startsAt?: Step;
 }
 
 export function useBooking(options: BookingOptions) {
-  const { port, outbox, online, initial, collectionArea, onWork, onSessionLost } = options;
+  const { port, outbox, online, initial, collectionArea, onSessionLost } = options;
   const { startsAt = "recipient" } = options;
   const clock = useClock();
   const [held, setDraft] = useState<Draft>(() => {
@@ -130,16 +127,30 @@ export function useBooking(options: BookingOptions) {
     setRefusal({ ...stored.refusal, message: "" });
   }
 
+  const { keepUnfinished, dropUnfinished } = outbox;
+  const isFinished = result !== null && result.kind !== "noReply";
   const hasWork = result === null && isStarted(form);
+  /** A stored draft that was only opened is safe where it is. */
+  const isAsStored = stored !== null && JSON.stringify(stored.form) === JSON.stringify(form);
+  const isKeeping = useRef(false);
+  const isLostOnLeaving = useRef(false);
   useEffect(() => {
-    onWork(hasWork ? draft : null);
-  }, [onWork, hasWork, draft]);
+    if (hasWork && (isKeeping.current || !isAsStored)) {
+      isKeeping.current = true;
+      isLostOnLeaving.current = !keepUnfinished({ draft, step, changedAt: clock() });
+    } else if (isFinished || (result === null && !hasWork)) {
+      isKeeping.current = false;
+      isLostOnLeaving.current = false;
+      dropUnfinished(draft.id);
+    }
+  }, [hasWork, isFinished, isAsStored, result, draft, step, clock, keepUnfinished, dropUnfinished]);
   useEffect(() => {
-    if (!hasWork) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => {
+      if (isLostOnLeaving.current) event.preventDefault();
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [hasWork]);
+  }, []);
 
   const setForm = useCallback((next: BookingForm) => {
     setDraft((before) => ({ ...before, form: next }));
@@ -209,6 +220,7 @@ export function useBooking(options: BookingOptions) {
     };
     const intent = intentFor(current.addressIntent, input, newIdempotencyKey);
     if (current.address?.request === intent.request) return current;
+    setDraft({ ...current, addressIntent: intent });
     try {
       const id = await port.enterAddress(input, intent.key);
       const next = { ...current, addressIntent: null, address: { id, request: intent.request } };
@@ -296,10 +308,9 @@ export function useBooking(options: BookingOptions) {
     isAsking: outbox.sending === draft.id,
     saveForLater,
     checkRecipient: () => isAccepted(["recipient"]),
-    discard: () => {
-      outbox.remove(draft.id);
-      onWork(null);
-    },
+    discard: () => outbox.remove(draft.id),
+    /** An attempt without an answer stays in the drafts, but no longer opens in place of the form. */
+    leave: () => dropUnfinished(draft.id),
   };
 }
 

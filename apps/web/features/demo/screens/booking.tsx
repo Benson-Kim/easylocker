@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 
 import { Booking, BookingNotAllowed } from "../../booking/Booking";
 import type { Draft } from "../../booking/drafts";
-import { emptyForm } from "../../booking/model";
-import type { Step } from "../../booking/useBooking";
+import { emptyForm, type Step } from "../../booking/model";
+import { UnfinishedQuestion } from "../../booking/UnfinishedQuestion";
 import { useOutbox } from "../../booking/useOutbox";
 import { currentOrganisation } from "../../shell/model";
 import { NoPermission } from "../../shell/NoPermission";
@@ -32,6 +32,7 @@ const states = {
   result: { label: "demo.state.result" },
   unknown: { label: "demo.state.unknown" },
   offline: { label: "demo.state.offline", sync: "offlineEmpty" },
+  unfinished: { label: "demo.state.unfinished" },
   draftSaved: { label: "demo.state.draftSaved", sync: "offlineEmpty" },
   notActive: { label: "demo.state.notActive" },
   noPermission: { label: "demo.state.noPermission" },
@@ -82,13 +83,29 @@ function Form({ state, online }: { state: State; online: boolean }) {
       online={online}
       initial={round === 0 ? sampleDraft({ form: form ?? sampleForm }) : null}
       startsAt={round === 0 ? startsAt : "recipient"}
+      takesFocus={round > 0}
       collectionArea={collectionArea}
-      onWork={nothing}
       onSessionLost={nothing}
       access={{ canPick: true, canSave: true, canSetCollection: true }}
       labelHref={() => "/parcels/sample-6/label"}
       onAnother={() => setRound((count) => count + 1)}
       onDiscarded={() => setRound((count) => count + 1)}
+    />
+  );
+}
+
+/** Asks first, and then goes on with the form that was left. */
+function Unfinished({ online }: { online: boolean }) {
+  const [next, setNext] = useState<State | null>(null);
+  if (next) return <Form state={next} online={online} />;
+  const draft = sampleDraft();
+  const unfinished = { draft, step: "destination", changedAt: draft.savedAt } as const;
+  const otherwise = { kind: "open", draft: null, step: "recipient" } as const;
+  return (
+    <UnfinishedQuestion
+      question={{ kind: "ask", unfinished, isStoredToo: false, otherwise }}
+      onGoOn={() => setNext("ready")}
+      onGiveUp={() => setNext("empty")}
     />
   );
 }
@@ -99,6 +116,7 @@ function Screen({ state, session, online }: DemoScreenProps<State>) {
     const { name } = currentOrganisation(session);
     return <NoPermission page="book" organisationName={name} goTo="parcels" />;
   }
+  if (state === "unfinished") return <Unfinished online={online} />;
   return <Form state={state} online={online} />;
 }
 

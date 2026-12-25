@@ -14,6 +14,7 @@ import {
   draftState,
   type DraftStore,
   isKeySpent,
+  type Unfinished,
 } from "./drafts";
 import { type BookingPort, ORGANISATION_CHANGED, type Receipt } from "./port";
 
@@ -150,6 +151,15 @@ export function useOutbox({ store, book, owner, online }: OutboxOptions) {
     askAgain: ask,
     isReadable: store.isReadable,
     save: useCallback((draft: Draft) => store.save(owner, draft), [store, owner]),
+    unfinished: useCallback(() => store.unfinished(owner), [store, owner]),
+    keepUnfinished: useCallback(
+      (unfinished: Unfinished) => store.keepUnfinished(owner, unfinished),
+      [store, owner],
+    ),
+    dropUnfinished: useCallback(
+      (draftId: string) => store.dropUnfinished(owner, draftId),
+      [store, owner],
+    ),
     remove: useCallback((draftId: string) => store.remove(owner, draftId), [store, owner]),
   };
 }

@@ -335,6 +335,11 @@ describe("signing out", () => {
   test("warns about drafts of every organisation, then removes them all", async () => {
     saveDraft(seller.id);
     saveDraft(other.id);
+    const half = newDraft(() => `half-${(made += 1)}`, Date.now(), doorForm);
+    drafts().keepUnfinished(
+      { personId: "person-1", organisationId: seller.id },
+      { draft: half, step: "parcel", changedAt: Date.now() },
+    );
     open(parcels());
     expect(await screen.findByText("Achieng Odhiambo")).toBeTruthy();
     await press(button("Sign out"));
@@ -354,6 +359,45 @@ describe("signing out", () => {
   });
 });
 
+const unfinished = () => drafts().unfinished({ personId: "person-1", organisationId: seller.id });
+
+test("what was typed is offered again after the page was closed, and is no draft", async () => {
+  const book = () => open(createElement(BookPage, { draftId: null }));
+  book();
+  await screen.findByLabelText("Recipient’s name");
+  type("Recipient’s name", "Wanjiru");
+  const { key } = unfinished()?.draft ?? {};
+  cleanup();
+  book();
+  expect(
+    await screen.findByRole("heading", { name: "Go on with the parcel for Wanjiru?" }),
+  ).toBeTruthy();
+  expect(drafts().list({ personId: "person-1", organisationId: seller.id })).toEqual([]);
+  expect(screen.queryByText(/not sent/i)).toBeNull();
+  await press(button("Go on with it"));
+  expect((await screen.findByLabelText<HTMLInputElement>("Recipient’s name")).value).toBe(
+    "Wanjiru",
+  );
+  expect(unfinished()?.draft.key).toBe(key);
+  cleanup();
+  book();
+  await press(await screen.findByRole("button", { name: "Start again" }));
+  expect((await screen.findByLabelText<HTMLInputElement>("Recipient’s name")).value).toBe("");
+  expect(unfinished()).toBeNull();
+});
+
+test("a page closed after Confirm opens on that attempt, not on a form to send again", async () => {
+  const owner = { personId: "person-1", organisationId: seller.id };
+  const typed = newDraft(() => `sent-${(made += 1)}`, Date.now(), doorForm);
+  drafts().keepUnfinished(owner, { draft: typed, step: "review", changedAt: Date.now() });
+  const request = {} as NonNullable<typeof typed.attempt>["request"];
+  const price = { minor: 1, currency: "KES" };
+  drafts().save(owner, { ...typed, attempt: { request, price, confirmedAt: 1 } });
+  open(createElement(BookPage, { draftId: null }));
+  expect(await screen.findByText("We do not know yet if this was booked")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
+});
+
 test("what was typed is kept on the device when the session ends", async () => {
   open(createElement(BookPage, { draftId: null }));
   await screen.findByLabelText("Recipient’s name");
@@ -365,8 +409,7 @@ test("what was typed is kept on the device when the session ends", async () => {
   });
   await waitFor(() => expect(router.replace).toHaveBeenCalled());
   cleanup();
-  const [kept] = drafts().list({ personId: "person-1", organisationId: seller.id });
-  expect(kept?.form.name).toBe("Half typed");
+  expect(unfinished()?.draft.form.name).toBe("Half typed");
 });
 
 test("no script on the page can read the session token", async () => {

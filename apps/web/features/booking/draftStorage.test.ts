@@ -63,6 +63,58 @@ describe("drafts on this device", () => {
     expect(store.list(owner)).toEqual([]);
   });
 
+  test("unfinished work has a place of its own, and is never one of the drafts", () => {
+    const storage = fakeStorage();
+    const store = deviceDrafts(() => storage, new EventTarget());
+    const half = { draft: draft(), step: "parcel", changedAt: 4 } as const;
+    expect(store.keepUnfinished(owner, half)).toBe(true);
+    const later = deviceDrafts(() => storage, new EventTarget());
+    expect(later.unfinished(owner)).toEqual(half);
+    expect(later.list(owner)).toEqual([]);
+    expect(later.countElsewhere(elsewhere)).toBe(0);
+    expect([elsewhere, stranger].map((one) => later.unfinished(one))).toEqual([null, null]);
+    later.dropUnfinished(owner, "another");
+    expect(later.unfinished(owner)).toEqual(half);
+    later.remove(owner, half.draft.id);
+    expect(later.unfinished(owner)).toBeNull();
+    expect(storage.length).toBe(0);
+  });
+
+  test("signing out removes unfinished work too, but only of that person", () => {
+    const store = deviceDrafts(fakeStorage, new EventTarget());
+    const shared = fakeStorage();
+    const both = deviceDrafts(() => shared, new EventTarget());
+    const half = { draft: draft(), step: "parcel", changedAt: 4 } as const;
+    for (const one of [owner, elsewhere, stranger]) both.keepUnfinished(one, half);
+    both.removeAllOf("p");
+    expect([owner, elsewhere, stranger].map((one) => both.unfinished(one) !== null)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(store.unfinished(owner)).toBeNull();
+  });
+
+  test.each(["nonsense", "[]", '{"draft":{},"step":"parcel","changedAt":1}'])(
+    "damaged unfinished work %j is left out",
+    (text) => {
+      const storage = fakeStorage();
+      storage.setItem("booking-unfinished:1:p:o", text);
+      expect(deviceDrafts(() => storage, new EventTarget()).unfinished(owner)).toBeNull();
+    },
+  );
+
+  test("a browser that keeps nothing holds unfinished work while the page is open", () => {
+    const store = deviceDrafts(() => {
+      throw new DOMException("no storage", "SecurityError");
+    }, new EventTarget());
+    const half = { draft: draft(), step: "parcel", changedAt: 4 } as const;
+    expect(store.keepUnfinished(owner, half)).toBe(false);
+    expect(store.unfinished(owner)).toEqual(half);
+    store.dropUnfinished(owner, half.draft.id);
+    expect(store.unfinished(owner)).toBeNull();
+  });
+
   test("a change in another tab is noticed", () => {
     const tab = new EventTarget();
     const onChange = vi.fn();
