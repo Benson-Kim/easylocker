@@ -146,7 +146,7 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **custody_exception** **v** — `parcel_id uuid? I`, `device_id →? I`, `kind text` (not_holder, grant_reused, bad_grant, revoked_device, device_not_active, wrong_device, after_terminal, wrong_state, bad_time, quarantined, unconfirmed, contents_unknown, sequence_gap, missing_events), `device_event_ids uuid[]`, `stray_event_id →?`, `first_missing bigint?`, `last_missing bigint?`, `detail text?`, `status text` (open, in_review, escalated, resolved), `case_id uuid?`, `reviewer_id →?`, `ruling text?` (accepted, rejected, noted), `resolution text?`, `resolved_by →?`, `resolved_at ts?`. Partial **U** so that one gap or one unconfirmed hand-off is raised once.
 
-**capacity_hold** — `parcel_id →`, `location_id →`, `compartment_id →?`, `kind text` (reserved, occupied, evidence), `size_class text`, `expires_at ts?`, `released_at ts?`. Partial **U** `(compartment_id) where released_at is null`; partial **U** `(parcel_id) where released_at is null`.
+**capacity_hold** — `parcel_id →`, `location_id →`, `compartment_id →?`, `kind text` (reserved, occupied, evidence), `size_class text`, `expires_at ts?` (only on a reservation; empty while a carrier has the parcel), `released_at ts?`. Partial **U** `(compartment_id) where released_at is null`; partial **U** `(parcel_id) where released_at is null`.
 
 **passing_parcel** — `parcel_id →`, `location_id →`, `left_at ts?`. A parcel that is at a location which is not its destination, so that the location counts it. Partial **U** `(parcel_id) where left_at is null`; **I** `(location_id, created_at, id)` where the same.
 

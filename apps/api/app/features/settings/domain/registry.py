@@ -68,7 +68,7 @@ BOOKINGS_PREPAY_REFUSALS_PER_DAY = SettingKey(
 )
 CAPACITY_RESERVATION_HOURS = SettingKey(
     "capacity.reservation_hours",
-    "How long a place at a location is kept for a parcel that has not arrived.",
+    "How long a place at a location is kept for a parcel that its seller has not handed over.",
     WholeNumber(1, 24 * 14),
     24,
     DOWN_TO_LOCATION,

@@ -131,7 +131,7 @@ def secure_place(uow: UnitOfWork, partners: ParcelPartners) -> SecurePlaceHandle
 def lost_place(uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID) -> PlaceLost | None:
     """What to tell the seller, or None when there is nothing to tell any more."""
     parcel = parcels(uow).get_for_custody(parcel_id)
-    if parcel is None or not parcel.awaits_handover:
+    if parcel is None or not parcel.needs_its_place:
         return None
     if partners.capacity(uow).holds_place(parcel.id):
         return None

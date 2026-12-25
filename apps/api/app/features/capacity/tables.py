@@ -18,9 +18,7 @@ class CapacityHoldRow(Identified, Guarded, Updated, Base):
     __tablename__ = "capacity_hold"
     __table_args__ = (
         one_of("kind", *(kind.value for kind in HoldKind), name="kind"),
-        CheckConstraint(
-            "(kind = 'reserved') = (expires_at IS NOT NULL)", name="only_reservations_expire"
-        ),
+        CheckConstraint("kind = 'reserved' OR expires_at IS NULL", name="only_reservations_expire"),
         Index(
             "uq_capacity_hold_compartment_id", "compartment_id", unique=True, postgresql_where=HELD
         ),

@@ -10,12 +10,17 @@ import pytest
 from devdb.custody import custody_world, in_ms
 
 from app.features.capacity.tables import CapacityHoldRow
+from app.features.capacity.wiring import RELEASE_EXPIRED
 from app.features.locations.tables import OpeningHoursRow, PointTermsRow
 from app.features.parcels.adapters import SqlParcels
+from app.features.parcels.consumers import parcel_consumers
 from app.features.parcels.domain.money import Money
+from app.partners import PARCEL_PARTNERS
 from app.partners.not_built import NoFeePaid
+from app.shared.consumers import Consumers, Lane
 from device_sim.payloads import HolderRef
 from easylocker_rules import Grant
+from worker.delivery import LaneWorker
 
 
 def add(world, row):
@@ -94,6 +99,120 @@ def test_a_hub_on_the_way_does_not_cost_the_place_at_the_destination(crew, trip)
     assert places_of(crew.world, parcel) == [(shop.holder.id, "occupied")]
 
 
+def booked(crew, to, *, reserved=True):
+    seller = HolderRef(kind="SELLER", id=str(uuid4()))
+    parcel = crew.parcel(seller, "READY", to=to.holder)
+    if reserved:
+        reserve(crew.world, parcel, to.holder)
+    return parcel
+
+
+def collect(crew, unit, parcel):
+    """The seller gives the parcel to this rider or shop."""
+    now, (_, kind, seller) = crew.now_ms(), crew.world.holder_of(parcel)
+    code = Grant(str(uuid4()), parcel, None, "COLLECT", now, now + 3_600_000, 3_600_000)
+    crew.world.partners.grants.issue(code)
+    given = HolderRef(kind=kind, id=seller)
+    event = crew.move(unit, parcel, given, unit, kind="COLLECT", grant_id=code.id)
+    assert crew.outcomes(crew.send(unit, event)) == [("APPLIED", None)]
+
+
+def agree(crew, place, max_parcels):
+    now = crew.world.clock.now()
+    add(
+        crew.world,
+        PointTermsRow(
+            id=uuid4(),
+            location_id=UUID(place.id),
+            commission_per_parcel=Decimal(20),
+            currency="KES",
+            max_parcels=max_parcels,
+            max_hold_days=7,
+            effective_from=now.date(),
+            version=1,
+            created_at=now,
+            updated_at=now,
+        ),
+    )
+
+
+def run_out(crew):
+    crew.world.clock.advance(timedelta(days=3))
+    return RELEASE_EXPIRED.run(crew.world.kernel.transactions, crew.world.clock)
+
+
+def told_lost(crew):
+    """The parcels whose sellers hear that no place is kept."""
+    sent = []
+
+    class Notices:
+        def place_lost(self, notice, **_):
+            sent.append(str(notice.parcel_id))
+
+    consumers = Consumers(parcel_consumers(PARCEL_PARTNERS, Notices))
+    transactions = crew.world.kernel.transactions
+    worker = LaneWorker(transactions, consumers, crew.world.clock, lane=Lane.MESSAGE)
+    while worker.deliver_next():
+        pass
+    return sent
+
+
+def test_a_place_is_kept_for_as_long_as_the_parcel_is_on_the_road(crew):
+    shop, hub, rider = crew.desk(), crew.desk(), crew.phone()
+    agree(crew, shop.holder, max_parcels=1)
+    parcel = booked(crew, to=shop)
+    collect(crew, rider, parcel)
+
+    assert run_out(crew) == 0
+    crew.send(rider, crew.move(rider, parcel, rider, hub))
+    assert run_out(crew) == 0
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "reserved")]
+
+    crew.send(hub, crew.move(hub, parcel, hub, shop))
+    crew.send(shop, crew.move(shop, parcel, hub, shop))
+    (told,) = crew.world.rows("SELECT data FROM parcel_event WHERE type = 'ParcelAtPoint'")
+    assert told["data"]["over_capacity"] is False
+    assert told_lost(crew) == []
+
+
+def test_a_drop_off_elsewhere_keeps_the_place_too(crew):
+    shop, end = crew.desk(), crew.desk()
+    parcel = booked(crew, to=end)
+    collect(crew, shop, parcel)
+
+    assert run_out(crew) == 0
+    assert places_of(crew.world, parcel) == [(end.holder.id, "reserved")]
+
+
+def test_collecting_takes_a_place_again_that_ran_out(crew):
+    shop, rider = crew.desk(), crew.phone()
+    agree(crew, shop.holder, max_parcels=1)
+    parcel = booked(crew, to=shop)
+    assert run_out(crew) == 1
+    assert told_lost(crew) == [parcel]
+
+    collect(crew, rider, parcel)
+
+    assert places_of(crew.world, parcel) == [(shop.holder.id, "reserved")]
+    assert run_out(crew) == 0
+    assert told_lost(crew) == []
+
+
+def test_the_seller_hears_that_a_parcel_on_the_road_has_no_place(crew):
+    shop, rider = crew.desk(), crew.phone()
+    agree(crew, shop.holder, max_parcels=1)
+    parcel, other = booked(crew, to=shop), booked(crew, to=shop, reserved=False)
+    crew.world.clock.advance(timedelta(days=1))
+    reserve(crew.world, other, shop.holder)
+
+    collect(crew, rider, parcel)
+
+    assert places_of(crew.world, parcel) == []
+    assert places_of(crew.world, other) == [(shop.holder.id, "reserved")]
+    assert crew.world.holder_of(parcel)[0] == "IN_TRANSIT"
+    assert told_lost(crew) == [parcel]
+
+
 def close(crew, unit):
     """Asks to close the place this device belongs to, and says what it became."""
     path = f"/locations/{unit.holder.id}"
@@ -123,14 +242,8 @@ def test_a_hub_closes_only_when_the_last_parcel_on_its_way_through_has_left(crew
 
 def test_a_shop_holding_a_drop_off_for_another_place_stays_open(crew):
     shop, end = crew.desk(), crew.desk()
-    seller = HolderRef(kind="SELLER", id=str(uuid4()))
-    parcel = crew.parcel(seller, "READY", to=end.holder)
-    reserve(crew.world, parcel, end.holder)
-    now = crew.now_ms()
-    code = Grant(str(uuid4()), parcel, None, "COLLECT", now, now + 3_600_000, 3_600_000)
-    crew.world.partners.grants.issue(code)
-    dropped = crew.move(shop, parcel, seller, shop, kind="COLLECT", grant_id=code.id)
-    assert crew.outcomes(crew.send(shop, dropped)) == [("APPLIED", None)]
+    parcel = booked(crew, to=end)
+    collect(crew, shop, parcel)
 
     assert close(crew, shop) == "draining"
 
@@ -199,22 +312,7 @@ def test_the_place_and_the_event_commit_together(crew, trip, monkeypatch, rows):
 
 def test_two_arrivals_at_once_take_two_places(crew):
     shop = crew.desk()
-    now = crew.world.clock.now()
-    add(
-        crew.world,
-        PointTermsRow(
-            id=uuid4(),
-            location_id=UUID(shop.holder.id),
-            commission_per_parcel=Decimal(20),
-            currency="KES",
-            max_parcels=1,
-            max_hold_days=7,
-            effective_from=now.date(),
-            version=1,
-            created_at=now,
-            updated_at=now,
-        ),
-    )
+    agree(crew, shop.holder, max_parcels=1)
     riders = [crew.phone() for _ in range(4)]
     parcels = [crew.parcel(rider.holder, to=shop.holder) for rider in riders]
     batches = [

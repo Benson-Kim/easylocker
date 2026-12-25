@@ -69,6 +69,11 @@ class ParcelCapacity(Protocol):
         Raises Conflict with code location_not_accepting, parcel_does_not_fit, location_full or
         parcel_already_held, and NotFound for a location that does not exist."""
 
+    def keep_until_arrival(self, parcel_id: UUID, location_id: UUID, size: ParcelSize) -> bool:
+        """A carrier has the parcel now, so its reservation no longer runs out. One that ran out
+        before is taken again. False when there is no room for that: the seller is told, and the
+        parcel travels on without a place."""
+
     def occupy(self, parcel_id: UUID, location_id: UUID) -> Arrival: ...
 
     def pass_through(

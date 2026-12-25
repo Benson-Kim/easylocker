@@ -165,7 +165,9 @@ Until a seller has handed over three parcels, each one goes to a point or is dro
 
 ## When a reservation runs out
 
-The parcel stays booked. A consumer of `capacity.reservation_expired` tells the seller, unless the parcel has moved on or has a place again. `POST /parcels/{id}/place` takes a place again. `secure_place(uow, partners).before_handover(parcel)` does the same for whoever applies a drop-off or a collection, on a parcel it has already locked.
+The parcel stays booked. A consumer of `capacity.reservation_expired` tells the seller, also when the parcel is on its way by then, unless it has arrived or ended, is going back, or has a place again (`needs_its_place`). `POST /parcels/{id}/place` takes a place again before the hand-over.
+
+From the collection until the arrival the reservation does not run out. The custody applier takes a new one when it had run out before. It never refuses the collection, which already happened. `secure_place(uow, partners).before_handover(parcel)` is for a channel that can still say no before the seller lets go.
 
 After the fifth refusal, flagged and clean numbers get the same answer. Bookings without pay on delivery go on. Bookings sent at the same moment can pass the check together, up to the limit per minute.
 
@@ -176,7 +178,6 @@ When staff list or open another organisation's parcels or saved recipients, `aud
 ## Left out on purpose
 
 - No message provider is set up. In development the notice goes to the log. Elsewhere the worker does not start without one.
-- The custody applier does not call `before_handover` yet.
 - The pickup is still charged for a parcel that is dropped off. No place is reserved at the drop-off point; the parcel counts there once it is handed in.
 - A seller cannot choose another destination when the place is full. They cancel and book again.
 

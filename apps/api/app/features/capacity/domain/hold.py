@@ -22,7 +22,8 @@ class HoldKind(str, Enum):
 @dataclass
 class CapacityHold:
     """One parcel's place at one location, until it is released. A reservation also ends by
-    itself at expires_at; a parcel that is there never does."""
+    itself at expires_at, unless a carrier has the parcel: then it waits for the arrival, and
+    expires_at is empty."""
 
     id: UUID
     parcel_id: UUID
@@ -41,7 +42,7 @@ class CapacityHold:
         location_id: UUID,
         size_class: str,
         *,
-        expires_at: datetime,
+        expires_at: datetime | None,
         now: datetime,
     ) -> "CapacityHold":
         return cls(
@@ -75,6 +76,12 @@ class CapacityHold:
         self._require_active()
         if self.kind is HoldKind.RESERVED:
             self.kind = HoldKind.OCCUPIED
+            self.expires_at = None
+            self.updated_at = now
+
+    def keep_until_arrival(self, now: datetime) -> None:
+        self._require_active()
+        if self.expires_at is not None:
             self.expires_at = None
             self.updated_at = now
 

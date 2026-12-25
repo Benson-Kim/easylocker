@@ -37,6 +37,22 @@ class InMemoryCapacity:
         )
         return expires_at
 
+    def keep_until_arrival(self, parcel_id: UUID, location_id: UUID, size: ParcelSize) -> bool:
+        now, space = self._clock.now(), self._space(location_id)
+        current = self._holds.get(parcel_id)
+        if current is None or current.has_expired(now):
+            self._holds.pop(parcel_id, None)
+            try:
+                space.admit(size, COUNTED, self._held(location_id, now))
+            except Conflict:
+                return False
+            current = CapacityHold.reserve(
+                parcel_id, location_id, COUNTED, expires_at=None, now=now
+            )
+            self._holds[parcel_id] = current
+        current.keep_until_arrival(now)
+        return True
+
     def occupy(self, parcel_id: UUID, location_id: UUID) -> Arrival:
         now = self._clock.now()
         space = self._space(location_id)

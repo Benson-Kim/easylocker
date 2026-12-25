@@ -84,7 +84,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I56 | A location opens without its records only when two different people agreed on it as it is now | `ActivationRequest.approve`; CHECK `two_people`; version of the location in the request | `test_nobody_approves_their_own_request`, `test_a_stale_approval_returns_409` | P15 |
 | I57 | A seller never books more parcels in a day than its limit | Count under a lock per seller that lasts until the booking commits | `test_bookings_at_the_same_moment_cannot_pass_the_daily_limit` | P15 |
 | I58 | A new seller's first parcels pass a person who can see the contents | `FirstParcels`; CHECK `contents_seen` | `test_the_first_parcels_pass_a_staffed_point_and_show_their_contents` | P15 |
-| I59 | No parcel is cancelled because its reservation ran out | Expiry touches only the hold; the seller is told through the outbox | `test_the_parcel_stays_booked_and_its_seller_is_told_once` | P15 |
+| I59 | No parcel is cancelled because its reservation ran out, and none loses its place on the road | Expiry touches only the hold, and a collection takes the end off it; the seller is told through the outbox | `test_the_parcel_stays_booked_and_its_seller_is_told_once`, `test_a_place_is_kept_for_as_long_as_the_parcel_is_on_the_road`, `test_the_seller_hears_that_a_parcel_on_the_road_has_no_place` | P15 |
 
 ## Messaging and sync
 

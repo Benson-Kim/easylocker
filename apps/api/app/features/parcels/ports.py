@@ -238,8 +238,8 @@ class SellerRecords(Protocol):
 
 @dataclass(frozen=True)
 class PlaceLost:
-    """For the seller: the place kept for this parcel was given up, and the parcel is still
-    booked."""
+    """For the seller: no place is kept for this parcel any more, and it is still booked or on its
+    way there."""
 
     seller_id: UUID
     parcel_id: UUID

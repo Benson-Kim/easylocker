@@ -11,6 +11,7 @@ A parcel can also be at a location on its way through: dropped off at a shop tha
 | Command | Refused when | Notes |
 |---|---|---|
 | `reserve` | not accepting, does not fit, full, or the parcel has a place elsewhere | Repeating it for the same place changes nothing |
+| `keep_until_arrival` | never. Returns False when there is no room | A carrier has the parcel. Its reservation loses its end. One that ran out before is taken again |
 | `occupy` | never, for a location that exists | An arrival is a fact. The answer says when it was unexpected or over the limit |
 | `pass_through` | never, for a location that exists | The parcel leaves where it was. Its reservation stays while it still goes to its destination. The audit entry says when the location is over its limit |
 | `keep_as_evidence` | the parcel is not there yet | The place stays taken |
@@ -29,7 +30,9 @@ Every command locks each location that counts the parcel, before it counts. Seve
 
 A reservation past `expires_at` stops counting at once. The job `capacity.release_expired` releases it in the next minute, in one transaction for each location. Two workers may run it together.
 
-Each release of this kind writes `capacity.reservation_expired` for the parcel to the outbox. The parcels feature tells the seller. Calling `reserve` again takes a new place, or is refused when the location is full or closed.
+While a carrier has the parcel the reservation does not run out: `expires_at` is empty from the collection until the arrival. If the reservation had run out before the collection, a new one is taken. Without room for it the parcel travels on without a place, and the seller is told.
+
+Each release of this kind, and a collection that found no room, writes `capacity.reservation_expired` for the parcel to the outbox. The parcels feature tells the seller. Calling `reserve` again takes a new place, or is refused when the location is full or closed.
 
 ## Invariants
 
@@ -50,6 +53,7 @@ Each release of this kind writes `capacity.reservation_expired` for the parcel t
 
 ## Left for later
 
+- A reservation without an end is given back when the parcel arrives, starts its way back or is cancelled. The command that closes a claim, and the one that sends a parcel to another place, have to release it as well when they are built.
 - A parcel in the platform's own custody counts nowhere. Its holder is the operator, and no record says at which location it lies.
 - A worker of the release before `passing_parcel` moves parcels without counting them. Stop the workers and the API while revision 0011 runs, or a parcel moved in between is counted wrongly.
 - Every location counts under one size class, `any`. Lockers need a class for each compartment type and a `compartment_id`, which arrive with the locker tables.

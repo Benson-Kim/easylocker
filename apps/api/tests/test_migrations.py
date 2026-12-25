@@ -47,14 +47,18 @@ def functions(database: Database) -> set[str]:
 
 
 def test_upgrade_to_head_and_back_one_step(empty_database: Database) -> None:
+    def everything() -> tuple[object, ...]:
+        found = (relations, functions, described_schema)
+        return tuple(describe(empty_database) for describe in found)
+
     schema.upgrade(empty_database.owner_url)
-    at_head = relations(empty_database), functions(empty_database)
+    at_head = everything()
 
     schema.downgrade(empty_database.owner_url, "-1")
-    assert (relations(empty_database), functions(empty_database)) != at_head
+    assert everything() != at_head
 
     schema.upgrade(empty_database.owner_url)
-    assert (relations(empty_database), functions(empty_database)) == at_head
+    assert everything() == at_head
 
 
 def test_downgrade_to_base_leaves_nothing_behind(empty_database: Database) -> None:
@@ -264,12 +268,13 @@ class OldRecords:
         )  # fmt: skip
 
     def parcel(self, status: str, holder_kind: str, holder: UUID, to: UUID) -> UUID:
+        seller = holder if holder_kind == "SELLER" else uuid4()
         size = dict.fromkeys(("length_mm", "width_mm", "height_mm", "weight_g"), 1)
         nothing = dict.fromkeys(
             ("price_total", "platform_fee", "cod_expected", "failed_attempts"), 0
         )
         return self._add(
-            "parcel", version=1, seller_organisation_id=uuid4(), tracking_number=uuid4().hex,
+            "parcel", version=1, seller_organisation_id=seller, tracking_number=uuid4().hex,
             booked_via="PORTAL", recipient_name="Test", recipient_phone="+254712000998", **size,
             contents="Test", prohibited_ack_at=MOMENT, service="STANDARD",
             destination_kind="POINT", destination_location_id=to, quote_id=uuid4(), **nothing,
@@ -304,6 +309,26 @@ def test_parcels_already_on_their_way_through_are_counted_after_the_upgrade(
     with empty_database.cluster.connect_admin(empty_database.name) as connection:
         counted = connection.execute("SELECT parcel_id, location_id FROM passing_parcel")
         assert set(counted) == {(without_place, hub), (with_place, hub)}
+
+
+def test_a_parcel_already_on_the_road_keeps_its_place_after_the_upgrade(
+    empty_database: Database,
+) -> None:
+    schema.upgrade(empty_database.owner_url, "0011")
+    old = OldRecords(empty_database)
+    shop, rider = old.location(), uuid4()
+    old.hold(old.parcel("READY", "SELLER", rider, to=shop), shop, "reserved")
+    moving = old.hold(old.parcel("IN_TRANSIT", "RIDER", rider, to=shop), shop, "reserved")
+
+    def without_end() -> set[UUID]:
+        with empty_database.cluster.connect_admin(empty_database.name) as connection:
+            found = connection.execute("SELECT id FROM capacity_hold WHERE expires_at IS NULL")
+            return {row[0] for row in found}
+
+    schema.upgrade(empty_database.owner_url)
+    assert without_end() == {moving}
+    schema.downgrade(empty_database.owner_url, "0011")
+    assert without_end() == set()
 
 
 def test_app_start_does_not_migrate(empty_database: Database) -> None:

@@ -459,3 +459,9 @@ def test_both_parcel_capacities_answer_alike(places: Places, real: bool) -> None
     capacity.reserve(one, here, SMALL)
     assert capacity.release(two) is True
     assert capacity.release(two) is False
+    assert capacity.keep_until_arrival(one, here, SMALL) is True
+    places.clock.advance(timedelta(days=30))
+    assert refusal(lambda: capacity.reserve(two, here, SMALL)) == "location_full"
+    assert capacity.keep_until_arrival(two, here, SMALL) is False
+    assert capacity.keep_until_arrival(two, there, SMALL) is True
+    assert capacity.occupy(one, here).unexpected is False

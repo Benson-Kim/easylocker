@@ -31,7 +31,7 @@ def parcel_consumers(
             partners.capacity(uow).release(str(_parcel_of(message)))
 
     def tell_place_lost(message: Message, work: Work) -> None:
-        """Nothing is said when the parcel has moved on or has its place back by now."""
+        """Nothing is said when the parcel has arrived or ended, or has its place back by now."""
         sender = notices()
         with work.unit_of_work() as uow:
             lost = lost_place(uow, partners, _parcel_of(message))

@@ -26,7 +26,7 @@ from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.ports import ParcelRepository
 from app.features.parcels.wiring import journal, parcels
 from app.shared.uow import UnitOfWork
-from easylocker_rules import CustodyEvent, Decision, Holder
+from easylocker_rules import CustodyEvent, Decision, Holder, ParcelSize
 from easylocker_rules import Parcel as RuleParcel
 from easylocker_rules.custody import LegKind
 
@@ -41,6 +41,12 @@ class Places(Protocol):
         """Turns the reservation into an occupied place, and says until when the parcel may
         wait, which is never less than the shortest notice from now. None when there is no such
         location."""
+
+    def collected(
+        self, parcel_id: UUID, going_to: UUID | None, size: ParcelSize, *, now_at: UUID | None
+    ) -> None:
+        """The seller let go of the parcel. The place at its destination is kept until it arrives,
+        however long that takes, and now_at counts it when a shop took it in."""
 
     def pass_through(self, parcel_id: UUID, location_id: UUID, *, still_expected: bool) -> None:
         """The parcel is at a location on its way somewhere else, which counts it until it leaves.
@@ -175,6 +181,9 @@ class ParcelInHand:
         """Every place that holds the parcel counts it, also on its way through. The one it has at
         its destination stays reserved meanwhile."""
         parcel_id, event = UUID(self._parcel.id), accepted.event
+        if accepted.movement == "COLLECT":
+            self._settle_collection(places, event.to_holder)
+            return
         still_expected = accepted.movement not in NO_LONGER_EXPECTED
         if accepted.movement == "PUT_BACK" and event.to_holder.kind in PLACES:
             places.keep_as_evidence(parcel_id, self._location_of(event.to_holder))
@@ -185,6 +194,16 @@ class ParcelInHand:
             places.give_up(parcel_id)
         elif event.from_holder.kind in PLACES:
             places.leave(parcel_id)
+
+    def _settle_collection(self, places: Places, taker: Holder) -> None:
+        record = self._parcel.record
+        going_to = record.destination.location_id
+        places.collected(
+            UUID(record.id),
+            UUID(going_to) if going_to else None,
+            record.size,
+            now_at=self._location_of(taker) if taker.kind in PLACES else None,
+        )
 
     def _location_of(self, holder: Holder) -> UUID:
         location_id: str | None = holder.id

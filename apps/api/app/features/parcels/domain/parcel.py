@@ -200,6 +200,17 @@ class Parcel:
         return self._record.status in ("BOOKED", "READY")
 
     @property
+    def needs_its_place(self) -> bool:
+        """It is still to arrive at the point or locker it was sent to."""
+        record = self._record
+        coming = self.awaits_handover or record.status in _ON_THE_WAY
+        return (
+            coming
+            and record.destination.location_id is not None
+            and record.route.open_return_leg is None
+        )
+
+    @property
     def liable_holder(self) -> Holder:
         """The earliest releasing side still waiting for a confirmation, or the holder."""
         waiting = self._record.unconfirmed

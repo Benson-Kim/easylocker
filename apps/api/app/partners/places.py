@@ -72,6 +72,20 @@ class OccupiedPlaces:
             raise Unavailable from moved
         return Arrival(self._deadline(location_id, at), capacity_reserved=not taken.unexpected)
 
+    def collected(
+        self, parcel_id: UUID, going_to: UUID | None, size: ParcelSize, *, now_at: UUID | None
+    ) -> None:
+        self._commands.lock([place for place in (going_to, now_at) if place])
+        try:
+            if going_to:
+                self._commands.keep_until_arrival(parcel_id, going_to, size)
+        except NotFound:
+            pass
+        except Conflict as moved:
+            raise Unavailable from moved
+        if now_at:
+            self.pass_through(parcel_id, now_at, still_expected=True)
+
     def pass_through(self, parcel_id: UUID, location_id: UUID, *, still_expected: bool) -> None:
         try:
             self._commands.pass_through(parcel_id, location_id, keep_reservation=still_expected)

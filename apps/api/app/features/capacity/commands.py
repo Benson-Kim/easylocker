@@ -57,6 +57,34 @@ class CapacityCommands:
         self._record("capacity.reserved", hold)
         return expires_at
 
+    def keep_until_arrival(self, parcel_id: UUID, location_id: UUID, size: ParcelSize) -> bool:
+        now = self._context.now()
+        space, current = self._lock(parcel_id, location_id)
+        if current and (current.has_expired(now) or current.location_id != location_id):
+            self._release(current, "capacity.expired", now)
+            current = None
+        if current is None:
+            held = self._holds.count_active(location_id, COUNTED, now)
+            try:
+                space.admit(size, COUNTED, held)
+            except Conflict:
+                self._announce_lost(parcel_id, location_id)
+                return False
+            current = CapacityHold.reserve(
+                parcel_id, location_id, COUNTED, expires_at=None, now=now
+            )
+            self._holds.add(current)
+        else:
+            current.keep_until_arrival(now)
+            self._holds.save(current)
+        self._record("capacity.kept_until_arrival", current)
+        return True
+
+    def lock(self, location_ids: Collection[UUID]) -> None:
+        """For a caller that is about to change several locations in one transaction."""
+        for location_id in sorted(location_ids):
+            self._spaces.lock(location_id)
+
     def occupy(self, parcel_id: UUID, location_id: UUID) -> Arrival:
         now = self._context.now()
         space, current = self._lock(parcel_id, location_id)
@@ -129,16 +157,19 @@ class CapacityCommands:
         expired = self._holds.expired_at(location_id, now)
         for hold in expired:
             self._release(hold, "capacity.expired", now)
-            self._outbox.enqueue(
-                RESERVATION_EXPIRED,
-                {"location_id": str(location_id)},
-                subject=Subject("parcel", hold.parcel_id),
-            )
+            self._announce_lost(hold.parcel_id, location_id)
         return len(expired)
 
     def holds_place(self, parcel_id: UUID) -> bool:
         current = self._holds.active_of(parcel_id)
         return current is not None and not current.has_expired(self._context.now())
+
+    def _announce_lost(self, parcel_id: UUID, location_id: UUID) -> None:
+        self._outbox.enqueue(
+            RESERVATION_EXPIRED,
+            {"location_id": str(location_id)},
+            subject=Subject("parcel", parcel_id),
+        )
 
     def _repeated(self, current: CapacityHold, location_id: UUID) -> datetime:
         if current.location_id != location_id or current.expires_at is None:
@@ -153,8 +184,7 @@ class CapacityCommands:
 
     def _locked_hold(self, parcel_id: UUID) -> CapacityHold | None:
         wanted = self._whereabouts(parcel_id)
-        for location_id in sorted(wanted):
-            self._spaces.lock(location_id)
+        self.lock(wanted)
         return self._unmoved(parcel_id, wanted)
 
     def _lock(self, parcel_id: UUID, location_id: UUID) -> tuple[Space, CapacityHold | None]:

@@ -48,6 +48,7 @@ Everything here commits with the event, or not at all.
 | Movement | The parcel's place |
 |---|---|
 | To its destination | The reservation becomes occupied. Without one it is occupied all the same and `ParcelAtPoint` says `over_capacity`. The audit entry says whether the location is over its limit |
+| From the seller to a rider or a shop | The reservation at the destination is kept until the parcel arrives, or taken again when it had run out. Without room the seller is told |
 | At a hub, or at a shop that is not its destination | Counted there until it leaves, against that place's limit. The reservation at the destination stays |
 | Out of the place it is in | Freed |
 | Handed over, on its way back, returned, or in the platform's custody | Freed, also when only reserved. On its way back it is counted where it waits |
