@@ -18,7 +18,7 @@ import {
 import { Booking } from "./Booking";
 import { type Draft, newDraft } from "./drafts";
 import { deviceDrafts } from "./draftStorage";
-import { emptyForm, type Step } from "./model";
+import { emptyForm, sidesOf, type Step } from "./model";
 import {
   collection,
   doorForm,
@@ -127,6 +127,84 @@ describe("the page that says what happened", () => {
     now -= 3_600_000;
     await second("Book another");
     expect(screen.queryByText("Saved on this device only")).toBeNull();
+  });
+});
+
+describe("how big and how heavy", () => {
+  const openParcel = (form = emptyForm) => {
+    setScreen("phone");
+    return showPage(createElement(Page, { initial: draftOf(form), startsAt: "parcel" }));
+  };
+  const radio = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { name });
+  const exact = () => button("I know the exact size").getAttribute("aria-expanded");
+
+  test("both are asked, nothing is chosen, and the weight is never filled in", async () => {
+    openParcel();
+    expect(screen.getAllByRole<HTMLInputElement>("radio").some(({ checked }) => checked)).toBe(
+      false,
+    );
+    expect(exact()).toBe("false");
+    await press(radio(/^Medium.*One shoe box/));
+    await press(button(/^Next:/));
+    expect(screen.getByText("Say how heavy it is.")).toBeTruthy();
+    expect(screen.queryByText("Choose a size.")).toBeNull();
+    expect(exact()).toBe("false");
+    await waitFor(() => expect(document.activeElement).toBe(radio(/^Up to 2 kg/)));
+    await press(radio(/^Up to 5 kg/));
+    expect(screen.queryByText("Say how heavy it is.")).toBeNull();
+    expect(field("Weight, kg").value).toBe("5");
+  });
+
+  test("a band is sent as its top and always said as the most it can be", async () => {
+    showPage(
+      createElement(Page, {
+        initial: draftOf({ ...doorForm, ...sidesOf("large"), weightKg: "5" }),
+        startsAt: "review",
+      }),
+    );
+    expect(screen.getByText("Up to 5 kg")).toBeTruthy();
+    expect(screen.queryByText("5 kg")).toBeNull();
+    expect(screen.getByText("Up to 55 × 35 × 35 cm")).toBeTruthy();
+    await waitFor(() => expect(button("Confirm booking")).toHaveProperty("disabled", false));
+    await press(button("Confirm booking"));
+    expect(port.book.mock.calls[0]?.[0].size).toMatchObject({ weightG: 5_000, heightMm: 350 });
+    cleanup();
+    openParcel({ ...doorForm, ...sidesOf("large"), weightKg: "5" });
+    expect([radio(/^Large/).checked, radio(/^Up to 5 kg/).checked]).toEqual([true, true]);
+  });
+
+  test("values of their own stay as typed, in fields that are open", () => {
+    openParcel({ ...doorForm, weightKg: "2.5" });
+    expect(exact()).toBe("true");
+    expect(field("Weight, kg").value).toBe("2.5");
+    expect(screen.getAllByRole<HTMLInputElement>("radio").some(({ checked }) => checked)).toBe(
+      false,
+    );
+    cleanup();
+    setScreen("wide");
+    open(draftOf(emptyForm));
+    expect(exact()).toBe("true");
+  });
+
+  test("too heavy, and too big for a locker, say what to do instead", async () => {
+    openParcel({ ...doorForm, weightKg: "16" });
+    await press(button(/^Next:/));
+    expect(
+      screen.getByText("We carry parcels up to 15 kg. Split it into two parcels."),
+    ).toBeTruthy();
+    cleanup();
+    setScreen("wide");
+    port.places.mockResolvedValue({
+      asOf: Date.now(),
+      items: [place("b", "small")],
+      nextCursor: null,
+    });
+    open(draftOf({ ...doorForm, kind: "LOCKER" }));
+    expect(
+      await screen.findByText(
+        "This is too big for a locker. Choose a pickup point or delivery to the door.",
+      ),
+    ).toBeTruthy();
   });
 });
 
@@ -289,7 +367,8 @@ describe("booking a parcel", () => {
     await press(button(/^Next:/));
     expect(screen.getByText("Step 2 of 6")).toBeTruthy();
     await press(screen.getByRole("radio", { name: /^Small/ }));
-    expect(field("Length, cm").value).toBe("30");
+    expect(field("Length, cm").value).toBe("55");
+    expect(field("Weight, kg").value).toBe("");
     await press(button("Who gets it"));
     expect(field("Recipient’s name").value).toBe("Achieng");
   });

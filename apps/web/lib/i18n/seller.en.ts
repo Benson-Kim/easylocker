@@ -475,6 +475,24 @@ export const sellerEn = {
   "book.place.cannot.one": "{count} place cannot take this parcel",
   "book.place.cannot.other": "{count} places cannot take this parcel",
 
+  "book.preset.small.like": "A boxed phone, or a few folded clothes in a flat bag",
+  "book.preset.medium.like": "One shoe box",
+  "book.preset.large.like": "Two shoe boxes, one on top of the other",
+  "book.band": "How heavy is it? Between two? Pick the heavier one.",
+  "book.band.upTo": "Up to {weight}",
+  "book.band.2.like": "Two 1-litre bottles of water",
+  "book.band.5.like": "A 5-litre bottle of water",
+  "book.band.10.like": "A 10-litre container of water",
+  "book.band.15.like": "Three 5-litre bottles of water",
+  "book.band.hint":
+    "We weigh it when we take it. If it is heavier, we ask you before anything changes.",
+  "book.exact": "I know the exact size",
+  "book.problem.size": "Choose a size.",
+  "book.problem.weightNeeded": "Say how heavy it is.",
+  "book.problem.tooHeavy": "We carry parcels up to {limit}. Split it into two parcels.",
+  "book.problem.tooBigForLocker":
+    "This is too big for a locker. Choose a pickup point or delivery to the door.",
+
   "demo.screen": "Screen",
   "demo.screen.shell": "Shell and parcel list",
   "demo.screen.A2": "A2 Parcel list",

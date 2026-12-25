@@ -1,4 +1,4 @@
-import { formatSides, formatWeight } from "../../lib/format/parcel";
+import { sizeWords, weightWords } from "../../lib/format/parcel";
 import { formatTrackingNumber } from "../../lib/format/values";
 import type { Translator } from "../../lib/i18n/translate";
 import type { LabelParcel } from "./port";
@@ -42,6 +42,6 @@ export function labelWords(parcel: LabelParcel, { t }: Pick<Translator, "t">): L
     }),
     kind: t(kinds[destination.kind]),
     destination: destination.words,
-    size: `${formatSides(size)}, ${formatWeight(size.weightG)}`,
+    size: `${sizeWords(size, { t })}, ${weightWords(size.weightG, { t })}`,
   };
 }

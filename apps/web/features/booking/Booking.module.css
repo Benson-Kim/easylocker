@@ -212,7 +212,8 @@
   list-style: none;
 }
 
-.pick[hidden] {
+.pick[hidden],
+.sides[hidden] {
   display: none;
 }
 

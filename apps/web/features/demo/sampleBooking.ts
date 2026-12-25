@@ -1,6 +1,6 @@
 import type { ParcelSize } from "@easylocker/rules";
 
-import { type BookingForm, emptyForm } from "../booking/model";
+import { type BookingForm, emptyForm, sidesOf } from "../booking/model";
 import { deviceDrafts } from "../booking/draftStorage";
 import type { Draft, DraftOwner, DraftStore } from "../booking/drafts";
 import type { BookingPort, Place, Quote, SavedRecipient } from "../booking/port";
@@ -37,10 +37,8 @@ export const sampleForm: BookingForm = {
   name: "Achieng Odhiambo",
   phone: "0700 000 412",
   phoneAgain: "0700 000 412",
-  lengthCm: "30",
-  widthCm: "20",
-  heightCm: "10",
-  weightKg: "2",
+  ...sidesOf("medium"),
+  weightKg: "5",
   contents: "2 cotton dresses",
   declaredValue: "2400",
   refusedGoods: { listVersion: 1, contains: [] },
@@ -78,7 +76,7 @@ export const sampleAttempt = (confirmedAt: number): NonNullable<Draft["attempt"]
       phoneAgain: sampleForm.phoneAgain,
       email: null,
     },
-    size: { lengthMm: 300, widthMm: 200, heightMm: 100, weightG: 2_000 },
+    size: { lengthMm: 550, widthMm: 350, heightMm: 160, weightG: 5_000 },
     contents: sampleForm.contents,
     declaredValue: "2400",
     refusedGoods: { listVersion: 1, contains: [] },
@@ -90,8 +88,8 @@ export const sampleAttempt = (confirmedAt: number): NonNullable<Draft["attempt"]
   confirmedAt,
 });
 
-const roomy: ParcelSize = { lengthMm: 600, widthMm: 400, heightMm: 400, weightG: 20_000 };
-const tight: ParcelSize = { lengthMm: 250, widthMm: 200, heightMm: 100, weightG: 2_000 };
+const roomy: ParcelSize = { lengthMm: 580, widthMm: 360, heightMm: 360, weightG: 15_000 };
+const tight: ParcelSize = { lengthMm: 580, widthMm: 360, heightMm: 65, weightG: 15_000 };
 const week = (opens: string, closes: string) =>
   Array.from({ length: 7 }, (_, weekday) => ({ weekday, opens, closes }));
 

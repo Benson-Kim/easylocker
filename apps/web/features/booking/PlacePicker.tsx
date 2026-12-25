@@ -158,6 +158,9 @@ export function PlacePicker(props: PlacePickerProps) {
           </Radio>
         ))}
       </Radio.Group>
+      {kind === "LOCKER" && unusable.length > 0 && usable.length === 0 && !problem ? (
+        <p role="status">{t("book.problem.tooBigForLocker")}</p>
+      ) : null}
       {unusable.length > 0 ? (
         <div className={styles.options}>
           <div>

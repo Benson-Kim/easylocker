@@ -5,9 +5,10 @@ import {
   emptyForm,
   isStarted,
   payOnDeliveryOf,
-  PRESET_IDS,
+  bandOf,
+  placeProblems,
   presetOf,
-  presets,
+  sidesOf,
   problemsIn,
   quoteRequestOf,
   recipientClashes,
@@ -16,6 +17,7 @@ import {
   sizeOf,
   withRecipient,
 } from "./model";
+import { HEAVIEST_PARCEL_KG, SIZE_PRESETS, WEIGHT_BANDS_KG } from "../../lib/parcelSizes";
 import { fieldProblemsFrom, refusalFor, sectionOf } from "./refusals";
 import { doorForm, place, quoteOf, saved } from "./testing";
 
@@ -31,7 +33,6 @@ describe("the form", () => {
       "contents",
       "declaredValue",
       "fromArea",
-      "heightCm",
       "lengthCm",
       "name",
       "phone",
@@ -39,7 +40,6 @@ describe("the form", () => {
       "service",
       "toArea",
       "weightKg",
-      "widthCm",
     ]);
   });
 
@@ -49,15 +49,57 @@ describe("the form", () => {
     expect(again("0712 000 112")).toEqual({ phoneAgain: "book.problem.phoneAgain" });
   });
 
-  test.each(PRESET_IDS)("the %s preset is a size of its own", (id) => {
-    const form = { ...emptyForm, ...presets[id] };
-    expect(sizeOf(form)).not.toBeNull();
+  test.each(SIZE_PRESETS)("$id says how big it is, and nothing about its weight", ({ id }) => {
+    const form = { ...emptyForm, ...sidesOf(id) };
+    expect(form.weightKg).toBe("");
+    expect(sizeOf(form)).toBeNull();
     expect(presetOf(form)).toBe(id);
+    expect(presetOf({ ...form, heightCm: "17" })).toBeNull();
+  });
+
+  test("each preset needs a bigger locker door than the one before it, and no more than one", () => {
+    const doors = [65, 170, 360].map((heightMm) => ({
+      lengthMm: 580,
+      widthMm: 360,
+      heightMm,
+      weightG: 15_000,
+    }));
+    const smallest = SIZE_PRESETS.map(({ id }) => {
+      const form = { ...emptyForm, ...sidesOf(id), weightKg: "15" };
+      return doors.findIndex((door) => placeProblems(form, door).length === 0);
+    });
+    expect(smallest).toEqual([0, 1, 2]);
+  });
+
+  test("a weight that is the top of a band is that band again, and any other stays as typed", () => {
+    expect(WEIGHT_BANDS_KG.map((top) => bandOf({ weightKg: String(top) }))).toEqual([2, 5, 10, 15]);
+    expect(["", "2.5", "4", "20"].map((weightKg) => bandOf({ weightKg }))).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(WEIGHT_BANDS_KG.at(-1)).toBe(HEAVIEST_PARCEL_KG);
+  });
+
+  test("an unanswered size is one thing to put right, and too heavy says what to do", () => {
+    expect(problemsIn(emptyForm, ["parcel"])).toMatchObject({
+      lengthCm: "book.problem.size",
+      weightKg: "book.problem.weightNeeded",
+    });
+    expect(problemsIn(emptyForm, ["parcel"])).not.toHaveProperty("widthCm");
+    const of = (weightKg: string) => problemsIn({ ...emptyForm, weightKg }, ["parcel"]).weightKg;
+    expect([of("15"), of("15.5"), of("1000"), of("1,000")]).toEqual([
+      undefined,
+      "book.problem.tooHeavy",
+      "book.problem.tooHeavy",
+      "book.problem.weight",
+    ]);
   });
 
   test("a parcel turned on its side still fits, a bigger one does not", () => {
     const form = { ...doorForm, kind: "POINT" as const, place: place("a") };
-    const flipped = { ...form, lengthCm: "40", widthCm: "60", heightCm: "40", weightKg: "20" };
+    const flipped = { ...form, lengthCm: "40", widthCm: "60", heightCm: "40", weightKg: "15" };
     expect(problemsIn(flipped, ["destination"])).toEqual({});
     expect(problemsIn({ ...flipped, heightCm: "41" }, ["destination"])).toEqual({
       place: "book.problem.tooBig",

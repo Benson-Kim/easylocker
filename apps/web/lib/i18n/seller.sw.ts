@@ -480,6 +480,24 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "book.place.cannot.one": "Kituo {count} hakiwezi kupokea kifurushi hiki",
   "book.place.cannot.other": "Vituo {count} haviwezi kupokea kifurushi hiki",
 
+  "book.preset.small.like": "Simu ndani ya boksi, au nguo chache zilizokunjwa kwenye mfuko bapa",
+  "book.preset.medium.like": "Boksi moja la viatu",
+  "book.preset.large.like": "Maboksi mawili ya viatu, moja juu ya jingine",
+  "book.band": "Kina uzito gani? Kiko kati ya mawili? Chagua ulio mzito zaidi.",
+  "book.band.upTo": "Hadi {weight}",
+  "book.band.2.like": "Chupa mbili za maji za lita 1",
+  "book.band.5.like": "Chupa ya maji ya lita 5",
+  "book.band.10.like": "Mtungi wa maji wa lita 10",
+  "book.band.15.like": "Chupa tatu za maji za lita 5",
+  "book.band.hint":
+    "Tunakipima tunapokichukua. Kikiwa kizito zaidi, tunakuuliza kabla ya kubadilisha chochote.",
+  "book.exact": "Najua ukubwa kamili",
+  "book.problem.size": "Chagua ukubwa.",
+  "book.problem.weightNeeded": "Sema kina uzito gani.",
+  "book.problem.tooHeavy": "Tunabeba vifurushi vya hadi {limit}. Kigawe viwe vifurushi viwili.",
+  "book.problem.tooBigForLocker":
+    "Hiki ni kikubwa mno kwa loka. Chagua kituo cha kuchukua au kupelekewa mlangoni.",
+
   "demo.screen": "Skrini",
   "demo.screen.shell": "Fremu na orodha ya vifurushi",
   "demo.screen.A2": "A2 Orodha ya vifurushi",

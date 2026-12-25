@@ -55,7 +55,7 @@ export const inLocker: ParcelDetails = {
     address: null,
     place: { area: "Kisumu", status: "active", hours: everyDay },
   },
-  size: { lengthMm: 300, widthMm: 200, heightMm: 150, weightG: 2_500 },
+  size: { lengthMm: 550, widthMm: 350, heightMm: 160, weightG: 5_000 },
   contents: "2 cotton dresses",
   declaredValue: kes(2_400),
   payOnDelivery: null,

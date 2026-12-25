@@ -1,6 +1,6 @@
 import type { DetailItem } from "../../components/DetailList";
 import { moneyFromApi, typedAmount } from "../../lib/format/amount";
-import { formatSides, formatWeight, priceLineLabel } from "../../lib/format/parcel";
+import { priceLineLabel, sizeWords, weightWords } from "../../lib/format/parcel";
 import { formatMoney } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
 import {
@@ -97,8 +97,8 @@ export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }
         { label: t("parcel.contents"), value: form.contents.trim() },
         ...(size
           ? [
-              { label: t("parcel.size"), value: formatSides(size) },
-              { label: t("parcel.weight"), value: formatWeight(size.weightG) },
+              { label: t("parcel.size"), value: sizeWords(size, { t }) },
+              { label: t("parcel.weight"), value: weightWords(size.weightG, { t }) },
             ]
           : []),
         ...(declared

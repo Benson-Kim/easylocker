@@ -1,7 +1,7 @@
 import type { DetailItem } from "../../components/DetailList";
 import type { MutationState } from "../../lib/api/useMutation";
 import { type HoursLine, openingHoursLines } from "../../lib/format/openingHours";
-import { formatSides, formatWeight, priceLineLabel } from "../../lib/format/parcel";
+import { sizeWords, weightWords, priceLineLabel } from "../../lib/format/parcel";
 import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
 import type { ParcelDetails, Party } from "./port";
@@ -106,8 +106,8 @@ function recipientItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
 function contentItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
   return [
     { label: t("parcel.contents"), value: parcel.contents },
-    { label: t("parcel.size"), value: formatSides(parcel.size) },
-    { label: t("parcel.weight"), value: formatWeight(parcel.size.weightG) },
+    { label: t("parcel.size"), value: sizeWords(parcel.size, { t }) },
+    { label: t("parcel.weight"), value: weightWords(parcel.size.weightG, { t }) },
     ...(parcel.declaredValue
       ? [{ label: t("parcel.declaredValue"), value: formatMoney(parcel.declaredValue) }]
       : []),
