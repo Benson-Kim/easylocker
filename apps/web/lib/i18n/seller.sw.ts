@@ -457,6 +457,29 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "book.unfinished.startAgain": "Anza upya",
   "book.unfinished.openOther": "Kiache na ufungue kifurushi kingine",
 
+  "book.problem.serviceGone": "Huduma hii haipatikani kwa kifurushi hiki. Chagua nyingine.",
+  "book.backToCheck": "Rudi kuangalia",
+  "book.guide.opened.title": "Bado inahitajika: {part}",
+  "book.guide.opened.body":
+    "Tunauliza hili kabla tu ya rasimu kutumwa. Hakuna ulichoandika kilichopotea.",
+  "book.guide.changed.title": "Badiliko lako linagusa pia: {part}",
+  "book.guide.changed.body": "Angalia sehemu hii tena, kisha urudi kuangalia.",
+  "book.kind.payHint":
+    "Mlangoni au kwenye kituo cha kuchukua mpokeaji anaweza kulipa akipokea. Loka haiwezi kupokea malipo.",
+  "book.removed.title": "Kiasi cha kukusanya, {amount}, kitaondolewa",
+  "book.removed.body":
+    "Loka haiwezi kupokea malipo. Chagua mlangoni au kituo cha kuchukua kama mpokeaji anapaswa kukulipa.",
+  "book.removed.review": "{amount} imeondolewa. Loka haiwezi kupokea malipo.",
+  "book.review.noLockerPay": "Haiwezekani kwa loka",
+  "book.place.offline":
+    "Huna mtandao, kwa hivyo huenda orodha isiwepo. Unaweza kuendelea, na kuchagua mahali kabla ya kutuma.",
+  "book.review.noPlace": "Bado hakijachaguliwa. Utachagua kabla ya kutuma.",
+
+  "book.bar.from": "Kuanzia {total}",
+  "book.place.which": "Unamaanisha eneo gani?",
+  "book.place.cannot.one": "Kituo {count} hakiwezi kupokea kifurushi hiki",
+  "book.place.cannot.other": "Vituo {count} haviwezi kupokea kifurushi hiki",
+
   "demo.screen": "Skrini",
   "demo.screen.shell": "Fremu na orodha ya vifurushi",
   "demo.screen.A2": "A2 Orodha ya vifurushi",

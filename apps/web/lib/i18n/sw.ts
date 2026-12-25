@@ -583,7 +583,7 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "book.address.hint": "Jengo, barabara na mlango.",
   "book.landmark": "Kitu kilicho karibu, kikisaidia",
   "book.place.area": "Eneo",
-  "book.place.area.hint": "Andika jina zima la eneo, kama vile Westlands.",
+  "book.place.area.hint": "Andika jina la eneo, au sehemu yake, kama vile West.",
   "book.place.find": "Tafuta vituo",
   "book.place.showAll": "Onyesha vituo vyote",
   "book.place.choose": "Chagua kituo",

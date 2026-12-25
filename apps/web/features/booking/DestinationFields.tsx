@@ -12,6 +12,7 @@ import { placeProblems, sizeOf } from "./model";
 import { optionClass } from "./optionClass";
 import { PlacePicker } from "./PlacePicker";
 import type { BookingPort } from "./port";
+import { RemovedAmount } from "./RemovedAmount";
 import type { BookingWorkflow } from "./useBooking";
 
 const KINDS = [
@@ -48,8 +49,14 @@ function DoorFields({ workflow, areaList }: { workflow: BookingWorkflow; areaLis
   });
 }
 
-function HandOverFields({ workflow, port }: { workflow: BookingWorkflow; port: BookingPort }) {
-  const { form, problems, change } = workflow;
+interface HandOverFieldsProps {
+  workflow: BookingWorkflow;
+  port: BookingPort;
+  areaList: string;
+}
+
+function HandOverFields({ workflow, port, areaList }: HandOverFieldsProps) {
+  const { form, problems, rules, online, change } = workflow;
   const { t } = useLanguage();
   const labelId = useId();
   return (
@@ -93,6 +100,9 @@ function HandOverFields({ workflow, port }: { workflow: BookingWorkflow; port: B
           problem={problems.dropOff}
           isTooBig={() => false}
           showsFit={false}
+          rules={rules}
+          areaList={areaList}
+          online={online}
           onPick={(dropOff) => change({ dropOff })}
         />
       ) : null}
@@ -107,7 +117,7 @@ export interface DestinationFieldsProps {
 }
 
 export function DestinationFields({ workflow, port, canSetCollection }: DestinationFieldsProps) {
-  const { form, problems, rules, change } = workflow;
+  const { form, problems, rules, online, change } = workflow;
   const { t } = useLanguage();
   const areaList = useId();
   return (
@@ -123,17 +133,19 @@ export function DestinationFields({ workflow, port, canSetCollection }: Destinat
         canSet={canSetCollection}
         areaList={areaList}
       />
-      <HandOverFields workflow={workflow} port={port} />
+      <HandOverFields workflow={workflow} port={port} areaList={areaList} />
       <div className={styles.fields}>
         <p className={styles.strong} aria-hidden>
           {t("book.kind")}
         </p>
+        <p className={styles.quiet}>{t("book.kind.payHint")}</p>
         <Choice
           label={t("book.kind")}
           value={form.kind}
           options={KINDS.map(({ value, label }) => ({ value, label: t(label) }))}
           onChange={(kind) => change({ kind, place: null, service: null })}
         />
+        <RemovedAmount form={form} />
       </div>
       {form.kind === "DOOR" ? (
         <DoorFields workflow={workflow} areaList={areaList} />
@@ -147,6 +159,9 @@ export function DestinationFields({ workflow, port, canSetCollection }: Destinat
           problem={problems.place}
           showsFit={sizeOf(form) !== null}
           isTooBig={({ limit }) => placeProblems(form, limit).length > 0}
+          rules={rules}
+          areaList={areaList}
+          online={online}
           onPick={(place) => change({ place })}
         />
       )}

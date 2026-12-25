@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -18,7 +18,7 @@ import {
 import { Booking } from "./Booking";
 import { type Draft, newDraft } from "./drafts";
 import { deviceDrafts } from "./draftStorage";
-import { emptyForm } from "./model";
+import { emptyForm, type Step } from "./model";
 import {
   collection,
   doorForm,
@@ -50,7 +50,7 @@ const draftOf = (form = doorForm): Draft => newDraft(() => `draft-key-${(made +=
 interface PageProps {
   initial: Draft | null;
   online?: boolean;
-  startsAt?: "review";
+  startsAt?: Step;
 }
 
 function Page({ initial, online = true, startsAt }: PageProps) {
@@ -294,10 +294,14 @@ describe("booking a parcel", () => {
     expect(field("Recipient’s name").value).toBe("Achieng");
   });
 
-  test("a place the parcel does not fit cannot be chosen and says why", async () => {
+  test("a place the parcel does not fit cannot be chosen, and says why below the others", async () => {
     open(draftOf({ ...doorForm, kind: "POINT" }));
-    const small = await screen.findByRole<HTMLInputElement>("radio", { name: /Place b/ });
-    expect(small.disabled).toBe(true);
+    await screen.findByRole("radio", { name: /Place a/ });
+    expect(screen.queryByRole("radio", { name: /Place b/ })).toBeNull();
+    const folded = button("1 place cannot take this parcel");
+    expect(folded.getAttribute("aria-expanded")).toBe("false");
+    await press(folded);
+    expect(folded.getAttribute("aria-expanded")).toBe("true");
     expect(
       screen.getByText(/The parcel is too big for this place\..*10 × 10 × 10 cm/),
     ).toBeTruthy();
@@ -316,11 +320,98 @@ describe("booking a parcel", () => {
     expect(screen.queryByText("Is everything right?")).toBeNull();
   });
 
-  test("a locker takes no pay on delivery and says why", async () => {
-    open(draftOf({ ...doorForm, kind: "LOCKER", payOnDelivery: "500" }));
-    expect(field("Amount the recipient pays you, if any").disabled).toBe(true);
-    expect(screen.getByText(/Not possible with a locker/)).toBeTruthy();
+  test("a locker takes no pay on delivery, says so first, and never drops an amount in silence", async () => {
+    open(draftOf({ ...doorForm, payOnDelivery: "500" }));
+    expect(screen.getByText(/A locker cannot take payment/)).toBeTruthy();
+    expect(screen.queryByText(/will be removed/)).toBeNull();
+    await press(screen.getByRole("radio", { name: "Locker" }));
+    expect(screen.getAllByText(/^The amount to collect, KES.500, will be removed$/)).toHaveLength(
+      2,
+    );
+    expect(screen.queryByLabelText("Amount the recipient pays you, if any")).toBeNull();
+    await press(await screen.findByRole("radio", { name: /Place a/ }));
+    await press(await screen.findByRole("radio", { name: /Next day/ }));
+    await toReview();
+    expect(screen.getByText(/^KES.500 removed\. A locker cannot take payment\.$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change pay on delivery" })).toBeNull();
+    await press(button("Confirm booking"));
+    expect(port.book.mock.calls[0]?.[0]).toMatchObject({ payOnDelivery: "0" });
+  });
+
+  test("the amount comes back when it is not a locker after all", async () => {
+    open(draftOf({ ...doorForm, payOnDelivery: "500" }));
+    await press(screen.getByRole("radio", { name: "Locker" }));
+    await press(screen.getByRole("radio", { name: "Door" }));
+    expect(field("Amount the recipient pays you, if any").value).toBe("500");
+    expect(screen.queryByText(/will be removed/)).toBeNull();
+  });
+
+  test("the steps are counted without the one a locker does not have", async () => {
+    setScreen("phone");
+    showPage(
+      createElement(Page, {
+        initial: draftOf({ ...doorForm, kind: "LOCKER", place: place("a") }),
+        startsAt: "service",
+      }),
+    );
+    expect(screen.getByText("Step 4 of 5")).toBeTruthy();
+    await screen.findByRole("radio", { name: /Next day/ });
+    await press(button("Next: check and confirm"));
+    expect(screen.getByText("Step 5 of 5")).toBeTruthy();
+    cleanup();
+    showPage(createElement(Page, { initial: draftOf(), startsAt: "service" }));
+    expect(screen.getByText("Step 4 of 6")).toBeTruthy();
+  });
+
+  test("a part of an area's name is enough, and two that fit are asked about", async () => {
+    port.areas.mockResolvedValue(["Westlands", "West Pokot", "Thika"]);
+    open(draftOf({ ...doorForm, kind: "POINT" }));
     await screen.findByRole("radio", { name: /Place a/ });
+    const search = () => port.places.mock.calls.at(-1)?.[0].area;
+    type("Area", "thi");
+    await press(button("Find places"));
+    expect(search()).toBe("Thika");
+    type("Area", "west");
+    await press(button("Find places"));
+    expect(screen.getByText("Which area do you mean?")).toBeTruthy();
+    expect(search()).toBe("Thika");
+    await press(button("West Pokot"));
+    expect(search()).toBe("West Pokot");
+    expect(screen.queryByText("Which area do you mean?")).toBeNull();
+  });
+
+  test("the price is in view as soon as it is known, and stays there", async () => {
+    setScreen("phone");
+    open(draftOf({ ...doorForm, service: null }));
+    expect(await screen.findByText(/^From KES.250$/)).toBeTruthy();
+    cleanup();
+    open(draftOf());
+    await waitFor(() => expect(screen.getByText("Total").nextSibling?.textContent).toMatch(/250/));
+    cleanup();
+    open(draftOf(emptyForm));
+    expect(screen.queryByText("Total")).toBeNull();
+  });
+
+  test("Enter in a field goes on, and in a search of its own it does not", async () => {
+    setScreen("phone");
+    open(draftOf({ ...doorForm, kind: "POINT", place: null }));
+    const enter = (name: string) =>
+      act(async () => void fireEvent.keyDown(field(name), { key: "Enter" }));
+    await enter("Recipient’s name");
+    expect(screen.getByText("Step 2 of 6")).toBeTruthy();
+    await enter("What is inside?");
+    expect(screen.getByText("Step 3 of 6")).toBeTruthy();
+    await enter("Area");
+    expect(screen.getByText("Step 3 of 6")).toBeTruthy();
+    expect(screen.queryByText("Choose a place.")).toBeNull();
+  });
+
+  test("a failed part of the page gives the reference to read out", async () => {
+    port.quote.mockRejectedValue(refused(422, "x", { reference: "E7K4MQ29" }));
+    port.places.mockRejectedValue(refused(422, "x", { reference: "A2B3C4D5" }));
+    open(draftOf({ ...doorForm, kind: "POINT", place: place("a") }));
+    expect(await screen.findByText(/Reference E7K4.MQ29/)).toBeTruthy();
+    expect(await screen.findByText(/Reference A2B3.C4D5/)).toBeTruthy();
   });
 
   test("a service without a price says why", async () => {
@@ -457,6 +548,57 @@ describe("what a seller must say and set first", () => {
     expect(port.book.mock.calls[0]?.[0]).toMatchObject({ dropOffId: "b" });
     expect(await screen.findByText(/do not seal it yet/)).toBeTruthy();
     expect(screen.getByText("Take it to Place b.")).toBeTruthy();
+  });
+});
+
+describe("changing one part from the review", () => {
+  const openReview = (form = doorForm) => {
+    setScreen("phone");
+    showPage(createElement(Page, { initial: draftOf(form), startsAt: "review" }));
+    return screen.findByText("This is a quote until you confirm.");
+  };
+  const at = () => screen.getByRole("heading", { level: 1 }).textContent;
+
+  test("goes straight back once it is right, and not before", async () => {
+    await openReview();
+    await press(button("Change recipient"));
+    type("Recipient’s name", "");
+    await press(button("Go back to check"));
+    expect(screen.getByText("Type the recipient’s name.")).toBeTruthy();
+    type("Recipient’s name", "Wanjiru");
+    await press(button("Go back to check"));
+    expect(at()).toBe("Check and confirm");
+    expect(screen.getByText("Wanjiru")).toBeTruthy();
+  });
+
+  test("stops at another part that the change made wrong, and names it", async () => {
+    await openReview({ ...doorForm, kind: "POINT", place: place("a") });
+    await press(button("Change parcel"));
+    type("Length, cm", "90");
+    await press(button("Go back to check"));
+    expect(at()).toBe("Where it goes");
+    expect(screen.getByText("Your change also affects: Where it goes")).toBeTruthy();
+    expect(screen.getAllByText("The parcel is too big for this place.").length).toBeGreaterThan(0);
+  });
+
+  test("stops at the service when the new price has none like it", async () => {
+    await openReview();
+    port.quote.mockResolvedValue({ ...quoteOf(), options: [] });
+    await press(button("Change parcel"));
+    type("Weight, kg", "9");
+    await press(button("Go back to check"));
+    expect(await screen.findByText("Your change also affects: How fast")).toBeTruthy();
+    expect(at()).toBe("How fast");
+  });
+
+  test("the browser's Back from the part is the same as going back to check", async () => {
+    await openReview();
+    await press(button("Change parcel"));
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(at()).toBe("Check and confirm");
   });
 });
 
@@ -621,6 +763,21 @@ describe("offline and unanswered", () => {
     expect(kept()).toHaveLength(1);
   });
 
+  test("offline, a place can be chosen later, and is asked for before it is sent", async () => {
+    port.places.mockRejectedValue(lost());
+    const form = { ...doorForm, kind: "LOCKER" as const, place: null, service: null };
+    open(draftOf(form), false);
+    expect(screen.getAllByText(/choose the place before you send it/).length).toBeGreaterThan(0);
+    await press(button("Check the booking"));
+    expect(screen.getByText(/Not chosen yet\. You choose it before you send/)).toBeTruthy();
+    await press(button("Save on this device"));
+    expect(kept()).toHaveLength(1);
+    cleanup();
+    showPage(createElement(Page, { initial: kept()[0] ?? null, startsAt: "review" }));
+    expect(await screen.findByText("Still needed: Where it goes")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirm booking" })).toBeNull();
+  });
+
   test("a saved draft is never sent by itself, even when the network is back", async () => {
     store.save(owner, draftOf());
     const view = open(kept()[0] ?? null, false);
@@ -639,8 +796,15 @@ describe("offline and unanswered", () => {
   test("a draft that lacks what only the server offers is asked for it first", async () => {
     const initial = draftOf({ ...doorForm, service: null });
     showPage(createElement(Page, { initial, startsAt: "review" }));
-    expect(await screen.findByText("Choose a service.")).toBeTruthy();
+    expect(await screen.findByText("Still needed: How fast")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Confirm booking" })).toBeNull();
+    expect(screen.queryByText("Choose a service.")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await press(button("Go back to check"));
+    expect(screen.getByText("Choose a service.")).toBeTruthy();
+    await press(await screen.findByRole("radio", { name: /Next day/ }));
+    await press(button("Go back to check"));
+    expect(screen.getByRole("heading", { name: "Check and confirm" })).toBeTruthy();
   });
 
   test("without an answer it asks again with the same key, and then shows the first result", async () => {
@@ -721,6 +885,18 @@ describe("saved recipients", () => {
     await press(await screen.findByRole("button", { name: /Achieng Odhiambo/ }));
     expect(field("Recipient’s name").value).toBe(saved.name);
     expect(field("Phone number again").value).toBe(saved.phone);
+  });
+
+  test("picking one clears the mistakes it puts right, and only those", async () => {
+    setScreen("phone");
+    open(draftOf({ ...emptyForm, email: "nonsense" }));
+    await press(button(/^Next:/));
+    expect(screen.getByText("Type the recipient’s name.")).toBeTruthy();
+    await press(button("Pick a saved recipient"));
+    await press(await screen.findByRole("button", { name: /Achieng Odhiambo/ }));
+    expect(screen.queryByText("Type the recipient’s name.")).toBeNull();
+    expect(screen.queryByText(/needs? fixing/)).toBeNull();
+    expect(field("Recipient’s name").getAttribute("aria-invalid")).toBeNull();
   });
 
   test("a clash with a colleague's change is settled field by field", async () => {

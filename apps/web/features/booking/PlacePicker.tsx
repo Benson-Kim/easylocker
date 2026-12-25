@@ -1,17 +1,20 @@
 "use client";
 
-import { SearchOutlined } from "@ant-design/icons";
+import { DownOutlined, SearchOutlined, UpOutlined } from "@ant-design/icons";
 import { Button, Input, Radio } from "antd";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { AsOf } from "../../components/AsOf";
 import { Field } from "../../components/Field";
+import { OfflineNote } from "../../components/OfflineNote";
 import { Pager } from "../../components/Pager";
+import { PartFailed } from "../../components/PartFailed";
 import { formatSides, formatWeight } from "../../lib/format/parcel";
 import { openingHoursLines } from "../../lib/format/openingHours";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { MessageKey } from "../../lib/i18n/translate";
 import styles from "./Booking.module.css";
+import type { BookingRules } from "./model";
 import { optionClass } from "./optionClass";
 import type { BookingPort, ChosenPlace, Place, PlaceKind } from "./port";
 import { usePlaces } from "./usePlaces";
@@ -52,6 +55,10 @@ export interface PlacePickerProps {
   chosen: ChosenPlace | null;
   problem: MessageKey | undefined;
   isTooBig: (place: Place) => boolean;
+  rules: BookingRules;
+  /** The id of the list of areas to suggest. */
+  areaList: string;
+  online: boolean;
   /** False while the size of the parcel does not matter here, or is not known. */
   showsFit: boolean;
   onPick: (place: ChosenPlace) => void;
@@ -59,11 +66,17 @@ export interface PlacePickerProps {
 
 export function PlacePicker(props: PlacePickerProps) {
   const { port, kind, areaLabel, chosen, problem, isTooBig, showsFit, onPick } = props;
-  const { t } = useLanguage();
-  const { state, reload, area, search, setSearch, find, paging } = usePlaces(port.places, kind);
+  const { rules, areaList, online } = props;
+  const { t, plural } = useLanguage();
+  const places = usePlaces({ places: port.places, kind, rules });
+  const { state, reload, area, search, setSearch, choices, find, paging } = places;
+  const [isOpen, setIsOpen] = useState(false);
+  const cannotId = useId();
   const labelId = useId();
   const problemId = useId();
   const items = state.kind === "ready" ? state.value.items : [];
+  const usable = items.filter((place) => !isTooBig(place));
+  const unusable = items.filter(isTooBig);
   const pick = (id: string) => {
     const place = items.find((one) => one.id === id);
     if (!place) return;
@@ -84,6 +97,8 @@ export function PlacePicker(props: PlacePickerProps) {
           {(control) => (
             <Input
               {...control}
+              list={areaList}
+              autoComplete="off"
               maxLength={120}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -97,6 +112,19 @@ export function PlacePicker(props: PlacePickerProps) {
           {area ? <Button onClick={() => find("")}>{t("book.place.showAll")}</Button> : null}
         </div>
       </form>
+      {choices.length > 0 ? (
+        <div role="status" className={styles.fields}>
+          <p className={styles.strong}>{t("book.place.which")}</p>
+          <div className={styles.row}>
+            {choices.map((one) => (
+              <Button key={one} onClick={() => find(one)}>
+                {one}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {online ? null : <OfflineNote>{t("book.place.offline")}</OfflineNote>}
       <p id={labelId} className={styles.strong}>
         {chosen ? t("book.place.chosen", { place: chosen.name }) : t("book.place.choose")}
       </p>
@@ -106,13 +134,8 @@ export function PlacePicker(props: PlacePickerProps) {
         </p>
       ) : null}
       {state.kind === "loading" ? <p role="status">{t("book.place.loading")}</p> : null}
-      {state.kind === "failed" ? (
-        <div role="alert" className={styles.fields}>
-          <p>{t("book.place.failed")}</p>
-          <div>
-            <Button onClick={reload}>{t("action.tryAgain")}</Button>
-          </div>
-        </div>
+      {state.kind === "failed" && online ? (
+        <PartFailed text={t("book.place.failed")} failure={state.failure} onRetry={reload} />
       ) : null}
       {state.kind === "ready" && items.length === 0 ? (
         <p role="status">{t(area ? "book.place.noneInArea" : "book.place.none", { area })}</p>
@@ -124,21 +147,40 @@ export function PlacePicker(props: PlacePickerProps) {
         value={chosen?.id ?? null}
         onChange={(event) => pick(event.target.value as string)}
       >
-        {items.map((place) => {
-          const cannotHold = isTooBig(place);
-          return (
-            <Radio
-              key={place.id}
-              value={place.id}
-              disabled={cannotHold}
-              className={optionClass(place.id === chosen?.id, cannotHold)}
-              {...(problem ? { "aria-invalid": true } : {})}
-            >
-              <PlaceWords place={place} isTooBig={cannotHold} showsFit={showsFit} />
-            </Radio>
-          );
-        })}
+        {usable.map((place) => (
+          <Radio
+            key={place.id}
+            value={place.id}
+            className={optionClass(place.id === chosen?.id)}
+            {...(problem ? { "aria-invalid": true } : {})}
+          >
+            <PlaceWords place={place} isTooBig={false} showsFit={showsFit} />
+          </Radio>
+        ))}
       </Radio.Group>
+      {unusable.length > 0 ? (
+        <div className={styles.options}>
+          <div>
+            <Button
+              type="link"
+              className={styles.change ?? ""}
+              icon={isOpen ? <UpOutlined aria-hidden /> : <DownOutlined aria-hidden />}
+              aria-expanded={isOpen}
+              aria-controls={cannotId}
+              onClick={() => setIsOpen(!isOpen)}
+            >
+              {plural("book.place.cannot", unusable.length)}
+            </Button>
+          </div>
+          <ul id={cannotId} hidden={!isOpen} className={styles.pick}>
+            {unusable.map((place) => (
+              <li key={place.id} className={optionClass(false, true)}>
+                <PlaceWords place={place} isTooBig showsFit={false} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {state.kind === "ready" ? <AsOf at={state.value.asOf} /> : null}
       <Pager label={t("book.place.pages")} {...paging} />
     </div>

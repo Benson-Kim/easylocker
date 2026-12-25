@@ -1,8 +1,9 @@
 "use client";
 
-import { Button, Radio } from "antd";
+import { Radio } from "antd";
 import { useId } from "react";
 
+import { PartFailed } from "../../components/PartFailed";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -80,12 +81,7 @@ function Price({ workflow }: { workflow: BookingWorkflow }) {
       return <p role="status">{t("book.service.loading")}</p>;
     case "failed":
       return (
-        <div role="alert" className={styles.fields}>
-          <p>{t("book.service.failed")}</p>
-          <div>
-            <Button onClick={reload}>{t("action.tryAgain")}</Button>
-          </div>
-        </div>
+        <PartFailed text={t("book.service.failed")} failure={state.failure} onRetry={reload} />
       );
     case "ready":
       return <Options workflow={workflow} quote={state.quote} />;

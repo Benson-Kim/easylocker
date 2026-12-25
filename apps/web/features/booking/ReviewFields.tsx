@@ -10,22 +10,24 @@ import { reviewParts } from "./review";
 import type { BookingWorkflow } from "./useBooking";
 
 export function ReviewFields({ workflow }: { workflow: BookingWorkflow }) {
-  const { form, option, isSending, goTo } = workflow;
+  const { form, option, steps, isSending, changeSection } = workflow;
   const { t } = useLanguage();
   return reviewParts(form, option, { t }).map(({ section, items }) => (
     <Section
       key={section}
       title={t(`book.section.${section}`)}
       action={
-        <Button
-          type="link"
-          className={styles.change ?? ""}
-          disabled={isSending}
-          aria-label={t(`book.change.${section}`)}
-          onClick={() => goTo(section)}
-        >
-          {t("book.change")}
-        </Button>
+        steps.includes(section) ? (
+          <Button
+            type="link"
+            className={styles.change ?? ""}
+            disabled={isSending}
+            aria-label={t(`book.change.${section}`)}
+            onClick={() => changeSection(section)}
+          >
+            {t("book.change")}
+          </Button>
+        ) : null
       }
     >
       <DetailList items={items} />

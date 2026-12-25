@@ -6,6 +6,12 @@
   }
 
   html,
+  html {
+    scroll-padding-bottom: calc(
+      var(--el-shell-bars) * (var(--el-bar-nav) + var(--el-bar-action)) + var(--el-space-md)
+    );
+  }
+
   body {
     margin: 0;
     min-height: 100%;

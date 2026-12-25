@@ -452,6 +452,29 @@ export const sellerEn = {
   "book.unfinished.startAgain": "Start again",
   "book.unfinished.openOther": "Leave it and open the other parcel",
 
+  "book.problem.serviceGone": "This service is not offered for this parcel. Choose another.",
+  "book.backToCheck": "Go back to check",
+  "book.guide.opened.title": "Still needed: {part}",
+  "book.guide.opened.body":
+    "We ask for this just before a draft is sent. Nothing you typed is lost.",
+  "book.guide.changed.title": "Your change also affects: {part}",
+  "book.guide.changed.body": "Look at this part again, then go back to check.",
+  "book.kind.payHint":
+    "At the door or a pickup point the recipient can pay on delivery. A locker cannot take payment.",
+  "book.removed.title": "The amount to collect, {amount}, will be removed",
+  "book.removed.body":
+    "A locker cannot take payment. Choose the door or a pickup point if the recipient has to pay you.",
+  "book.removed.review": "{amount} removed. A locker cannot take payment.",
+  "book.review.noLockerPay": "Not possible with a locker",
+  "book.place.offline":
+    "You are offline, so there may be no list. You can go on, and choose the place before you send it.",
+  "book.review.noPlace": "Not chosen yet. You choose it before you send.",
+
+  "book.bar.from": "From {total}",
+  "book.place.which": "Which area do you mean?",
+  "book.place.cannot.one": "{count} place cannot take this parcel",
+  "book.place.cannot.other": "{count} places cannot take this parcel",
+
   "demo.screen": "Screen",
   "demo.screen.shell": "Shell and parcel list",
   "demo.screen.A2": "A2 Parcel list",

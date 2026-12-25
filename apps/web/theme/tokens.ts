@@ -106,7 +106,8 @@ export const size = {
   sideNav: 248,
 } as const;
 
-export const breakpoint = { wide: 992 } as const;
+/** `low` is the height under which bars no longer stay in view. */
+export const breakpoint = { wide: 992, low: 480 } as const;
 
 /** Read off the boards; the Tokens page gives these no name. */
 export const measure = {

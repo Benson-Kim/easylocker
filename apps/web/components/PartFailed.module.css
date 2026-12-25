@@ -1,0 +1,9 @@
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+}
+
+.reference {
+  color: var(--el-color-text-secondary);
+}

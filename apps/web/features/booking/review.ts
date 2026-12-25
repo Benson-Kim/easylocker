@@ -3,9 +3,18 @@ import { moneyFromApi, typedAmount } from "../../lib/format/amount";
 import { formatSides, formatWeight, priceLineLabel } from "../../lib/format/parcel";
 import { formatMoney } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
-import { type BookingForm, dropOffOf, payOnDeliveryOf, type Section, sizeOf } from "./model";
+import {
+  allowsPayOnDelivery,
+  type BookingForm,
+  dropOffOf,
+  payOnDeliveryOf,
+  removedPayOnDelivery,
+  type Section,
+  sizeOf,
+} from "./model";
 import type { DestinationKind, QuoteOption } from "./port";
 import { namesOfGoods } from "./refusedGoods";
+import type { QuoteState } from "./useQuote";
 
 type Words = Pick<Translator, "t">;
 const CURRENCY = "KES";
@@ -21,6 +30,12 @@ const joined = (...parts: (string | null | undefined)[]) =>
     .map((part) => part?.trim())
     .filter(Boolean)
     .join(", ");
+
+/** The amount a locker cannot take, as it will be shown. Null when there is none. */
+export function removedAmount(form: BookingForm, currency = CURRENCY): string | null {
+  const removed = removedPayOnDelivery(form);
+  return removed === null ? null : formatMoney(moneyFromApi(removed, currency));
+}
 
 /** Where it goes, in one line. */
 export function destinationWords(form: BookingForm, { t }: Words): string {
@@ -58,6 +73,7 @@ export interface ReviewPart {
 export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }: Words) {
   const size = sizeOf(form);
   const dropOff = dropOffOf(form);
+  const removed = removedAmount(form, option?.total.currency);
   const payOnDelivery = moneyFromApi(payOnDeliveryOf(form), option?.total.currency ?? CURRENCY);
   const declared = typedAmount(form.declaredValue);
   const where =
@@ -109,11 +125,13 @@ export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }
         {
           label: t("parcel.handOver"),
           value: form.isDroppedOff
-            ? t("book.handOver.at", { place: joined(dropOff?.name, dropOff?.area) })
+            ? dropOff
+              ? t("book.handOver.at", { place: joined(dropOff.name, dropOff.area) })
+              : t("book.review.noPlace")
             : t("book.handOver.rider"),
         },
         { label: t("parcel.fromArea"), value: form.fromArea.trim() },
-        { label: t(destinations[form.kind]), value: where },
+        { label: t(destinations[form.kind]), value: where || t("book.review.noPlace") },
       ],
     },
     {
@@ -130,12 +148,39 @@ export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }
       items: [
         {
           label: t("book.review.amount"),
-          value: payOnDelivery.minor > 0 ? formatMoney(payOnDelivery) : t("book.review.nothingDue"),
+          value: removed
+            ? t("book.removed.review", { amount: removed })
+            : !allowsPayOnDelivery(form.kind)
+              ? t("book.review.noLockerPay")
+              : payOnDelivery.minor > 0
+                ? formatMoney(payOnDelivery)
+                : t("book.review.nothingDue"),
         },
       ],
     },
   ];
   return parts;
+}
+
+export interface TotalFacts {
+  option: QuoteOption | null;
+  quote: { state: QuoteState };
+}
+
+/** The price in one line, as early as there is one. Null while the form says too little. */
+export function totalItem({ option, quote }: TotalFacts, { t }: Words): DetailItem | null {
+  if (option) return { label: t("price.total"), value: formatMoney(option.total) };
+  const { state } = quote;
+  if (state.kind === "loading")
+    return { label: t("price.total"), value: t("book.service.loading") };
+  if (state.kind !== "ready") return null;
+  const [cheapest] = [...state.quote.options].sort((a, b) => a.total.minor - b.total.minor);
+  return cheapest
+    ? {
+        label: t("price.total"),
+        value: t("book.bar.from", { total: formatMoney(cheapest.total) }),
+      }
+    : null;
 }
 
 /** The lines add up to the total only while the price is the one they came with. */

@@ -1,5 +1,5 @@
 .nav {
-  position: sticky;
+  position: var(--el-shell-bar-position);
   z-index: 1;
   bottom: 0;
   display: var(--el-shell-phone-flex);

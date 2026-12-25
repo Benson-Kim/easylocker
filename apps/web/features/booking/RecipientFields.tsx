@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import { ConflictField } from "../../components/ConflictField";
 import { Field } from "../../components/Field";
+import { PartFailed } from "../../components/PartFailed";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -45,10 +46,7 @@ function PickerList({
       </Field>
       {state.kind === "loading" ? <p role="status">{t("book.pick.loading")}</p> : null}
       {state.kind === "failed" ? (
-        <div role="alert" className={styles.fields}>
-          <p>{t("book.pick.failed")}</p>
-          <Button onClick={reload}>{t("action.tryAgain")}</Button>
-        </div>
+        <PartFailed text={t("book.pick.failed")} failure={state.failure} onRetry={reload} />
       ) : null}
       {state.kind === "ready" && state.value.items.length === 0 ? (
         <p role="status">{t(text.trim() ? "book.pick.noMatch" : "book.pick.none")}</p>

@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "antd";
-import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 
+import { ActionBar } from "../../components/ActionBar";
 import { BackLink } from "../../components/PageHeader";
 import { Section } from "../../components/Section";
 import { StepBack, StepHeader } from "../../components/StepHeader";
@@ -15,12 +16,13 @@ import { BookingNotices } from "./BookingNotices";
 import { BookingResultView } from "./BookingResultView";
 import { DestinationFields } from "./DestinationFields";
 import { DiscardButton } from "./DiscardButton";
-import { dropOffOf, type Section as SectionId, SECTIONS, type Step, STEPS } from "./model";
+import { dropOffOf, type Section as SectionId, SECTIONS, type Step } from "./model";
 import { ParcelFields } from "./ParcelFields";
 import { PaymentFields } from "./PaymentFields";
 import type { BookingPort } from "./port";
 import { PriceSection } from "./PriceSection";
 import { type RecipientAccess, RecipientFields } from "./RecipientFields";
+import { totalItem } from "./review";
 import { ReviewFields } from "./ReviewFields";
 import { ServiceFields } from "./ServiceFields";
 import type { BookingWorkflow } from "./useBooking";
@@ -80,19 +82,43 @@ function ReviewActions({ workflow }: { workflow: BookingWorkflow }) {
 }
 
 function Actions({ workflow, isWide }: { workflow: BookingWorkflow; isWide: boolean }) {
-  const { step, next, review } = workflow;
+  const { step, steps, next, review, isFixing } = workflow;
   const { t } = useLanguage();
   if (step === "review") return <ReviewActions workflow={workflow} />;
-  const following = STEPS[STEPS.indexOf(step) + 1] as Exclude<Step, "recipient">;
+  const following = (steps[steps.indexOf(step) + 1] ?? "review") as Exclude<Step, "recipient">;
   return (
     <Button type="primary" onClick={isWide ? review : next}>
-      {t(isWide ? "book.review" : `book.nextTo.${following}`)}
+      {t(isFixing ? "book.backToCheck" : isWide ? "book.review" : `book.nextTo.${following}`)}
     </Button>
   );
 }
 
+function Total({ workflow }: { workflow: BookingWorkflow }) {
+  const { t } = useLanguage();
+  const total = totalItem(workflow, { t });
+  return total ? (
+    <p className={styles.total}>
+      <span>{total.label}</span>
+      <span>{total.value}</span>
+    </p>
+  ) : null;
+}
+
+/** Enter in a text field goes on, as it does in any form. Parts with a form of their own keep it. */
+function isEnterToGoOn(event: KeyboardEvent<HTMLElement>): boolean {
+  const { target, currentTarget, key, nativeEvent } = event;
+  return (
+    key === "Enter" &&
+    !nativeEvent.isComposing &&
+    target instanceof HTMLInputElement &&
+    !["checkbox", "radio"].includes(target.type) &&
+    currentTarget.contains(target) &&
+    target.closest("form") === null
+  );
+}
+
 function Header({ workflow, isWide, heading }: HeaderProps) {
-  const { step, isSending, back } = workflow;
+  const { step, steps, previous, isSending, back } = workflow;
   const { t } = useLanguage();
   const list = <BackLink href={pages.parcels.path} label={t("parcel.back")} />;
   if (isWide) {
@@ -106,18 +132,16 @@ function Header({ workflow, isWide, heading }: HeaderProps) {
       </div>
     );
   }
-  const at = STEPS.indexOf(step);
-  const before = STEPS[at - 1];
   return (
     <StepHeader
-      current={at + 1}
-      total={STEPS.length}
+      current={steps.indexOf(step) + 1}
+      total={steps.length}
       title={t(`book.section.${step}`)}
       headingRef={heading}
       back={
-        before && !isSending ? (
-          <StepBack label={t(`book.section.${before}`)} onClick={back} />
-        ) : before ? null : (
+        previous && !isSending ? (
+          <StepBack label={t(`book.section.${previous}`)} onClick={back} />
+        ) : previous ? null : (
           list
         )
       }
@@ -196,7 +220,16 @@ export function BookingView(props: BookingViewProps) {
     );
 
   return (
-    <div ref={page} className={styles.page}>
+    <div
+      ref={page}
+      className={styles.page}
+      onKeyDown={(event) => {
+        if (!isEnterToGoOn(event)) return;
+        event.preventDefault();
+        if (isWide) workflow.review();
+        else workflow.next();
+      }}
+    >
       <Header workflow={workflow} isWide={isWide} heading={heading} />
       <BookingNotices workflow={workflow} />
       <div className={styles.layout}>
@@ -208,11 +241,19 @@ export function BookingView(props: BookingViewProps) {
           {isWide || step === "review" ? <PriceSection workflow={workflow} /> : null}
           {isWide ? null : discardButton}
           {step === "review" ? <p className={styles.quiet}>{t("book.canCancel")}</p> : null}
-          <div className={isWide ? styles.actions : styles.bar}>
-            <Actions workflow={workflow} isWide={isWide} />
-          </div>
+          {isWide ? (
+            <div className={styles.actions}>
+              <Actions workflow={workflow} isWide />
+            </div>
+          ) : null}
         </div>
       </div>
+      {isWide ? null : (
+        <ActionBar>
+          <Total workflow={workflow} />
+          <Actions workflow={workflow} isWide={false} />
+        </ActionBar>
+      )}
     </div>
   );
 }

@@ -75,6 +75,10 @@ export const SECTIONS = ["recipient", "parcel", "destination", "service", "payme
 export type Section = (typeof SECTIONS)[number];
 export const STEPS = [...SECTIONS, "review"] as const;
 export type Step = (typeof STEPS)[number];
+
+/** What is really asked for this parcel, in order. A locker takes no money, so that step is gone. */
+export const stepsFor = (kind: DestinationKind): readonly Step[] =>
+  STEPS.filter((step) => step !== "payment" || allowsPayOnDelivery(kind));
 export type Field = Exclude<keyof BookingForm, "saved" | "kind" | "isDroppedOff">;
 export type FieldProblems = Partial<Record<Field, MessageKey>>;
 
@@ -165,6 +169,14 @@ export function listedArea(name: string, { areas }: BookingRules): string {
   return areas?.find((area) => areaKey(area) === areaKey(name)) ?? name.trim();
 }
 
+/** The areas someone may mean by a part of a name. A whole name means that area only. */
+export function areasLike(typed: string, { areas }: BookingRules): readonly string[] {
+  const wanted = areaKey(typed);
+  if (wanted === "" || areas === null) return [];
+  const whole = areas.filter((area) => areaKey(area) === wanted);
+  return whole.length > 0 ? whole : areas.filter((area) => areaKey(area).includes(wanted));
+}
+
 /** An answer to an older list says nothing about the newest one. */
 export function currentAnswer(
   { refusedGoods }: BookingForm,
@@ -246,6 +258,27 @@ export function addressProblems({ area, text }: AddressValues, rules: BookingRul
   return problems;
 }
 
+/** What each field settles about others, so that putting one right also clears the rest. */
+const settles: Partial<Record<keyof BookingForm, readonly Field[]>> = {
+  phone: ["phone", "phoneAgain"],
+  kind: ["toArea", "address", "landmark", "place", "payOnDelivery"],
+  isDroppedOff: ["dropOff"],
+};
+
+export const changedFields = (before: BookingForm, after: BookingForm) =>
+  (Object.keys(after) as (keyof BookingForm)[]).filter((name) => after[name] !== before[name]);
+
+/** What is still wrong after a change: only what the change did not touch. */
+export function problemsLeft(
+  problems: FieldProblems,
+  changed: readonly (keyof BookingForm)[],
+): FieldProblems {
+  const settled = new Set<string>(
+    changed.flatMap((name): readonly string[] => settles[name] ?? [name]),
+  );
+  return Object.fromEntries(Object.entries(problems).filter(([field]) => !settled.has(field)));
+}
+
 export function hasProblems(problems: FieldProblems): boolean {
   return Object.keys(problems).length > 0;
 }
@@ -299,6 +332,12 @@ export function bookingRequest(
 
 export function dropOffOf({ isDroppedOff, dropOff }: BookingForm): ChosenPlace | null {
   return isDroppedOff ? dropOff : null;
+}
+
+/** An amount someone typed that will not be asked for, because the parcel goes to a locker. */
+export function removedPayOnDelivery({ kind, payOnDelivery }: BookingForm): string | null {
+  const typed = allowsPayOnDelivery(kind) ? null : typedAmount(payOnDelivery);
+  return Number(typed) > 0 ? typed : null;
 }
 
 export function payOnDeliveryOf(form: BookingForm): string {

@@ -1,6 +1,11 @@
 "use client";
 
-import { CloseCircleFilled, DisconnectOutlined, SwapOutlined } from "@ant-design/icons";
+import {
+  CloseCircleFilled,
+  DisconnectOutlined,
+  EditOutlined,
+  SwapOutlined,
+} from "@ant-design/icons";
 
 import { Notice } from "../../components/Notice";
 import { formatReference } from "../../lib/format/reference";
@@ -12,7 +17,7 @@ import type { BookingWorkflow } from "./useBooking";
 
 /** Why nothing was booked, and what changed. It stays until the next try. */
 export function BookingNotices({ workflow }: { workflow: BookingWorkflow }) {
-  const { online, refusal, priceChange, problems } = workflow;
+  const { online, refusal, priceChange, problems, guide } = workflow;
   const { t, plural } = useLanguage();
   const format = useTimeFormat();
   const offline = online ? null : (
@@ -40,6 +45,20 @@ export function BookingNotices({ workflow }: { workflow: BookingWorkflow }) {
     );
   }
   if (!refusal) {
+    if (guide) {
+      const part = t(`book.section.${guide.section}`);
+      return (
+        <>
+          {offline}
+          <Notice
+            tone="attention"
+            Icon={EditOutlined}
+            title={t(`book.guide.${guide.why}.title`, { part })}
+            body={t(`book.guide.${guide.why}.body`)}
+          />
+        </>
+      );
+    }
     const count = Object.keys(problems).length;
     if (count === 0) return offline;
     return (

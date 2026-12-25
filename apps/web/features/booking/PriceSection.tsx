@@ -5,13 +5,14 @@ import { Section } from "../../components/Section";
 import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
-import { priceItems, priceState } from "./review";
+import { priceItems, priceState, totalItem } from "./review";
 import type { BookingWorkflow } from "./useBooking";
 
-/** What the chosen service costs now, beside what it cost before when that moved. */
+/** What the parcel costs now, beside what it cost before when that moved. */
 export function PriceSection({ workflow }: { workflow: BookingWorkflow }) {
   const { option, priceChange } = workflow;
   const { t } = useLanguage();
+  const total = totalItem(workflow, { t });
   return (
     <Section title={t("parcel.price")}>
       {option ? (
@@ -26,7 +27,10 @@ export function PriceSection({ workflow }: { workflow: BookingWorkflow }) {
           <p className={styles.quiet}>{t("book.quote")}</p>
         </>
       ) : (
-        <p role="status">{t(priceState(workflow))}</p>
+        <>
+          {total ? <DetailList amounts items={[total]} /> : null}
+          <p role="status">{t(priceState(workflow))}</p>
+        </>
       )}
     </Section>
   );

@@ -8,6 +8,7 @@ import { type PageId, pages } from "../lib/navigation/entries";
 import { pageIcons } from "./pageIcons";
 import styles from "./BottomNav.module.css";
 import { RouteLink } from "./RouteLink";
+import { useBarHeight } from "./useBarHeight";
 
 export interface BottomNavProps {
   tabs: readonly PageId[];
@@ -19,9 +20,10 @@ export interface BottomNavProps {
 
 export function BottomNav({ tabs, current, lang, moreOpen, onOpenMore }: BottomNavProps) {
   const { t } = useMessages(lang);
+  const bar = useBarHeight<HTMLElement>("nav");
   const isCurrentUnderMore = current !== null && !tabs.includes(current);
   return (
-    <nav className={styles.nav} aria-label={t("nav.main")}>
+    <nav ref={bar} className={styles.nav} aria-label={t("nav.main")}>
       {tabs.map((id) => {
         const { label, path } = pages[id];
         const Icon = pageIcons[id];

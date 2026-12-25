@@ -35,6 +35,10 @@ const phoneShell = [
   `${PREFIX}-shell-title-size:${font.heading.size}px`,
   `${PREFIX}-shell-title-line:${font.heading.line}px`,
   `${PREFIX}-shell-phone-flex:flex`,
+  `${PREFIX}-shell-bar-position:sticky`,
+  `${PREFIX}-shell-bars:1`,
+  `${PREFIX}-bar-nav:${size.bottomNav}px`,
+  `${PREFIX}-bar-action:0px`,
   `${PREFIX}-shell-wide-flex:none`,
   `${PREFIX}-shell-wide-block:none`,
   `${PREFIX}-shell-action-width:100%`,
@@ -55,6 +59,7 @@ const wideShell = [
   `${PREFIX}-shell-title-size:${font.display.size}px`,
   `${PREFIX}-shell-title-line:${font.display.line}px`,
   `${PREFIX}-shell-phone-flex:none`,
+  `${PREFIX}-shell-bars:0`,
   `${PREFIX}-shell-wide-flex:flex`,
   `${PREFIX}-shell-wide-block:block`,
   `${PREFIX}-shell-action-width:auto`,
@@ -66,10 +71,14 @@ const wideShell = [
   `${PREFIX}-shell-controls-width:${measure.controlsWidth}px`,
 ];
 
+/** Zoomed in, or with a keyboard open, bars that stay in view would leave no room for the page. */
+const lowShell = [`${PREFIX}-shell-bar-position:static`, `${PREFIX}-shell-bars:0`];
+
 export const wideMediaQuery = `(min-width: ${breakpoint.wide}px)`;
 
 /** Custom properties for our own stylesheets, so tokens.ts stays the only place with literals. */
 export const cssVariables = [
   `:root{${[...fixed, ...phoneShell].join(";")}}`,
   `@media ${wideMediaQuery}{:root{${wideShell.join(";")}}}`,
+  `@media (max-height: ${breakpoint.low}px){:root{${lowShell.join(";")}}}`,
 ].join("");

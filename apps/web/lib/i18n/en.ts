@@ -576,7 +576,7 @@ export const en = {
   "book.address.hint": "Building, street and door.",
   "book.landmark": "Something nearby, if it helps",
   "book.place.area": "Area",
-  "book.place.area.hint": "Type the whole name of the area, such as Westlands.",
+  "book.place.area.hint": "Type the name of the area, or a part of it, such as West.",
   "book.place.find": "Find places",
   "book.place.showAll": "Show all places",
   "book.place.choose": "Choose a place",

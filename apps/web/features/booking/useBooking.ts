@@ -12,15 +12,18 @@ import {
   type BookingForm,
   type BookingRules,
   bookingRequest,
+  changedFields,
   type FieldProblems,
   hasProblems,
   isStarted,
   listedArea,
   problemsIn,
+  problemsLeft,
   quoteRequestOf,
   type Section,
   SECTIONS,
   type Step,
+  stepsFor,
 } from "./model";
 import {
   type BookingPort,
@@ -46,6 +49,12 @@ export type BookingResult =
 export interface BookingRefusal extends DraftRefusal {
   /** The server's own words, for a code this page does not know. */
   message: string;
+}
+
+/** Why the page moved to a part nobody asked to open. */
+export interface Guide {
+  why: "opened" | "changed";
+  section: Section;
 }
 
 /** Where the person last sent from. It belongs to the device, not to a booking. */
@@ -121,12 +130,15 @@ export function useBooking(options: BookingOptions) {
         }
       : ownResult;
 
-  const { step, show } = useStepHistory({
+  const { step: remembered, show } = useStepHistory({
     booking: draft.id,
     startsAt,
     isSending,
     isOver: result !== null,
   });
+  const steps = stepsFor(form.kind);
+  /** The step that was open may not be asked for any more. */
+  const step = steps.includes(remembered) ? remembered : "service";
 
   // An answer to an earlier try can arrive while this page waits for it.
   if (stored && stored.refusal && draft.attempt && !isSending) {
@@ -159,45 +171,69 @@ export function useBooking(options: BookingOptions) {
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
 
-  const setForm = useCallback((next: BookingForm) => {
-    setDraft((before) => ({ ...before, form: next }));
-  }, []);
+  const setForm = useCallback(
+    (next: BookingForm) => {
+      setDraft((before) => ({ ...before, form: next }));
+      setProblems((before) => problemsLeft(before, changedFields(form, next)));
+    },
+    [form],
+  );
   const change = useCallback((values: Partial<BookingForm>) => {
     setDraft((before) => ({ ...before, form: { ...before.form, ...values } }));
     setPriceChange(null);
-    setProblems((before) =>
-      Object.fromEntries(Object.entries(before).filter(([field]) => !(field in values))),
-    );
+    const changed = Object.keys(values) as (keyof BookingForm)[];
+    setProblems((before) => problemsLeft(before, changed));
   }, []);
 
-  /** Shows what is wrong and goes to the first place it can be fixed. */
-  const isAccepted = (sections: readonly Section[]): boolean => {
+  const [guide, setGuide] = useState<Guide | null>(null);
+  /** One part is being put right, and the review is where the person wants to be. */
+  const [isFixing, setIsFixing] = useState(false);
+
+  const problemsFound = (sections: readonly Section[]): FieldProblems => {
     const checked = online ? sections : sections.filter((section) => section !== "service");
     const found = problemsIn(form, checked, rules);
     if (!online) {
       // These can only be answered online, and are asked for before the draft is sent.
       if (collection === undefined) delete found.fromArea;
       if (goods === null) delete found.refusedGoods;
+      if (!form.place) delete found.place;
+      if (!form.dropOff) delete found.dropOff;
     }
-    setProblems(found);
+    const isGone = quote.state.kind === "ready" && form.service !== null && !offered;
+    if (isGone && checked.includes("service")) found.service ??= "book.problem.serviceGone";
+    return found;
+  };
+  /** Shows what is wrong and goes to the first place it can be fixed. */
+  const isAccepted = (sections: readonly Section[], why: Guide["why"] | null = null): boolean => {
+    const found = problemsFound(sections);
     const first = sectionOf(found);
+    setGuide(why && first && first !== step ? { why, section: first } : null);
+    // Nobody has been asked these yet, so they are not mistakes.
+    setProblems(why === "opened" ? {} : found);
     if (first) {
+      if (step === "review") setIsFixing(true);
       show(first);
       setCorrections((count) => count + 1);
     }
     return !hasProblems(found);
   };
+  const toReview = () => {
+    setIsFixing(false);
+    unchecked.current = "changed";
+    show("review");
+  };
 
-  const isUnchecked = useRef(startsAt === "review");
-  const checkOnOpening = useEffectEvent(() => {
-    if (!isUnchecked.current || isChecking) return;
-    isUnchecked.current = false;
-    isAccepted(SECTIONS);
+  const unchecked = useRef<Guide["why"] | null>(startsAt === "review" ? "opened" : null);
+  const isSettled = online && !known.isLoading && quote.state.kind !== "loading";
+  const checkReview = useEffectEvent(() => {
+    const why = unchecked.current;
+    unchecked.current = null;
+    if (why) isAccepted(SECTIONS, why);
   });
-  // A draft made without a network lacks what only the server could offer, so it is asked for now.
+  // What only the server knows may have changed, or was never asked without a network.
   useEffect(() => {
-    if (online && !isChecking) checkOnOpening();
-  }, [online, isChecking]);
+    if (isSettled && step === "review") checkReview();
+  }, [isSettled, step]);
 
   const refuse = (problem: Problem) => {
     const { code, reference, message, details } = problem;
@@ -212,7 +248,11 @@ export function useBooking(options: BookingOptions) {
     if (answer?.needsNewRules) known.reload();
     if (answer?.needsNewPrice && !changed) quote.reload();
     const section = sectionOf(found);
-    if (section) show(section);
+    setGuide(null);
+    if (section) {
+      setIsFixing(true);
+      show(section);
+    }
     setCorrections((count) => count + 1);
   };
 
@@ -297,18 +337,32 @@ export function useBooking(options: BookingOptions) {
       setPriceChange(null);
       known.reload();
     },
-    goTo: show,
+    steps,
+    guide,
+    isFixing: isFixing && step !== "review",
+    /** The step the way back leads to. Null on the first one. */
+    previous: isFixing && step !== "review" ? "review" : (steps[steps.indexOf(step) - 1] ?? null),
+    changeSection: (section: Section) => {
+      setGuide(null);
+      setIsFixing(true);
+      show(section);
+    },
     next: () => {
-      if (step === "review") return;
-      const at = SECTIONS.indexOf(step);
-      if (isAccepted([step])) show(SECTIONS[at + 1] ?? "review");
+      if (step === "review" || !isAccepted([step])) return;
+      if (!isFixing) show(steps[steps.indexOf(step) + 1] ?? "review");
+      else if (isAccepted(SECTIONS, "changed")) toReview();
     },
     back: () => {
-      const at = step === "review" ? SECTIONS.length : SECTIONS.indexOf(step);
-      show(SECTIONS[at - 1] ?? "recipient");
+      setGuide(null);
+      setIsFixing(false);
+      if (isFixing && step !== "review") {
+        setProblems({});
+        return show("review");
+      }
+      show(steps[steps.indexOf(step) - 1] ?? "recipient");
     },
     review: () => {
-      if (isAccepted(SECTIONS)) show("review");
+      if (isAccepted(SECTIONS, isFixing ? "changed" : null)) toReview();
     },
     confirm,
     askAgain: () => void outbox.askAgain(),
