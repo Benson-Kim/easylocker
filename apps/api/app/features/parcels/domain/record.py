@@ -111,6 +111,24 @@ class Acceptance:
     drop_off_location_id: str | None = None
     contents_check_required: bool = False
 
+    def may_be_collected_by(self, holder: Holder, destination: Destination) -> bool:
+        """A parcel to be seen is handed in where the seller said, or at its destination point.
+        Without a drop-off a carrier may take it, because it is seen at the destination point."""
+        if not self.contents_check_required or self.drop_off_location_id is None:
+            return True
+        at_drop_off = holder == Holder("LOCATION", self.drop_off_location_id)
+        return at_drop_off or (holder.kind == "LOCATION" and destination.is_point(holder.id))
+
+    def may_be_redirected_to(self, destination: Destination) -> bool:
+        waits_for_the_point = self.contents_check_required and self.drop_off_location_id is None
+        return destination.kind == "POINT" or not waits_for_the_point
+
+    def may_be_released_by(self, holder: Holder, destination: Destination) -> bool:
+        """Without a drop-off nobody sees the contents before the destination point."""
+        if not self.contents_check_required or self.drop_off_location_id is not None:
+            return True
+        return holder.kind == "LOCATION" and destination.is_point(holder.id)
+
 
 @dataclass(frozen=True)
 class ParcelRecord:

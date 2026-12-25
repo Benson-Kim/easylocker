@@ -52,6 +52,8 @@ class Evidence:
     approval_id: str | None = None
     approver_ids: tuple[str, ...] = ()
     reason: str = ""
+    decided_by_person: bool = False
+    """Support accepts an event that was refused before."""
 
 
 class LockedParcel(Protocol):

@@ -151,6 +151,7 @@ class ParcelInHand:
                 arrival=arrival,
                 door=self._door(evidence),
                 approval=self._approval(event, evidence),
+                decided_by_person=evidence.decided_by_person,
             )
             self._parcel.apply_custody(accepted, facts, self._uow.context.now())
         except ParcelError as error:

@@ -159,6 +159,15 @@ Operations raise a seller's limits with a reason (`seller_limits.manage`). `GET 
 
 Until a seller has handed over three parcels, each one goes to a point or is dropped off at one (`drop_off_location_id`). The parcel says `contents_check_required`, so that the point's screen can ask to see the contents before sealing. Parcels are counted when they are handed over. Otherwise a seller could book and cancel three.
 
+The hand-over itself is held to it, not only the booking (`Acceptance`):
+
+| Booked | Refused as `ContentsNotSeen` |
+|---|---|
+| With a drop-off | A first collection by anyone but that shop or the destination point. No rider or hub takes it unseen |
+| To a point, without a drop-off | A rider or a hub giving it to the recipient before the point had it, and a redirect to a door or a locker |
+
+A refused hand-over goes to support as an exception, because the parcel may have moved all the same. When support accepts it with a reason the rule no longer stands in the way.
+
 ## Refused goods
 
 `domain/refused_goods.py` holds numbered lists. The seller answers the current one for each parcel, and the parcel stores its number. To change the list, add a new number. An answer to an old list is refused.

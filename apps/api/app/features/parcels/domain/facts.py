@@ -140,6 +140,9 @@ class CustodyFacts:
     arrival: Arrival | None = None
     door: DoorReport | None = None
     approval: DualApproval | None = None
+    decided_by_person: bool = False
+    """Support looked at a refused event and accepts it, with a reason. What nobody saw then is
+    no longer a ground to refuse: the parcel has moved."""
 
 
 @dataclass(frozen=True)

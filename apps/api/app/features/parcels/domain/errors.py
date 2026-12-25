@@ -102,6 +102,10 @@ class PaymentOutstandingError(GuardRefusedError):
         self.due = due
 
 
+class ContentsNotSeenError(GuardRefusedError):
+    """One of a seller's first parcels, and nobody at a staffed point has seen what is in it."""
+
+
 class UnknownLegError(GuardRefusedError):
     pass
 

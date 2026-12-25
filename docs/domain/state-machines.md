@@ -15,7 +15,7 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `BOOKED`, `READY` | `cancel` | No custody event applied yet | `CANCELLED` | Seller, operations | `ParcelCancelled` |
 | `BOOKED`, `READY` | `recipient_refuse` | Before first custody event | `CANCELLED` | Recipient (link, USSD) | `ParcelRefusedBeforeDispatch` |
 | `BOOKED`, `READY`, on the way (`IN_TRANSIT`, `AT_HUB`) | `correct_recipient_phone` | New number confirmed; final leg not started | same | Seller, support | `RecipientPhoneCorrected` |
-| `READY`, or `BOOKED` once the fee is settled | apply `COLLECT` | Custody checks pass; platform fee settled | `IN_TRANSIT`; `AT_POINT` if dropped off at the destination point | Custody applier | `ParcelCollected`; `ParcelReady` first if it was `BOOKED` |
+| `READY`, or `BOOKED` once the fee is settled | apply `COLLECT` | Custody checks pass; platform fee settled; one of a seller's first parcels with a drop-off goes to that shop or the destination point | `IN_TRANSIT`; `AT_POINT` if dropped off at the destination point | Custody applier | `ParcelCollected`; `ParcelReady` first if it was `BOOKED` |
 | `IN_TRANSIT` | apply `TRANSFER` to hub or desk that is not the destination | Custody checks | `AT_HUB` | Custody applier | `ParcelAtHub` |
 | `AT_HUB` | apply `TRANSFER` out | Custody checks | `IN_TRANSIT` | Custody applier | `ParcelInTransit` |
 | `IN_TRANSIT` | `start_final_leg` (door) | Rider holds the parcel and accepted the delivery job. After a failed attempt with reason `REFUSED`: only once the parcel is redirected or `accept_redelivery` is recorded | `OUT_FOR_DELIVERY` | Rider | `ParcelOutForDelivery` |
@@ -23,8 +23,8 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `IN_TRANSIT` | apply `DEPOSIT` | Reserved compartment; door events present | `IN_LOCKER` | Custody applier | `ParcelInLocker`, sets `pickup_deadline` |
 | `OUT_FOR_DELIVERY` | `record_failed_attempt` | Reason from the closed list | `IN_TRANSIT` | Rider | `DeliveryAttemptFailed` |
 | `IN_TRANSIT`, `AT_HUB` | `accept_redelivery` | The last attempt was refused; recipient consent recorded at or after the refusal | same | Recipient, support with consent | `RedeliveryAccepted` |
-| `IN_TRANSIT` | `redirect` | Recipient consent recorded; new destination has capacity; no return leg open | `IN_TRANSIT` (final leg replaced), or `AT_POINT` at once if that point already holds the parcel | Recipient, support with consent | `ParcelRedirected`; `ParcelAtPoint` on arrival |
-| `OUT_FOR_DELIVERY`, `AT_POINT`, `IN_LOCKER`; `IN_TRANSIT`, `AT_HUB`, `EXPIRED` when the server lags behind an offline handover | apply `HANDOVER` | Custody checks; the recipient is this parcel's; if a fee or pay-on-delivery is due, it is confirmed | `DELIVERED` | Custody applier | `ParcelDelivered` |
+| `IN_TRANSIT` | `redirect` | Recipient consent recorded; new destination has capacity; no return leg open; a first parcel nobody has seen goes to a point | `IN_TRANSIT` (final leg replaced), or `AT_POINT` at once if that point already holds the parcel | Recipient, support with consent | `ParcelRedirected`; `ParcelAtPoint` on arrival |
+| `OUT_FOR_DELIVERY`, `AT_POINT`, `IN_LOCKER`; `IN_TRANSIT`, `AT_HUB`, `EXPIRED` when the server lags behind an offline handover | apply `HANDOVER` | Custody checks; the recipient is this parcel's; if a fee or pay-on-delivery is due, it is confirmed; one of a seller's first parcels passed its staffed point | `DELIVERED` | Custody applier | `ParcelDelivered` |
 | `DELIVERED` | apply `PUT_BACK` | Inside dispute window; same device | `DISPUTED` | Custody applier | `ParcelDisputed` |
 | `AT_POINT`, `IN_LOCKER`, `OUT_FOR_DELIVERY` | `open_dispute` | Case opened at handover ("wrong, empty, damaged") | `DISPUTED` | Recipient via device, support | `ParcelDisputed` |
 | `DISPUTED` | `attach_case` | The dispute has no case yet (it began with a `PUT_BACK`) | `DISPUTED` | Support | `DisputeCaseAttached` |

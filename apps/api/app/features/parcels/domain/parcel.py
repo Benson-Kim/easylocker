@@ -8,6 +8,7 @@ from typing import Literal
 from app.features.parcels.domain import events
 from app.features.parcels.domain.errors import (
     CaseMismatchError,
+    ContentsNotSeenError,
     DeadlineNotReachedError,
     DecisionMismatchError,
     DisposalNotAllowedError,
@@ -401,6 +402,8 @@ class Parcel:
         require_fit(record.size, offer.size_limit)
         _require_payable_at(offer.destination, record.expected_on_delivery)
         self._require_own_currency(offer.final_leg)
+        if not record.acceptance.may_be_redirected_to(offer.destination):
+            raise ContentsNotSeenError("a first parcel goes to a staffed point")
         already_there = self._held_at == offer.destination.place
         if not already_there:
             record.route.require_final_leg_from(offer.final_leg, self._held_at)

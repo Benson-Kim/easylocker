@@ -27,7 +27,7 @@ A fault of ours never becomes an exception. `ApplyFaultError` leaves the event `
 
 ## What people decide
 
-Accepting a refused event applies it through the parcel now, spends no grant and writes `CORRECTIVE`. Rejecting writes `CORRECTIVE` with the same holder on both sides. Neither edits an earlier row. Nobody decides about a device they use or paired. A gap can be closed once its alert is due, with the exact numbers the person saw.
+Accepting a refused event applies it through the parcel now, spends no grant and writes `CORRECTIVE`. The parcel is told that a person decided (`decided_by_person`), so that a first parcel nobody saw at a staffed point can still be put right. Rejecting writes `CORRECTIVE` with the same holder on both sides. Neither edits an earlier row. Nobody decides about a device they use or paired. A gap can be closed once its alert is due, with the exact numbers the person saw.
 
 ## Ports
 

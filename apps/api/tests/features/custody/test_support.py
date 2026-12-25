@@ -5,6 +5,9 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from app.features.parcels.domain.record import Acceptance
+from app.features.parcels.domain.values import Destination
+from device_sim.payloads import HolderRef
 from easylocker_rules import Grant
 
 
@@ -215,3 +218,30 @@ def test_a_grant_is_not_spent_when_the_parcel_refuses(crew, monkeypatch):
 
 def _fails(*_):
     raise RuntimeError("the grant store broke")
+
+
+def test_a_first_parcel_taken_past_its_staffed_point_waits_for_a_person(crew, support):
+    rider, chosen = crew.phone(), crew.desk()
+    seller, end = str(uuid4()), crew.place()
+    parcel = crew.world.parcel(
+        "READY",
+        HolderRef(kind="SELLER", id=seller).to_rule(),
+        destination=Destination("POINT", location_id=end.id),
+        acceptance=Acceptance("Kilimani", chosen.holder.id, contents_check_required=True),
+    )
+
+    def collect(unit):
+        now = crew.now_ms()
+        code = Grant(str(uuid4()), parcel, None, "COLLECT", now, now + 3_600_000, 3_600_000)
+        crew.world.partners.grants.issue(code)
+        giver = HolderRef(kind="SELLER", id=seller)
+        event = crew.move(unit, parcel, giver, unit, kind="COLLECT", grant_id=code.id)
+        return crew.outcomes(crew.send(unit, event))
+
+    assert collect(rider) == [("CONFLICT", "WRONG_STATE")]
+    (found,) = crew.exceptions()
+    assert found["detail"] == "ContentsNotSeen"
+    assert crew.world.holder_of(parcel)[:2] == ("READY", "SELLER")
+
+    assert decide(support, found, "accepted").status_code == 200
+    assert crew.world.holder_of(parcel) == ("IN_TRANSIT", "RIDER", rider.holder.id)

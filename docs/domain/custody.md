@@ -125,7 +125,7 @@ A conflict never overwrites anything. Both events are kept, the parcel keeps its
 | `REVOKED_DEVICE` | Events from a phone reported lost | Review each; accept those before the loss was reported |
 | `WRONG_DEVICE` | Rider signed in on someone else's phone | Accept with reason; flag the account |
 | `AFTER_TERMINAL` | Late event for a delivered or cancelled parcel | Usually discard with reason |
-| `WRONG_STATE` | Handover of a disputed or unpaid parcel; goods taken into our care that two people did not approve | Resolve the dispute or payment first; accept with reason or open a case |
+| `WRONG_STATE` | Handover of a disputed or unpaid parcel; goods taken into our care that two people did not approve; a new seller's first parcel that did not pass its staffed point | Resolve the dispute or payment first; accept with reason or open a case |
 | `BAD_TIME` | Device clock ahead of the server | Correct the time from evidence; accept with reason |
 | `DEVICE_NOT_ACTIVE` | Events from a suspended or not yet activated device | Review once the device's status is settled |
 

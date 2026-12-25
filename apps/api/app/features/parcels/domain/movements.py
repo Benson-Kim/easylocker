@@ -10,6 +10,7 @@ from typing import TypeVar
 from app.features.parcels.domain import events
 from app.features.parcels.domain.errors import (
     ApprovalMissingError,
+    ContentsNotSeenError,
     DoorEvidenceError,
     MissingFactError,
     UnknownLegError,
@@ -111,6 +112,9 @@ def _with_new_holder(
 
 def _collect(move: Movement) -> Change:
     move.facts.payments.require_collectable()
+    before = move.before
+    if not before.acceptance.may_be_collected_by(move.to, before.destination):
+        _require_a_decision(move)
     makers: tuple[EventMaker, ...] = (partial(events.ParcelCollected),)
     if move.before.status == "BOOKED":
         makers = (partial(events.ParcelReady), *makers)
@@ -175,6 +179,8 @@ def _handover(move: Movement) -> Change:
     if move.to.id != moved.id:
         raise WrongPartyError("the recipient is not this parcel's")
     move.facts.payments.require_releasable(moved.expected_on_delivery)
+    if not moved.acceptance.may_be_released_by(move.before.holder, moved.destination):
+        _require_a_decision(move)
     route = moved.route
     if moved.destination.kind == "DOOR":
         route = route.reached(moved.destination.place, move.leg_id, move.at)
@@ -258,6 +264,11 @@ def _take_custody(move: Movement) -> Change:
 
 def _is_destination_point(record: ParcelRecord, to: Holder) -> bool:
     return to.kind == "LOCATION" and record.destination.is_point(to.id)
+
+
+def _require_a_decision(move: Movement) -> None:
+    if not move.facts.decided_by_person:
+        raise ContentsNotSeenError("a first parcel did not pass its staffed point")
 
 
 def _require_return_leg(record: ParcelRecord) -> None:

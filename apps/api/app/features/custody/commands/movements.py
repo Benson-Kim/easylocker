@@ -174,7 +174,10 @@ class Movements:
                     decision,
                     device_id=device.id,
                     effective_at=effective_at,
-                    evidence=self._evidence(device.id, stored, report),
+                    evidence=replace(
+                        self._evidence(device.id, stored, report),
+                        decided_by_person=link.resolver_id is not None,
+                    ),
                     cause_id=stored.id,
                 )
                 self._chain.add(link)

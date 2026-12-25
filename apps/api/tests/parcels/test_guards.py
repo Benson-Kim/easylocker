@@ -17,6 +17,7 @@ from app.features.parcels.domain.facts import (
 )
 from app.features.parcels.domain.legs import Carrier
 from app.features.parcels.domain.parcel import Parcel
+from app.features.parcels.domain.record import Acceptance
 from app.features.parcels.domain.values import ConfirmedPhone, Destination
 from easylocker_rules import Decision, Holder
 
@@ -81,6 +82,65 @@ def test_the_fee_must_cover_the_platform_fee(world):
     parcel.pull_events()
     short = FeeSettlement("FEE_BALANCE", "balance-1", world.money("49.99"))
     refuses(parcel, errors.PaymentOutstandingError, lambda: parcel.confirm_fee(short, world.now))
+
+
+def first_parcel(world, destination, drop_off=None):
+    """One of a seller's first, whose contents someone at a staffed point has to see."""
+    acceptance = Acceptance("Kilimani", drop_off, contents_check_required=True)
+    parcel = world.ready(destination, direct=True, acceptance=acceptance)
+    parcel.pull_events()
+    return parcel
+
+
+def test_a_first_parcel_is_handed_in_at_its_drop_off_and_nowhere_else(world):
+    elsewhere = Holder("LOCATION", "point-2")
+    for taker in (world.rider, world.hub, elsewhere):
+        parcel = first_parcel(world, world.door_destination, "point-1")
+        refuses(
+            parcel,
+            errors.ContentsNotSeenError,
+            lambda p=parcel, to=taker: world.move(p, "COLLECT", to),
+        )
+    parcel = first_parcel(world, world.door_destination, "point-1")
+    world.move(parcel, "COLLECT", world.point)
+    world.move(parcel, "TRANSFER", world.rider)
+    world.move(parcel, "HANDOVER", world.recipient)
+    assert parcel.status == "DELIVERED"
+
+
+def test_a_first_parcel_may_also_be_handed_in_at_its_destination_point(world):
+    parcel = first_parcel(world, world.point_destination, "point-2")
+    world.move(parcel, "COLLECT", world.point)
+    assert parcel.status == "AT_POINT"
+
+
+def test_a_first_parcel_that_a_rider_fetched_still_passes_its_point(world):
+    parcel = first_parcel(world, world.point_destination)
+    world.move(parcel, "COLLECT", world.rider)
+    parcel.pull_events()
+    refuses(
+        parcel,
+        errors.ContentsNotSeenError,
+        lambda: world.move(parcel, "HANDOVER", world.recipient),
+    )
+    to_a_door = world.redirect_offer(world.door_destination)
+    consent = RecipientConsent("consent-1", world.now)
+    refuses(
+        parcel,
+        errors.ContentsNotSeenError,
+        lambda: parcel.redirect(to_a_door, consent, world.now),
+    )
+
+    world.move(parcel, "TRANSFER", world.point)
+    world.move(parcel, "HANDOVER", world.recipient)
+    assert parcel.status == "DELIVERED"
+
+
+def test_a_person_may_accept_what_nobody_saw(world):
+    parcel = first_parcel(world, world.door_destination, "point-1")
+    decided = world.facts(decided_by_person=True)
+    world.move(parcel, "COLLECT", world.rider, facts=decided)
+    assert parcel.holder == world.rider
 
 
 def test_an_unpaid_parcel_is_not_collected(world):

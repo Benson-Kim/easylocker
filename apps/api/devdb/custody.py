@@ -39,7 +39,7 @@ from app.features.parcels.domain.legs import Route
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Booking, Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan, PriceLine, RuleVersion
-from app.features.parcels.domain.record import DeliveryRecord, Dispute
+from app.features.parcels.domain.record import Acceptance, DeliveryRecord, Dispute
 from app.features.parcels.domain.refused_goods import CURRENT_LIST, RefusedGoodsAnswer
 from app.features.parcels.domain.values import (
     ConfirmedPhone,
@@ -325,6 +325,7 @@ class DeviceWorld:
         destination: Destination | None = None,
         legs: Mapping[str, str] | None = None,
         assigned_to: UUID | None = None,
+        acceptance: Acceptance | None = None,
     ) -> str:
         parcel_id = parcel_id or uuid4()
         if holder.kind == "SELLER":
@@ -368,6 +369,7 @@ class DeviceWorld:
                 ),
                 option=option,
                 expected_on_delivery=_money(0),
+                acceptance=acceptance or Acceptance(),
             ),
             now,
         )
