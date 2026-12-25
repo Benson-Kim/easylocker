@@ -37,10 +37,19 @@ interface OptionsProps {
   problem: string | undefined;
   options: readonly { value: string; name: string; more: readonly string[] }[];
   chosen: string | null;
+  isPaired?: boolean;
   onChoose: (value: string) => void;
 }
 
-function Options({ title, hint, problem, options, chosen, onChoose }: OptionsProps) {
+function Options({
+  title,
+  hint,
+  problem,
+  options,
+  chosen,
+  isPaired = false,
+  onChoose,
+}: OptionsProps) {
   const titleId = useId();
   const aboutId = useId();
   return (
@@ -49,7 +58,7 @@ function Options({ title, hint, problem, options, chosen, onChoose }: OptionsPro
         {title}
       </p>
       <Radio.Group
-        className={styles.sizes ?? ""}
+        className={`${styles.sizes} ${isPaired ? styles.bands : ""}`}
         aria-labelledby={titleId}
         aria-describedby={aboutId}
         value={chosen}
@@ -122,6 +131,7 @@ function SizeFields({ workflow }: { workflow: BookingWorkflow }) {
       />
       <Options
         title={t("book.band")}
+        isPaired
         hint={t("book.band.hint")}
         problem={isOpenQuestion("weightKg") ? wordsFor("weightKg") : undefined}
         chosen={band === null ? null : String(band)}

@@ -143,6 +143,14 @@
   flex: 1 1 var(--el-shell-option-basis);
 }
 
+.bands {
+  flex-wrap: wrap;
+}
+
+.bands > * {
+  flex: 1 1 var(--el-shell-half);
+}
+
 .option {
   align-items: flex-start;
   margin: 0;
@@ -157,6 +165,7 @@
 }
 
 .option :global(.ant-radio-label) {
+  align-self: flex-start;
   flex: 1 1 0;
   min-width: 0;
 }
