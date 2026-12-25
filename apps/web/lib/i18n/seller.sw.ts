@@ -557,6 +557,14 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "cancel.refund":
     "Utarudishiwa {amount} zote kwa njia ile ile uliyolipa, na hatutozi chochote kwa kughairi.",
 
+  "document.again": "Piga tena",
+  "document.otherFile": "Chagua faili nyingine",
+  "document.preview": "{label}: picha yako",
+  "document.preparing": "Tunaandaa picha…",
+  "register.document.check":
+    "Unaweza kusoma kila neno? Pembe zote nne zinaonekana? Kama sivyo, piga tena.",
+  "cases.photo": "Picha {number}",
+
   "demo.screen": "Skrini",
   "demo.screen.shell": "Fremu na orodha ya vifurushi",
   "demo.screen.A2": "A2 Orodha ya vifurushi",

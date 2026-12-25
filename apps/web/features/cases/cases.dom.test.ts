@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -169,7 +169,7 @@ describe("reporting", () => {
     expect(second).toEqual(first);
     const input = document.querySelector('input[aria-label="Photos: Choose a file"]');
     const file = new File(["x"], "bag.png", { type: "image/png" });
-    fireEvent.change(input as Element, { target: { files: [file] } });
+    await act(async () => void fireEvent.change(input as Element, { target: { files: [file] } }));
     await press(button("Check again"));
     expect(port.report.mock.calls[2]?.[1]).not.toBe(first?.[1]);
     expect(button("Remove bag.png")).toBeTruthy();

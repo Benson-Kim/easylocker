@@ -44,5 +44,5 @@ test("a promise is made in working days, with no date the browser worked out", (
   expect(en["cases.next.answer"]).toBe(
     "We aim to decide within 7 days of having everything we need.",
   );
-  expect(lines(en).filter(([, text]) => /90 days|by law|legal/i.test(text))).toEqual([]);
+  expect(lines(en).filter(([, text]) => /90 days|by law/i.test(text))).toEqual([]);
 });

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -57,10 +57,11 @@ async function fillPerson() {
   type("Full name, as on your ID", "Grace Njeri");
   type("Phone number", "0712 000 111");
 }
-function choose(label: string, name: string) {
+async function choose(label: string, name: string) {
   const input = document.querySelector(`input[aria-label="${label}: Choose a file"]`);
   if (!input) throw new Error(`No file input for ${label}`);
-  fireEvent.change(input, { target: { files: [new File(["x"], name, { type: "image/png" })] } });
+  const files = [new File(["x"], name, { type: "image/png" })];
+  await act(async () => void fireEvent.change(input, { target: { files } }));
 }
 
 beforeEach(() => {
@@ -179,8 +180,8 @@ describe("documents, once the server takes them", () => {
     await fillPerson();
     await press(button("Next: documents"));
     expect(button("Send for review")).toHaveProperty("disabled", true);
-    choose("National ID, front", "front.png");
-    choose("National ID, back", "back.png");
+    await choose("National ID, front", "front.png");
+    await choose("National ID, back", "back.png");
     await press(button("Send for review"));
     expect(await screen.findByText(/No answer came back. Trying again is safe/)).toBeTruthy();
     expect(onRegistered).not.toHaveBeenCalled();
@@ -202,7 +203,7 @@ describe("documents, once the server takes them", () => {
     openStatus({ sendDocument });
     expect(await screen.findByText("Too dark to read.")).toBeTruthy();
     expect(button("Send the new document")).toHaveProperty("disabled", true);
-    choose("National ID, back", "new.png");
+    await choose("National ID, back", "new.png");
     port.read.mockResolvedValue(registration());
     await press(button("Send the new document"));
     expect(sendDocument).toHaveBeenCalledTimes(1);

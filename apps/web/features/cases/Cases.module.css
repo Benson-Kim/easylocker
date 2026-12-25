@@ -4,7 +4,6 @@
 .words,
 .cards,
 .card,
-.photos,
 .main,
 .aside {
   display: flex;
@@ -21,8 +20,7 @@
   gap: var(--el-space-md);
 }
 
-.stack,
-.photos {
+.stack {
   gap: var(--el-space-xs);
 }
 
@@ -30,8 +28,7 @@
   gap: var(--el-space-sm);
 }
 
-.cards,
-.photos {
+.cards {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -71,17 +68,12 @@
   line-height: var(--el-font-lead-line);
 }
 
-.entryHead,
-.photo {
+.entryHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0 var(--el-space-md);
-}
-
-.photo {
-  flex-wrap: nowrap;
 }
 
 .message {

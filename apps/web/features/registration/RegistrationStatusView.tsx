@@ -68,11 +68,13 @@ function Rejected({ documents, workflow }: RejectedProps) {
             label={t(`register.document.${kind}`)}
             hint={t("register.document.hint")}
             fileName={file?.file.name ?? null}
+            preview={file?.preview ?? null}
+            check={t("register.document.check")}
             status={<StatusTag domain="document" code={file ? "WAITING" : "REJECTED"} />}
             problem={file ? trouble : (reason ?? t("status.document.REJECTED.meaning"))}
             acceptsPdf
             isDisabled={isSending}
-            onFile={(chosenFile) => choose(kind, chosenFile)}
+            onFile={(photo) => choose(kind, photo)}
           />
         );
       })}

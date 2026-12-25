@@ -58,6 +58,8 @@ export interface Photo {
   size: number;
   lastModified: number;
   file: File;
+  /** For showing it on this device only. */
+  preview: string | null;
 }
 
 export interface NewCase {

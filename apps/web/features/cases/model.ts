@@ -1,3 +1,4 @@
+import type { PreparedPhoto } from "../../lib/preparePhoto";
 import type { WriteTrouble } from "../../components/WriteProblem";
 import type { MutationState } from "../../lib/api/useMutation";
 import { formatReference } from "../../lib/format/reference";
@@ -71,9 +72,9 @@ export function parcelWords({ recipientName, destination }: CaseParcel, { t }: W
   return t("cases.parcelTo", { name: recipientName, place: destination });
 }
 
-export function photoOf(file: File): Photo {
+export function photoOf({ file, preview }: PreparedPhoto): Photo {
   const { name, size, lastModified } = file;
-  return { name, size, lastModified, file };
+  return { name, size, lastModified, file, preview };
 }
 
 const FINISHED = new Set(["RESOLVED", "CLOSED"]);

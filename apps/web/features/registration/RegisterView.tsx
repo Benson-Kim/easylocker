@@ -148,11 +148,13 @@ function DocumentFields({ workflow }: { workflow: RegisterWorkflow }) {
         label={t(`register.document.${kind}`)}
         hint={t("register.document.hint")}
         fileName={chosen?.file.name ?? null}
+        preview={chosen?.preview ?? null}
+        check={t("register.document.check")}
         status={chosen?.isSent ? <p>{t("register.document.sent")}</p> : null}
         problem={chosen?.trouble ? troubleWords(chosen.trouble, messages) : null}
         acceptsPdf
         isDisabled={isBusy || chosen?.isSent === true}
-        onFile={(file) => documents.choose(kind, file)}
+        onFile={(photo) => documents.choose(kind, photo)}
       />
     );
   });

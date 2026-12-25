@@ -4,12 +4,14 @@ import { useRef, useState } from "react";
 
 import { ApiFailure } from "../../lib/api/failure";
 import { type Intent, intentAfter, intentFor, newIdempotencyKey } from "../../lib/api/intent";
+import type { PreparedPhoto } from "../../lib/preparePhoto";
 import type { DocumentKind, RegistrationPort } from "./port";
 
 export type DocumentTrouble = { kind: "unknown" } | { kind: "refused"; reference: string | null };
 
 export interface ChosenDocument {
   file: File;
+  preview: string | null;
   isSent: boolean;
   trouble: DocumentTrouble | null;
 }
@@ -73,8 +75,11 @@ export function useDocuments(
     chosen,
     isSending,
     hasTrouble: Object.values(chosen).some(({ trouble }) => trouble !== null),
-    choose: (kind: DocumentKind, file: File) =>
-      setChosen((before) => ({ ...before, [kind]: { file, isSent: false, trouble: null } })),
+    choose: (kind: DocumentKind, { file, preview }: PreparedPhoto) =>
+      setChosen((before) => ({
+        ...before,
+        [kind]: { file, preview, isSent: false, trouble: null },
+      })),
     send,
   };
 }

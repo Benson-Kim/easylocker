@@ -1,48 +1,43 @@
 "use client";
 
-import { DeleteOutlined, PaperClipOutlined } from "@ant-design/icons";
-import { Button } from "antd";
+import type { Dispatch, SetStateAction } from "react";
 
 import { DocumentUpload } from "../../components/DocumentUpload";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import styles from "./Cases.module.css";
 import { photoOf } from "./model";
 import type { Photo } from "./port";
 
 export interface PhotoPickerProps {
   photos: readonly Photo[];
   isDisabled: boolean;
-  onChange: (photos: readonly Photo[]) => void;
+  /** A photo takes a moment to get ready, so a change starts from whatever is there by then. */
+  onChange: Dispatch<SetStateAction<readonly Photo[]>>;
 }
 
 export function PhotoPicker({ photos, isDisabled, onChange }: PhotoPickerProps) {
   const { t } = useLanguage();
   return (
     <>
-      {photos.length > 0 ? (
-        <ul className={styles.photos}>
-          {photos.map((photo, index) => (
-            <li key={`${index}-${photo.name}`} className={styles.photo}>
-              <span className={styles.file}>
-                <PaperClipOutlined aria-hidden />
-                <span>{photo.name}</span>
-              </span>
-              <Button
-                disabled={isDisabled}
-                icon={<DeleteOutlined aria-hidden />}
-                aria-label={t("cases.photo.remove", { name: photo.name })}
-                onClick={() => onChange(photos.filter((_, at) => at !== index))}
-              />
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {photos.map((photo, index) => (
+        <DocumentUpload
+          key={`${index}-${photo.name}`}
+          label={t("cases.photo", { number: index + 1 })}
+          hint=""
+          fileName={photo.name}
+          preview={photo.preview}
+          isDisabled={isDisabled}
+          onFile={(next) =>
+            onChange((before) => before.map((one, at) => (at === index ? photoOf(next) : one)))
+          }
+          onRemove={() => onChange((before) => before.filter((_, at) => at !== index))}
+        />
+      ))}
       <DocumentUpload
         label={t("cases.photos")}
         hint={t("cases.photos.hint")}
         fileName={null}
         isDisabled={isDisabled}
-        onFile={(file) => onChange([...photos, photoOf(file)])}
+        onFile={(photo) => onChange((before) => [...before, photoOf(photo)])}
       />
     </>
   );

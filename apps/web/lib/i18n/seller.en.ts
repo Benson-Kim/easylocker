@@ -550,6 +550,14 @@ export const sellerEn = {
   "cancel.refund":
     "You get the full {amount} back, the same way you paid, and we charge nothing for cancelling.",
 
+  "document.again": "Take it again",
+  "document.otherFile": "Choose another file",
+  "document.preview": "{label}: your photo",
+  "document.preparing": "Getting the photo ready…",
+  "register.document.check":
+    "Can you read every word? Do all four corners show? If not, take it again.",
+  "cases.photo": "Photo {number}",
+
   "demo.screen": "Screen",
   "demo.screen.shell": "Shell and parcel list",
   "demo.screen.A2": "A2 Parcel list",
