@@ -241,6 +241,9 @@ describe("finding a parcel", () => {
   test("on a phone every status is a box inside the sheet, and nothing opens over it", async () => {
     open({ startsFiltering: true });
     const sheet = within(await screen.findByRole("dialog"));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(sheet.getByRole("button", { name: "Close" })),
+    );
     const group = within(sheet.getByRole("group", { name: "Status" }));
     expect(group.getAllByRole("checkbox").length).toBeGreaterThan(10);
     expect(screen.queryByRole("combobox")).toBeNull();

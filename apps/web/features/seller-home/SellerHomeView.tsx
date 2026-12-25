@@ -187,7 +187,9 @@ export function SellerHomeView(workflow: SellerHomeWorkflow) {
       <div className={styles.sections}>
         {screen.claims ? (
           <Section title={t("home.payOnDelivery")}>
-            <RouteLink href={parcelViewHref("attention")}>{screen.claims}</RouteLink>
+            <RouteLink href={parcelViewHref("attention")} className={styles.claims}>
+              {screen.claims}
+            </RouteLink>
           </Section>
         ) : null}
         {screen.feeBalance ? (

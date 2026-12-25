@@ -123,3 +123,9 @@ a.tile:hover {
 .needsYou {
   color: var(--el-tone-attention-text);
 }
+
+.claims {
+  display: flex;
+  align-items: center;
+  min-height: var(--el-size-touch);
+}

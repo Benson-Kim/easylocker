@@ -40,7 +40,8 @@ export function ParcelFilterBar(props: ParcelFilterBarProps) {
     setSearch(filters.search);
   }
   const opener = useRef<HTMLButtonElement>(null);
-  const done = useRef<HTMLButtonElement>(null);
+  /** At the top, so a long list of choices opens at its start. */
+  const close = useRef<HTMLButtonElement>(null);
 
   const clear = () => {
     setSearch("");
@@ -94,13 +95,14 @@ export function ParcelFilterBar(props: ParcelFilterBarProps) {
       <ResponsiveDialog
         open={isOpen && !isWide}
         title={t("parcels.filter.dialog")}
-        safeAction={done}
+        safeAction={close}
+        showCloseButton
         onClose={() => onOpen(false)}
         onClosed={() => opener.current?.focus()}
       >
         <ParcelFilterFields {...fields} isCompact={false} />
         <div className={styles.actions}>
-          <Button ref={done} type="primary" onClick={() => onOpen(false)}>
+          <Button type="primary" onClick={() => onOpen(false)}>
             {t("parcels.filter.done")}
           </Button>
           <Button onClick={clear}>{t("parcels.filter.clear")}</Button>

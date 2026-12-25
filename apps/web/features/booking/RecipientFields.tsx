@@ -122,7 +122,7 @@ function Saving({ saving, form, online }: SavingProps) {
             label={t(fieldLabels[field])}
             mine={form[field]}
             theirs={state.theirs[field] ?? "–"}
-            theirName={t("person.inTeam")}
+            theirName={t("person.inTeam.inSentence")}
             theirTime={state.savedAt === null ? "–" : format.time(state.savedAt)}
             value={state.choices[field] ?? "mine"}
             onChange={(choice) => saving.choose(field, choice)}

@@ -93,6 +93,8 @@ describe("the home page", () => {
     expect(screen.getByText(/KES.1,240/)).toBeTruthy();
     expect(screen.getByText("2 drafts on this phone are waiting to be sent.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Book a parcel" })).toBeTruthy();
+    const claims = screen.getByRole("link", { name: /2 recipients say they paid you KES.4,450/ });
+    expect(claims.getAttribute("href")).toBe("/parcels?show=attention");
     expect(screen.getByText(/^As of/)).toBeTruthy();
   });
 

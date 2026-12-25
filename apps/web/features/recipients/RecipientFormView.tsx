@@ -137,7 +137,7 @@ function Clash({ workflow, clash }: { workflow: Workflow; clash: RecipientClash 
           label={t(partLabels[part])}
           mine={partOf(form, part) || t("recipients.address.none")}
           theirs={partOf(formOf(theirs), part) || t("recipients.address.none")}
-          theirName={name}
+          theirName={t("person.inTeam.inSentence")}
           theirTime={time}
           value={choices[part] ?? "mine"}
           onChange={(choice) => choose(part, choice)}

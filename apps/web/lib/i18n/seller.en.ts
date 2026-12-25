@@ -557,4 +557,5 @@ export const sellerEn = {
   "register.document.check":
     "Can you read every word? Do all four corners show? If not, take it again.",
   "cases.photo": "Photo {number}",
+  "person.inTeam.inSentence": "someone in your team",
 } as const;

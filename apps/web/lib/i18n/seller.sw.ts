@@ -564,4 +564,5 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "register.document.check":
     "Unaweza kusoma kila neno? Pembe zote nne zinaonekana? Kama sivyo, piga tena.",
   "cases.photo": "Picha {number}",
+  "person.inTeam.inSentence": "mtu katika timu yako",
 };
