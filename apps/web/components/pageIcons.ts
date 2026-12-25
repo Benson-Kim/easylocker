@@ -14,6 +14,7 @@ import {
   InboxOutlined,
   PlusCircleOutlined,
   ProfileOutlined,
+  RollbackOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
   TeamOutlined,
@@ -30,6 +31,7 @@ export const pageIcons: Record<
   ComponentType<{ className?: string; "aria-hidden"?: boolean }>
 > = {
   home: HomeOutlined,
+  returns: RollbackOutlined,
   drafts: CloudUploadOutlined,
   problems: ExclamationCircleOutlined,
   manifests: ProfileOutlined,

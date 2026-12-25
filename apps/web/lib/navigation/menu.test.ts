@@ -12,7 +12,7 @@ describe("menu by role, in the order the boards draw it", () => {
     [
       "seller_admin",
       ["home", "parcels", "book"],
-      ["money", "drafts", "recipients", "notifications"],
+      ["money", "drafts", "returns", "recipients", "notifications"],
     ],
     ["carrier_dispatcher", ["manifests", "parcels", "riders"], ["vehicles", "notifications"]],
     ["operations", ["problems", "parcels", "places"], ["dashboard", "manifests", "notifications"]],

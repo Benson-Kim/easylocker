@@ -1,7 +1,13 @@
 import type { MenuPermission } from "../../lib/navigation/entries";
 import type { RoleKey } from "../../lib/navigation/roles";
 
-const seller = ["parcels.read", "parcels.book", "recipients.read", "notifications.read"] as const;
+const seller = [
+  "parcels.read",
+  "parcels.book",
+  "parcels.return",
+  "recipients.read",
+  "notifications.read",
+] as const;
 
 /** Stands in for the session's permission list until the identity feature sends it. */
 export const samplePermissions: Record<RoleKey, readonly MenuPermission[]> = {

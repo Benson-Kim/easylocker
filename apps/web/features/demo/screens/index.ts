@@ -2,9 +2,11 @@ import { bookingScreen } from "./booking";
 import { draftsScreen } from "./drafts";
 import { firstHomeScreen } from "./firstHome";
 import { homeScreen } from "./home";
+import { labelScreen } from "./label";
 import { parcelDetailScreen } from "./parcelDetail";
 import { parcelListScreen } from "./parcelList";
 import { recipientsScreen } from "./recipients";
+import { returnsScreen } from "./returns";
 import { signInScreen } from "./signIn";
 import type { DemoScreen, DemoState } from "./types";
 
@@ -17,6 +19,8 @@ export const demoScreens = {
   C1: homeScreen,
   C2: draftsScreen,
   C3: recipientsScreen,
+  C4: labelScreen,
+  C5: returnsScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -39,6 +43,8 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/parcels$/, { id: "A2" }],
   [/^\/parcels\/[^/]+$/, { id: "A3" }],
   [/^\/book$/, { id: "A4" }],
+  [/^\/parcels\/[^/]+\/label$/, { id: "C4" }],
+  [/^\/returns$/, { id: "C5" }],
   [/^\/drafts$/, { id: "C2" }],
   [/^\/recipients$/, { id: "C3" }],
   [/^\/recipients\/new$/, { id: "C3", state: "add" }],

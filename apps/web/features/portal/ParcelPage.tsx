@@ -1,7 +1,7 @@
 "use client";
 
 import { ParcelDetail } from "../parcel-detail/ParcelDetail";
-import { likeHref } from "./model";
+import { labelHref, likeHref } from "./model";
 import { Permitted } from "./Permitted";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -16,7 +16,14 @@ export function ParcelPage({ parcelId }: { parcelId: string }) {
         parcelId={parcelId}
         online={online}
         canKeepPlace={canBook}
-        links={canBook && organisation.status === "active" ? { another: likeHref(parcelId) } : {}}
+        links={
+          canBook
+            ? {
+                label: labelHref(parcelId),
+                ...(organisation.status === "active" ? { another: likeHref(parcelId) } : {}),
+              }
+            : {}
+        }
       />
     </Permitted>
   );

@@ -13,7 +13,7 @@ import { useLoad } from "../../lib/useLoad";
 import { Booking, BookingNotAllowed } from "../booking/Booking";
 import { type Draft, newDraft } from "../booking/drafts";
 import type { BookingForm } from "../booking/model";
-import { formLike, formTo } from "./model";
+import { formLike, formTo, labelHref } from "./model";
 import { Permitted } from "./Permitted";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -54,6 +54,7 @@ function BookingPage({ draftId, copied = null, isReview = false }: BookingPagePr
       startsAt={round === 0 && initial && isReview ? "review" : "recipient"}
       collectionArea={collectionArea}
       onWork={onWork}
+      labelHref={labelHref}
       onSessionLost={workspace.reloadSession}
       access={{
         canPick: permissions.includes("recipients.read"),

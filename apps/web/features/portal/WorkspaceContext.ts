@@ -9,6 +9,8 @@ import type { Outbox } from "../booking/useOutbox";
 import type { ParcelDetailPort } from "../parcel-detail/port";
 import type { ParcelFilters, ParcelListPort } from "../parcels/port";
 import type { RecipientsPort } from "../recipients/port";
+import type { LabelPort } from "../label/port";
+import type { ReturnsPort } from "../returns/port";
 import type { SellerHomePort } from "../seller-home/port";
 import type { HeldOrganisation } from "../session/port";
 
@@ -20,6 +22,8 @@ export interface Workspace {
   booking: BookingPort;
   recipients: RecipientsPort;
   sellerHome: SellerHomePort;
+  returns: ReturnsPort;
+  label: LabelPort;
   outbox: Outbox;
   online: boolean;
   filters: ParcelFilters;

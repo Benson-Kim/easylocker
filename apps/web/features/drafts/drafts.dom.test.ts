@@ -51,7 +51,7 @@ describe("the drafts of this device", () => {
     expect(screen.getByText(/^Saved at \d\d:\d\d today$/)).toBeTruthy();
     expect(screen.getByText("Not sent yet")).toBeTruthy();
     expect(screen.getByText("Drafts live only on this phone")).toBeTruthy();
-    const send = screen.getByRole("link", { name: "See price and send: Achieng Odhiambo" });
+    const send = screen.getByRole("link", { name: "Send now: Achieng Odhiambo" });
     expect(send.getAttribute("href")).toBe("/book?draft=d1&step=review");
     const edit = screen.getByRole("link", { name: "Edit the draft for Achieng Odhiambo" });
     expect(edit.getAttribute("href")).toBe("/book?draft=d1");
@@ -87,11 +87,11 @@ describe("the drafts of this device", () => {
     keep(draft());
     open(false);
     expect(screen.getByText(/Sending needs a network/)).toBeTruthy();
-    expect(button(/^See price and send/)).toHaveProperty("disabled", true);
+    expect(button(/^Send now/)).toHaveProperty("disabled", true);
     expect(screen.getByRole("link", { name: /^Edit/ })).toBeTruthy();
     cleanup();
     open(true, false);
-    expect(button(/^See price and send/)).toHaveProperty("disabled", true);
+    expect(button(/^Send now/)).toHaveProperty("disabled", true);
   });
 
   test("a refused one says why, with a reference, and has to be edited", () => {
@@ -102,7 +102,7 @@ describe("the drafts of this device", () => {
     open();
     expect(screen.getByText("1 draft was not accepted")).toBeTruthy();
     expect(screen.getByText(/E7K4.MQ29/)).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: /^See price and send/ })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: /^Send now/ })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Edit the draft for Achieng Odhiambo" })).toBeTruthy();
   });
 });

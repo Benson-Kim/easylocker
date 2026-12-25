@@ -86,6 +86,7 @@ function Form({ state, online }: { state: State; online: boolean }) {
       onWork={nothing}
       onSessionLost={nothing}
       access={{ canPick: true, canSave: true, canSetCollection: true }}
+      labelHref={() => "/parcels/sample-6/label"}
       onAnother={() => setRound((count) => count + 1)}
       onDiscarded={() => setRound((count) => count + 1)}
     />
