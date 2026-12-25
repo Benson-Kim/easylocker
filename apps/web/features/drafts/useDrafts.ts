@@ -32,6 +32,7 @@ export function useDrafts({ port, online, canSend, startsAsking = null }: Drafts
   return {
     rows,
     refused,
+    lastDay: rows.filter(({ isLastDay }) => isLastDay).length,
     online,
     canSend,
     elsewhere,

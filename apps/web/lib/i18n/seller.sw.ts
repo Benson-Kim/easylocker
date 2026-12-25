@@ -498,6 +498,42 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "book.problem.tooBigForLocker":
     "Hiki ni kikubwa mno kwa loka. Chagua kituo cha kuchukua au kupelekewa mlangoni.",
 
+  "book.keeping.phone":
+    "Maelezo haya yamehifadhiwa kwenye simu hii tu. Ukiondoka kwenye akaunti, yatafutwa.",
+  "book.keeping.computer":
+    "Maelezo haya yamehifadhiwa kwenye kompyuta hii tu. Ukiondoka kwenye akaunti, yatafutwa.",
+  "book.unfinished.discard": "Futa nilichoandika",
+  "book.unfinished.discard.title": "Ufute ulichoandika?",
+  "book.unfinished.discard.consequence":
+    "Hukumaliza kusajili kifurushi hiki. Ukifuta, hakiwezi kurudishwa.",
+  "drafts.endsOn": "Itafutwa kwenye kifaa hiki {date}, saa {time}, isipotumwa.",
+  "drafts.lastDay.one": "Rasimu {count} itafutwa ndani ya siku moja",
+  "drafts.lastDay.other": "Rasimu {count} zitafutwa ndani ya siku moja",
+  "drafts.lastDay.body": "Tunahifadhi rasimu kwa siku {days}. Itume sasa kama bado unaihitaji.",
+  "signOut.unfinishedOnly.title": "Uondoke na kufuta kifurushi ambacho hukumaliza kusajili?",
+  "signOut.unfinishedOnly.phone":
+    "Kimehifadhiwa kwenye simu hii tu. Ukiondoka sasa, kitafutwa na hakiwezi kurudishwa.",
+  "signOut.unfinishedOnly.computer":
+    "Kimehifadhiwa kwenye kompyuta hii tu. Ukiondoka sasa, kitafutwa na hakiwezi kurudishwa.",
+  "signOut.unfinishedToo": "Kifurushi ambacho hukumaliza kusajili kitafutwa pia.",
+  "signOut.unknown":
+    "Bado hatujui kama kila ulichotuma kilisajiliwa. Angalia vifurushi vyako kabla ya kusajili tena.",
+  "session.signOutFailed.body":
+    "Bado hujaondoka kwenye akaunti. Angalia mtandao wako, kisha ujaribu tena.",
+  "device.clear": "Futa kilichohifadhiwa kwenye kifaa hiki",
+  "device.clear.title": "Ufute kilichohifadhiwa kwenye kifaa hiki?",
+  "device.clear.drafts.one": "Rasimu {count} ambayo haikutumwa itafutwa.",
+  "device.clear.drafts.other": "Rasimu {count} ambazo hazikutumwa zitafutwa.",
+  "device.clear.unfinished": "Kifurushi ambacho hukumaliza kusajili kitafutwa.",
+  "device.clear.nothing":
+    "Hakuna kifurushi kinachosubiri hapa. Tunafuta kile ambacho kifaa hiki kinakumbuka kukuhusu.",
+  "device.clear.consequence":
+    "Hakiwezi kurudishwa. Utabaki kwenye akaunti hadi tuweze kufikia mfumo wetu.",
+  "device.clear.keep": "Usifute",
+  "device.clear.confirm": "Futa",
+  "device.clear.done":
+    "Kilichohifadhiwa kwenye kifaa hiki kimefutwa. Bado hujaondoka kwenye akaunti.",
+
   "demo.screen": "Skrini",
   "demo.screen.shell": "Fremu na orodha ya vifurushi",
   "demo.screen.A2": "A2 Orodha ya vifurushi",

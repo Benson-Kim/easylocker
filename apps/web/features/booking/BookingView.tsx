@@ -197,11 +197,12 @@ export function BookingView(props: BookingViewProps) {
     service: <ServiceFields workflow={workflow} />,
     payment: <PaymentFields workflow={workflow} />,
   };
-  const discardButton = isStored ? (
-    <div>
-      <DiscardButton onDiscard={discard} />
-    </div>
-  ) : null;
+  const discardButton =
+    isStored || workflow.keeping ? (
+      <div>
+        <DiscardButton of={isStored ? "discard" : "unfinished.discard"} onDiscard={discard} />
+      </div>
+    ) : null;
   const form =
     step === "review" ? (
       <ReviewFields workflow={workflow} />

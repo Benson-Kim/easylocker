@@ -1,12 +1,11 @@
 import type { TimeFormat } from "../../lib/format/values";
 import type { Translator } from "../../lib/i18n/translate";
+import { DAY_MS, draftEndsAt } from "../booking/keeping";
 import { type Draft, draftState, isKeySpent } from "../booking/drafts";
 import { explanationOf } from "../booking/refusals";
 import { destinationWords } from "../booking/review";
 
 type Words = Pick<Translator, "t" | "plural">;
-
-const DAY = 24 * 60 * 60_000;
 
 export type DraftAction = "send" | "ask" | "edit" | "delete";
 
@@ -15,6 +14,9 @@ export interface DraftRow {
   recipient: string;
   destination: string;
   savedAt: string;
+  isLastDay: boolean;
+  /** When it goes if nobody sends it. Null for one that has been sent. */
+  endsOn: string | null;
   /** A code of the status words for what is not sent yet. */
   status: "NOT_SENT" | "SENDING" | "NO_REPLY" | "REFUSED";
   reason: string;
@@ -53,7 +55,7 @@ function standingOf(draft: Draft, { sending, now }: DraftFacts, words: Words, fo
       } as const;
     }
     case "needsPrice": {
-      const days = Math.floor((now - draft.savedAt) / DAY);
+      const days = Math.floor((now - draft.savedAt) / DAY_MS);
       return {
         status: "NOT_SENT",
         reason: days > 0 ? plural("drafts.old", days) : t("drafts.waiting"),
@@ -72,6 +74,7 @@ export function draftRow(
   const { t } = words;
   const { form, savedAt, id } = draft;
   const time = format.time(savedAt);
+  const endsAt = draftEndsAt(draft);
   return {
     key: id,
     recipient: form.name.trim() || t("parcels.unsent.noName"),
@@ -79,6 +82,11 @@ export function draftRow(
     savedAt: format.isSameDay(savedAt, facts.now)
       ? t("drafts.savedToday", { time })
       : t("drafts.savedOn", { date: format.date(savedAt), time }),
+    isLastDay: endsAt !== null && endsAt - facts.now <= DAY_MS,
+    endsOn:
+      endsAt === null
+        ? null
+        : t("drafts.endsOn", { date: format.date(endsAt), time: format.time(endsAt) }),
     reference: draft.refusal?.reference ?? null,
     editHref: hrefOf(id),
     sendHref: hrefOf(id, { step: "review" }),

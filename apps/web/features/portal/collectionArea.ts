@@ -1,10 +1,11 @@
+import type { DraftOwner } from "../booking/drafts";
 import type { CollectionArea } from "../booking/useBooking";
 
 const PREFIX = "collection-area:1:";
 
 /** A convenience only, so a browser that keeps nothing just asks again. */
-export function deviceCollectionArea(organisationId: string): CollectionArea {
-  const key = `${PREFIX}${organisationId}`;
+export function deviceCollectionArea(owner: DraftOwner): CollectionArea {
+  const key = `${PREFIX}${owner.personId}:${owner.organisationId}`;
   return {
     read: () => {
       try {
@@ -23,12 +24,13 @@ export function deviceCollectionArea(organisationId: string): CollectionArea {
   };
 }
 
-/** Removes what this device remembers for every organisation. */
-export function forgetCollectionAreas(): void {
+/** Removes what this device remembers, for everyone or for everyone but one person. */
+export function forgetCollectionAreas(exceptPersonId?: string): void {
+  const own = exceptPersonId ? `${PREFIX}${exceptPersonId}:` : null;
   try {
     const { localStorage } = window;
     Object.keys(localStorage)
-      .filter((key) => key.startsWith(PREFIX))
+      .filter((key) => key.startsWith(PREFIX) && (own === null || !key.startsWith(own)))
       .forEach((key) => localStorage.removeItem(key));
   } catch {
     // Nothing was kept.

@@ -11,6 +11,7 @@ import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { roleLabel } from "../../lib/navigation/roles";
+import { useIsWide } from "../../theme/useIsWide";
 import styles from "./Booking.module.css";
 import { type BookingForm, withRecipient } from "./model";
 import type { BookingPort, SavedRecipient } from "./port";
@@ -184,6 +185,19 @@ const fields = [
   { name: "email", label: "book.email", type: "email", autoComplete: "off", maxLength: 254 },
 ] as const;
 
+/** Where what is typed is, and how it goes away. The phone may be someone else's tomorrow. */
+function Keeping({ workflow }: { workflow: BookingWorkflow }) {
+  const { t } = useLanguage();
+  const device = useIsWide() ? "computer" : "phone";
+  const { keeping } = workflow;
+  if (!keeping) return null;
+  return (
+    <p className={styles.quiet}>
+      {t(keeping === "kept" ? `book.keeping.${device}` : "book.saved.notKept")}
+    </p>
+  );
+}
+
 export function RecipientFields({ workflow, port, access }: RecipientSectionProps) {
   const { form, problems, change, setForm, online } = workflow;
   const { t } = useLanguage();
@@ -218,6 +232,7 @@ export function RecipientFields({ workflow, port, access }: RecipientSectionProp
         );
       })}
       {access.canSave ? <Saving saving={saving} form={form} online={online} /> : null}
+      <Keeping workflow={workflow} />
     </div>
   );
 }

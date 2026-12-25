@@ -37,6 +37,8 @@ export interface OutboxOptions {
 
 const none: readonly Draft[] = [];
 
+const PRICE_CHANGED = "price_changed";
+
 /** Also a 429, but it answers this very booking and can last a day, so asking again is no use. */
 const PAY_ON_DELIVERY_PAUSED = "pay_on_delivery_paused";
 
@@ -73,7 +75,8 @@ export function useOutbox({ store, book, owner, online }: OutboxOptions) {
     (draft: Draft, attempt: Attempt): Promise<SendResult> => {
       const running = inFlight.current.get(draft.id);
       if (running) return running;
-      const confirmed: Draft = { ...draft, attempt, refusal: null };
+      const savedAt = draft.attempt ? draft.savedAt : clock();
+      const confirmed: Draft = { ...draft, savedAt, attempt, refusal: null };
       const work = async (): Promise<SendResult> => {
         // Kept before it leaves, so closing the page cannot lose the key.
         store.save(owner, confirmed);
@@ -87,12 +90,18 @@ export function useOutbox({ store, book, owner, online }: OutboxOptions) {
           if (!(error instanceof ApiFailure) || !error.isRefusal) return { kind: "noReply" };
           const { problem } = error;
           if (isNotLookedAt(problem)) {
-            store.save(owner, draft);
+            store.save(owner, { ...draft, savedAt: clock() });
             return { kind: "notLookedAt", problem };
           }
           const { code, reference, details } = problem;
-          const refusal = { code, reference, details };
-          const refused = afterRefusal(confirmed, refusal, newIdempotencyKey);
+          // The price it changed to is asked for again, so an old one is never kept.
+          const refusal =
+            code === PRICE_CHANGED ? { code, reference } : { code, reference, details };
+          const refused = afterRefusal(
+            { ...confirmed, savedAt: clock() },
+            refusal,
+            newIdempotencyKey,
+          );
           store.save(owner, refused);
           return { kind: "refused", problem, draft: refused };
         } finally {
@@ -104,7 +113,7 @@ export function useOutbox({ store, book, owner, online }: OutboxOptions) {
       inFlight.current.set(draft.id, result);
       return result;
     },
-    [store, book, owner],
+    [store, book, owner, clock],
   );
 
   const unanswered = useMemo(
@@ -156,6 +165,7 @@ export function useOutbox({ store, book, owner, online }: OutboxOptions) {
       (unfinished: Unfinished) => store.keepUnfinished(owner, unfinished),
       [store, owner],
     ),
+    holdings: useCallback(() => store.holdings(owner.personId), [store, owner]),
     dropUnfinished: useCallback(
       (draftId: string) => store.dropUnfinished(owner, draftId),
       [store, owner],

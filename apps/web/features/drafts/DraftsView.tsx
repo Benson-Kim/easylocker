@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ClockCircleOutlined,
   CloseCircleFilled,
   CloudUploadOutlined,
   DeleteOutlined,
@@ -24,6 +25,7 @@ import { formatReference } from "../../lib/format/reference";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
 import { useIsWide } from "../../theme/useIsWide";
+import { DAY_MS, DRAFT_LIFE_MS } from "../booking/keeping";
 import styles from "./Drafts.module.css";
 import type { DraftAction, DraftRow } from "./model";
 import type { DraftsWorkflow } from "./useDrafts";
@@ -81,6 +83,7 @@ function Card({ row, canSend, onAskAgain, onDelete }: CardProps) {
       <p>{row.destination}</p>
       <p className={styles.quiet}>{row.savedAt}</p>
       <p>{row.reason}</p>
+      {row.endsOn ? <p className={styles.quiet}>{row.endsOn}</p> : null}
       {reference ? (
         <p className={styles.quiet}>
           {t("sync.refused.reference", { reference: formatReference(reference) })}
@@ -125,7 +128,7 @@ interface DeleteDialogProps {
 }
 
 export function DraftsView(workflow: DraftsWorkflow) {
-  const { rows, refused, online, canSend, elsewhere, canRead, removal } = workflow;
+  const { rows, refused, lastDay, online, canSend, elsewhere, canRead, removal } = workflow;
   const { t, plural } = useLanguage();
   const now = useNow();
   const isWide = useIsWide();
@@ -172,6 +175,14 @@ export function DraftsView(workflow: DraftsWorkflow) {
             Icon={CloseCircleFilled}
             title={plural("drafts.refused", refused)}
             body={t("drafts.refused.body")}
+          />
+        ) : null}
+        {lastDay > 0 ? (
+          <Notice
+            tone="attention"
+            Icon={ClockCircleOutlined}
+            title={plural("drafts.lastDay", lastDay)}
+            body={t("drafts.lastDay.body", { days: DRAFT_LIFE_MS / DAY_MS })}
           />
         ) : null}
         <Notice

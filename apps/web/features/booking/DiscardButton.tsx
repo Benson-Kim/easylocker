@@ -8,8 +8,14 @@ import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
 
+export interface DiscardButtonProps {
+  /** A draft someone saved, or a form that was never finished. */
+  of?: "discard" | "unfinished.discard";
+  onDiscard: () => void;
+}
+
 /** Deletes a booking that exists only on this device, after saying so. */
-export function DiscardButton({ onDiscard }: { onDiscard: () => void }) {
+export function DiscardButton({ of = "discard", onDiscard }: DiscardButtonProps) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -22,16 +28,16 @@ export function DiscardButton({ onDiscard }: { onDiscard: () => void }) {
         icon={<DeleteOutlined aria-hidden />}
         onClick={() => setOpen(true)}
       >
-        {t("book.discard")}
+        {t(`book.${of}`)}
       </Button>
       <ResponsiveDialog
         open={open}
-        title={t("book.discard.title")}
+        title={t(`book.${of}.title`)}
         safeAction={keep}
         onClose={() => setOpen(false)}
         onClosed={() => opener.current?.focus()}
       >
-        <p>{t("book.discard.consequence")}</p>
+        <p>{t(`book.${of}.consequence`)}</p>
         <div className={styles.actions}>
           <Button ref={keep} type="primary" onClick={() => setOpen(false)}>
             {t("book.discard.keep")}

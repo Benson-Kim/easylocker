@@ -6,14 +6,16 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
 import { HOME_PATH, SIGN_IN_PATH, signInHref } from "../../lib/navigation/returnPath";
-import { deviceDrafts } from "../booking/draftStorage";
 import { useOnline } from "../../lib/useOnline";
 import { registrationAdapter } from "../registration/adapter";
 import { Register } from "../registration/Register";
 import { sessionAdapter } from "../session/adapter";
 import { SessionGate } from "../session/SessionGate";
 import { useSession } from "../session/useSession";
+import { ClearDevice } from "../shell/ClearDevice";
+import { nothingHeld } from "../shell/useShell";
 import { forgetCollectionAreas } from "./collectionArea";
+import { openDeviceDrafts } from "./deviceStore";
 import { Workspace } from "./Workspace";
 
 /** Where the portal is put together: one API client, one session, one organisation at a time. */
@@ -35,12 +37,7 @@ export function Portal({ children }: { children: ReactNode }) {
       },
     }),
   );
-  const [store] = useState(() =>
-    deviceDrafts(
-      () => window.localStorage,
-      typeof window === "undefined" ? new EventTarget() : window,
-    ),
-  );
+  const [store] = useState(() => openDeviceDrafts(clock));
   const port = useMemo(() => sessionAdapter(api), [api]);
   const registration = useMemo(() => registrationAdapter(api), [api]);
   const online = useOnline();
@@ -59,12 +56,28 @@ export function Portal({ children }: { children: ReactNode }) {
     reload.current = reloadSession;
     if (personId) person.current = personId;
   }, [reloadSession, personId]);
+  useEffect(() => store.tidy(), [store]);
+  useEffect(() => {
+    if (!personId) return;
+    store.arrive(personId);
+    forgetCollectionAreas(personId);
+  }, [store, personId]);
   const goToSignIn = useCallback(() => router.replace(signInHref(pathname)), [router, pathname]);
 
   return (
     <SessionGate
       session={session}
       onSignedOut={goToSignIn}
+      clearDevice={
+        <ClearDevice
+          holdings={() => (personId ? store.holdings(personId) : nothingHeld)}
+          onClear={() => {
+            if (personId) store.removeAllOf(personId);
+            forgetCollectionAreas();
+            router.replace(HOME_PATH);
+          }}
+        />
+      }
       registration={(leave) => (
         <Register
           port={registration}

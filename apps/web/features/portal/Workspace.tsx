@@ -72,7 +72,7 @@ export function Workspace(props: WorkspaceProps) {
     (asOf: number) => setLastSyncedAt((before) => Math.max(before, asOf)),
     [],
   );
-  const collectionArea = useMemo(() => deviceCollectionArea(organisationId), [organisationId]);
+  const collectionArea = useMemo(() => deviceCollectionArea(owner), [owner]);
 
   const { drafts, sending, sent, elsewhere } = outbox;
   const sync = syncState({ online, drafts, sending, sent, elsewhere, lastSyncedAt });
@@ -105,6 +105,7 @@ export function Workspace(props: WorkspaceProps) {
           supportPhone: null,
         }}
         sync={sync}
+        holdings={outbox.holdings}
         currentPage={pageOf(pathname)}
         onOpenRefused={() => {
           const refused = firstRefused(drafts);

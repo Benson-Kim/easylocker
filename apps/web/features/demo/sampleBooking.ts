@@ -5,7 +5,7 @@ import { deviceDrafts } from "../booking/draftStorage";
 import type { Draft, DraftOwner, DraftStore } from "../booking/drafts";
 import type { BookingPort, Place, Quote, SavedRecipient } from "../booking/port";
 import { never, noAnswer, refusal } from "./outcomes";
-import { DEMO_NOW } from "./sampleData";
+import { DEMO_NOW, demoClock } from "./sampleData";
 import { kes } from "./sampleParcels";
 
 export const demoOwner: DraftOwner = { personId: "sample", organisationId: "njeri-fabrics" };
@@ -27,7 +27,7 @@ function memoryStorage(): Storage {
 /** Drafts that are gone when the page is. Nothing of the demo stays on the device. */
 export function demoDrafts(drafts: readonly Draft[]): DraftStore {
   const storage = memoryStorage();
-  const store = deviceDrafts(() => storage, new EventTarget());
+  const store = deviceDrafts(() => storage, new EventTarget(), demoClock);
   drafts.forEach((draft) => store.save(demoOwner, draft));
   return store;
 }
@@ -84,7 +84,6 @@ export const sampleAttempt = (confirmedAt: number): NonNullable<Draft["attempt"]
     acceptsRule: true,
     payOnDelivery: "2400",
   },
-  price: kes(380),
   confirmedAt,
 });
 

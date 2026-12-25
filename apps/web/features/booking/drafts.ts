@@ -1,12 +1,10 @@
 import type { Intent, NewKey } from "../../lib/api/intent";
-import type { Money } from "../../lib/format/values";
 import { type BookingForm, emptyForm, type Step } from "./model";
 import type { BookingRequest } from "./port";
 
 /** Exactly what was confirmed. It is never edited, only sent again or given up. */
 export interface Attempt {
   request: BookingRequest;
-  price: Money;
   confirmedAt: number;
 }
 
@@ -76,7 +74,7 @@ export interface Unfinished {
 }
 
 /**
- * Bookings kept on this device only. Saving returns false when the browser refuses to keep it: the
+ * Bookings kept on this device only, each for a limited time and only for whoever typed it. Saving returns false when the browser refuses to keep it: the
  * booking then lives only as long as this page.
  */
 export interface DraftStore {
@@ -87,6 +85,15 @@ export interface DraftStore {
   save: (owner: DraftOwner, draft: Draft) => boolean;
   remove: (owner: DraftOwner, draftId: string) => void;
   removeAllOf: (personId: string) => void;
+  /** Deletes what is past its time, whoever it belongs to. */
+  tidy: () => void;
+  /**
+   * Someone signed in. What anyone else left unfinished is deleted. Their drafts are unsent work,
+   * so those stay, unseen, until their own time is up.
+   */
+  arrive: (personId: string) => void;
+  /** What one person would lose by clearing this device, in any organisation. */
+  holdings: (personId: string) => { drafts: number; unanswered: number; unfinished: number };
   unfinished: (owner: DraftOwner) => Unfinished | null;
   /** There is one place for it, so the newest takes the place of any other. */
   keepUnfinished: (owner: DraftOwner, unfinished: Unfinished) => boolean;

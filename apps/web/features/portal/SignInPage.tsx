@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { createApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
@@ -9,6 +9,7 @@ import { useOnline } from "../../lib/useOnline";
 import { announceSessionChange } from "../session/sessionChannel";
 import { signInAdapter } from "../sign-in/adapter";
 import { SignIn } from "../sign-in/SignIn";
+import { openDeviceDrafts } from "./deviceStore";
 
 /** `next` has already been checked to be a page of this site. */
 export function SignInPage({ next }: { next: string }) {
@@ -18,6 +19,7 @@ export function SignInPage({ next }: { next: string }) {
   const [port] = useState(() =>
     signInAdapter(createApiClient({ clock, fetch: (...request) => fetch(...request) })),
   );
+  useEffect(() => openDeviceDrafts(clock).tidy(), [clock]);
   return (
     <SignIn
       port={port}

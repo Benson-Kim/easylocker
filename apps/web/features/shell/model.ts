@@ -14,6 +14,15 @@ export interface Session {
   supportPhone: string | null;
 }
 
+/** What only this device has of one person, in any organisation. */
+export interface Holdings {
+  /** Never sent, or sent without an answer. */
+  drafts: number;
+  /** Those of them that may have been booked. */
+  unanswered: number;
+  unfinished: number;
+}
+
 export type ShellDialog = "more" | "organisations" | "signOut";
 
 export function currentOrganisation(session: Session): SessionOrganisation {
@@ -27,6 +36,6 @@ export function deviceKind(isWide: boolean): DeviceKind {
 }
 
 /** Signing out asks first only when it would destroy something. */
-export function signOutStep(unsent: number): "confirm" | "signOut" {
-  return unsent > 0 ? "confirm" : "signOut";
+export function signOutStep(unsent: number, unfinished: number): "confirm" | "signOut" {
+  return unsent + unfinished > 0 ? "confirm" : "signOut";
 }

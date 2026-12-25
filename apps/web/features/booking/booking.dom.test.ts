@@ -38,14 +38,19 @@ vi.mock("next/navigation", () => ({
 
 const owner = { personId: "p", organisationId: "o" };
 let storage = fakeStorage();
-let store = deviceDrafts(() => storage, window);
+let store = deviceDrafts(
+  () => storage,
+  window,
+  () => Date.now(),
+);
 let port = fakeBookingPort();
 const onSessionLost = vi.fn();
 const collectionArea = { read: () => "", write: vi.fn() };
 
 let canSetCollection = true;
 let made = 0;
-const draftOf = (form = doorForm): Draft => newDraft(() => `draft-key-${(made += 1)}`, 1, form);
+const draftOf = (form = doorForm): Draft =>
+  newDraft(() => `draft-key-${(made += 1)}`, Date.now(), form);
 
 interface PageProps {
   initial: Draft | null;
@@ -84,7 +89,11 @@ async function toReview() {
 beforeEach(() => {
   vi.clearAllMocks();
   storage = fakeStorage();
-  store = deviceDrafts(() => storage, window);
+  store = deviceDrafts(
+    () => storage,
+    window,
+    () => Date.now(),
+  );
   port = fakeBookingPort();
   setScreen("wide");
   canSetCollection = true;
@@ -309,9 +318,13 @@ describe("work that is not finished", () => {
   });
 
   test("a browser that refuses to keep it warns before the page is left", () => {
-    store = deviceDrafts(() => {
-      throw new DOMException("full", "QuotaExceededError");
-    }, window);
+    store = deviceDrafts(
+      () => {
+        throw new DOMException("full", "QuotaExceededError");
+      },
+      window,
+      () => Date.now(),
+    );
     open(null);
     expect(leaves()).toBe("quiet");
     type("Recipient’s name", "Achieng");
@@ -853,7 +866,15 @@ describe("offline and unanswered", () => {
     expect(kept()).toHaveLength(1);
     cleanup();
     showPage(createElement(Page, { initial: kept()[0] ?? null, startsAt: "review" }));
-    expect(await screen.findByText("Still needed: Where it goes")).toBeTruthy();
+    expect(await screen.findByText("Still needed: Who gets it")).toBeTruthy();
+    type("Phone number again", form.phone);
+    await press(button("Go back to check"));
+    expect(screen.getByText("Still needed: The parcel")).toBeTruthy();
+    await press(screen.getByRole("checkbox", { name: "None of these" }));
+    await press(screen.getByRole("checkbox", { name: /It contains nothing/ }));
+    await press(button("Go back to check"));
+    expect(screen.getByText("Still needed: Where it goes")).toBeTruthy();
+    expect(screen.queryByText("Choose a place.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Confirm booking" })).toBeNull();
   });
 
@@ -879,6 +900,7 @@ describe("offline and unanswered", () => {
     expect(screen.queryByRole("button", { name: "Confirm booking" })).toBeNull();
     expect(screen.queryByText("Choose a service.")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+    await screen.findByRole("radio", { name: /Next day/ });
     await press(button("Go back to check"));
     expect(screen.getByText("Choose a service.")).toBeTruthy();
     await press(await screen.findByRole("radio", { name: /Next day/ }));

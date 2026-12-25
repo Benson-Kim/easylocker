@@ -2,7 +2,7 @@
 
 import { CloseOutlined } from "@ant-design/icons";
 import { Drawer, Modal } from "antd";
-import { type ReactNode, type RefObject, useId } from "react";
+import { type ReactNode, type RefObject, useCallback, useId } from "react";
 
 import { useLanguage } from "../lib/i18n/LanguageProvider";
 import { measure } from "../theme/tokens";
@@ -32,8 +32,14 @@ export function ResponsiveDialog(props: ResponsiveDialogProps) {
     if (isOpen) safeAction.current?.focus();
     else onClosed();
   };
+  /** Ant names the frame around a modal and leaves the dialog itself without a name. */
+  const nameDialog = useCallback(
+    (inside: HTMLDivElement | null) =>
+      inside?.closest("[role=dialog]")?.setAttribute("aria-labelledby", titleId),
+    [titleId],
+  );
   const content = (
-    <div className={styles.content}>
+    <div ref={nameDialog} className={styles.content}>
       <div className={styles.header}>
         <h2 id={titleId} className={styles.title}>
           {title}
@@ -67,7 +73,6 @@ export function ResponsiveDialog(props: ResponsiveDialogProps) {
         focusable={focusable}
         onCancel={onClose}
         afterOpenChange={afterOpenChange}
-        aria-labelledby={titleId}
       >
         {content}
       </Modal>

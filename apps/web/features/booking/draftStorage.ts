@@ -1,4 +1,6 @@
+import type { Clock } from "../../lib/clock/ClockProvider";
 import type { Draft, DraftOwner, DraftStore, Unfinished } from "./drafts";
+import { draftEndsAt, keptForm, UNFINISHED_LIFE_MS } from "./keeping";
 import { emptyForm, STEPS } from "./model";
 
 const DRAFTS = "booking-drafts:1:";
@@ -36,11 +38,18 @@ function isDraft(value: unknown): value is Draft {
   );
 }
 
+interface Reading {
+  text: string | null;
+  drafts: readonly Draft[];
+  /** The moment the first of them is past its time, and the list has to be made again. */
+  until: number;
+}
+
 /** Anything unreadable is left out, so a damaged entry never stops the page. */
 function parse(text: string | null): Draft[] {
   try {
     const stored: unknown = JSON.parse(text ?? "[]");
-    return Array.isArray(stored) ? stored.map(withNewFields).filter(isDraft) : [];
+    return Array.isArray(stored) ? stored.map(withNewFields).filter(isDraft).map(kept) : [];
   } catch {
     return [];
   }
@@ -54,34 +63,43 @@ function parseUnfinished(text: string | null): Unfinished | null {
     const step = STEPS.find((one) => one === stored.step);
     const { changedAt } = stored;
     return isDraft(draft) && step && typeof changedAt === "number"
-      ? { draft, step, changedAt }
+      ? { draft: kept(draft), step, changedAt }
       : null;
   } catch {
     return null;
   }
 }
 
+const kept = (draft: Draft): Draft => ({ ...draft, form: keptForm(draft.form) });
+
 /** Always the same list, because a page that is shown a new one each time never settles. */
 const nothing: readonly Draft[] = [];
 
-export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget): DraftStore {
+export function deviceDrafts(
+  storage: () => DeviceStorage,
+  target: EventTarget,
+  clock: Clock,
+): DraftStore {
   const listeners = new Set<() => void>();
   const announce = () => listeners.forEach((listener) => listener());
   /** What the browser refused to keep. */
   const memory = new Map<string, string>();
-  const cache = new Map<string, { text: string | null; drafts: readonly Draft[] }>();
+  const cache = new Map<string, Reading>();
 
+  const textOf = (key: string): string | null => memory.get(key) ?? storage().getItem(key);
   const read = (key: string): readonly Draft[] => {
-    let text = memory.get(key) ?? null;
+    let text: string | null;
     try {
-      text ??= storage().getItem(key);
+      text = textOf(key);
     } catch {
       return nothing;
     }
     const known = cache.get(key);
-    if (known && known.text === text) return known.drafts;
-    const drafts = parse(text);
-    cache.set(key, { text, drafts });
+    const now = clock();
+    if (known && known.text === text && now < known.until) return known.drafts;
+    const drafts = parse(text).filter((draft) => (draftEndsAt(draft) ?? Infinity) > now);
+    const until = Math.min(...drafts.map((draft) => draftEndsAt(draft) ?? Infinity), Infinity);
+    cache.set(key, { text, drafts, until });
     return drafts;
   };
   /** `text` is null when there is nothing left to keep. */
@@ -97,24 +115,36 @@ export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget):
     }
   };
   const write = (key: string, drafts: readonly Draft[]): boolean => {
-    const isKept = put(key, drafts.length === 0 ? null : JSON.stringify(drafts));
+    const isKept = put(key, drafts.length === 0 ? null : JSON.stringify(drafts.map(kept)));
     announce();
     return isKept;
   };
-  const readUnfinished = (owner: DraftOwner): Unfinished | null => {
-    const key = unfinishedKeyOf(owner);
+  const readUnfinishedAt = (key: string): Unfinished | null => {
     const held = memory.get(key);
-    if (held !== undefined) return parseUnfinished(held);
+    let found: Unfinished | null;
     try {
-      return parseUnfinished(storage().getItem(key));
+      found = parseUnfinished(held ?? storage().getItem(key));
     } catch {
       return null;
     }
+    if (!found) return null;
+    const { id } = found.draft;
+    const drafts = read(key.replace(UNFINISHED, DRAFTS));
+    // The question whether it was booked is still open, however old it is.
+    if (drafts.some((draft) => draft.id === id && draft.attempt !== null)) return found;
+    const age = clock() - found.changedAt;
+    if (age >= UNFINISHED_LIFE_MS) return null;
+    if (age >= 0) return found;
+    // The clock was wrong when it was written or is wrong now, so its day starts again.
+    const restarted = { ...found, changedAt: clock() };
+    put(key, JSON.stringify(restarted));
+    return restarted;
   };
+  const readUnfinished = (owner: DraftOwner) => readUnfinishedAt(unfinishedKeyOf(owner));
   const dropUnfinished = (owner: DraftOwner, draftId: string) => {
     if (readUnfinished(owner)?.draft.id === draftId) put(unfinishedKeyOf(owner), null);
   };
-  const keysOf = (prefix: string, personId: string): string[] => {
+  const keysIn = (prefix: string): string[] => {
     const known = new Set(memory.keys());
     try {
       const device = storage();
@@ -122,8 +152,9 @@ export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget):
     } catch {
       // The browser keeps nothing, so memory is all there is.
     }
-    return [...known].filter((key) => key.startsWith(`${prefix}${personId}:`));
+    return [...known].filter((key) => key.startsWith(prefix));
   };
+  const keysOf = (prefix: string, personId: string) => keysIn(`${prefix}${personId}:`);
 
   return {
     list: (owner) => read(keyOf(owner)),
@@ -155,8 +186,30 @@ export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget):
       keysOf(DRAFTS, personId).forEach((key) => write(key, []));
     },
     unfinished: readUnfinished,
-    keepUnfinished: (owner, unfinished) => put(unfinishedKeyOf(owner), JSON.stringify(unfinished)),
+    keepUnfinished: (owner, unfinished) =>
+      put(unfinishedKeyOf(owner), JSON.stringify({ ...unfinished, draft: kept(unfinished.draft) })),
     dropUnfinished,
+    holdings: (personId) => {
+      const drafts = keysOf(DRAFTS, personId).flatMap(read);
+      const sent = drafts.filter(({ attempt }) => attempt !== null);
+      const unfinished = keysOf(UNFINISHED, personId)
+        .map((key) => readUnfinishedAt(key)?.draft.id)
+        .filter((id) => id !== undefined && !sent.some((draft) => draft.id === id));
+      return { drafts: drafts.length, unanswered: sent.length, unfinished: unfinished.length };
+    },
+    tidy: () => {
+      for (const key of keysIn(UNFINISHED)) if (!readUnfinishedAt(key)) put(key, null);
+      for (const key of keysIn(DRAFTS)) {
+        const drafts = read(key);
+        if (drafts.length < parse(textOf(key)).length) write(key, drafts);
+      }
+    },
+    arrive: (personId) => {
+      const own = `${UNFINISHED}${personId}:`;
+      keysIn(UNFINISHED)
+        .filter((key) => !key.startsWith(own))
+        .forEach((key) => put(key, null));
+    },
     subscribe: (onChange) => {
       listeners.add(onChange);
       target.addEventListener("storage", onChange);

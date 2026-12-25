@@ -8,6 +8,7 @@ import type { Problem } from "../../lib/api/problem";
 import { useClock } from "../../lib/clock/ClockProvider";
 import { priceChangeOf } from "./adapter";
 import { type Draft, type DraftRefusal, draftState, isKeySpent, newDraft } from "./drafts";
+import { keptForm } from "./keeping";
 import {
   type BookingForm,
   type BookingRules,
@@ -142,7 +143,7 @@ export function useBooking(options: BookingOptions) {
 
   // An answer to an earlier try can arrive while this page waits for it.
   if (stored && stored.refusal && draft.attempt && !isSending) {
-    setDraft(stored);
+    setDraft({ ...stored, form });
     setRefusal({ ...stored.refusal, message: "" });
   }
 
@@ -150,13 +151,16 @@ export function useBooking(options: BookingOptions) {
   const isFinished = result !== null && result.kind !== "noReply";
   const hasWork = result === null && isStarted(form);
   /** A stored draft that was only opened is safe where it is. */
-  const isAsStored = stored !== null && JSON.stringify(stored.form) === JSON.stringify(form);
+  const isAsStored =
+    stored !== null && JSON.stringify(stored.form) === JSON.stringify(keptForm(form));
   const isKeeping = useRef(false);
   const isLostOnLeaving = useRef(false);
+  const [isRefusedByBrowser, setIsRefusedByBrowser] = useState(false);
   useEffect(() => {
     if (hasWork && (isKeeping.current || !isAsStored)) {
       isKeeping.current = true;
       isLostOnLeaving.current = !keepUnfinished({ draft, step, changedAt: clock() });
+      setIsRefusedByBrowser(isLostOnLeaving.current);
     } else if (isFinished || (result === null && !hasWork)) {
       isKeeping.current = false;
       isLostOnLeaving.current = false;
@@ -187,7 +191,9 @@ export function useBooking(options: BookingOptions) {
 
   const [guide, setGuide] = useState<Guide | null>(null);
   /** One part is being put right, and the review is where the person wants to be. */
-  const [isFixing, setIsFixing] = useState(false);
+  const [fixing, setFixing] = useState<Guide["why"] | null>(null);
+
+  const isFixing = fixing !== null && step !== "review";
 
   const problemsFound = (sections: readonly Section[]): FieldProblems => {
     const checked = online ? sections : sections.filter((section) => section !== "service");
@@ -198,6 +204,12 @@ export function useBooking(options: BookingOptions) {
       if (goods === null) delete found.refusedGoods;
       if (!form.place) delete found.place;
       if (!form.dropOff) delete found.dropOff;
+      if (initial) {
+        // Asked again when it is sent, however it is answered here.
+        if (!form.phoneAgain) delete found.phoneAgain;
+        delete found.refusedGoods;
+        delete found.acceptsRule;
+      }
     }
     const isGone = quote.state.kind === "ready" && form.service !== null && !offered;
     if (isGone && checked.includes("service")) found.service ??= "book.problem.serviceGone";
@@ -211,19 +223,19 @@ export function useBooking(options: BookingOptions) {
     // Nobody has been asked these yet, so they are not mistakes.
     setProblems(why === "opened" ? {} : found);
     if (first) {
-      if (step === "review") setIsFixing(true);
+      if (step === "review") setFixing(why ?? "changed");
       show(first);
       setCorrections((count) => count + 1);
     }
     return !hasProblems(found);
   };
   const toReview = () => {
-    setIsFixing(false);
+    setFixing(null);
     unchecked.current = "changed";
     show("review");
   };
 
-  const unchecked = useRef<Guide["why"] | null>(startsAt === "review" ? "opened" : null);
+  const unchecked = useRef<Guide["why"] | null>(initial ? "opened" : null);
   const isSettled = online && !known.isLoading && quote.state.kind !== "loading";
   const checkReview = useEffectEvent(() => {
     const why = unchecked.current;
@@ -250,7 +262,7 @@ export function useBooking(options: BookingOptions) {
     const section = sectionOf(found);
     setGuide(null);
     if (section) {
-      setIsFixing(true);
+      setFixing("changed");
       show(section);
     }
     setCorrections((count) => count + 1);
@@ -301,7 +313,6 @@ export function useBooking(options: BookingOptions) {
       if (!ready) return;
       const attempt = {
         request: bookingRequest(ready.form, option, ready.address?.id ?? null),
-        price: option.total,
         confirmedAt: clock(),
       };
       const answer = await outbox.send(ready, attempt);
@@ -331,6 +342,8 @@ export function useBooking(options: BookingOptions) {
     isChecking,
     corrections,
     isStored: stored !== null,
+    /** Whether this device holds what was typed. Null while there is nothing of its own to hold. */
+    keeping: !hasWork || isAsStored ? null : isRefusedByBrowser ? "refused" : "kept",
     change,
     setForm,
     collectionMoved: () => {
@@ -339,30 +352,31 @@ export function useBooking(options: BookingOptions) {
     },
     steps,
     guide,
-    isFixing: isFixing && step !== "review",
+    isFixing,
     /** The step the way back leads to. Null on the first one. */
-    previous: isFixing && step !== "review" ? "review" : (steps[steps.indexOf(step) - 1] ?? null),
+    previous: isFixing ? "review" : (steps[steps.indexOf(step) - 1] ?? null),
     changeSection: (section: Section) => {
       setGuide(null);
-      setIsFixing(true);
+      setFixing("changed");
       show(section);
     },
     next: () => {
       if (step === "review" || !isAccepted([step])) return;
       if (!isFixing) show(steps[steps.indexOf(step) + 1] ?? "review");
-      else if (isAccepted(SECTIONS, "changed")) toReview();
+      else if (isAccepted(SECTIONS, fixing)) toReview();
     },
     back: () => {
       setGuide(null);
-      setIsFixing(false);
-      if (isFixing && step !== "review") {
+      setFixing(null);
+      if (isFixing) {
         setProblems({});
         return show("review");
       }
       show(steps[steps.indexOf(step) - 1] ?? "recipient");
     },
     review: () => {
-      if (isAccepted(SECTIONS, isFixing ? "changed" : null)) toReview();
+      if (isFixing && !isAccepted([step])) return;
+      if (isAccepted(SECTIONS, isFixing ? fixing : null)) toReview();
     },
     confirm,
     askAgain: () => void outbox.askAgain(),

@@ -22,6 +22,8 @@ export interface SessionGateProps {
   onSignedOut: () => void;
   /** The way in for someone who belongs to no organisation. */
   registration: (leave: () => void) => ReactNode;
+  /** Offered when the server cannot be reached to sign out. */
+  clearDevice: ReactNode;
   children: (session: CurrentSession, notice: ReactNode) => ReactNode;
 }
 
@@ -34,7 +36,14 @@ function Loading() {
   );
 }
 
-function FailedNotice({ state, title }: { state: MutationState; title: MessageKey }) {
+interface FailedNoticeProps {
+  state: MutationState;
+  title: MessageKey;
+  body: MessageKey;
+  action?: ReactNode;
+}
+
+function FailedNotice({ state, title, body, action }: FailedNoticeProps) {
   const { t } = useLanguage();
   if (state.kind !== "failed") return null;
   return (
@@ -43,12 +52,14 @@ function FailedNotice({ state, title }: { state: MutationState; title: MessageKe
       tone="failed"
       Icon={DisconnectOutlined}
       title={t(title)}
-      body={t("session.changeFailed.body")}
+      body={t(body)}
+      action={action}
     />
   );
 }
 
-export function SessionGate({ session, onSignedOut, registration, children }: SessionGateProps) {
+export function SessionGate(props: SessionGateProps) {
+  const { session, onSignedOut, registration, clearDevice, children } = props;
   const { t } = useLanguage();
   const [isRegistering, setIsRegistering] = useState(false);
   const { state, switching, signingOut } = session;
@@ -77,8 +88,17 @@ export function SessionGate({ session, onSignedOut, registration, children }: Se
   }
   const notice = (
     <>
-      <FailedNotice state={switching} title="session.switchFailed.title" />
-      <FailedNotice state={signingOut} title="session.signOutFailed.title" />
+      <FailedNotice
+        state={switching}
+        title="session.switchFailed.title"
+        body="session.changeFailed.body"
+      />
+      <FailedNotice
+        state={signingOut}
+        title="session.signOutFailed.title"
+        body="session.signOutFailed.body"
+        action={clearDevice}
+      />
     </>
   );
   const { currentOrganisationId } = state.value;

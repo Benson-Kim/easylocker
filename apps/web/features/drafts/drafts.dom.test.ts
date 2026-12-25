@@ -18,7 +18,11 @@ vi.mock("next/navigation", () => ({
 
 const owner = { personId: "p", organisationId: "o" };
 let storage = fakeStorage();
-let store = deviceDrafts(() => storage, window);
+let store = deviceDrafts(
+  () => storage,
+  window,
+  () => Date.now(),
+);
 let port = fakeBookingPort();
 let made = 0;
 const draft = (more: Partial<Draft> = {}): Draft => ({
@@ -36,7 +40,11 @@ const open = (online = true, canSend = true) => showPage(createElement(Page, { o
 
 beforeEach(() => {
   storage = fakeStorage();
-  store = deviceDrafts(() => storage, window);
+  store = deviceDrafts(
+    () => storage,
+    window,
+    () => Date.now(),
+  );
   port = fakeBookingPort();
   setScreen("phone");
 });
@@ -78,9 +86,25 @@ describe("the drafts of this device", () => {
   });
 
   test("an old one asks to be checked first", () => {
-    keep(draft({ savedAt: Date.now() - 8 * 24 * 60 * 60_000 }));
+    keep(draft({ savedAt: Date.now() - 5 * 24 * 60 * 60_000 }));
     open();
-    expect(screen.getByText(/This is 8 days old/)).toBeTruthy();
+    expect(screen.getByText(/This is 5 days old/)).toBeTruthy();
+  });
+
+  test("each says when it is deleted, and the last day is said out loud", () => {
+    const day = 24 * 60 * 60_000;
+    keep(draft({ savedAt: Date.now() - 5 * day }));
+    open();
+    expect(
+      screen.getByText(/^Deleted from this device on .+, \d\d:\d\d, if it is not sent\.$/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/will be deleted within a day/)).toBeNull();
+    cleanup();
+    keep(draft({ savedAt: Date.now() - 6.5 * day }));
+    open();
+    expect(screen.getByText("1 draft will be deleted within a day")).toBeTruthy();
+    expect(screen.getByText(/We keep drafts for 7 days/)).toBeTruthy();
+    expect(kept()).toHaveLength(2);
   });
 
   test("without a network, or while booking is not allowed, nothing can be sent", () => {
@@ -135,6 +159,7 @@ describe("a draft without an answer", () => {
     keep(draft({ attempt: sampleAttempt(Date.now() - 2 * 24 * 60 * 60_000) }));
     open();
     expect(screen.getByText(/can no longer check/)).toBeTruthy();
+    expect(screen.queryByText(/^Deleted from this device/)).toBeNull();
     expect(screen.queryByRole("button", { name: /^Check again/ })).toBeNull();
     await act(async () => Promise.resolve());
     expect(port.book).not.toHaveBeenCalled();

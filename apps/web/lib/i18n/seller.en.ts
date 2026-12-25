@@ -493,6 +493,40 @@ export const sellerEn = {
   "book.problem.tooBigForLocker":
     "This is too big for a locker. Choose a pickup point or delivery to the door.",
 
+  "book.keeping.phone":
+    "This unfinished booking is kept on this phone only. Sign out to delete it.",
+  "book.keeping.computer":
+    "This unfinished booking is kept on this computer only. Sign out to delete it.",
+  "book.unfinished.discard": "Delete what I typed",
+  "book.unfinished.discard.title": "Delete what you typed?",
+  "book.unfinished.discard.consequence":
+    "This booking is not finished. If you delete it, it cannot be brought back.",
+  "drafts.endsOn": "Deleted from this device on {date}, {time}, if it is not sent.",
+  "drafts.lastDay.one": "{count} draft will be deleted within a day",
+  "drafts.lastDay.other": "{count} drafts will be deleted within a day",
+  "drafts.lastDay.body": "We keep drafts for {days} days. Send it now if you still need it.",
+  "signOut.unfinishedOnly.title": "Sign out and delete your unfinished booking?",
+  "signOut.unfinishedOnly.phone":
+    "It is kept only on this phone. If you sign out now, it is deleted and cannot be brought back.",
+  "signOut.unfinishedOnly.computer":
+    "It is kept only on this computer. If you sign out now, it is deleted and cannot be brought back.",
+  "signOut.unfinishedToo": "The booking you have not finished is deleted too.",
+  "signOut.unknown":
+    "We do not know yet if everything you sent was booked. Look in your parcels before you book it again.",
+  "session.signOutFailed.body": "You are still signed in. Check your network, then try again.",
+  "device.clear": "Delete what is saved on this device",
+  "device.clear.title": "Delete what is saved on this device?",
+  "device.clear.drafts.one": "{count} draft that was never sent is deleted.",
+  "device.clear.drafts.other": "{count} drafts that were never sent are deleted.",
+  "device.clear.unfinished": "The booking you have not finished is deleted.",
+  "device.clear.nothing":
+    "No booking is waiting here. We delete what this device remembers about you.",
+  "device.clear.consequence":
+    "It cannot be brought back. You stay signed in until we can reach our system.",
+  "device.clear.keep": "Keep it",
+  "device.clear.confirm": "Delete it",
+  "device.clear.done": "What was saved on this device is deleted. You are still signed in.",
+
   "demo.screen": "Screen",
   "demo.screen.shell": "Shell and parcel list",
   "demo.screen.A2": "A2 Parcel list",

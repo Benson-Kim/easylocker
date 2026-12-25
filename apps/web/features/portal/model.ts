@@ -69,8 +69,7 @@ export function formTo({ address, ...recipient }: SavedRecipient): BookingForm {
 }
 
 function payOnDelivery(draft: Draft): Money | null {
-  const currency = draft.attempt?.price.currency ?? DRAFT_CURRENCY;
-  const amount = moneyFromApi(payOnDeliveryOf(draft.form), currency);
+  const amount = moneyFromApi(payOnDeliveryOf(draft.form), DRAFT_CURRENCY);
   return amount.minor > 0 ? amount : null;
 }
 

@@ -4,7 +4,15 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import { type SyncState, unsentCount } from "../../components/syncNotices";
 import { menuFor } from "../../lib/navigation/menu";
-import { currentOrganisation, type Session, type ShellDialog, signOutStep } from "./model";
+import {
+  currentOrganisation,
+  type Holdings,
+  type Session,
+  type ShellDialog,
+  signOutStep,
+} from "./model";
+
+export const nothingHeld: Holdings = { drafts: 0, unanswered: 0, unfinished: 0 };
 
 export interface ShellActions {
   switchOrganisation: (organisationId: string) => void;
@@ -15,10 +23,11 @@ export interface ShellOptions {
   session: Session;
   sync: SyncState;
   actions: ShellActions;
+  holdings: () => Holdings;
   initialDialog?: ShellDialog | null;
 }
 
-export function useShell({ session, sync, actions, initialDialog = null }: ShellOptions) {
+export function useShell({ session, sync, actions, holdings, initialDialog = null }: ShellOptions) {
   const [dialog, setDialog] = useState<ShellDialog | null>(initialDialog);
   const dialogNow = useRef(dialog);
   const opener = useRef<HTMLElement | null>(null);
@@ -42,6 +51,7 @@ export function useShell({ session, sync, actions, initialDialog = null }: Shell
   const organisation = currentOrganisation(session);
   const menu = useMemo(() => menuFor(organisation.permissions), [organisation.permissions]);
   const unsent = unsentCount(sync);
+  const [held, setHeld] = useState<Holdings>(nothingHeld);
 
   return {
     dialog,
@@ -49,6 +59,7 @@ export function useShell({ session, sync, actions, initialDialog = null }: Shell
     menu,
     organisation,
     unsent,
+    held,
     open: change,
     close: () => change(null),
     returnFocus,
@@ -57,7 +68,9 @@ export function useShell({ session, sync, actions, initialDialog = null }: Shell
       if (id !== organisation.id) actions.switchOrganisation(id);
     },
     requestSignOut: () => {
-      if (signOutStep(unsent) === "confirm") change("signOut");
+      const now = holdings();
+      setHeld(now);
+      if (signOutStep(unsent, now.unfinished) === "confirm") change("signOut");
       else actions.signOut();
     },
     confirmSignOut: () => {

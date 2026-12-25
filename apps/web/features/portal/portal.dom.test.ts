@@ -173,7 +173,12 @@ async function browserFetch(path: RequestInfo | URL, init: RequestInit = {}): Pr
 const open = (page: ReturnType<typeof createElement>) =>
   showPage(createElement(Portal, null, page));
 const parcels = () => createElement(ParcelsPage);
-const drafts = () => deviceDrafts(() => window.localStorage, window);
+const drafts = () =>
+  deviceDrafts(
+    () => window.localStorage,
+    window,
+    () => Date.now(),
+  );
 let made = 0;
 const saveDraft = (organisationId: string) =>
   drafts().save(
@@ -391,11 +396,81 @@ test("a page closed after Confirm opens on that attempt, not on a form to send a
   const typed = newDraft(() => `sent-${(made += 1)}`, Date.now(), doorForm);
   drafts().keepUnfinished(owner, { draft: typed, step: "review", changedAt: Date.now() });
   const request = {} as NonNullable<typeof typed.attempt>["request"];
-  const price = { minor: 1, currency: "KES" };
-  drafts().save(owner, { ...typed, attempt: { request, price, confirmedAt: 1 } });
+  drafts().save(owner, {
+    ...typed,
+    attempt: { request, confirmedAt: Date.now() - 3 * 24 * 60 * 60_000 },
+  });
   open(createElement(BookPage, { draftId: null }));
   expect(await screen.findByText("We do not know yet if this was booked")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
+});
+
+describe("a phone that more than one person uses", () => {
+  const grace = { personId: "person-1", organisationId: seller.id };
+  const before = { personId: "person-0", organisationId: seller.id };
+  const half = () => ({
+    draft: newDraft(() => `half-${(made += 1)}`, Date.now(), doorForm),
+    step: "parcel" as const,
+    changedAt: Date.now(),
+  });
+
+  test("the next person sees nothing of the one before, whose drafts wait unseen", async () => {
+    drafts().keepUnfinished(before, half());
+    drafts().save(before, half().draft);
+    window.localStorage.setItem(`collection-area:1:person-0:${seller.id}`, "Karen");
+    open(createElement(BookPage, { draftId: null }));
+    await screen.findByLabelText("Recipient’s name");
+    expect(document.body.textContent).not.toMatch(/Achieng|Karen/);
+    expect(screen.queryByText(/unfinished|started/)).toBeNull();
+    await waitFor(() => expect(drafts().unfinished(before)).toBeNull());
+    expect(drafts().list(before)).toHaveLength(1);
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain("Karen");
+  });
+
+  test("what is past its time goes before anyone signs in", async () => {
+    const day = 24 * 60 * 60_000;
+    drafts().keepUnfinished(before, { ...half(), changedAt: Date.now() - day });
+    drafts().save(before, { ...half().draft, savedAt: Date.now() - 7 * day });
+    expect(window.localStorage.length).toBe(2);
+    showPage(createElement(SignInPage, { next: "/parcels" }));
+    await waitFor(() => expect(window.localStorage.length).toBe(0));
+  });
+
+  test("when the server is out of reach they are still signed in, and can clear the phone", async () => {
+    drafts().save(grace, half().draft);
+    drafts().keepUnfinished(grace, half());
+    open(parcels());
+    await screen.findByText("Achieng Odhiambo");
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
+    await press(button("Sign out"));
+    expect(screen.getByText("The booking you have not finished is deleted too.")).toBeTruthy();
+    await press(await screen.findByRole("button", { name: "Sign out and delete it" }));
+    expect(await screen.findByText(/You are still signed in\. Check your network/)).toBeTruthy();
+    expect(drafts().list(grace)).toHaveLength(1);
+    await press(button("Delete what is saved on this device"));
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Delete what is saved on this device?" }),
+    );
+    expect(dialog.getByText("1 draft that was never sent is deleted.")).toBeTruthy();
+    expect(dialog.getByText("The booking you have not finished is deleted.")).toBeTruthy();
+    expect(drafts().list(grace)).toHaveLength(1);
+    await press(dialog.getByRole("button", { name: "Delete it" }));
+    expect(window.localStorage.length).toBe(0);
+    expect(await screen.findByText(/is deleted\. You are still signed in/)).toBeTruthy();
+    expect(cookies.jar).not.toBe("");
+  });
+
+  test("signing out with only unfinished work asks first", async () => {
+    drafts().keepUnfinished(grace, half());
+    open(parcels());
+    await screen.findByText("No parcels yet");
+    await press(button("Sign out"));
+    expect(await screen.findByText("Sign out and delete your unfinished booking?")).toBeTruthy();
+    expect(server.signedIn).toBe(true);
+    await press(button("Sign out and delete it"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/sign-in"));
+    expect(window.localStorage.length).toBe(0);
+  });
 });
 
 test("what was typed is kept on the device when the session ends", async () => {

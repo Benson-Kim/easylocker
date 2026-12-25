@@ -12,6 +12,8 @@ import styles from "./SignOutDialog.module.css";
 export interface SignOutDialogProps {
   open: boolean;
   unsent: number;
+  unfinished: number;
+  unanswered: number;
   device: DeviceKind;
   onStay: () => void;
   onSignOut: () => void;
@@ -19,25 +21,33 @@ export interface SignOutDialogProps {
 }
 
 export function SignOutDialog(props: SignOutDialogProps) {
-  const { open, unsent, device, onStay, onSignOut, onClosed } = props;
+  const { open, unsent, unfinished, unanswered, device, onStay, onSignOut, onClosed } = props;
   const { t, plural } = useLanguage();
   const stayButton = useRef<HTMLButtonElement>(null);
   return (
     <ResponsiveDialog
       open={open}
-      title={plural("signOut.title", unsent)}
+      title={unsent > 0 ? plural("signOut.title", unsent) : t("signOut.unfinishedOnly.title")}
       safeAction={stayButton}
       onClose={onStay}
       onClosed={onClosed}
     >
-      <p>{plural(`signOut.consequence.${device}`, unsent)}</p>
-      <p>{plural(`signOut.advice.${device}`, unsent)}</p>
+      {unsent > 0 ? (
+        <>
+          <p>{plural(`signOut.consequence.${device}`, unsent)}</p>
+          {unfinished > 0 ? <p>{t("signOut.unfinishedToo")}</p> : null}
+          {unanswered > 0 ? <p>{t("signOut.unknown")}</p> : null}
+          <p>{plural(`signOut.advice.${device}`, unsent)}</p>
+        </>
+      ) : (
+        <p>{t(`signOut.unfinishedOnly.${device}`)}</p>
+      )}
       <div className={styles.actions}>
         <Button ref={stayButton} type="primary" onClick={onStay}>
           {t("signOut.stay")}
         </Button>
         <Button danger icon={<DeleteOutlined aria-hidden />} onClick={onSignOut}>
-          {plural("signOut.confirm", unsent)}
+          {plural("signOut.confirm", Math.max(unsent, 1))}
         </Button>
       </div>
     </ResponsiveDialog>
