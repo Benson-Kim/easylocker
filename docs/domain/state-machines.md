@@ -31,6 +31,8 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `DISPUTED` | `resolve_dispute` | The attached case is decided. Resuming on the way needs an open leg or a new final leg | the state that matches where the parcel now is, or `RETURNING` with a new return leg | Support | `DisputeResolved`; `ParcelAtPoint` if it arrived during the dispute |
 | `AT_POINT`, `IN_LOCKER` | `expire` | `pickup_deadline` passed, net of paused time; no handover attempt in its grace period | `EXPIRED` | Expiry job | `ParcelExpired` |
 | `AT_POINT`, `IN_LOCKER` | `extend_deadline` | Location has space; within the extension limit | same | Recipient (USSD), support | `DeadlineExtended` |
+| `AT_POINT`, `IN_LOCKER`, `DISPUTED` | `pause_deadline` | The recipient waits for the seller's answer about a payment; not paused yet | same; `expire` is refused | Worker | `DeadlinePaused` |
+| any with a paused deadline | `resume_deadline` | — | same; `pickup_deadline` moves by the time it was paused | The seller's answer | `DeadlineResumed` |
 | `IN_TRANSIT`, `AT_HUB` | `plan_return` | Attempts exhausted, the destination point or locker is unavailable, or the recipient refuses | same (return leg added) | Support, return job | `ReturnPlanned` |
 | `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `plan_return` | Unclaimed; replanned; reclaimed by the seller (one reason per state) | same (return leg added) | Support, return job | `ReturnPlanned` |
 | any non-terminal state after collection | apply `RETURN` | A return leg is open. The event may name an earlier return leg that was replaced while the rider was offline; the open one moves | `RETURNING` | Custody applier | `ParcelReturning`; `DisputeOvertakenByReturn` from `DISPUTED` |
@@ -48,6 +50,7 @@ Notes:
 - A handover attempt that has started (code accepted) holds off `expire` for the grace period (C15).
 - Nothing sets `DELIVERED` except an applied `HANDOVER` custody event. Resolving a dispute never does.
 - Resolving a dispute moves the pickup deadline by the time the parcel waited there in dispute: from the later of the dispute opening and its arrival, less any pause that already counts.
+- A pause and a dispute both stop the deadline. Time that falls into both counts once. The pause ends when the parcel leaves the place, and a parcel that arrives while the answer is overdue starts paused.
 - Every applied custody event also emits `CustodyChanged`. Leg changes emit `LegStarted`, `LegCompleted`, `LegClosed` and `LegRiderChanged`.
 - Events carry ids and reason codes from closed lists. Typed notes stay on the parcel or the case.
 - Every amount on a parcel is in the currency of its quote.

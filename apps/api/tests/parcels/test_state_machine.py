@@ -38,6 +38,7 @@ COMMANDS = {
     "resolve_dispute_with_return": {"DISPUTED": "RETURNING"},
     "expire": {"AT_POINT": "EXPIRED", "IN_LOCKER": "EXPIRED"},
     "extend_deadline": same("AT_POINT", "IN_LOCKER"),
+    "pause_deadline": same("AT_POINT", "IN_LOCKER", "DISPUTED"),
     "plan_return": same("IN_TRANSIT", "AT_HUB", "EXPIRED", "RETURNING", "IN_CUSTODY"),
     "dispose": {"IN_CUSTODY": "DISPOSED"},
     "decide_claim_lost": dict.fromkeys(ACTIVE, "LOST"),

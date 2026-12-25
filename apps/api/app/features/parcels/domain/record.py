@@ -157,6 +157,7 @@ class ParcelRecord:
     cancellation: Cancellation | None = None
     pickup_deadline: datetime | None = None
     deadline_paused: timedelta = timedelta(0)
+    deadline_paused_since: datetime | None = None
     deadline_extensions: int = 0
     delivery: DeliveryRecord | None = None
     dispute: Dispute | None = None
@@ -165,6 +166,11 @@ class ParcelRecord:
     custody_approval: DualApproval | None = None
     disposal_approval: DualApproval | None = None
     returned_at: datetime | None = None
+
+    @property
+    def has_a_deadline(self) -> bool:
+        waits = self.status in ("AT_POINT", "IN_LOCKER", "DISPUTED")
+        return waits and self.pickup_deadline is not None
 
     def verify(self) -> None:
         for problem, found in self._problems():
@@ -190,6 +196,10 @@ class ParcelRecord:
         yield (
             "a parcel waiting for pickup needs a deadline",
             (self.status in ("AT_POINT", "IN_LOCKER") and self.pickup_deadline is None),
+        )
+        yield (
+            "only a parcel that waits has a deadline to pause",
+            (self.deadline_paused_since is not None and not self.has_a_deadline),
         )
         yield (
             "a parcel in custody needs its start time",

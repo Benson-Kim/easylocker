@@ -226,6 +226,16 @@ class DeadlineExtended(ParcelEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class DeadlinePaused(ParcelEvent):
+    pass
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeadlineResumed(ParcelEvent):
+    pickup_deadline: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
 class ParcelExpired(ParcelEvent):
     pass
 

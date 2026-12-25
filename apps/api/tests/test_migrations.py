@@ -46,9 +46,18 @@ def functions(database: Database) -> set[str]:
         return {row[0] for row in rows}
 
 
+def columns(database: Database) -> set[tuple[str, str, str, str]]:
+    with database.cluster.connect_admin(database.name) as connection:
+        rows = connection.execute(
+            "SELECT table_name, column_name, data_type, is_nullable"
+            " FROM information_schema.columns WHERE table_schema = 'public'"
+        )
+        return set(rows)
+
+
 def test_upgrade_to_head_and_back_one_step(empty_database: Database) -> None:
     def everything() -> tuple[object, ...]:
-        found = (relations, functions, described_schema)
+        found = (relations, functions, columns, described_schema)
         return tuple(describe(empty_database) for describe in found)
 
     schema.upgrade(empty_database.owner_url)

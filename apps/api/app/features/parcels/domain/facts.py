@@ -62,6 +62,8 @@ class PaymentFacts:
     platform_fee_settled: bool
     release_fee_outstanding: bool
     pay_on_delivery: PayOnDeliveryStatus | None
+    answer_overdue: bool = False
+    """The recipient says they paid, was told to wait, and the seller has not answered."""
 
     def __post_init__(self) -> None:
         if self.pay_on_delivery is not None:

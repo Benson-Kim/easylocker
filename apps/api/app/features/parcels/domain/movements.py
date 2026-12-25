@@ -281,6 +281,7 @@ def _waiting(record: ParcelRecord, arrival: Arrival) -> ParcelRecord:
         record,
         pickup_deadline=arrival.pickup_deadline,
         deadline_paused=timedelta(0),
+        deadline_paused_since=None,
         deadline_extensions=0,
     )
 

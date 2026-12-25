@@ -19,6 +19,7 @@ from app.features.parcels.adapters import (
 from app.features.parcels.commands.booking import BookingPartners, BookParcelHandler
 from app.features.parcels.commands.changes import CancelParcelHandler, RequestReturnHandler
 from app.features.parcels.commands.collection_address import CollectionAddressHandler
+from app.features.parcels.commands.deadlines import HeldParcel
 from app.features.parcels.commands.disclosure import DisclosureLog, Shown
 from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.commands.new_sellers import NewSellerLimits
@@ -86,6 +87,12 @@ def parcels(uow: UnitOfWork) -> SqlParcels:
 
 def journal(uow: UnitOfWork) -> ParcelJournal:
     return ParcelJournal(SqlParcelHistory(uow.session, uow.context), uow.audit, uow.outbox)
+
+
+def hold_parcel(uow: UnitOfWork, parcel_id: UUID) -> HeldParcel | None:
+    saved = parcels(uow)
+    parcel = saved.get_for_custody(parcel_id)
+    return HeldParcel(uow.context, saved, journal(uow), parcel) if parcel else None
 
 
 def booking_throttle(limiter: RateLimiter) -> BookingThrottle:

@@ -13,7 +13,7 @@ Every command bumps `version` once and records events, which `pull_events()` han
 | `book`, `confirm_fee`, `cancel`, `recipient_refuse`, `correct_recipient_phone` | Before collection |
 | `assign_leg`, `reassign_leg`, `fail_leg`, `start_final_leg`, `record_failed_attempt`, `accept_redelivery`, `redirect` | On the way |
 | `apply_custody`, `confirm_handover` | Apply what the shared custody rule decided |
-| `expire`, `extend_deadline`, `open_dispute`, `attach_case`, `resolve_dispute_and_resume`, `resolve_dispute_with_return` | Waiting and disputes |
+| `expire`, `extend_deadline`, `pause_deadline`, `resume_deadline`, `open_dispute`, `attach_case`, `resolve_dispute_and_resume`, `resolve_dispute_with_return` | Waiting and disputes |
 | `plan_return`, `dispose`, `decide_claim` | Returns and endings |
 
 `transitions.py` holds which state allows which command, `movements.py` what each custody movement does, and `leg_history.py` turns leg changes into events. `facts.py` holds what other features supply: payments, arrival, door events, approvals. The aggregate never looks anything up and never reads a clock.
@@ -66,6 +66,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 15. After `REFUSED` at the door the parcel does not go out again until a redirect or newer consent.
 16. A `RETURN` during a dispute ends the dispute on the parcel; the event names the case, which stays open.
 17. A parcel moved out of its point has no leg to travel until it is redirected, returned or brought back. The move is a fact and is not refused.
+18. A pause and a dispute both stop the deadline, and time in both counts once. The pause belongs to the wait at one place: it ends when the parcel leaves.
 
 ## Storage
 

@@ -10,6 +10,7 @@ from app.features.parcels.domain.errors import (
     CaseMismatchError,
     ContentsNotSeenError,
     DeadlineNotReachedError,
+    DeadlinePausedError,
     DecisionMismatchError,
     DisposalNotAllowedError,
     ExtensionRefusedError,
@@ -464,15 +465,17 @@ class Parcel:
     ) -> None:
         """The pickup deadline moves by the time the parcel waited there in dispute."""
         dispute = self._disputed_in(case_id, now)
-        deadline = self._record.pickup_deadline
+        deadline, paused_since = self._record.pickup_deadline, self._record.deadline_paused_since
         if deadline is not None:
-            held = now - dispute.deadline_stopped_at - resumption.paused_while_held
+            stopped_at = min(dispute.deadline_stopped_at, paused_since or now)
+            held = now - stopped_at - resumption.paused_while_held
             deadline += max(held, timedelta(0))
         after = replace(
             self._record,
             status=dispute.resume_status,
             dispute=None,
             pickup_deadline=deadline,
+            deadline_paused_since=now if paused_since else None,
             route=self._route_to_resume(dispute.resume_status, resumption.final_leg),
         )
         makers: tuple[EventMaker, ...] = (partial(events.DisputeResolved, case_id=case_id),)
@@ -527,6 +530,8 @@ class Parcel:
 
     def expire(self, check: ExpiryCheck, now: datetime) -> None:
         self._require("expire", now)
+        if self.deadline_is_paused:
+            raise DeadlinePausedError("the deadline is paused")
         paused = max(check.paused_for, self._record.deadline_paused)
         if now < self._pickup_deadline() + paused:
             raise DeadlineNotReachedError("the pickup deadline has not passed")
@@ -550,7 +555,7 @@ class Parcel:
             raise ExtensionRefusedError("the extension limit is reached")
         deadline = self._pickup_deadline() + by
         paused = max(terms.paused_for, self._record.deadline_paused)
-        if deadline + paused <= now:
+        if deadline + paused <= (self._record.deadline_paused_since or now):
             raise ExtensionRefusedError("the extended deadline would already have passed")
         self._commit(
             now,
@@ -562,6 +567,38 @@ class Parcel:
             ),
             partial(events.DeadlineExtended, pickup_deadline=deadline),
         )
+
+    def pause_deadline(self, now: datetime) -> None:
+        """From now on waiting costs the recipient nothing."""
+        self._require("pause_deadline", now)
+        self._pickup_deadline()
+        if self.deadline_is_paused:
+            raise DeadlinePausedError("the deadline is paused already")
+        after = replace(self._record, deadline_paused_since=now)
+        self._commit(now, after, partial(events.DeadlinePaused))
+
+    def resume_deadline(self, now: datetime) -> None:
+        """The deadline moves by the time it was paused. A dispute stops the deadline too, and
+        gives back its own time when it is resolved."""
+        require_aware(now)
+        since, dispute = self._record.deadline_paused_since, self._record.dispute
+        if since is None:
+            raise GuardRefusedError("the deadline is not paused")
+        until = min(now, dispute.deadline_stopped_at) if dispute else now
+        deadline = self._pickup_deadline() + max(until - since, timedelta(0))
+        self._commit(
+            now,
+            replace(self._record, pickup_deadline=deadline, deadline_paused_since=None),
+            partial(events.DeadlineResumed, pickup_deadline=deadline),
+        )
+
+    @property
+    def deadline_is_paused(self) -> bool:
+        return self._record.deadline_paused_since is not None
+
+    @property
+    def may_pause_deadline(self) -> bool:
+        return self._record.has_a_deadline and not self.deadline_is_paused
 
     def _pickup_deadline(self) -> datetime:
         if self._record.pickup_deadline is None:
@@ -659,18 +696,21 @@ class Parcel:
             raise StaleDecisionError("the holder changed after the event was judged")
         require_allowed(self._record.status, accepted.movement)
         change = apply_movement(self._record, accepted, facts, now)
+        after = change.after
+        if facts.arrival is not None and facts.payments.answer_overdue:
+            after = replace(after, deadline_paused_since=now)
         moved = partial(
             events.CustodyChanged,
             movement=accepted.movement,
             handover_id=event.handover_id,
-            leg_id=moved_leg_id(self._record.route, change.after.route),
+            leg_id=moved_leg_id(self._record.route, after.route),
             from_holder=event.from_holder,
             to_holder=event.to_holder,
             names_unknown_leg=event.leg_id is not None and self.leg_kind(event.leg_id) is None,
             unconfirmed=accepted.is_unconfirmed,
             manual=event.kind == "MANUAL",
         )
-        self._commit(now, change.after, moved, *change.makers, occurred_at=accepted.effective_at)
+        self._commit(now, after, moved, *change.makers, occurred_at=accepted.effective_at)
 
     def _require(self, command: CommandName, now: datetime) -> None:
         require_aware(now)
@@ -688,6 +728,8 @@ class Parcel:
         occurred_at: datetime | None = None,
     ) -> None:
         after = replace(after, version=self._record.version + 1)
+        if not after.has_a_deadline:
+            after = replace(after, deadline_paused_since=None)
         after.verify()
         header = events.EventHeader(
             parcel_id=after.id,

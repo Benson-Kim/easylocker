@@ -703,6 +703,7 @@ STATE_FOR = {
     "open_dispute": "AT_POINT",
     "extend_deadline": "AT_POINT",
     "expire": "AT_POINT",
+    "pause_deadline": "AT_POINT",
     "attach_case": "DISPUTED",
     "resolve_dispute": "DISPUTED",
     "resolve_dispute_with_return": "DISPUTED",

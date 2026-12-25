@@ -390,6 +390,7 @@ ATTEMPTS = {
     ),
     "expire": lambda w, p: p.expire(ExpiryCheck(timedelta(0), HOUR), w.now + timedelta(days=400)),
     "extend_deadline": lambda w, p: p.extend_deadline(24 * HOUR, w.extension(), w.now),
+    "pause_deadline": lambda w, p: p.pause_deadline(w.now),
     "plan_return": lambda w, p: p.plan_return(
         w.return_leg(w.new_id("leg")),
         {

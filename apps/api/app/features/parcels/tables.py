@@ -244,6 +244,7 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     cancel_note: Mapped[str | None] = mapped_column(Text)
     pickup_deadline: Mapped[datetime | None]
     deadline_paused: Mapped[timedelta] = mapped_column(Interval)
+    deadline_paused_since: Mapped[datetime | None]
     deadline_extensions: Mapped[int]
     delivered_at: Mapped[datetime | None]
     delivered_by_device_id: Mapped[UUID | None]

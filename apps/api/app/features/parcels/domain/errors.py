@@ -150,6 +150,10 @@ class HandoverInProgressError(GuardRefusedError):
     pass
 
 
+class DeadlinePausedError(GuardRefusedError):
+    """The recipient waits for somebody's answer, so their time to collect stands still."""
+
+
 class ExtensionRefusedError(GuardRefusedError):
     pass
 
