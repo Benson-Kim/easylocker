@@ -33,6 +33,7 @@ import { fieldProblemsFrom, refusalFor, sectionOf } from "./refusals";
 import { useBookingRules } from "./useBookingRules";
 import type { Outbox } from "./useOutbox";
 import { useQuote } from "./useQuote";
+import { useStepHistory } from "./useStepHistory";
 
 export type BookingResult =
   | { kind: "booked"; receipt: Receipt }
@@ -74,7 +75,6 @@ export function useBooking(options: BookingOptions) {
     const fresh = newDraft(newIdempotencyKey, clock());
     return { ...fresh, form: { ...fresh.form, fromArea: collectionArea.read() } };
   });
-  const [step, setStep] = useState<Step>(startsAt);
   const [problems, setProblems] = useState<FieldProblems>({});
   const [refusal, setRefusal] = useState<BookingRefusal | null>(
     initial?.refusal ? { ...initial.refusal, message: "" } : null,
@@ -120,6 +120,13 @@ export function useBooking(options: BookingOptions) {
           sentAt: stored.attempt?.confirmedAt ?? stored.savedAt,
         }
       : ownResult;
+
+  const { step, show } = useStepHistory({
+    booking: draft.id,
+    startsAt,
+    isSending,
+    isOver: result !== null,
+  });
 
   // An answer to an earlier try can arrive while this page waits for it.
   if (stored && stored.refusal && draft.attempt && !isSending) {
@@ -175,7 +182,7 @@ export function useBooking(options: BookingOptions) {
     setProblems(found);
     const first = sectionOf(found);
     if (first) {
-      setStep(first);
+      show(first);
       setCorrections((count) => count + 1);
     }
     return !hasProblems(found);
@@ -205,7 +212,7 @@ export function useBooking(options: BookingOptions) {
     if (answer?.needsNewRules) known.reload();
     if (answer?.needsNewPrice && !changed) quote.reload();
     const section = sectionOf(found);
-    if (section) setStep(section);
+    if (section) show(section);
     setCorrections((count) => count + 1);
   };
 
@@ -290,18 +297,18 @@ export function useBooking(options: BookingOptions) {
       setPriceChange(null);
       known.reload();
     },
-    goTo: setStep,
+    goTo: show,
     next: () => {
       if (step === "review") return;
       const at = SECTIONS.indexOf(step);
-      if (isAccepted([step])) setStep(SECTIONS[at + 1] ?? "review");
+      if (isAccepted([step])) show(SECTIONS[at + 1] ?? "review");
     },
     back: () => {
       const at = step === "review" ? SECTIONS.length : SECTIONS.indexOf(step);
-      setStep(SECTIONS[at - 1] ?? "recipient");
+      show(SECTIONS[at - 1] ?? "recipient");
     },
     review: () => {
-      if (isAccepted(SECTIONS)) setStep("review");
+      if (isAccepted(SECTIONS)) show("review");
     },
     confirm,
     askAgain: () => void outbox.askAgain(),

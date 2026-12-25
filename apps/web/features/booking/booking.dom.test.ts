@@ -130,6 +130,71 @@ describe("the page that says what happened", () => {
   });
 });
 
+describe("the browser's own Back and Forward", () => {
+  const go = async (delta: number) => {
+    await act(async () => {
+      window.history.go(delta);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  };
+  const at = () => screen.getByRole("heading", { level: 1 }).textContent;
+  const next = () => press(button(/^Next:/));
+
+  test("move one step at a time on a phone, and lose nothing", async () => {
+    setScreen("phone");
+    const before = window.history.length;
+    open();
+    await next();
+    await next();
+    expect(at()).toBe("Where it goes");
+    expect(window.history.length).toBe(before + 2);
+    await go(-1);
+    expect(at()).toBe("The parcel");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })),
+    );
+    await go(-1);
+    expect(at()).toBe("Who gets it");
+    await go(2);
+    expect(at()).toBe("Where it goes");
+    await press(button("The parcel"));
+    await go(0);
+    await go(-1);
+    expect(at()).toBe("Who gets it");
+    expect(field("Recipient’s name").value).toBe(doorForm.name);
+  });
+
+  test("lead from the review back to the form on a wide screen", async () => {
+    open();
+    await toReview();
+    await go(-1);
+    expect(at()).toBe("Book a parcel");
+    await go(1);
+    expect(at()).toBe("Check and confirm");
+  });
+
+  test("leave the page once the parcel is booked, and never open the form again", async () => {
+    window.history.pushState({ page: "before" }, "");
+    window.history.pushState({ page: "booking" }, "");
+    open();
+    await toReview();
+    await press(button("Confirm booking"));
+    await screen.findByText("The parcel is booked");
+    await go(0);
+    expect(window.history.state).toMatchObject({ page: "booking" });
+    await go(-1);
+    expect(window.history.state).toEqual({ page: "before" });
+    expect(screen.queryByRole("button", { name: "Confirm booking" })).toBeNull();
+  });
+
+  test("keep what the router stored with each entry", async () => {
+    window.history.pushState({ router: "tree" }, "");
+    open();
+    await toReview();
+    expect(window.history.state).toMatchObject({ router: "tree" });
+  });
+});
+
 describe("work that is not finished", () => {
   const leaves = () => {
     const event = new Event("beforeunload", { cancelable: true });
