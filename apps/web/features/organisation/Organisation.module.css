@@ -1,0 +1,20 @@
+.columns,
+.column {
+  display: flex;
+  gap: var(--el-shell-page-gap);
+  min-width: 0;
+}
+
+.columns {
+  flex-direction: var(--el-shell-row);
+  align-items: var(--el-shell-action-align);
+}
+
+.columns > :first-child {
+  flex: 1 1 var(--el-shell-option-basis);
+}
+
+.column {
+  flex: 0 0 var(--el-shell-aside-basis);
+  flex-direction: column;
+}
