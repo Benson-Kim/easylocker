@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { FailureState } from "../../components/FailureState";
@@ -13,7 +13,7 @@ import { useLoad } from "../../lib/useLoad";
 import { Booking, BookingNotAllowed } from "../booking/Booking";
 import { type Draft, newDraft } from "../booking/drafts";
 import type { BookingForm } from "../booking/model";
-import { formLike } from "./model";
+import { formLike, formTo } from "./model";
 import { Permitted } from "./Permitted";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -66,17 +66,16 @@ function BookingPage({ draftId, copied = null }: BookingPageProps) {
   );
 }
 
-/** Reads the older parcel first. Nothing of it is booked again until the person confirms. */
-function CopiedBookingPage({ parcelId }: { parcelId: string }) {
+interface CopiedBookingPageProps {
+  /** Reads what the form starts from. Nothing is booked until the person confirms. */
+  copy: (signal: AbortSignal) => Promise<BookingForm>;
+}
+
+function CopiedBookingPage({ copy }: CopiedBookingPageProps) {
   const { t } = useLanguage();
-  const { parcelDetail } = useWorkspace();
-  const load = useCallback(
-    (signal: AbortSignal) => parcelDetail.load(parcelId, signal),
-    [parcelDetail, parcelId],
-  );
-  const { state, reload } = useLoad(load);
+  const { state, reload } = useLoad(copy);
   const [copied, setCopied] = useState<BookingForm | null>(null);
-  if (state.kind === "ready" && !copied) setCopied(formLike(state.value));
+  if (state.kind === "ready" && !copied) setCopied(state.value);
   if (copied) return <BookingPage draftId={null} copied={copied} />;
   if (state.kind !== "failed") return <p role="status">{t("book.like.loading")}</p>;
   return (
@@ -94,17 +93,30 @@ function CopiedBookingPage({ parcelId }: { parcelId: string }) {
 
 export interface BookPageProps {
   draftId: string | null;
+  /** Start from an older parcel. */
   likeParcelId?: string | null;
+  /** Start with a saved recipient. */
+  recipientId?: string | null;
 }
 
-export function BookPage({ draftId, likeParcelId = null }: BookPageProps) {
-  const { status } = useWorkspace().organisation;
+export function BookPage({ draftId, likeParcelId = null, recipientId = null }: BookPageProps) {
+  const { organisation, parcelDetail, recipients } = useWorkspace();
+  const { status } = organisation;
+  const copy = useMemo(() => {
+    if (likeParcelId) {
+      return async (signal: AbortSignal) => formLike(await parcelDetail.load(likeParcelId, signal));
+    }
+    if (recipientId) {
+      return async (signal: AbortSignal) => formTo(await recipients.read(recipientId, signal));
+    }
+    return null;
+  }, [likeParcelId, recipientId, parcelDetail, recipients]);
   return (
     <Permitted page="book">
       {status !== "active" ? (
         <BookingNotAllowed status={status} />
-      ) : likeParcelId ? (
-        <CopiedBookingPage key={likeParcelId} parcelId={likeParcelId} />
+      ) : copy ? (
+        <CopiedBookingPage key={likeParcelId ?? recipientId} copy={copy} />
       ) : (
         <BookingPage key={draftId ?? "new"} draftId={draftId} />
       )}

@@ -54,6 +54,7 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   write("PUT", "/collection-address"),
   read("/recipients", [...paging, "search"]),
   write("POST", "/recipients"),
+  read("/recipients/:id"),
   write("PATCH", "/recipients/:id"),
   write("POST", "/addresses"),
   read("/destinations", [...paging, "kind", "area", "open_now", ...measures]),

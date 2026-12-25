@@ -1,0 +1,94 @@
+.page,
+.form,
+.group,
+.card,
+.cards,
+.stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.page {
+  gap: var(--el-shell-page-gap);
+  max-width: var(--el-measure-form-width);
+}
+
+.form,
+.group {
+  gap: var(--el-space-md);
+}
+
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: var(--el-space-md);
+  padding: 0;
+  font-size: var(--el-font-lead-size);
+  line-height: var(--el-font-lead-line);
+  font-weight: var(--el-font-bold);
+}
+
+.cards {
+  gap: var(--el-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  gap: var(--el-space-xs);
+  padding: var(--el-space-sm) var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: var(--el-font-bold);
+}
+
+.rowActions {
+  display: flex;
+  gap: var(--el-space-xs);
+}
+
+.card .rowActions > :first-child:not(:last-child) {
+  flex: 1 1 0;
+}
+
+.table {
+  overflow: hidden;
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+}
+
+.table tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+.actions {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  flex-wrap: wrap;
+  gap: var(--el-space-xs);
+}
+
+.stack {
+  gap: var(--el-space-xs);
+}
+
+.removal {
+  padding-top: var(--el-space-md);
+  border-top: var(--el-measure-edge) solid var(--el-color-divider);
+}
+
+.reloaded {
+  color: var(--el-tone-done-text);
+  font-weight: var(--el-font-bold);
+}

@@ -1,0 +1,143 @@
+"use client";
+
+import { ContactsOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { Button, Table, type TableProps } from "antd";
+
+import { ButtonLink } from "../../components/ButtonLink";
+import { type NothingToList, PagedView } from "../../components/PagedView";
+import { SearchBox } from "../../components/SearchBox";
+import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { useIsWide } from "../../theme/useIsWide";
+import type { RecipientRow } from "./model";
+import styles from "./Recipients.module.css";
+import type { RecipientListWorkflow } from "./useRecipientList";
+
+interface RowActionsProps {
+  row: RecipientRow;
+  canBook: boolean;
+  canEdit: boolean;
+}
+
+function RowActions({ row, canBook, canEdit }: RowActionsProps) {
+  const { t } = useLanguage();
+  const { name } = row;
+  return (
+    <div className={styles.rowActions}>
+      {canBook ? (
+        <ButtonLink href={row.sendHref} aria-label={t("recipients.sendTo", { name })}>
+          {t("recipients.send")}
+        </ButtonLink>
+      ) : null}
+      {canEdit ? (
+        <ButtonLink href={row.editHref} aria-label={t("recipients.editNamed", { name })}>
+          {t("recipients.edit")}
+        </ButtonLink>
+      ) : null}
+    </div>
+  );
+}
+
+function Rows(props: Omit<RowActionsProps, "row"> & { rows: readonly RecipientRow[] }) {
+  const { rows, ...can } = props;
+  const { t } = useLanguage();
+  const isWide = useIsWide();
+  if (!isWide) {
+    return (
+      <ul className={styles.cards}>
+        {rows.map((row) => (
+          <li key={row.key} className={styles.card}>
+            <p className={styles.name}>{row.name}</p>
+            <p>{row.phone}</p>
+            {row.address ? <p>{row.address}</p> : null}
+            <RowActions row={row} {...can} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  const columns: TableProps<RecipientRow>["columns"] = [
+    { key: "name", dataIndex: "name", title: t("parcel.recipient.name"), width: "25%" },
+    { key: "phone", dataIndex: "phone", title: t("parcel.recipient.phone"), width: "20%" },
+    {
+      key: "address",
+      title: t("recipients.address"),
+      render: (_, row) => row.address || t("recipients.address.none"),
+    },
+    {
+      key: "actions",
+      title: t("recipients.actions"),
+      width: "28%",
+      render: (_, row) => <RowActions row={row} {...can} />,
+    },
+  ];
+  return (
+    <Table<RecipientRow>
+      className={styles.table ?? ""}
+      aria-label={t("nav.recipients")}
+      columns={columns}
+      dataSource={rows}
+      rowKey="key"
+      pagination={false}
+    />
+  );
+}
+
+export function RecipientListView(workflow: RecipientListWorkflow) {
+  const { list, rows, online, canManage, canBook, search } = workflow;
+  const { t } = useLanguage();
+  const isWide = useIsWide();
+  const add = !canManage ? null : online ? (
+    <ButtonLink type="primary" icon={<PlusOutlined aria-hidden />} href="/recipients/new">
+      {t("recipients.add")}
+    </ButtonLink>
+  ) : (
+    <Button type="primary" disabled icon={<PlusOutlined aria-hidden />}>
+      {t("recipients.add")}
+    </Button>
+  );
+  const nothing: NothingToList | null =
+    rows.length > 0
+      ? null
+      : search
+        ? {
+            Icon: SearchOutlined,
+            title: t("recipients.noMatch.title", { search }),
+            body: t("recipients.noMatch.body"),
+            action: <Button onClick={workflow.clear}>{t("recipients.showAll")}</Button>,
+            isPart: true,
+          }
+        : {
+            Icon: ContactsOutlined,
+            title: t("recipients.empty.title"),
+            body: t("recipients.empty.body"),
+            action: add,
+          };
+  return (
+    <PagedView
+      title={t("nav.recipients")}
+      action={add}
+      list={list}
+      isCards={!isWide}
+      offline={t("recipients.offline")}
+      nothing={nothing}
+      words={{
+        loading: t("book.pick.loading"),
+        errorTitle: t("recipients.error.title"),
+        errorBody: t("recipients.error.body"),
+        pages: t("recipients.pages"),
+      }}
+      controls={
+        <SearchBox
+          label={t("recipients.find")}
+          placeholder={t("book.pick.search")}
+          value={workflow.typed}
+          isDisabled={!online}
+          onChange={workflow.setTyped}
+          onFind={workflow.find}
+        />
+      }
+    >
+      <Rows rows={rows} canBook={canBook} canEdit={canManage && online} />
+    </PagedView>
+  );
+}

@@ -1,6 +1,7 @@
 import { bookingScreen } from "./booking";
 import { parcelDetailScreen } from "./parcelDetail";
 import { parcelListScreen } from "./parcelList";
+import { recipientsScreen } from "./recipients";
 import { signInScreen } from "./signIn";
 import type { DemoScreen, DemoState } from "./types";
 
@@ -9,6 +10,7 @@ export const demoScreens = {
   A2: parcelListScreen,
   A3: parcelDetailScreen,
   A4: bookingScreen,
+  C3: recipientsScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -24,14 +26,19 @@ export function screenState(id: DemoScreenId, wanted: unknown): string {
   return names.find((name) => name === wanted) ?? names[0] ?? "";
 }
 
-const addresses: readonly (readonly [RegExp, DemoScreenId])[] = [
-  [/^\/parcels$/, "A2"],
-  [/^\/parcels\/[^/]+$/, "A3"],
-  [/^\/book$/, "A4"],
+type Target = { id: DemoScreenId; state?: string };
+
+const addresses: readonly (readonly [RegExp, Target])[] = [
+  [/^\/parcels$/, { id: "A2" }],
+  [/^\/parcels\/[^/]+$/, { id: "A3" }],
+  [/^\/book$/, { id: "A4" }],
+  [/^\/recipients$/, { id: "C3" }],
+  [/^\/recipients\/new$/, { id: "C3", state: "add" }],
+  [/^\/recipients\/[^/]+$/, { id: "C3", state: "editing" }],
 ];
 
 /** The screen that answers an address of the app. Null when the demo has none for it. */
-export function screenAt(path: string): DemoScreenId | null {
+export function screenAt(path: string): Target | null {
   const [address = ""] = path.split("?");
   return addresses.find(([pattern]) => pattern.test(address))?.[1] ?? null;
 }

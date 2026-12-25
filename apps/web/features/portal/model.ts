@@ -2,9 +2,10 @@ import type { SyncState } from "../../components/syncNotices";
 import { moneyFromApi } from "../../lib/format/amount";
 import type { Money } from "../../lib/format/values";
 import { type Draft, draftState } from "../booking/drafts";
-import { type BookingForm, emptyForm, payOnDeliveryOf } from "../booking/model";
+import { type BookingForm, emptyForm, payOnDeliveryOf, withRecipient } from "../booking/model";
 import type { DestinationKind } from "../booking/port";
 import type { ParcelDetails } from "../parcel-detail/port";
+import type { SavedRecipient } from "../recipients/port";
 import type { UnsentBooking } from "../parcels/port";
 
 const DRAFT_CURRENCY = "KES";
@@ -49,6 +50,20 @@ export function formLike(parcel: ParcelDetails): BookingForm {
     landmark: destination.address?.landmark ?? "",
     payOnDelivery: due ? shown(due.minor, 100) : "",
   };
+}
+
+/** A new booking to someone who is saved, at their door when that is known. */
+export function formTo({ address, ...recipient }: SavedRecipient): BookingForm {
+  const form = withRecipient(emptyForm, recipient);
+  return address
+    ? {
+        ...form,
+        kind: "DOOR",
+        toArea: address.area,
+        address: address.text,
+        landmark: address.landmark ?? "",
+      }
+    : form;
 }
 
 function payOnDelivery(draft: Draft): Money | null {

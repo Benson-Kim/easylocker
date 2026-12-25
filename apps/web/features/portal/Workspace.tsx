@@ -21,6 +21,7 @@ import { useOutbox } from "../booking/useOutbox";
 import { parcelDetailAdapter } from "../parcel-detail/adapter";
 import { parcelListAdapter } from "../parcels/adapter";
 import { noFilters } from "../parcels/model";
+import { recipientsAdapter } from "../recipients/adapter";
 import type { CurrentSession } from "../session/SessionGate";
 import type { useSession } from "../session/useSession";
 import { AppShell } from "../shell/AppShell";
@@ -65,6 +66,7 @@ export function Workspace(props: WorkspaceProps) {
     [api, organisation.timeZone],
   );
   const parcelDetail = useMemo(() => parcelDetailAdapter(api), [api]);
+  const recipients = useMemo(() => recipientsAdapter(api), [api]);
   const outbox = useOutbox({ store, book: booking.book, owner, online });
   const [filters, setFilters] = useState(noFilters);
   const [lastSyncedAt, setLastSyncedAt] = useState(current.asOf);
@@ -94,6 +96,7 @@ export function Workspace(props: WorkspaceProps) {
     parcelList,
     parcelDetail,
     booking,
+    recipients,
     outbox,
     online,
     filters,

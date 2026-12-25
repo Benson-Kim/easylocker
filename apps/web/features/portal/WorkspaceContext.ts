@@ -8,6 +8,7 @@ import type { CollectionArea } from "../booking/useBooking";
 import type { Outbox } from "../booking/useOutbox";
 import type { ParcelDetailPort } from "../parcel-detail/port";
 import type { ParcelFilters, ParcelListPort } from "../parcels/port";
+import type { RecipientsPort } from "../recipients/port";
 import type { HeldOrganisation } from "../session/port";
 
 /** What the pages of one organisation share. It is thrown away when the organisation changes. */
@@ -16,6 +17,7 @@ export interface Workspace {
   parcelList: ParcelListPort;
   parcelDetail: ParcelDetailPort;
   booking: BookingPort;
+  recipients: RecipientsPort;
   outbox: Outbox;
   online: boolean;
   filters: ParcelFilters;

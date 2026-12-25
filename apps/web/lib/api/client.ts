@@ -166,6 +166,11 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
       read<Recipients.ListRecipientsRecipientsGet.ResponseBody>("/recipients", signal, {
         ...query,
       }),
+    recipient: (recipientId: string, signal: AbortSignal) =>
+      read<Recipients.ReadRecipientRecipientsRecipientIdGet.ResponseBody>(
+        `/recipients/${id(recipientId)}`,
+        signal,
+      ),
     saveRecipient: (body: Recipients.SaveRecipientRecipientsPost.RequestBody, key: string) =>
       write<Recipients.SaveRecipientRecipientsPost.ResponseBody>("POST", "/recipients", key, body),
     changeRecipient: (

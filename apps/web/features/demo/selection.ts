@@ -51,10 +51,11 @@ export function previewHref(selection: DemoSelection): string {
 
 /** Turns an address inside the app into one inside the preview. */
 export function resolveInPreview(selection: DemoSelection, path: string): string {
-  const id = screenAt(path);
-  if (id) {
+  const target = screenAt(path);
+  if (target) {
+    const { id } = target;
     const wasOffline = selection.screen?.state === "offline" && "offline" in demoScreens[id].states;
-    const state = screenState(id, wasOffline ? "offline" : "ready");
+    const state = screenState(id, wasOffline ? "offline" : (target.state ?? "ready"));
     return previewHref({ ...selection, screen: { id, state }, place: null });
   }
   const [, first = "", ...rest] = path.split("/");
