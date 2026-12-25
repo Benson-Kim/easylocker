@@ -196,8 +196,25 @@ forbidden_modules =
     app.features.access_grants
     app.features.unlock_commands
 
+[importlinter:contract:approvals-know-only-settings]
+name = Approvals read settings and know nothing about what is approved
+type = forbidden
+source_modules =
+    app.features.approvals
+forbidden_modules =
+    app.features.access_grants
+    app.features.capacity
+    app.features.custody
+    app.features.devices
+    app.features.identity
+    app.features.locations
+    app.features.parcels
+    app.features.payments
+    app.features.pricing
+    app.features.unlock_commands
+
 [importlinter:contract:access-grants-build-on-parcels-and-settings]
-name = Access grants follow parcels and read settings, and know no other feature
+name = Access grants follow parcels, read settings and use approvals, and know no other feature
 type = forbidden
 source_modules =
     app.features.access_grants

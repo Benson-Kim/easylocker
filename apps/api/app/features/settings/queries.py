@@ -8,6 +8,7 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.features.settings.domain.registry import (
+    APPROVALS_VALID_HOURS,
     BOOKINGS_PER_PERSON_PER_MINUTE,
     BOOKINGS_PER_SELLER_PER_MINUTE,
     BOOKINGS_PREPAY_REFUSALS_PER_DAY,
@@ -23,6 +24,7 @@ from app.features.settings.domain.registry import (
     GRANTS_OFFLINE_CAP_HOURS,
     GRANTS_ONLINE_CAP_HOURS,
     GRANTS_PARCEL_WRONG_TRIES,
+    GRANTS_SECOND_PERSON_ABOVE_VALUE,
     GRANTS_SOURCE_WRONG_TRIES,
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
     LOCATIONS_INTERIM_ACTIVATION,
@@ -45,6 +47,7 @@ from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 
 __all__ = [
+    "APPROVALS_VALID_HOURS",
     "BOOKINGS_PER_PERSON_PER_MINUTE",
     "BOOKINGS_PER_SELLER_PER_MINUTE",
     "BOOKINGS_PREPAY_REFUSALS_PER_DAY",
@@ -61,6 +64,7 @@ __all__ = [
     "GRANTS_OFFLINE_CAP_HOURS",
     "GRANTS_ONLINE_CAP_HOURS",
     "GRANTS_PARCEL_WRONG_TRIES",
+    "GRANTS_SECOND_PERSON_ABOVE_VALUE",
     "GRANTS_SOURCE_WRONG_TRIES",
     "GRANTS_WRONG_TRIES_WINDOW_MINUTES",
     "LOCATIONS_INTERIM_ACTIVATION",

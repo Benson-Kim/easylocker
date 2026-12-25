@@ -12,10 +12,11 @@ A grant lets one party prove one movement of one parcel with a one-time code.
 | `push(device)` | `ISSUED`, `PUSHED`, `ARMED` | `PUSHED`, or stays `ARMED` |
 | `acknowledge(device)` | `PUSHED`, `ARMED` | `ARMED`. Too late: no effect |
 | `redeem` (code typed online) | live | `CONSUMED`, `LOCKED`, `EXPIRED`, or the attempt is counted |
-| `record_device_rejection` | live | Counted once per device and sequence, `LOCKED` at the limit |
+| `record_device_rejection` | any but `CONSUMED` and `LOCKED` | Counted once per device and sequence, `LOCKED` at the limit. On a closed grant only the count changes |
 | `record_device_use` (offline release) | any, if sent to that device | `CONSUMED`. Repeated by the same handover: no effect |
 | `revoke` | live | `REVOKED`, or `EXPIRED` when overdue, with a revocation for each device |
-| `regenerate` | live, `LOCKED`, `EXPIRED`, once, up to `max_codes` | Old grant retired, new one `ISSUED` |
+| `regenerate` | live, `LOCKED`, `EXPIRED`, once. After `max_codes` codes with a wrong try only when a person was checked | Old grant retired, new one `ISSUED` |
+| `stop` | live | `LOCKED`. For a corrected phone when no code may follow by itself |
 | `expire` | live and overdue | `EXPIRED` |
 
 `redeem` returns every result and never raises for a wrong code, so the handler can commit the count. `decide_attempt` is a pure limit on wrong codes per parcel, location and source, asked before `redeem`.
@@ -28,7 +29,7 @@ A grant lets one party prove one movement of one parcel with a one-time code.
 | I20 | `CONSUMED` accepts only its own `handover_id` | Conditional update or row lock |
 | I21 | Expiry checked against the cap at issue; offline use judged by the shared rule | Signed batch |
 | I22 | Code never on the aggregate; secrets hidden in `repr` and errors | Encrypted column cleared on every final state; log redaction |
-| I23 | Count is part of the aggregate; `generation` bounds new codes | Columns; device counters; failure counts for `decide_attempt` |
+| I23 | Count is part of the aggregate; `codes_tried` bounds new codes | Columns; device counters; failure counts for `decide_attempt` |
 
 ## Choices where the documents differ or are silent
 
@@ -74,9 +75,16 @@ The ciphertext stays while the grant is live, not only until the first delivery.
 | Setting | Default | Stops |
 |---|---|---|
 | `grants.max_tries` | 5 | Guesses on one grant, over the server and all devices |
-| `grants.max_codes` | 5 | New codes for one hand-off |
+| `grants.max_codes` | 5 | Codes of one hand-off that had a wrong try. After that a person is checked for each one more |
+| `grants.second_person_above_value` | 5000.00 | One person making a code past the limit for goods of more value, or of a value nobody stated |
 | `grants.parcel_wrong_tries`, `location_wrong_tries`, `source_wrong_tries` | 15, 60, 20 in `grants.wrong_tries_window_minutes` (60) | Guessing across grants |
 | `grants.offline_cap_hours`, `grants.online_cap_hours` | 72 | How long a code works |
+
+### After the last code
+
+A code nobody tried gives a guesser nothing, so it is always replaced when its time is over, however long the parcel waits. Only codes with a wrong try count, since the last one that was used, also when a device reports the try late (`codes_tried`).
+
+When `max_codes` of them had one, nothing follows by itself. Support or operations may replace the code with `person_checked`, one code for each check. Above the value in the setting they name an approval of kind `extra_code` as well, given by two people of whom they are one.
 
 An offline device counts alone until it syncs, so the most guesses for one hand-off is about tries × (devices + 1) × codes: 5 × 3 × 5 = 75 in a million with two devices. Simultaneous guesses on different grants may each pass a window limit once.
 
@@ -85,6 +93,7 @@ An offline device counts alone until it syncs, so the most guesses for one hand-
 - Custody events, locker dispatch (I14) and the desk and locker channels call these commands when they exist. No route redeems a code yet.
 - Looking up the holder's address for a message belongs to the notifier: it is given a holder, not a phone number.
 - Service grants have no form in the signed batch, whose records name two holders. They work online only.
-- After the last code, or when support has to correct a parcel by hand, nothing issues another.
+- When support has to correct a parcel by hand, nothing issues another code.
+- What support asks the person before it says `person_checked` is not recorded as answers, only that it was done and by whom.
 - `grant_batch.device_id` has no foreign key until the device registry's table is in the same history.
 - `domain/batch.py` writes the canonical bytes itself. Use the shared encoder once it is merged.

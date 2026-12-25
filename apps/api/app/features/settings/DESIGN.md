@@ -27,6 +27,8 @@ Add a `SettingKey` to the registry. Leave `in_use` False until code reads it. Cl
 | `pickup.minimum_notice_hours` | 24 | organisation, location |
 | `pricing.currency`, `pricing.quote_valid_minutes` | KES, 30 | platform |
 | `locations.interim_activation` | on | platform |
+| `approvals.valid_hours` | 72 | platform |
+| `grants.second_person_above_value` | 5000.00 | platform |
 | `bookings.per_person_per_minute` | 30 | organisation |
 | `bookings.per_seller_per_minute` | 120 | organisation |
 | `bookings.prepay_refusals_per_day` | 5 | organisation |

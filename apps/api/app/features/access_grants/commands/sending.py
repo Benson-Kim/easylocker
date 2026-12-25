@@ -7,15 +7,18 @@ from app.features.access_grants.commands.issuing import Issuing
 from app.features.access_grants.commands.journal import GrantJournal
 from app.features.access_grants.commands.refusals import refusals
 from app.features.access_grants.commands.throttle import SendingThrottle
+from app.features.access_grants.domain.errors import TooManyCodesError
 from app.features.access_grants.domain.grant import GrantPurpose
 from app.features.access_grants.domain.holder import CodeHolder, HolderKind
 from app.features.access_grants.domain.needs import ParcelFacts
 from app.features.access_grants.policy import AccessGrantPolicy
 from app.features.access_grants.ports import (
     AccessGrants,
+    GrantRules,
     Parcels,
     ReplaceReason,
     ResendReason,
+    SecondPerson,
     Stored,
 )
 from app.shared.errors import Conflict, NotFound, StaleVersion
@@ -34,6 +37,8 @@ class ReplaceCode:
     grant_id: UUID
     version: int
     reason: ReplaceReason
+    person_checked: bool = False
+    approval_id: UUID | None = None
 
 
 class Sending:
@@ -46,6 +51,8 @@ class Sending:
         issuing: Issuing,
         journal: GrantJournal,
         throttle: SendingThrottle,
+        rules: GrantRules,
+        second_person: SecondPerson,
     ) -> None:
         self._context = context
         self._policy = policy
@@ -54,6 +61,8 @@ class Sending:
         self._issuing = issuing
         self._journal = journal
         self._throttle = throttle
+        self._rules = rules
+        self._second_person = second_person
 
     def permit_managing(self) -> None:
         self._policy.manage(self._context.actor)
@@ -72,7 +81,28 @@ class Sending:
             raise StaleVersion
         self._throttle.count(self._context.actor, parcel.id)
         with refusals():
-            return self._issuing.replace(stored, parcel, because=command.reason.value)
+            checked = self._issuing.needs_a_check(stored.grant)
+            if checked:
+                self._require_check(command, parcel)
+            return self._issuing.replace(
+                stored, parcel, because=command.reason.value, person_checked=checked
+            )
+
+    def _require_check(self, command: ReplaceCode, parcel: ParcelFacts) -> None:
+        """Someone may be guessing, so whoever asks for a code past the limit says that they
+        checked the person. For goods of value, or of a value nobody stated, two people agree."""
+        if not command.person_checked:
+            raise TooManyCodesError("the person was not checked")
+        above = self._rules.at(self._context.now()).second_person_above
+        if parcel.declared_value is not None and parcel.declared_value <= above:
+            return
+        actor = self._context.actor
+        if command.approval_id is None or actor.id is None:
+            raise Conflict(
+                "Two people have to agree to another code for this parcel. Ask for an approval.",
+                code="second_person_needed",
+            )
+        self._second_person.require(command.approval_id, command.grant_id, actor.id)
 
     def resend_collect_code(self, parcel_id: UUID) -> Stored:
         """For the seller. It reaches the collect code and no other: the hand-over code belongs

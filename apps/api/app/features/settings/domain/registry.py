@@ -42,6 +42,13 @@ class SettingKey(Generic[T]):
         return self.rule.parse(raw)
 
 
+APPROVALS_VALID_HOURS = SettingKey(
+    "approvals.valid_hours",
+    "How long after it is asked for an approval by two people can be given and used.",
+    WholeNumber(1, 24 * 14),
+    72,
+    in_use=True,
+)
 BOOKINGS_PER_PERSON_PER_MINUTE = SettingKey(
     "bookings.per_person_per_minute",
     "How many bookings one person may send in a minute.",
@@ -125,7 +132,7 @@ GRANTS_LOCATION_WRONG_TRIES = SettingKey(
 )
 GRANTS_MAX_CODES = SettingKey(
     "grants.max_codes",
-    "How many codes may be made for one hand-off before support has to step in.",
+    "How many codes of one hand-off may have a wrong try before support has to check the person.",
     WholeNumber(1, 10),
     5,
     in_use=True,
@@ -156,6 +163,13 @@ GRANTS_PARCEL_WRONG_TRIES = SettingKey(
     "How many wrong codes for one parcel, over all its codes, stop further tries for a while.",
     WholeNumber(3, 100),
     15,
+    in_use=True,
+)
+GRANTS_SECOND_PERSON_ABOVE_VALUE = SettingKey(
+    "grants.second_person_above_value",
+    "Declared value, in the quote currency, above which a code past the limit takes two people.",
+    Amount(),
+    "5000.00",
     in_use=True,
 )
 GRANTS_SOURCE_WRONG_TRIES = SettingKey(
@@ -238,6 +252,7 @@ SELLERS_STAFFED_FIRST_PARCELS = SettingKey(
 )
 
 _KEYS: tuple[SettingKey[Any], ...] = (
+    APPROVALS_VALID_HOURS,
     BOOKINGS_PER_PERSON_PER_MINUTE,
     BOOKINGS_PER_SELLER_PER_MINUTE,
     BOOKINGS_PREPAY_REFUSALS_PER_DAY,
@@ -268,6 +283,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     GRANTS_OFFLINE_CAP_HOURS,
     GRANTS_ONLINE_CAP_HOURS,
     GRANTS_PARCEL_WRONG_TRIES,
+    GRANTS_SECOND_PERSON_ABOVE_VALUE,
     GRANTS_SOURCE_WRONG_TRIES,
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
     SettingKey(

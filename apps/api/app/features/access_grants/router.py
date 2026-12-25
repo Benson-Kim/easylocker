@@ -77,6 +77,16 @@ class ResendRequest(RequestModel):
 class ReplaceRequest(RequestModel):
     version: Annotated[int, Field(ge=1, le=2_147_483_646, strict=True)]
     reason: ReplaceReason
+    person_checked: bool = Field(
+        default=False,
+        description="Whoever asks confirms that they checked who the code is for. Needed once"
+        " grants.max_codes codes of the hand-off had a wrong try.",
+    )
+    approval_id: UUID | None = Field(
+        default=None,
+        description="An approval of kind extra_code for this code. Needed as well above the"
+        " declared value in grants.second_person_above_value.",
+    )
 
 
 @router.get(
@@ -122,8 +132,11 @@ def replace(
 ) -> Any:
     """Makes a new code and sends it to the party that holds it. The old one stops working.
     Answers with the new grant. A device that is offline may accept the old code until it hears
-    of this."""
-    command = ReplaceCode(grant_id, sent.version, sent.reason)
+    of this. Past the limit the answer is `too_many_codes` until the person was checked, and
+    `second_person_needed` when two people have to agree."""
+    command = ReplaceCode(
+        grant_id, sent.version, sent.reason, sent.person_checked, sent.approval_id
+    )
 
     def work(uow: UnitOfWork) -> Any:
         successor = sending(uow, tools, limiter).replace(command)

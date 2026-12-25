@@ -107,12 +107,14 @@ class Issuing:
             raise Conflict("Another party already has a code for this.", code="grant_exists")
         return latest.grant.id
 
-    def replace(self, stored: Stored, parcel: ParcelFacts, *, because: str) -> Stored:
+    def replace(
+        self, stored: Stored, parcel: ParcelFacts, *, because: str, person_checked: bool = False
+    ) -> Stored:
         """A new code for the same hand-off. The old one stops working in this transaction."""
         need = _need_for(stored, parcel)
         if need is None:
             raise Conflict("The parcel no longer needs this code.", code="grant_not_needed")
-        return self._replace(stored, need, because)
+        return self._replace(stored, need, because, person_checked=person_checked)
 
     def revoke(self, stored: Stored, *, because: str) -> None:
         self._revoke(stored, because)
@@ -120,6 +122,11 @@ class Issuing:
     def _revoke(self, stored: Stored, because: str) -> None:
         events = stored.grant.revoke(self._context.now())
         self._journal.save(stored, "access_grant.revoked", events, reason=because)
+
+    def _stop(self, stored: Stored, because: str) -> None:
+        """No code may follow by itself, and this one must not open any more."""
+        events = stored.grant.stop(self._context.now())
+        self._journal.save(stored, "access_grant.stopped", events, reason=because)
 
     def _latest(self, scope: GrantScope) -> Stored | None:
         """Closed first when its time is over, so that it does not stand in the way of a new one."""
@@ -139,7 +146,7 @@ class Issuing:
             if self._phone_changed(latest, need) and not self._replaced(
                 latest, need, "phone_changed"
             ):
-                self._revoke(latest, "phone_changed")
+                self._stop(latest, "phone_changed")
         elif grant.status is GrantStatus.CONSUMED:
             if not grant.custody_event_due:
                 self._issue(need, generation=1)
@@ -154,8 +161,13 @@ class Issuing:
             return False
         return self._vault.phone_of(stored.grant.id, sealed) != need.phone
 
+    def needs_a_check(self, grant: AccessGrant) -> bool:
+        """Whether a person has to be checked before this code is replaced."""
+        tried = self._grants.codes_tried(grant.scope)
+        return not grant.may_be_followed(self._rules_now().limits, tried)
+
     def _may_follow(self, grant: AccessGrant) -> bool:
-        if grant.generation < self._rules_now().limits.max_codes:
+        if not self.needs_a_check(grant):
             return True
         self._journal.note("access_grant.limit_reached", grant)
         return False
@@ -166,7 +178,9 @@ class Issuing:
         self._replace(latest, need, because)
         return True
 
-    def _replace(self, stored: Stored, need: Need, because: str) -> Stored:
+    def _replace(
+        self, stored: Stored, need: Need, because: str, *, person_checked: bool = False
+    ) -> Stored:
         rules = self._rules_now()
         fresh = stored.grant.regenerate(
             uuid4(),
@@ -175,9 +189,15 @@ class Issuing:
             rules.limits,
             self._sealer,
             self._context.now(),
+            codes_tried=self._grants.codes_tried(stored.grant.scope),
+            person_checked=person_checked,
         )
         self._journal.save(
-            stored, "access_grant.replaced", reason=because, successor_id=str(fresh.grant.id)
+            stored,
+            "access_grant.replaced",
+            reason=because,
+            successor_id=str(fresh.grant.id),
+            person_checked=person_checked,
         )
         return self._add(fresh, stored.holder, need.phone)
 

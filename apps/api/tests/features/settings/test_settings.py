@@ -127,6 +127,7 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
         "bookings.per_person_per_minute",
         "bookings.per_seller_per_minute",
         "bookings.prepay_refusals_per_day",
+        "approvals.valid_hours",
         "locations.interim_activation",
         "pricing.currency",
         "pricing.quote_valid_minutes",

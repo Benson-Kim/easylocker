@@ -1,0 +1,26 @@
+from collections.abc import Mapping
+from types import MappingProxyType
+
+from app.features.approvals.domain import ApprovalKind
+from app.shared.access import Permission
+from app.shared.errors import Forbidden
+from app.shared.request_context import Actor
+
+NEEDED: Mapping[ApprovalKind, Permission] = MappingProxyType(
+    {ApprovalKind.EXTRA_CODE: Permission.ACCESS_GRANTS_MANAGE}
+)
+"""Whoever asks for a step or approves it may also take that step."""
+
+
+class ApprovalPolicy:
+    """Only the platform's own staff approve, each only what they may do themselves."""
+
+    def decide(self, actor: Actor, kind: ApprovalKind) -> None:
+        for permission in (Permission.APPROVALS_DECIDE, NEEDED[kind]):
+            if not actor.scope_for(permission).everything:
+                raise Forbidden
+
+    def kinds(self, actor: Actor) -> list[ApprovalKind]:
+        """What this person may see and decide."""
+        actor.scope_for(Permission.APPROVALS_DECIDE)
+        return [kind for kind in ApprovalKind if NEEDED[kind] in actor.access.everywhere]

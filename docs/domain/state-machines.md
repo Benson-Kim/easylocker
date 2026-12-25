@@ -111,7 +111,8 @@ Employed riders (ADR 0010) are assigned jobs within a shift; `accept` is implici
 | `ISSUED`, `PUSHED`, `ARMED` | `revoke` | Regenerated, parcel cancelled or redirected | `REVOKED` (every device holding it is told in its next batch) | Seller, support, aggregate |
 | `ISSUED`, `PUSHED`, `ARMED` | time passes | `expires_at` reached | `EXPIRED` | Clock |
 | `ISSUED`, `PUSHED`, `ARMED` | `lock` | Failed attempts reached the limit | `LOCKED` | Device or server |
-| `LOCKED`, `EXPIRED` | `replace` | Under `grants.max_codes` | stays, names its replacement, which starts `ISSUED` | Support, operations; the worker for `EXPIRED` |
+| `ISSUED`, `PUSHED`, `ARMED` | `stop` | The phone was corrected and no code may follow by itself | `LOCKED` | Aggregate |
+| `LOCKED`, `EXPIRED` | `replace` | Fewer than `grants.max_codes` codes had a wrong try, or this one had none; else a person was checked, and two people agreed above `grants.second_person_above_value` | stays, names its replacement, which starts `ISSUED` | Support, operations; the worker for `EXPIRED` |
 
 The parcel's state decides which codes exist: collect while `READY`; return while a return leg is open; hand-over from the start of the final leg; deposit once the final leg to a locker has a rider. Codes it no longer needs are revoked. A locked code is never replaced without a person.
 
@@ -213,3 +214,7 @@ Claim: `SUBMITTED → UNDER_REVIEW → APPROVED | REJECTED → PAID` (if approve
 
 Invoice: `DRAFT → ISSUED → PAID | OVERDUE → PAID`; `ISSUED → VOID`.
 Statement: `OPEN → CLOSED` at period end; unique on `(organisation, period)`.
+
+## 19. Approval
+
+`OPEN → APPROVED → USED`; `OPEN → DECLINED`; `OPEN → LAPSED` when nobody decided in time. The person who asks is the first of the two; a different one approves, in their own session. It is for one step on one record and is used once.

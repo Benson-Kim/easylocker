@@ -87,10 +87,12 @@ def issue(grant_scope=None, validity=VALID, suffix=SUFFIX, code=CODE, limits=LIM
     )
 
 
-def regenerate(grant: AccessGrant, number=2, now=NOW):
+def regenerate(grant: AccessGrant, number=2, now=NOW, tried=1, **options):
     sealer = CodeSealer(KEY, FixedCodes("777777"))
     validity = Validity(now, now + 12 * HOUR)
-    return grant.regenerate(UUID(int=number), validity, SUFFIX, LIMITS, sealer, now)
+    return grant.regenerate(
+        UUID(int=number), validity, SUFFIX, LIMITS, sealer, now, codes_tried=tried, **options
+    )
 
 
 def grant_in(status, **changes) -> AccessGrant:
@@ -186,7 +188,7 @@ def test_expire(status) -> None:
 
 
 @pytest.mark.parametrize("status", S)
-def test_a_device_rejection_counts_only_on_a_live_grant(status) -> None:
+def test_a_device_rejection_counts_until_the_grant_is_used_or_locked(status) -> None:
     grant = grant_in(status)
     before = grant.attempts
     if status is S.ISSUED:
@@ -195,7 +197,8 @@ def test_a_device_rejection_counts_only_on_a_live_grant(status) -> None:
         return
     grant.record_device_rejection(DEVICE, 1, NOW)
     grant.record_device_rejection(DEVICE, 1, NOW)
-    assert grant.attempts == before + (status in LIVE)
+    assert grant.attempts == before + (status not in {S.CONSUMED, S.LOCKED})
+    assert grant.status is status
 
 
 @pytest.mark.parametrize("status", S)
@@ -234,7 +237,7 @@ def test_a_failed_regeneration_leaves_the_old_grant_working() -> None:
     grant = grant_in(S.ARMED)
     sealer = CodeSealer(KEY, FixedCodes("12"))
     with pytest.raises(InvalidGrantError):
-        grant.regenerate(UUID(int=2), VALID, SUFFIX, LIMITS, sealer, NOW)
+        grant.regenerate(UUID(int=2), VALID, SUFFIX, LIMITS, sealer, NOW, codes_tried=0)
     assert grant.status is S.ARMED
 
 
@@ -491,10 +494,29 @@ def test_the_rule_and_the_grant_agree_about_a_device_without_the_grant() -> None
 def test_regenerating_stops_at_the_limit_so_guesses_stay_bounded() -> None:
     grant = grant_in(S.ARMED)
     for number in (2, 3):
-        grant = regenerate(grant, number).grant
+        grant.redeem(WRONG, HANDOVER, KEY, NOW)
+        grant = regenerate(grant, number, tried=number - 1).grant
+    grant.redeem(WRONG, HANDOVER, KEY, NOW)
     with pytest.raises(TooManyCodesError):
-        regenerate(grant, 4)
+        regenerate(grant, 4, tried=3)
     assert (grant.generation, grant.status) == (3, S.ISSUED)
+    assert regenerate(grant, 4, tried=3, person_checked=True).grant.generation == 4
+
+
+def test_a_code_nobody_tried_may_always_be_followed() -> None:
+    grant = grant_in(S.EXPIRED)
+    assert regenerate(grant, tried=LIMITS.max_codes + 5).grant.status is S.ISSUED
+
+
+@pytest.mark.parametrize("status", S)
+def test_a_stopped_grant_opens_nothing_and_waits_for_a_person(status) -> None:
+    grant = grant_in(status)
+    if status not in LIVE:
+        with pytest.raises(GrantNotLiveError):
+            grant.stop(NOW)
+        return
+    assert grant.stop(NOW)[0] == GrantLocked(grant.id)
+    assert grant.redeem(RIGHT, HANDOVER, KEY, NOW).result is RedeemResult.LOCKED
 
 
 @pytest.mark.parametrize(

@@ -1,9 +1,12 @@
+from dataclasses import replace
 from datetime import timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 
 from app.features.access_grants.commands.throttle import SENDS_PER_PARCEL, SENDS_PER_PERSON
+from app.features.parcels.domain.money import Money
 
 
 class SmallLimits:
@@ -140,17 +143,121 @@ def test_a_used_code_is_not_replaced(waiting, codes, staff) -> None:
     assert len(codes.rows(waiting)) == 1
 
 
-def test_no_more_codes_after_the_last(waiting, codes, staff) -> None:
-    row, support = codes.live(waiting, "handover"), staff("support")
-    for _ in range(4):
-        body = {"version": row.version, "reason": "not_working"}
-        assert support.send("POST", f"/access-grants/{row.id}/replace", body).status_code == 201
-        row = codes.live(waiting, "handover")
-    body = {"version": row.version, "reason": "not_working"}
-    response = support.send("POST", f"/access-grants/{row.id}/replace", body)
+def replacement(row, **changes):
+    return {"version": row.version, "reason": "not_working", **changes}
 
-    assert response.status_code == 409
-    assert codes.live(waiting, "handover").id == row.id
+
+@pytest.fixture
+def replaced(limiter, clock):
+    """Asks for another code, an hour after anyone asked before."""
+
+    def ask(person, row, **changes):
+        clock.advance(timedelta(hours=1))
+        limiter.counted.clear()
+        path = f"/access-grants/{row.id}/replace"
+        return person.send("POST", path, replacement(row, **changes))
+
+    return ask
+
+
+@pytest.fixture
+def guessed(codes, replaced, staff):
+    """Five codes of one hand-off, each with a wrong try. Returns the last."""
+
+    def guess(record):
+        for number in range(5):
+            codes.redeem(codes.live(record, "handover"), "000000")
+            row = codes.live(record, "handover")
+            if number < 4:
+                assert replaced(staff("support"), row).status_code == 201
+        return row
+
+    return guess
+
+
+def test_codes_nobody_tried_do_not_count(waiting, codes, staff, replaced) -> None:
+    for _ in range(7):
+        row = codes.live(waiting, "handover")
+        assert replaced(staff("support"), row).status_code == 201
+
+
+def test_after_the_last_code_support_checks_the_person_for_each_one_more(
+    waiting, codes, staff, replaced, guessed, query
+) -> None:
+    last, support = guessed(waiting), staff("support")
+
+    assert refusal(replaced(support, last)) == (409, "too_many_codes")
+    assert codes.live(waiting, "handover").id == last.id
+    assert replaced(support, last, person_checked=True).status_code == 201
+
+    extra = codes.live(waiting, "handover")
+    assert extra.generation == 6
+    codes.redeem(extra, "000000")
+    tried = codes.live(waiting, "handover")
+    assert refusal(replaced(support, tried)) == (409, "too_many_codes")
+    checked = query(
+        "SELECT actor_id::text FROM audit_entry WHERE action = 'access_grant.replaced'"
+        " AND (snapshot->>'person_checked')::boolean"
+    )
+    assert checked == [(support.user_id,)]
+
+
+@pytest.fixture
+def people(staff, query, database, clock):
+    """Members of staff who exist in the database, because an approval names them."""
+
+    def join(role):
+        person = staff(role)
+        with database.cluster.connect_admin(database.name) as connection:
+            connection.execute(
+                'INSERT INTO "user" (id, email, full_name, status, failed_logins, version,'
+                " created_at, updated_at) VALUES (%s, %s, 'Test', 'active', 0, 1, now(), now())",
+                [person.user_id, f"{person.user_id}@example.test"],
+            )
+        return person
+
+    return join
+
+
+@pytest.mark.parametrize("value", [Decimal("5000.01"), None])
+def test_one_more_code_for_goods_of_value_takes_two_people(
+    parcel, codes, moved, people, replaced, guessed, value
+) -> None:
+    record = parcel("AT_POINT")
+    declared = Money(value, "KES") if value else None
+    record = moved(record, contents=replace(record.contents, declared_value=declared))
+    last = guessed(record)
+    first, second, third = people("support"), people("operations"), people("support")
+    asked = {"kind": "extra_code", "subject_id": str(last.id), "reason": "Seen the ID card"}
+
+    assert refusal(replaced(first, last, person_checked=True)) == (409, "second_person_needed")
+    approval = first.send("POST", "/approvals", asked).json()
+    alone = first.send("POST", f"/approvals/{approval['id']}/approve", {"version": 1})
+    assert refusal(alone) == (403, "second_person_needed")
+    step = {"person_checked": True, "approval_id": approval["id"]}
+    assert refusal(replaced(first, last, **step)) == (409, "approval_needed")
+    agreed = second.send("POST", f"/approvals/{approval['id']}/approve", {"version": 1})
+    assert (agreed.status_code, agreed.json()["status"]) == (200, "approved")
+    assert refusal(replaced(third, last, **step)) == (403, "not_an_approver")
+    assert refusal(replaced(first, last, approval_id=approval["id"])) == (409, "too_many_codes")
+
+    assert replaced(first, last, **step).status_code == 201
+
+    codes.redeem(codes.live(record, "handover"), "000000")
+    extra = codes.live(record, "handover")
+    assert refusal(replaced(first, extra, **step)) == (409, "approval_needed")
+
+
+def test_the_value_that_takes_two_people_is_a_setting(
+    waiting, codes, staff, people, replaced, guessed
+) -> None:
+    last = guessed(waiting)
+    body = {"version": 0, "value": "2999.00"}
+    changed = people("operations").send("PUT", "/settings/grants.second_person_above_value", body)
+    assert changed.status_code == 200, changed.text
+
+    answer = replaced(staff("support"), last, person_checked=True)
+    assert refusal(answer) == (409, "second_person_needed")
 
 
 def test_sending_again_is_limited_for_a_parcel(waiting, codes, staff) -> None:

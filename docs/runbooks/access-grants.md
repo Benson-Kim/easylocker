@@ -24,7 +24,11 @@ Open the parcel's codes, then **resend** (same code, same holder) with a reason.
 
 Someone typed too many wrong codes. Look at `access_grant.refused` in the audit trail for the device or person. Check with the holder, then **replace**. It never happens by itself.
 
-After `grants.max_codes` codes for one hand-off the answer is `too_many_codes`. Raising the setting is the only way on; decide with operations whether the parties are who they say.
+When `grants.max_codes` codes of one hand-off had a wrong try, the answer is `too_many_codes` and no code follows by itself. Waiting alone never leads here. To make one more:
+
+1. Check who asks: call the number on the parcel, never one the caller gives. Ask for the seller, the contents and the tracking number.
+2. Replace the code with `person_checked`. It is recorded under your name. Each further code needs a new check.
+3. If the answer is `second_person_needed`, the goods are declared above `grants.second_person_above_value` or have no declared value. Ask for an approval of kind `extra_code` for this code (`POST /approvals`), have a colleague approve it in their own session, and replace the code with its id.
 
 ## A device is lost
 

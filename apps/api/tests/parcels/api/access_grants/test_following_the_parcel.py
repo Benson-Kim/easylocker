@@ -131,16 +131,79 @@ def test_the_worker_closes_a_code_whose_time_is_over_and_makes_the_next(
     assert new.generation == 2
 
 
-def test_a_hand_off_has_a_last_code(parcel, codes, clock, query) -> None:
-    record = parcel("AT_POINT")
+@pytest.mark.parametrize(
+    ("status", "route", "purpose"),
+    [("AT_POINT", None, "handover"), ("READY", None, "collect"), ("RETURNING", "return", "return")],
+)
+def test_waiting_alone_never_uses_up_the_codes(
+    parcel, codes, clock, query, status, route, purpose
+) -> None:
+    record = parcel(status, **({"route": route} if route else {}))
     codes.follow(record)
     for _ in range(8):
         clock.advance(timedelta(hours=73))
         codes.expire()
         codes.follow(record)
 
-    assert max(row.generation for row in codes.rows(record)) == 5
+    row = codes.live(record, purpose)
+    assert row.generation == 9
+    assert codes.redeem(row, codes.code_of(row)).accepted
+    assert not query("SELECT 1 FROM audit_entry WHERE action = 'access_grant.limit_reached'")
+
+
+def try_wrongly(codes, record, clock, times: int) -> None:
+    """One wrong try on each of that many codes, which then run out."""
+    for _ in range(times):
+        codes.redeem(codes.live(record, "handover"), "000000")
+        clock.advance(timedelta(hours=73))
+        codes.expire()
+        codes.follow(record)
+
+
+def test_a_hand_off_has_a_last_code_once_someone_guesses(parcel, codes, clock, query) -> None:
+    record = parcel("AT_POINT")
+    codes.follow(record)
+    try_wrongly(codes, record, clock, times=4)
+    clock.advance(timedelta(hours=73))
+    codes.follow(record)
+    try_wrongly(codes, record, clock, times=1)
+
+    codes.follow(record)
+    assert not any(row.code_ciphertext for row in codes.rows(record))
+    assert max(row.generation for row in codes.rows(record)) == 6
     assert query("SELECT 1 FROM audit_entry WHERE action = 'access_grant.limit_reached'")
+
+
+def test_a_try_that_a_device_reports_late_still_counts(parcel, codes, clock) -> None:
+    record = parcel("AT_POINT")
+    codes.follow(record)
+    for _ in range(5):
+        row = codes.live(record, "handover")
+        device_id, _ = codes.armed(row, record)
+        clock.advance(timedelta(hours=73))
+        codes.expire()
+        with codes.custody() as custody:
+            assert custody.reject(row.id, device_id, 1)
+        if row.generation < 5:
+            codes.follow(record)
+
+    codes.follow(record)
+    assert not any(row.code_ciphertext for row in codes.rows(record))
+
+
+def test_a_corrected_phone_after_the_last_code_waits_for_a_person(
+    parcel, codes, clock, moved
+) -> None:
+    record = parcel("AT_POINT")
+    codes.follow(record)
+    try_wrongly(codes, record, clock, times=4)
+    old = codes.live(record, "handover")
+    code = codes.code_of(old)
+    codes.redeem(old, "000000")
+    moved(record, recipient=replace(record.recipient, phone=ConfirmedPhone("+254712340000")))
+
+    assert codes.rows(record)[-1].status == "locked"
+    assert codes.redeem(old, code).reason == "locked"
 
 
 def transfer(record, leg_id=None, holder=None) -> GrantAsked:

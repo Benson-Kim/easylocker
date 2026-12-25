@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.features.access_grants.adapters import (
+    ApprovedByTwo,
     BookedParcels,
     GrantKeys,
     PlatformSigner,
@@ -25,6 +26,7 @@ from app.features.access_grants.commands.throttle import SendingThrottle
 from app.features.access_grants.policy import AccessGrantPolicy
 from app.features.access_grants.ports import CodeGenerator, DeviceKeys
 from app.features.access_grants.queries import AccessGrantQueries, GrantStanding
+from app.features.approvals.wiring import approvals_in_use
 from app.features.settings.queries import SqlSettingValues
 from app.shared.clock import Clock
 from app.shared.errors import NotFound
@@ -81,6 +83,8 @@ def sending(uow: UnitOfWork, tools: AccessGrantTools, limiter: RateLimiter) -> S
         issuing(uow, tools),
         _journal(uow),
         SendingThrottle(limiter),
+        _rules(uow),
+        ApprovedByTwo(approvals_in_use(uow)),
     )
 
 

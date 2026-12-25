@@ -91,6 +91,7 @@ class GrantLimits:
     offline_cap: timedelta
     attempt_limit: int
     max_codes: int
+    """How many codes of one hand-off may have had a wrong try before a person is checked."""
 
     def cap_for(self, mode: DeliveryMode) -> timedelta:
         return self.offline_cap if mode is DeliveryMode.OFFLINE else self.online_cap
@@ -293,9 +294,15 @@ class AccessGrant:
     def record_device_rejection(
         self, device_id: UUID, sequence: int, now: datetime
     ) -> tuple[GrantEvent, ...]:
-        """A device reported a wrong code. Its events arrive in sequence, so a repeat is older."""
+        """A device reported a wrong code. Its events arrive in sequence, so a repeat is older. A
+        try is counted also when the grant was closed before the device could report it, because
+        the count decides how many codes may follow."""
         self._require_sent_to(device_id)
-        if self.status not in _LIVE or sequence <= self.last_rejection_by_device.get(device_id, 0):
+        if (
+            self.status is GrantStatus.CONSUMED
+            or self.attempts >= self.sealed.terms.attempt_limit
+            or sequence <= self.last_rejection_by_device.get(device_id, 0)
+        ):
             return ()
         self.last_rejection_by_device[device_id] = sequence
         self.attempts += 1
@@ -346,11 +353,15 @@ class AccessGrant:
         limits: GrantLimits,
         sealer: CodeSealer,
         now: datetime,
+        *,
+        codes_tried: int,
+        person_checked: bool = False,
     ) -> IssuedGrant:
-        """A new code for the same purpose. The old one stops working in the same step."""
+        """A new code for the same purpose. The old one stops working in the same step.
+        codes_tried and person_checked are explained at may_be_followed."""
         if self.status not in _REPLACEABLE or self.replaced_by is not None:
             raise GrantNotLiveError("a used, revoked or replaced grant cannot be regenerated")
-        if self.generation >= limits.max_codes:
+        if not person_checked and not self.may_be_followed(limits, codes_tried):
             raise TooManyCodesError("support has to check the parties before another code")
         if grant_id == self.id:
             raise InvalidGrantError("a regenerated grant needs its own id")
@@ -368,6 +379,18 @@ class AccessGrant:
         self.replaced_by = grant_id
         self.revoked_at = now
         return IssuedGrant(fresh.grant, fresh.entry, (*retired, *fresh.events))
+
+    def may_be_followed(self, limits: GrantLimits, codes_tried: int) -> bool:
+        """Whether another code may be made without a person checking who asks. codes_tried counts
+        the codes of this hand-off that had a wrong try, this one included. A code nobody tried
+        gives a guesser nothing, so waiting alone never uses one up."""
+        return self.attempts == 0 or codes_tried < limits.max_codes
+
+    def stop(self, now: datetime) -> tuple[GrantEvent, ...]:
+        """Nothing opens with it any more, and only a person can replace it."""
+        if self.status not in _LIVE:
+            raise GrantNotLiveError("only a live grant can be stopped")
+        return self._lock(now)
 
     def expire(self, now: datetime) -> bool:
         if self.status not in _LIVE or self._is_live(now):
@@ -427,6 +450,9 @@ class AccessGrant:
     def _lock_at_limit(self, now: datetime) -> tuple[GrantEvent, ...]:
         if self.status not in _LIVE or self.attempts < self.sealed.terms.attempt_limit:
             return ()
+        return self._lock(now)
+
+    def _lock(self, now: datetime) -> tuple[GrantEvent, ...]:
         self.status = GrantStatus.LOCKED
         self.locked_at = now
         return (GrantLocked(self.id), *self._device_revocations())

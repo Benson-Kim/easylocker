@@ -7,6 +7,7 @@ from fastapi import APIRouter, FastAPI
 from app.consumers import CONSUMERS
 from app.features.access_grants.router import router as access_grants_router
 from app.features.access_grants.wiring import AccessGrantTools, GrantKeys
+from app.features.approvals.router import router as approvals_router
 from app.features.capacity.router import router as capacity_router
 from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
@@ -46,6 +47,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     devices_router,
     custody_router,
     access_grants_router,
+    approvals_router,
 )
 
 

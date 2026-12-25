@@ -37,6 +37,8 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I22 | Codes are never stored in clear or logged | `code_ciphertext` under an environment key, cleared on consume; redaction filter | `test_code_absent_from_logs_and_rows` | P06, P17 |
 | I23 | Attempt limits survive restart | Counters persisted on the device and the server | `test_lockout_persists_across_restart` (C16) | P17, P45 |
 | I24 | Every door open and every release leaves a log row | Event written durably before the action on the device; `access_log` insert in the applier transaction | `test_release_without_event_impossible` | P20, P34 |
+| I27 | Waiting never uses up the codes of a hand-off, and after the last one with a wrong try each further code needs a checked person | `may_be_followed`; `codes_tried` counts in the database | `test_waiting_alone_never_uses_up_the_codes`, `test_after_the_last_code_support_checks_the_person_for_each_one_more`, `test_one_more_code_for_goods_of_value_takes_two_people` | P17 |
+| I28 | An approval names two different people who each agreed in their own session, and is used once | `Approval.approve`, `Approval.use`; CHECK `two_people` | `test_one_person_asks_and_another_approves` | P17 |
 | I25 | No bulk-open exists | No command or route accepts more than one compartment; per-device rate cap | Route matrix test; `test_mass_open_rate_capped` (C41) | P32 |
 | I26 | An override always has a reason, a time box and, above the threshold, a second approver | `override` row required by `ManualRelease` handler; check that approver differs | `test_override_rules` (C24) | P36 |
 

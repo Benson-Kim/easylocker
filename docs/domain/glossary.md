@@ -3,6 +3,7 @@
 | Term | Meaning |
 |---|---|
 | Access grant | Permission for one hand-off of one parcel, proven by a one-time code. Has a purpose, an expiry and an attempt limit |
+| Approval | Two different people's agreement to one step on one record, each given in their own session. Used once |
 | Armed | A grant whose verifier a device has acknowledged, so the device can check the code offline |
 | Capacity hold | A reserved or occupied place for a parcel at a location or in a compartment |
 | Activation request | One person's request to open a location whose records do not exist yet. Another person decides |

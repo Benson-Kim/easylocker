@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from decimal import Decimal
 from uuid import UUID
 
 from app.features.access_grants.domain.grant import DeliveryMode, GrantPurpose, GrantScope
@@ -35,6 +36,7 @@ class ParcelFacts:
     goes_to_locker: bool
     open_legs: tuple[OpenLeg, ...]
     phone: str = field(repr=False)
+    declared_value: Decimal | None = None
 
     @property
     def has_ended(self) -> bool:

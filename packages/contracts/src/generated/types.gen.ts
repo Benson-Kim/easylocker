@@ -52,6 +52,7 @@ export type ReplaceReason =
 export type Permission =
   | "access_grants.manage"
   | "access_grants.resend_own"
+  | "approvals.decide"
   | "audit.read"
   | "cases.read"
   | "claims.read"
@@ -247,6 +248,20 @@ export type CardStatus = "draft" | "published" | "retired";
 /** CardKind */
 export type CardKind = "party" | "platform";
 
+/** ApprovalStatus */
+export type ApprovalStatus =
+  | "open"
+  | "approved"
+  | "declined"
+  | "lapsed"
+  | "used";
+
+/**
+ * ApprovalKind
+ * What two people agree to. subject_id names the one record it is about.
+ */
+export type ApprovalKind = "extra_code";
+
 /** ActorKind */
 export type ActorKind =
   | "person"
@@ -437,6 +452,121 @@ export interface AgreedTermsItem {
   max_hold_days: number;
   /** Max Parcels */
   max_parcels: number;
+}
+
+/**
+ * ApprovalItem
+ * Two people agreed once `status` is `approved`: `requested_by` and `decided_by`.
+ */
+export interface ApprovalItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** What two people agree to. subject_id names the one record it is about. */
+  kind: ApprovalKind;
+  /** Reason */
+  reason: string;
+  /**
+   * Requested By
+   * @format uuid
+   */
+  requested_by: string;
+  status: ApprovalStatus;
+  /**
+   * Subject Id
+   * @format uuid
+   */
+  subject_id: string;
+  /** Used At */
+  used_at: string | null;
+  /** Version */
+  version: number;
+}
+
+/** ApprovalPage */
+export interface ApprovalPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: ApprovalItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** ApprovalVersion */
+export interface ApprovalVersion {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** ApprovalView */
+export interface ApprovalView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** What two people agree to. subject_id names the one record it is about. */
+  kind: ApprovalKind;
+  /** Reason */
+  reason: string;
+  /**
+   * Requested By
+   * @format uuid
+   */
+  requested_by: string;
+  status: ApprovalStatus;
+  /**
+   * Subject Id
+   * @format uuid
+   */
+  subject_id: string;
+  /** Used At */
+  used_at: string | null;
+  /** Version */
+  version: number;
 }
 
 /** AreaItem */
@@ -1660,6 +1790,24 @@ export interface NewAddress {
    * @maxLength 500
    */
   text: string;
+}
+
+/** NewApproval */
+export interface NewApproval {
+  /** What two people agree to. subject_id names the one record it is about. */
+  kind: ApprovalKind;
+  /**
+   * Reason
+   * @minLength 1
+   * @maxLength 1000
+   */
+  reason: string;
+  /**
+   * Subject Id
+   * For an extra code, the code that is replaced.
+   * @format uuid
+   */
+  subject_id: string;
 }
 
 /** NewBooking */
@@ -2915,6 +3063,17 @@ export interface Removal {
 
 /** ReplaceRequest */
 export interface ReplaceRequest {
+  /**
+   * Approval Id
+   * An approval of kind extra_code for this code. Needed as well above the declared value in grants.second_person_above_value.
+   */
+  approval_id?: string | null;
+  /**
+   * Person Checked
+   * Whoever asks confirms that they checked who the code is for. Needed once grants.max_codes codes of the hand-off had a wrong try.
+   * @default false
+   */
+  person_checked?: boolean;
   reason: ReplaceReason;
   /**
    * Version
@@ -3757,7 +3916,7 @@ export interface AppFeaturesParcelsRouterViewsLocationView {
 
 export namespace AccessGrants {
   /**
-   * @description Makes a new code and sends it to the party that holds it. The old one stops working. Answers with the new grant. A device that is offline may accept the old code until it hears of this.
+   * @description Makes a new code and sends it to the party that holds it. The old one stops working. Answers with the new grant. A device that is offline may accept the old code until it hears of this. Past the limit the answer is `too_many_codes` until the person was checked, and `second_person_needed` when two people have to agree.
    * @tags access grants
    * @name ReplaceAccessGrantsGrantIdReplacePost
    * @summary Replace
@@ -3980,6 +4139,144 @@ export namespace Addresses {
       "idempotency-key": string;
     };
     export type ResponseBody = AddressView;
+  }
+}
+
+export namespace Approvals {
+  /**
+   * No description
+   * @tags approvals
+   * @name ListApprovalsApprovalsGet
+   * @summary List Approvals
+   * @request GET:/approvals
+   * @secure
+   */
+  export namespace ListApprovalsApprovalsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: ApprovalStatus | null;
+      /** Kind */
+      kind?: ApprovalKind | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ApprovalPage;
+  }
+
+  /**
+   * @description The person who asks is the first of the two. Someone else has to approve it.
+   * @tags approvals
+   * @name AskApprovalsPost
+   * @summary Ask
+   * @request POST:/approvals
+   * @secure
+   */
+  export namespace AskApprovalsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewApproval;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ApprovalView;
+  }
+
+  /**
+   * No description
+   * @tags approvals
+   * @name ReadApprovalApprovalsApprovalIdGet
+   * @summary Read Approval
+   * @request GET:/approvals/{approval_id}
+   * @secure
+   */
+  export namespace ReadApprovalApprovalsApprovalIdGet {
+    export type RequestParams = {
+      /**
+       * Approval Id
+       * @format uuid
+       */
+      approvalId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ApprovalView;
+  }
+
+  /**
+   * @description Refused for the person who asked.
+   * @tags approvals
+   * @name ApproveApprovalsApprovalIdApprovePost
+   * @summary Approve
+   * @request POST:/approvals/{approval_id}/approve
+   * @secure
+   */
+  export namespace ApproveApprovalsApprovalIdApprovePost {
+    export type RequestParams = {
+      /**
+       * Approval Id
+       * @format uuid
+       */
+      approvalId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ApprovalVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ApprovalView;
+  }
+
+  /**
+   * No description
+   * @tags approvals
+   * @name DeclineApprovalsApprovalIdDeclinePost
+   * @summary Decline
+   * @request POST:/approvals/{approval_id}/decline
+   * @secure
+   */
+  export namespace DeclineApprovalsApprovalIdDeclinePost {
+    export type RequestParams = {
+      /**
+       * Approval Id
+       * @format uuid
+       */
+      approvalId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ApprovalVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ApprovalView;
   }
 }
 

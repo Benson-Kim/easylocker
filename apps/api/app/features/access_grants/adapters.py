@@ -39,6 +39,7 @@ from app.features.access_grants.tables import (
     GrantBatchRow,
     GrantRejectionRow,
 )
+from app.features.approvals.commands import ApprovalKind, ApprovalsInUse
 from app.features.parcels.wiring import parcels
 from app.features.settings.queries import (
     CUSTODY_CLOCK_SKEW_MINUTES,
@@ -48,11 +49,12 @@ from app.features.settings.queries import (
     GRANTS_OFFLINE_CAP_HOURS,
     GRANTS_ONLINE_CAP_HOURS,
     GRANTS_PARCEL_WRONG_TRIES,
+    GRANTS_SECOND_PERSON_ABOVE_VALUE,
     GRANTS_SOURCE_WRONG_TRIES,
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
     SqlSettingValues,
 )
-from app.shared.errors import Conflict
+from app.shared.errors import Conflict, Forbidden
 from app.shared.keys import KeyRing
 from app.shared.logs import log_event
 from app.shared.scope import Scope
@@ -189,6 +191,21 @@ class SqlAccessGrants:
             .limit(1)
         )
         return self.find(newest) if newest else None
+
+    def codes_tried(self, scope: GrantScope) -> int:
+        same = and_(
+            AccessGrantRow.parcel_id == scope.parcel_id,
+            AccessGrantRow.purpose == scope.purpose.value,
+            AccessGrantRow.leg_id.is_not_distinct_from(scope.leg_id),
+        )
+        used = AccessGrantRow.status == GrantStatus.CONSUMED.value
+        last_use = within(select(func.max(AccessGrantRow.created_at)), AccessGrantRow, same)
+        since = self._session.scalar(last_use.where(used))
+        tried = within(select(func.count()).select_from(AccessGrantRow), AccessGrantRow, same)
+        tried = tried.where(AccessGrantRow.attempts > 0, ~used)
+        if since is not None:
+            tried = tried.where(AccessGrantRow.created_at >= since)
+        return self._session.scalar(tried) or 0
 
     def live_on(self, device_id: UUID) -> Sequence[Stored]:
         return self._locked(and_(AccessGrantRow.status.in_(LIVE_STATUSES), _was_sent_to(device_id)))
@@ -560,6 +577,7 @@ class BookedParcels:
         if found is None:
             return None
         record = found.record
+        declared = record.contents.declared_value
         return ParcelFacts(
             id=parcel_id,
             seller_id=UUID(record.seller_organisation_id),
@@ -574,6 +592,7 @@ class BookedParcels:
                 for leg in record.route.open_legs
             ),
             phone=record.recipient.phone.e164,
+            declared_value=declared.amount if declared else None,
         )
 
     def is_owned(self, reach: Scope, parcel_id: UUID) -> bool:
@@ -600,7 +619,20 @@ class RulesFromSettings:
             ),
             guess_window=timedelta(minutes=value(GRANTS_WRONG_TRIES_WINDOW_MINUTES, moment)),
             clock_skew=timedelta(minutes=value(CUSTODY_CLOCK_SKEW_MINUTES, moment)),
+            second_person_above=value(GRANTS_SECOND_PERSON_ABOVE_VALUE, moment),
         )
+
+
+class ApprovedByTwo:
+    def __init__(self, approvals: ApprovalsInUse) -> None:
+        self._approvals = approvals
+
+    def require(self, approval_id: UUID, grant_id: UUID, person_id: UUID) -> None:
+        people = self._approvals.use(approval_id, ApprovalKind.EXTRA_CODE, grant_id)
+        if person_id not in people:
+            raise Forbidden(
+                "One of the two who approved this has to do it.", code="not_an_approver"
+            )
 
 
 class ConsoleCodeNotifier:

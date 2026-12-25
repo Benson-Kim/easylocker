@@ -98,7 +98,7 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 
 | README work item | Status | Entity | Command | Prompt |
 |---|---|---|---|---|
-| Secure code generation and validation | Kept | `access_grant` | `IssueGrant`, verifier rule | P08, P17 |
+| Secure code generation and validation | Kept; a code past the limit takes a check, and two people for goods of value | `access_grant`, `approval` | `IssueGrant`, `ReplaceCode`, `AskApproval`, verifier rule | P08, P17 |
 | IoT integration layer for doors | Kept | `LockerGateway`, `unlock_command` | — | P32, P45 |
 | Access log and event logging service | Kept | `access_log`, `device_event`, `parcel_event`, `audit_entry` | — | P06, P17, P18 |
 | Audit report dashboard with filters | Kept | read models | — | P36 |

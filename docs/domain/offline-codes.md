@@ -4,7 +4,7 @@ What a device holds: for each grant a verifier, `HMAC(device key, grant terms, c
 
 | Threat | What stops it | What remains |
 |---|---|---|
-| **Guessing on a device** | Try limit per grant, counted on the device through restarts, and again on the server when it syncs | About tries × (devices + 1) × codes per hand-off |
+| **Guessing on a device** | Try limit per grant, counted on the device through restarts, and again on the server when it syncs | About tries × (devices + 1) × codes with a wrong try per hand-off, and one code more for each time a person was checked. A stolen phone that stays offline adds its tries on each code it was sent |
 | **Guessing online** | Limit per grant in its row; limits per parcel, location and source over a window | One device can use up a location's limit and make others wait |
 | **Replay of a used code** | Device keeps used grants; the server consumes once, under one `handover_id` | Two offline devices can each accept it once. The second event is a conflict |
 | **Replay or change of a batch** | Signature over the device id, number and content; numbers only rise | A device kept offline misses revocations until the grant expires |

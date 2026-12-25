@@ -1,6 +1,7 @@
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from decimal import Decimal
 from enum import Enum
 from typing import Any, Protocol
 from uuid import UUID
@@ -47,6 +48,9 @@ class AccessGrants(Protocol):
 
     def latest(self, scope: GrantScope) -> Stored | None:
         """The newest grant for the same parcel, leg and purpose, whatever its status."""
+
+    def codes_tried(self, scope: GrantScope) -> int:
+        """How many codes for the same hand-off had a wrong try since the last one was used."""
 
     def live_on(self, device_id: UUID) -> Sequence[Stored]: ...
 
@@ -99,6 +103,12 @@ class GrantBatches(Protocol):
         """Returns the grants armed by the batches this newly acknowledges."""
 
 
+class SecondPerson(Protocol):
+    def require(self, approval_id: UUID, grant_id: UUID, person_id: UUID) -> None:
+        """Spends an approval that two people gave for replacing this code, one of them this
+        person. Raises Conflict or Forbidden."""
+
+
 class Parcels(Protocol):
     def lock(self, reach: Scope, parcel_id: UUID) -> ParcelFacts | None:
         """None when the parcel is outside the reach, as if it did not exist."""
@@ -144,6 +154,7 @@ class RulesInForce:
     guesses: GuessLimits
     guess_window: timedelta
     clock_skew: timedelta
+    second_person_above: Decimal
 
 
 class GrantRules(Protocol):
@@ -186,7 +197,7 @@ class DeviceGrants(Protocol):
         self, grant_id: UUID, device_id: UUID, sequence: int, location_id: UUID | None = None
     ) -> bool:
         """A device reported a wrong code. False when it changes nothing: unknown grant, never
-        sent to this device, already counted, or closed."""
+        sent to this device, already counted, used or locked."""
 
 
 class ResendReason(str, Enum):
