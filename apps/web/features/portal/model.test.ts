@@ -1,12 +1,13 @@
 import { describe, expect, test } from "vitest";
 
 import { hasProblems, problemsIn, SECTIONS } from "../booking/model";
-import { inLocker } from "../demo/sampleParcels";
+import { booked, inLocker, kes } from "../demo/sampleParcels";
 import { formLike, likeHref } from "./model";
 
 describe("another booking like an older one", () => {
   const door = {
     ...inLocker,
+    payOnDelivery: kes(2_400),
     destination: {
       kind: "DOOR" as const,
       name: "House 14",
@@ -38,6 +39,12 @@ describe("another booking like an older one", () => {
       "refusedGoods",
       "service",
     ]);
+  });
+
+  test("no sample parcel in a locker has an amount to collect, because none can be paid there", () => {
+    const samples = [inLocker, booked].filter(({ destination }) => destination?.kind === "LOCKER");
+    expect(samples.length).toBeGreaterThan(0);
+    expect(samples.map(({ payOnDelivery }) => payOnDelivery)).toEqual(samples.map(() => null));
   });
 
   test("a place is chosen again, because it may be full by now", () => {

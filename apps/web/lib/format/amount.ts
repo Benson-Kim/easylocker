@@ -21,8 +21,12 @@ export function typedAmount(text: string): string | null {
   return minorOf(compact) === null ? null : compact;
 }
 
+const THOUSANDS = /^[1-9]\d{0,2},\d{3}$/;
+
 /** `30`, `30.5` or `30,5` in units of a thousandth or a tenth, as the whole number the API takes. */
 export function typedMeasure(text: string, unitsPerOne: number): number | null {
+  // `1,000` is a thousand to one person and one to another, so it is asked again.
+  if (THOUSANDS.test(text.trim())) return null;
   const compact = text.trim().replace(",", ".");
   if (!/^\d{1,5}(?:\.\d{1,3})?$/.test(compact)) return null;
   const units = Number(compact) * unitsPerOne;

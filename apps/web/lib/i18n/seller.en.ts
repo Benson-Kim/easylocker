@@ -276,7 +276,7 @@ export const sellerEn = {
   "label.share": "Share as an image",
   "label.share.saved": "The image is saved on this device.",
   "label.share.failed":
-    "We could not make the image. Print the label, or write the number on the parcel.",
+    "We could not make the image. Print the label, or write the tracking number on the parcel.",
   "label.noPrinter": "No printer? Write the tracking number on the parcel in large letters.",
   "label.offline": "You can still print or share this label while this page is open.",
   "label.gone.title": "This parcel no longer needs a label",

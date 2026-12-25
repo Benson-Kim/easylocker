@@ -30,6 +30,21 @@ describe("amounts", () => {
     expect(typedMeasure("30.55", 10)).toBeNull();
     expect(typedMeasure("-3", 10)).toBeNull();
   });
+
+  test.each(["1,000", "12,500", " 2,500 "])(
+    "%j could mean two weights, so it is neither",
+    (text) => {
+      expect(typedMeasure(text, 1000)).toBeNull();
+    },
+  );
+
+  test.each([
+    ["2,5", 2500],
+    ["0,500", 500],
+    ["1000", 1_000_000],
+  ])("%j is read as one weight only", (text, grams) => {
+    expect(typedMeasure(text, 1000)).toBe(grams);
+  });
 });
 
 describe("days", () => {
