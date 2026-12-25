@@ -143,6 +143,16 @@ describe("the list", () => {
     open();
     expect(await received()).toBeTruthy();
     expect(screen.getAllByRole("columnheader", { name: "Did it arrive?" })).toHaveLength(2);
+    expect(screen.getAllByRole("columnheader", { name: "Buyer" })).toHaveLength(3);
+    expect(screen.queryByRole("columnheader", { name: "Recipient" })).toBeNull();
+  });
+
+  test.each(["phone", "wide"] as const)("letting go looks lesser on a %s screen", async (size) => {
+    setScreen(size);
+    open();
+    expect((await letGo()).className).toMatch(/ant-btn-text/);
+    expect((await received()).className).not.toMatch(/ant-btn-text/);
+    expect((await notReceived()).className).not.toMatch(/ant-btn-text/);
   });
 
   test("the till is whole only for whoever may change it", async () => {

@@ -47,6 +47,7 @@ function Answers({ row, online, onAsk }: RowProps) {
         return (
           <Button
             key={kind}
+            {...(kind === "waive" ? { type: "text", className: styles.letGo ?? "" } : {})}
             disabled={!online}
             aria-label={t("payOnDelivery.answerFor", { action, name, amount })}
             onClick={() => onAsk(kind, payment)}
@@ -106,7 +107,7 @@ function Table({ section, online, onAsk }: SectionProps) {
   const columns: NonNullable<TableProps<PaymentRow>["columns"]> = [
     {
       key: "recipient",
-      title: t("parcels.column.recipient"),
+      title: t("payOnDelivery.column.buyer"),
       width: "22%",
       render: (_, row) => (
         <span className={styles.cell}>

@@ -594,6 +594,7 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "payOnDelivery.group.expected": "Yanayotarajiwa",
   "payOnDelivery.group.answered": "Yaliyojibiwa",
   "payOnDelivery.group.counted": "{title}: {count}",
+  "payOnDelivery.column.buyer": "Mnunuzi",
   "payOnDelivery.column.amount": "Kiasi",
   "payOnDelivery.column.when": "Kilichotokea",
   "payOnDelivery.column.answer": "Je, zimefika?",

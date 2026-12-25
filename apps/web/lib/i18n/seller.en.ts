@@ -585,6 +585,7 @@ export const sellerEn = {
   "payOnDelivery.group.expected": "Expected",
   "payOnDelivery.group.answered": "Answered",
   "payOnDelivery.group.counted": "{title}: {count}",
+  "payOnDelivery.column.buyer": "Buyer",
   "payOnDelivery.column.amount": "Amount",
   "payOnDelivery.column.when": "What happened",
   "payOnDelivery.column.answer": "Did it arrive?",

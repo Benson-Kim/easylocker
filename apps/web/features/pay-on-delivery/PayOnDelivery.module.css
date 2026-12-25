@@ -83,6 +83,15 @@
   padding-inline: var(--el-space-sm);
 }
 
+.answers .letGo {
+  color: var(--el-color-text-secondary);
+  font-weight: var(--el-font-regular);
+}
+
+.answers .letGo > span {
+  text-decoration: underline;
+}
+
 .table {
   overflow: hidden;
   border: var(--el-measure-edge) solid var(--el-color-divider);
