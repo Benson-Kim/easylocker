@@ -119,6 +119,7 @@ export const measure = {
   tagGap: 6,
   avatar: 32,
   avatarLarge: 36,
+  photo: 88,
   tabPillWidth: 56,
   tabPillHeight: 28,
   choiceRow: 60,
