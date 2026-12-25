@@ -7,6 +7,7 @@ import styles from "./Demo.module.css";
 
 const sections = [
   { id: "screens", href: "/demo", label: "demo.showScreens" },
+  { id: "recipient", href: "/demo/recipient", label: "demo.showRecipient" },
   { id: "statuses", href: "/demo/statuses", label: "demo.showStatuses" },
 ] as const;
 

@@ -5,6 +5,14 @@
     "/parcels": 445,
     "/book": 460,
     "/pay-on-delivery": 450,
-    "/organisation/till": 450
+    "/organisation/till": 450,
+    "/my-parcel": 10,
+    "/my-parcel/is-this-sms-real": 10,
+    "/demo/my-parcel/parcel?state=atShopPay": 10,
+    "/demo/my-parcel/collect?state=pay": 10,
+    "/demo/my-parcel/rider?state=ready": 10,
+    "/demo/my-parcel/address?state=correct": 10,
+    "/demo/my-parcel/pay-the-seller?state=ready": 10,
+    "/demo/my-parcel/my-report?state=ready": 10
   }
 }

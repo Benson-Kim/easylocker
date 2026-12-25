@@ -18,6 +18,7 @@ export const demoSw: Record<keyof typeof demoEn, string> = {
   "demo.openAlone": "Fungua skrini hii peke yake",
   "demo.frame": "Skrini ya mfano",
   "demo.showScreens": "Skrini",
+  "demo.showRecipient": "Kurasa za anayepokea kifurushi",
   "demo.showStatuses": "Lebo za hali",
   "demo.statusCode": "Msimbo",
   "demo.statusTag": "Lebo",

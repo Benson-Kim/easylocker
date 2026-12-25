@@ -16,6 +16,7 @@ export const demoEn = {
   "demo.openAlone": "Open this screen on its own",
   "demo.frame": "Screen preview",
   "demo.showScreens": "Screens",
+  "demo.showRecipient": "Pages for the person who gets a parcel",
   "demo.showStatuses": "Status tags",
   "demo.statusCode": "Code",
   "demo.statusTag": "Tag",
