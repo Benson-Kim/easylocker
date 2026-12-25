@@ -20,3 +20,4 @@
 | [0016](0016-launch-scale.md) | H40 Launch scale: city |
 | [0017](0017-unclaimed-goods.md) | H61 Unclaimed goods: hold, then dispose on legal advice |
 | [0018](0018-payment-methods.md) | Payment methods: M-Pesa, Airtel Money, bank or PesaLink, crypto |
+| [0019](0019-points-before-lockers.md) | Launch: staffed points first, lockers wait for an anchor customer |

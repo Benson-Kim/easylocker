@@ -1,6 +1,6 @@
 # Decisions taken by the integrator for the owner
 
-The owner said "take the best decisions" on 2026-12-25. Each is built as one rule or setting so it can be changed. Say so to reverse any of them.
+The owner said "take the best decisions" on 2026-12-25, and accepted rows 16 to 25 the same day. Each is built as one rule or setting so it can be changed. Say so to reverse any of them.
 
 | # | Question | Decision | Why |
 |---|---|---|---|
@@ -19,5 +19,15 @@ The owner said "take the best decisions" on 2026-12-25. Each is built as one rul
 | 13 | Goods refused at launch | Cash, medicines, alcohol, tobacco, perishables | Seller verification research |
 | 14 | Crypto payments | Decided, switched off until a licensed provider exists (ADR 0018) | Payment research |
 | 15 | Reservation expires after 24 hours with the parcel still booked | The parcel stays booked, the seller is told, and dropping it off or collecting it reserves again; if no place is free the seller chooses another | No parcel should be cancelled silently |
+| 16 | A parcel collected just before its cancellation arrives | The refund stands, a case opens at once, the holder is recorded and the parcel comes back free | Nobody should pay for a race between two messages |
+| 17 | A locker or point out of use for more than 24 hours with parcels inside | Two staff may record "taken out by staff"; the recipient chooses another place, else it goes back free | Today the only exits are a false damage report or "lost" |
+| 18 | A parcel that is waiting is refused, sent back or redirected | All three allowed; a refusal ends the wait at once; a redirect needs the recipient's yes | A known refusal should not hold a place for days |
+| 19 | A wrong phone number found after the last leg started | Support only, at the seller's signed-in request; the new number confirms; always a new code | A changed number can steal a parcel |
+| 20 | A rider is silent with parcels | Alarm 4 hours past the planned time, support calls, a case for every parcel the next day; operations may move parcels with two approvals | Somebody must own the silence |
+| 21 | The buyer says they paid and the seller does not answer | Remind at 5 minutes, tell the buyer to wait or leave at 15 with the deadline paused, support calls at 24 hours; never released on the buyer's word | A buyer's claim is not proof |
+| 22 | Nobody can run a seller's account | Operations may add an administrator after identity and business papers, with a second person and 48 hours' notice to the old number | Slow enough to stop a takeover |
+| 23 | Recording a delivery with no valid code | Two people | One person could otherwise turn a refusal into a delivery |
+| 24 | A point's only phone is dead | No hand-over on paper; support releases with two people | Proof stays a code (ADR 0006) |
+| 25 | An arrival the server hears of days later | The recipient gets at least 24 opening hours from the moment they are told | They cannot collect what they have not heard of |
 
 Still the owner's alone: questions for a lawyer (courier licence and locker drops, data protection impact assessment 60 days before storing learned locations, crypto), who reviews the Swahili, first sellers and sites, and access to the Safaricom and tax authority checks.

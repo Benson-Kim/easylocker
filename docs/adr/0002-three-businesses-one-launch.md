@@ -1,6 +1,6 @@
 # ADR 0002: D2 Business model: all three lines, launched together
 
-Status: accepted, 2026-12-24
+Status: accepted, 2026-12-24. Line (c) opens with staffed points only; see ADR 0019
 
 ## Context
 

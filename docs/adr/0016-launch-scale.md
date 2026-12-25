@@ -1,6 +1,6 @@
 # ADR 0016: H40 Launch scale: city
 
-Status: accepted, 2026-12-24
+Status: accepted, 2026-12-24. The 50 lockers are held; see ADR 0019
 
 ## Context
 
