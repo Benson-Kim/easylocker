@@ -12,6 +12,7 @@ import { doorForm } from "../booking/testing";
 import { BookPage } from "./BookPage";
 import { HomePage } from "./HomePage";
 import { OtherPage } from "./OtherPage";
+import { ParcelPage } from "./ParcelPage";
 import { ParcelsPage } from "./ParcelsPage";
 import { Portal } from "./Portal";
 import { SignInPage } from "./SignInPage";
@@ -249,6 +250,17 @@ describe("the session", () => {
   test("a page that has no screen yet says so", async () => {
     open(createElement(OtherPage, { page: "money" }));
     expect(await screen.findByText("Money is not ready yet")).toBeTruthy();
+  });
+
+  test("a page without a route in the API says so, and never shows sample data", async () => {
+    server.permissions = [...everything, "notifications.read"];
+    open(createElement(OtherPage, { page: "notifications" }));
+    expect(await screen.findByText("Notifications is not ready yet")).toBeTruthy();
+    cleanup();
+    open(createElement(ParcelPage, { parcelId }));
+    expect(await screen.findByText("Achieng Odhiambo")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Book another like this" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Report a problem" })).toBeNull();
   });
 
   test.each([

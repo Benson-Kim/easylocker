@@ -58,6 +58,13 @@ describe("demo address", () => {
     expect(resolveInPreview(parseSelection({ state: "error" }), "/money")).toContain("state=ready");
   });
 
+  test("an address that means something else to other people does not lead to a seller's page", () => {
+    const seller = parseSelection({ screen: "A3" });
+    expect(resolveInPreview(seller, "/cases/new")).toContain("screen=C6");
+    const support = parseSelection({ screen: "A3", person: "support" });
+    expect(resolveInPreview(support, "/cases")).not.toContain("screen=C6");
+  });
+
   test("is closed in production unless asked for", () => {
     expect(isDemoEnabled({ NODE_ENV: "development" })).toBe(true);
     expect(isDemoEnabled({ NODE_ENV: "production" })).toBe(false);

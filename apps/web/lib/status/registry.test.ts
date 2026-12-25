@@ -39,6 +39,7 @@ const documented: [StatusDomain, Set<string>][] = [
   ["payment", tableCodes("Payment")],
   ["payOnDelivery", tableCodes("Pay-on-delivery record")],
   ["location", tableCodes("Location")],
+  ["case", new Set(codesIn(section("Case and claim").split("\n\n")[1] ?? ""))],
   ["custodyException", new Set(codesIn(section("Custody exception").split(". ")[0] ?? ""))],
 ];
 
@@ -59,6 +60,7 @@ describe("status registry", () => {
       payOnDelivery: [],
       location: ["UNKNOWN"],
       custodyException: [],
+      case: [],
     });
   });
 

@@ -61,7 +61,7 @@ export function DocumentUpload(props: DocumentUploadProps) {
       ) : (
         <p className={styles.hint}>{hint}</p>
       )}
-      {status}
+      {status ? <div>{status}</div> : null}
       {problem ? (
         <p role="alert" className={styles.problem}>
           {problem}

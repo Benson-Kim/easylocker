@@ -1,8 +1,10 @@
 import { bookingScreen } from "./booking";
+import { casesScreen } from "./cases";
 import { draftsScreen } from "./drafts";
 import { firstHomeScreen } from "./firstHome";
 import { homeScreen } from "./home";
 import { labelScreen } from "./label";
+import { notificationsScreen } from "./notifications";
 import { parcelDetailScreen } from "./parcelDetail";
 import { parcelListScreen } from "./parcelList";
 import { recipientsScreen } from "./recipients";
@@ -25,6 +27,8 @@ export const demoScreens = {
   C3: recipientsScreen,
   C4: labelScreen,
   C5: returnsScreen,
+  C6: casesScreen,
+  C7: notificationsScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -40,7 +44,12 @@ export function screenState(id: DemoScreenId, wanted: unknown): string {
   return names.find((name) => name === wanted) ?? names[0] ?? "";
 }
 
-type Target = { id: DemoScreenId; state?: string };
+interface Target {
+  id: DemoScreenId;
+  state?: string;
+  /** The same address means another page to people who are not sellers. */
+  isSellersOnly?: true;
+}
 
 const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/home$/, { id: "C1" }],
@@ -51,6 +60,10 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/returns$/, { id: "C5" }],
   [/^\/registration$/, { id: "B1status" }],
   [/^\/sign-in$/, { id: "A1" }],
+  [/^\/cases$/, { isSellersOnly: true, id: "C6" }],
+  [/^\/cases\/new$/, { isSellersOnly: true, id: "C6", state: "pickParcel" }],
+  [/^\/cases\/[^/]+$/, { isSellersOnly: true, id: "C6", state: "case" }],
+  [/^\/notifications$/, { isSellersOnly: true, id: "C7" }],
   [/^\/drafts$/, { id: "C2" }],
   [/^\/recipients$/, { id: "C3" }],
   [/^\/recipients\/new$/, { id: "C3", state: "add" }],

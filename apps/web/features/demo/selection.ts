@@ -1,6 +1,7 @@
 import type { PageId } from "../../lib/navigation/entries";
 import { isPageId } from "../../lib/navigation/menu";
-import { PERSON_IDS, type PersonId } from "./sampleData";
+import { currentOrganisation } from "../shell/model";
+import { PERSON_IDS, type PersonId, sampleSession } from "./sampleData";
 import { DEMO_SCREEN_IDS, type DemoScreenId, demoScreens, screenAt, screenState } from "./screens";
 import { SCENARIO_IDS, type ScenarioId, scenarios } from "./scenarios";
 
@@ -49,10 +50,13 @@ export function previewHref(selection: DemoSelection): string {
   return `${PREVIEW_PATH}?${query}`;
 }
 
+const isSeller = ({ person, organisation }: DemoSelection) =>
+  currentOrganisation(sampleSession(person, organisation)).permissions.includes("parcels.book");
+
 /** Turns an address inside the app into one inside the preview. */
 export function resolveInPreview(selection: DemoSelection, path: string): string {
   const target = screenAt(path);
-  if (target) {
+  if (target && (!target.isSellersOnly || isSeller(selection))) {
     const { id } = target;
     const wasOffline = selection.screen?.state === "offline" && "offline" in demoScreens[id].states;
     const state = screenState(id, wasOffline ? "offline" : (target.state ?? "ready"));

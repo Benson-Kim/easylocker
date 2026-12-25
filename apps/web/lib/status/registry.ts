@@ -107,6 +107,13 @@ const looks = {
     ESCALATED: { tone: "attention", Icon: RiseOutlined },
     RESOLVED: { tone: "done", Icon: CheckCircleFilled },
   },
+  case: {
+    OPEN: { tone: "attention", Icon: ExclamationCircleFilled },
+    IN_PROGRESS: { tone: "moving", Icon: FileSearchOutlined },
+    WAITING_ON_CUSTOMER: { tone: "attention", Icon: MessageOutlined },
+    RESOLVED: { tone: "done", Icon: CheckCircleFilled },
+    CLOSED: { tone: "neutral", Icon: MinusCircleOutlined },
+  },
   document: {
     WAITING: { tone: "moving", Icon: FileSearchOutlined },
     ACCEPTED: { tone: "done", Icon: CheckCircleFilled },
