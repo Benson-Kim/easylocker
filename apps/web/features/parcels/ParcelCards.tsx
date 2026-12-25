@@ -12,11 +12,9 @@ export function ParcelCards({ rows }: { rows: readonly ParcelRow[] }) {
         <li key={row.key}>
           <RecordCard
             title={row.recipient}
-            amount={row.payOnDelivery}
-            line={row.destination}
+            lines={[row.destination, row.recipientPays, row.dateLine].filter((line) => line !== "")}
             status={<StatusTag {...row.status} />}
             detail={row.code ?? ""}
-            extra={row.date}
             note={row.note ?? undefined}
             href={row.href}
           />

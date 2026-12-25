@@ -10,6 +10,7 @@ import {
   isFiltered,
   LIST_STALE_AFTER,
   noFilters,
+  noMatchWords,
   parcelRow,
   unsentRow,
 } from "./model";
@@ -24,10 +25,13 @@ export interface ParcelListOptions {
   onFilter: (filters: ParcelFilters) => void;
   canBook: boolean;
   onLoaded?: ((asOf: number) => void) | undefined;
+  /** Opens with the filters showing, on a phone. */
+  startsFiltering?: boolean;
 }
 
 export function useParcelList(options: ParcelListOptions) {
   const { port, unsent, online, filters, onFilter, canBook, onLoaded } = options;
+  const { startsFiltering = false } = options;
   const messages = useLanguage();
   const format = useTimeFormat();
   /** The cursor of every page opened so far. The first page has none. */
@@ -74,6 +78,8 @@ export function useParcelList(options: ParcelListOptions) {
     reload,
     online,
     canBook,
+    startsFiltering,
+    noMatch: noMatchWords(filters, messages),
     staleAfter: online ? LIST_STALE_AFTER : undefined,
     filters,
     filter,

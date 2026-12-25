@@ -156,6 +156,14 @@ const componentTokens = {
   },
   Modal: { titleFontSize: font.title.size, titleLineHeight: ratio(font.title) },
   Drawer: { footerPaddingBlock: space.sm, footerPaddingInline: space.md },
+  Segmented: {
+    trackBg: color.surfaceSunk,
+    trackPadding: space.xxs,
+    itemColor: color.text,
+    itemHoverColor: color.text,
+    itemSelectedBg: color.surface,
+    itemSelectedColor: color.text,
+  },
   Radio: { radioSize: size.choice, dotSize: measure.radioDot },
   DatePicker: { cellWidth: size.touch, cellHeight: size.touch, textHeight: size.touch },
 } satisfies ThemeConfig["components"];

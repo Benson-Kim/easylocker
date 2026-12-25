@@ -1,38 +1,39 @@
 "use client";
 
-import { ExclamationCircleOutlined, FilterOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Checkbox, Input, Select } from "antd";
-import { type SyntheticEvent, useId, useState } from "react";
+import { FilterOutlined, SearchOutlined } from "@ant-design/icons";
+import { Button, Input } from "antd";
+import { type SyntheticEvent, useRef, useState } from "react";
 
+import { Choice } from "../../components/Choice";
 import { Field } from "../../components/Field";
+import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import type { MessageKey } from "../../lib/i18n/translate";
-import { statusCodes, statusEntry } from "../../lib/status/registry";
+import { useIsWide } from "../../theme/useIsWide";
 import styles from "./ParcelFilterBar.module.css";
-import type { DestinationFilter, ParcelFilters } from "./port";
-
-const DESTINATIONS = [
-  { value: "DOOR", label: "destination.door" },
-  { value: "POINT", label: "destination.point" },
-  { value: "LOCKER", label: "destination.locker" },
-] as const satisfies readonly { value: DestinationFilter; label: MessageKey }[];
-
-const STATUSES = statusCodes("parcel").filter((code) => code !== "UNKNOWN");
+import { ParcelFilterFields } from "./ParcelFilterFields";
+import type { ParcelFilters } from "./port";
 
 export interface ParcelFilterBarProps {
   filters: ParcelFilters;
   filterCount: number;
-  isFiltered: boolean;
+  /** False while the page itself offers it. */
+  canClear: boolean;
+  /** Without a network nothing can be looked up. */
+  isDisabled: boolean;
+  isOpen: boolean;
+  onOpen: (isOpen: boolean) => void;
   onFilter: (change: Partial<ParcelFilters>) => void;
   onClear: () => void;
 }
 
 export function ParcelFilterBar(props: ParcelFilterBarProps) {
-  const { filters, filterCount, isFiltered, onFilter, onClear } = props;
+  const { filters, filterCount, canClear, isDisabled, isOpen, onOpen } = props;
+  const { onFilter, onClear } = props;
   const { t } = useLanguage();
-  const [isOpen, setIsOpen] = useState(filterCount > 0);
+  const isWide = useIsWide();
   const [search, setSearch] = useState(filters.search);
-  const panelId = useId();
+  const opener = useRef<HTMLButtonElement>(null);
+  const done = useRef<HTMLButtonElement>(null);
 
   const find = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -42,92 +43,79 @@ export function ParcelFilterBar(props: ParcelFilterBarProps) {
     setSearch("");
     onClear();
   };
+  const fields = { filters, onFilter, isDisabled };
 
   return (
     <section className={styles.bar} aria-label={t("parcels.filter.title")}>
-      <form role="search" className={styles.search} onSubmit={find}>
-        <Input
-          type="search"
-          maxLength={120}
-          aria-label={t("parcels.search.label")}
-          placeholder={t("parcels.search.placeholder")}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <Button htmlType="submit" icon={<SearchOutlined aria-hidden />}>
-          {t("parcels.search.find")}
-        </Button>
-      </form>
-      <div className={styles.quick}>
+      <Choice
+        label={t("parcels.view")}
+        isDisabled={isDisabled}
+        value={filters.needsAttention ? "attention" : "all"}
+        options={[
+          { value: "all", label: t("parcels.view.all") },
+          { value: "attention", label: t("parcels.filter.needsAttention") },
+        ]}
+        onChange={(view) => onFilter({ needsAttention: view === "attention" })}
+      />
+      <div className={styles.row}>
+        <form role="search" className={styles.search} onSubmit={find}>
+          <Field label={t("parcels.search.label")}>
+            {(control) => (
+              <div className={styles.find}>
+                <Input
+                  {...control}
+                  type="search"
+                  maxLength={120}
+                  disabled={isDisabled}
+                  placeholder={t("parcels.search.placeholder")}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+                <Button
+                  htmlType="submit"
+                  disabled={isDisabled}
+                  aria-label={t("parcels.search.find")}
+                  icon={<SearchOutlined aria-hidden />}
+                />
+              </div>
+            )}
+          </Field>
+        </form>
+        {isWide ? <ParcelFilterFields {...fields} isCompact /> : null}
+      </div>
+      {isWide ? null : (
         <Button
-          type={filters.needsAttention ? "primary" : "default"}
-          aria-pressed={filters.needsAttention}
-          icon={<ExclamationCircleOutlined aria-hidden />}
-          onClick={() => onFilter({ needsAttention: !filters.needsAttention })}
-        >
-          {t("parcels.filter.needsAttention")}
-        </Button>
-        <Button
+          ref={opener}
           icon={<FilterOutlined aria-hidden />}
-          aria-expanded={isOpen}
-          aria-controls={panelId}
-          onClick={() => setIsOpen((open) => !open)}
+          aria-haspopup="dialog"
+          disabled={isDisabled}
+          onClick={() => onOpen(true)}
         >
           {filterCount > 0
             ? t("parcels.filter.openCount", { count: filterCount })
             : t("parcels.filter.open")}
         </Button>
-        {isFiltered ? <Button onClick={clear}>{t("parcels.filter.clear")}</Button> : null}
-      </div>
-      <div id={panelId} className={styles.panel} hidden={!isOpen}>
-        <Field label={t("parcels.column.status")}>
-          {(control) => (
-            <Select
-              {...control}
-              mode="multiple"
-              allowClear
-              showSearch={false}
-              placeholder={t("parcels.filter.anyStatus")}
-              value={[...filters.statuses]}
-              onChange={(statuses: string[]) => onFilter({ statuses })}
-              options={STATUSES.map((value) => ({
-                value,
-                label: t(statusEntry("parcel", value).label),
-              }))}
-            />
-          )}
-        </Field>
-        <fieldset className={styles.group}>
-          <legend className={styles.legend}>{t("parcels.column.destination")}</legend>
-          <Checkbox.Group
-            value={[...filters.destinations]}
-            onChange={(destinations) => onFilter({ destinations })}
-            options={DESTINATIONS.map(({ value, label }) => ({ value, label: t(label) }))}
-          />
-        </fieldset>
-        <Field label={t("parcels.filter.from")}>
-          {(control) => (
-            <Input
-              {...control}
-              type="date"
-              value={filters.bookedFrom ?? ""}
-              max={filters.bookedTo ?? undefined}
-              onChange={(event) => onFilter({ bookedFrom: event.target.value || null })}
-            />
-          )}
-        </Field>
-        <Field label={t("parcels.filter.to")}>
-          {(control) => (
-            <Input
-              {...control}
-              type="date"
-              value={filters.bookedTo ?? ""}
-              min={filters.bookedFrom ?? undefined}
-              onChange={(event) => onFilter({ bookedTo: event.target.value || null })}
-            />
-          )}
-        </Field>
-      </div>
+      )}
+      {canClear ? (
+        <div>
+          <Button onClick={clear}>{t("parcels.filter.clear")}</Button>
+        </div>
+      ) : null}
+      <ResponsiveDialog
+        open={isOpen && !isWide}
+        title={t("parcels.filter.dialog")}
+        safeAction={done}
+        onClose={() => onOpen(false)}
+        onClosed={() => opener.current?.focus()}
+      >
+        <ParcelFilterFields {...fields} isCompact={false} />
+        <div className={styles.actions}>
+          <Button ref={done} type="primary" onClick={() => onOpen(false)}>
+            {t("parcels.filter.done")}
+          </Button>
+          <Button onClick={clear}>{t("parcels.filter.clear")}</Button>
+        </div>
+      </ResponsiveDialog>
     </section>
   );
 }

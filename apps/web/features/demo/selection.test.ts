@@ -13,11 +13,13 @@ import {
   sampleSession,
   sampleSync,
 } from "./sampleData";
+import { DEMO_SCREEN_IDS, demoScreens } from "./screens";
 import { parseSelection, previewHref, resolveInPreview } from "./selection";
 
 describe("demo address", () => {
   test("anything unexpected falls back to the first screen", () => {
     expect(parseSelection({ state: "nope", person: ["a"], place: "javascript:alert(1)" })).toEqual({
+      screen: null,
       scenario: "ready",
       person: "seller",
       organisation: null,
@@ -37,6 +39,16 @@ describe("demo address", () => {
       new URL(previewHref(selection), "http://localhost").searchParams,
     );
     expect(parseSelection(query)).toEqual(selection);
+  });
+
+  test("every screen draws every state it lists, and an unknown state falls back to the first", () => {
+    for (const id of DEMO_SCREEN_IDS) {
+      const [first = ""] = Object.keys(demoScreens[id].states);
+      expect(parseSelection({ screen: id, state: "nope" }).screen).toEqual({ id, state: first });
+    }
+    const list = parseSelection({ screen: "A2", state: "offline" });
+    expect(resolveInPreview(list, "/parcels")).toContain("state=offline");
+    expect(parseSelection({ screen: "nope" }).screen).toBeNull();
   });
 
   test("links stay inside the preview, and being offline stays true between pages", () => {

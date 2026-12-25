@@ -174,7 +174,7 @@ describe("the parcel", () => {
     port.load.mockRejectedValue(refused(status, code));
     open();
     expect(await screen.findByText(title)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Your parcels" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Parcels" })).toBeTruthy();
   });
 
   test("offline keeps what was loaded and says it may be old", async () => {

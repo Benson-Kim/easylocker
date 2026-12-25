@@ -127,6 +127,26 @@ const parcels: ParcelPage["parcels"] = [
     payOnDelivery: null,
     bookedAt: on(20),
   },
+  {
+    id: "sample-5",
+    trackingNumber: "4819883417256",
+    recipientName: "Mercy Chebet",
+    destination: { kind: "point", place: "Kericho Town" },
+    status: "RETURNING",
+    deliveryUnconfirmed: false,
+    payOnDelivery: null,
+    bookedAt: on(14),
+  },
+  {
+    id: "sample-6",
+    trackingNumber: "4822110543097",
+    recipientName: "Samuel Kariuki",
+    destination: { kind: "locker", place: "Nairobi CBD" },
+    status: "BOOKED",
+    deliveryUnconfirmed: false,
+    payOnDelivery: null,
+    bookedAt: on(24),
+  },
 ];
 
 export const samplePages = {

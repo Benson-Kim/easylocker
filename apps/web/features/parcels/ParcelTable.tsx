@@ -54,13 +54,13 @@ export function ParcelTable({ rows }: { rows: readonly ParcelRow[] }) {
       key: "recipient",
       dataIndex: "recipient",
       title: t("parcels.column.recipient"),
-      width: "18%",
+      width: "15%",
     },
     {
       key: "destination",
       dataIndex: "destination",
       title: t("parcels.column.destination"),
-      width: "21%",
+      width: "19%",
     },
     {
       key: "status",
@@ -69,18 +69,17 @@ export function ParcelTable({ rows }: { rows: readonly ParcelRow[] }) {
       render: (_, row) => <StatusCell row={row} />,
     },
     {
+      key: "payOnDelivery",
+      title: t("parcels.column.payOnDelivery"),
+      width: "13%",
+      className: styles.amount ?? "",
+      render: (_, row) => row.payOnDelivery || t("parcels.paysNothing"),
+    },
+    {
       key: "date",
       dataIndex: "date",
       title: t("parcels.column.date"),
-      width: "11%",
-    },
-    {
-      key: "payOnDelivery",
-      dataIndex: "payOnDelivery",
-      title: t("parcels.column.payOnDelivery"),
-      width: "12%",
-      align: "end",
-      className: styles.amount ?? "",
+      width: "15%",
     },
   ];
   return (

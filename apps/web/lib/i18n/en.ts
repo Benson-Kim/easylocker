@@ -1,3 +1,5 @@
+import { sellerEn } from "./seller.en";
+
 export const en = {
   "app.name": "EasyLocker",
   "language.en": "English",
@@ -135,7 +137,7 @@ export const en = {
   "signOut.confirm.one": "Sign out and delete it",
   "signOut.confirm.other": "Sign out and delete them",
 
-  "parcels.title": "Your parcels",
+  "parcels.title": "Parcels",
   "parcels.loading": "Loading your parcels…",
   "parcels.book": "Book a parcel",
   "parcels.empty.title": "No parcels yet",
@@ -144,7 +146,7 @@ export const en = {
   "parcels.error.title": "We could not load your parcels",
   "parcels.error.body":
     "The list did not load. This does not change any parcel. Try again in a moment.",
-  "parcels.column.code": "Code",
+  "parcels.column.code": "Tracking number",
   "parcels.column.recipient": "Recipient",
   "parcels.column.destination": "Going to",
   "parcels.column.status": "Status",
@@ -399,23 +401,23 @@ export const en = {
     "Your account needs both. After your password we send you a new code.",
   "signIn.broken.title": "We could not sign you in",
 
-  "parcels.column.date": "When",
+  "parcels.column.date": "Booked",
   "parcels.column.payOnDelivery": "Pay on delivery",
   "parcels.bookedOn": "Booked {date}",
   "parcels.pages": "Pages of parcels",
-  "parcels.search.label": "Search by code, name or phone",
-  "parcels.search.placeholder": "Code, name or phone",
+  "parcels.search.label": "Find a parcel",
+  "parcels.search.placeholder": "Tracking number, name or phone",
   "parcels.search.find": "Find",
   "parcels.filter.title": "Find parcels",
-  "parcels.filter.open": "Filters",
-  "parcels.filter.openCount": "Filters: {count}",
-  "parcels.filter.clear": "Show all parcels",
-  "parcels.filter.needsAttention": "Needs my attention",
+  "parcels.filter.open": "Filter",
+  "parcels.filter.openCount": "Filter: {count} in use",
+  "parcels.filter.clear": "Clear search and filters",
+  "parcels.filter.needsAttention": "Needs attention",
   "parcels.filter.anyStatus": "Any status",
   "parcels.filter.from": "Booked from",
   "parcels.filter.to": "Booked until",
   "parcels.noMatch.title": "No parcel matches",
-  "parcels.noMatch.body": "Check what you typed, or show all parcels.",
+  "parcels.noMatch.body": "Check the spelling, or search by phone or tracking number.",
   "parcels.refreshFailed.title": "We could not refresh this list",
   "parcels.refreshFailed.body":
     "You see what we had last time. Some of it may have changed since then.",
@@ -427,7 +429,7 @@ export const en = {
   "parcels.unsent.noName": "No name yet",
 
   "parcel.title": "Parcel",
-  "parcel.back": "Your parcels",
+  "parcel.back": "Parcels",
   "parcel.loading": "Loading this parcel…",
   "parcel.error.title": "We could not load this parcel",
   "parcel.error.body": "This does not change the parcel. Try again in a moment.",
@@ -804,6 +806,8 @@ export const en = {
   "demo.scenario.refused": "Banner: one was refused",
   "demo.scenario.noReply": "Banner: sent, but no reply came back",
   "demo.scenario.crash": "A page that stops working",
+
+  ...sellerEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

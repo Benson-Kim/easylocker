@@ -1,0 +1,32 @@
+/** Copy of the seller's daily screens. */
+export const sellerEn = {
+  "parcels.view": "Which parcels",
+  "parcels.view.all": "All",
+  "parcels.filter.anyPlace": "Any place",
+  "parcels.filter.dialog": "Filter parcels",
+  "parcels.filter.done": "Show parcels",
+  "parcels.recipientPays": "Recipient pays you {amount}",
+  "parcels.paysNothing": "None",
+  "parcels.offline": "This is the list as we last saw it. Search and filters need a network.",
+  "parcels.noMatchFor.title": "No parcel matches “{search}”",
+  "parcels.attention.none.title": "Nothing needs your attention",
+  "parcels.attention.none.body":
+    "Parcels that are disputed, coming back or waiting for our fee show here.",
+
+  "demo.screen": "Screen",
+  "demo.screen.shell": "Shell and parcel list",
+  "demo.screen.A2": "A2 Parcel list",
+  "demo.state.ready": "Working normally",
+  "demo.state.loading": "Loading",
+  "demo.state.empty": "Empty",
+  "demo.state.error": "Error with reference",
+  "demo.state.noPermission": "No permission",
+  "demo.state.offline": "Offline",
+  "demo.state.unreachable": "Could not be loaded without a network",
+  "demo.state.stale": "Stale, with as-of time",
+  "demo.state.edited": "Edited by someone else",
+  "demo.state.unknown": "Unknown result",
+  "demo.state.attention": "Needs attention",
+  "demo.state.filter": "Filters open",
+  "demo.state.noMatch": "Nothing matches",
+} as const;

@@ -15,21 +15,9 @@ a.card:hover {
   color: var(--el-color-text);
 }
 
-.heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--el-space-sm);
-}
-
 .title {
-  min-width: 0;
   overflow-wrap: anywhere;
   font-weight: var(--el-font-bold);
-}
-
-.amount {
-  white-space: nowrap;
 }
 
 .line {

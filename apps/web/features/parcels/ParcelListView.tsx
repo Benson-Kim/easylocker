@@ -2,7 +2,7 @@
 
 import { DisconnectOutlined, InboxOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import { Button } from "antd";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { AsOf } from "../../components/AsOf";
 import { ButtonLink } from "../../components/ButtonLink";
@@ -19,6 +19,7 @@ import { useIsWide } from "../../theme/useIsWide";
 import type { ParcelRow } from "./model";
 import { ParcelCards, ParcelCardsLoading } from "./ParcelCards";
 import { ParcelFilterBar } from "./ParcelFilterBar";
+import styles from "./ParcelList.module.css";
 import { ParcelTable, ParcelTableLoading } from "./ParcelTable";
 import type { useParcelList } from "./useParcelList";
 
@@ -42,13 +43,17 @@ export function ParcelListView(props: ParcelListViewProps) {
   const { t } = useLanguage();
   const isWide = useIsWide();
   const now = useNow();
+  const [isFilterOpen, setIsFilterOpen] = useState(props.startsFiltering);
   const bookButton = canBook ? <BookButton /> : null;
 
   const filterBar = (
     <ParcelFilterBar
       filters={props.filters}
       filterCount={props.filterCount}
-      isFiltered={isFiltered}
+      canClear={isFiltered && !(state.kind === "ready" && rows.length === 0)}
+      isDisabled={!props.online}
+      isOpen={isFilterOpen}
+      onOpen={setIsFilterOpen}
       onFilter={props.filter}
       onClear={props.clearFilters}
     />
@@ -56,6 +61,12 @@ export function ParcelListView(props: ParcelListViewProps) {
   const page = (detail: ReactNode, content: ReactNode) => (
     <>
       <PageHeader title={t("parcels.title")} detail={detail} action={bookButton} />
+      {props.online ? null : (
+        <p className={styles.offline}>
+          <DisconnectOutlined aria-hidden />
+          <span>{t("parcels.offline")}</span>
+        </p>
+      )}
       {filterBar}
       {content}
     </>
@@ -117,14 +128,14 @@ export function ParcelListView(props: ParcelListViewProps) {
         <StateMessage
           isPart
           Icon={SearchOutlined}
-          title={t("parcels.noMatch.title")}
+          title={props.noMatch.title}
           actions={
             isFiltered ? (
               <Button onClick={props.clearFilters}>{t("parcels.filter.clear")}</Button>
             ) : null
           }
         >
-          <p>{t("parcels.noMatch.body")}</p>
+          <p>{props.noMatch.body}</p>
         </StateMessage>
       )}
       <Pager label={t("parcels.pages")} {...paging} />

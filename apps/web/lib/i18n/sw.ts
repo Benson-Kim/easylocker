@@ -1,4 +1,5 @@
 import type { MessageKey, Messages } from "./en";
+import { sellerSw } from "./seller.sw";
 
 /** Drafted by the designers on the handover and status boards. Awaiting a fluent reviewer. */
 const designerDrafts = {
@@ -32,9 +33,9 @@ const designerDrafts = {
   "asOf.today": "Hadi saa {time}",
   "sync.lastSynced.today": "Mara ya mwisho kuunganishwa ni saa {time} leo.",
   "sync.offline.title": "Huna mtandao",
-  "parcels.title": "Vifurushi vyako",
+  "parcels.title": "Vifurushi",
   "parcels.book": "Tuma kifurushi",
-  "parcels.column.code": "Namba",
+  "parcels.column.code": "Namba ya kufuatilia",
   "parcels.column.recipient": "Mpokeaji",
   "parcels.column.destination": "Inakoenda",
   "parcels.column.status": "Hali",
@@ -408,23 +409,23 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
     "Akaunti yako inahitaji vyote viwili. Baada ya nenosiri tutakutumia msimbo mpya.",
   "signIn.broken.title": "Hatukuweza kukuingiza",
 
-  "parcels.column.date": "Lini",
+  "parcels.column.date": "Kilisajiliwa",
   "parcels.column.payOnDelivery": "Kulipa wakati wa kupokea",
   "parcels.bookedOn": "Kilisajiliwa {date}",
   "parcels.pages": "Kurasa za vifurushi",
-  "parcels.search.label": "Tafuta kwa msimbo, jina au simu",
-  "parcels.search.placeholder": "Msimbo, jina au simu",
+  "parcels.search.label": "Tafuta kifurushi",
+  "parcels.search.placeholder": "Namba ya kufuatilia, jina au simu",
   "parcels.search.find": "Tafuta",
   "parcels.filter.title": "Tafuta vifurushi",
-  "parcels.filter.open": "Vichujio",
-  "parcels.filter.openCount": "Vichujio: {count}",
-  "parcels.filter.clear": "Onyesha vifurushi vyote",
-  "parcels.filter.needsAttention": "Vinahitaji uangalizi wangu",
+  "parcels.filter.open": "Chuja",
+  "parcels.filter.openCount": "Chuja: {count} vinatumika",
+  "parcels.filter.clear": "Ondoa utafutaji na vichujio",
+  "parcels.filter.needsAttention": "Vinahitaji uangalizi",
   "parcels.filter.anyStatus": "Hali yoyote",
   "parcels.filter.from": "Kuanzia tarehe",
   "parcels.filter.to": "Hadi tarehe",
   "parcels.noMatch.title": "Hakuna kifurushi kinacholingana",
-  "parcels.noMatch.body": "Angalia ulichoandika, au onyesha vifurushi vyote.",
+  "parcels.noMatch.body": "Angalia tahajia, au tafuta kwa simu au namba ya kufuatilia.",
   "parcels.refreshFailed.title": "Hatukuweza kusasisha orodha hii",
   "parcels.refreshFailed.body":
     "Unaona tulichokuwa nacho mara ya mwisho. Baadhi huenda yamebadilika tangu wakati huo.",
@@ -436,7 +437,7 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "parcels.unsent.noName": "Bado hakuna jina",
 
   "parcel.title": "Kifurushi",
-  "parcel.back": "Vifurushi vyako",
+  "parcel.back": "Vifurushi",
   "parcel.loading": "Tunapakia kifurushi hiki…",
   "parcel.error.title": "Hatukuweza kupakia kifurushi hiki",
   "parcel.error.body": "Hii haibadilishi kifurushi. Jaribu tena baada ya muda mfupi.",
@@ -806,6 +807,8 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "demo.scenario.refused": "Ujumbe: kimoja kimekataliwa",
   "demo.scenario.noReply": "Ujumbe: kimetumwa, hakuna jibu",
   "demo.scenario.crash": "Ukurasa ulioacha kufanya kazi",
+
+  ...sellerSw,
 };
 
 export const sw: Messages = { ...buildDrafts, ...designerDrafts };

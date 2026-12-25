@@ -1,4 +1,9 @@
-import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
+import {
+  formatMoney,
+  formatTrackingNumber,
+  type Money,
+  type TimeFormat,
+} from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
 import type { StatusDomain } from "../../lib/status/registry";
 import type { Destination, ParcelFilters, ParcelSummary, UnsentBooking } from "./port";
@@ -34,11 +39,13 @@ export interface ParcelRow {
   recipient: string;
   destination: string;
   status: { domain: StatusDomain; code: string };
-  /** When it was booked, or saved on this device. */
+  /** When it was booked, or saved on this device. The line says which. */
   date: string;
+  dateLine: string;
   note: string | null;
   /** Empty when the recipient pays nothing. */
   payOnDelivery: string;
+  recipientPays: string;
 }
 
 const destinationWords: Record<Destination["kind"], MessageKey> = {
@@ -65,7 +72,16 @@ const unsentNotes: Record<UnsentBooking["state"], MessageKey> = {
   REFUSED: "parcels.unsent.refused",
 };
 
+function payment(amount: Money | null, { t }: Words) {
+  const payOnDelivery = amount ? formatMoney(amount) : "";
+  return {
+    payOnDelivery,
+    recipientPays: payOnDelivery ? t("parcels.recipientPays", { amount: payOnDelivery }) : "",
+  };
+}
+
 export function unsentRow(booking: UnsentBooking, words: Words, format: TimeFormat): ParcelRow {
+  const saved = words.t("parcels.savedAt", { time: format.time(booking.savedAt) });
   return {
     key: booking.key,
     href: booking.href,
@@ -73,13 +89,15 @@ export function unsentRow(booking: UnsentBooking, words: Words, format: TimeForm
     recipient: booking.recipientName || words.t("parcels.unsent.noName"),
     destination: describeDestination(booking.destination, words),
     status: { domain: "sync", code: booking.state },
-    date: words.t("parcels.savedAt", { time: format.time(booking.savedAt) }),
+    date: saved,
+    dateLine: saved,
     note: words.t(unsentNotes[booking.state]),
-    payOnDelivery: booking.payOnDelivery ? formatMoney(booking.payOnDelivery) : "",
+    ...payment(booking.payOnDelivery, words),
   };
 }
 
 export function parcelRow(parcel: ParcelSummary, words: Words, format: TimeFormat): ParcelRow {
+  const date = format.date(parcel.bookedAt);
   return {
     key: parcel.id,
     href: `/parcels/${encodeURIComponent(parcel.id)}`,
@@ -90,8 +108,21 @@ export function parcelRow(parcel: ParcelSummary, words: Words, format: TimeForma
       domain: "parcel",
       code: parcel.deliveryUnconfirmed ? "UNKNOWN" : parcel.status,
     },
-    date: words.t("parcels.bookedOn", { date: format.date(parcel.bookedAt) }),
+    date,
+    dateLine: words.t("parcels.bookedOn", { date }),
     note: parcel.deliveryUnconfirmed ? words.t("parcels.noDeliveryResult") : null,
-    payOnDelivery: parcel.payOnDelivery ? formatMoney(parcel.payOnDelivery) : "",
+    ...payment(parcel.payOnDelivery, words),
+  };
+}
+
+/** Why the list has no rows although it is not a new seller's. */
+export function noMatchWords(filters: ParcelFilters, { t }: Words) {
+  const search = filters.search.trim();
+  if (filters.needsAttention && !search && filterCount(filters) === 0) {
+    return { title: t("parcels.attention.none.title"), body: t("parcels.attention.none.body") };
+  }
+  return {
+    title: search ? t("parcels.noMatchFor.title", { search }) : t("parcels.noMatch.title"),
+    body: t("parcels.noMatch.body"),
   };
 }

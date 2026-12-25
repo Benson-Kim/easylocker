@@ -146,7 +146,7 @@ describe("finding a parcel", () => {
     await screen.findByText("Recipient 1");
     await press(button("Next"));
     expect(asked()[1]).toBe("c2");
-    type("Search by code, name or phone", "Achieng");
+    type("Find a parcel", "Achieng");
     await press(button("Find"));
     expect(asked()[0]).toMatchObject({ search: "Achieng" });
     expect(asked()[1]).toBeNull();
@@ -156,32 +156,52 @@ describe("finding a parcel", () => {
     open();
     await screen.findByText("Recipient 1");
     load.mockResolvedValue(page({ parcels: [] }));
-    await press(button("Needs my attention"));
+    await press(screen.getByRole("radio", { name: "Needs attention" }));
     expect(asked()[0]).toMatchObject({ needsAttention: true });
-    expect(button("Needs my attention").getAttribute("aria-pressed")).toBe("true");
-    expect(await screen.findByText("No parcel matches")).toBeTruthy();
-    const [clear] = screen.getAllByRole("button", { name: "Show all parcels" });
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Needs attention" }).checked).toBe(
+      true,
+    );
+    expect(await screen.findByText("Nothing needs your attention")).toBeTruthy();
+    const [clear] = screen.getAllByRole("button", { name: "Clear search and filters" });
     if (clear) await press(clear);
     expect(asked()[0]).toEqual(noFilters);
+  });
+
+  test("a search without a match repeats what was typed", async () => {
+    open();
+    await screen.findByText("Recipient 1");
+    load.mockResolvedValue(page({ parcels: [] }));
+    type("Find a parcel", "Wanjala");
+    await press(button("Find"));
+    expect(await screen.findByText("No parcel matches “Wanjala”")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Clear search and filters" })).toHaveLength(1);
+  });
+
+  test("without a network the last list stays and cannot be searched", async () => {
+    open({ online: false });
+    await screen.findByText("Recipient 1");
+    expect(screen.getByText(/Search and filters need a network/)).toBeTruthy();
+    expect(button("Find").hasAttribute("disabled")).toBe(true);
+    expect(button("Filter").hasAttribute("disabled")).toBe(true);
   });
 
   test("dates and destinations are sent as filters and counted", async () => {
     open();
     await screen.findByText("Recipient 1");
-    await press(button("Filters"));
+    await press(button("Filter"));
     type("Booked from", "2026-12-01");
     await press(screen.getByRole("checkbox", { name: "Locker" }));
     expect(asked()[0]).toMatchObject({ bookedFrom: "2026-12-01", destinations: ["LOCKER"] });
-    expect(button("Filters: 2")).toBeTruthy();
+    expect(screen.getByText("Filter: 2 in use")).toBeTruthy();
   });
 
   test("a filter the server refuses can still be changed", async () => {
     open();
     await screen.findByText("Recipient 1");
     load.mockRejectedValue(refused(422, "validation_failed"));
-    await press(button("Needs my attention"));
+    await press(screen.getByRole("radio", { name: "Needs attention" }));
     expect(await screen.findByText("We could not load your parcels")).toBeTruthy();
-    expect(button("Show all parcels")).toBeTruthy();
+    expect(button("Clear search and filters")).toBeTruthy();
   });
 
   test("paging follows the cursors and goes back the same way", async () => {

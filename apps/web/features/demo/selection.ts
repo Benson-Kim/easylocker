@@ -1,6 +1,7 @@
 import type { PageId } from "../../lib/navigation/entries";
 import { isPageId } from "../../lib/navigation/menu";
 import { PERSON_IDS, type PersonId } from "./sampleData";
+import { DEMO_SCREEN_IDS, type DemoScreenId, demoScreens, screenAt, screenState } from "./screens";
 import { SCENARIO_IDS, type ScenarioId, scenarios } from "./scenarios";
 
 export const PREVIEW_PATH = "/demo/preview";
@@ -9,6 +10,8 @@ export const PREVIEW_PATH = "/demo/preview";
 export type DemoPlace = PageId | "booking" | "signedOut" | null;
 
 export interface DemoSelection {
+  /** One of the designed screens. Null shows the shell with its own scenarios. */
+  screen: { id: DemoScreenId; state: string } | null;
   scenario: ScenarioId;
   person: PersonId;
   organisation: string | null;
@@ -27,8 +30,10 @@ function parsePlace(value: unknown): DemoPlace {
 
 /** Query values come from the address bar, so anything unexpected falls back to a default. */
 export function parseSelection(query: QueryValues): DemoSelection {
+  const screen = oneOf(DEMO_SCREEN_IDS, query.screen);
   return {
-    scenario: oneOf(SCENARIO_IDS, query.state) ?? "ready",
+    screen: screen && { id: screen, state: screenState(screen, query.state) },
+    scenario: (screen ? null : oneOf(SCENARIO_IDS, query.state)) ?? "ready",
     person: oneOf(PERSON_IDS, query.person) ?? "seller",
     organisation: typeof query.organisation === "string" ? query.organisation : null,
     place: parsePlace(query.place),
@@ -36,7 +41,9 @@ export function parseSelection(query: QueryValues): DemoSelection {
 }
 
 export function previewHref(selection: DemoSelection): string {
-  const query = new URLSearchParams({ state: selection.scenario, person: selection.person });
+  const { screen, scenario, person } = selection;
+  const query = new URLSearchParams({ state: screen?.state ?? scenario, person });
+  if (screen) query.set("screen", screen.id);
   if (selection.organisation) query.set("organisation", selection.organisation);
   if (selection.place) query.set("place", selection.place);
   return `${PREVIEW_PATH}?${query}`;
@@ -44,9 +51,15 @@ export function previewHref(selection: DemoSelection): string {
 
 /** Turns an address inside the app into one inside the preview. */
 export function resolveInPreview(selection: DemoSelection, path: string): string {
+  const id = screenAt(path);
+  if (id) {
+    const wasOffline = selection.screen?.state === "offline" && "offline" in demoScreens[id].states;
+    const state = screenState(id, wasOffline ? "offline" : "ready");
+    return previewHref({ ...selection, screen: { id, state }, place: null });
+  }
   const [, first = "", ...rest] = path.split("/");
   const place = rest.length > 0 || !isPageId(first) ? "booking" : first;
   const { sync } = scenarios[selection.scenario];
   const scenario = sync === "settled" ? "ready" : selection.scenario;
-  return previewHref({ ...selection, scenario, place });
+  return previewHref({ ...selection, screen: null, scenario, place });
 }

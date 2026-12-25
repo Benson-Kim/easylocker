@@ -8,30 +8,28 @@ import { RouteLink } from "./RouteLink";
 
 export interface RecordCardProps {
   title: string;
-  amount: string;
-  line: string;
+  lines: readonly string[];
   status: ReactNode;
   /** The parcel's code. Empty until it has one. */
   detail: string;
-  extra?: string | undefined;
   note?: string | undefined;
   href: string;
 }
 
 export function RecordCard(props: RecordCardProps) {
-  const { title, amount, line, status, detail, extra, note, href } = props;
+  const { title, lines, status, detail, note, href } = props;
   return (
     <RouteLink href={href} className={styles.card}>
-      <span className={styles.heading}>
-        <span className={styles.title}>{title}</span>
-        <span className={styles.amount}>{amount}</span>
-      </span>
-      <span className={styles.line}>{line}</span>
+      <span className={styles.title}>{title}</span>
+      {lines.map((line) => (
+        <span key={line} className={styles.line}>
+          {line}
+        </span>
+      ))}
       <span className={styles.status}>
         {status}
         <span className={styles.detail}>{detail}</span>
       </span>
-      {extra ? <span className={styles.detail}>{extra}</span> : null}
       {note ? <span>{note}</span> : null}
     </RouteLink>
   );
