@@ -8,15 +8,16 @@ import { BookingView, type BookingViewProps } from "./BookingView";
 import { type BookingOptions, useBooking } from "./useBooking";
 
 export type BookingProps = BookingOptions &
-  Pick<BookingViewProps, "access" | "onAnother" | "onDiscarded">;
+  Pick<BookingViewProps, "access" | "labelHref" | "onAnother" | "onDiscarded">;
 
-export function Booking({ access, onAnother, onDiscarded, ...options }: BookingProps) {
+export function Booking({ access, labelHref, onAnother, onDiscarded, ...options }: BookingProps) {
   const workflow = useBooking(options);
   return (
     <BookingView
       workflow={workflow}
       port={options.port}
       access={access}
+      labelHref={labelHref}
       onAnother={onAnother}
       onDiscarded={onDiscarded}
     />

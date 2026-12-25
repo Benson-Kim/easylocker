@@ -108,9 +108,44 @@ const api = vi.fn<typeof fetch>(async (input, init) => {
   if (pathname === "/refused-goods") {
     return json(200, { as_of: new Date().toISOString(), list_version: 1, categories: ["CASH"] });
   }
+  if (pathname === `/parcels/${parcelId}`) return json(200, parcelView);
   if (pathname === "/collection-address") return problem(404, "not_found");
   return json(200, { as_of: new Date().toISOString(), items: [], next_cursor: null });
 });
+
+const parcelId = "33333333-3333-4333-8333-333333333333";
+const parcelView = {
+  id: parcelId,
+  version: 1,
+  as_of: "2026-12-24T11:12:00Z",
+  created_at: "2026-12-22T07:00:00Z",
+  tracking_number: "4821709355128",
+  status: "DELIVERED",
+  service: "NEXT_DAY",
+  recipient: { name: "Achieng Odhiambo", phone: "+254712000111", email: null },
+  destination: {
+    kind: "DOOR",
+    name: "House 14",
+    address: { id: "a", text: "House 14", landmark: null, area: "Eldoret" },
+    location: null,
+  },
+  size: { length_mm: 300, width_mm: 200, height_mm: 100, weight_g: 2000 },
+  contents: "Two dresses",
+  declared_value: "2400.00",
+  pay_on_delivery: "0.00",
+  price: { currency: "KES", total: "250.00", lines: [] },
+  handoffs: [],
+  has_earlier_handoffs: false,
+  pickup_deadline: null,
+  failed_attempts: 0,
+  cancel_reason: null,
+  cancel_note: null,
+  can_cancel: false,
+  can_request_return: false,
+  contents_check_required: false,
+  drop_off_location_id: null,
+  pickup_area: null,
+};
 
 const proxy = createProxy({
   fetch: api,
@@ -195,6 +230,14 @@ describe("the session", () => {
     open(createElement(BookPage, { draftId: null }));
     expect(await screen.findByText(reason)).toBeTruthy();
     expect(screen.queryByLabelText("Recipient’s name")).toBeNull();
+  });
+
+  test("another booking like an older one starts filled in, and sends nothing", async () => {
+    open(createElement(BookPage, { draftId: null, likeParcelId: parcelId }));
+    const name = await screen.findByLabelText<HTMLInputElement>("Recipient’s name");
+    expect(name.value).toBe("Achieng Odhiambo");
+    expect(screen.getByLabelText<HTMLInputElement>("Address").value).toBe("House 14");
+    expect(api.mock.calls.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
   });
 
   test("changing organisation asks the server and starts the pages again", async () => {

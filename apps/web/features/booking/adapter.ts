@@ -193,13 +193,14 @@ export function bookingAdapter(api: ApiClient, organisationId: string, clock: Cl
       (await api.enterAddress({ area, text, landmark }, key)).id,
     book: async (request, key) => {
       await requireOrganisation(api, organisationId, clock);
-      const { id, tracking_number, price, contents_check_required } = await api.bookParcel(
+      const { id, tracking_number, price, contents_check_required, status } = await api.bookParcel(
         bookingBody(request),
         key,
       );
       return {
         parcelId: id,
         trackingNumber: tracking_number,
+        status,
         needsContentsCheck: contents_check_required,
         total: moneyFromApi(price.total, price.currency),
       };

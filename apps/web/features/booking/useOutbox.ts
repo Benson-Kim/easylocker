@@ -146,6 +146,8 @@ export function useOutbox({ store, book, owner, online }: OutboxOptions) {
     sent,
     receipts,
     send,
+    /** Asks now about everything without an answer, each with its own key. */
+    askAgain: ask,
     save: useCallback((draft: Draft) => store.save(owner, draft), [store, owner]),
     remove: useCallback((draftId: string) => store.remove(owner, draftId), [store, owner]),
   };

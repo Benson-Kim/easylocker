@@ -4,16 +4,25 @@ import { SearchOutlined } from "@ant-design/icons";
 import { Button, Input, Radio } from "antd";
 import { useId } from "react";
 
+import { AsOf } from "../../components/AsOf";
 import { Field } from "../../components/Field";
 import { Pager } from "../../components/Pager";
+import { formatSides, formatWeight } from "../../lib/format/parcel";
 import { openingHoursLines } from "../../lib/format/openingHours";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { MessageKey } from "../../lib/i18n/translate";
 import styles from "./Booking.module.css";
+import { optionClass } from "./optionClass";
 import type { BookingPort, ChosenPlace, Place, PlaceKind } from "./port";
 import { usePlaces } from "./usePlaces";
 
-function PlaceWords({ place, isTooBig }: { place: Place; isTooBig: boolean }) {
+interface PlaceWordsProps {
+  place: Place;
+  isTooBig: boolean;
+  showsFit: boolean;
+}
+
+function PlaceWords({ place, isTooBig, showsFit }: PlaceWordsProps) {
   const { t, language } = useLanguage();
   const hours = openingHoursLines(place.hours, language);
   return (
@@ -26,7 +35,12 @@ function PlaceWords({ place, isTooBig }: { place: Place; isTooBig: boolean }) {
         </span>
       ))}
       <span>{t(place.isOpenNow ? "book.place.openNow" : "book.place.closedNow")}</span>
-      {isTooBig ? <span className={styles.problem}>{t("book.problem.tooBig")}</span> : null}
+      <span>
+        {isTooBig ? t("book.problem.tooBig") : showsFit ? t("book.fits") : null}
+        {isTooBig
+          ? ` ${t("book.tooBig.limit", { sides: formatSides(place.limit), weight: formatWeight(place.limit.weightG) })}`
+          : null}
+      </span>
     </span>
   );
 }
@@ -38,11 +52,13 @@ export interface PlacePickerProps {
   chosen: ChosenPlace | null;
   problem: MessageKey | undefined;
   isTooBig: (place: Place) => boolean;
+  /** False while the size of the parcel does not matter here, or is not known. */
+  showsFit: boolean;
   onPick: (place: ChosenPlace) => void;
 }
 
 export function PlacePicker(props: PlacePickerProps) {
-  const { port, kind, areaLabel, chosen, problem, isTooBig, onPick } = props;
+  const { port, kind, areaLabel, chosen, problem, isTooBig, showsFit, onPick } = props;
   const { t } = useLanguage();
   const { state, reload, area, search, setSearch, find, paging } = usePlaces(port.places, kind);
   const labelId = useId();
@@ -115,14 +131,15 @@ export function PlacePicker(props: PlacePickerProps) {
               key={place.id}
               value={place.id}
               disabled={cannotHold}
-              className={styles.option ?? ""}
+              className={optionClass(place.id === chosen?.id, cannotHold)}
               {...(problem ? { "aria-invalid": true } : {})}
             >
-              <PlaceWords place={place} isTooBig={cannotHold} />
+              <PlaceWords place={place} isTooBig={cannotHold} showsFit={showsFit} />
             </Radio>
           );
         })}
       </Radio.Group>
+      {state.kind === "ready" ? <AsOf at={state.value.asOf} /> : null}
       <Pager label={t("book.place.pages")} {...paging} />
     </div>
   );

@@ -12,8 +12,8 @@ import type { BookingWorkflow } from "./useBooking";
 
 /** Why nothing was booked, and what changed. It stays until the next try. */
 export function BookingNotices({ workflow }: { workflow: BookingWorkflow }) {
-  const { online, refusal, priceChange } = workflow;
-  const { t } = useLanguage();
+  const { online, refusal, priceChange, problems } = workflow;
+  const { t, plural } = useLanguage();
   const format = useTimeFormat();
   const offline = online ? null : (
     <Notice
@@ -39,7 +39,21 @@ export function BookingNotices({ workflow }: { workflow: BookingWorkflow }) {
       </>
     );
   }
-  if (!refusal) return offline;
+  if (!refusal) {
+    const count = Object.keys(problems).length;
+    if (count === 0) return offline;
+    return (
+      <>
+        {offline}
+        <Notice
+          tone="failed"
+          Icon={CloseCircleFilled}
+          title={plural("book.fixes", count)}
+          body={t("book.fixes.body")}
+        />
+      </>
+    );
+  }
   const isUnsent = refusal.code === "not_sent";
   const why = isUnsent
     ? t("book.notSent.body")

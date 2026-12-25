@@ -22,6 +22,33 @@ const joined = (...parts: (string | null | undefined)[]) =>
     .filter(Boolean)
     .join(", ");
 
+/** Where it goes, in one line. */
+export function destinationWords(form: BookingForm, { t }: Words): string {
+  const where =
+    form.kind === "DOOR"
+      ? joined(form.toArea, form.address)
+      : joined(form.place?.name, form.place?.area);
+  return joined(t(destinations[form.kind]), where);
+}
+
+export interface PriceFacts {
+  online: boolean;
+  quote: { state: { kind: string } };
+}
+
+/** Why there is no price to show. */
+export function priceState({ online, quote }: PriceFacts): MessageKey {
+  if (!online) return "book.review.noPriceOffline";
+  switch (quote.state.kind) {
+    case "loading":
+      return "book.service.loading";
+    case "needsDetails":
+      return "book.service.needsDetails";
+    default:
+      return "book.review.noPrice";
+  }
+}
+
 export interface ReviewPart {
   section: Section;
   items: DetailItem[];
@@ -41,9 +68,11 @@ export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }
     {
       section: "recipient",
       items: [
-        { label: t("book.name"), value: form.name.trim() },
-        { label: t("book.phone"), value: form.phone.trim() },
-        ...(form.email.trim() ? [{ label: t("book.email"), value: form.email.trim() }] : []),
+        { label: t("parcel.recipient.name"), value: form.name.trim() },
+        { label: t("parcel.recipient.phone"), value: form.phone.trim() },
+        ...(form.email.trim()
+          ? [{ label: t("parcel.recipient.email"), value: form.email.trim() }]
+          : []),
       ],
     },
     {
@@ -78,12 +107,12 @@ export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }
       section: "destination",
       items: [
         {
-          label: t("book.handOver"),
+          label: t("parcel.handOver"),
           value: form.isDroppedOff
             ? t("book.handOver.at", { place: joined(dropOff?.name, dropOff?.area) })
             : t("book.handOver.rider"),
         },
-        { label: t("book.fromArea"), value: form.fromArea.trim() },
+        { label: t("parcel.fromArea"), value: form.fromArea.trim() },
         { label: t(destinations[form.kind]), value: where },
       ],
     },
@@ -91,8 +120,13 @@ export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }
       section: "service",
       items: [
         ...(option ? [{ label: t("parcel.service"), value: t(`service.${option.service}`) }] : []),
+      ],
+    },
+    {
+      section: "payment",
+      items: [
         {
-          label: t("parcel.payOnDelivery"),
+          label: t("book.review.amount"),
           value: payOnDelivery.minor > 0 ? formatMoney(payOnDelivery) : t("book.review.nothingDue"),
         },
       ],

@@ -118,6 +118,7 @@ export interface BookingRequest {
 export interface Receipt {
   parcelId: string;
   trackingNumber: string;
+  status: string;
   total: Money;
   /** Whoever takes the parcel has to see what is inside before it is sealed. */
   needsContentsCheck: boolean;

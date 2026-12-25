@@ -2,8 +2,9 @@ import type { SyncState } from "../../components/syncNotices";
 import { moneyFromApi } from "../../lib/format/amount";
 import type { Money } from "../../lib/format/values";
 import { type Draft, draftState } from "../booking/drafts";
-import { payOnDeliveryOf } from "../booking/model";
+import { type BookingForm, emptyForm, payOnDeliveryOf } from "../booking/model";
 import type { DestinationKind } from "../booking/port";
+import type { ParcelDetails } from "../parcel-detail/port";
 import type { UnsentBooking } from "../parcels/port";
 
 const DRAFT_CURRENCY = "KES";
@@ -16,6 +17,38 @@ const kinds = {
 
 export function draftHref(draftId: string): string {
   return `/book?${new URLSearchParams({ draft: draftId })}`;
+}
+
+export function likeHref(parcelId: string): string {
+  return `/book?${new URLSearchParams({ like: parcelId })}`;
+}
+
+const shown = (value: number, unitsPerOne: number) => String(value / unitsPerOne);
+
+/**
+ * A new booking that starts from an older parcel. What a person has to vouch for each time, and the
+ * place whose room may have gone, are left open.
+ */
+export function formLike(parcel: ParcelDetails): BookingForm {
+  const { recipient, size, destination, declaredValue, payOnDelivery: due } = parcel;
+  return {
+    ...emptyForm,
+    name: recipient.name,
+    phone: recipient.phone,
+    phoneAgain: recipient.phone,
+    email: recipient.email ?? "",
+    lengthCm: shown(size.lengthMm, 10),
+    widthCm: shown(size.widthMm, 10),
+    heightCm: shown(size.heightMm, 10),
+    weightKg: shown(size.weightG, 1000),
+    contents: parcel.contents,
+    declaredValue: declaredValue ? shown(declaredValue.minor, 100) : "",
+    kind: destination.kind,
+    toArea: destination.address?.area ?? "",
+    address: destination.address?.text ?? "",
+    landmark: destination.address?.landmark ?? "",
+    payOnDelivery: due ? shown(due.minor, 100) : "",
+  };
 }
 
 function payOnDelivery(draft: Draft): Money | null {

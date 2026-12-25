@@ -47,7 +47,7 @@ export interface ParcelDetails {
   destination: {
     kind: "DOOR" | "POINT" | "LOCKER";
     name: string | null;
-    address: { text: string; landmark: string | null } | null;
+    address: { text: string; landmark: string | null; area?: string | null } | null;
     place: { area: string; status: string; hours: readonly WeekdayHours[] } | null;
   };
   size: ParcelSize;

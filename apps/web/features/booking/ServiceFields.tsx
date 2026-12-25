@@ -1,14 +1,13 @@
 "use client";
 
-import { Button, Input, Radio } from "antd";
+import { Button, Radio } from "antd";
 import { useId } from "react";
 
-import { Field } from "../../components/Field";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
-import { allowsPayOnDelivery } from "./model";
+import { optionClass } from "./optionClass";
 import type { Quote, ServiceCode } from "./port";
 import type { BookingWorkflow } from "./useBooking";
 
@@ -42,7 +41,7 @@ function Options({ workflow, quote }: { workflow: BookingWorkflow; quote: Quote 
           <Radio
             key={service}
             value={service}
-            className={styles.option ?? ""}
+            className={optionClass(service === form.service)}
             {...(problems.service ? { "aria-invalid": true } : {})}
           >
             <span className={styles.priced}>
@@ -94,28 +93,9 @@ function Price({ workflow }: { workflow: BookingWorkflow }) {
 }
 
 export function ServiceFields({ workflow }: { workflow: BookingWorkflow }) {
-  const { form, problems, change } = workflow;
-  const { t } = useLanguage();
-  const isAllowed = allowsPayOnDelivery(form.kind);
   return (
     <div className={styles.fields}>
       <Price workflow={workflow} />
-      <Field
-        label={t("book.payOnDelivery")}
-        hint={t(isAllowed ? "book.payOnDelivery.hint" : "book.payOnDelivery.locker")}
-        problem={problems.payOnDelivery && t(problems.payOnDelivery)}
-      >
-        {(control) => (
-          <Input
-            {...control}
-            inputMode="decimal"
-            maxLength={16}
-            disabled={!isAllowed}
-            value={isAllowed ? form.payOnDelivery : ""}
-            onChange={(event) => change({ payOnDelivery: event.target.value })}
-          />
-        )}
-      </Field>
     </div>
   );
 }

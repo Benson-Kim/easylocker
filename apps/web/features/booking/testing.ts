@@ -77,6 +77,7 @@ export const collection: CollectionAddress = {
 export const receipt = {
   parcelId: "p1",
   trackingNumber: "4821709355128",
+  status: "BOOKED",
   total: kes(250),
   needsContentsCheck: false,
 };

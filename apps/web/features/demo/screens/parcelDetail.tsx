@@ -78,6 +78,7 @@ function Screen({ state, session, online }: DemoScreenProps<State>) {
       port={port}
       parcelId="sample"
       online={online}
+      links={{ another: "/book?like=sample" }}
       canKeepPlace={canOpen("book", currentOrganisation(session).permissions)}
       startsAsking={ASKS.includes(state) ? "cancel" : state === "returnAsk" ? "return" : null}
     />

@@ -25,6 +25,7 @@ import {
   fakeStorage,
   place,
   quoteOf,
+  receipt,
   saved,
 } from "./testing";
 import { useOutbox } from "./useOutbox";
@@ -71,7 +72,7 @@ const kept = () => store.list(owner);
 async function toReview() {
   await screen.findByRole("radio", { name: /Next day/ });
   await press(button("Check the booking"));
-  await screen.findByRole("heading", { name: "Is everything right?" });
+  await screen.findByRole("heading", { name: "Check and confirm" });
 }
 
 beforeEach(() => {
@@ -110,21 +111,21 @@ describe("booking a parcel", () => {
   test("on a phone it is one step at a time, and stops at what is missing", async () => {
     setScreen("phone");
     open(draftOf(emptyForm));
-    expect(screen.getByText("Step 1 of 5")).toBeTruthy();
-    await press(button("Next"));
+    expect(screen.getByText("Step 1 of 6")).toBeTruthy();
+    await press(button(/^Next:/));
     expect(screen.getByText("Type the recipient’s name.")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(field("Recipient’s name")));
     type("Recipient’s name", "Achieng");
     type("Recipient’s phone number", "0712 000 111");
     type("Phone number again", "0712 000 112");
-    await press(button("Next"));
+    await press(button(/^Next:/));
     expect(screen.getByText("The two phone numbers are not the same.")).toBeTruthy();
     type("Phone number again", "0712 000 111");
-    await press(button("Next"));
-    expect(screen.getByText("Step 2 of 5")).toBeTruthy();
-    await press(button(/^Small/));
+    await press(button(/^Next:/));
+    expect(screen.getByText("Step 2 of 6")).toBeTruthy();
+    await press(screen.getByRole("radio", { name: /^Small/ }));
     expect(field("Length, cm").value).toBe("30");
-    await press(button("Back"));
+    await press(button("Who gets it"));
     expect(field("Recipient’s name").value).toBe("Achieng");
   });
 
@@ -132,7 +133,9 @@ describe("booking a parcel", () => {
     open(draftOf({ ...doorForm, kind: "POINT" }));
     const small = await screen.findByRole<HTMLInputElement>("radio", { name: /Place b/ });
     expect(small.disabled).toBe(true);
-    expect(screen.getByText("The parcel is too big for this place.")).toBeTruthy();
+    expect(
+      screen.getByText(/The parcel is too big for this place\..*10 × 10 × 10 cm/),
+    ).toBeTruthy();
     await press(screen.getByRole("radio", { name: /Place a/ }));
     expect(screen.getByText("Chosen: Place a")).toBeTruthy();
     await waitFor(() =>
@@ -275,6 +278,7 @@ describe("what a seller must say and set first", () => {
       parcelId: "p1",
       trackingNumber: "4821709355128",
       total: { minor: 1, currency: "KES" },
+      status: "BOOKED",
       needsContentsCheck: true,
     });
     open();
@@ -309,7 +313,7 @@ describe("when the server says no", () => {
     await refuse(refused(409, "price_changed", { details: change }));
     expect(await screen.findByText(/It was KES.250 and is now KES.310/)).toBeTruthy();
     expect(port.book).toHaveBeenCalledTimes(1);
-    await press(button("Confirm booking"));
+    await press(button(/^Confirm at KES.310$/));
     const [first, second] = port.book.mock.calls;
     expect(second?.[0].quote).toEqual({ quoteId: "q2", optionId: "o2" });
     expect(second?.[1]).not.toBe(first?.[1]);
@@ -482,6 +486,21 @@ describe("offline and unanswered", () => {
     }
   });
 
+  test("the person can ask again at once, and that uses the same key too", async () => {
+    port.book.mockRejectedValue(lost());
+    open();
+    await toReview();
+    await press(button("Confirm booking"));
+    const check = await screen.findByRole("button", { name: /Check again/ });
+    const before = port.book.mock.calls.length;
+    port.book.mockResolvedValue(receipt);
+    await waitFor(() => expect(check.className).not.toContain("loading"));
+    await press(button(/Check again/));
+    expect(await screen.findByText("The parcel is booked")).toBeTruthy();
+    expect(port.book.mock.calls.length).toBeGreaterThan(before);
+    expect(new Set(port.book.mock.calls.map(([, key]) => key)).size).toBe(1);
+  });
+
   test("pressing confirm twice sends one booking", async () => {
     let answer: (value: never) => void = () => undefined;
     port.book.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
@@ -496,6 +515,7 @@ describe("offline and unanswered", () => {
       parcelId: "p1",
       trackingNumber: "4821709355128",
       total: { minor: 1, currency: "KES" },
+      status: "BOOKED",
       needsContentsCheck: false,
     } as never);
     expect(await screen.findByText("The parcel is booked")).toBeTruthy();

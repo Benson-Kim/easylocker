@@ -1,3 +1,4 @@
+import { bookingScreen } from "./booking";
 import { parcelDetailScreen } from "./parcelDetail";
 import { parcelListScreen } from "./parcelList";
 import type { DemoScreen, DemoState } from "./types";
@@ -5,6 +6,7 @@ import type { DemoScreen, DemoState } from "./types";
 export const demoScreens = {
   A2: parcelListScreen,
   A3: parcelDetailScreen,
+  A4: bookingScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -23,6 +25,7 @@ export function screenState(id: DemoScreenId, wanted: unknown): string {
 const addresses: readonly (readonly [RegExp, DemoScreenId])[] = [
   [/^\/parcels$/, "A2"],
   [/^\/parcels\/[^/]+$/, "A3"],
+  [/^\/book$/, "A4"],
 ];
 
 /** The screen that answers an address of the app. Null when the demo has none for it. */

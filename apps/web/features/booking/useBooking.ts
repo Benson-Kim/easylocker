@@ -38,9 +38,9 @@ export type Step = Section | "review";
 export type BookingResult =
   | { kind: "booked"; receipt: Receipt }
   /** Sent, and nobody can say yet whether it arrived. */
-  | { kind: "noReply"; isTooOldToAsk: boolean }
+  | { kind: "noReply"; isTooOldToAsk: boolean; sentAt: number }
   /** Kept on this device. It is not a booking. `isKept` is false when only this page holds it. */
-  | { kind: "saved"; isKept: boolean };
+  | { kind: "saved"; isKept: boolean; savedAt: number };
 
 /** Why the last try did not book anything. */
 export interface BookingRefusal extends DraftRefusal {
@@ -65,17 +65,19 @@ export interface BookingOptions {
   onWork: (draft: Draft | null) => void;
   /** The session no longer works for this organisation, or has ended. */
   onSessionLost: () => void;
+  startsAt?: Step;
 }
 
 export function useBooking(options: BookingOptions) {
   const { port, outbox, online, initial, collectionArea, onWork, onSessionLost } = options;
+  const { startsAt = "recipient" } = options;
   const clock = useClock();
   const [held, setDraft] = useState<Draft>(() => {
     if (initial) return initial;
     const fresh = newDraft(newIdempotencyKey, clock());
     return { ...fresh, form: { ...fresh.form, fromArea: collectionArea.read() } };
   });
-  const [step, setStep] = useState<Step>("recipient");
+  const [step, setStep] = useState<Step>(startsAt);
   const [problems, setProblems] = useState<FieldProblems>({});
   const [refusal, setRefusal] = useState<BookingRefusal | null>(
     initial?.refusal ? { ...initial.refusal, message: "" } : null,
@@ -115,7 +117,11 @@ export function useBooking(options: BookingOptions) {
   const result: BookingResult | null = receipt
     ? { kind: "booked", receipt }
     : isUnanswered
-      ? { kind: "noReply", isTooOldToAsk: isKeySpent(stored, clock()) }
+      ? {
+          kind: "noReply",
+          isTooOldToAsk: isKeySpent(stored, clock()),
+          sentAt: stored.attempt?.confirmedAt ?? stored.savedAt,
+        }
       : ownResult;
 
   // An answer to an earlier try can arrive while this page waits for it.
@@ -206,8 +212,9 @@ export function useBooking(options: BookingOptions) {
   };
 
   const saveForLater = () => {
-    const kept = outbox.save({ ...draft, savedAt: clock(), attempt: null });
-    setOwnResult({ kind: "saved", isKept: kept });
+    const savedAt = clock();
+    const isKept = outbox.save({ ...draft, savedAt, attempt: null });
+    setOwnResult({ kind: "saved", isKept, savedAt });
   };
 
   const confirm = async () => {
@@ -274,6 +281,8 @@ export function useBooking(options: BookingOptions) {
       if (isAccepted(SECTIONS)) setStep("review");
     },
     confirm,
+    askAgain: () => void outbox.askAgain(),
+    isAsking: outbox.sending === draft.id,
     saveForLater,
     checkRecipient: () => isAccepted(["recipient"]),
     discard: () => {

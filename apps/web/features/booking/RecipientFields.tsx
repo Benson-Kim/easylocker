@@ -174,7 +174,14 @@ export interface RecipientSectionProps {
 
 const fields = [
   { name: "name", label: "book.name", type: "text", autoComplete: "off", maxLength: 120 },
-  { name: "phone", label: "book.phone", type: "tel", autoComplete: "off", maxLength: 24 },
+  {
+    name: "phone",
+    label: "book.phone",
+    type: "tel",
+    autoComplete: "off",
+    maxLength: 24,
+    hint: "book.phone.hint",
+  },
   { name: "phoneAgain", label: "book.phoneAgain", type: "tel", autoComplete: "off", maxLength: 24 },
   { name: "email", label: "book.email", type: "email", autoComplete: "off", maxLength: 254 },
 ] as const;
@@ -190,10 +197,15 @@ export function RecipientFields({ workflow, port, access }: RecipientSectionProp
           <Picker port={port} onPick={(recipient) => setForm(withRecipient(form, recipient))} />
         </div>
       ) : null}
-      {fields.map(({ name, label, type, autoComplete, maxLength }) => {
+      {fields.map(({ name, label, type, autoComplete, maxLength, ...rest }) => {
         const problem = problems[name];
         return (
-          <Field key={name} label={t(label)} problem={problem && t(problem)}>
+          <Field
+            key={name}
+            label={t(label)}
+            hint={"hint" in rest ? t(rest.hint) : undefined}
+            problem={problem && t(problem)}
+          >
             {(control) => (
               <Input
                 {...control}

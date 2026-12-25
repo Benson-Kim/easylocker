@@ -3,13 +3,15 @@
 import { Input, Radio } from "antd";
 import { useId } from "react";
 
+import { Choice } from "../../components/Choice";
 import { Field } from "../../components/Field";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
 import { CollectionAddressFields } from "./CollectionAddressFields";
-import { placeProblems } from "./model";
+import { placeProblems, sizeOf } from "./model";
+import { optionClass } from "./optionClass";
 import { PlacePicker } from "./PlacePicker";
-import type { BookingPort, DestinationKind } from "./port";
+import type { BookingPort } from "./port";
 import type { BookingWorkflow } from "./useBooking";
 
 const KINDS = [
@@ -63,12 +65,12 @@ function HandOverFields({ workflow, port }: { workflow: BookingWorkflow; port: B
           change({ isDroppedOff: event.target.value as boolean, dropOff: form.dropOff })
         }
       >
-        <Radio value={false} className={styles.option ?? ""}>
+        <Radio value={false} className={optionClass(!form.isDroppedOff)}>
           {t("book.handOver.rider")}
         </Radio>
         <Radio
           value={true}
-          className={styles.option ?? ""}
+          className={optionClass(form.isDroppedOff)}
           {...(problems.dropOff && !form.isDroppedOff ? { "aria-invalid": true } : {})}
         >
           <span className={styles.optionWords}>
@@ -90,6 +92,7 @@ function HandOverFields({ workflow, port }: { workflow: BookingWorkflow; port: B
           chosen={form.dropOff}
           problem={problems.dropOff}
           isTooBig={() => false}
+          showsFit={false}
           onPick={(dropOff) => change({ dropOff })}
         />
       ) : null}
@@ -106,7 +109,6 @@ export interface DestinationFieldsProps {
 export function DestinationFields({ workflow, port, canSetCollection }: DestinationFieldsProps) {
   const { form, problems, rules, change } = workflow;
   const { t } = useLanguage();
-  const kindId = useId();
   const areaList = useId();
   return (
     <div className={styles.fields}>
@@ -123,23 +125,15 @@ export function DestinationFields({ workflow, port, canSetCollection }: Destinat
       />
       <HandOverFields workflow={workflow} port={port} />
       <div className={styles.fields}>
-        <p id={kindId} className={styles.strong}>
+        <p className={styles.strong} aria-hidden>
           {t("book.kind")}
         </p>
-        <Radio.Group
-          className={styles.options ?? ""}
-          aria-labelledby={kindId}
+        <Choice
+          label={t("book.kind")}
           value={form.kind}
-          onChange={(event) =>
-            change({ kind: event.target.value as DestinationKind, place: null, service: null })
-          }
-        >
-          {KINDS.map(({ value, label }) => (
-            <Radio key={value} value={value} className={styles.option ?? ""}>
-              {t(label)}
-            </Radio>
-          ))}
-        </Radio.Group>
+          options={KINDS.map(({ value, label }) => ({ value, label: t(label) }))}
+          onChange={(kind) => change({ kind, place: null, service: null })}
+        />
       </div>
       {form.kind === "DOOR" ? (
         <DoorFields workflow={workflow} areaList={areaList} />
@@ -151,6 +145,7 @@ export function DestinationFields({ workflow, port, canSetCollection }: Destinat
           areaLabel="book.place.area"
           chosen={form.place}
           problem={problems.place}
+          showsFit={sizeOf(form) !== null}
           isTooBig={({ limit }) => placeProblems(form, limit).length > 0}
           onPick={(place) => change({ place })}
         />

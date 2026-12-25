@@ -1,20 +1,25 @@
 "use client";
 
 import { Button } from "antd";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 
-import { PageHeader } from "../../components/PageHeader";
+import { BackLink } from "../../components/PageHeader";
 import { Section } from "../../components/Section";
+import { StepBack, StepHeader } from "../../components/StepHeader";
+import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { pages } from "../../lib/navigation/entries";
 import { useIsWide } from "../../theme/useIsWide";
 import styles from "./Booking.module.css";
 import { BookingNotices } from "./BookingNotices";
 import { BookingResultView } from "./BookingResultView";
 import { DestinationFields } from "./DestinationFields";
 import { DiscardButton } from "./DiscardButton";
-import { dropOffOf, SECTIONS } from "./model";
+import { dropOffOf, type Section as SectionId, SECTIONS } from "./model";
 import { ParcelFields } from "./ParcelFields";
+import { PaymentFields } from "./PaymentFields";
 import type { BookingPort } from "./port";
+import { PriceSection } from "./PriceSection";
 import { type RecipientAccess, RecipientFields } from "./RecipientFields";
 import { ReviewFields } from "./ReviewFields";
 import { ServiceFields } from "./ServiceFields";
@@ -26,6 +31,8 @@ export interface BookingViewProps {
   workflow: BookingWorkflow;
   port: BookingPort;
   access: RecipientAccess & { canSetCollection: boolean };
+  /** Where a label can be printed. Left out while there is no such page. */
+  labelHref?: ((parcelId: string) => string) | undefined;
   onAnother: () => void;
   onDiscarded: () => void;
 }
@@ -46,38 +53,86 @@ function useStepFocus({ step, corrections }: BookingWorkflow) {
   return { page, heading };
 }
 
-function Actions({ workflow, isWide }: { workflow: BookingWorkflow; isWide: boolean }) {
-  const { step, online, option, isSending, isChecking, next, back, review, confirm } = workflow;
+function ReviewActions({ workflow }: { workflow: BookingWorkflow }) {
+  const { online, option, priceChange, isSending, isChecking, back, confirm } = workflow;
   const { t } = useLanguage();
-  if (step === "review") {
-    return (
-      <div className={styles.actions}>
-        <Button
-          type="primary"
-          loading={isSending}
-          disabled={online && (!option || isChecking)}
-          onClick={() => void confirm()}
-        >
-          {t(online ? "book.confirm" : "book.saveOffline")}
-        </Button>
-        <Button disabled={isSending} onClick={back}>
-          {t("book.back")}
-        </Button>
-      </div>
-    );
-  }
+  const confirmLabel =
+    priceChange && online
+      ? t("book.confirmAt", { total: formatMoney(priceChange.after) })
+      : t(online ? "book.confirm" : "book.saveOffline");
   return (
-    <div className={styles.actions}>
-      <Button type="primary" onClick={isWide ? review : next}>
-        {t(isWide || step === "service" ? "book.review" : "book.next")}
+    <>
+      <Button
+        type="primary"
+        loading={isSending}
+        disabled={online && (!option || isChecking)}
+        onClick={() => void confirm()}
+      >
+        {confirmLabel}
       </Button>
-      {isWide || step === "recipient" ? null : <Button onClick={back}>{t("book.back")}</Button>}
-    </div>
+      {priceChange ? (
+        <Button disabled={isSending} onClick={back}>
+          {t("book.doNotBook")}
+        </Button>
+      ) : null}
+    </>
   );
 }
 
+function Actions({ workflow, isWide }: { workflow: BookingWorkflow; isWide: boolean }) {
+  const { step, next, review } = workflow;
+  const { t } = useLanguage();
+  if (step === "review") return <ReviewActions workflow={workflow} />;
+  const following = STEPS[STEPS.indexOf(step) + 1] as Exclude<Step, "recipient">;
+  return (
+    <Button type="primary" onClick={isWide ? review : next}>
+      {t(isWide ? "book.review" : `book.nextTo.${following}`)}
+    </Button>
+  );
+}
+
+function Header({ workflow, isWide, heading }: HeaderProps) {
+  const { step, isSending, back } = workflow;
+  const { t } = useLanguage();
+  const list = <BackLink href={pages.parcels.path} label={t("parcel.back")} />;
+  if (isWide) {
+    const isReview = step === "review";
+    return (
+      <div className={styles.header}>
+        {isReview ? <StepBack label={t("book.backToForm")} onClick={back} /> : list}
+        <h1 {...(isReview ? { ref: heading } : {})} tabIndex={-1} className={styles.title}>
+          {t(isReview ? "book.section.review" : "book.title")}
+        </h1>
+      </div>
+    );
+  }
+  const at = STEPS.indexOf(step);
+  const before = STEPS[at - 1];
+  return (
+    <StepHeader
+      current={at + 1}
+      total={STEPS.length}
+      title={t(`book.section.${step}`)}
+      headingRef={heading}
+      back={
+        before && !isSending ? (
+          <StepBack label={t(`book.section.${before}`)} onClick={back} />
+        ) : before ? null : (
+          list
+        )
+      }
+    />
+  );
+}
+
+interface HeaderProps {
+  workflow: BookingWorkflow;
+  isWide: boolean;
+  heading: RefObject<HTMLHeadingElement | null>;
+}
+
 export function BookingView(props: BookingViewProps) {
-  const { workflow, port, access, onAnother, onDiscarded } = props;
+  const { workflow, port, access, labelHref, onAnother, onDiscarded } = props;
   const { step, result, isStored } = workflow;
   const { t } = useLanguage();
   const isWide = useIsWide();
@@ -90,14 +145,18 @@ export function BookingView(props: BookingViewProps) {
     return (
       <BookingResultView
         result={result}
+        form={workflow.form}
         dropOff={dropOffOf(workflow.form)?.name ?? null}
+        labelHref={labelHref}
+        isAsking={workflow.isAsking}
+        onAskAgain={workflow.askAgain}
         onAnother={onAnother}
         onDiscard={discard}
       />
     );
   }
 
-  const content: Record<Step, ReactNode> = {
+  const content: Record<SectionId, ReactNode> = {
     recipient: <RecipientFields workflow={workflow} port={port} access={access} />,
     parcel: <ParcelFields workflow={workflow} />,
     destination: (
@@ -108,31 +167,48 @@ export function BookingView(props: BookingViewProps) {
       />
     ),
     service: <ServiceFields workflow={workflow} />,
-    review: <ReviewFields workflow={workflow} />,
+    payment: <PaymentFields workflow={workflow} />,
   };
-  const shown = isWide && step !== "review" ? SECTIONS : [step];
-  const position = isWide
-    ? null
-    : t("book.step", { step: STEPS.indexOf(step) + 1, total: STEPS.length });
-  return (
-    <div ref={page} className={styles.page}>
-      <PageHeader title={t("book.title")} detail={position ? <p>{position}</p> : null} />
-      <BookingNotices workflow={workflow} />
-      {shown.map((one) => (
+  const discardButton = isStored ? (
+    <div>
+      <DiscardButton onDiscard={discard} />
+    </div>
+  ) : null;
+  const form =
+    step === "review" ? (
+      <ReviewFields workflow={workflow} />
+    ) : isWide ? (
+      SECTIONS.map((one, index) => (
         <Section
           key={one}
-          title={t(`book.section.${one}`)}
+          title={t("book.numbered", { number: index + 1, title: t(`book.section.${one}`) })}
           {...(one === step ? { headingRef: heading } : {})}
         >
           {content[one]}
         </Section>
-      ))}
-      <Actions workflow={workflow} isWide={isWide} />
-      {isStored ? (
-        <div>
-          <DiscardButton onDiscard={discard} />
+      ))
+    ) : (
+      content[step]
+    );
+
+  return (
+    <div ref={page} className={styles.page}>
+      <Header workflow={workflow} isWide={isWide} heading={heading} />
+      <BookingNotices workflow={workflow} />
+      <div className={styles.layout}>
+        <div className={styles.main}>
+          {form}
+          {isWide ? discardButton : null}
         </div>
-      ) : null}
+        <div className={isWide ? styles.aside : styles.phoneEnd}>
+          {isWide || step === "review" ? <PriceSection workflow={workflow} /> : null}
+          {isWide ? null : discardButton}
+          {step === "review" ? <p className={styles.quiet}>{t("book.canCancel")}</p> : null}
+          <div className={isWide ? styles.actions : styles.bar}>
+            <Actions workflow={workflow} isWide={isWide} />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

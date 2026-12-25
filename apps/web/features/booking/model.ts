@@ -71,7 +71,7 @@ export const emptyForm: BookingForm = {
   payOnDelivery: "",
 };
 
-export const SECTIONS = ["recipient", "parcel", "destination", "service"] as const;
+export const SECTIONS = ["recipient", "parcel", "destination", "service", "payment"] as const;
 export type Section = (typeof SECTIONS)[number];
 export type Field = Exclude<keyof BookingForm, "saved" | "kind" | "isDroppedOff">;
 export type FieldProblems = Partial<Record<Field, MessageKey>>;
@@ -89,7 +89,8 @@ export const fieldsOf: Record<Section, readonly Field[]> = {
     "acceptsRule",
   ],
   destination: ["fromArea", "dropOff", "toArea", "address", "landmark", "place"],
-  service: ["service", "payOnDelivery"],
+  service: ["service"],
+  payment: ["payOnDelivery"],
 };
 
 export type PresetId = "small" | "medium" | "large";

@@ -1,13 +1,14 @@
 "use client";
 
-import { Checkbox, Input } from "antd";
+import { Checkbox, Input, Radio } from "antd";
 import { useId } from "react";
 
 import { Field } from "../../components/Field";
 import { formatSides, formatWeight } from "../../lib/format/parcel";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
-import { emptyForm, PRESET_IDS, presetOf, presets, sizeOf } from "./model";
+import { emptyForm, PRESET_IDS, type PresetId, presetOf, presets, sizeOf } from "./model";
+import { optionClass } from "./optionClass";
 import { RefusedGoodsFields } from "./RefusedGoodsFields";
 import type { BookingWorkflow } from "./useBooking";
 
@@ -22,26 +23,28 @@ export function ParcelFields({ workflow }: { workflow: BookingWorkflow }) {
   const { form, problems, change } = workflow;
   const { t } = useLanguage();
   const ruleProblemId = useId();
+  const presetId = useId();
   const chosen = presetOf(form);
   return (
     <div className={styles.fields}>
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{t("book.preset")}</legend>
-        <div className={styles.choices}>
+      <div className={styles.fields}>
+        <p id={presetId} className={styles.strong}>
+          {t("book.preset")}
+        </p>
+        <Radio.Group
+          className={styles.sizes ?? ""}
+          aria-labelledby={presetId}
+          value={chosen}
+          onChange={(event) => change(presets[event.target.value as PresetId])}
+        >
           {PRESET_IDS.map((id) => {
             const size = sizeOf({ ...emptyForm, ...presets[id] });
             return (
-              <button
-                key={id}
-                type="button"
-                className={styles.pickButton}
-                aria-pressed={id === chosen}
-                onClick={() => change(presets[id])}
-              >
+              <Radio key={id} value={id} className={optionClass(id === chosen)}>
                 <span className={styles.optionWords}>
                   <span className={styles.strong}>{t(`book.preset.${id}`)}</span>
                   {size ? (
-                    <span>
+                    <span className={styles.quiet}>
                       {t("book.preset.size", {
                         sides: formatSides(size),
                         weight: formatWeight(size.weightG),
@@ -49,11 +52,11 @@ export function ParcelFields({ workflow }: { workflow: BookingWorkflow }) {
                     </span>
                   ) : null}
                 </span>
-              </button>
+              </Radio>
             );
           })}
-        </div>
-      </fieldset>
+        </Radio.Group>
+      </div>
       <div className={styles.sides}>
         {measures.map(({ name, label }) => {
           const problem = problems[name];
