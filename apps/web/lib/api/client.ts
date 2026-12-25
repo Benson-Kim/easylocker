@@ -5,6 +5,7 @@ import type {
   Destinations,
   Organisations,
   Parcels,
+  PayOnDelivery,
   Quotes,
   Recipients,
   RefusedGoods,
@@ -142,6 +143,59 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
         "POST",
         `/parcels/${id(parcelId)}/place`,
         key,
+      ),
+
+    payments: (
+      query: PayOnDelivery.ListPaymentsPayOnDeliveryGet.RequestQuery,
+      signal: AbortSignal,
+    ) =>
+      read<PayOnDelivery.ListPaymentsPayOnDeliveryGet.ResponseBody>("/pay-on-delivery", signal, {
+        ...query,
+      }),
+    confirmPayment: (
+      parcelId: string,
+      body: PayOnDelivery.ConfirmPayOnDeliveryParcelIdConfirmPost.RequestBody,
+      key: string,
+    ) =>
+      write<PayOnDelivery.ConfirmPayOnDeliveryParcelIdConfirmPost.ResponseBody>(
+        "POST",
+        `/pay-on-delivery/${id(parcelId)}/confirm`,
+        key,
+        body,
+      ),
+    disputePayment: (
+      parcelId: string,
+      body: PayOnDelivery.DisputePayOnDeliveryParcelIdDisputePost.RequestBody,
+      key: string,
+    ) =>
+      write<PayOnDelivery.DisputePayOnDeliveryParcelIdDisputePost.ResponseBody>(
+        "POST",
+        `/pay-on-delivery/${id(parcelId)}/dispute`,
+        key,
+        body,
+      ),
+    waivePayment: (
+      parcelId: string,
+      body: PayOnDelivery.WaivePayOnDeliveryParcelIdWaivePost.RequestBody,
+      key: string,
+    ) =>
+      write<PayOnDelivery.WaivePayOnDeliveryParcelIdWaivePost.ResponseBody>(
+        "POST",
+        `/pay-on-delivery/${id(parcelId)}/waive`,
+        key,
+        body,
+      ),
+    till: (signal: AbortSignal) =>
+      read<PayOnDelivery.ReadTillPayOnDeliveryTillGet.ResponseBody>(
+        "/pay-on-delivery/till",
+        signal,
+      ),
+    setTill: (body: PayOnDelivery.SetTillPayOnDeliveryTillPut.RequestBody, key: string) =>
+      write<PayOnDelivery.SetTillPayOnDeliveryTillPut.ResponseBody>(
+        "PUT",
+        "/pay-on-delivery/till",
+        key,
+        body,
       ),
 
     areas: (signal: AbortSignal) => read<Areas.ListAreasAreasGet.ResponseBody>("/areas", signal),

@@ -14,7 +14,9 @@ export interface Menu {
 /** Built from permissions, never from role names. The server still checks every request. */
 export function menuFor(permissions: Iterable<string>): Menu {
   const held = new Set(permissions);
-  const permitted = menuEntries.filter(({ permission }) => held.has(permission));
+  const permitted = menuEntries.filter(
+    (entry) => held.has(entry.permission) && (!("also" in entry) || held.has(entry.also)),
+  );
   const all = [...new Set<PageId>(permitted.map(({ page }) => page))];
   return { all, tabs: all.slice(0, TAB_COUNT), more: all.slice(TAB_COUNT) };
 }

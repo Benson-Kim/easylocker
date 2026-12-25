@@ -5,13 +5,14 @@ const seller = [
   "parcels.read",
   "parcels.book",
   "parcels.return",
+  "pay_on_delivery.answer",
   "recipients.read",
   "notifications.read",
 ] as const;
 
 /** Stands in for the session's permission list until the identity feature sends it. */
 export const samplePermissions: Record<RoleKey, readonly MenuPermission[]> = {
-  seller_admin: [...seller, "seller_money.read"],
+  seller_admin: [...seller, "seller_money.read", "organisations.update"],
   seller_staff: seller,
   carrier_dispatcher: [
     "manifests.dispatch",
@@ -27,6 +28,7 @@ export const samplePermissions: Record<RoleKey, readonly MenuPermission[]> = {
     "dashboard.read",
     "manifests.read",
     "notifications.read",
+    "organisations.update",
   ],
   support: ["cases.read", "parcels.read", "claims.read", "notifications.read"],
   finance: [
@@ -44,6 +46,7 @@ export const samplePermissions: Record<RoleKey, readonly MenuPermission[]> = {
     "audit.read",
     "settings.read",
     "notifications.read",
+    "organisations.update",
   ],
   maintenance: ["locations.read", "notifications.read"],
   rider: ["notifications.read"],
