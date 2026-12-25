@@ -83,6 +83,7 @@ export const inLocker: ParcelDetails = {
   failedAttempts: 0,
   cancellation: null,
   canCancel: false,
+  refundOnCancel: null,
   canRequestReturn: true,
   needsContentsCheck: false,
   isDroppedOff: false,
@@ -107,6 +108,7 @@ export const booked: ParcelDetails = {
   handoffs: [],
   pickupDeadline: null,
   canCancel: true,
+  refundOnCancel: inLocker.price.total,
   canRequestReturn: false,
 };
 

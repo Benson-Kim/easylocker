@@ -84,6 +84,7 @@ function Screen({ state, session, online }: DemoScreenProps<State>) {
         problem: "/cases/new",
       }}
       canKeepPlace={canOpen("book", currentOrganisation(session).permissions)}
+      promisesRefund
       startsAsking={ASKS.includes(state) ? "cancel" : state === "returnAsk" ? "return" : null}
     />
   );

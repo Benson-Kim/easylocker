@@ -66,6 +66,7 @@ const parcel = (more: Partial<ParcelDetails> = {}): ParcelDetails => ({
   failedAttempts: 0,
   cancellation: null,
   canCancel: false,
+  refundOnCancel: null,
   canRequestReturn: false,
   needsContentsCheck: false,
   isDroppedOff: false,
@@ -282,6 +283,27 @@ describe("what the person may do", () => {
     await press(await screen.findByRole("button", { name: "Cancel this parcel" }));
     return within(await screen.findByRole("dialog"));
   }
+
+  test.each([
+    ["nothing is said of the fee while refunds do not run", false, kes(250), null],
+    ["nothing is said while the server says nothing", true, null, null],
+    ["the whole sum is named once both hold", true, kes(250), /^You get the full KES.250 back/],
+  ])("%s", async (_, promisesRefund, refundOnCancel, words) => {
+    port.load.mockResolvedValue(parcel({ canCancel: true, refundOnCancel }));
+    showPage(
+      createElement(ParcelDetail, {
+        port,
+        parcelId: "p1",
+        online: true,
+        canKeepPlace: true,
+        promisesRefund,
+      }),
+    );
+    await press(await screen.findByRole("button", { name: "Cancel this parcel" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.queryByText(/refund|back, the same way/i) !== null).toBe(words !== null);
+    if (words) expect(dialog.getByText(words)).toBeTruthy();
+  });
 
   test("cancelling states the consequence before anything is sent", async () => {
     const dialog = await openCancel();

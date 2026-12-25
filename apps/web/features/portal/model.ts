@@ -68,8 +68,12 @@ export function formTo({ address, ...recipient }: SavedRecipient): BookingForm {
     : form;
 }
 
-function payOnDelivery(draft: Draft): Money | null {
-  const amount = moneyFromApi(payOnDeliveryOf(draft.form), DRAFT_CURRENCY);
+function payOnDelivery(draft: Draft, isOffered: boolean): Money | null {
+  // What was sent stays as it was sent. A draft is shown with what will really be asked for.
+  const due =
+    draft.attempt?.request.payOnDelivery ??
+    payOnDeliveryOf(draft.form, { payOnDelivery: isOffered });
+  const amount = moneyFromApi(due, DRAFT_CURRENCY);
   return amount.minor > 0 ? amount : null;
 }
 
@@ -80,7 +84,11 @@ const states = {
 } as const;
 
 /** The bookings on this device as rows of the parcel list, newest first. */
-export function unsentBookings(drafts: readonly Draft[], sending: string | null): UnsentBooking[] {
+export function unsentBookings(
+  drafts: readonly Draft[],
+  sending: string | null,
+  offersPayOnDelivery: boolean,
+): UnsentBooking[] {
   return [...drafts]
     .sort((a, b) => b.savedAt - a.savedAt)
     .map((draft) => {
@@ -93,7 +101,7 @@ export function unsentBookings(drafts: readonly Draft[], sending: string | null)
           kind: kinds[form.kind],
           place: (form.kind === "DOOR" ? form.toArea.trim() : form.place?.name) || null,
         },
-        payOnDelivery: payOnDelivery(draft),
+        payOnDelivery: payOnDelivery(draft, offersPayOnDelivery),
         savedAt: draft.savedAt,
         state: draft.id === sending ? "SENDING" : states[draftState(draft)],
       };

@@ -57,59 +57,83 @@ interface TextField {
   label: Parameters<ReturnType<typeof useLanguage>["t"]>[0];
   hint?: Parameters<ReturnType<typeof useLanguage>["t"]>[0];
   type?: string;
+  /** These are the person's own details, which their phone already knows. */
+  autoComplete: string;
   maxLength: number;
 }
 
 const fields: Record<LegalType, readonly TextField[]> = {
   individual: [
-    { name: "name", label: "register.name.individual", maxLength: 200 },
+    { name: "name", label: "register.name.individual", autoComplete: "name", maxLength: 200 },
     {
       name: "phone",
       label: "signIn.phone",
       hint: "register.phone.hint",
       type: "tel",
+      autoComplete: "tel",
       maxLength: 32,
     },
-    { name: "email", label: "recipients.email", type: "email", maxLength: 254 },
-    { name: "taxNumber", label: "register.taxNumber.optional", maxLength: 30 },
+    {
+      name: "email",
+      label: "recipients.email",
+      type: "email",
+      autoComplete: "email",
+      maxLength: 254,
+    },
+    { name: "taxNumber", label: "register.taxNumber.optional", autoComplete: "off", maxLength: 30 },
   ],
   business: [
-    { name: "name", label: "register.name.business", maxLength: 200 },
-    { name: "taxNumber", label: "register.taxNumber", maxLength: 30 },
+    { name: "name", label: "register.name.business", autoComplete: "organization", maxLength: 200 },
+    { name: "taxNumber", label: "register.taxNumber", autoComplete: "off", maxLength: 30 },
     {
       name: "phone",
       label: "signIn.phone",
       hint: "register.phone.hint",
       type: "tel",
+      autoComplete: "tel",
       maxLength: 32,
     },
-    { name: "email", label: "recipients.email", type: "email", maxLength: 254 },
-    { name: "address", label: "book.address", hint: "register.address.hint", maxLength: 500 },
+    {
+      name: "email",
+      label: "recipients.email",
+      type: "email",
+      autoComplete: "email",
+      maxLength: 254,
+    },
+    {
+      name: "address",
+      label: "book.address",
+      hint: "register.address.hint",
+      autoComplete: "street-address",
+      maxLength: 500,
+    },
   ],
 };
 
 function DetailFields({ workflow }: { workflow: RegisterWorkflow }) {
   const { form, problems, isBusy, change } = workflow;
   const { t } = useLanguage();
-  return fields[form.legalType].map(({ name, label, hint, type = "text", maxLength }) => {
-    const problem = problems[name];
-    return (
-      <Field key={name} label={t(label)} hint={hint && t(hint)} problem={problem && t(problem)}>
-        {(control) => (
-          <Input
-            {...control}
-            type={type}
-            name={name}
-            autoComplete="off"
-            maxLength={maxLength}
-            disabled={isBusy}
-            value={form[name]}
-            onChange={(event) => change(name, event.target.value)}
-          />
-        )}
-      </Field>
-    );
-  });
+  return fields[form.legalType].map(
+    ({ name, label, hint, type = "text", autoComplete, maxLength }) => {
+      const problem = problems[name];
+      return (
+        <Field key={name} label={t(label)} hint={hint && t(hint)} problem={problem && t(problem)}>
+          {(control) => (
+            <Input
+              {...control}
+              type={type}
+              name={name}
+              autoComplete={autoComplete}
+              maxLength={maxLength}
+              disabled={isBusy}
+              value={form[name]}
+              onChange={(event) => change(name, event.target.value)}
+            />
+          )}
+        </Field>
+      );
+    },
+  );
 }
 
 function DocumentFields({ workflow }: { workflow: RegisterWorkflow }) {

@@ -82,9 +82,9 @@ export type Section = (typeof SECTIONS)[number];
 export const STEPS = [...SECTIONS, "review"] as const;
 export type Step = (typeof STEPS)[number];
 
-/** What is really asked for this parcel, in order. A locker takes no money, so that step is gone. */
-export const stepsFor = (kind: DestinationKind): readonly Step[] =>
-  STEPS.filter((step) => step !== "payment" || allowsPayOnDelivery(kind));
+/** What is really asked for this parcel, in order. Where nothing can be paid, that step is gone. */
+export const stepsFor = (form: BookingForm, rules: BookingRules): readonly Step[] =>
+  STEPS.filter((step) => step !== "payment" || whyNoPayment(form, rules) === null);
 export type Field = Exclude<keyof BookingForm, "saved" | "kind" | "isDroppedOff">;
 export type FieldProblems = Partial<Record<Field, MessageKey>>;
 
@@ -155,15 +155,24 @@ export function placeProblems(form: BookingForm, limit: ParcelSize): FitProblem[
 
 const phoneOf = (text: string) => normalisePhone(text, DEFAULT_COUNTRY);
 const isBlank = (text: string) => text.trim() === "";
-/** Nobody can pay the seller at a locker, because no person hands the parcel over there. */
-export const allowsPayOnDelivery = (kind: DestinationKind) => kind !== "LOCKER";
+/** Why the recipient cannot pay on delivery. Null when they can. */
+export function whyNoPayment(
+  { kind }: Pick<BookingForm, "kind">,
+  { payOnDelivery }: Pick<BookingRules, "payOnDelivery">,
+): "locker" | "notYet" | null {
+  if (!payOnDelivery) return "notYet";
+  // No person hands the parcel over at a locker, so nobody can look at the payment there.
+  return kind === "LOCKER" ? "locker" : null;
+}
 
 /** What the server decides and the form is checked against. Null while it is not known. */
 export interface BookingRules {
   areas: readonly string[] | null;
   goods: RefusedGoodsList | null;
+  /** False until a payment on delivery can be confirmed. Nothing is offered or sent till then. */
+  payOnDelivery: boolean;
 }
-const nothingKnown: BookingRules = { areas: null, goods: null };
+const nothingKnown: BookingRules = { areas: null, goods: null, payOnDelivery: true };
 
 /** The server ignores case and spacing in the name of an area. */
 const areaKey = (name: string) => name.trim().split(/\s+/).join(" ").toLowerCase();
@@ -250,8 +259,10 @@ const checks: Record<Field, Check> = {
     return form.kind === "LOCKER" ? "book.problem.tooBigForLocker" : "book.problem.tooBig";
   },
   service: ({ service }) => (service === null ? "book.problem.service" : null),
-  payOnDelivery: ({ kind, payOnDelivery }) =>
-    allowsPayOnDelivery(kind) && !isBlank(payOnDelivery) && typedAmount(payOnDelivery) === null
+  payOnDelivery: (form, rules) =>
+    whyNoPayment(form, rules) === null &&
+    !isBlank(form.payOnDelivery) &&
+    typedAmount(form.payOnDelivery) === null
       ? "book.problem.amount"
       : null,
 };
@@ -330,6 +341,7 @@ export function bookingRequest(
   form: BookingForm,
   option: QuoteOption,
   addressId: string | null,
+  rules: Pick<BookingRules, "payOnDelivery">,
 ): BookingRequest {
   const size = sizeOf(form);
   const destinationId = form.kind === "DOOR" ? addressId : (form.place?.id ?? null);
@@ -352,7 +364,7 @@ export function bookingRequest(
     refusedGoods,
     dropOffId: dropOffOf(form)?.id ?? null,
     acceptsRule: form.acceptsRule,
-    payOnDelivery: payOnDeliveryOf(form),
+    payOnDelivery: payOnDeliveryOf(form, rules),
   };
 }
 
@@ -360,14 +372,14 @@ export function dropOffOf({ isDroppedOff, dropOff }: BookingForm): ChosenPlace |
   return isDroppedOff ? dropOff : null;
 }
 
-/** An amount someone typed that will not be asked for, because the parcel goes to a locker. */
-export function removedPayOnDelivery({ kind, payOnDelivery }: BookingForm): string | null {
-  const typed = allowsPayOnDelivery(kind) ? null : typedAmount(payOnDelivery);
+/** An amount someone typed that nobody will be asked for. Null when there is none. */
+export function removedPayOnDelivery(form: BookingForm, rules: BookingRules): string | null {
+  const typed = whyNoPayment(form, rules) === null ? null : typedAmount(form.payOnDelivery);
   return Number(typed) > 0 ? typed : null;
 }
 
-export function payOnDeliveryOf(form: BookingForm): string {
-  return allowsPayOnDelivery(form.kind) ? (typedAmount(form.payOnDelivery) ?? "0") : "0";
+export function payOnDeliveryOf(form: BookingForm, rules: Pick<BookingRules, "payOnDelivery">) {
+  return whyNoPayment(form, rules) === null ? (typedAmount(form.payOnDelivery) ?? "0") : "0";
 }
 
 export function withRecipient(form: BookingForm, saved: SavedRecipient): BookingForm {

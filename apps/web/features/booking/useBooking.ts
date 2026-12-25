@@ -74,11 +74,13 @@ export interface BookingOptions {
   /** The session no longer works for this organisation, or has ended. */
   onSessionLost: () => void;
   startsAt?: Step;
+  /** Whether a recipient can really pay when the parcel is handed over. */
+  offersPayOnDelivery: boolean;
 }
 
 export function useBooking(options: BookingOptions) {
   const { port, outbox, online, initial, collectionArea, onSessionLost } = options;
-  const { startsAt = "recipient" } = options;
+  const { startsAt = "recipient", offersPayOnDelivery } = options;
   const clock = useClock();
   const [held, setDraft] = useState<Draft>(() => {
     if (initial) return initial;
@@ -97,7 +99,10 @@ export function useBooking(options: BookingOptions) {
 
   const known = useBookingRules(port, online);
   const { areas, goods, collection } = known;
-  const rules = useMemo<BookingRules>(() => ({ areas, goods }), [areas, goods]);
+  const rules = useMemo<BookingRules>(
+    () => ({ areas, goods, payOnDelivery: offersPayOnDelivery }),
+    [areas, goods, offersPayOnDelivery],
+  );
   const fromArea = collection === undefined ? held.form.fromArea : (collection?.area ?? "");
   const draft = useMemo<Draft>(
     () => (held.form.fromArea === fromArea ? held : { ...held, form: { ...held.form, fromArea } }),
@@ -137,7 +142,7 @@ export function useBooking(options: BookingOptions) {
     isSending,
     isOver: result !== null,
   });
-  const steps = stepsFor(form.kind);
+  const steps = stepsFor(form, rules);
   /** The step that was open may not be asked for any more. */
   const step = steps.includes(remembered) ? remembered : "service";
 
@@ -312,7 +317,7 @@ export function useBooking(options: BookingOptions) {
       const ready = await withAddress(draft);
       if (!ready) return;
       const attempt = {
-        request: bookingRequest(ready.form, option, ready.address?.id ?? null),
+        request: bookingRequest(ready.form, option, ready.address?.id ?? null, rules),
         confirmedAt: clock(),
       };
       const answer = await outbox.send(ready, attempt);

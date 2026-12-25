@@ -726,8 +726,9 @@ export const en = {
   "book.done.takeTo": "Take it to {place}.",
   "book.done.title": "The parcel is booked",
   "book.done.open": "Open the parcel",
-  "book.saved.title": "Saved on this device only",
-  "book.saved.body": "This is not a booking yet. It has no price and no tracking number.",
+  "book.saved.title": "Not booked: saved on this device only",
+  "book.saved.body":
+    "Nothing has been booked and no rider will come. It has no price and no tracking number yet.",
   "book.saved.next": "When the network is back, open Drafts, check the price and send it.",
   "book.saved.notKept": "This browser did not let us save it. Keep this page open, or it is lost.",
   "book.noReply.title": "We do not know yet if this was booked",

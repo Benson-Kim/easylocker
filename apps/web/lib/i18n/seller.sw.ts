@@ -339,7 +339,8 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "register.error.title": "Hatukuweza kupakia usajili wako",
   "register.sent": "Ulichotuma",
   "register.standing.waiting.title": "Tunaangalia maelezo yako",
-  "register.standing.waiting.body": "Huhitaji kufanya chochote sasa.",
+  "register.standing.waiting.body":
+    "Kwa kawaida tunajibu ndani ya siku 1 ya kazi, na isizidi 2 (Jumatatu hadi Ijumaa). Huhitaji kufanya chochote sasa.",
   "register.standing.documentRejected.title": "Tunahitaji hati moja tena",
   "register.standing.documentRejected.body":
     "Nyingine zimehifadhiwa. Tuma tu iliyoandikwa imekataliwa.",
@@ -404,8 +405,8 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "cases.parcelTo": "Kwa {name}, {place}",
   "cases.sent.title": "Tumepokea ripoti yako",
   "cases.sent.open": "Angalia kesi",
-  "cases.next.pickUp": "Mtu ataishughulikia kesi yako.",
-  "cases.next.answer": "Tunauliza kilichotokea na kukujibu hapa.",
+  "cases.next.pickUp": "Mtu atakujibu ndani ya siku 1 ya kazi (Jumatatu hadi Ijumaa).",
+  "cases.next.answer": "Tunalenga kuamua ndani ya siku 7 baada ya kupata kila tunachohitaji.",
   "cases.single": "Tatizo",
   "cases.loadingOne": "Tunapakia tatizo hili…",
   "cases.missing.title": "Hatukupata tatizo hili",
@@ -467,10 +468,10 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "book.kind.payHint":
     "Mlangoni au kwenye kituo cha kuchukua mpokeaji anaweza kulipa akipokea. Loka haiwezi kupokea malipo.",
   "book.removed.title": "Kiasi cha kukusanya, {amount}, kitaondolewa",
-  "book.removed.body":
+  "book.removed.locker.body":
     "Loka haiwezi kupokea malipo. Chagua mlangoni au kituo cha kuchukua kama mpokeaji anapaswa kukulipa.",
-  "book.removed.review": "{amount} imeondolewa. Loka haiwezi kupokea malipo.",
-  "book.review.noLockerPay": "Haiwezekani kwa loka",
+  "book.removed.locker.review": "{amount} imeondolewa. Loka haiwezi kupokea malipo.",
+  "book.review.noPay.locker": "Haiwezekani kwa loka",
   "book.place.offline":
     "Huna mtandao, kwa hivyo huenda orodha isiwepo. Unaweza kuendelea, na kuchagua mahali kabla ya kutuma.",
   "book.review.noPlace": "Bado hakijachaguliwa. Utachagua kabla ya kutuma.",
@@ -547,6 +548,14 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "recipients.clash.also": "Pia alibadilisha hili, na wewe hukulibadilisha:",
   "cases.added": "Ujumbe wako umeongezwa.",
   "notifications.marked": "Vyote vimewekwa kama vimesomwa.",
+
+  "book.payOnDelivery.notYet": "Kulipa wakati wa kupokea bado hakupatikani.",
+  "book.removed.notYet.body": "Kulipa wakati wa kupokea bado hakupatikani.",
+  "book.removed.notYet.review": "{amount} imeondolewa. Kulipa wakati wa kupokea bado hakupatikani.",
+  "book.review.noPay.notYet": "Bado haipatikani",
+
+  "cancel.refund":
+    "Utarudishiwa {amount} zote kwa njia ile ile uliyolipa, na hatutozi chochote kwa kughairi.",
 
   "demo.screen": "Skrini",
   "demo.screen.shell": "Fremu na orodha ya vifurushi",
@@ -627,4 +636,5 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "demo.state.finished": "Imetatuliwa",
   "demo.state.markUnknown": "Kuweka kuwa zimesomwa hakupati jibu",
   "demo.state.unfinished": "Iliyoachwa nusu",
+  "demo.state.noPayOnDelivery": "Kulipa wakati wa kupokea kumezimwa, kama ilivyo sasa",
 };

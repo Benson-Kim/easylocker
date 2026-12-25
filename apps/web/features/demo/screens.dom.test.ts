@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { act, cleanup } from "@testing-library/react";
+import { act, cleanup, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
+import { switches } from "../../lib/switches";
 import { setScreen, showPage } from "../../lib/testing/page";
 import { DemoPreview } from "./DemoPreview";
 import { DEMO_SCREEN_IDS, screenStates } from "./screens";
@@ -32,8 +33,8 @@ beforeAll(() => setScreen("phone"));
 afterEach(cleanup);
 
 describe.each(["en", "sw"] as const)("every demo screen in %s", (language) => {
-  test.each(everything)("%s, %s", async (screen, state) => {
-    const page = createElement(DemoPreview, { query: { screen, state } });
+  test.each(everything)("%s, %s", async (id, state) => {
+    const page = createElement(DemoPreview, { query: { screen: id, state } });
     await act(async () => {
       showPage(page, language);
       await Promise.resolve();
@@ -46,4 +47,21 @@ describe.each(["en", "sw"] as const)("every demo screen in %s", (language) => {
     );
     expect(unlabelled.map((one) => one.outerHTML)).toEqual([]);
   });
+});
+
+test("the demo keeps what the live pages leave out until the server can do it", async () => {
+  expect(switches).toEqual({ payOnDelivery: false, refundPromise: false });
+  setScreen("wide");
+  const show = async (query: Record<string, string>) => {
+    cleanup();
+    await act(async () => {
+      showPage(createElement(DemoPreview, { query }));
+      await Promise.resolve();
+    });
+  };
+  await show({ screen: "A4", state: "ready" });
+  expect(screen.getByLabelText("Amount the recipient pays you, if any")).toBeTruthy();
+  expect(screen.queryByText("Pay on delivery is not available yet.")).toBeNull();
+  await show({ screen: "A3", state: "cancelAsk" });
+  expect(await screen.findByText(/^You get the full KES.\d+ back/)).toBeTruthy();
 });

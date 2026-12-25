@@ -138,14 +138,16 @@ export function DestinationFields({ workflow, port, canSetCollection }: Destinat
         <p className={styles.strong} aria-hidden>
           {t("book.kind")}
         </p>
-        <p className={styles.quiet}>{t("book.kind.payHint")}</p>
+        <p className={styles.quiet}>
+          {t(rules.payOnDelivery ? "book.kind.payHint" : "book.payOnDelivery.notYet")}
+        </p>
         <Choice
           label={t("book.kind")}
           value={form.kind}
           options={KINDS.map(({ value, label }) => ({ value, label: t(label) }))}
           onChange={(kind) => change({ kind, place: null, service: null })}
         />
-        <RemovedAmount form={form} />
+        <RemovedAmount form={form} rules={rules} />
       </div>
       {form.kind === "DOOR" ? (
         <DoorFields workflow={workflow} areaList={areaList} />

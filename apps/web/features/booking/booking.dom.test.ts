@@ -53,12 +53,13 @@ const draftOf = (form = doorForm): Draft =>
   newDraft(() => `draft-key-${(made += 1)}`, Date.now(), form);
 
 interface PageProps {
+  offersPayOnDelivery?: boolean;
   initial: Draft | null;
   online?: boolean;
   startsAt?: Step;
 }
 
-function Page({ initial, online = true, startsAt }: PageProps) {
+function Page({ initial, online = true, startsAt, offersPayOnDelivery = true }: PageProps) {
   const outbox = useOutbox({ store, book: port.book, owner, online });
   const [round, setRound] = useState(0);
   return createElement(Booking, {
@@ -68,6 +69,7 @@ function Page({ initial, online = true, startsAt }: PageProps) {
     online,
     initial: round === 0 ? initial : null,
     collectionArea,
+    offersPayOnDelivery,
     onSessionLost,
     access: { canPick: true, canSave: true, canSetCollection },
     onAnother: () => setRound(round + 1),
@@ -109,7 +111,7 @@ describe("the page that says what happened", () => {
 
   test.each([
     [true, "Confirm booking", "The parcel is booked"],
-    [false, "Save on this device", "Saved on this device only"],
+    [false, "Save on this device", "Not booked: saved on this device only"],
   ])("online %s: it is at the top, said aloud and not skipped", async (online, name, title) => {
     const scrollTo = vi.spyOn(window, "scrollTo");
     openTimed(online);
@@ -135,7 +137,7 @@ describe("the page that says what happened", () => {
     await press(button("Save on this device"));
     now -= 3_600_000;
     await second("Book another");
-    expect(screen.queryByText("Saved on this device only")).toBeNull();
+    expect(screen.queryByText("Not booked: saved on this device only")).toBeNull();
   });
 });
 
@@ -643,6 +645,48 @@ describe("what a seller must say and set first", () => {
   });
 });
 
+describe("while pay on delivery cannot be confirmed", () => {
+  const openLive = (form = doorForm, startsAt: Step = "destination") => {
+    setScreen("phone");
+    return showPage(
+      createElement(Page, { initial: draftOf(form), startsAt, offersPayOnDelivery: false }),
+    );
+  };
+
+  test("it is not offered, says so, and the steps are counted without it", async () => {
+    openLive();
+    expect(screen.getByText("Step 3 of 5")).toBeTruthy();
+    expect(screen.getByText("Pay on delivery is not available yet.")).toBeTruthy();
+    expect(screen.queryByText(/recipient can pay on delivery/)).toBeNull();
+    await press(button(/^Next:/));
+    await screen.findByRole("radio", { name: /Next day/ });
+    await press(button("Next: check and confirm"));
+    expect(screen.getByText("Step 5 of 5")).toBeTruthy();
+    expect(screen.queryByLabelText("Amount the recipient pays you, if any")).toBeNull();
+  });
+
+  test("an amount a draft already has is said to be removed, and is not sent", async () => {
+    openLive({ ...doorForm, payOnDelivery: "500" });
+    expect(screen.getByText(/^The amount to collect, KES.500, will be removed$/)).toBeTruthy();
+    cleanup();
+    openLive({ ...doorForm, payOnDelivery: "500" }, "review");
+    expect(
+      screen.getByText(/^KES.500 removed\. Pay on delivery is not available yet\.$/),
+    ).toBeTruthy();
+    await waitFor(() => expect(button("Confirm booking")).toHaveProperty("disabled", false));
+    await press(button("Confirm booking"));
+    expect(port.book.mock.calls[0]?.[0]).toMatchObject({ payOnDelivery: "0" });
+  });
+
+  test("on a wide screen its section stays, with the reason and no field", async () => {
+    showPage(createElement(Page, { initial: draftOf(), offersPayOnDelivery: false }));
+    const section = within(screen.getByRole("region", { name: "5. Pay on delivery" }));
+    expect(section.getByText("Pay on delivery is not available yet.")).toBeTruthy();
+    expect(section.queryByRole("textbox")).toBeNull();
+    await screen.findByRole("radio", { name: /Next day/ });
+  });
+});
+
 describe("changing one part from the review", () => {
   const openReview = (form = doorForm) => {
     setScreen("phone");
@@ -838,8 +882,10 @@ describe("offline and unanswered", () => {
     await press(button("Check the booking"));
     expect(screen.queryByRole("button", { name: "Confirm booking" })).toBeNull();
     await press(button("Save on this device"));
-    expect(screen.getByText("Saved on this device only")).toBeTruthy();
-    expect(screen.getByText(/This is not a booking yet/)).toBeTruthy();
+    expect(screen.getByText("Not booked: saved on this device only")).toBeTruthy();
+    expect(screen.getByText(/Nothing has been booked and no rider will come/)).toBeTruthy();
+    expect(screen.getByText("Not sent yet")).toBeTruthy();
+    expect(document.querySelector("main, body")?.innerHTML).not.toContain("check-circle");
     expect(kept()).toHaveLength(1);
     expect(kept()[0]).toMatchObject({ key: draft.key, attempt: null });
     expect(port.book).not.toHaveBeenCalled();

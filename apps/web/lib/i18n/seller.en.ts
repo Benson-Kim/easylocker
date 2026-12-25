@@ -333,7 +333,8 @@ export const sellerEn = {
   "register.error.title": "We could not load your registration",
   "register.sent": "What you sent",
   "register.standing.waiting.title": "We are checking your details",
-  "register.standing.waiting.body": "You do not have to do anything now.",
+  "register.standing.waiting.body":
+    "We usually answer within 1 working day, and at most 2 (Monday to Friday). You do not have to do anything now.",
   "register.standing.documentRejected.title": "We need a document again",
   "register.standing.documentRejected.body":
     "The rest is kept. Send only what is marked as rejected.",
@@ -398,8 +399,8 @@ export const sellerEn = {
   "cases.parcelTo": "To {name}, {place}",
   "cases.sent.title": "We have your report",
   "cases.sent.open": "See the case",
-  "cases.next.pickUp": "Someone picks up your case.",
-  "cases.next.answer": "We ask what happened and answer you here.",
+  "cases.next.pickUp": "A person replies within 1 working day (Monday to Friday).",
+  "cases.next.answer": "We aim to decide within 7 days of having everything we need.",
   "cases.single": "Problem",
   "cases.loadingOne": "Loading this problem…",
   "cases.missing.title": "We could not find this problem",
@@ -462,10 +463,10 @@ export const sellerEn = {
   "book.kind.payHint":
     "At the door or a pickup point the recipient can pay on delivery. A locker cannot take payment.",
   "book.removed.title": "The amount to collect, {amount}, will be removed",
-  "book.removed.body":
+  "book.removed.locker.body":
     "A locker cannot take payment. Choose the door or a pickup point if the recipient has to pay you.",
-  "book.removed.review": "{amount} removed. A locker cannot take payment.",
-  "book.review.noLockerPay": "Not possible with a locker",
+  "book.removed.locker.review": "{amount} removed. A locker cannot take payment.",
+  "book.review.noPay.locker": "Not possible with a locker",
   "book.place.offline":
     "You are offline, so there may be no list. You can go on, and choose the place before you send it.",
   "book.review.noPlace": "Not chosen yet. You choose it before you send.",
@@ -540,6 +541,14 @@ export const sellerEn = {
   "recipients.clash.also": "They also changed this, and you did not:",
   "cases.added": "Your message is added.",
   "notifications.marked": "Everything is marked as read.",
+
+  "book.payOnDelivery.notYet": "Pay on delivery is not available yet.",
+  "book.removed.notYet.body": "Pay on delivery is not available yet.",
+  "book.removed.notYet.review": "{amount} removed. Pay on delivery is not available yet.",
+  "book.review.noPay.notYet": "Not available yet",
+
+  "cancel.refund":
+    "You get the full {amount} back, the same way you paid, and we charge nothing for cancelling.",
 
   "demo.screen": "Screen",
   "demo.screen.shell": "Shell and parcel list",
@@ -620,4 +629,5 @@ export const sellerEn = {
   "demo.state.finished": "Resolved",
   "demo.state.markUnknown": "Marking as read gets no answer",
   "demo.state.unfinished": "Left half typed",
+  "demo.state.noPayOnDelivery": "Pay on delivery switched off, as it is live",
 } as const;

@@ -4,13 +4,14 @@ import { priceLineLabel, sizeWords, weightWords } from "../../lib/format/parcel"
 import { formatMoney } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
 import {
-  allowsPayOnDelivery,
   type BookingForm,
+  type BookingRules,
   dropOffOf,
   payOnDeliveryOf,
   removedPayOnDelivery,
   type Section,
   sizeOf,
+  whyNoPayment,
 } from "./model";
 import type { DestinationKind, QuoteOption } from "./port";
 import { namesOfGoods } from "./refusedGoods";
@@ -31,9 +32,13 @@ const joined = (...parts: (string | null | undefined)[]) =>
     .filter(Boolean)
     .join(", ");
 
-/** The amount a locker cannot take, as it will be shown. Null when there is none. */
-export function removedAmount(form: BookingForm, currency = CURRENCY): string | null {
-  const removed = removedPayOnDelivery(form);
+/** The amount that cannot be collected, as it will be shown. Null when there is none. */
+export function removedAmount(
+  form: BookingForm,
+  rules: BookingRules,
+  currency = CURRENCY,
+): string | null {
+  const removed = removedPayOnDelivery(form, rules);
   return removed === null ? null : formatMoney(moneyFromApi(removed, currency));
 }
 
@@ -70,11 +75,20 @@ export interface ReviewPart {
 }
 
 /** Everything that will be sent, in the order it was asked for. */
-export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }: Words) {
+export function reviewParts(
+  form: BookingForm,
+  rules: BookingRules,
+  option: QuoteOption | null,
+  { t }: Words,
+) {
+  const whyNot = whyNoPayment(form, rules);
   const size = sizeOf(form);
   const dropOff = dropOffOf(form);
-  const removed = removedAmount(form, option?.total.currency);
-  const payOnDelivery = moneyFromApi(payOnDeliveryOf(form), option?.total.currency ?? CURRENCY);
+  const removed = removedAmount(form, rules, option?.total.currency);
+  const payOnDelivery = moneyFromApi(
+    payOnDeliveryOf(form, rules),
+    option?.total.currency ?? CURRENCY,
+  );
   const declared = typedAmount(form.declaredValue);
   const where =
     form.kind === "DOOR"
@@ -149,9 +163,9 @@ export function reviewParts(form: BookingForm, option: QuoteOption | null, { t }
         {
           label: t("book.review.amount"),
           value: removed
-            ? t("book.removed.review", { amount: removed })
-            : !allowsPayOnDelivery(form.kind)
-              ? t("book.review.noLockerPay")
+            ? t(`book.removed.${whyNot ?? "locker"}.review`, { amount: removed })
+            : whyNot
+              ? t(`book.review.noPay.${whyNot}`)
               : payOnDelivery.minor > 0
                 ? formatMoney(payOnDelivery)
                 : t("book.review.nothingDue"),

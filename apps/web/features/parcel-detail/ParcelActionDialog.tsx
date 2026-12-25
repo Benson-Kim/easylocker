@@ -51,7 +51,7 @@ export interface ParcelActionDialogProps {
 export function ParcelActionDialog({ dialog, action, onClosed }: ParcelActionDialogProps) {
   const { t } = useLanguage();
   const keep = useRef<HTMLButtonElement>(null);
-  const { problem, isBusy, isStillPossible } = dialog;
+  const { problem, isBusy, isStillPossible, refund } = dialog;
   return (
     <ResponsiveDialog
       open={dialog.open === action}
@@ -61,6 +61,9 @@ export function ParcelActionDialog({ dialog, action, onClosed }: ParcelActionDia
       onClosed={onClosed}
     >
       <p>{t(`${action}.consequence`)}</p>
+      {action === "cancel" && isStillPossible && refund ? (
+        <p>{t("cancel.refund", { amount: refund })}</p>
+      ) : null}
       {problem ? <ProblemNotice problem={problem} /> : null}
       {action === "cancel" && isStillPossible ? <CancelFields {...dialog} /> : null}
       <div className={styles.dialogActions}>

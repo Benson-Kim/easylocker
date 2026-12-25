@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { pages } from "../../lib/navigation/entries";
 import { canOpen } from "../../lib/navigation/menu";
 import type { ParcelView } from "../../lib/navigation/parcelViews";
+import { switches } from "../../lib/switches";
 import { filtersFor } from "../parcels/model";
 import { ParcelList } from "../parcels/ParcelList";
 import type { ParcelFilters } from "../parcels/port";
@@ -19,7 +20,10 @@ export function ParcelsPage({ view = null }: { view?: ParcelView | null }) {
   const workspace = useWorkspace();
   const { organisation, outbox, online, filters, setFilters, parcelList, onSynced } = workspace;
   const { drafts, sending } = outbox;
-  const unsent = useMemo(() => unsentBookings(drafts, sending), [drafts, sending]);
+  const unsent = useMemo(
+    () => unsentBookings(drafts, sending, switches.payOnDelivery),
+    [drafts, sending],
+  );
   const shown = useMemo(() => (view ? filtersFor(view) : filters), [view, filters]);
   const onFilter = (next: ParcelFilters) => {
     setFilters(next);

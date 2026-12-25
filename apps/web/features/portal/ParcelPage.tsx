@@ -1,5 +1,6 @@
 "use client";
 
+import { switches } from "../../lib/switches";
 import { ParcelDetail } from "../parcel-detail/ParcelDetail";
 import { labelHref, likeHref } from "./model";
 import { Permitted } from "./Permitted";
@@ -16,6 +17,7 @@ export function ParcelPage({ parcelId }: { parcelId: string }) {
         parcelId={parcelId}
         online={online}
         canKeepPlace={canBook}
+        promisesRefund={switches.refundPromise}
         links={
           canBook
             ? {

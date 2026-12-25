@@ -64,6 +64,7 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
       note: answer.cancel_note,
     },
     canCancel: answer.can_cancel,
+    refundOnCancel: null,
     canRequestReturn: answer.can_request_return,
     needsContentsCheck: answer.contents_check_required,
     isDroppedOff: answer.drop_off_location_id !== null,

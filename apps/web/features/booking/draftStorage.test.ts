@@ -65,7 +65,7 @@ describe("drafts on this device", () => {
     now = 1_000;
     const storage = fakeStorage();
     const store = deviceDrafts(() => storage, new EventTarget(), clock);
-    const request = bookingRequest(doorForm, optionOf(), "address");
+    const request = bookingRequest(doorForm, optionOf(), "address", { payOnDelivery: true });
     const typed = { ...draft(), savedAt: now };
     const sent = { ...typed, attempt: { request, confirmedAt: now } };
     store.save(owner, sent);
@@ -227,7 +227,7 @@ describe("the key of a draft", () => {
   const [option] = quoteOf().options;
   if (!option) throw new Error("the sample quote has no option");
   const attempt = {
-    request: bookingRequest(doorForm, option, "a"),
+    request: bookingRequest(doorForm, option, "a", { payOnDelivery: true }),
     price: option.total,
     confirmedAt: 0,
   };

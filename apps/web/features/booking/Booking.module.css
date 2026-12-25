@@ -76,6 +76,27 @@
   border: var(--el-measure-edge-strong) dashed var(--el-tone-unknown-edge);
 }
 
+.notBooked {
+  border: var(--el-measure-edge-strong) dashed var(--el-tone-attention-edge);
+}
+
+.sign {
+  align-self: flex-start;
+  font-size: var(--el-shell-title-line);
+}
+
+.signBooked {
+  color: var(--el-tone-done-text);
+}
+
+.signSaved {
+  color: var(--el-tone-attention-text);
+}
+
+.signUnknown {
+  color: var(--el-tone-unknown-text);
+}
+
 .code {
   display: flex;
   flex-wrap: wrap;

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useMutation } from "../../lib/api/useMutation";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useLoad } from "../../lib/useLoad";
 import { actionProblem, needsReload, parcelScreen } from "./model";
@@ -29,10 +30,13 @@ export interface ParcelDetailOptions {
   /** Pages that can start from this parcel. One that is missing is not offered. */
   links?: ParcelLinks;
   startsAsking?: ParcelAction | null;
+  /** Whether refunds really run. The server still has to say so for each parcel. */
+  promisesRefund?: boolean;
 }
 
 export function useParcelDetail(options: ParcelDetailOptions) {
   const { port, parcelId, online, canKeepPlace, links = {}, startsAsking = null } = options;
+  const { promisesRefund = false } = options;
   const messages = useLanguage();
   const format = useTimeFormat();
   const load = useCallback((signal: AbortSignal) => port.load(parcelId, signal), [port, parcelId]);
@@ -102,6 +106,8 @@ export function useParcelDetail(options: ParcelDetailOptions) {
       isBusy: current.state.kind === "running",
       /** False when the newest copy says the moment for this has passed. */
       isStillPossible: open === "return" ? !!parcel?.canRequestReturn : !!parcel?.canCancel,
+      /** The fee that comes back, in words. Null while nobody can promise it. */
+      refund: promisesRefund && parcel?.refundOnCancel ? formatMoney(parcel.refundOnCancel) : null,
       reason,
       note,
       setReason,

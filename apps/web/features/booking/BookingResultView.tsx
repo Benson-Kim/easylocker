@@ -1,6 +1,13 @@
 "use client";
 
-import { PlusOutlined, PrinterOutlined, ReloadOutlined } from "@ant-design/icons";
+import {
+  CheckCircleFilled,
+  CloudUploadOutlined,
+  PlusOutlined,
+  PrinterOutlined,
+  QuestionCircleOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
 import { Button } from "antd";
 import type { ReactNode } from "react";
 
@@ -34,10 +41,26 @@ export interface BookingResultViewProps {
   onDiscard: () => void;
 }
 
-function Layout(props: { title: string; children: ReactNode; actions: ReactNode }) {
+/** Three outcomes that must never be taken for one another: each has a sign of its own. */
+const signs = {
+  booked: { Icon: CheckCircleFilled, className: styles.signBooked },
+  saved: { Icon: CloudUploadOutlined, className: styles.signSaved },
+  noReply: { Icon: QuestionCircleOutlined, className: styles.signUnknown },
+} as const;
+
+interface LayoutProps {
+  kind: BookingResult["kind"];
+  title: string;
+  children: ReactNode;
+  actions: ReactNode;
+}
+
+function Layout(props: LayoutProps) {
   const heading = useArrival();
+  const { Icon, className } = signs[props.kind];
   return (
     <div className={styles.page}>
+      <Icon aria-hidden className={`${styles.sign} ${className}`} />
       <PageHeader title={props.title} headingRef={heading} />
       <div className={styles.layout}>
         <div className={styles.main}>{props.children}</div>
@@ -65,6 +88,7 @@ function Booked({ result, form, dropOff, labelHref, onAnother }: Of<"booked">) {
   ];
   return (
     <Layout
+      kind="booked"
       title={t("book.done.title")}
       actions={
         <>
@@ -113,6 +137,7 @@ function Saved({ result, form, onAnother }: Of<"saved">) {
   const format = useTimeFormat();
   return (
     <Layout
+      kind="saved"
       title={t("book.saved.title")}
       actions={
         <>
@@ -125,10 +150,11 @@ function Saved({ result, form, onAnother }: Of<"saved">) {
         </>
       }
     >
-      <div className={styles.card}>
+      <div className={`${styles.card} ${styles.notBooked}`}>
         <div>
           <StatusTag domain="sync" code="NOT_SENT" />
         </div>
+        <p className={styles.strong}>{t("book.saved.body")}</p>
         <DetailList
           items={[
             { label: t("book.to"), value: form.name.trim() },
@@ -136,7 +162,6 @@ function Saved({ result, form, onAnother }: Of<"saved">) {
             { label: t("book.savedAt"), value: format.time(result.savedAt) },
           ]}
         />
-        <p>{t("book.saved.body")}</p>
         <p>{t(result.isKept ? "book.saved.next" : "book.saved.notKept")}</p>
       </div>
     </Layout>
@@ -149,6 +174,7 @@ function NoReply({ result, form, isAsking, onAskAgain, onAnother, onDiscard }: O
   const { isTooOldToAsk, sentAt } = result;
   return (
     <Layout
+      kind="noReply"
       title={t("book.noReply.title")}
       actions={
         <>

@@ -112,6 +112,8 @@ describe("the form", () => {
   });
 });
 
+const offered = { payOnDelivery: true };
+
 describe("what is sent", () => {
   test("a price is asked for only when there is enough to price", () => {
     expect(quoteRequestOf({ ...doorForm, toArea: " " })).toBeNull();
@@ -125,16 +127,16 @@ describe("what is sent", () => {
 
   test("a locker never carries pay on delivery", () => {
     const form = { ...doorForm, payOnDelivery: "1,500" };
-    expect(payOnDeliveryOf(form)).toBe("1500");
-    expect(payOnDeliveryOf({ ...form, kind: "LOCKER" })).toBe("0");
+    expect(payOnDeliveryOf(form, offered)).toBe("1500");
+    expect(payOnDeliveryOf({ ...form, kind: "LOCKER" }, offered)).toBe("0");
   });
 
   test("a booking names one destination", () => {
-    expect(bookingRequest(doorForm, option, "address-1").destination).toEqual({
+    expect(bookingRequest(doorForm, option, "address-1", offered).destination).toEqual({
       kind: "DOOR",
       id: "address-1",
     });
-    expect(() => bookingRequest(doorForm, option, null)).toThrow();
+    expect(() => bookingRequest(doorForm, option, null, offered)).toThrow();
   });
 });
 

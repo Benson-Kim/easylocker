@@ -138,7 +138,7 @@ const parcelView = {
   size: { length_mm: 300, width_mm: 200, height_mm: 100, weight_g: 2000 },
   contents: "Two dresses",
   declared_value: "2400.00",
-  pay_on_delivery: "0.00",
+  pay_on_delivery: "2400.00",
   price: { currency: "KES", total: "250.00", lines: [] },
   handoffs: [],
   has_earlier_handoffs: false,
@@ -283,6 +283,11 @@ describe("the session", () => {
     const name = await screen.findByLabelText<HTMLInputElement>("Recipient’s name");
     expect(name.value).toBe("Achieng Odhiambo");
     expect(screen.getByLabelText<HTMLInputElement>("Address").value).toBe("House 14");
+    expect(screen.getAllByText("Pay on delivery is not available yet.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^The amount to collect, KES.2,400, will be removed$/)).toHaveLength(
+      2,
+    );
+    expect(screen.queryByLabelText(/Amount the recipient pays you/)).toBeNull();
     expect(api.mock.calls.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
   });
 

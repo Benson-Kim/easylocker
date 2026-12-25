@@ -32,6 +32,7 @@ const states = {
   result: { label: "demo.state.result" },
   unknown: { label: "demo.state.unknown" },
   offline: { label: "demo.state.offline", sync: "offlineEmpty" },
+  noPayOnDelivery: { label: "demo.state.noPayOnDelivery" },
   unfinished: { label: "demo.state.unfinished" },
   draftSaved: { label: "demo.state.draftSaved", sync: "offlineEmpty" },
   notActive: { label: "demo.state.notActive" },
@@ -55,6 +56,7 @@ const settings: Partial<Record<State, Setting>> = {
   },
   tooBig: { startsAt: "destination", form: { ...sampleForm, kind: "LOCKER" } },
   error: { startsAt: "service" },
+  noPayOnDelivery: { startsAt: "destination" },
   review: { startsAt: "review" },
   priceChanged: { startsAt: "review", outcome: "priceChanged", isPressed: true },
   mustPrepay: { startsAt: "review", outcome: "mustPrepay", isPressed: true },
@@ -85,6 +87,7 @@ function Form({ state, online }: { state: State; online: boolean }) {
       startsAt={round === 0 ? startsAt : "recipient"}
       takesFocus={round > 0}
       collectionArea={collectionArea}
+      offersPayOnDelivery={state !== "noPayOnDelivery"}
       onSessionLost={nothing}
       access={{ canPick: true, canSave: true, canSetCollection: true }}
       labelHref={() => "/parcels/sample-6/label"}

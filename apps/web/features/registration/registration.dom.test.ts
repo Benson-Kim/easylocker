@@ -113,6 +113,15 @@ describe("registering", () => {
     expect(onRegistered).toHaveBeenCalledWith("o1");
   });
 
+  test("a phone may fill in the person's own details, and never the tax number", async () => {
+    openForm();
+    await press(button("Next: your details"));
+    const hints = ["name", "phone", "email", "taxNumber"].map((name) =>
+      document.querySelector(`input[name=${name}]`)?.getAttribute("autocomplete"),
+    );
+    expect(hints).toEqual(["name", "tel", "email", "off"]);
+  });
+
   test("stops at what is missing", async () => {
     openForm();
     await press(screen.getByRole("radio", { name: /A business/ }));

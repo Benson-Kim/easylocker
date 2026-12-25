@@ -46,7 +46,10 @@ test("a booking names the quote, the whole option id and an address in the quote
   const [option] = quote.options;
   if (!option) throw new Error("no option");
   await port.enterAddress({ area: "Thika", text: "House 9", landmark: null }, "address-key");
-  await port.book(bookingRequest(doorForm, option, "address"), "booking-key");
+  await port.book(
+    bookingRequest(doorForm, option, "address", { payOnDelivery: true }),
+    "booking-key",
+  );
 
   const sent = (path: string) => {
     const call = fetch.mock.calls.find(([url]) => url === path);

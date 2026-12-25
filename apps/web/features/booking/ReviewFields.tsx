@@ -10,9 +10,9 @@ import { reviewParts } from "./review";
 import type { BookingWorkflow } from "./useBooking";
 
 export function ReviewFields({ workflow }: { workflow: BookingWorkflow }) {
-  const { form, option, steps, isSending, changeSection } = workflow;
+  const { form, rules, option, steps, isSending, changeSection } = workflow;
   const { t } = useLanguage();
-  return reviewParts(form, option, { t }).map(({ section, items }) => (
+  return reviewParts(form, rules, option, { t }).map(({ section, items }) => (
     <Section
       key={section}
       title={t(`book.section.${section}`)}

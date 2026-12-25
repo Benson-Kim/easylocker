@@ -62,6 +62,8 @@ export interface ParcelDetails {
   failedAttempts: number;
   cancellation: { reason: CancelReason; note: string | null } | null;
   canCancel: boolean;
+  /** What the server says comes back on cancelling. Null while it says nothing about that. */
+  refundOnCancel: Money | null;
   canRequestReturn: boolean;
   /** Whoever takes the parcel has to see what is inside before it is sealed. */
   needsContentsCheck: boolean;
