@@ -174,6 +174,11 @@ def parcel_filter(
     )
 
 
+def _takes_pay_on_delivery(uow: UnitOfWork, partners: ParcelPartners) -> bool:
+    queries = parcel_queries(uow.session, partners, uow.context.now())
+    return queries.takes_pay_on_delivery(uow.context.actor)
+
+
 @router.get("", response_model=ParcelPage, dependencies=[requires(Permission.PARCELS_READ)])
 def list_parcels(
     reads: SignedInReads,
@@ -183,9 +188,16 @@ def list_parcels(
 ) -> Any:
     """Newest first. `search` takes a tracking number, a phone number, its last four digits, or
     words of the recipient's name."""
-    return reads.run_recorded(
-        lambda uow: show_parcels(uow, partners, wanted, paging), view=ParcelPage
-    )
+
+    def found(uow: UnitOfWork) -> dict[str, Any]:
+        page = show_parcels(uow, partners, wanted, paging)
+        return {
+            "items": page.items,
+            "next_cursor": page.next_cursor,
+            "pay_on_delivery_available": _takes_pay_on_delivery(uow, partners),
+        }
+
+    return reads.run_recorded(found, view=ParcelPage)
 
 
 @router.get(
@@ -213,7 +225,7 @@ def book(
     """Refused with `price_changed` when the price moved: `details` then holds the new quote_id
     and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when
     the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was
-    told that too often.
+    told that too often. Refused with `till_needed` when the seller has no till on file yet.
 
     A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and
     `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the
@@ -223,7 +235,10 @@ def book(
     rules = kernel.read(lambda session: partners.rules(session, now).of(actor.organisation_id))
     throttle.booking(actor, rules)
     return writes.run(
-        lambda uow: booking_receipt(book_parcel(uow, partners, throttle).handle(command)),
+        lambda uow: booking_receipt(
+            book_parcel(uow, partners, throttle).handle(command),
+            takes_pay_on_delivery=_takes_pay_on_delivery(uow, partners),
+        ),
         permit=lambda uow: book_parcel(uow, partners, throttle).permit(),
         view=BookingReceipt,
         status_code=201,

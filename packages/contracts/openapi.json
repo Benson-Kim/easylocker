@@ -428,6 +428,22 @@
         "title": "AgreedTermsItem",
         "type": "object"
       },
+      "AnswerRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "AnswerRequest",
+        "type": "object"
+      },
       "ApprovalItem": {
         "description": "Two people agreed once `status` is `approved`: `requested_by` and `decided_by`.",
         "properties": {
@@ -844,6 +860,30 @@
             "title": "Pay On Delivery",
             "type": "string"
           },
+          "pay_on_delivery_available": {
+            "description": "Whether your organisation can book with pay on delivery now. False until its till is on file.",
+            "title": "Pay On Delivery Available",
+            "type": "boolean"
+          },
+          "pay_on_delivery_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "EXPECTED",
+                  "CLAIMED_PAID",
+                  "CONFIRMED",
+                  "DISPUTED",
+                  "WAIVED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nothing is to be paid on delivery.",
+            "title": "Pay On Delivery Status"
+          },
           "pickup_area": {
             "anyOf": [
               {
@@ -910,6 +950,8 @@
           "destination_kind",
           "price",
           "pay_on_delivery",
+          "pay_on_delivery_status",
+          "pay_on_delivery_available",
           "pickup_area",
           "drop_off_location_id",
           "contents_check_required"
@@ -1071,6 +1113,17 @@
         "title": "CloseGapRequest",
         "type": "object"
       },
+      "CodStatus": {
+        "enum": [
+          "EXPECTED",
+          "CLAIMED_PAID",
+          "CONFIRMED",
+          "DISPUTED",
+          "WAIVED"
+        ],
+        "title": "CodStatus",
+        "type": "string"
+      },
       "CodeRequestView": {
         "properties": {
           "valid_for_seconds": {
@@ -1113,6 +1166,16 @@
         ],
         "title": "CollectionAddressView",
         "type": "object"
+      },
+      "ConfirmedBy": {
+        "description": "Where a confirmation came from. A field device is not among them.",
+        "enum": [
+          "seller_session",
+          "seller_ussd",
+          "till_integration"
+        ],
+        "title": "ConfirmedBy",
+        "type": "string"
       },
       "DayExceptionItem": {
         "properties": {
@@ -4521,6 +4584,33 @@
         "title": "NewSeller",
         "type": "object"
       },
+      "NewTill": {
+        "additionalProperties": false,
+        "description": "version is 0 when there is none yet.",
+        "properties": {
+          "till": {
+            "examples": [
+              "55 501"
+            ],
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Till",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "till"
+        ],
+        "title": "NewTill",
+        "type": "object"
+      },
       "NotOffered": {
         "enum": [
           "no_rate",
@@ -4985,6 +5075,24 @@
             "title": "Pay On Delivery",
             "type": "string"
           },
+          "pay_on_delivery_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "EXPECTED",
+                  "CLAIMED_PAID",
+                  "CONFIRMED",
+                  "DISPUTED",
+                  "WAIVED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay On Delivery Status"
+          },
           "recipient_name": {
             "title": "Recipient Name",
             "type": "string"
@@ -5030,6 +5138,7 @@
           "recipient_name",
           "destination",
           "pay_on_delivery",
+          "pay_on_delivery_status",
           "currency"
         ],
         "title": "ParcelItem",
@@ -5059,12 +5168,18 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "pay_on_delivery_available": {
+            "description": "Whether your organisation can book with pay on delivery now. False until its till is on file.",
+            "title": "Pay On Delivery Available",
+            "type": "boolean"
           }
         },
         "required": [
           "as_of",
           "items",
-          "next_cursor"
+          "next_cursor",
+          "pay_on_delivery_available"
         ],
         "title": "ParcelPage",
         "type": "object"
@@ -5223,6 +5338,19 @@
             "title": "Created At",
             "type": "string"
           },
+          "deadline_paused_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while the time to collect stands still, because the recipient says they paid and the seller has not answered.",
+            "title": "Deadline Paused Since"
+          },
           "declared_value": {
             "anyOf": [
               {
@@ -5284,6 +5412,30 @@
           "pay_on_delivery": {
             "title": "Pay On Delivery",
             "type": "string"
+          },
+          "pay_on_delivery_available": {
+            "description": "Whether your organisation can book with pay on delivery now. False until its till is on file.",
+            "title": "Pay On Delivery Available",
+            "type": "boolean"
+          },
+          "pay_on_delivery_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "EXPECTED",
+                  "CLAIMED_PAID",
+                  "CONFIRMED",
+                  "DISPUTED",
+                  "WAIVED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nothing is to be paid on delivery.",
+            "title": "Pay On Delivery Status"
           },
           "pickup_area": {
             "anyOf": [
@@ -5398,12 +5550,15 @@
           "destination",
           "price",
           "pay_on_delivery",
+          "pay_on_delivery_status",
+          "pay_on_delivery_available",
           "pickup_area",
           "drop_off_location_id",
           "contents_check_required",
           "refused_goods_version",
           "failed_attempts",
           "pickup_deadline",
+          "deadline_paused_since",
           "delivered_at",
           "returned_at",
           "cancel_reason",
@@ -5474,6 +5629,605 @@
         "title": "PartyView",
         "type": "object"
       },
+      "PaymentAnswered": {
+        "description": "Kept whole for a repeat, so it has nothing personal in it.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "disputed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disputed At"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CodStatus"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "waive_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaiveReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived At"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "version",
+          "status",
+          "confirmed_at",
+          "disputed_at",
+          "waived_at",
+          "waive_reason"
+        ],
+        "title": "PaymentAnswered",
+        "type": "object"
+      },
+      "PaymentItem": {
+        "description": "A recipient pays `payee_till`, which is the seller's own till as it was at booking. Nobody\nhas checked whose till it is.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "claimed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When we heard that the recipient says they paid. It proves nothing.",
+            "title": "Claimed At"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "confirmed_by_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "disputed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disputed At"
+          },
+          "disputed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disputed By"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "parcel_status": {
+            "title": "Parcel Status",
+            "type": "string"
+          },
+          "payee_till": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None on a parcel that was booked before tills were kept.",
+            "title": "Payee Till"
+          },
+          "pickup_deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Deadline"
+          },
+          "recipient_name": {
+            "title": "Recipient Name",
+            "type": "string"
+          },
+          "recipient_told_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the recipient was told to wait or leave. Their time to collect stands still from then until the answer.",
+            "title": "Recipient Told At"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CodStatus"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "waive_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waive Note"
+          },
+          "waive_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaiveReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived At"
+          },
+          "waived_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived By"
+          },
+          "with_support_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Support Since"
+          }
+        },
+        "required": [
+          "parcel_id",
+          "seller_id",
+          "version",
+          "status",
+          "tracking_number",
+          "parcel_status",
+          "recipient_name",
+          "pickup_deadline",
+          "amount",
+          "currency",
+          "payee_till",
+          "created_at",
+          "claimed_at",
+          "recipient_told_at",
+          "with_support_since",
+          "confirmed_at",
+          "confirmed_by_kind",
+          "confirmed_by",
+          "disputed_at",
+          "disputed_by",
+          "waived_at",
+          "waived_by",
+          "waive_reason",
+          "waive_note"
+        ],
+        "title": "PaymentItem",
+        "type": "object"
+      },
+      "PaymentPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "PaymentPage",
+        "type": "object"
+      },
+      "PaymentView": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "claimed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When we heard that the recipient says they paid. It proves nothing.",
+            "title": "Claimed At"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "confirmed_by_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "disputed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disputed At"
+          },
+          "disputed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disputed By"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "parcel_status": {
+            "title": "Parcel Status",
+            "type": "string"
+          },
+          "payee_till": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None on a parcel that was booked before tills were kept.",
+            "title": "Payee Till"
+          },
+          "pickup_deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Deadline"
+          },
+          "recipient_name": {
+            "title": "Recipient Name",
+            "type": "string"
+          },
+          "recipient_told_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the recipient was told to wait or leave. Their time to collect stands still from then until the answer.",
+            "title": "Recipient Told At"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CodStatus"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "waive_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waive Note"
+          },
+          "waive_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaiveReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived At"
+          },
+          "waived_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived By"
+          },
+          "with_support_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Support Since"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "seller_id",
+          "version",
+          "status",
+          "tracking_number",
+          "parcel_status",
+          "recipient_name",
+          "pickup_deadline",
+          "amount",
+          "currency",
+          "payee_till",
+          "created_at",
+          "claimed_at",
+          "recipient_told_at",
+          "with_support_since",
+          "confirmed_at",
+          "confirmed_by_kind",
+          "confirmed_by",
+          "disputed_at",
+          "disputed_by",
+          "waived_at",
+          "waived_by",
+          "waive_reason",
+          "waive_note"
+        ],
+        "title": "PaymentView",
+        "type": "object"
+      },
       "Permission": {
         "description": "Everything a person can be allowed to do. A feature adds its own here, and identity says\nwhich roles hold it. Clients receive these values and build their menus from them.",
         "enum": [
@@ -5511,6 +6265,7 @@
           "parcels.cancel",
           "parcels.read",
           "parcels.return",
+          "pay_on_delivery.answer",
           "payments.read",
           "recipients.manage",
           "platform_rates.manage",
@@ -8495,6 +9250,95 @@
           "effective_from"
         ],
         "title": "TermsReplacement",
+        "type": "object"
+      },
+      "TillView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "pay_on_delivery_available": {
+            "description": "Whether your organisation can book with pay on delivery now.",
+            "title": "Pay On Delivery Available",
+            "type": "boolean"
+          },
+          "till": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As it was typed. Nobody has checked whose it is.",
+            "title": "Till"
+          },
+          "version": {
+            "description": "0 while there is no till.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "version",
+          "till",
+          "pay_on_delivery_available",
+          "changed_at"
+        ],
+        "title": "TillView",
+        "type": "object"
+      },
+      "WaiveReason": {
+        "enum": [
+          "PAID_ANOTHER_WAY",
+          "AGREED_WITH_RECIPIENT",
+          "WRONG_AMOUNT",
+          "OTHER"
+        ],
+        "title": "WaiveReason",
+        "type": "string"
+      },
+      "WaiverRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "description": "Needed when the reason is `OTHER`.",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/WaiveReason"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "WaiverRequest",
         "type": "object"
       },
       "WeekdayHoursItem": {
@@ -14208,7 +15052,7 @@
         ]
       },
       "post": {
-        "description": "Refused with `price_changed` when the price moved: `details` then holds the new quote_id\nand option_id, and the amounts before and after. Refused with `recipient_must_prepay` when\nthe recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was\ntold that too often.\n\nA new seller also hears `daily_parcel_limit`, `declared_value_too_high` and\n`staffed_point_needed`. `details` then holds the limit. `contents_refused` names the\ncategories, and `pickup_area_mismatch` the two areas.",
+        "description": "Refused with `price_changed` when the price moved: `details` then holds the new quote_id\nand option_id, and the amounts before and after. Refused with `recipient_must_prepay` when\nthe recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was\ntold that too often. Refused with `till_needed` when the seller has no till on file yet.\n\nA new seller also hears `daily_parcel_limit`, `declared_value_too_high` and\n`staffed_point_needed`. `details` then holds the limit. `contents_refused` names the\ncategories, and `pickup_area_mismatch` the two areas.",
         "operationId": "book_parcels_post",
         "parameters": [
           {
@@ -14794,6 +15638,595 @@
         "summary": "Ask For Return",
         "tags": [
           "parcels"
+        ]
+      }
+    },
+    "/pay-on-delivery": {
+      "get": {
+        "description": "Payments that are not settled, oldest booking first. `status=CLAIMED_PAID` are the ones a\nrecipient waits for. `with_support` leaves those the seller has not answered in a day.",
+        "operationId": "list_payments_pay_on_delivery_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "$ref": "#/components/schemas/CodStatus"
+              },
+              "maxItems": 5,
+              "title": "Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "with_support",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "With Support",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Payments",
+        "tags": [
+          "pay on delivery"
+        ]
+      }
+    },
+    "/pay-on-delivery/till": {
+      "get": {
+        "description": "Ask this before you offer pay on delivery.",
+        "operationId": "read_till_pay_on_delivery_till_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TillView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Till",
+        "tags": [
+          "pay on delivery"
+        ]
+      },
+      "put": {
+        "description": "Where buyers pay for later bookings. Booked parcels keep the till they were booked with.\nRefused with `proof_needed` unless you signed in within the last 15 minutes, and with\n`invalid_till` when it does not look like a till number. Every administrator is told.",
+        "operationId": "set_till_pay_on_delivery_till_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTill"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TillView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Set Till",
+        "tags": [
+          "pay on delivery"
+        ]
+      }
+    },
+    "/pay-on-delivery/{parcel_id}": {
+      "get": {
+        "operationId": "read_payment_pay_on_delivery__parcel_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Payment",
+        "tags": [
+          "pay on delivery"
+        ]
+      }
+    },
+    "/pay-on-delivery/{parcel_id}/confirm": {
+      "post": {
+        "description": "You see the money in your till. The parcel can then be handed over, and this cannot be\ntaken back.",
+        "operationId": "confirm_pay_on_delivery__parcel_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentAnswered"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Confirm",
+        "tags": [
+          "pay on delivery"
+        ]
+      }
+    },
+    "/pay-on-delivery/{parcel_id}/dispute": {
+      "post": {
+        "description": "The recipient says they paid, and you did not receive it. The parcel stays where it is.\nAfter this it can only be waived.",
+        "operationId": "dispute_pay_on_delivery__parcel_id__dispute_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentAnswered"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Dispute",
+        "tags": [
+          "pay on delivery"
+        ]
+      }
+    },
+    "/pay-on-delivery/{parcel_id}/waive": {
+      "post": {
+        "description": "You let the parcel go without this payment. This cannot be taken back.",
+        "operationId": "waive_pay_on_delivery__parcel_id__waive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaiverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentAnswered"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Waive",
+        "tags": [
+          "pay on delivery"
         ]
       }
     },

@@ -186,6 +186,28 @@ GRANTS_WRONG_TRIES_WINDOW_MINUTES = SettingKey(
     60,
     in_use=True,
 )
+PAY_ON_DELIVERY_REMIND_SELLER_MINUTES = SettingKey(
+    "pay_on_delivery.remind_seller_minutes",
+    "How long after a recipient says they paid the seller is reminded to answer.",
+    WholeNumber(1, 240),
+    5,
+    in_use=True,
+)
+PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES = SettingKey(
+    "pay_on_delivery.wait_or_leave_minutes",
+    "How long after a recipient says they paid they are told to wait or leave without the parcel."
+    " Their time to collect then stands still until the seller answers.",
+    WholeNumber(1, 24 * 60),
+    15,
+    in_use=True,
+)
+PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS = SettingKey(
+    "pay_on_delivery.support_after_hours",
+    "How long after a recipient says they paid support takes over asking the seller.",
+    WholeNumber(1, 24 * 14),
+    24,
+    in_use=True,
+)
 PRICING_CURRENCY = SettingKey(
     "pricing.currency",
     "The currency every quote is made in.",
@@ -261,6 +283,9 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     SELLERS_MAX_DECLARED_VALUE,
     SELLERS_PARCELS_PER_DAY,
     SELLERS_STAFFED_FIRST_PARCELS,
+    PAY_ON_DELIVERY_REMIND_SELLER_MINUTES,
+    PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS,
+    PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES,
     PRICING_CURRENCY,
     PRICING_QUOTE_VALID_MINUTES,
     CUSTODY_CLOCK_SKEW_MINUTES,

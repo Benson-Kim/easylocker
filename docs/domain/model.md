@@ -70,7 +70,7 @@ erDiagram
 
 ## 2. Parties
 
-**seller_profile** — `organisation_id → U`, `default_till text?` (payee for pay-on-delivery), `fee_balance num`, `currency`, `prepay_required bool`.
+**seller_profile** **v** — `organisation_id → U`, `default_till text` (payee for pay-on-delivery; 5 to 7 digits; not verified). `fee_balance num`, `currency` and `prepay_required bool` come with the platform fee.
 
 **carrier_profile** — `organisation_id → U`, `accepts_platform_jobs bool`, `waybill_prefix text?`, `plan text?`.
 
@@ -192,7 +192,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **release_entitlement** — `parcel_id →`, `payment_id → U`, `valid_until ts`, `used_at ts?`, `pushed_to_device_at ts?`.
 
-**cod_record** **v** — `parcel_id → U`, `expected num`, `currency`, `payee_till text`, `status text`, `claimed_at ts?`, `confirmed_at ts?`, `confirmed_by_kind text?` (seller_session, seller_ussd, till_integration), `confirmed_by_id uuid?`, `provider_reference text?`. Holds no balance.
+**cod_record** **v** — `parcel_id → U`, `seller_organisation_id → I`, `expected num`, `currency`, `payee_till text?` (as it was at booking; empty on parcels booked before tills were kept), `status text`, `claimed_at ts?`, `claim_event_id uuid?` (the device event), `seller_reminded_at ts?`, `recipient_told_at ts?`, `with_support_since ts?`, `confirmed_at ts?`, `confirmed_by_kind text?` (seller_session, seller_ussd, till_integration), `confirmed_by_id →?`, `disputed_at ts?`, `disputed_by_id →?`, `waived_at ts?`, `waived_by_id →?`, `waive_reason text?`, `waive_note text?`. Holds no balance. Checks: `expected > 0`; each status has its time and its person. A `provider_reference` comes with the till integration.
 
 **settlement_statement** — `organisation_id →`, `period daterange` (**U** together), `status text`, `totals json`, `document_id →?`.
 

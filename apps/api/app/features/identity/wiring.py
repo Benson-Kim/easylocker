@@ -30,11 +30,15 @@ from app.features.identity.commands.organisations import OrganisationCommands
 from app.features.identity.commands.review import SellerReviews
 from app.features.identity.commands.sign_in import PasswordCheck, SignInCommands
 from app.features.identity.commands.throttle import Quota, SignInThrottle
+from app.features.identity.domain.notices import Notice
+from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind
+from app.features.identity.events import NOTICE_DUE
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
 from app.features.identity.queries import IdentityQueries
 from app.shared.clock import Clock
 from app.shared.limits import RateLimiter
+from app.shared.ports import Subject
 from app.shared.secret import Secret
 from app.shared.settings import Settings
 from app.shared.uow import Transactions, UnitOfWork
@@ -170,6 +174,22 @@ def code_commands(uow: UnitOfWork, codes: Codes) -> CodeCommands:
     return CodeCommands(
         uow.context, SqlUsers(uow.session), SqlLoginCodes(uow.session), codes, uow.audit
     )
+
+
+def signed_in_recently(uow: UnitOfWork, token: Secret) -> bool:
+    """For a change that a stolen or forgotten sign-in must not be enough for."""
+    session = SqlSessions(uow.session).by_token_locked(RandomTokens().hash(token))
+    return session is not None and session.is_fresh(uow.context.now())
+
+
+def tell_till_changed(uow: UnitOfWork, seller_id: UUID) -> int:
+    """Every administrator of the seller, whoever made the change."""
+    role = ADMINISTRATORS[OrganisationKind.SELLER]
+    people = SqlMemberships(uow.session).active_holders(seller_id, role)
+    for user_id in people:
+        payload = {"notice": Notice.TILL_CHANGED.value}
+        uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", user_id))
+    return len(people)
 
 
 def phone_of(uow: UnitOfWork, user_id: UUID) -> Secret | None:

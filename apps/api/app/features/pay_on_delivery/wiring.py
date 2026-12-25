@@ -1,0 +1,151 @@
+from collections.abc import Callable, Collection
+from dataclasses import dataclass
+from datetime import timedelta
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.features.parcels.commands.disclosure import DisclosureLog, Shown
+from app.features.parcels.queries import recipient_contact
+from app.features.pay_on_delivery.adapters import (
+    LockedParcels,
+    SqlCodRecords,
+    SqlTills,
+    TimesFromSettings,
+)
+from app.features.pay_on_delivery.commands.answering import Answering
+from app.features.pay_on_delivery.commands.chasing import Chasing
+from app.features.pay_on_delivery.commands.expecting import Expecting
+from app.features.pay_on_delivery.commands.till import TillCommands
+from app.features.pay_on_delivery.domain.record import CodStatus
+from app.features.pay_on_delivery.policy import PayOnDeliveryPolicy
+from app.features.pay_on_delivery.ports import (
+    RecipientUpdate,
+    SellerAdministrators,
+    SellerReminder,
+)
+from app.features.pay_on_delivery.queries import PaymentCard, PayOnDeliveryQueries
+from app.features.settings.queries import SqlSettingValues
+from app.shared.clock import Clock
+from app.shared.jobs import Job, job_context
+from app.shared.pagination import Page, PageRequest
+from app.shared.scope import Scope
+from app.shared.uow import Transactions, UnitOfWork
+
+DUE_AT_ONCE = 100
+ROLL_OUT = timedelta(days=2)
+"""How far back parcels are looked at that the previous release may have booked."""
+
+
+@dataclass(frozen=True)
+class TillPartners:
+    administrators: Callable[[UnitOfWork], SellerAdministrators]
+
+
+def expecting(uow: UnitOfWork) -> Expecting:
+    return Expecting(uow.context, SqlCodRecords(uow.session), uow.audit)
+
+
+def answering(uow: UnitOfWork) -> Answering:
+    return Answering(
+        uow.context,
+        PayOnDeliveryPolicy(),
+        LockedParcels(uow),
+        SqlCodRecords(uow.session),
+        uow.audit,
+        uow.outbox,
+    )
+
+
+def chasing(uow: UnitOfWork) -> Chasing:
+    return Chasing(
+        uow.context, LockedParcels(uow), SqlCodRecords(uow.session), uow.audit, uow.outbox
+    )
+
+
+def till_commands(uow: UnitOfWork, partners: TillPartners) -> TillCommands:
+    return TillCommands(
+        uow.context,
+        PayOnDeliveryPolicy(),
+        SqlTills(uow.session),
+        partners.administrators(uow),
+        uow.audit,
+    )
+
+
+def pay_on_delivery_queries(session: Session) -> PayOnDeliveryQueries:
+    return PayOnDeliveryQueries(session, PayOnDeliveryPolicy())
+
+
+def show_payments(
+    uow: UnitOfWork, statuses: Collection[CodStatus], paging: PageRequest, *, with_support: bool
+) -> Page[PaymentCard]:
+    """For a person. When staff read about another organisation's recipients, the record of it
+    commits before the page is sent."""
+    queries = pay_on_delivery_queries(uow.session)
+    page = queries.page(uow.context.actor, statuses, paging, with_support=with_support)
+    shown = [Shown(item.parcel_id, item.seller_id) for item in page.items]
+    DisclosureLog(uow.context, uow.audit).listed("parcels", shown, None)
+    return page
+
+
+def show_payment(uow: UnitOfWork, parcel_id: UUID) -> PaymentCard:
+    found = pay_on_delivery_queries(uow.session).one(uow.context.actor, parcel_id)
+    shown = Shown(found.parcel_id, found.seller_id)
+    DisclosureLog(uow.context, uow.audit).opened("parcels", shown)
+    return found
+
+
+def seller_reminder(uow: UnitOfWork, parcel_id: UUID) -> SellerReminder | None:
+    """None once the seller has answered."""
+    record = SqlCodRecords(uow.session).find(parcel_id)
+    contact = recipient_contact(uow.session, parcel_id)
+    if record is None or contact is None or not record.awaits_answer:
+        return None
+    return SellerReminder(record.seller_id, parcel_id, contact[0], record.expected)
+
+
+def recipient_update(uow: UnitOfWork, parcel_id: UUID, *, answered: bool) -> RecipientUpdate | None:
+    """None when it is no longer true, or when nobody told the recipient to wait."""
+    record = SqlCodRecords(uow.session).find(parcel_id)
+    contact = recipient_contact(uow.session, parcel_id)
+    if record is None or contact is None or not record.was_told_to_wait:
+        return None
+    if record.awaits_answer == answered:
+        return None
+    return RecipientUpdate(parcel_id, contact[0], contact[1], record.status)
+
+
+def chase_answers(transactions: Transactions, clock: Clock) -> int:
+    """One transaction for each parcel. All of them use the times that are in force now."""
+    with transactions.sessions() as session:
+        times = TimesFromSettings(SqlSettingValues(session)).at(clock.now())
+        due = SqlCodRecords(session).due(times, clock.now(), DUE_AT_ONCE)
+    taken = 0
+    for parcel_id in due:
+        with transactions.begin(job_context(clock)) as uow:
+            taken += chasing(uow).chase(parcel_id, times)
+    return taken
+
+
+def record_missing(transactions: Transactions, clock: Clock) -> int:
+    """The release before this one books without writing down who is paid. Its parcels would have
+    no payment to confirm. Remove this job in the next release."""
+    with transactions.sessions() as session:
+        found = SqlCodRecords(session).missing(clock.now() - ROLL_OUT, DUE_AT_ONCE)
+    added = 0
+    for payment in found:
+        with transactions.begin(job_context(clock)) as uow:
+            parcel = LockedParcels(uow).lock(payment.parcel_id)
+            owned = SqlCodRecords(uow.session).is_owned(
+                Scope.all_organisations(), payment.parcel_id
+            )
+            if parcel is None or owned:
+                continue
+            expecting(uow).expect(payment.parcel_id, payment.seller_id, payment.expected, None)
+            added += 1
+    return added
+
+
+CHASE_ANSWERS = Job("pay_on_delivery.chase_answers", chase_answers)
+RECORD_MISSING = Job("pay_on_delivery.record_missing", record_missing)

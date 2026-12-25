@@ -1,3 +1,10 @@
+/** WaiveReason */
+export type WaiveReason =
+  | "PAID_ANOTHER_WAY"
+  | "AGREED_WITH_RECIPIENT"
+  | "WRONG_AMOUNT"
+  | "OTHER";
+
 /** Service */
 export type Service = "same_day" | "next_day" | "standard";
 
@@ -84,6 +91,7 @@ export type Permission =
   | "parcels.cancel"
   | "parcels.read"
   | "parcels.return"
+  | "pay_on_delivery.answer"
   | "payments.read"
   | "recipients.manage"
   | "platform_rates.manage"
@@ -242,6 +250,20 @@ export type DestinationKind = "door" | "point" | "locker";
 
 /** Decision */
 export type Decision = "approved" | "rejected" | "suspended" | "reinstated";
+
+/**
+ * ConfirmedBy
+ * Where a confirmation came from. A field device is not among them.
+ */
+export type ConfirmedBy = "seller_session" | "seller_ussd" | "till_integration";
+
+/** CodStatus */
+export type CodStatus =
+  | "EXPECTED"
+  | "CLAIMED_PAID"
+  | "CONFIRMED"
+  | "DISPUTED"
+  | "WAIVED";
 
 /** CardStatus */
 export type CardStatus = "draft" | "published" | "retired";
@@ -455,6 +477,16 @@ export interface AgreedTermsItem {
   max_parcels: number;
 }
 
+/** AnswerRequest */
+export interface AnswerRequest {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /**
  * ApprovalItem
  * Two people agreed once `status` is `approved`: `requested_by` and `decided_by`.
@@ -650,6 +682,22 @@ export interface BookingReceipt {
   id: string;
   /** Pay On Delivery */
   pay_on_delivery: string;
+  /**
+   * Pay On Delivery Available
+   * Whether your organisation can book with pay on delivery now. False until its till is on file.
+   */
+  pay_on_delivery_available: boolean;
+  /**
+   * Pay On Delivery Status
+   * Null when nothing is to be paid on delivery.
+   */
+  pay_on_delivery_status:
+    | "EXPECTED"
+    | "CLAIMED_PAID"
+    | "CONFIRMED"
+    | "DISPUTED"
+    | "WAIVED"
+    | null;
   /** Pickup Area */
   pickup_area: string | null;
   price: PriceView;
@@ -2072,6 +2120,25 @@ export interface NewSeller {
   tax_id?: TaxNumber | null;
 }
 
+/**
+ * NewTill
+ * version is 0 when there is none yet.
+ */
+export interface NewTill {
+  /**
+   * Till
+   * @minLength 1
+   * @maxLength 20
+   */
+  till: string;
+  /**
+   * Version
+   * @min 0
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** OccupancyView */
 export interface OccupancyView {
   /**
@@ -2246,6 +2313,14 @@ export interface ParcelItem {
   id: string;
   /** Pay On Delivery */
   pay_on_delivery: string;
+  /** Pay On Delivery Status */
+  pay_on_delivery_status:
+    | "EXPECTED"
+    | "CLAIMED_PAID"
+    | "CONFIRMED"
+    | "DISPUTED"
+    | "WAIVED"
+    | null;
   /** Recipient Name */
   recipient_name: string;
   /** Status */
@@ -2284,6 +2359,11 @@ export interface ParcelPage {
   items: ParcelItem[];
   /** Next Cursor */
   next_cursor: string | null;
+  /**
+   * Pay On Delivery Available
+   * Whether your organisation can book with pay on delivery now. False until its till is on file.
+   */
+  pay_on_delivery_available: boolean;
 }
 
 /**
@@ -2377,6 +2457,11 @@ export interface ParcelView {
    * @format date-time
    */
   created_at: string;
+  /**
+   * Deadline Paused Since
+   * Set while the time to collect stands still, because the recipient says they paid and the seller has not answered.
+   */
+  deadline_paused_since: string | null;
   /** Declared Value */
   declared_value: string | null;
   /** Delivered At */
@@ -2397,6 +2482,22 @@ export interface ParcelView {
   id: string;
   /** Pay On Delivery */
   pay_on_delivery: string;
+  /**
+   * Pay On Delivery Available
+   * Whether your organisation can book with pay on delivery now. False until its till is on file.
+   */
+  pay_on_delivery_available: boolean;
+  /**
+   * Pay On Delivery Status
+   * Null when nothing is to be paid on delivery.
+   */
+  pay_on_delivery_status:
+    | "EXPECTED"
+    | "CLAIMED_PAID"
+    | "CONFIRMED"
+    | "DISPUTED"
+    | "WAIVED"
+    | null;
   /**
    * Pickup Area
    * None on a parcel booked before it was stored.
@@ -2457,6 +2558,189 @@ export interface PartyView {
   person: string | null;
   /** Place */
   place: string | null;
+}
+
+/**
+ * PaymentAnswered
+ * Kept whole for a repeat, so it has nothing personal in it.
+ */
+export interface PaymentAnswered {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Confirmed At */
+  confirmed_at: string | null;
+  /** Disputed At */
+  disputed_at: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  status: CodStatus;
+  /** Version */
+  version: number;
+  waive_reason: WaiveReason | null;
+  /** Waived At */
+  waived_at: string | null;
+}
+
+/**
+ * PaymentItem
+ * A recipient pays `payee_till`, which is the seller's own till as it was at booking. Nobody
+ * has checked whose till it is.
+ */
+export interface PaymentItem {
+  /** Amount */
+  amount: string;
+  /**
+   * Claimed At
+   * When we heard that the recipient says they paid. It proves nothing.
+   */
+  claimed_at: string | null;
+  /** Confirmed At */
+  confirmed_at: string | null;
+  /** Confirmed By */
+  confirmed_by: string | null;
+  confirmed_by_kind: ConfirmedBy | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /** Disputed At */
+  disputed_at: string | null;
+  /** Disputed By */
+  disputed_by: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Parcel Status */
+  parcel_status: string;
+  /**
+   * Payee Till
+   * None on a parcel that was booked before tills were kept.
+   */
+  payee_till: string | null;
+  /** Pickup Deadline */
+  pickup_deadline: string | null;
+  /** Recipient Name */
+  recipient_name: string;
+  /**
+   * Recipient Told At
+   * When the recipient was told to wait or leave. Their time to collect stands still from then until the answer.
+   */
+  recipient_told_at: string | null;
+  /**
+   * Seller Id
+   * @format uuid
+   */
+  seller_id: string;
+  status: CodStatus;
+  /** Tracking Number */
+  tracking_number: string;
+  /** Version */
+  version: number;
+  /** Waive Note */
+  waive_note: string | null;
+  waive_reason: WaiveReason | null;
+  /** Waived At */
+  waived_at: string | null;
+  /** Waived By */
+  waived_by: string | null;
+  /** With Support Since */
+  with_support_since: string | null;
+}
+
+/** PaymentPage */
+export interface PaymentPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: PaymentItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** PaymentView */
+export interface PaymentView {
+  /** Amount */
+  amount: string;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Claimed At
+   * When we heard that the recipient says they paid. It proves nothing.
+   */
+  claimed_at: string | null;
+  /** Confirmed At */
+  confirmed_at: string | null;
+  /** Confirmed By */
+  confirmed_by: string | null;
+  confirmed_by_kind: ConfirmedBy | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /** Disputed At */
+  disputed_at: string | null;
+  /** Disputed By */
+  disputed_by: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Parcel Status */
+  parcel_status: string;
+  /**
+   * Payee Till
+   * None on a parcel that was booked before tills were kept.
+   */
+  payee_till: string | null;
+  /** Pickup Deadline */
+  pickup_deadline: string | null;
+  /** Recipient Name */
+  recipient_name: string;
+  /**
+   * Recipient Told At
+   * When the recipient was told to wait or leave. Their time to collect stands still from then until the answer.
+   */
+  recipient_told_at: string | null;
+  /**
+   * Seller Id
+   * @format uuid
+   */
+  seller_id: string;
+  status: CodStatus;
+  /** Tracking Number */
+  tracking_number: string;
+  /** Version */
+  version: number;
+  /** Waive Note */
+  waive_note: string | null;
+  waive_reason: WaiveReason | null;
+  /** Waived At */
+  waived_at: string | null;
+  /** Waived By */
+  waived_by: string | null;
+  /** With Support Since */
+  with_support_since: string | null;
 }
 
 /** PersonView */
@@ -3805,6 +4089,50 @@ export interface TermsReplacement {
   /**
    * Version
    * @min 0
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** TillView */
+export interface TillView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Changed At */
+  changed_at: string | null;
+  /**
+   * Pay On Delivery Available
+   * Whether your organisation can book with pay on delivery now.
+   */
+  pay_on_delivery_available: boolean;
+  /**
+   * Till
+   * As it was typed. Nobody has checked whose it is.
+   */
+  till: string | null;
+  /**
+   * Version
+   * 0 while there is no till.
+   */
+  version: number;
+}
+
+/** WaiverRequest */
+export interface WaiverRequest {
+  /**
+   * Note
+   * Needed when the reason is `OTHER`.
+   * @maxLength 500
+   * @default ""
+   */
+  note?: string;
+  reason: WaiveReason;
+  /**
+   * Version
+   * @min 1
    * @max 2147483646
    */
   version: number;
@@ -5640,7 +5968,7 @@ export namespace Parcels {
   }
 
   /**
-   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often. A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the categories, and `pickup_area_mismatch` the two areas.
+   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often. Refused with `till_needed` when the seller has no till on file yet. A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the categories, and `pickup_area_mismatch` the two areas.
    * @tags parcels
    * @name BookParcelsPost
    * @summary Book
@@ -5835,6 +6163,197 @@ export namespace Parcels {
       "idempotency-key": string;
     };
     export type ResponseBody = ParcelStanding;
+  }
+}
+
+export namespace PayOnDelivery {
+  /**
+   * @description Payments that are not settled, oldest booking first. `status=CLAIMED_PAID` are the ones a recipient waits for. `with_support` leaves those the seller has not answered in a day.
+   * @tags pay on delivery
+   * @name ListPaymentsPayOnDeliveryGet
+   * @summary List Payments
+   * @request GET:/pay-on-delivery
+   * @secure
+   */
+  export namespace ListPaymentsPayOnDeliveryGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Status
+       * @maxItems 5
+       * @default []
+       */
+      status?: CodStatus[];
+      /**
+       * With Support
+       * @default false
+       */
+      with_support?: boolean;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = PaymentPage;
+  }
+
+  /**
+   * @description Ask this before you offer pay on delivery.
+   * @tags pay on delivery
+   * @name ReadTillPayOnDeliveryTillGet
+   * @summary Read Till
+   * @request GET:/pay-on-delivery/till
+   * @secure
+   */
+  export namespace ReadTillPayOnDeliveryTillGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = TillView;
+  }
+
+  /**
+   * @description Where buyers pay for later bookings. Booked parcels keep the till they were booked with. Refused with `proof_needed` unless you signed in within the last 15 minutes, and with `invalid_till` when it does not look like a till number. Every administrator is told.
+   * @tags pay on delivery
+   * @name SetTillPayOnDeliveryTillPut
+   * @summary Set Till
+   * @request PUT:/pay-on-delivery/till
+   * @secure
+   */
+  export namespace SetTillPayOnDeliveryTillPut {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewTill;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = TillView;
+  }
+
+  /**
+   * No description
+   * @tags pay on delivery
+   * @name ReadPaymentPayOnDeliveryParcelIdGet
+   * @summary Read Payment
+   * @request GET:/pay-on-delivery/{parcel_id}
+   * @secure
+   */
+  export namespace ReadPaymentPayOnDeliveryParcelIdGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = PaymentView;
+  }
+
+  /**
+   * @description You see the money in your till. The parcel can then be handed over, and this cannot be taken back.
+   * @tags pay on delivery
+   * @name ConfirmPayOnDeliveryParcelIdConfirmPost
+   * @summary Confirm
+   * @request POST:/pay-on-delivery/{parcel_id}/confirm
+   * @secure
+   */
+  export namespace ConfirmPayOnDeliveryParcelIdConfirmPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = AnswerRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = PaymentAnswered;
+  }
+
+  /**
+   * @description The recipient says they paid, and you did not receive it. The parcel stays where it is. After this it can only be waived.
+   * @tags pay on delivery
+   * @name DisputePayOnDeliveryParcelIdDisputePost
+   * @summary Dispute
+   * @request POST:/pay-on-delivery/{parcel_id}/dispute
+   * @secure
+   */
+  export namespace DisputePayOnDeliveryParcelIdDisputePost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = AnswerRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = PaymentAnswered;
+  }
+
+  /**
+   * @description You let the parcel go without this payment. This cannot be taken back.
+   * @tags pay on delivery
+   * @name WaivePayOnDeliveryParcelIdWaivePost
+   * @summary Waive
+   * @request POST:/pay-on-delivery/{parcel_id}/waive
+   * @secure
+   */
+  export namespace WaivePayOnDeliveryParcelIdWaivePost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = WaiverRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = PaymentAnswered;
   }
 }
 

@@ -30,6 +30,7 @@ from app.features.parcels.ports import (
     OtherDestinationError,
     OtherPickupAreaError,
     ParcelRepository,
+    PayOnDelivery,
     QuoteAlreadyBookedError,
     Quotes,
     RecipientStandings,
@@ -82,6 +83,7 @@ class BookingPartners:
     standings: RecipientStandings
     sellers: Sellers
     rules: RulesOfSellers
+    pay_on_delivery: PayOnDelivery
 
 
 class BookParcelHandler:
@@ -134,9 +136,13 @@ class BookParcelHandler:
                 booking.contents.declared_value, rules, option.total.currency
             )
             self._limits.require_room_today(seller_id, rules, self._context.now())
+            payee = None
             if not booking.expected_on_delivery.is_zero:
+                payee = self._payee(seller_id)
                 self._require_good_standing(booking.recipient.phone.e164, seller_id, rules)
             parcel = self._store(booking)
+        if payee is not None:
+            self._partners.pay_on_delivery.expect(parcel.record, payee)
         self._partners.places.keep(parcel)
         self._journal.record("parcel.booked", parcel)
         return parcel
@@ -198,6 +204,12 @@ class BookParcelHandler:
         if not location.accepts_parcels:
             raise refusals.location_unavailable(location)
         return Goal(destination, location.area)
+
+    def _payee(self, seller_id: UUID) -> str:
+        payee = self._partners.pay_on_delivery.payee_of(seller_id)
+        if payee is None:
+            raise refusals.till_needed()
+        return payee
 
     def _require_good_standing(self, phone: str, seller_id: UUID, rules: SellerRules) -> None:
         self._throttle.standing_lookup(seller_id, rules)

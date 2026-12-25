@@ -34,7 +34,7 @@ Accepting a refused event applies it through the parcel now, spends no grant and
 | Port | Answered today by | Needs |
 |---|---|---|
 | `Parcels` | `app/partners/custody.py`, over the real aggregate, real places and real people | Nothing |
-| Its payment facts | `NoFeePaid`: a fee is owed while the parcel is `BOOKED`, and nobody paid on delivery | `facts_for(record)` from the payment tables, read once for each event in the applier's transaction |
+| Its payment facts | `KnownPayments`: a fee is owed while the parcel is `BOOKED`. What is paid on delivery is what the seller answered | The fee from the payment tables. It is read once for each event in the applier's transaction |
 | `Grants` | `NoGrants`: no code was ever issued | `for_event` locks the grant and sets `sent_to_device` and `locked_at_ms`. `consume` runs in the same transaction, never refuses, and revokes the replacement of a replaced grant. `revoke_all_on` may be repeated |
 | `PaperCodes` | `NoPaperCodes`: no manifest was printed | A manifest line with this code, hand-over and parcel |
 | `Compartments` | `NoCompartments`: no locker is fitted | The compartments of a locker, the location of each, and which parcel one is reserved for |

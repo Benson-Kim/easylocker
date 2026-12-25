@@ -1,5 +1,5 @@
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, Select, bindparam, false, func, literal_column, select
 from sqlalchemy.orm import Session
 
+from app.features.parcels.domain.facts import PayOnDeliveryStatus
 from app.features.parcels.domain.legs import OPEN_LEG_STATUSES
 from app.features.parcels.domain.return_request import ReturnGrounds
 from app.features.parcels.domain.transitions import ALLOWED_STATES
@@ -18,6 +19,7 @@ from app.features.parcels.ports import (
     LocationCard,
     Locations,
     Parties,
+    PaymentStandings,
     RiderCard,
     RulesOfSellers,
     SellerRecords,
@@ -35,9 +37,10 @@ from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 from app.shared.scope import Scope
+from app.shared.secret import Secret
 from app.shared.tenancy import within
 from easylocker_rules import normalise_phone, parse_tracking_number
-from easylocker_rules.custody import ParcelState
+from easylocker_rules.custody import TERMINAL_STATES, ParcelState
 
 Entity = TypeVar("Entity", bound=tuple[Any, ...])
 MAX_NAME_WORDS = 5
@@ -88,6 +91,7 @@ class ParcelSummary:
     recipient_name: str = field(repr=False)
     destination: DestinationCard
     pay_on_delivery: Decimal
+    pay_on_delivery_status: PayOnDeliveryStatus | None
     currency: str
 
 
@@ -115,6 +119,8 @@ class Handoff:
 @dataclass(frozen=True)
 class ParcelDetail:
     row: ParcelRow
+    pay_on_delivery_status: PayOnDeliveryStatus | None
+    pay_on_delivery_available: bool
     destination: DestinationCard
     handoffs: Sequence[Handoff]
     has_earlier_handoffs: bool
@@ -173,7 +179,7 @@ def _recipient_search(text: str, country: str) -> tuple[SearchKind, ColumnElemen
 
 def _needs_attention() -> ColumnElement[bool]:
     """Written into the statement, not sent beside it, so that the partial index can be used.
-    Pay-on-delivery waiting for the seller joins once its record exists."""
+    Payments that wait for the seller have a list of their own, in pay_on_delivery."""
     return ParcelRow.status.in_(
         bindparam("needs_attention", NEEDS_ATTENTION, expanding=True, literal_execute=True)
     )
@@ -209,11 +215,13 @@ class ParcelQueries:
         policy: ParcelPolicy,
         locations: Locations,
         parties: Parties,
+        payments: PaymentStandings,
         *,
         country: str,
         attempt_limit: int,
     ) -> None:
         self._session = session
+        self._payments = payments
         self._policy = policy
         self._locations = locations
         self._parties = parties
@@ -233,6 +241,7 @@ class ParcelQueries:
             row_id=ParcelRow.id,
         )
         destinations = self._destinations(page.items, scope)
+        payments = self._payments.of([row.id for row in page.items if row.cod_expected])
         summaries = [
             ParcelSummary(
                 id=row.id,
@@ -244,6 +253,7 @@ class ParcelQueries:
                 recipient_name=row.recipient_name,
                 destination=destinations[row.id],
                 pay_on_delivery=row.cod_expected,
+                pay_on_delivery_status=payments.get(row.id),
                 currency=row.currency,
             )
             for row in page.items
@@ -263,6 +273,10 @@ class ParcelQueries:
         handoffs, has_earlier = self._handoffs(row, legs, actor.organisation_id)
         return ParcelDetail(
             row=row,
+            pay_on_delivery_status=self._payments.of([row.id]).get(row.id)
+            if row.cod_expected
+            else None,
+            pay_on_delivery_available=self.takes_pay_on_delivery(actor),
             destination=destination,
             handoffs=handoffs,
             has_earlier_handoffs=has_earlier,
@@ -270,6 +284,11 @@ class ParcelQueries:
             can_request_return=self._policy.may_request_return(actor)
             and self._grounds(row, legs, destination).reason() is not None,
         )
+
+    def takes_pay_on_delivery(self, actor: Actor) -> bool:
+        """Whether the organisation this person acts for can book with pay on delivery."""
+        seller_id = actor.organisation_id
+        return seller_id is not None and self._payments.is_available(seller_id)
 
     def _grounds(
         self, row: ParcelRow, legs: Sequence[ParcelLegRow], destination: DestinationCard
@@ -422,6 +441,59 @@ def _address_cards(
         )
         for row in rows
     }
+
+
+EVERY_PARCEL = Scope.all_organisations()
+
+
+def parcels_going_on() -> Select[tuple[UUID]]:
+    """The parcels that have not ended, to use inside another query, which says whose it reads."""
+    running = ParcelRow.status.not_in(sorted(TERMINAL_STATES))
+    return within(select(ParcelRow.id).where(running), ParcelRow, EVERY_PARCEL)
+
+
+def select_paid_on_delivery(
+    booked_since: datetime, *, unless: Callable[[ColumnElement[UUID]], ColumnElement[bool]]
+) -> Select[tuple[UUID, UUID, Decimal, str]]:
+    """Id, seller, amount and currency of parcels that expect a payment. `unless` leaves some out
+    by their id."""
+    statement = select(
+        ParcelRow.id, ParcelRow.organisation_id, ParcelRow.cod_expected, ParcelRow.currency
+    ).where(
+        ParcelRow.created_at >= booked_since,
+        ParcelRow.cod_expected > 0,
+        ~unless(ParcelRow.id.expression),
+    )
+    return within(statement, ParcelRow, EVERY_PARCEL)
+
+
+@dataclass(frozen=True)
+class ParcelLabel:
+    """What a list of another feature shows of a parcel."""
+
+    tracking_number: str
+    status: str
+    recipient_name: str = field(repr=False)
+    pickup_deadline: datetime | None
+
+
+def parcel_labels(
+    session: Session, scope: Scope, parcel_ids: Collection[UUID]
+) -> Mapping[UUID, ParcelLabel]:
+    row = ParcelRow
+    statement = select(
+        row.id, row.tracking_number, row.status, row.recipient_name, row.pickup_deadline
+    ).where(row.id.in_(parcel_ids))
+    found = session.execute(within(statement, row, scope))
+    return {parcel_id: ParcelLabel(*label) for parcel_id, *label in found}
+
+
+def recipient_contact(session: Session, parcel_id: UUID) -> tuple[str, Secret] | None:
+    """The tracking number and the recipient's phone, for a message about this parcel."""
+    wanted = select(ParcelRow.tracking_number, ParcelRow.recipient_phone)
+    statement = within(wanted.where(ParcelRow.id == parcel_id), ParcelRow, EVERY_PARCEL)
+    found = session.execute(statement).one_or_none()
+    return (found.tracking_number, Secret(found.recipient_phone)) if found else None
 
 
 class RecipientQueries:

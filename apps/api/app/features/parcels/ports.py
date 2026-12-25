@@ -8,7 +8,7 @@ from uuid import UUID
 from app.features.parcels.domain.address import Address
 from app.features.parcels.domain.collection_address import CollectionAddress
 from app.features.parcels.domain.events import ParcelEvent
-from app.features.parcels.domain.facts import CustodyFacts, PaymentFacts
+from app.features.parcels.domain.facts import CustodyFacts, PaymentFacts, PayOnDeliveryStatus
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan
@@ -248,6 +248,24 @@ class PlaceLost:
 
 class SellerNotices(Protocol):
     def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None: ...
+
+
+class PayOnDelivery(Protocol):
+    """In the booking's own transaction."""
+
+    def payee_of(self, seller_id: UUID) -> str | None:
+        """The till that the seller's recipients pay to. None when none is on file."""
+
+    def expect(self, record: ParcelRecord, payee: str) -> None:
+        """Writes down what is owed for a parcel that was just stored, and to whom."""
+
+
+class PaymentStandings(Protocol):
+    def of(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, PayOnDeliveryStatus]:
+        """Parcels without a payment on delivery are left out."""
+
+    def is_available(self, seller_id: UUID) -> bool:
+        """Whether a payee is on file."""
 
 
 class RecipientStandings(Protocol):

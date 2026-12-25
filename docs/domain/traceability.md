@@ -61,7 +61,7 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 | README work item | Status | Entity | Command | Prompt |
 |---|---|---|---|---|
 | Pickup code validation at terminal or mobile | Kept; works offline; phone unlock needs the rotating on-screen code | `access_grant`, `device_event` | apply `HANDOVER` | P17, P21, P34 |
-| Payment or refund flow during pickup | Changed: fee only; pay-on-delivery reconciled, not collected (ADR 0003) | `payment`, `release_entitlement`, `cod_record` | `RequestPayment`, `ConfirmCod` | P29, P30 |
+| Payment or refund flow during pickup | Changed: fee only; pay-on-delivery reconciled, not collected (ADR 0003) | `payment`, `release_entitlement`, `cod_record` | `RequestPayment`, `Answering` (confirm, dispute, waive) | P29, P30 |
 | IoT unlock with manual override | Kept, with override rules (H23) | `unlock_command`, `override` | `Unlock`, `ManualRelease` | P32, P36 |
 | Pickup confirmation and evidence | Kept | `custody_event`, `access_log` | — | P21, P34 |
 | Scheduled expiry job | Kept, on `pickup_deadline` (H09), which a device clock cannot shorten below the shortest notice | `parcel`, `setting` | `ExpireParcels` | P35 |
@@ -89,7 +89,7 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 | README work item | Status | Entity | Command | Prompt |
 |---|---|---|---|---|
 | Payment gateway for contactless and card | Changed: M-Pesa first (ADR 0001, 0013); card behind the same port, **deferred** | `payment`, `payment_event` | `PaymentGateway` port | P28 |
-| `refundable_value` handling | Changed (ADR 0003) | `cod_record` | `ConfirmCod` | P29 |
+| `refundable_value` handling | Changed (ADR 0003): paid to the seller's own till, recorded, never held | `cod_record`, `seller_profile` | `Expecting`, `Claiming`, `Answering`, `Chasing`, `TillCommands` | P29 |
 | Payment status reconciliation job | Kept: status query for `UNKNOWN` | `payment` | `ResolveUnknownPayments` | P28 |
 | Monthly lease invoices | Kept | `invoice`, `invoice_line` | `RunInvoices` | P38 |
 | Late penalties and reminders | Kept; formulas are settings | `setting` | `ApplyPenalties` | P38 |

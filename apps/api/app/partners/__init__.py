@@ -4,16 +4,23 @@ features. The answers are the same in every environment."""
 from app.features.capacity.wiring import capacity_commands
 from app.features.custody.wiring import CustodyPartners
 from app.features.parcels.wiring import ParcelPartners
+from app.features.pay_on_delivery.wiring import TillPartners
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.partners.booking import BookableQuotes
 from app.partners.custody import ParcelFacts, ParcelsForCustody
-from app.partners.not_built import NoCompartments, NoFeePaid, NoGrants, NoPaperCodes
+from app.partners.not_built import NoCompartments, NoGrants, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
     IdentityParties,
     NoFlaggedRecipients,
     RegisteredSellers,
+)
+from app.partners.payments import (
+    AdministratorsOfSellers,
+    KnownPayments,
+    PaymentsOnDelivery,
+    StandingOfPayments,
 )
 from app.partners.places import DirectoryOfPlaces, HeldPlaces, NoReturnRoutes, OccupiedPlaces
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings
@@ -30,10 +37,13 @@ PARCEL_PARTNERS = ParcelPartners(
     limit_changes=lambda uow: LimitsAsSettings(
         SqlSettingValues(uow.session), setting_commands(uow)
     ),
+    pay_on_delivery=PaymentsOnDelivery,
+    payment_standings=StandingOfPayments,
 )
+TILL_PARTNERS = TillPartners(administrators=AdministratorsOfSellers)
 
 PARCEL_FACTS = ParcelFacts(
-    payments=lambda session: NoFeePaid(),
+    payments=KnownPayments,
     places=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     sites=lambda session: NoCompartments(),
     approvals=ApprovedCustody,

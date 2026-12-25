@@ -1,4 +1,4 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -541,6 +541,16 @@ class SqlMemberships:
             statement = statement.where(MemberRow.user_id != besides)
         scoped = within(statement, MemberRow, Scope.organisation(organisation_id))
         return self._database.scalar(scoped) or 0
+
+    def active_holders(self, organisation_id: UUID, role: Role) -> Sequence[UUID]:
+        statement = (
+            select(MemberRow.user_id)
+            .join(RoleRow, RoleRow.id == MemberRow.role_id)
+            .where(RoleRow.key == role.value, MemberRow.status == MemberStatus.ACTIVE.value)
+            .order_by(MemberRow.user_id)
+        )
+        scoped = within(statement, MemberRow, Scope.organisation(organisation_id))
+        return self._database.scalars(scoped).all()
 
     def save(self, membership: Membership, expected_version: int) -> None:
         update_versioned(

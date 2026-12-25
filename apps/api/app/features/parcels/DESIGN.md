@@ -79,7 +79,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 
 | Command | Refusals with a code of their own |
 |---|---|
-| `BookParcel` | `seller_not_active`, `quote_not_found`, `no_route`, `quote_expired`, `collection_address_needed`, `pickup_area_mismatch`, `daily_parcel_limit`, `declared_value_needed`, `declared_value_too_high`, `staffed_point_needed`, `drop_off_not_found`, `drop_off_unavailable`, `contents_refused`, `refused_goods_list_changed`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `address_without_area`, `location_not_found`, `location_unavailable`, `no_capacity`, `recipient_must_prepay`, `pay_on_delivery_paused`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
+| `BookParcel` | `seller_not_active`, `quote_not_found`, `no_route`, `quote_expired`, `collection_address_needed`, `pickup_area_mismatch`, `daily_parcel_limit`, `declared_value_needed`, `declared_value_too_high`, `staffed_point_needed`, `drop_off_not_found`, `drop_off_unavailable`, `contents_refused`, `refused_goods_list_changed`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `address_without_area`, `location_not_found`, `location_unavailable`, `no_capacity`, `till_needed`, `recipient_must_prepay`, `pay_on_delivery_paused`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
 | `CancelParcel` | `not_possible_in_this_state`, `stale_version` |
 | `RequestReturn` | `return_not_possible`, `return_already_planned`, `stale_version` |
 | `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |
@@ -98,7 +98,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 ## Reads
 
 - Search text is read as the most exact thing it can be: tracking number, phone number, last four digits, then words of a name. Each has an index.
-- "Needs attention" is a parcel that is `BOOKED`, `DISPUTED` or `RETURNING`. Pay on delivery waiting for the seller joins once `cod_record` exists.
+- "Needs attention" is a parcel that is `BOOKED`, `DISPUTED` or `RETURNING`. Payments that wait for the seller have a list of their own, `GET /pay-on-delivery`.
 - The timeline names a colleague. For another organisation it gives the organisation and the role. No holder id leaves the server.
 - A hand-off is `unconfirmed` while the parcel still lists it as reported by one side.
 
@@ -119,6 +119,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 | `Capacity` | Capacity, in the booking's own transaction |
 | `Locations` | Locations, three queries for any number of ids |
 | Rider names in `Parties` | Nobody yet: no name is shown |
+| `PayOnDelivery`, `PaymentStandings` | Pay on delivery, in the booking's own transaction |
 | `RecipientStandings` | Nobody yet: no recipient is flagged |
 | `ReturnLegs` | Nobody yet: a return answers 503 |
 
@@ -138,6 +139,12 @@ The quote and the legs use the same hubs, so what is charged is what is planned.
 - The option names its location, or its area for a door. Another destination is refused with `destination_mismatch`, before any price is shown.
 - A saved address needs an `area` before a parcel can go to it (`address_without_area`).
 - The pickup area of the quote must be the area of the seller's collection address (`pickup_area_mismatch`). The parcel stores it.
+
+## Pay on delivery
+
+A booking that expects an amount needs a till on file (`till_needed`), which is checked before the recipient's number is looked up. The record is written with the parcel. `commands/deadlines.py` holds the parcel for the feature that makes its recipient wait.
+
+`pay_on_delivery_available` in the list, the parcel and the booking receipt says whether the reader's organisation can use it now. `pay_on_delivery_status` says where the payment of a parcel stands.
 
 ## Limits on booking
 

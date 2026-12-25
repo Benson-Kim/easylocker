@@ -71,6 +71,10 @@ class Session:
         """Whether the person showed very recently that they hold the phone."""
         return self.method is Method.CODE and now < self.created_at + FRESH_FOR
 
+    def is_fresh(self, now: datetime) -> bool:
+        """Whether the person signed in only minutes ago, in any way."""
+        return self.is_live(now) and now < self.created_at + FRESH_FOR
+
     def act_for(self, organisation_id: UUID, now: datetime) -> None:
         self.organisation_id = organisation_id
         self.updated_at = now

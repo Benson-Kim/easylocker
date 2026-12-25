@@ -47,10 +47,10 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | # | Invariant | Enforced by | Proved by | Prompt |
 |---|---|---|---|---|
 | I30 | A provider event is applied once | Unique `(provider, provider_event_id)` on `payment_event` | `test_duplicate_callback_applied_once` (C09) | P28 |
-| I31 | Payment state moves only on provider events or queries | No client or device route reaches `Payment.apply_provider_result` | Route matrix test; `test_no_manual_mark_paid` (C30) | P28, P29 |
-| I32 | No release while a due payment is unconfirmed | Guard in the `HANDOVER` transition on `release_entitlement` and `cod_record.status` | `test_every_release_path_checks_payment` | P29, P30 |
+| I31 | Payment state moves only on provider events or queries | No client or device route reaches `Payment.apply_provider_result` | Route matrix test | P28, P29 |
+| I32 | No release while a due payment is unconfirmed | Guard in the `HANDOVER` transition on `release_entitlement` and `cod_record.status`, both read under the parcel's lock | `test_every_release_path_checks_payment`, `test_a_confirmation_and_a_hand_over_at_once_never_release_unpaid` | P29, P30 |
 | I33 | A paid release is never charged twice | Unique `release_entitlement.payment_id`; prompt refused while one is unresolved | `test_paid_then_jam_no_second_charge` (C08, C11) | P30 |
-| I34 | The platform never records third-party money as its own | `payment.kind` check has no pay-on-delivery value; `cod_record` has no balance column | `test_cod_never_creates_payment` | P29 |
+| I34 | The platform never records third-party money as its own | `payment.kind` check has no pay-on-delivery value; `cod_record` has no balance column; import-linter keeps pay on delivery away from payments | `test_cod_never_creates_payment` | P29 |
 | I35 | A refund never exceeds what was paid | Aggregate check; constraint trigger on sum of refunds per `refund_of` | `test_over_refund_refused_concurrently` | P31 |
 | I36 | One statement per organisation per period; one invoice per contract per period | Unique indexes | `test_rerun_creates_nothing` (C27) | P31, P38 |
 | I37 | Money in equals recognised fees plus refunds | Property test over random event sequences | `test_money_conservation_property` | P30 |

@@ -1,22 +1,32 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 from devdb.callers import settings_for
+from devdb.crew import Crew, Unit
+from devdb.custody import DeviceWorld
 from devdb.identity import Person, Service, done
+from devdb.partners import custody_stand_ins
 from devdb.places import EVERY_DAY, SIZE, new_location, rule, terms_of
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.consumers import CONSUMERS
+from app.features.custody.fakes import FakeCustodyPartners
 from app.features.locations.commands import LocationStep
 from app.features.locations.fakes import NothingMissing
 from app.features.locations.wiring import location_commands
+from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
+from app.features.pay_on_delivery.wiring import CHASE_ANSWERS
 from app.main import create_app
-from app.shared.consumers import Lane
+from app.shared.consumers import Consumers, Lane
 from app.shared.rate_limits import LocalRateLimiter
 from app.shared.request_context import Actor, RequestContext
+from app.shared.uow import Transactions
+from device_sim.payloads import HolderRef
+from easylocker_rules import Grant
 from worker.delivery import LaneWorker
 
 CBD = "Nairobi CBD"
@@ -158,3 +168,108 @@ def market(database, clock):
             rule("collect", "100.00"), rule("line_haul", "70.00"), rule("door", "150.00")
         )
         yield market
+
+
+@dataclass
+class Counter:
+    """A shop with a paired phone, and a seller whose buyers pay there. Everything is real but
+    the codes: nothing in the running system gives the custody applier any yet. There is no
+    platform fee, because nothing collects it yet either."""
+
+    market: Market
+    crew: Crew
+    shop: Unit
+    seller: Person
+    told: list[Any] = field(default_factory=list)
+
+    @property
+    def clock(self) -> Any:
+        return self.market.service.clock
+
+    def book(self, amount: str = "500", seller: Person | None = None) -> str:
+        seller = seller or self.seller
+        body = self.market.to_point(seller, self.shop.holder.id, pay_on_delivery=amount)
+        parcel: str = done(seller.send("POST", "/parcels", body))["id"]
+        return parcel
+
+    def code(self, parcel: str, purpose: str) -> str:
+        now = self.crew.now_ms()
+        grant = Grant(str(uuid4()), parcel, None, purpose, now, now + 10**9, 10**9)
+        self.crew.world.partners.grants.issue(grant)
+        return grant.id
+
+    def dropping_off(self, parcel: str, seller: Person | None = None) -> Any:
+        """The shop takes the parcel in from its seller."""
+        seller_id = (seller or self.seller).organisation_id
+        giver, code = HolderRef(kind="SELLER", id=seller_id), self.code(parcel, "COLLECT")
+        return self.crew.move(self.shop, parcel, giver, self.shop, kind="COLLECT", grant_id=code)
+
+    def releasing(self, parcel: str) -> Any:
+        """The shop hands the parcel over, with the recipient's right code."""
+        taker, code = HolderRef(kind="RECIPIENT", id=parcel), self.code(parcel, "HANDOVER")
+        return self.crew.move(self.shop, parcel, self.shop, taker, kind="HANDOVER", grant_id=code)
+
+    def claiming(self, parcel: str, unit: Unit | None = None) -> Any:
+        unit = unit or self.shop
+        return unit.device.record_unchecked("PAYMENT_CLAIMED", {"parcel_id": parcel})
+
+    def send(self, *events: Any, unit: Unit | None = None) -> list[tuple[str, str | None]]:
+        unit = unit or self.shop
+        return self.crew.outcomes(self.crew.send(unit, *events))
+
+    def waiting(self, amount: str = "500") -> str:
+        """A parcel at the shop, ready to be collected."""
+        parcel = self.book(amount)
+        assert self.send(self.dropping_off(parcel)) == [("APPLIED", None)]
+        return parcel
+
+    def payment(self, parcel: str, person: Person | None = None) -> Any:
+        return done((person or self.seller).get(f"/pay-on-delivery/{parcel}"))
+
+    def answer(
+        self, parcel: str, step: str, person: Person | None = None, key: str | None = None, **body
+    ) -> Any:
+        version = {} if "version" in body else {"version": self.payment(parcel)["version"]}
+        path = f"/pay-on-delivery/{parcel}/{step}"
+        return (person or self.seller).send("POST", path, {**version, **body}, key=key)
+
+    def chase(self) -> int:
+        """One round of the worker's job."""
+        return CHASE_ANSWERS.run(self.market.service.kernel.transactions, self.clock)
+
+    def after(self, **time: Any) -> int:
+        self.clock.advance(timedelta(**time))
+        return self.chase()
+
+    def messages(self) -> list[Any]:
+        """Delivers what waits in the outbox, and returns what was said since the last time."""
+        consumers = Consumers(pay_on_delivery_consumers(lambda: self))
+        sessions = self.market.service.kernel.transactions.sessions
+        worker = LaneWorker(
+            Transactions(sessions, consumers), consumers, self.clock, lane=Lane.MESSAGE
+        )
+        while worker.deliver_next():
+            pass
+        said, self.told = self.told, []
+        return said
+
+    def remind_seller(self, notice, *, message_id, timeout) -> None:
+        self.told.append(notice)
+
+    def update_recipient(self, notice, *, message_id, timeout) -> None:
+        self.told.append(notice)
+
+
+@pytest.fixture
+def counter(market, clock) -> Counter:
+    fakes = FakeCustodyPartners()
+    market.service.app.state.custody_partners = custody_stand_ins(fakes)
+    clock.advance(timedelta(seconds=1))
+    market.publish(rule("platform_fee", "0.00"), kind="platform")
+    world = DeviceWorld(market.service.client, clock, fakes, has_operator=True)
+    crew, place = Crew(world), market.place()
+    world.known.add(UUID(place))
+    seller = market.seller()
+    done(seller.send("PUT", "/pay-on-delivery/till", {"version": 0, "till": "55501"}))
+    shop = crew.desk(HolderRef(kind="LOCATION", id=place))
+    return Counter(market, crew, shop, seller)

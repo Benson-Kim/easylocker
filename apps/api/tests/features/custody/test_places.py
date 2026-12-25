@@ -16,7 +16,7 @@ from app.features.parcels.adapters import SqlParcels
 from app.features.parcels.consumers import parcel_consumers
 from app.features.parcels.domain.money import Money
 from app.partners import PARCEL_PARTNERS
-from app.partners.not_built import NoFeePaid
+from app.partners.payments import KnownPayments
 from app.shared.consumers import Consumers, Lane
 from device_sim.payloads import HolderRef
 from easylocker_rules import Grant
@@ -459,6 +459,7 @@ def test_nobody_is_said_to_have_paid(crew, status, fee, settled):
         )
     )
     price = replace(record.price, platform_fee=Money(Decimal(fee), "KES"))
-    facts = NoFeePaid().facts_for(replace(record, status=status, price=price))
+    asked = replace(record, status=status, price=price)
+    facts = crew.world.run(lambda uow: KnownPayments(uow.session).facts_for(asked))
     assert facts.platform_fee_settled is settled
     assert facts.pay_on_delivery is None

@@ -152,6 +152,10 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 
 `HANDOVER` of a pay-on-delivery parcel requires `CONFIRMED` or `WAIVED`. No field device can issue `confirm`.
 
+While a claim has no answer the seller is reminded after `pay_on_delivery.remind_seller_minutes` (5). After `pay_on_delivery.wait_or_leave_minutes` (15) the recipient is told to wait or leave, and the pickup deadline is paused until the seller answers. After `pay_on_delivery.support_after_hours` (24) it is work for support, who ask the seller and cannot answer for them. The status stays `CLAIMED_PAID` throughout. All times count from the server's receipt of the claim.
+
+Changing the seller's till needs one of the seller's administrators, signed in within the last 15 minutes. Every administrator is told. Records keep the till they were booked with.
+
 ## 10. Location
 
 | From | Command | Guard | To | Who |

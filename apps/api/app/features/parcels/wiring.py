@@ -33,6 +33,8 @@ from app.features.parcels.ports import (
     LimitChanges,
     Locations,
     Parties,
+    PaymentStandings,
+    PayOnDelivery,
     PlaceLost,
     Quotes,
     RecipientStandings,
@@ -75,6 +77,8 @@ class ParcelPartners:
     sellers: Callable[[Session], Sellers]
     rules: Callable[[Session, datetime], RulesOfSellers]
     limit_changes: Callable[[UnitOfWork], LimitChanges]
+    pay_on_delivery: Callable[[UnitOfWork], PayOnDelivery]
+    payment_standings: Callable[[Session], PaymentStandings]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -122,6 +126,7 @@ def book_parcel(
             partners.standings(uow.session),
             partners.sellers(uow.session),
             partners.rules(uow.session, now),
+            partners.pay_on_delivery(uow),
         ),
         journal(uow),
         throttle,
@@ -217,6 +222,7 @@ def parcel_queries(session: Session, partners: ParcelPartners, now: datetime) ->
         ParcelPolicy(),
         partners.locations(session, now),
         partners.parties(session),
+        partners.payment_standings(session),
         country=COUNTRY,
         attempt_limit=DELIVERY_ATTEMPT_LIMIT,
     )

@@ -25,7 +25,7 @@ Objective: 99% of valid codes release on the first attempt, with or without netw
 |---|---|---|---|
 | N or C | Code verified on the device from armed grants; event stored | Handover of parcels whose grants were never armed on that device; pay-at-handover | Sync; grants for expected parcels are pushed ahead of arrival to avoid this |
 | P | As above on battery | Locker pickup after the battery is flat | Staff release under dual control with identity check, logged (I26) |
-| M | All prepaid handovers | Parcels with a fee or pay-on-delivery due: "payment pending", deadline paused | Status query; second payment path |
+| M | All prepaid handovers | Parcels with a fee or pay-on-delivery due: "payment pending", deadline paused | Status query; second payment path. For pay-on-delivery the seller confirms what they see in their till, or waives; the pause begins 15 minutes after the recipient says they paid |
 | S | Recipient fetches the code by USSD, or support reads identity questions and resends | — | Second provider |
 | D (recipient has no phone to hand) | Code written down; named proxy with ID at a staffed point | Unattended pickup without the code | Support-assisted path |
 | D (releasing device dead) | Another paired device; paper manifest at a staffed point | Locker with a dead controller | Maintenance ticket; service access |

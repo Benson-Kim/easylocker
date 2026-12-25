@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of
-from app.features.parcels.fakes import FakeLocations, FakeParties
+from app.features.parcels.fakes import FakeLocations, FakeParties, FakePayments
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.queries import ParcelFilter, ParcelQueries, RecipientQueries
 from app.shared.pagination import Cursor, PageRequest
@@ -126,6 +126,18 @@ def require_narrow(found: list[dict[str, Any]], most: int) -> None:
         assert touched(node) <= limit, node
 
 
+def queries_of(session: Session) -> ParcelQueries:
+    return ParcelQueries(
+        session,
+        ParcelPolicy(),
+        FakeLocations(),
+        FakeParties(),
+        FakePayments(),
+        country="KE",
+        attempt_limit=3,
+    )
+
+
 FILTERS = {
     "nothing": (ParcelFilter(), 30),
     "status": (ParcelFilter(statuses=["AT_HUB"]), 60),
@@ -154,9 +166,7 @@ def test_the_common_filters_read_only_what_they_show(
     wanted, most = FILTERS[name]
     if name == "tracking number":
         monkeypatch.setattr("app.features.parcels.queries.parse_tracking_number", lambda text: text)
-    queries = ParcelQueries(
-        session, ParcelPolicy(), FakeLocations(), FakeParties(), country="KE", attempt_limit=3
-    )
+    queries = queries_of(session)
     found = explained(session, lambda: queries.page(ACTOR, wanted, PageRequest()))
 
     require_narrow(found, most)
@@ -178,18 +188,14 @@ def test_staff_who_see_every_seller_do_not_read_the_whole_table(
     session: Session, name: str
 ) -> None:
     wanted, most = STAFF_FILTERS[name]
-    queries = ParcelQueries(
-        session, ParcelPolicy(), FakeLocations(), FakeParties(), country="KE", attempt_limit=3
-    )
+    queries = queries_of(session)
     found = explained(session, lambda: queries.page(STAFF, wanted, PageRequest()))
 
     require_narrow(found, most)
 
 
 def test_a_late_page_costs_as_much_as_the_first(session: Session) -> None:
-    queries = ParcelQueries(
-        session, ParcelPolicy(), FakeLocations(), FakeParties(), country="KE", attempt_limit=3
-    )
+    queries = queries_of(session)
     late = Cursor(START + timedelta(days=2), uuid4()).encode()
     found = explained(
         session, lambda: queries.page(ACTOR, ParcelFilter(), PageRequest(cursor=late))

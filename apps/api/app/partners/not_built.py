@@ -1,22 +1,11 @@
 """What is true today of features that do not exist yet. Nothing here pretends: no code was ever
-issued, no manifest printed, no locker fitted and no fee paid."""
+issued, no manifest printed and no locker fitted."""
 
 from datetime import datetime
 from uuid import UUID
 
-from app.features.parcels.domain.facts import PaymentFacts
-from app.features.parcels.domain.record import ParcelRecord
 from app.shared.errors import Unavailable
 from easylocker_rules import Grant
-
-
-class NoFeePaid:
-    """A parcel that is past BOOKED had its fee confirmed when it left that state. Until then it
-    is owed, unless there is none. Nobody has paid on delivery through the platform."""
-
-    def facts_for(self, record: ParcelRecord) -> PaymentFacts:
-        settled = record.status != "BOOKED" or record.price.platform_fee.is_zero
-        return PaymentFacts(settled, release_fee_outstanding=False, pay_on_delivery=None)
 
 
 class NoGrants:

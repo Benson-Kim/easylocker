@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID, uuid4, uuid5
 
+from app.features.parcels.domain.facts import PayOnDeliveryStatus
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.quote import ChosenOption, LegPlan, PriceLine, RuleVersion
 from app.features.parcels.domain.record import ParcelRecord
@@ -210,6 +211,26 @@ class FakeRules:
         return 0
 
 
+@dataclass
+class FakePayments:
+    """Every seller has a till on file, unless it is taken away. Statuses are put here."""
+
+    till: str | None = "55501"
+    statuses: dict[UUID, PayOnDeliveryStatus] = field(default_factory=dict)
+
+    def payee_of(self, seller_id: UUID) -> str | None:
+        return self.till
+
+    def expect(self, record: ParcelRecord, payee: str) -> None:
+        self.statuses[UUID(record.id)] = "EXPECTED"
+
+    def of(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, PayOnDeliveryStatus]:
+        return {key: self.statuses[key] for key in parcel_ids if key in self.statuses}
+
+    def is_available(self, seller_id: UUID) -> bool:
+        return self.till is not None
+
+
 @dataclass(frozen=True)
 class FakePartners:
     quotes: FakeQuotes = field(default_factory=FakeQuotes)
@@ -219,3 +240,4 @@ class FakePartners:
     parties: FakeParties = field(default_factory=FakeParties)
     return_legs: FakeReturnLegs = field(default_factory=FakeReturnLegs)
     rules: FakeRules = field(default_factory=FakeRules)
+    payments: FakePayments = field(default_factory=FakePayments)

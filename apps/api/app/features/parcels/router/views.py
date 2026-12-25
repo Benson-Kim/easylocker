@@ -3,12 +3,12 @@ id of who holds it."""
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.features.parcels.domain.facts import CancelReason
+from app.features.parcels.domain.facts import CancelReason, PayOnDeliveryStatus
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import Service
 from app.features.parcels.domain.record import BookedVia
@@ -58,12 +58,27 @@ class ParcelItem(_Shown):
     recipient_name: str
     destination: DestinationLabel
     pay_on_delivery: Decimal
+    pay_on_delivery_status: PayOnDeliveryStatus | None
     currency: str
+
+
+CanUse = Annotated[
+    bool,
+    Field(
+        description="Whether your organisation can book with pay on delivery now. False until its"
+        " till is on file."
+    ),
+]
+Status = Annotated[
+    PayOnDeliveryStatus | None,
+    Field(description="Null when nothing is to be paid on delivery."),
+]
 
 
 class ParcelPage(ReadView):
     items: list[ParcelItem]
     next_cursor: str | None
+    pay_on_delivery_available: CanUse
 
 
 class RecipientOnParcel(BaseModel):
@@ -128,6 +143,8 @@ class ParcelView(ReadView):
     destination: DestinationView
     price: PriceView
     pay_on_delivery: Decimal
+    pay_on_delivery_status: Status
+    pay_on_delivery_available: CanUse
     pickup_area: str | None = Field(description="None on a parcel booked before it was stored.")
     drop_off_location_id: UUID | None
     contents_check_required: bool = Field(
@@ -136,6 +153,10 @@ class ParcelView(ReadView):
     refused_goods_version: int | None
     failed_attempts: int
     pickup_deadline: datetime | None
+    deadline_paused_since: datetime | None = Field(
+        description="Set while the time to collect stands still, because the recipient says they"
+        " paid and the seller has not answered."
+    )
     delivered_at: datetime | None
     returned_at: datetime | None
     cancel_reason: CancelReason | None
@@ -172,6 +193,8 @@ class BookingReceipt(ReadView):
     destination_kind: DestinationKind
     price: PriceView
     pay_on_delivery: Decimal
+    pay_on_delivery_status: Status
+    pay_on_delivery_available: CanUse
     pickup_area: str | None
     drop_off_location_id: UUID | None
     contents_check_required: bool
@@ -189,8 +212,9 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
     row = detail.row
     same = (
         "id version created_at tracking_number status booked_via service contents declared_value"
-        " failed_attempts pickup_deadline delivered_at returned_at cancel_reason cancel_note"
-        " pickup_area drop_off_location_id contents_check_required refused_goods_version"
+        " failed_attempts pickup_deadline deadline_paused_since delivered_at returned_at"
+        " cancel_reason cancel_note pickup_area drop_off_location_id"
+        " contents_check_required refused_goods_version"
     )
     return {
         **{name: getattr(row, name) for name in same.split()},
@@ -209,6 +233,8 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
             ],
         },
         "pay_on_delivery": row.cod_expected,
+        "pay_on_delivery_status": detail.pay_on_delivery_status,
+        "pay_on_delivery_available": detail.pay_on_delivery_available,
         "handoffs": detail.handoffs,
         "has_earlier_handoffs": detail.has_earlier_handoffs,
         "can_cancel": detail.can_cancel,
@@ -216,8 +242,9 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
     }
 
 
-def booking_receipt(parcel: Parcel) -> dict[str, Any]:
+def booking_receipt(parcel: Parcel, *, takes_pay_on_delivery: bool) -> dict[str, Any]:
     record = parcel.record
+    expects_payment = not record.expected_on_delivery.is_zero
     price = record.price
     return {
         "id": record.id,
@@ -233,6 +260,8 @@ def booking_receipt(parcel: Parcel) -> dict[str, Any]:
             "lines": [{"label": line.label, "amount": line.amount.amount} for line in price.lines],
         },
         "pay_on_delivery": record.expected_on_delivery.amount,
+        "pay_on_delivery_status": "EXPECTED" if expects_payment else None,
+        "pay_on_delivery_available": takes_pay_on_delivery,
         "pickup_area": record.acceptance.pickup_area,
         "drop_off_location_id": record.acceptance.drop_off_location_id,
         "contents_check_required": record.acceptance.contents_check_required,

@@ -1,0 +1,103 @@
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID
+
+from sqlalchemy import CHAR, CheckConstraint, ForeignKey, Index, Numeric, Text, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.features.pay_on_delivery.domain.record import (
+    UNSETTLED,
+    CodStatus,
+    ConfirmedBy,
+    WaiveReason,
+)
+from app.shared.database import Base, Identified, Updated, one_of
+from app.shared.tenancy import OrganisationOwned
+from app.shared.versioning import Versioned
+
+TILL = "~ '^[1-9][0-9]{4,6}$'"
+_UNSETTLED = ", ".join(f"'{status.value}'" for status in UNSETTLED)
+
+
+class SellerProfileRow(Identified, Versioned, OrganisationOwned, Updated, Base):
+    """What a seller sets up about money. The balance of fees joins it later."""
+
+    __tablename__ = "seller_profile"
+    __table_args__ = (CheckConstraint(f"default_till {TILL}", name="default_till"),)
+
+    organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"), unique=True)
+    default_till: Mapped[str] = mapped_column(Text)
+
+
+class CodRecordRow(Identified, Versioned, OrganisationOwned, Updated, Base):
+    """What one recipient owes one seller. It has no balance: the platform never holds this
+    money. payee_till is empty only on a parcel booked before tills were kept."""
+
+    __tablename__ = "cod_record"
+    __table_args__ = (
+        one_of("status", *(status.value for status in CodStatus), name="status"),
+        one_of(
+            "confirmed_by_kind", *(kind.value for kind in ConfirmedBy), name="confirmed_by_kind"
+        ),
+        one_of("waive_reason", *(reason.value for reason in WaiveReason), name="waive_reason"),
+        CheckConstraint("expected > 0", name="expected"),
+        CheckConstraint(f"payee_till {TILL}", name="payee_till"),
+        CheckConstraint(
+            "(claimed_at IS NULL) = (claim_event_id IS NULL)"
+            " AND (status <> 'EXPECTED' OR claimed_at IS NULL)"
+            " AND (status NOT IN ('CLAIMED_PAID', 'DISPUTED') OR claimed_at IS NOT NULL)",
+            name="claimed",
+        ),
+        CheckConstraint(
+            "(status = 'CONFIRMED') = (confirmed_at IS NOT NULL)"
+            " AND (confirmed_at IS NULL) = (confirmed_by_kind IS NULL)"
+            " AND (confirmed_by_kind IS NULL OR confirmed_by_kind = 'till_integration'"
+            " OR confirmed_by_id IS NOT NULL)",
+            name="confirmed",
+        ),
+        CheckConstraint(
+            "(status <> 'DISPUTED' OR disputed_at IS NOT NULL)"
+            " AND (disputed_at IS NULL) = (disputed_by_id IS NULL)",
+            name="disputed",
+        ),
+        CheckConstraint(
+            "(status = 'WAIVED') = (waived_at IS NOT NULL)"
+            " AND num_nulls(waived_at, waived_by_id, waive_reason) IN (0, 3)",
+            name="waived",
+        ),
+        Index(None, "seller_organisation_id", "status", "created_at", "id"),
+        Index(
+            "ix_cod_record_unsettled",
+            "created_at",
+            "id",
+            postgresql_where=text(f"status IN ({_UNSETTLED})"),
+        ),
+        Index(
+            "ix_cod_record_unanswered",
+            "claimed_at",
+            postgresql_where=text("status = 'CLAIMED_PAID'"),
+        ),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        "seller_organisation_id", ForeignKey("organisation.id")
+    )
+    parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"), unique=True)
+    expected: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(CHAR(3))
+    payee_till: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    claimed_at: Mapped[datetime | None]
+    claim_event_id: Mapped[UUID | None]
+    seller_reminded_at: Mapped[datetime | None]
+    recipient_told_at: Mapped[datetime | None]
+    with_support_since: Mapped[datetime | None]
+    confirmed_at: Mapped[datetime | None]
+    confirmed_by_kind: Mapped[str | None] = mapped_column(Text)
+    confirmed_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    disputed_at: Mapped[datetime | None]
+    disputed_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    waived_at: Mapped[datetime | None]
+    waived_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    waive_reason: Mapped[str | None] = mapped_column(Text)
+    waive_note: Mapped[str | None] = mapped_column(Text)

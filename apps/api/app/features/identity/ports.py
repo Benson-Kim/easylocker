@@ -1,4 +1,4 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -151,6 +151,9 @@ class Memberships(Protocol):
 
     def holders_of(self, organisation_id: UUID, role: Role, *, besides: UUID | None = None) -> int:
         """How many people hold the role. The caller holds the organisation's lock."""
+
+    def active_holders(self, organisation_id: UUID, role: Role) -> Sequence[UUID]:
+        """Who they are."""
 
     def save(self, membership: Membership, expected_version: int) -> None: ...
 

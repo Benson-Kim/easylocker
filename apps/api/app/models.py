@@ -6,6 +6,7 @@ from app.features.devices import tables as devices
 from app.features.identity import tables as identity
 from app.features.locations import tables as locations
 from app.features.parcels import tables as parcels
+from app.features.pay_on_delivery import tables as pay_on_delivery
 from app.features.pricing import tables as pricing
 from app.features.settings import tables as settings
 from app.shared import audit, idempotency, outbox
@@ -24,6 +25,7 @@ __all__ = [
     "metadata",
     "outbox",
     "parcels",
+    "pay_on_delivery",
     "pricing",
     "settings",
 ]

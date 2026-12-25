@@ -28,6 +28,9 @@ Add a `SettingKey` to the registry. Leave `in_use` False until code reads it. Cl
 | `pricing.currency`, `pricing.quote_valid_minutes` | KES, 30 | platform |
 | `locations.interim_activation` | on | platform |
 | `approvals.valid_hours` | 72 | platform |
+| `pay_on_delivery.remind_seller_minutes` | 5 | platform |
+| `pay_on_delivery.wait_or_leave_minutes` | 15 | platform |
+| `pay_on_delivery.support_after_hours` | 24 | platform |
 | `grants.second_person_above_value` | 5000.00 | platform |
 | `bookings.per_person_per_minute` | 30 | organisation |
 | `bookings.per_seller_per_minute` | 120 | organisation |

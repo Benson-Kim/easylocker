@@ -267,6 +267,13 @@ class OldRecords:
             )
         return row["id"]
 
+    def seller(self) -> UUID:
+        return self._add(
+            "organisation", version=1, kind="seller", code=uuid4().hex, legal_type="business",
+            name="Shop", country="KE", phone="+254712000999", status="active", kyc_level=0,
+            limits="{}",
+        )  # fmt: skip
+
     def location(self) -> UUID:
         text = dict.fromkeys(("name", "address", "area", "area_key"), "Hub")
         size = dict.fromkeys(("max_length_mm", "max_width_mm", "max_height_mm"), 1)
@@ -276,18 +283,19 @@ class OldRecords:
             capabilities="{}", **size, max_weight_g=1, schedule_version=0,
         )  # fmt: skip
 
-    def parcel(self, status: str, holder_kind: str, holder: UUID, to: UUID) -> UUID:
+    def parcel(
+        self, status: str, holder_kind: str, holder: UUID, to: UUID, expects: int = 0
+    ) -> UUID:
         seller = holder if holder_kind == "SELLER" else uuid4()
         size = dict.fromkeys(("length_mm", "width_mm", "height_mm", "weight_g"), 1)
-        nothing = dict.fromkeys(
-            ("price_total", "platform_fee", "cod_expected", "failed_attempts"), 0
-        )
+        nothing = dict.fromkeys(("price_total", "platform_fee", "failed_attempts"), 0)
         return self._add(
             "parcel", version=1, seller_organisation_id=seller, tracking_number=uuid4().hex,
             booked_via="PORTAL", recipient_name="Test", recipient_phone="+254712000998", **size,
             contents="Test", prohibited_ack_at=MOMENT, service="STANDARD",
             destination_kind="POINT", destination_location_id=to, quote_id=uuid4(), **nothing,
-            currency="KES", price_breakdown="[]", status=status, holder_kind=holder_kind,
+            cod_expected=expects, currency="KES", price_breakdown="[]", status=status,
+            holder_kind=holder_kind,
             holder_id=holder, unconfirmed_handoffs="[]", pickup_deadline=MOMENT,
             deadline_paused=timedelta(0), deadline_extensions=0,
         )  # fmt: skip
@@ -338,6 +346,27 @@ def test_a_parcel_already_on_the_road_keeps_its_place_after_the_upgrade(
     assert without_end() == {moving}
     schema.downgrade(empty_database.owner_url, "0011")
     assert without_end() == set()
+
+
+def test_a_parcel_that_already_expects_a_payment_gets_a_record_after_the_upgrade(
+    empty_database: Database,
+) -> None:
+    schema.upgrade(empty_database.owner_url, "0014")
+    old = OldRecords(empty_database)
+    shop, seller = old.location(), old.seller()
+    owes = old.parcel("BOOKED", "SELLER", seller, to=shop, expects=500)
+    old.parcel("BOOKED", "SELLER", seller, to=shop)
+
+    schema.upgrade(empty_database.owner_url)
+
+    with empty_database.cluster.connect_admin(empty_database.name) as connection:
+        found = connection.execute(
+            "SELECT parcel_id, seller_organisation_id, expected, currency, status, payee_till,"
+            " version FROM cod_record"
+        ).fetchall()
+    assert found == [(owes, seller, 500, "KES", "EXPECTED", None, 1)]
+    schema.downgrade(empty_database.owner_url, "0014")
+    assert not {"cod_record", "seller_profile"} & relations(empty_database)
 
 
 def test_app_start_does_not_migrate(empty_database: Database) -> None:

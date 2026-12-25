@@ -192,6 +192,7 @@ type = forbidden
 source_modules =
     app.features.parcels
 forbidden_modules =
+    app.features.pay_on_delivery
     app.features.payments
     app.features.access_grants
     app.features.unlock_commands
@@ -202,6 +203,7 @@ type = forbidden
 source_modules =
     app.features.approvals
 forbidden_modules =
+    app.features.pay_on_delivery
     app.features.access_grants
     app.features.capacity
     app.features.custody
@@ -219,10 +221,28 @@ type = forbidden
 source_modules =
     app.features.access_grants
 forbidden_modules =
+    app.features.pay_on_delivery
     app.features.capacity
     app.features.identity
     app.features.locations
     app.features.pricing
+
+[importlinter:contract:pay-on-delivery-builds-on-parcels-and-settings]
+name = Pay on delivery follows parcels and reads settings, and cannot reach a payment of ours
+type = forbidden
+source_modules =
+    app.features.pay_on_delivery
+forbidden_modules =
+    app.features.access_grants
+    app.features.approvals
+    app.features.capacity
+    app.features.custody
+    app.features.devices
+    app.features.identity
+    app.features.locations
+    app.features.payments
+    app.features.pricing
+    app.features.unlock_commands
 
 [importlinter:contract:places-and-prices-build-on-each-other]
 name = Pricing builds on capacity, capacity on locations, locations on settings
@@ -242,6 +262,7 @@ source_modules =
     app.features.capacity
     app.features.pricing
 forbidden_modules =
+    app.features.pay_on_delivery
     app.features.access_grants
     app.features.parcels
     app.features.payments
@@ -263,6 +284,7 @@ source_modules =
     app.features.custody
     app.features.devices
 forbidden_modules =
+    app.features.pay_on_delivery
     app.features.access_grants
     app.features.capacity
     app.features.parcels

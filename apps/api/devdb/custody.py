@@ -93,12 +93,15 @@ class DeviceWorld:
     partners: FakeCustodyPartners
     signers: dict[str, Sign] = field(default_factory=dict)
     known: set[UUID] = field(default_factory=set)
+    has_operator: bool = False
+    """The application has an operator of its own already, and there can be only one."""
     _numbers: Any = field(default_factory=lambda: count(1))
 
     def __post_init__(self) -> None:
-        self.organisation(OPERATOR, "operator")
         self.organisation(CARRIER, "carrier")
-        self.person(STAFF, member_of=OPERATOR)
+        if not self.has_operator:
+            self.organisation(OPERATOR, "operator")
+        self.person(STAFF, member_of=None if self.has_operator else OPERATOR)
 
     @property
     def kernel(self) -> Kernel:
