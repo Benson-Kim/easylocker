@@ -63,15 +63,17 @@ export function ParcelFilterBar(props: ParcelFilterBarProps) {
         onChange={(view) => onFilter({ needsAttention: view === "attention" })}
       />
       <div className={styles.row}>
-        <SearchBox
-          label={t("parcels.search.label")}
-          placeholder={t("parcels.search.placeholder")}
-          value={search}
-          inputRef={searchBox}
-          isDisabled={isDisabled}
-          onChange={setSearch}
-          onFind={() => onFilter({ search })}
-        />
+        <div className={styles.search}>
+          <SearchBox
+            label={t("parcels.search.label")}
+            placeholder={t("parcels.search.placeholder")}
+            value={search}
+            inputRef={searchBox}
+            isDisabled={isDisabled}
+            onChange={setSearch}
+            onFind={() => onFilter({ search })}
+          />
+        </div>
         {isWide ? <ParcelFilterFields {...fields} isCompact /> : null}
       </div>
       {isWide ? null : (

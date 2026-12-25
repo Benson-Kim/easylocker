@@ -99,6 +99,7 @@ describe("the parcel", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /4821/ })).toBeTruthy();
     for (const text of [
       "Achieng Odhiambo",
+      "0712 000 111",
       "Mega Plaza, Kisumu",
       "Monday: 08:00–18:00",
       "30 × 20 × 10.5 cm",
@@ -323,10 +324,29 @@ describe("what the person may do", () => {
     expect(await screen.findByText("Cancelled")).toBeTruthy();
   });
 
+  test("no reason is chosen for anyone, and one is asked for on cancelling", async () => {
+    const dialog = await openCancel();
+    const reasons = dialog.getAllByRole<HTMLInputElement>("radio");
+    expect(reasons.some(({ checked }) => checked)).toBe(false);
+    expect(dialog.queryByText("Choose a reason.")).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(dialog.getByRole("button", { name: "Keep the parcel" })),
+    );
+    await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
+    expect(port.cancel).not.toHaveBeenCalled();
+    expect(dialog.getByText("Choose a reason.")).toBeTruthy();
+    expect(document.activeElement).toBe(reasons[0]);
+    await press(dialog.getByRole("radio", { name: "Another reason" }));
+    expect(dialog.queryByText("Choose a reason.")).toBeNull();
+    await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
+    expect(port.cancel.mock.calls[0]?.[0]).toMatchObject({ reason: "OTHER" });
+  });
+
   test("a parcel that changed meanwhile is loaded again and keeps what was typed", async () => {
     port.cancel.mockRejectedValueOnce(refused(409, "stale_version"));
     const dialog = await openCancel();
     type("Note, if you want", "my note");
+    await press(dialog.getByRole("radio", { name: "I changed my mind" }));
     port.load.mockResolvedValue(parcel({ canCancel: true, version: 4 }));
     await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
     expect(await dialog.findByText("This parcel has just changed")).toBeTruthy();
@@ -340,6 +360,7 @@ describe("what the person may do", () => {
   test("when the moment has passed only closing is left", async () => {
     port.cancel.mockRejectedValue(refused(409, "not_possible_in_this_state"));
     const dialog = await openCancel();
+    await press(dialog.getByRole("radio", { name: "I changed my mind" }));
     port.load.mockResolvedValue(parcel({ status: "IN_TRANSIT" }));
     await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
     expect(await dialog.findByText("This is no longer possible")).toBeTruthy();
@@ -351,6 +372,7 @@ describe("what the person may do", () => {
   test("without an answer it asks again with the same key", async () => {
     port.cancel.mockRejectedValueOnce(lost());
     const dialog = await openCancel();
+    await press(dialog.getByRole("radio", { name: "I changed my mind" }));
     await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
     expect(await dialog.findByText("We do not know if this went through")).toBeTruthy();
     await press(dialog.getByRole("button", { name: "Check again" }));

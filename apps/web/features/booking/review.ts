@@ -1,12 +1,21 @@
 import type { DetailItem } from "../../components/DetailList";
 import { moneyFromApi, typedAmount } from "../../lib/format/amount";
-import { priceLineLabel, sizeWords, weightWords } from "../../lib/format/parcel";
+import {
+  formatSides,
+  formatWeight,
+  priceLineLabel,
+  sizeWords,
+  weightWords,
+} from "../../lib/format/parcel";
+import { formatPhone } from "../../lib/format/phone";
 import { formatMoney } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
 import {
   type BookingForm,
   type BookingRules,
   dropOffOf,
+  hasTypedSize,
+  hasTypedWeight,
   payOnDeliveryOf,
   removedPayOnDelivery,
   type Section,
@@ -99,7 +108,7 @@ export function reviewParts(
       section: "recipient",
       items: [
         { label: t("parcel.recipient.name"), value: form.name.trim() },
-        { label: t("parcel.recipient.phone"), value: form.phone.trim() },
+        { label: t("parcel.recipient.phone"), value: formatPhone(form.phone) },
         ...(form.email.trim()
           ? [{ label: t("parcel.recipient.email"), value: form.email.trim() }]
           : []),
@@ -111,8 +120,16 @@ export function reviewParts(
         { label: t("parcel.contents"), value: form.contents.trim() },
         ...(size
           ? [
-              { label: t("parcel.size"), value: sizeWords(size, { t }) },
-              { label: t("parcel.weight"), value: weightWords(size.weightG, { t }) },
+              {
+                label: t("parcel.size"),
+                value: hasTypedSize(form) ? formatSides(size) : sizeWords(size, { t }),
+              },
+              {
+                label: t("parcel.weight"),
+                value: hasTypedWeight(form)
+                  ? formatWeight(size.weightG)
+                  : weightWords(size.weightG, { t }),
+              },
             ]
           : []),
         ...(declared

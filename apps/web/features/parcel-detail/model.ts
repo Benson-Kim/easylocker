@@ -1,6 +1,7 @@
 import type { DetailItem } from "../../components/DetailList";
 import type { MutationState } from "../../lib/api/useMutation";
 import { type HoursLine, openingHoursLines } from "../../lib/format/openingHours";
+import { formatPhone } from "../../lib/format/phone";
 import { sizeWords, weightWords, priceLineLabel } from "../../lib/format/parcel";
 import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
@@ -97,7 +98,7 @@ function recipientItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
   const where = parts.filter(Boolean).join(", ");
   return [
     { label: t("parcel.recipient.name"), value: recipient.name },
-    { label: t("parcel.recipient.phone"), value: recipient.phone },
+    { label: t("parcel.recipient.phone"), value: formatPhone(recipient.phone) },
     ...(recipient.email ? [{ label: t("parcel.recipient.email"), value: recipient.email }] : []),
     { label: t(destinationLabels[destination.kind]), value: where || "–" },
   ];

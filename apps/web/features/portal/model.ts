@@ -2,7 +2,13 @@ import type { SyncState } from "../../components/syncNotices";
 import { moneyFromApi } from "../../lib/format/amount";
 import type { Money } from "../../lib/format/values";
 import { type Draft, draftState } from "../booking/drafts";
-import { type BookingForm, emptyForm, payOnDeliveryOf, withRecipient } from "../booking/model";
+import {
+  asPicked,
+  type BookingForm,
+  emptyForm,
+  payOnDeliveryOf,
+  withRecipient,
+} from "../booking/model";
 import type { DestinationKind } from "../booking/port";
 import type { ParcelDetails } from "../parcel-detail/port";
 import type { SavedRecipient } from "../recipients/port";
@@ -40,10 +46,12 @@ export function formLike(parcel: ParcelDetails): BookingForm {
     phone: recipient.phone,
     phoneAgain: recipient.phone,
     email: recipient.email ?? "",
-    lengthCm: shown(size.lengthMm, 10),
-    widthCm: shown(size.widthMm, 10),
-    heightCm: shown(size.heightMm, 10),
-    weightKg: shown(size.weightG, 1000),
+    ...asPicked({
+      lengthCm: shown(size.lengthMm, 10),
+      widthCm: shown(size.widthMm, 10),
+      heightCm: shown(size.heightMm, 10),
+      weightKg: shown(size.weightG, 1000),
+    }),
     contents: parcel.contents,
     declaredValue: declaredValue ? shown(declaredValue.minor, 100) : "",
     kind: destination.kind,

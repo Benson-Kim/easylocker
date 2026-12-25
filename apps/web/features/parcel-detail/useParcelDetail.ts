@@ -45,7 +45,8 @@ export function useParcelDetail(options: ParcelDetailOptions) {
 
   const [open, setOpen] = useState<ParcelAction | null>(startsAsking);
   const [done, setDone] = useState<ParcelAction | null>(null);
-  const [reason, setReason] = useState<CancelReason>("CHANGED_MIND");
+  const [reason, setReason] = useState<CancelReason | null>(null);
+  const [isReasonMissing, setIsReasonMissing] = useState(false);
   const [note, setNote] = useState("");
   const finish = (action: ParcelAction) => {
     setOpen(null);
@@ -110,12 +111,19 @@ export function useParcelDetail(options: ParcelDetailOptions) {
       refund: promisesRefund && parcel?.refundOnCancel ? formatMoney(parcel.refundOnCancel) : null,
       reason,
       note,
-      setReason,
+      setReason: (next: CancelReason) => {
+        setReason(next);
+        setIsReasonMissing(false);
+      },
+      isReasonMissing,
       setNote,
       start: (action: ParcelAction) => {
         cancel.reset();
         giveBack.reset();
         setDone(null);
+        setReason(null);
+        setNote("");
+        setIsReasonMissing(false);
         setOpen(action);
       },
       close: () => setOpen(null),
@@ -123,6 +131,7 @@ export function useParcelDetail(options: ParcelDetailOptions) {
         if (!parcel) return;
         const { id, version } = parcel;
         if (open === "return") void giveBack.run({ parcelId: id, version });
+        else if (reason === null) setIsReasonMissing(true);
         else void cancel.run({ parcelId: id, version, reason, note: note.trim() });
       },
     },

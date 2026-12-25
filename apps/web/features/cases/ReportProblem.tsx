@@ -8,6 +8,7 @@ import { Field } from "../../components/Field";
 import { FreshActions } from "../../components/FreshActions";
 import { OfflineNote } from "../../components/OfflineNote";
 import { BackLink, PageHeader } from "../../components/PageHeader";
+import { ProblemText } from "../../components/ProblemText";
 import { Reference } from "../../components/Reference";
 import { SearchBox } from "../../components/SearchBox";
 import { Section } from "../../components/Section";
@@ -32,11 +33,7 @@ const optionClass = (isChosen: boolean) =>
   `${styles.option} ${isChosen ? styles.chosen : ""}`.trim();
 
 function Problem({ id, children }: { id: string; children: string }) {
-  return (
-    <p id={id} role="alert" className={styles.problem}>
-      {children}
-    </p>
-  );
+  return <ProblemText id={id}>{children}</ProblemText>;
 }
 
 function ParcelStep({ workflow }: { workflow: ReportWorkflow }) {

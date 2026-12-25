@@ -22,6 +22,7 @@ import { OfflineNote } from "../../components/OfflineNote";
 import { PageHeader } from "../../components/PageHeader";
 import { Section } from "../../components/Section";
 import { StatusTag } from "../../components/StatusTag";
+import { formatPhone } from "../../lib/format/phone";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
 import { type Standing, standingOf } from "./model";
@@ -94,7 +95,7 @@ function Sent({ registration }: { registration: Registration }) {
       <DetailList
         items={[
           { label: t(`register.name.${legalType}`), value: name },
-          { label: t("signIn.phone"), value: phone },
+          { label: t("signIn.phone"), value: formatPhone(phone) },
           ...(documents ?? []).map(({ kind, review }) => ({
             label: t(`register.document.${kind}`),
             value: <StatusTag domain="document" code={review} />,

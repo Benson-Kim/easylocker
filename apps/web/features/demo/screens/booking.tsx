@@ -52,7 +52,7 @@ const settings: Partial<Record<State, Setting>> = {
   fieldErrors: {
     startsAt: "parcel",
     isPressed: true,
-    form: { ...sampleForm, weightKg: "", contents: "", acceptsRule: false },
+    form: { ...sampleForm, weightBand: null, contents: "", acceptsRule: false },
   },
   tooBig: { startsAt: "destination", form: { ...sampleForm, kind: "LOCKER" } },
   error: { startsAt: "service" },

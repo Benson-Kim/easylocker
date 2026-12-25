@@ -20,9 +20,10 @@ describe("another booking like an older one", () => {
     expect(formLike(door)).toMatchObject({
       name: "Achieng Odhiambo",
       phone: "+254700000412",
-      lengthCm: "55",
-      heightCm: "16",
-      weightKg: "5",
+      sizePreset: "medium",
+      weightBand: 5,
+      lengthCm: "",
+      weightKg: "",
       declaredValue: "2400",
       payOnDelivery: "2400",
       toArea: "Eldoret",

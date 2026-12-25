@@ -1,9 +1,10 @@
 "use client";
 
 import { Button, Input, Radio } from "antd";
-import { useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import { Field } from "../../components/Field";
+import { ProblemText } from "../../components/ProblemText";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { ProblemNotice } from "./ProblemNotice";
@@ -13,18 +14,33 @@ import type { ParcelAction, ParcelDetailWorkflow } from "./useParcelDetail";
 
 type Dialog = ParcelDetailWorkflow["dialog"];
 
-function CancelFields({ reason, note, setReason, setNote, isBusy }: Dialog) {
+function CancelFields(props: Dialog) {
+  const { reason, isReasonMissing, note, setReason, setNote, isBusy } = props;
   const { t } = useLanguage();
+  const problemId = useId();
+  const reasons = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (isReasonMissing) reasons.current?.querySelector("input")?.focus();
+  }, [isReasonMissing]);
+  const marked = isReasonMissing ? { "aria-invalid": true, "aria-describedby": problemId } : {};
   return (
     <>
-      <fieldset className={styles.reasons} disabled={isBusy}>
+      <fieldset ref={reasons} className={styles.reasons} disabled={isBusy}>
         <legend className={styles.legend}>{t("cancel.reason")}</legend>
         <Radio.Group
           className={styles.options ?? ""}
           value={reason}
           onChange={(event) => setReason(event.target.value as CancelReason)}
-          options={CANCEL_REASONS.map((value) => ({ value, label: t(`cancel.reason.${value}`) }))}
-        />
+        >
+          {CANCEL_REASONS.map((value) => (
+            <Radio key={value} value={value} {...marked}>
+              {t(`cancel.reason.${value}`)}
+            </Radio>
+          ))}
+        </Radio.Group>
+        {isReasonMissing ? (
+          <ProblemText id={problemId}>{t("cancel.problem.reason")}</ProblemText>
+        ) : null}
       </fieldset>
       <Field label={t("cancel.note")}>
         {(control) => (

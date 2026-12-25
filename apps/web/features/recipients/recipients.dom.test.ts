@@ -249,6 +249,23 @@ describe("adding and editing", () => {
     );
   });
 
+  test("in a clash both numbers are written the same way", async () => {
+    const values = { ...saved, phone: "+254712000999" };
+    port.change.mockRejectedValueOnce(
+      refused(409, "stale_version", {
+        clash: { version: 4, saved_at: "2026-12-24T11:09:00Z", saved_by: null, values },
+      }),
+    );
+    openForm("r1");
+    await waitFor(() => expect(field("Phone number").value).toBe("0712 000 111"));
+    type("Phone number", "0712000555");
+    type("Phone number again", "0712000555");
+    await press(button("Save"));
+    expect(await screen.findByText("0712 000 555")).toBeTruthy();
+    expect(screen.getByText("0712 000 999")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("+254");
+  });
+
   test("a changed phone number has to be typed twice", async () => {
     openForm("r1");
     await waitFor(() => expect(field("Name").value).toBe("Achieng Odhiambo"));

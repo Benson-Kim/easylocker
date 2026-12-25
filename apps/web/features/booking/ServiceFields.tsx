@@ -4,6 +4,7 @@ import { Radio } from "antd";
 import { useId } from "react";
 
 import { PartFailed } from "../../components/PartFailed";
+import { ProblemText } from "../../components/ProblemText";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -26,11 +27,7 @@ function Options({ workflow, quote }: { workflow: BookingWorkflow; quote: Quote 
       <p id={labelId} className={styles.strong}>
         {t(options.length > 0 ? "book.service.choose" : "book.service.none")}
       </p>
-      {problems.service ? (
-        <p id={problemId} role="alert" className={styles.problem}>
-          {t(problems.service)}
-        </p>
-      ) : null}
+      {problems.service ? <ProblemText id={problemId}>{t(problems.service)}</ProblemText> : null}
       <Radio.Group
         className={styles.options ?? ""}
         aria-labelledby={labelId}

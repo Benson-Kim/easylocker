@@ -122,6 +122,17 @@ describe("drafts on this device", () => {
     expect(found?.form).toEqual(keptForm(doorForm));
   });
 
+  test("a draft of an older page has its choices back as choices, not as measurements", () => {
+    const storage = fakeStorage();
+    const { sizePreset, weightBand, ...older } = doorForm;
+    expect([sizePreset, weightBand]).toEqual([null, null]);
+    const measured = { lengthCm: "55", widthCm: "35", heightCm: "16", weightKg: "5" };
+    const form = { ...older, ...measured };
+    storage.setItem("booking-drafts:1:p:o", JSON.stringify([{ ...draft(), form }]));
+    const [found] = deviceDrafts(() => storage, new EventTarget(), clock).list(owner);
+    expect(found?.form).toMatchObject({ sizePreset: "medium", weightBand: 5, lengthCm: "" });
+  });
+
   test("signing out removes one person's drafts everywhere and nobody else's", () => {
     const store = deviceDrafts(() => fakeStorage(), new EventTarget(), clock);
     const shared = fakeStorage();

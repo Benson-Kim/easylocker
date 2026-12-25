@@ -1,7 +1,7 @@
 import type { Clock } from "../../lib/clock/ClockProvider";
 import type { Draft, DraftOwner, DraftStore, Unfinished } from "./drafts";
 import { draftEndsAt, keptForm, UNFINISHED_LIFE_MS } from "./keeping";
-import { emptyForm, STEPS } from "./model";
+import { asPicked, emptyForm, STEPS } from "./model";
 
 const DRAFTS = "booking-drafts:1:";
 const UNFINISHED = "booking-unfinished:1:";
@@ -20,9 +20,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** A draft kept by an older version of this page has no answer yet to what was added since. */
 function withNewFields(value: unknown): unknown {
-  return isRecord(value) && isRecord(value.form)
-    ? { ...value, form: { ...emptyForm, ...value.form } }
-    : value;
+  if (!isRecord(value) || !isRecord(value.form)) return value;
+  const form = { ...emptyForm, ...value.form };
+  // Older pages wrote what was picked into the fields, as if someone had measured it.
+  const isOlder = !("sizePreset" in value.form);
+  return { ...value, form: isOlder ? { ...form, ...asPicked(form) } : form };
 }
 
 function isDraft(value: unknown): value is Draft {

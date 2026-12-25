@@ -4,6 +4,7 @@ import { Button, Input } from "antd";
 import { useId } from "react";
 
 import { Field } from "../../components/Field";
+import { ProblemText } from "../../components/ProblemText";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
 import type { BookingPort } from "./port";
@@ -56,9 +57,9 @@ function Form({ editor, areaList }: { editor: Editor; areaList: string }) {
         );
       })}
       {hasFailed ? (
-        <p role="alert" className={styles.problem}>
+        <ProblemText>
           {t(isStale ? "book.collection.changed" : "book.collection.notSaved")}
-        </p>
+        </ProblemText>
       ) : null}
       <div className={styles.row}>
         <Button htmlType="submit" loading={isSaving}>
@@ -95,11 +96,7 @@ export function CollectionAddressFields(props: CollectionAddressFieldsProps) {
         {t("book.fromArea")}
       </p>
       {editor.values && editor.isStale === false ? null : <p>{words}</p>}
-      {problems.fromArea ? (
-        <p id={problemId} role="alert" className={styles.problem}>
-          {t(problems.fromArea)}
-        </p>
-      ) : null}
+      {problems.fromArea ? <ProblemText id={problemId}>{t(problems.fromArea)}</ProblemText> : null}
       {editor.values ? <Form editor={editor} areaList={areaList} /> : null}
       {isLost ? (
         <div>

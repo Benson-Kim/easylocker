@@ -5,9 +5,8 @@ import {
   emptyForm,
   isStarted,
   payOnDeliveryOf,
-  bandOf,
+  asPicked,
   placeProblems,
-  presetOf,
   sidesOf,
   problemsIn,
   quoteRequestOf,
@@ -50,11 +49,25 @@ describe("the form", () => {
   });
 
   test.each(SIZE_PRESETS)("$id says how big it is, and nothing about its weight", ({ id }) => {
-    const form = { ...emptyForm, ...sidesOf(id) };
-    expect(form.weightKg).toBe("");
+    const form = { ...emptyForm, sizePreset: id };
     expect(sizeOf(form)).toBeNull();
-    expect(presetOf(form)).toBe(id);
-    expect(presetOf({ ...form, heightCm: "17" })).toBeNull();
+    expect(problemsIn(form, ["parcel"])).toHaveProperty("weightKg");
+    expect(problemsIn(form, ["parcel"])).not.toHaveProperty("lengthCm");
+    expect(sizeOf({ ...form, weightBand: 5 })).toMatchObject({ lengthMm: 550, weightG: 5_000 });
+  });
+
+  test("what was typed wins over what was picked, each for itself", () => {
+    const picked = { ...emptyForm, sizePreset: "medium" as const, weightBand: 5 };
+    const sides = { lengthCm: "40", widthCm: "30", heightCm: "20" };
+    expect(sizeOf({ ...picked, ...sides })).toEqual({
+      lengthMm: 400,
+      widthMm: 300,
+      heightMm: 200,
+      weightG: 5_000,
+    });
+    expect(sizeOf({ ...picked, weightKg: "2.5" })).toMatchObject({ heightMm: 160, weightG: 2_500 });
+    const half = problemsIn({ ...picked, lengthCm: "40" }, ["parcel"]);
+    expect(Object.keys(half)).toEqual(expect.arrayContaining(["widthCm", "heightCm"]));
   });
 
   test("each preset needs a bigger locker door than the one before it, and no more than one", () => {
@@ -65,20 +78,23 @@ describe("the form", () => {
       weightG: 15_000,
     }));
     const smallest = SIZE_PRESETS.map(({ id }) => {
-      const form = { ...emptyForm, ...sidesOf(id), weightKg: "15" };
+      const form = { ...emptyForm, sizePreset: id, weightBand: 15 };
       return doors.findIndex((door) => placeProblems(form, door).length === 0);
     });
     expect(smallest).toEqual([0, 1, 2]);
   });
 
-  test("a weight that is the top of a band is that band again, and any other stays as typed", () => {
-    expect(WEIGHT_BANDS_KG.map((top) => bandOf({ weightKg: String(top) }))).toEqual([2, 5, 10, 15]);
-    expect(["", "2.5", "4", "20"].map((weightKg) => bandOf({ weightKg }))).toEqual([
-      null,
-      null,
-      null,
-      null,
-    ]);
+  test("numbers that match a choice are that choice again, and any others stay typed", () => {
+    expect(asPicked({ ...sidesOf("large"), weightKg: "10" })).toEqual({
+      sizePreset: "large",
+      weightBand: 10,
+      lengthCm: "",
+      widthCm: "",
+      heightCm: "",
+      weightKg: "",
+    });
+    const own = { lengthCm: "30", widthCm: "20", heightCm: "10", weightKg: "2.5" };
+    expect(asPicked(own)).toEqual({ ...own, sizePreset: null, weightBand: null });
     expect(WEIGHT_BANDS_KG.at(-1)).toBe(HEAVIEST_PARCEL_KG);
   });
 

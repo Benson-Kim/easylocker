@@ -12,7 +12,3 @@
 .hint {
   color: var(--el-color-text-secondary);
 }
-
-.problem {
-  color: var(--el-tone-failed-text);
-}

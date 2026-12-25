@@ -18,7 +18,7 @@ import {
 import { Booking } from "./Booking";
 import { type Draft, newDraft } from "./drafts";
 import { deviceDrafts } from "./draftStorage";
-import { emptyForm, sidesOf, type Step } from "./model";
+import { emptyForm, type Step } from "./model";
 import {
   collection,
   doorForm,
@@ -142,6 +142,8 @@ describe("the page that says what happened", () => {
 });
 
 describe("how big and how heavy", () => {
+  const unmeasured = { lengthCm: "", widthCm: "", heightCm: "", weightKg: "" };
+  const picked = { ...unmeasured, sizePreset: "large" as const, weightBand: 5 };
   const openParcel = (form = emptyForm) => {
     setScreen("phone");
     return showPage(createElement(Page, { initial: draftOf(form), startsAt: "parcel" }));
@@ -163,13 +165,53 @@ describe("how big and how heavy", () => {
     await waitFor(() => expect(document.activeElement).toBe(radio(/^Up to 2 kg/)));
     await press(radio(/^Up to 5 kg/));
     expect(screen.queryByText("Say how heavy it is.")).toBeNull();
-    expect(field("Weight, kg").value).toBe("5");
+    expect(field("Weight, kg").value).toBe("");
+    expect(screen.getByText("We use the size you picked: Medium.")).toBeTruthy();
+    expect(screen.getByText("We use the weight you picked: up to 5 kg.")).toBeTruthy();
+  });
+
+  test("typing wins over picking, says so, and gives way again when it is cleared", async () => {
+    setScreen("wide");
+    open(draftOf({ ...emptyForm, sizePreset: "medium", weightBand: 5 }));
+    const typed = ["Length, cm", "Width, cm", "Height, cm", "Weight, kg"];
+    expect(typed.map((name) => field(name).value)).toEqual(["", "", "", ""]);
+    type("Length, cm", "40");
+    expect(screen.getByText("Type all three sides, or clear them to use Medium.")).toBeTruthy();
+    type("Width, cm", "30");
+    type("Height, cm", "20");
+    expect(screen.getByText("We use the size you typed: 40 × 30 × 20 cm.")).toBeTruthy();
+    expect(radio(/^Medium/).checked).toBe(false);
+    expect(screen.getByText("We use the weight you picked: up to 5 kg.")).toBeTruthy();
+    for (const name of typed.slice(0, 3)) type(name, "");
+    expect(radio(/^Medium/).checked).toBe(true);
+    type("Weight, kg", "2.5");
+    expect(screen.getByText("We use the weight you typed: 2.5 kg.")).toBeTruthy();
+    await press(radio(/^Up to 10 kg/));
+    expect(field("Weight, kg").value).toBe("");
+    await screen.findByText("Westlands, Shop 4");
+  });
+
+  test("the question about weight is short, with how to answer it below", () => {
+    openParcel();
+    const group = screen.getByRole("radiogroup", { name: "How heavy is it?" });
+    const about = group.getAttribute("aria-describedby")?.split(" ") ?? [];
+    expect(document.getElementById(about[0] ?? "")?.textContent).toBe(
+      "Between two? Pick the heavier one.",
+    );
+  });
+
+  test("a mistake has a sign beside its words, not only a colour", async () => {
+    openParcel();
+    await press(button(/^Next:/));
+    const mistakes = screen.getAllByRole("alert").filter(({ tagName }) => tagName === "P");
+    expect(mistakes.length).toBeGreaterThan(3);
+    for (const one of mistakes) expect(one.querySelector("[aria-hidden] svg")).toBeTruthy();
   });
 
   test("a band is sent as its top and always said as the most it can be", async () => {
     showPage(
       createElement(Page, {
-        initial: draftOf({ ...doorForm, ...sidesOf("large"), weightKg: "5" }),
+        initial: draftOf({ ...doorForm, ...picked }),
         startsAt: "review",
       }),
     );
@@ -180,7 +222,7 @@ describe("how big and how heavy", () => {
     await press(button("Confirm booking"));
     expect(port.book.mock.calls[0]?.[0].size).toMatchObject({ weightG: 5_000, heightMm: 350 });
     cleanup();
-    openParcel({ ...doorForm, ...sidesOf("large"), weightKg: "5" });
+    openParcel({ ...doorForm, ...picked });
     expect([radio(/^Large/).checked, radio(/^Up to 5 kg/).checked]).toEqual([true, true]);
   });
 
@@ -382,7 +424,7 @@ describe("booking a parcel", () => {
     await press(button(/^Next:/));
     expect(screen.getByText("Step 2 of 6")).toBeTruthy();
     await press(screen.getByRole("radio", { name: /^Small/ }));
-    expect(field("Length, cm").value).toBe("55");
+    expect(field("Length, cm").value).toBe("");
     expect(field("Weight, kg").value).toBe("");
     await press(button("Who gets it"));
     expect(field("Recipient’s name").value).toBe("Achieng");
@@ -1026,12 +1068,22 @@ describe("offline and unanswered", () => {
 });
 
 describe("saved recipients", () => {
+  test("a picked number is sent as the server gave it, however it is shown", async () => {
+    const { phone } = saved;
+    open(draftOf({ ...doorForm, saved, phone, phoneAgain: phone }));
+    await toReview();
+    expect(screen.getByText("0712 000 111")).toBeTruthy();
+    await press(button("Confirm booking"));
+    expect(port.book.mock.calls[0]?.[0].recipient).toMatchObject({ phone, phoneAgain: phone });
+  });
+
   test("picking one fills the form", async () => {
     open(draftOf(emptyForm));
     await press(button("Pick a saved recipient"));
-    await press(await screen.findByRole("button", { name: /Achieng Odhiambo/ }));
+    await press(await screen.findByRole("button", { name: /Achieng Odhiambo.*0712 000 111/ }));
     expect(field("Recipient’s name").value).toBe(saved.name);
-    expect(field("Phone number again").value).toBe(saved.phone);
+    expect(field("Recipient’s phone number").value).toBe("0712 000 111");
+    expect(field("Phone number again").value).toBe("0712 000 111");
   });
 
   test("picking one clears the mistakes it puts right, and only those", async () => {
@@ -1055,9 +1107,9 @@ describe("saved recipients", () => {
     expect(await screen.findByText("Someone else changed this saved recipient")).toBeTruthy();
     const phone = () => screen.getByRole<HTMLInputElement>("textbox", { name: /s phone number$/ });
     expect(phone().value).toBe("0712 000 555");
-    await press(screen.getByRole("radio", { name: /\+254712000999/ }));
+    await press(screen.getByRole("radio", { name: /0712 000 999/ }));
     await press(button("Use these"));
-    expect(phone().value).toBe("+254712000999");
+    expect(phone().value).toBe("0712 000 999");
   });
 
   test("a number that is already saved is said plainly", async () => {

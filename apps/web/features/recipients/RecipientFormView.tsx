@@ -14,6 +14,7 @@ import { OfflineNote } from "../../components/OfflineNote";
 import { BackLink, PageHeader } from "../../components/PageHeader";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { WriteProblem } from "../../components/WriteProblem";
+import { phoneInField } from "../../lib/format/phone";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
@@ -70,7 +71,7 @@ function Inputs({ workflow }: { workflow: Workflow }) {
                 autoComplete="off"
                 maxLength={maxLength}
                 disabled={isBusy}
-                value={form[name]}
+                value={type === "tel" ? phoneInField(form[name]) : form[name]}
                 onChange={(event) => change(name, event.target.value)}
               />
             )}

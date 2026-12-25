@@ -5,23 +5,13 @@
 }
 
 .row {
-  display: flex;
-  flex-direction: var(--el-shell-row);
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: var(--el-shell-filter-columns);
   gap: var(--el-space-sm);
 }
 
-.row > * {
-  flex: 1 1 var(--el-shell-option-basis);
-}
-
-.row > .search {
-  flex-grow: 2;
-}
-
-.find {
-  display: flex;
-  gap: var(--el-space-xs);
+.search {
+  grid-column: var(--el-shell-search-span);
 }
 
 .group {

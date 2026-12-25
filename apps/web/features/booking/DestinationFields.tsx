@@ -5,6 +5,7 @@ import { useId } from "react";
 
 import { Choice } from "../../components/Choice";
 import { Field } from "../../components/Field";
+import { ProblemText } from "../../components/ProblemText";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
 import { CollectionAddressFields } from "./CollectionAddressFields";
@@ -87,9 +88,7 @@ function HandOverFields({ workflow, port, areaList }: HandOverFieldsProps) {
         </Radio>
       </Radio.Group>
       {problems.dropOff && !form.isDroppedOff ? (
-        <p role="alert" className={styles.problem}>
-          {t(problems.dropOff)}
-        </p>
+        <ProblemText>{t(problems.dropOff)}</ProblemText>
       ) : null}
       {form.isDroppedOff ? (
         <PlacePicker

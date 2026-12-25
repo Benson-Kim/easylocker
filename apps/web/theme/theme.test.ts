@@ -66,6 +66,29 @@ describe("theme", () => {
   });
 });
 
+describe("the room things get on a wide screen", () => {
+  const wide = cssVariables.slice(cssVariables.indexOf("@media (min-width"));
+  const sheet = (path: string) => readFileSync(`${root}/${path}`, "utf8");
+
+  test("the search takes two columns, and every filter one", () => {
+    expect(wide).toContain("--el-shell-filter-columns:repeat(4,minmax(0,1fr))");
+    expect(wide).toContain("--el-shell-search-span:span 2");
+    const bar = sheet("features/parcels/ParcelFilterBar.module.css");
+    expect(bar).toMatch(/\.row \{[^}]*grid-template-columns: var\(--el-shell-filter-columns\)/);
+    expect(bar).toMatch(/\.search \{\s*grid-column: var\(--el-shell-search-span\)/);
+    expect(sheet("features/parcels/ParcelFilterBar.tsx")).toContain("className={styles.search}");
+  });
+
+  test("goods stand one to a line on a phone and in even columns on a wide screen", () => {
+    const goods = /\.choices \{([^}]*)\}/.exec(sheet("features/booking/Booking.module.css"))?.[1];
+    expect(goods).toMatch(
+      /display: grid;\s*grid-template-columns: var\(--el-shell-choice-columns\)/,
+    );
+    const columns = [...cssVariables.matchAll(/--el-shell-choice-columns:([^;]*)/g)];
+    expect(columns.map(([, value]) => value)).toEqual(["minmax(0,1fr)", "repeat(2,minmax(0,1fr))"]);
+  });
+});
+
 describe("source files outside the theme", () => {
   const sources = ["app", "components", "features", "lib"]
     .flatMap((folder) =>

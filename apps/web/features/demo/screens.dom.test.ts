@@ -42,6 +42,9 @@ describe.each(["en", "sw"] as const)("every demo screen in %s", (language) => {
     const main = document.querySelector("main");
     expect(main?.textContent.trim()).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\{\w+\}|undefined|NaN/);
+    expect(document.body.textContent).not.toMatch(/\+254/);
+    const values = [...document.querySelectorAll("input")].map(({ value }) => value).join(" ");
+    expect(values).not.toMatch(/\+254/);
     const unlabelled = [...document.body.querySelectorAll(FIELDS)].filter(
       (one) => !isLabelled(one),
     );

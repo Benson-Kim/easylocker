@@ -5,7 +5,8 @@ import { Button, Checkbox, Input, Radio } from "antd";
 import { useId, useState } from "react";
 
 import { Field } from "../../components/Field";
-import { formatWeight, sizeWords, weightWords } from "../../lib/format/parcel";
+import { ProblemText } from "../../components/ProblemText";
+import { formatSides, formatWeight, sizeWords, weightWords } from "../../lib/format/parcel";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { MessageKey } from "../../lib/i18n/translate";
 import {
@@ -16,7 +17,14 @@ import {
 } from "../../lib/parcelSizes";
 import { useIsWide } from "../../theme/useIsWide";
 import styles from "./Booking.module.css";
-import { bandOf, emptyForm, presetOf, sidesOf, sizeOf } from "./model";
+import {
+  type BookingForm,
+  emptyForm,
+  hasTypedSize,
+  hasTypedWeight,
+  sidesOf,
+  sizeOf,
+} from "./model";
 import { optionClass } from "./optionClass";
 import { RefusedGoodsFields } from "./RefusedGoodsFields";
 import type { BookingWorkflow } from "./useBooking";
@@ -33,6 +41,8 @@ const OPEN_QUESTIONS: readonly MessageKey[] = ["book.problem.size", "book.proble
 
 interface OptionsProps {
   title: string;
+  /** How to answer, under the question. */
+  advice?: string;
   hint?: string;
   problem: string | undefined;
   options: readonly { value: string; name: string; more: readonly string[] }[];
@@ -43,6 +53,7 @@ interface OptionsProps {
 
 function Options({
   title,
+  advice,
   hint,
   problem,
   options,
@@ -51,16 +62,22 @@ function Options({
   onChoose,
 }: OptionsProps) {
   const titleId = useId();
+  const adviceId = useId();
   const aboutId = useId();
   return (
     <div className={styles.fields}>
       <p id={titleId} className={styles.strong}>
         {title}
       </p>
+      {advice ? (
+        <p id={adviceId} className={styles.quiet}>
+          {advice}
+        </p>
+      ) : null}
       <Radio.Group
         className={`${styles.sizes} ${isPaired ? styles.bands : ""}`}
         aria-labelledby={titleId}
-        aria-describedby={aboutId}
+        aria-describedby={advice ? `${adviceId} ${aboutId}` : aboutId}
         value={chosen}
         onChange={(event) => onChoose(event.target.value as string)}
       >
@@ -83,13 +100,40 @@ function Options({
         ))}
       </Radio.Group>
       <div id={aboutId}>
-        {problem ? (
-          <p role="alert" className={styles.problem}>
-            {problem}
-          </p>
-        ) : null}
+        {problem ? <ProblemText>{problem}</ProblemText> : null}
         {hint ? <p className={styles.quiet}>{hint}</p> : null}
       </div>
+    </div>
+  );
+}
+
+/** Which of the two ways of answering counts, once there is an answer. */
+function Used({ form }: { form: BookingForm }) {
+  const { t } = useLanguage();
+  const { sizePreset, weightBand } = form;
+  const size = sizeOf({ ...form, weightKg: "1" });
+  const weighed = sizeOf({ ...form, ...sidesOf("small") })?.weightG;
+  const isSizeTyped = hasTypedSize(form);
+  const isWeightTyped = hasTypedWeight(form);
+  const sizeLine = size
+    ? isSizeTyped
+      ? t("book.using.size.typed", { size: formatSides(size) })
+      : t("book.using.size.picked", { name: t(`book.preset.${sizePreset ?? "small"}`) })
+    : isSizeTyped && sizePreset
+      ? t("book.using.size.incomplete", { name: t(`book.preset.${sizePreset}`) })
+      : null;
+  const weightLine =
+    weighed === undefined
+      ? null
+      : isWeightTyped
+        ? t("book.using.weight.typed", { weight: formatWeight(weighed) })
+        : weightBand === null
+          ? null
+          : t("book.using.weight.picked", { weight: formatWeight(weighed) });
+  return (
+    <div role="status">
+      {sizeLine ? <p>{sizeLine}</p> : null}
+      {weightLine ? <p>{weightLine}</p> : null}
     </div>
   );
 }
@@ -100,8 +144,11 @@ function SizeFields({ workflow }: { workflow: BookingWorkflow }) {
   const isWide = useIsWide();
   const exactId = useId();
   const [asked, setAsked] = useState<boolean | null>(null);
-  const preset = presetOf(form);
-  const band = bandOf(form);
+  const isSizeTyped = hasTypedSize(form);
+  const isWeightTyped = hasTypedWeight(form);
+  // One that is not used is not shown as chosen either.
+  const preset = isSizeTyped ? null : form.sizePreset;
+  const band = isWeightTyped ? null : form.weightBand;
   const wordsFor = (name: (typeof measures)[number]["name"]) => {
     const problem = problems[name];
     return problem && t(problem, { limit: formatWeight(HEAVIEST_PARCEL_KG * 1000) });
@@ -109,10 +156,7 @@ function SizeFields({ workflow }: { workflow: BookingWorkflow }) {
   const isOpenQuestion = (name: (typeof measures)[number]["name"]) =>
     OPEN_QUESTIONS.some((question) => question === problems[name]);
   const isWrong = measures.some(({ name }) => problems[name] && !isOpenQuestion(name));
-  const isTyped =
-    (preset === null && [form.lengthCm, form.widthCm, form.heightCm].some(Boolean)) ||
-    (band === null && form.weightKg !== "");
-  const isOpen = isWrong || (asked ?? (isWide || isTyped));
+  const isOpen = isWrong || (asked ?? (isWide || isSizeTyped || isWeightTyped));
   return (
     <>
       <Options
@@ -127,11 +171,14 @@ function SizeFields({ workflow }: { workflow: BookingWorkflow }) {
             more: [size ? sizeWords(size, { t }) : "", t(`book.preset.${id}.like`)],
           };
         })}
-        onChoose={(id) => change(sidesOf(id as SizePresetId))}
+        onChoose={(id) =>
+          change({ sizePreset: id as SizePresetId, lengthCm: "", widthCm: "", heightCm: "" })
+        }
       />
       <Options
         title={t("book.band")}
         isPaired
+        advice={t("book.band.between")}
         hint={t("book.band.hint")}
         problem={isOpenQuestion("weightKg") ? wordsFor("weightKg") : undefined}
         chosen={band === null ? null : String(band)}
@@ -140,7 +187,7 @@ function SizeFields({ workflow }: { workflow: BookingWorkflow }) {
           name: weightWords(top * 1000, { t }),
           more: [t(`book.band.${top}.like`)],
         }))}
-        onChoose={(weightKg) => change({ weightKg })}
+        onChoose={(top) => change({ weightBand: Number(top), weightKg: "" })}
       />
       <div>
         <Button
@@ -173,6 +220,7 @@ function SizeFields({ workflow }: { workflow: BookingWorkflow }) {
           ))}
         </div>
       </div>
+      <Used form={form} />
     </>
   );
 }
@@ -221,9 +269,7 @@ export function ParcelFields({ workflow }: { workflow: BookingWorkflow }) {
           {t("book.acceptsRule")}
         </Checkbox>
         {problems.acceptsRule ? (
-          <p id={ruleProblemId} role="alert" className={styles.problem}>
-            {t(problems.acceptsRule)}
-          </p>
+          <ProblemText id={ruleProblemId}>{t(problems.acceptsRule)}</ProblemText>
         ) : null}
       </div>
     </div>

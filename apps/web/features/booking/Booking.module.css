@@ -164,6 +164,17 @@
   flex: 1 1 var(--el-shell-option-basis);
 }
 
+.choices {
+  display: grid;
+  grid-template-columns: var(--el-shell-choice-columns);
+  gap: 0 var(--el-space-md);
+}
+
+.choices > * {
+  min-height: var(--el-size-touch);
+  margin: 0;
+}
+
 .bands {
   flex-wrap: wrap;
 }
@@ -221,10 +232,6 @@
 
 .quiet {
   color: var(--el-color-text-secondary);
-}
-
-.problem {
-  color: var(--el-tone-failed-text);
 }
 
 .actions {

@@ -28,6 +28,10 @@ export interface BookingForm {
   phone: string;
   phoneAgain: string;
   email: string;
+  /** Picked instead of measured. What is typed below wins over it. */
+  sizePreset: SizePresetId | null;
+  /** The top of the band that was picked. What is typed as the weight wins over it. */
+  weightBand: number | null;
   lengthCm: string;
   widthCm: string;
   heightCm: string;
@@ -57,6 +61,8 @@ export const emptyForm: BookingForm = {
   phone: "",
   phoneAgain: "",
   email: "",
+  sizePreset: null,
+  weightBand: null,
   lengthCm: "",
   widthCm: "",
   heightCm: "",
@@ -85,7 +91,10 @@ export type Step = (typeof STEPS)[number];
 /** What is really asked for this parcel, in order. Where nothing can be paid, that step is gone. */
 export const stepsFor = (form: BookingForm, rules: BookingRules): readonly Step[] =>
   STEPS.filter((step) => step !== "payment" || whyNoPayment(form, rules) === null);
-export type Field = Exclude<keyof BookingForm, "saved" | "kind" | "isDroppedOff">;
+export type Field = Exclude<
+  keyof BookingForm,
+  "saved" | "kind" | "isDroppedOff" | "sizePreset" | "weightBand"
+>;
 export type FieldProblems = Partial<Record<Field, MessageKey>>;
 
 export const fieldsOf: Record<Section, readonly Field[]> = {
@@ -105,7 +114,9 @@ export const fieldsOf: Record<Section, readonly Field[]> = {
   payment: ["payOnDelivery"],
 };
 
-type Sides = Pick<BookingForm, "lengthCm" | "widthCm" | "heightCm">;
+const SIDES = ["lengthCm", "widthCm", "heightCm"] as const;
+type Sides = Pick<BookingForm, (typeof SIDES)[number]>;
+type Measures = Sides & Pick<BookingForm, "sizePreset" | "weightBand" | "weightKg">;
 
 /** A preset says how big a parcel is and nothing about its weight, which only the seller knows. */
 export function sidesOf(id: SizePresetId): Sides {
@@ -114,15 +125,31 @@ export function sidesOf(id: SizePresetId): Sides {
   return { lengthCm: `${lengthCm}`, widthCm: `${widthCm}`, heightCm: `${heightCm}` };
 }
 
-export function presetOf(form: Sides): SizePresetId | null {
-  const matches = ({ id }: { id: SizePresetId }) =>
-    Object.entries(sidesOf(id)).every(([name, value]) => form[name as keyof Sides] === value);
-  return SIZE_PRESETS.find(matches)?.id ?? null;
+export const hasTypedSize = (form: Sides) => SIDES.some((name) => !isBlank(form[name]));
+export const hasTypedWeight = ({ weightKg }: Pick<BookingForm, "weightKg">) => !isBlank(weightKg);
+
+/** What counts: whatever was typed, and otherwise what was picked. */
+function measuresUsed(form: Measures): Sides & Pick<BookingForm, "weightKg"> {
+  const { sizePreset, weightBand } = form;
+  return {
+    ...(sizePreset && !hasTypedSize(form) ? sidesOf(sizePreset) : form),
+    weightKg: weightBand !== null && !hasTypedWeight(form) ? `${weightBand}` : form.weightKg,
+  };
 }
 
-/** The band whose top is what the form says, however it came to say so. */
-export function bandOf({ weightKg }: Pick<BookingForm, "weightKg">): number | null {
-  return WEIGHT_BANDS_KG.find((top) => `${top}` === weightKg.trim()) ?? null;
+/** Values that came back as numbers, as the choices they were. Any others stay typed. */
+export function asPicked(typed: Sides & Pick<BookingForm, "weightKg">): Measures {
+  const preset = SIZE_PRESETS.find(({ id }) =>
+    Object.entries(sidesOf(id)).every(([name, value]) => typed[name as keyof Sides] === value),
+  );
+  const band = WEIGHT_BANDS_KG.find((top) => `${top}` === typed.weightKg);
+  const { lengthCm, widthCm, heightCm, weightKg } = typed;
+  return {
+    sizePreset: preset?.id ?? null,
+    weightBand: band ?? null,
+    ...(preset ? { lengthCm: "", widthCm: "", heightCm: "" } : { lengthCm, widthCm, heightCm }),
+    weightKg: band === undefined ? weightKg : "",
+  };
 }
 
 const MM_PER_CM = 10;
@@ -140,10 +167,11 @@ function within(value: number | null, most: number): number | null {
 }
 
 export function sizeOf(form: BookingForm): ParcelSize | null {
-  const lengthMm = side(form.lengthCm);
-  const widthMm = side(form.widthCm);
-  const heightMm = side(form.heightCm);
-  const weightG = weight(form.weightKg);
+  const used = measuresUsed(form);
+  const lengthMm = side(used.lengthCm);
+  const widthMm = side(used.widthCm);
+  const heightMm = side(used.heightCm);
+  const weightG = weight(used.weightKg);
   if (lengthMm === null || widthMm === null || heightMm === null || weightG === null) return null;
   return { lengthMm, widthMm, heightMm, weightG };
 }
@@ -205,9 +233,8 @@ export function currentAnswer(
 }
 
 /** With no side at all there is one question open, not three. */
-function laterSide({ lengthCm, widthCm, heightCm }: BookingForm, text: string): MessageKey | null {
-  if ([lengthCm, widthCm, heightCm].every(isBlank)) return null;
-  return side(text) === null ? "book.problem.side" : null;
+function typedSide(form: BookingForm, name: keyof Sides): MessageKey | null {
+  return hasTypedSize(form) && side(form[name]) === null ? "book.problem.side" : null;
 }
 
 type Check = (form: BookingForm, rules: BookingRules) => MessageKey | null;
@@ -219,14 +246,14 @@ const checks: Record<Field, Check> = {
     phoneOf(phoneAgain) !== phoneOf(phone) ? "book.problem.phoneAgain" : null,
   email: ({ email }) =>
     !isBlank(email) && !EMAIL.test(email.trim()) ? "book.problem.email" : null,
-  lengthCm: ({ lengthCm, widthCm, heightCm }) => {
-    if ([lengthCm, widthCm, heightCm].every(isBlank)) return "book.problem.size";
-    return side(lengthCm) === null ? "book.problem.side" : null;
-  },
-  widthCm: (form) => laterSide(form, form.widthCm),
-  heightCm: (form) => laterSide(form, form.heightCm),
-  weightKg: ({ weightKg }) => {
-    if (isBlank(weightKg)) return "book.problem.weightNeeded";
+  lengthCm: (form) =>
+    !hasTypedSize(form) && form.sizePreset === null
+      ? "book.problem.size"
+      : typedSide(form, "lengthCm"),
+  widthCm: (form) => typedSide(form, "widthCm"),
+  heightCm: (form) => typedSide(form, "heightCm"),
+  weightKg: ({ weightKg, weightBand }) => {
+    if (isBlank(weightKg)) return weightBand === null ? "book.problem.weightNeeded" : null;
     if ((typedMeasure(weightKg, G_PER_KG) ?? 0) > HEAVIEST_G) return "book.problem.tooHeavy";
     return weight(weightKg) === null ? "book.problem.weight" : null;
   },
@@ -293,6 +320,8 @@ export function addressProblems({ area, text }: AddressValues, rules: BookingRul
 
 /** What each field settles about others, so that putting one right also clears the rest. */
 const settles: Partial<Record<keyof BookingForm, readonly Field[]>> = {
+  sizePreset: ["lengthCm", "widthCm", "heightCm", "place"],
+  weightBand: ["weightKg", "place"],
   lengthCm: ["lengthCm", "place"],
   widthCm: ["widthCm", "lengthCm", "place"],
   heightCm: ["heightCm", "lengthCm", "place"],

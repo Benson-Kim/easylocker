@@ -40,10 +40,6 @@
   color: var(--el-color-text-secondary);
 }
 
-.problem {
-  color: var(--el-tone-failed-text);
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;

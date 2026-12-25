@@ -9,6 +9,7 @@ import { Field } from "../../components/Field";
 import { OfflineNote } from "../../components/OfflineNote";
 import { Pager } from "../../components/Pager";
 import { PartFailed } from "../../components/PartFailed";
+import { ProblemText } from "../../components/ProblemText";
 import { formatSides, formatWeight } from "../../lib/format/parcel";
 import { openingHoursLines } from "../../lib/format/openingHours";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -128,11 +129,7 @@ export function PlacePicker(props: PlacePickerProps) {
       <p id={labelId} className={styles.strong}>
         {chosen ? t("book.place.chosen", { place: chosen.name }) : t("book.place.choose")}
       </p>
-      {problem ? (
-        <p id={problemId} role="alert" className={styles.problem}>
-          {t(problem)}
-        </p>
-      ) : null}
+      {problem ? <ProblemText id={problemId}>{t(problem)}</ProblemText> : null}
       {state.kind === "loading" ? <p role="status">{t("book.place.loading")}</p> : null}
       {state.kind === "failed" && online ? (
         <PartFailed text={t("book.place.failed")} failure={state.failure} onRetry={reload} />

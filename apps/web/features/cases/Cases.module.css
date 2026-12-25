@@ -101,10 +101,6 @@
   display: block;
 }
 
-.problem {
-  color: var(--el-tone-failed-text);
-}
-
 .option {
   margin: 0;
   padding: var(--el-space-sm) var(--el-space-md);

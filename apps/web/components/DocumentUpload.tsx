@@ -11,6 +11,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 
 import { useLanguage } from "../lib/i18n/LanguageProvider";
 import { type PreparedPhoto, preparePhoto } from "../lib/preparePhoto";
+import { ProblemText } from "./ProblemText";
 import styles from "./DocumentUpload.module.css";
 
 export interface DocumentUploadProps {
@@ -91,11 +92,7 @@ export function DocumentUpload(props: DocumentUploadProps) {
       ) : null}
       <p role="status">{isPreparing ? t("document.preparing") : null}</p>
       {status ? <div>{status}</div> : null}
-      {problem ? (
-        <p role="alert" className={styles.problem}>
-          {problem}
-        </p>
-      ) : null}
+      {problem ? <ProblemText>{problem}</ProblemText> : null}
       {input("camera")}
       {input("files")}
       <div className={styles.actions}>

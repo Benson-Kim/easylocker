@@ -1,0 +1,14 @@
+.problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--el-space-xs);
+  color: var(--el-tone-failed-text);
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--el-font-body-line);
+  font-size: var(--el-size-icon);
+}

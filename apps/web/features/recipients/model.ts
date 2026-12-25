@@ -2,6 +2,7 @@ import { normalisePhone } from "@easylocker/rules";
 
 import type { MutationState } from "../../lib/api/useMutation";
 import { DEFAULT_COUNTRY } from "../../lib/format/defaults";
+import { formatPhone } from "../../lib/format/phone";
 import type { MessageKey } from "../../lib/i18n/translate";
 import type { NewRecipient, RecipientAddress, RecipientChange, SavedRecipient } from "./port";
 
@@ -65,7 +66,7 @@ export function recipientRow({ id, name, phone, address }: SavedRecipient): Reci
   return {
     key: id,
     name,
-    phone,
+    phone: formatPhone(phone),
     address: addressWords(address),
     editHref: recipientHref(id),
     sendHref: `/book?${new URLSearchParams({ to: id })}`,
@@ -124,6 +125,7 @@ export const PARTS: readonly Part[] = ["name", "phone", "email", "address"];
 /** For reading, and for telling two values apart. */
 export function partOf(form: RecipientForm, part: Part): string {
   if (part === "address") return joined(form.area, form.address, form.landmark);
+  if (part === "phone") return formatPhone(form.phone);
   return form[part].trim();
 }
 

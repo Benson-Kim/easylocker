@@ -8,11 +8,12 @@ import { ConflictField } from "../../components/ConflictField";
 import { Field } from "../../components/Field";
 import { PartFailed } from "../../components/PartFailed";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
+import { formatPhone, phoneInField } from "../../lib/format/phone";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useIsWide } from "../../theme/useIsWide";
 import styles from "./Booking.module.css";
-import { type BookingForm, withRecipient } from "./model";
+import { type BookingForm, type RecipientField, withRecipient } from "./model";
 import type { BookingPort, SavedRecipient } from "./port";
 import type { BookingWorkflow } from "./useBooking";
 import { type RecipientSaving, useRecipientSaving, useRecipientSearch } from "./useSavedRecipients";
@@ -58,7 +59,7 @@ function PickerList({
               <button type="button" className={styles.pickButton} onClick={() => onPick(recipient)}>
                 <span className={styles.optionWords}>
                   <span className={styles.strong}>{recipient.name}</span>
-                  <span>{recipient.phone}</span>
+                  <span>{formatPhone(recipient.phone)}</span>
                 </span>
               </button>
             </li>
@@ -99,6 +100,10 @@ function Picker({ port, onPick }: { port: BookingPort; onPick: (one: SavedRecipi
   );
 }
 
+/** Both numbers of a clash in one form, or nobody could compare them. */
+const shown = (field: RecipientField, value: string) =>
+  field === "phone" ? formatPhone(value) : value;
+
 const fieldLabels = {
   name: "book.name",
   phone: "book.phone",
@@ -120,8 +125,8 @@ function Saving({ saving, form, online }: SavingProps) {
           <ConflictField
             key={field}
             label={t(fieldLabels[field])}
-            mine={form[field]}
-            theirs={state.theirs[field] ?? "–"}
+            mine={shown(field, form[field])}
+            theirs={shown(field, state.theirs[field] ?? "–")}
             theirName={t("person.inTeam.inSentence")}
             theirTime={state.savedAt === null ? "–" : format.time(state.savedAt)}
             value={state.choices[field] ?? "mine"}
@@ -222,7 +227,7 @@ export function RecipientFields({ workflow, port, access }: RecipientSectionProp
                 type={type}
                 autoComplete={autoComplete}
                 maxLength={maxLength}
-                value={form[name]}
+                value={type === "tel" ? phoneInField(form[name]) : form[name]}
                 onChange={(event) => change({ [name]: event.target.value })}
               />
             )}

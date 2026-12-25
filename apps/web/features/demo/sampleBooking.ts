@@ -1,6 +1,6 @@
 import type { ParcelSize } from "@easylocker/rules";
 
-import { type BookingForm, emptyForm, sidesOf } from "../booking/model";
+import { type BookingForm, emptyForm } from "../booking/model";
 import { deviceDrafts } from "../booking/draftStorage";
 import type { Draft, DraftOwner, DraftStore } from "../booking/drafts";
 import type { BookingPort, Place, Quote, SavedRecipient } from "../booking/port";
@@ -37,8 +37,8 @@ export const sampleForm: BookingForm = {
   name: "Achieng Odhiambo",
   phone: "0700 000 412",
   phoneAgain: "0700 000 412",
-  ...sidesOf("medium"),
-  weightKg: "5",
+  sizePreset: "medium",
+  weightBand: 5,
   contents: "2 cotton dresses",
   declaredValue: "2400",
   refusedGoods: { listVersion: 1, contains: [] },

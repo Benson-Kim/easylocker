@@ -2,6 +2,7 @@
 
 import { type ReactNode, useId } from "react";
 
+import { ProblemText } from "./ProblemText";
 import styles from "./Field.module.css";
 
 export interface FieldControl {
@@ -40,11 +41,7 @@ export function Field({ label, hint, problem, children }: FieldProps) {
         ...(describedBy ? { "aria-describedby": describedBy } : {}),
         ...(problem ? { "aria-invalid": true, status: "error" } : {}),
       })}
-      {problem ? (
-        <p id={problemId} className={styles.problem} role="alert">
-          {problem}
-        </p>
-      ) : null}
+      {problem ? <ProblemText id={problemId}>{problem}</ProblemText> : null}
     </div>
   );
 }

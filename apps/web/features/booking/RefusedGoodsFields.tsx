@@ -4,6 +4,7 @@ import { Button, Checkbox } from "antd";
 import { useId } from "react";
 
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { ProblemText } from "../../components/ProblemText";
 import styles from "./Booking.module.css";
 import { currentAnswer } from "./model";
 import { nameOfGoods, namesOfGoods, toggled } from "./refusedGoods";
@@ -63,11 +64,7 @@ export function RefusedGoodsFields({ workflow }: { workflow: BookingWorkflow }) 
       ) : (
         <p role="status">{t("book.refusedGoods.loading")}</p>
       )}
-      {problem ? (
-        <p id={problemId} role="alert" className={styles.problem}>
-          {problem}
-        </p>
-      ) : null}
+      {problem ? <ProblemText id={problemId}>{problem}</ProblemText> : null}
     </fieldset>
   );
 }

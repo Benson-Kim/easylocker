@@ -16,6 +16,7 @@ import { Field } from "../../components/Field";
 import { Notice } from "../../components/Notice";
 import { PageHeader } from "../../components/PageHeader";
 import { StepBack } from "../../components/StepHeader";
+import { formatPhone } from "../../lib/format/phone";
 import { formatReference } from "../../lib/format/reference";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -177,7 +178,7 @@ function CodeField({ workflow }: { workflow: SignInWorkflow }) {
       <p role="status">
         {isStaffCodeSent
           ? t("signIn.staffCodeSent")
-          : t("signIn.codeSent", { phone: values.phone.trim() })}
+          : t("signIn.codeSent", { phone: formatPhone(values.phone) })}
       </p>
       <Field label={t("signIn.code")} problem={problems.code && t(problems.code)}>
         {(control) => (
