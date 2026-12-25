@@ -5,7 +5,6 @@ from uuid import UUID
 
 from app.shared.errors import Conflict
 
-LIFETIME = timedelta(days=7)
 REISSUE_WITHIN = timedelta(minutes=10)
 FRESH_FOR = timedelta(minutes=15)
 
@@ -39,6 +38,7 @@ class Session:
         method: Method,
         now: datetime,
         *,
+        lasts: timedelta,
         organisation_id: UUID | None,
         created_ip: str | None,
     ) -> "Session":
@@ -49,7 +49,7 @@ class Session:
             method=method,
             organisation_id=organisation_id,
             created_ip=created_ip,
-            expires_at=now + LIFETIME,
+            expires_at=now + lasts,
             first_used_at=None,
             revoked_at=None,
             created_at=now,

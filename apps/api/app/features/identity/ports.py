@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -141,6 +142,9 @@ class Memberships(Protocol):
     def first_organisation_of(self, user_id: UUID) -> UUID | None: ...
 
     def is_active_in(self, user_id: UUID, organisation_id: UUID) -> bool: ...
+
+    def roles_of(self, user_id: UUID) -> Collection[Role]:
+        """Every role the person holds now, in any organisation."""
 
     def is_staff(self, user_id: UUID) -> bool:
         """Whether the person holds a staff role of the operator."""

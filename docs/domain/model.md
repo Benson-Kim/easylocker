@@ -50,7 +50,7 @@ erDiagram
 
 **user** **v** — `phone text? U` (E.164), `email text? U`, `password_hash text?` (argon2id), `full_name text`, `status text` (active, locked, disabled), `failed_logins int` and `locked_until ts?` (no longer used, to be dropped), `last_login_at ts?`. Check: phone or email present.
 
-**session** — `user_id →`, `token_hash bytes U`, `organisation_id →?` (the one the person acts for), `method text` (password, code, password_and_code; staff roles count only in the last), `created_ip inet?`, `expires_at ts I`, `first_used_at ts?`, `revoked_at ts?`. A `device_id →?` is added with the device table.
+**session** — `user_id →`, `token_hash bytes U`, `organisation_id →?` (the one the person acts for), `method text` (password, code, password_and_code; staff roles count only in the last), `created_ip inet?`, `expires_at ts I` (12 hours for staff, 7 days for sellers and dispatchers, 30 days for riders and point staff; the shortest of a person's roles), `first_used_at ts?`, `revoked_at ts?`. A `device_id →?` is added with the device table.
 
 **login_code** — `user_id →`, `code_hmac bytes`, `expires_at ts`, `attempts int`, `consumed_at ts?`. One live code per user (partial **U** where unconsumed).
 

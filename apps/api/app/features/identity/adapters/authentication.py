@@ -8,6 +8,7 @@ from app.features.identity.domain.membership import MemberStatus
 from app.features.identity.domain.organisation import OrganisationStatus
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
 from app.features.identity.domain.session import Method
+from app.features.identity.domain.session_length import length_for
 from app.features.identity.domain.staff import roles_in_force
 from app.features.identity.domain.user import UserStatus
 from app.features.identity.ports import Tokens
@@ -32,7 +33,7 @@ class _Found:
 
 class SessionAuthenticator:
     """Reads the session, the person and their roles on every request, so a revoked session or a
-    removed role stops working at once."""
+    removed role stops working at once. A role given since the sign-in can end it earlier."""
 
     def __init__(self, transactions: Transactions, clock: Clock, tokens: Tokens) -> None:
         self._transactions = transactions
@@ -71,6 +72,7 @@ class SessionAuthenticator:
                 OrganisationRow.kind,
                 RoleRow.key,
                 SessionRow.method,
+                SessionRow.created_at,
             )
             .join(UserRow, UserRow.id == SessionRow.user_id)
             .outerjoin(MemberRow, held)
@@ -88,9 +90,11 @@ class SessionAuthenticator:
         rows = database.execute(statement).all()
         if not rows:
             return None
-        session_id, user_id, first_used_at, organisation_id, kind, _, method = rows[0]
+        session_id, user_id, first_used_at, organisation_id, kind, _, method, opened_at = rows[0]
         given = [Role(row[5]) for row in rows if row[3] is not None]
         roles = roles_in_force(given, Method(method))
+        if self._clock.now() >= opened_at + length_for(roles):
+            return None
         return _Found(session_id, user_id, organisation_id, kind, first_used_at is None, roles)
 
     def _mark_used(self, session_id: UUID, token_hash: bytes) -> None:

@@ -6,6 +6,7 @@ from app.features.identity.commands.throttle import Quota
 from app.features.identity.domain.limits import CODE_REQUESTS_WITH_PASSWORD
 from app.features.identity.domain.login_code import COUNTED_FOR, LoginCode, may_still_guess
 from app.features.identity.domain.session import Method, Session
+from app.features.identity.domain.session_length import length_for
 from app.features.identity.domain.user import User
 from app.features.identity.events import SIGN_IN_CODE_REQUESTED
 from app.features.identity.ports import (
@@ -208,6 +209,7 @@ class SignInCommands:
             token_hash,
             method,
             now,
+            lasts=length_for(self._memberships.roles_of(user.id)),
             organisation_id=self._memberships.first_organisation_of(user.id),
             created_ip=address,
         )

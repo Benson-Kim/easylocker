@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -509,6 +510,11 @@ class SqlMemberships:
         )
         mine = MemberRow.user_id == user_id
         return within(within(statement, MemberRow, mine), OrganisationRow, mine)
+
+    def roles_of(self, user_id: UUID) -> Collection[Role]:
+        held = self._active(MemberRow.role_id, user_id)
+        keys = self._database.scalars(select(RoleRow.key).where(RoleRow.id.in_(held)))
+        return {Role(key) for key in keys}
 
     def is_staff(self, user_id: UUID) -> bool:
         statement = (

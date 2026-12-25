@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -88,12 +88,53 @@ def test_signing_out_everywhere_ends_every_session(service, admin, seller, membe
     seller.session()
 
 
-def test_a_session_expires(service, admin) -> None:
-    service.clock.advance(timedelta(days=7) - timedelta(seconds=1))
-    admin.session()
+def ends_after(service, person, length: timedelta) -> None:
+    ends = person.session()["expires_at"]
+    assert datetime.fromisoformat(ends) == service.clock.now() + length
+    service.clock.advance(length - timedelta(seconds=1))
+    person.session()
     service.clock.advance(timedelta(seconds=1))
-    assert refusal(admin.get("/session")) == NOT_SIGNED_IN
-    assert refusal(admin.send("POST", "/session/sign-out")) == NOT_SIGNED_IN
+    assert refusal(person.get("/session")) == NOT_SIGNED_IN
+    assert refusal(person.send("POST", "/session/sign-out")) == NOT_SIGNED_IN
+
+
+@pytest.mark.parametrize(
+    "role", ["system_admin", "operations", "support", "finance", "maintenance"]
+)
+def test_staff_stay_signed_in_for_a_working_day(service, admin, role) -> None:
+    ends_after(service, service.join(admin, role), timedelta(hours=12))
+
+
+def test_sellers_stay_signed_in_for_a_week(service, seller) -> None:
+    colleague = service.join(seller, "seller_staff")
+    ends_after(service, service.sign_in(colleague.phone), timedelta(days=7))
+
+
+def test_a_rider_stays_signed_in_for_a_month(service, admin) -> None:
+    rider = service.join(admin, "rider")
+    ends_after(service, service.sign_in(rider.phone), timedelta(days=30))
+
+
+def test_someone_who_has_no_role_yet_stays_signed_in_for_a_week(service, seller) -> None:
+    phone = service.new_number()
+    body = {"full_name": "Helper", "phone": phone, "role": "seller_staff"}
+    assert done(seller.send("POST", seller.members, body))["status"] == "invited"
+    ends_after(service, service.sign_in(phone), timedelta(days=7))
+
+
+def test_a_role_given_later_shortens_the_session(service, admin, seller) -> None:
+    rider = service.sign_in(service.join(admin, "rider").phone)
+    service.clock.advance(timedelta(days=6))
+    seller = service.sign_in(seller.phone).act_for(seller.organisation_id)
+    body = {"full_name": "Helper", "phone": rider.phone, "role": "seller_staff"}
+    done(seller.send("POST", seller.members, body))
+    [invited] = rider.session()["invitations"]
+    done(rider.send("POST", f"/invitations/{invited['id']}/accept"))
+    rider.act_for(seller.organisation_id)
+
+    assert rider.session()["permissions"]
+    service.clock.advance(timedelta(days=1))
+    assert refusal(rider.get("/session")) == NOT_SIGNED_IN
 
 
 def test_only_the_exact_token_is_accepted(service, admin) -> None:

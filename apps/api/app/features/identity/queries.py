@@ -15,6 +15,7 @@ from app.features.identity.domain.organisation import (
 )
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
 from app.features.identity.domain.session import Method
+from app.features.identity.domain.session_length import length_for
 from app.features.identity.domain.staff import roles_in_force
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Organisations, TaxIds, Tokens
@@ -167,7 +168,10 @@ class IdentityQueries:
             organisations=held,
             invitations=invitations,
             permissions=sorted(_permissions(active, Method(session.method))),
-            expires_at=session.expires_at,
+            expires_at=min(
+                session.expires_at,
+                session.created_at + length_for(_roles(active, Method(session.method))),
+            ),
         )
 
     def _belongings(self, user_id: UUID) -> tuple[list[OrganisationHeld], list[Invitation]]:
@@ -357,11 +361,14 @@ class IdentityQueries:
         return described
 
 
+def _roles(active: OrganisationHeld | None, method: Method) -> frozenset[Role]:
+    return roles_in_force([Role(role) for role in active.roles] if active else [], method)
+
+
 def _permissions(active: OrganisationHeld | None, method: Method) -> set[Permission]:
     if active is None:
         return set()
-    held = roles_in_force([Role(role) for role in active.roles], method)
-    return set(access_of(held, OrganisationKind(active.kind)).permissions)
+    return set(access_of(_roles(active, method), OrganisationKind(active.kind)).permissions)
 
 
 def organisation_names(database: Database, organisations: Collection[UUID]) -> dict[UUID, str]:
