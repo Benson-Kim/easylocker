@@ -53,7 +53,9 @@ Everything here commits with the event, or not at all.
 | Handed over, on its way back, returned, or in the platform's custody | Freed, also when only reserved. On its way back it is counted where it waits |
 | `PUT_BACK` | Taken again and kept as evidence |
 
-The time to collect is `pickup.staffed_window_hours` or `pickup.locker_window_hours`, counted in opening hours. A location without opening hours is counted around the clock.
+The time to collect is `pickup.staffed_window_hours` or `pickup.locker_window_hours`, counted in opening hours from the arrival. A location without opening hours is counted around the clock.
+
+The arrival rests on the device's clock, which can be wrong, and a shop without network reports it late. So the recipient always has at least `pickup.minimum_notice_hours` (24) opening hours from the moment the server hears of the parcel, which is when they are told. An event flagged `CLOCK_SUSPECT` counts from its receipt.
 
 ## Invariants
 

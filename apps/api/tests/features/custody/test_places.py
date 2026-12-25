@@ -7,7 +7,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
-from devdb.custody import custody_world
+from devdb.custody import custody_world, in_ms
 
 from app.features.capacity.tables import CapacityHoldRow
 from app.features.locations.tables import OpeningHoursRow, PointTermsRow
@@ -126,9 +126,8 @@ def test_a_shop_holding_a_drop_off_for_another_place_stays_open(crew):
     seller = HolderRef(kind="SELLER", id=str(uuid4()))
     parcel = crew.parcel(seller, "READY", to=end.holder)
     reserve(crew.world, parcel, end.holder)
-    code = Grant(
-        str(uuid4()), parcel, None, "COLLECT", crew.now_ms(), crew.now_ms() + 3_600_000, 3_600_000
-    )
+    now = crew.now_ms()
+    code = Grant(str(uuid4()), parcel, None, "COLLECT", now, now + 3_600_000, 3_600_000)
     crew.world.partners.grants.issue(code)
     dropped = crew.move(shop, parcel, seller, shop, kind="COLLECT", grant_id=code.id)
     assert crew.outcomes(crew.send(shop, dropped)) == [("APPLIED", None)]
@@ -234,22 +233,93 @@ def test_two_arrivals_at_once_take_two_places(crew):
 
 def test_the_time_to_collect_counts_opening_hours(crew, trip):
     rider, shop, parcel = trip
+    open_every_day(crew, shop.holder, time(8), time(20))
+    at(crew, 2030, 3, 4, 7)
+    crew.send(rider, crew.move(rider, parcel, rider, shop))
+    assert deadline_of(crew.world, parcel) == datetime(2030, 3, 8, 7, tzinfo=timezone.utc)
+
+
+def open_every_day(crew, place, opens, closes):
     for weekday in range(7):
         add(
             crew.world,
             OpeningHoursRow(
                 id=uuid4(),
-                location_id=UUID(shop.holder.id),
+                location_id=UUID(place.id),
                 schedule_version=0,
                 weekday=weekday,
-                opens=time(8),
-                closes=time(20),
+                opens=opens,
+                closes=closes,
                 created_at=crew.world.clock.now(),
             ),
         )
-    crew.world.clock.advance(datetime(2030, 3, 4, 7, tzinfo=timezone.utc) - crew.world.clock.now())
-    crew.send(rider, crew.move(rider, parcel, rider, shop))
-    assert deadline_of(crew.world, parcel) == datetime(2030, 3, 8, 7, tzinfo=timezone.utc)
+
+
+def at(crew, *when):
+    crew.world.clock.advance(datetime(*when, tzinfo=timezone.utc) - crew.world.clock.now())
+
+
+def by_the_clock_of(crew, unit, *when):
+    """What this device's clock says from now on."""
+    clock = unit.device.clock
+    clock.shift(in_ms(datetime(*when, tzinfo=timezone.utc)) - clock.now_ms())
+
+
+def test_a_clock_that_was_reset_does_not_shorten_the_time_to_collect(crew):
+    rider, shop = crew.phone(), crew.desk()
+    parcel = crew.parcel(rider.holder, to=shop.holder)
+    open_every_day(crew, shop.holder, time(8), time(18))
+    at(crew, 2030, 3, 4, 5)
+    by_the_clock_of(crew, shop, 2015, 1, 1)
+
+    answer = crew.send(shop, crew.move(shop, parcel, rider, shop))
+
+    assert crew.outcomes(answer) == [("APPLIED", None)]
+    assert deadline_of(crew.world, parcel) == datetime(2030, 3, 6, 9, tzinfo=timezone.utc)
+    (kept,) = crew.world.rows("SELECT occurred_at FROM custody_event")
+    assert kept["occurred_at"] == datetime(2015, 1, 1, tzinfo=timezone.utc)
+
+
+def test_an_arrival_with_a_clock_known_to_be_wrong_counts_from_its_receipt(crew):
+    rider, shop = crew.phone(), crew.desk()
+    parcel = crew.parcel(rider.holder, to=shop.holder)
+    crew.send(shop, crew.beat(shop))
+    crew.world.clock.advance(timedelta(days=21))
+    by_the_clock_of(crew, shop, 2015, 1, 1)
+
+    crew.send(shop, crew.move(shop, parcel, rider, shop))
+
+    assert deadline_of(crew.world, parcel) == crew.world.clock.now() + timedelta(hours=48)
+
+
+@pytest.mark.parametrize(("late", "left"), [(10, 38), (30, 24), (71, 24)])
+def test_a_recipient_told_late_still_has_a_day_of_opening_hours(crew, late, left):
+    """The shop had no network. The parcel arrived when its device says, and the recipient hears
+    of it only now."""
+    rider, shop = crew.phone(), crew.desk()
+    parcel = crew.parcel(rider.holder, to=shop.holder)
+    arrival = crew.move(shop, parcel, rider, shop)
+    crew.world.clock.advance(timedelta(hours=late))
+
+    crew.send(shop, arrival)
+
+    assert deadline_of(crew.world, parcel) == crew.world.clock.now() + timedelta(hours=left)
+
+
+def test_the_shortest_notice_is_a_setting(crew):
+    rider, shop = crew.phone(), crew.desk()
+    parcel = crew.parcel(rider.holder, to=shop.holder)
+    body = {"version": 0, "value": 36, "location_id": shop.holder.id}
+    changed = crew.world.caller("operations").send(
+        "PUT", "/settings/pickup.minimum_notice_hours", body
+    )
+    assert changed.status_code == 200, changed.text
+    arrival = crew.move(shop, parcel, rider, shop)
+    crew.world.clock.advance(timedelta(hours=40))
+
+    crew.send(shop, arrival)
+
+    assert deadline_of(crew.world, parcel) == crew.world.clock.now() + timedelta(hours=36)
 
 
 def test_a_place_without_opening_hours_counts_around_the_clock(crew, trip):

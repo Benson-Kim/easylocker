@@ -95,7 +95,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I62 | Messages carry no payment links | Template linter in CI | `test_templates_have_no_links` (C42) | P24 |
 | I63 | A USSD flow commits once | `ussd_session.committed` conditional update | `test_repeated_final_step_single_effect` (C37) | P25 |
 | I64 | Unsynced events are not silently discarded | Logout and clear blocked or warned; queue caps alert | `test_logout_blocked_while_unsynced` | P20 |
-| I65 | Device time never orders events | Applier orders by sequence and receipt; clock used only for display and grant-expiry skew | `test_skewed_clock_same_outcome` (C22) | P18 |
+| I65 | Device time never orders events | Applier orders by sequence and receipt; clock used only for display, grant-expiry skew and the arrival, which never leaves less than the shortest notice from receipt | `test_skewed_clock_same_outcome` (C22), `test_a_clock_that_was_reset_does_not_shorten_the_time_to_collect`, `test_a_recipient_told_late_still_has_a_day_of_opening_hours` | P18 |
 | I66 | A revoked device's later events are never auto-applied | Check 4 with `revoked_at_sequence` | `test_lost_phone_events_conflict` (C31) | P18 |
 
 ## Structure

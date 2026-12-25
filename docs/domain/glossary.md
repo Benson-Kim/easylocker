@@ -40,7 +40,7 @@
 | Pay-on-delivery | Money the recipient owes the seller for the goods. Paid to the seller's till; recorded, never held |
 | Pending (custody) | An event waiting for an earlier hand-off from another device to arrive |
 | Phone suffix | The last four digits of the recipient's phone, entered with the code |
-| Pickup deadline | When a parcel at a point or locker expires. Paused while the location cannot serve |
+| Pickup deadline | When a parcel at a point or locker expires. Never less than the shortest notice after the recipient was told. Paused while the location cannot serve |
 | Platform fee | What the platform charges for a parcel. The only money it collects |
 | Point | A shop or kiosk that receives and hands over parcels for a commission |
 | Point terms | A point's commission, space limit and hold limit |

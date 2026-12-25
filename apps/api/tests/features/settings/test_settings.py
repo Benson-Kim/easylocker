@@ -119,7 +119,9 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
     used = {item["name"] for item in items if item["in_use"]}
     grants = {name for name in REGISTRY if name.startswith("grants.")} - {"grants.code_length"}
     custody = {name for name in REGISTRY if name.startswith("custody.")}
-    windows = {"pickup.locker_window_hours", "pickup.staffed_window_hours"}
+    windows = {name for name in REGISTRY if name.startswith("pickup.")} - {
+        "pickup.expiry_grace_minutes"
+    }
     assert used == custody | windows | grants | {
         HOURS,
         "bookings.per_person_per_minute",

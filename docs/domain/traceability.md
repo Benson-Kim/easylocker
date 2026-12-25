@@ -64,7 +64,7 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 | Payment or refund flow during pickup | Changed: fee only; pay-on-delivery reconciled, not collected (ADR 0003) | `payment`, `release_entitlement`, `cod_record` | `RequestPayment`, `ConfirmCod` | P29, P30 |
 | IoT unlock with manual override | Kept, with override rules (H23) | `unlock_command`, `override` | `Unlock`, `ManualRelease` | P32, P36 |
 | Pickup confirmation and evidence | Kept | `custody_event`, `access_log` | — | P21, P34 |
-| Scheduled expiry job | Kept, on `pickup_deadline` (H09) | `parcel` | `ExpireParcels` | P35 |
+| Scheduled expiry job | Kept, on `pickup_deadline` (H09), which a device clock cannot shorten below the shortest notice | `parcel`, `setting` | `ExpireParcels` | P35 |
 | Automated return task | Kept | `parcel_leg` (return), `job` | `PlanReturn` | P35 |
 | Multi-stage expiry notifications | Kept | `notification`, `setting` | reminders | P35 |
 | Lost, damaged, cancelled workflows | Kept, through a decided claim | `case`, `claim` | `DecideClaim`, `CancelParcel` | P16, P37 |

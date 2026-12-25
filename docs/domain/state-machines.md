@@ -44,7 +44,7 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 
 Notes:
 - A reservation that runs out changes nothing on the parcel. The seller is told. A drop-off, a collection or the seller takes a place again, or hears `no_capacity` or `location_unavailable`.
-- `pickup_deadline` is set from the location kind's window in settings, in the location's time zone. Time while the location is closed, `OFFLINE` or in `FAULT` does not count.
+- `pickup_deadline` is set from the location kind's window in settings, in the location's time zone, and leaves the recipient at least `pickup.minimum_notice_hours` (24) of opening time from the moment the server hears of the arrival. A device clock can never shorten that. Time while the location is closed, `OFFLINE` or in `FAULT` does not count.
 - A handover attempt that has started (code accepted) holds off `expire` for the grace period (C15).
 - Nothing sets `DELIVERED` except an applied `HANDOVER` custody event. Resolving a dispute never does.
 - Resolving a dispute moves the pickup deadline by the time the parcel waited there in dispute: from the later of the dispute opening and its arrival, less any pause that already counts.

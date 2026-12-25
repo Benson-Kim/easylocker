@@ -24,6 +24,7 @@ Add a `SettingKey` to the registry. Leave `in_use` False until code reads it. Cl
 | Setting | Default | Scope |
 |---|---|---|
 | `capacity.reservation_hours` | 24 | organisation, location |
+| `pickup.minimum_notice_hours` | 24 | organisation, location |
 | `pricing.currency`, `pricing.quote_valid_minutes` | KES, 30 | platform |
 | `locations.interim_activation` | on | platform |
 | `bookings.per_person_per_minute` | 30 | organisation |

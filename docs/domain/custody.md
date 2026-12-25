@@ -81,6 +81,8 @@ Checks 1 to 4 apply to every device event, custody or not. Checked in this order
 
 Effective time is the later of `occurred_at` and the effective time of the device's previous event, so a clock set back after a truthful event gains nothing. An `occurred_at` earlier than the effective time of the device's previous event is flagged `CLOCK_SUSPECT`. A time refused as `BAD_TIME` never became an effective time, so the honest event after it is not flagged. A `MANUAL` event is checked on the time of keying, which the device measured. Its `stated_at` moves no clock and raises no `CLOCK_SUSPECT`. It is flagged `STATED_TIME_SUSPECT` when it is later than server receipt or older than `custody.paper_max_age_days` (default 7), and the timeline shows it as the time on the paper. An event refused as `BAD_TIME` does not move the device's effective time forward, so one wrong future time cannot make the device's later codes look expired. The skew allowance is the setting `custody.clock_skew_minutes`.
 
+The last day to collect is not decided by the effective time alone: `state-machines.md`, section 1, `pickup_deadline`.
+
 What the server decides about a grant after its code was used does not undo the handover, because an offline device cannot know of it. An event that applies with a grant since locked, revoked or replaced is flagged `KNOWN_RISK`. If the grant was replaced, its replacement is revoked in the same transaction.
 
 A code typed online consumes the grant at once, under the `handover_id` that the custody event will carry. When that event arrives, the grant counts as unconsumed for that `handover_id`, one time. Check 10 refuses every other use.

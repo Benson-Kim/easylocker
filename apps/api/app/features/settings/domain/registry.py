@@ -194,6 +194,14 @@ PICKUP_LOCKER_WINDOW_HOURS = SettingKey(
     DOWN_TO_LOCATION,
     in_use=True,
 )
+PICKUP_MINIMUM_NOTICE_HOURS = SettingKey(
+    "pickup.minimum_notice_hours",
+    "Opening hours a recipient has at least to collect, from the moment they are told.",
+    WholeNumber(1, 24 * 30),
+    24,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
 PICKUP_STAFFED_WINDOW_HOURS = SettingKey(
     "pickup.staffed_window_hours",
     "Opening hours a parcel may wait at a point or desk.",
@@ -246,6 +254,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     CUSTODY_PENDING_WINDOW_HOURS,
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
     PICKUP_LOCKER_WINDOW_HOURS,
+    PICKUP_MINIMUM_NOTICE_HOURS,
     PICKUP_STAFFED_WINDOW_HOURS,
     SettingKey(
         "grants.code_length",

@@ -34,7 +34,7 @@ PARCEL_PARTNERS = ParcelPartners(
 
 PARCEL_FACTS = ParcelFacts(
     payments=lambda session: NoFeePaid(),
-    places=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow)),
+    places=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     sites=lambda session: NoCompartments(),
     approvers=StaffApprovers,
 )

@@ -17,6 +17,7 @@ from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.ports import LocationCard, OpeningHours, PlaceClosedError
 from app.features.settings.queries import (
     PICKUP_LOCKER_WINDOW_HOURS,
+    PICKUP_MINIMUM_NOTICE_HOURS,
     PICKUP_STAFFED_WINDOW_HOURS,
     Placement,
     SqlSettingValues,
@@ -57,9 +58,10 @@ class OccupiedPlaces:
     """What a hand-off that already happened does to the places at locations. Nothing here says
     no to a full or closed location. It locks the location after the parcel."""
 
-    def __init__(self, session: Session, commands: CapacityCommands) -> None:
+    def __init__(self, session: Session, commands: CapacityCommands, now: datetime) -> None:
         self._session = session
         self._commands = commands
+        self._now = now
 
     def arrive(self, parcel_id: UUID, location_id: UUID, at: datetime) -> Arrival | None:
         try:
@@ -89,17 +91,27 @@ class OccupiedPlaces:
         self._commands.release(parcel_id)
 
     def _deadline(self, location_id: UUID, at: datetime) -> datetime:
-        """Counts the hours the place is open. A place without opening hours is not a reason to
-        refuse what already happened, so its hours run around the clock."""
-        (place,) = directory(self._session, [location_id], at)
+        """`at` rests on a device's clock and can be days old. The recipient hears of the parcel
+        now, so they always have the shortest notice from now on."""
+        (place,) = directory(self._session, [location_id], self._now)
         in_locker = place.kind is LocationKind.LOCKER
-        key = PICKUP_LOCKER_WINDOW_HOURS if in_locker else PICKUP_STAFFED_WINDOW_HOURS
-        placement = Placement(location_id=location_id)
-        window = timedelta(hours=SqlSettingValues(self._session).value(key, at, placement))
+        window = PICKUP_LOCKER_WINDOW_HOURS if in_locker else PICKUP_STAFFED_WINDOW_HOURS
+        found = SqlSettingValues(self._session).values(
+            (window, PICKUP_MINIMUM_NOTICE_HOURS), self._now, Placement(location_id=location_id)
+        )
+        return max(
+            self._after_open_hours(location_id, at, found[window.name]),
+            self._after_open_hours(location_id, self._now, found[PICKUP_MINIMUM_NOTICE_HOURS.name]),
+        )
+
+    def _after_open_hours(self, location_id: UUID, start: datetime, hours: int) -> datetime:
+        """A place without opening hours is not a reason to refuse what already happened, so its
+        hours run around the clock."""
+        window = timedelta(hours=hours)
         try:
-            return SqlLocationsForBooking(self._session).pickup_deadline(location_id, at, window)
+            return SqlLocationsForBooking(self._session).pickup_deadline(location_id, start, window)
         except Conflict:
-            return at + window
+            return start + window
 
 
 class DirectoryOfPlaces:

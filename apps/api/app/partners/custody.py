@@ -39,7 +39,8 @@ class Places(Protocol):
 
     def arrive(self, parcel_id: UUID, location_id: UUID, at: datetime) -> Arrival | None:
         """Turns the reservation into an occupied place, and says until when the parcel may
-        wait. None when there is no such location."""
+        wait, which is never less than the shortest notice from now. None when there is no such
+        location."""
 
     def pass_through(self, parcel_id: UUID, location_id: UUID, *, still_expected: bool) -> None:
         """The parcel is at a location on its way somewhere else, which counts it until it leaves.
@@ -131,7 +132,9 @@ class ParcelInHand:
         cause_id: UUID,
     ) -> None:
         places = self._facts.places(self._uow)
-        arrival = self._arrival(places, event, effective_at)
+        clock_went_back = "CLOCK_SUSPECT" in decision.flags
+        arrived_at = self._uow.context.now() if clock_went_back else effective_at
+        arrival = self._arrival(places, event, arrived_at)
         try:
             accepted = AcceptedCustody(event, decision, str(device_id), effective_at)
             facts = CustodyFacts(
