@@ -3,6 +3,8 @@
     "/sign-in": 375,
     "/home": 420,
     "/parcels": 445,
-    "/book": 460
+    "/book": 460,
+    "/pay-on-delivery": 450,
+    "/organisation/till": 450
   }
 }

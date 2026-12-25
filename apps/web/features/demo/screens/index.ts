@@ -5,8 +5,10 @@ import { firstHomeScreen } from "./firstHome";
 import { homeScreen } from "./home";
 import { labelScreen } from "./label";
 import { notificationsScreen } from "./notifications";
+import { organisationScreen } from "./organisation";
 import { parcelDetailScreen } from "./parcelDetail";
 import { parcelListScreen } from "./parcelList";
+import { payOnDeliveryScreen } from "./payOnDelivery";
 import { recipientsScreen } from "./recipients";
 import { registrationScreen } from "./registration";
 import { registrationStatusScreen } from "./registrationStatus";
@@ -29,6 +31,8 @@ export const demoScreens = {
   C5: returnsScreen,
   C6: casesScreen,
   C7: notificationsScreen,
+  D3: payOnDeliveryScreen,
+  E1: organisationScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -64,6 +68,9 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/cases\/new$/, { isSellersOnly: true, id: "C6", state: "pickParcel" }],
   [/^\/cases\/[^/]+$/, { isSellersOnly: true, id: "C6", state: "case" }],
   [/^\/notifications$/, { isSellersOnly: true, id: "C7" }],
+  [/^\/pay-on-delivery$/, { id: "D3" }],
+  [/^\/organisation$/, { isSellersOnly: true, id: "E1" }],
+  [/^\/organisation\/till$/, { isSellersOnly: true, id: "E1", state: "changeTill" }],
   [/^\/drafts$/, { id: "C2" }],
   [/^\/recipients$/, { id: "C3" }],
   [/^\/recipients\/new$/, { id: "C3", state: "add" }],

@@ -45,3 +45,19 @@ const nothing: readonly DemoStep[] = [];
 export function usePressed(isWanted: boolean): void {
   useSteps(isWanted ? pressOnly : nothing);
 }
+
+const DIALOG_BUTTON = "[role=dialog] button.ant-btn-primary";
+
+/** Says yes in the open question, once, as a person would. */
+export function useAnsweredYes(isWanted: boolean): void {
+  useEffect(() => {
+    if (!isWanted) return;
+    const timer = setInterval(() => {
+      const yes = document.querySelector<HTMLButtonElement>(DIALOG_BUTTON);
+      if (!yes) return;
+      clearInterval(timer);
+      setTimeout(() => yes.click());
+    }, WAIT_MS);
+    return () => clearInterval(timer);
+  }, [isWanted]);
+}
