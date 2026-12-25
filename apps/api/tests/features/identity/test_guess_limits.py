@@ -205,7 +205,7 @@ def test_the_limits_are_what_the_runbook_says() -> None:
         if name.isupper()
     }
     assert values == {
-        "SIGN_INS_PER_ADDRESS": [(60, 5 * minute)],
+        "SIGN_INS_PER_ADDRESS": [(300, 5 * minute)],
         "CODE_REQUESTS_PER_ADDRESS": [(30, 10 * minute)],
         "PASSWORDS_FROM_ONE_PLACE": [(5, minute), (10, 15 * minute), (15, hour)],
         "CODES_TRIED_FROM_ONE_PLACE": [(5, minute), (10, hour), (15, day)],

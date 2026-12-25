@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from app.shared.limits import Limit
 
-SIGN_INS_PER_ADDRESS = Limit("sign_in.address", 60, timedelta(minutes=5))
+SIGN_INS_PER_ADDRESS = Limit("sign_in.address", 300, timedelta(minutes=5))
 CODE_REQUESTS_PER_ADDRESS = Limit("code_request.address", 30, timedelta(minutes=10))
 
 PASSWORDS_FROM_ONE_PLACE = (

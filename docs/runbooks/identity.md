@@ -49,7 +49,7 @@ Limits are in `domain/limits.py`. "One place" means one account tried from one a
 
 | Counted | From one place | One account, all addresses new to it | One address, all accounts |
 |---|---|---|---|
-| Passwords tried | 5 in a minute, 10 in 15 minutes, 15 in an hour | 40 in an hour | 60 sign-ins in 5 minutes, both ways together |
+| Passwords tried | 5 in a minute, 10 in 15 minutes, 15 in an hour | 40 in an hour | 300 sign-ins in 5 minutes, both ways together |
 | Codes tried | 5 in a minute, 10 in an hour, 15 in a day | the daily total above | |
 | Codes asked for | 1 in 30 seconds, 3 in 5 minutes, 5 in an hour | 15 in an hour | 30 in 10 minutes |
 
@@ -61,7 +61,7 @@ After a right password, a staff member gets up to 5 codes an hour, counted apart
 | Inviting people | 50 a day for each person, 100 for each organisation, 10 for an organisation not yet approved |
 | Registering a business | 5 a day for each person. Staff who register for others are not counted |
 
-An IPv6 address counts as its /64. Many phones share one IPv4 address on mobile networks, so watch for 429 answers before lowering the address limits.
+An IPv6 address counts as its /64. Many phones share one IPv4 address on mobile networks, so the sign-in limit is high and the limits for one account do the real work. Watch for 429 answers before lowering an address limit. Codes asked for still stop at 30 in 10 minutes from one address.
 
 **Redis down.** Each server counts by itself and allows half. With several servers the total can be higher than usual. The log shows `rate_limit.redis_unreachable` every 5 seconds while requests arrive, and `rate_limit.redis_back` afterwards.
 
