@@ -2,7 +2,7 @@
  "v": 3,
  "createdOnFiles": {
   "v": 1,
-  "at": "2026-12-24T11:36:56Z"
+  "at": "2026-12-24T14:49:33Z"
  },
  "title": "Parcel service: design system and app shell",
  "launch": {
@@ -33,6 +33,106 @@
   {
    "id": "handover",
    "name": "Handover"
+  },
+  {
+   "id": "a1",
+   "name": "A1 Sign in"
+  },
+  {
+   "id": "a2",
+   "name": "A2 Parcel list"
+  },
+  {
+   "id": "a3",
+   "name": "A3 Parcel detail"
+  },
+  {
+   "id": "a4",
+   "name": "A4 Book a parcel"
+  },
+  {
+   "id": "b1",
+   "name": "B1 Register as a seller"
+  },
+  {
+   "id": "b2",
+   "name": "B2 First-time home"
+  },
+  {
+   "id": "c1",
+   "name": "C1 Home"
+  },
+  {
+   "id": "c2",
+   "name": "C2 Drafts"
+  },
+  {
+   "id": "c3",
+   "name": "C3 Saved recipients"
+  },
+  {
+   "id": "c4",
+   "name": "C4 Label"
+  },
+  {
+   "id": "c5",
+   "name": "C5 Returns"
+  },
+  {
+   "id": "c6",
+   "name": "C6 Problems"
+  },
+  {
+   "id": "c7",
+   "name": "C7 Notifications"
+  },
+  {
+   "id": "d1",
+   "name": "D1 Pay: choose and start"
+  },
+  {
+   "id": "d1m",
+   "name": "D1 Pay: M-Pesa and Airtel"
+  },
+  {
+   "id": "d1b",
+   "name": "D1 Pay: bank and crypto"
+  },
+  {
+   "id": "d2",
+   "name": "D2 Fee balance"
+  },
+  {
+   "id": "d3",
+   "name": "D3 Confirm pay on delivery"
+  },
+  {
+   "id": "d4",
+   "name": "D4 Statements"
+  },
+  {
+   "id": "e1",
+   "name": "E1 Organisation"
+  },
+  {
+   "id": "e2",
+   "name": "E2 Team"
+  },
+  {
+   "id": "e3",
+   "name": "E3 Notification settings"
+  },
+  {
+   "id": "e4",
+   "name": "E4 My account"
+  },
+  {
+   "id": "map",
+   "name": "Seller screen map"
+  },
+  {
+   "id": "hand",
+   "name": "Seller handover"
   }
  ],
  "boards": {
@@ -399,6 +499,3762 @@
    "h": 2762,
    "title": "Swahili to review",
    "page": "handover"
+  },
+  "A1-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A1 1. Email and password",
+   "page": "a1"
+  },
+  "A1-Phone-Phone.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A1 2. Phone number",
+   "page": "a1"
+  },
+  "A1-Phone-Code.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A1 3. Enter the code",
+   "page": "a1"
+  },
+  "A1-Phone-Wrong.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A1 4. Wrong details",
+   "page": "a1"
+  },
+  "A1-Phone-CodeExpired.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A1 5. Code wrong or expired",
+   "page": "a1"
+  },
+  "A1-Phone-Locked.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A1 6. Too many tries",
+   "page": "a1"
+  },
+  "A1-Phone-Disabled.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A1 7. Account turned off",
+   "page": "a1"
+  },
+  "A1-Phone-Reset.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A1 8. Ask for a new password",
+   "page": "a1"
+  },
+  "A1-Phone-ResetSent.dc.html": {
+   "x": 0,
+   "y": 880,
+   "w": 360,
+   "h": 760,
+   "title": "A1 9. Steps sent",
+   "page": "a1"
+  },
+  "A1-Phone-NewPassword.dc.html": {
+   "x": 440,
+   "y": 880,
+   "w": 360,
+   "h": 760,
+   "title": "A1 10. Choose the new password",
+   "page": "a1"
+  },
+  "A1-Phone-Loading.dc.html": {
+   "x": 880,
+   "y": 880,
+   "w": 360,
+   "h": 760,
+   "title": "A1 11. Signing in",
+   "page": "a1"
+  },
+  "A1-Phone-Error.dc.html": {
+   "x": 1320,
+   "y": 880,
+   "w": 360,
+   "h": 768,
+   "title": "A1 12. Error with reference",
+   "page": "a1"
+  },
+  "A1-Phone-Offline.dc.html": {
+   "x": 1760,
+   "y": 880,
+   "w": 360,
+   "h": 760,
+   "title": "A1 13. Offline",
+   "page": "a1"
+  },
+  "A1-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 2068,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 1. Email and password",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-Phone.dc.html": {
+   "x": 1360,
+   "y": 2068,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 2. Phone number",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-Code.dc.html": {
+   "x": 2720,
+   "y": 2068,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 3. Enter the code",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-Wrong.dc.html": {
+   "x": 0,
+   "y": 2988,
+   "w": 1280,
+   "h": 871,
+   "title": "A1 4. Wrong details",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-CodeExpired.dc.html": {
+   "x": 1360,
+   "y": 2988,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 5. Code wrong or expired",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-Locked.dc.html": {
+   "x": 2720,
+   "y": 2988,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 6. Too many tries",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-Disabled.dc.html": {
+   "x": 0,
+   "y": 3979,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 7. Account turned off",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-Reset.dc.html": {
+   "x": 1360,
+   "y": 3979,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 8. Ask for a new password",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-ResetSent.dc.html": {
+   "x": 2720,
+   "y": 3979,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 9. Steps sent",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-NewPassword.dc.html": {
+   "x": 0,
+   "y": 4899,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 10. Choose the new password",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-Loading.dc.html": {
+   "x": 1360,
+   "y": 4899,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 11. Signing in",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-Error.dc.html": {
+   "x": 2720,
+   "y": 4899,
+   "w": 1280,
+   "h": 870,
+   "title": "A1 12. Error with reference",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A1-Wide-Offline.dc.html": {
+   "x": 0,
+   "y": 5889,
+   "w": 1280,
+   "h": 800,
+   "title": "A1 13. Offline",
+   "page": "a1",
+   "expand": "fill"
+  },
+  "A2-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1801,
+   "title": "A2 1. Working normally",
+   "page": "a2"
+  },
+  "A2-Phone-Attention.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 1643,
+   "title": "A2 2. Needs my attention",
+   "page": "a2"
+  },
+  "A2-Phone-Filter.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A2 3. Filters",
+   "page": "a2"
+  },
+  "A2-Phone-NoMatch.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A2 4. Nothing matches",
+   "page": "a2"
+  },
+  "A2-Phone-Loading.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A2 5. Loading",
+   "page": "a2"
+  },
+  "A2-Phone-Empty.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A2 6. Empty",
+   "page": "a2"
+  },
+  "A2-Phone-Error.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A2 7. Error with reference",
+   "page": "a2"
+  },
+  "A2-Phone-NoPermission.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A2 8. No permission",
+   "page": "a2"
+  },
+  "A2-Phone-Offline.dc.html": {
+   "x": 0,
+   "y": 1921,
+   "w": 360,
+   "h": 1438,
+   "title": "A2 9. Offline",
+   "page": "a2"
+  },
+  "A2-Phone-Stale.dc.html": {
+   "x": 440,
+   "y": 1921,
+   "w": 360,
+   "h": 1493,
+   "title": "A2 10. Stale, with as-of time",
+   "page": "a2"
+  },
+  "A2-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 3834,
+   "w": 1280,
+   "h": 1014,
+   "title": "A2 1. Working normally",
+   "page": "a2",
+   "expand": "fill"
+  },
+  "A2-Wide-Attention.dc.html": {
+   "x": 1360,
+   "y": 3834,
+   "w": 1280,
+   "h": 959,
+   "title": "A2 2. Needs my attention",
+   "page": "a2",
+   "expand": "fill"
+  },
+  "A2-Wide-Filter.dc.html": {
+   "x": 2720,
+   "y": 3834,
+   "w": 1280,
+   "h": 841,
+   "title": "A2 3. Filters",
+   "page": "a2",
+   "expand": "fill"
+  },
+  "A2-Wide-NoMatch.dc.html": {
+   "x": 0,
+   "y": 4968,
+   "w": 1280,
+   "h": 841,
+   "title": "A2 4. Nothing matches",
+   "page": "a2",
+   "expand": "fill"
+  },
+  "A2-Wide-Offline.dc.html": {
+   "x": 1360,
+   "y": 4968,
+   "w": 1280,
+   "h": 914,
+   "title": "A2 9. Offline",
+   "page": "a2",
+   "expand": "fill"
+  },
+  "A2-Wide-Stale.dc.html": {
+   "x": 2720,
+   "y": 4968,
+   "w": 1280,
+   "h": 902,
+   "title": "A2 10. Stale, with as-of time",
+   "page": "a2",
+   "expand": "fill"
+  },
+  "A2-Wide-States.dc.html": {
+   "x": 0,
+   "y": 6002,
+   "w": 2680,
+   "h": 1890,
+   "title": "A2 loading, empty, error, no permission",
+   "page": "a2"
+  },
+  "A3-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 2264,
+   "title": "A3 1. Waiting in a locker",
+   "page": "a3"
+  },
+  "A3-Phone-Booked.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 1656,
+   "title": "A3 2. Booked, not collected yet",
+   "page": "a3"
+  },
+  "A3-Phone-Confirm.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 2122,
+   "title": "A3 3. Delivered, payment to confirm",
+   "page": "a3"
+  },
+  "A3-Phone-Unknown.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 2184,
+   "title": "A3 4. Unconfirmed hand-off",
+   "page": "a3"
+  },
+  "A3-Phone-CancelAsk.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A3 5. Before cancelling",
+   "page": "a3"
+  },
+  "A3-Phone-ReturnAsk.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A3 6. Before asking for a return",
+   "page": "a3"
+  },
+  "A3-Phone-Loading.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A3 7. Loading",
+   "page": "a3"
+  },
+  "A3-Phone-NotFound.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A3 8. Empty: no such parcel",
+   "page": "a3"
+  },
+  "A3-Phone-Error.dc.html": {
+   "x": 0,
+   "y": 2384,
+   "w": 360,
+   "h": 760,
+   "title": "A3 9. Error with reference",
+   "page": "a3"
+  },
+  "A3-Phone-NoPermission.dc.html": {
+   "x": 440,
+   "y": 2384,
+   "w": 360,
+   "h": 760,
+   "title": "A3 10. No permission",
+   "page": "a3"
+  },
+  "A3-Phone-Offline.dc.html": {
+   "x": 880,
+   "y": 2384,
+   "w": 360,
+   "h": 2445,
+   "title": "A3 11. Offline",
+   "page": "a3"
+  },
+  "A3-Phone-Stale.dc.html": {
+   "x": 1320,
+   "y": 2384,
+   "w": 360,
+   "h": 2430,
+   "title": "A3 12. Stale, with as-of time",
+   "page": "a3"
+  },
+  "A3-Phone-Edited.dc.html": {
+   "x": 1760,
+   "y": 2384,
+   "w": 360,
+   "h": 1605,
+   "title": "A3 13. Changed while you were looking",
+   "page": "a3"
+  },
+  "A3-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 5249,
+   "w": 1280,
+   "h": 1214,
+   "title": "A3 1. Waiting in a locker",
+   "page": "a3",
+   "expand": "fill"
+  },
+  "A3-Wide-Booked.dc.html": {
+   "x": 1360,
+   "y": 5249,
+   "w": 1280,
+   "h": 1085,
+   "title": "A3 2. Booked, not collected yet",
+   "page": "a3",
+   "expand": "fill"
+  },
+  "A3-Wide-Confirm.dc.html": {
+   "x": 2720,
+   "y": 5249,
+   "w": 1280,
+   "h": 1108,
+   "title": "A3 3. Delivered, payment to confirm",
+   "page": "a3",
+   "expand": "fill"
+  },
+  "A3-Wide-Unknown.dc.html": {
+   "x": 0,
+   "y": 6583,
+   "w": 1280,
+   "h": 1170,
+   "title": "A3 4. Unconfirmed hand-off",
+   "page": "a3",
+   "expand": "fill"
+  },
+  "A3-Wide-CancelAsk.dc.html": {
+   "x": 1360,
+   "y": 6583,
+   "w": 1280,
+   "h": 841,
+   "title": "A3 5. Before cancelling",
+   "page": "a3",
+   "expand": "fill"
+  },
+  "A3-Wide-ReturnAsk.dc.html": {
+   "x": 2720,
+   "y": 6583,
+   "w": 1280,
+   "h": 1214,
+   "title": "A3 6. Before asking for a return",
+   "page": "a3",
+   "expand": "fill"
+  },
+  "A3-Wide-NotFound.dc.html": {
+   "x": 0,
+   "y": 7917,
+   "w": 1280,
+   "h": 841,
+   "title": "A3 8. Empty: no such parcel",
+   "page": "a3",
+   "expand": "fill"
+  },
+  "A3-Wide-Offline.dc.html": {
+   "x": 1360,
+   "y": 7917,
+   "w": 1280,
+   "h": 1290,
+   "title": "A3 11. Offline",
+   "page": "a3",
+   "expand": "fill"
+  },
+  "A3-Wide-Stale.dc.html": {
+   "x": 2720,
+   "y": 7917,
+   "w": 1280,
+   "h": 1300,
+   "title": "A3 12. Stale, with as-of time",
+   "page": "a3",
+   "expand": "fill"
+  },
+  "A3-Wide-Edited.dc.html": {
+   "x": 0,
+   "y": 9337,
+   "w": 1280,
+   "h": 848,
+   "title": "A3 13. Changed while you were looking",
+   "page": "a3",
+   "expand": "fill"
+  },
+  "A3-Wide-States.dc.html": {
+   "x": 0,
+   "y": 10305,
+   "w": 2680,
+   "h": 1849,
+   "title": "A3 loading, error, no permission",
+   "page": "a3"
+  },
+  "A4-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 784,
+   "title": "A4 1. Step 1: who gets it",
+   "page": "a4"
+  },
+  "A4-Phone-PickSaved.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A4 2. Choose a saved recipient",
+   "page": "a4"
+  },
+  "A4-Phone-Parcel.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 1168,
+   "title": "A4 3. Step 2: the parcel",
+   "page": "a4"
+  },
+  "A4-Phone-Door.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 890,
+   "title": "A4 4. Step 3: to a door",
+   "page": "a4"
+  },
+  "A4-Phone-Point.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 1048,
+   "title": "A4 5. Step 3: to a pickup point",
+   "page": "a4"
+  },
+  "A4-Phone-Locker.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 1682,
+   "title": "A4 6. Step 3: to a locker",
+   "page": "a4"
+  },
+  "A4-Phone-Service.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A4 7. Step 4: how fast",
+   "page": "a4"
+  },
+  "A4-Phone-Cod.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "A4 8. Step 5: pay on delivery",
+   "page": "a4"
+  },
+  "A4-Phone-Review.dc.html": {
+   "x": 0,
+   "y": 1802,
+   "w": 360,
+   "h": 1425,
+   "title": "A4 9. Step 6: check and confirm",
+   "page": "a4"
+  },
+  "A4-Phone-Result.dc.html": {
+   "x": 440,
+   "y": 1802,
+   "w": 360,
+   "h": 891,
+   "title": "A4 10. Booked",
+   "page": "a4"
+  },
+  "A4-Phone-ResultStaff.dc.html": {
+   "x": 880,
+   "y": 1802,
+   "w": 360,
+   "h": 855,
+   "title": "A4 11. Booked by seller staff",
+   "page": "a4"
+  },
+  "A4-Phone-FieldErrors.dc.html": {
+   "x": 1320,
+   "y": 1802,
+   "w": 360,
+   "h": 1372,
+   "title": "A4 12. Field errors",
+   "page": "a4"
+  },
+  "A4-Phone-PhoneError.dc.html": {
+   "x": 1760,
+   "y": 1802,
+   "w": 360,
+   "h": 928,
+   "title": "A4 13. Field errors, step 1",
+   "page": "a4"
+  },
+  "A4-Phone-TooBig.dc.html": {
+   "x": 2200,
+   "y": 1802,
+   "w": 360,
+   "h": 1214,
+   "title": "A4 14. Too big for the place",
+   "page": "a4"
+  },
+  "A4-Phone-MustPrepay.dc.html": {
+   "x": 2640,
+   "y": 1802,
+   "w": 360,
+   "h": 922,
+   "title": "A4 15. Recipient must prepay",
+   "page": "a4"
+  },
+  "A4-Phone-PriceChanged.dc.html": {
+   "x": 3080,
+   "y": 1802,
+   "w": 360,
+   "h": 1618,
+   "title": "A4 16. Price changed before confirm",
+   "page": "a4"
+  },
+  "A4-Phone-Offline.dc.html": {
+   "x": 0,
+   "y": 3540,
+   "w": 360,
+   "h": 1627,
+   "title": "A4 17. Offline: will save as a draft",
+   "page": "a4"
+  },
+  "A4-Phone-DraftSaved.dc.html": {
+   "x": 440,
+   "y": 3540,
+   "w": 360,
+   "h": 800,
+   "title": "A4 18. Draft saved on this device",
+   "page": "a4"
+  },
+  "A4-Phone-SentTwice.dc.html": {
+   "x": 880,
+   "y": 3540,
+   "w": 360,
+   "h": 1037,
+   "title": "A4 19. Draft sent a second time",
+   "page": "a4"
+  },
+  "A4-Phone-Unknown.dc.html": {
+   "x": 1320,
+   "y": 3540,
+   "w": 360,
+   "h": 760,
+   "title": "A4 20. Sent, no answer yet",
+   "page": "a4"
+  },
+  "A4-Phone-Loading.dc.html": {
+   "x": 1760,
+   "y": 3540,
+   "w": 360,
+   "h": 760,
+   "title": "A4 21. Loading",
+   "page": "a4"
+  },
+  "A4-Phone-Empty.dc.html": {
+   "x": 2200,
+   "y": 3540,
+   "w": 360,
+   "h": 760,
+   "title": "A4 22. Empty: no place near",
+   "page": "a4"
+  },
+  "A4-Phone-Error.dc.html": {
+   "x": 2640,
+   "y": 3540,
+   "w": 360,
+   "h": 760,
+   "title": "A4 23. Error with reference",
+   "page": "a4"
+  },
+  "A4-Phone-NoPermission.dc.html": {
+   "x": 3080,
+   "y": 3540,
+   "w": 360,
+   "h": 760,
+   "title": "A4 24. No permission",
+   "page": "a4"
+  },
+  "A4-Phone-Stale.dc.html": {
+   "x": 0,
+   "y": 5287,
+   "w": 360,
+   "h": 1563,
+   "title": "A4 25. Stale prices",
+   "page": "a4"
+  },
+  "A4-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 7270,
+   "w": 1280,
+   "h": 2752,
+   "title": "A4 1. Step 1: who gets it",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-PickSaved.dc.html": {
+   "x": 1360,
+   "y": 7270,
+   "w": 1280,
+   "h": 2752,
+   "title": "A4 2. Choose a saved recipient",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-Door.dc.html": {
+   "x": 2720,
+   "y": 7270,
+   "w": 1280,
+   "h": 2310,
+   "title": "A4 4. Step 3: to a door",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-Point.dc.html": {
+   "x": 0,
+   "y": 10142,
+   "w": 1280,
+   "h": 2398,
+   "title": "A4 5. Step 3: to a pickup point",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-Review.dc.html": {
+   "x": 1360,
+   "y": 10142,
+   "w": 1280,
+   "h": 996,
+   "title": "A4 9. Step 6: check and confirm",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-Result.dc.html": {
+   "x": 2720,
+   "y": 10142,
+   "w": 1280,
+   "h": 841,
+   "title": "A4 10. Booked",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-ResultStaff.dc.html": {
+   "x": 0,
+   "y": 12660,
+   "w": 1280,
+   "h": 800,
+   "title": "A4 11. Booked by seller staff",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-FieldErrors.dc.html": {
+   "x": 1360,
+   "y": 12660,
+   "w": 1280,
+   "h": 2906,
+   "title": "A4 12. Field errors",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-TooBig.dc.html": {
+   "x": 2720,
+   "y": 12660,
+   "w": 1280,
+   "h": 2886,
+   "title": "A4 14. Too big for the place",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-MustPrepay.dc.html": {
+   "x": 0,
+   "y": 15686,
+   "w": 1280,
+   "h": 2862,
+   "title": "A4 15. Recipient must prepay",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-PriceChanged.dc.html": {
+   "x": 1360,
+   "y": 15686,
+   "w": 1280,
+   "h": 1090,
+   "title": "A4 16. Price changed before confirm",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-Offline.dc.html": {
+   "x": 2720,
+   "y": 15686,
+   "w": 1280,
+   "h": 2841,
+   "title": "A4 17. Offline: will save as a draft",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-DraftSaved.dc.html": {
+   "x": 0,
+   "y": 18668,
+   "w": 1280,
+   "h": 914,
+   "title": "A4 18. Draft saved on this device",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-SentTwice.dc.html": {
+   "x": 1360,
+   "y": 18668,
+   "w": 1280,
+   "h": 841,
+   "title": "A4 19. Draft sent a second time",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-Unknown.dc.html": {
+   "x": 2720,
+   "y": 18668,
+   "w": 1280,
+   "h": 841,
+   "title": "A4 20. Sent, no answer yet",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-Stale.dc.html": {
+   "x": 0,
+   "y": 19702,
+   "w": 1280,
+   "h": 1090,
+   "title": "A4 25. Stale prices",
+   "page": "a4",
+   "expand": "fill"
+  },
+  "A4-Wide-States.dc.html": {
+   "x": 0,
+   "y": 20912,
+   "w": 2680,
+   "h": 1890,
+   "title": "A4 loading, empty, error, no permission",
+   "page": "a4"
+  },
+  "B1-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "B1 1. Individual or business",
+   "page": "b1"
+  },
+  "B1-Phone-Individual.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "B1 2. Details, individual",
+   "page": "b1"
+  },
+  "B1-Phone-Business.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 924,
+   "title": "B1 3. Details, business",
+   "page": "b1"
+  },
+  "B1-Phone-FieldErrors.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 776,
+   "title": "B1 4. Field errors",
+   "page": "b1"
+  },
+  "B1-Phone-Documents.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "B1 5. Documents",
+   "page": "b1"
+  },
+  "B1-Phone-Sending.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "B1 6. Documents being sent",
+   "page": "b1"
+  },
+  "B1-Phone-Waiting.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "B1 7. Waiting for review",
+   "page": "b1"
+  },
+  "B1-Phone-Rejected.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 872,
+   "title": "B1 8. A document was rejected",
+   "page": "b1"
+  },
+  "B1-Phone-Approved.dc.html": {
+   "x": 0,
+   "y": 1044,
+   "w": 360,
+   "h": 760,
+   "title": "B1 9. Approved",
+   "page": "b1"
+  },
+  "B1-Phone-Suspended.dc.html": {
+   "x": 440,
+   "y": 1044,
+   "w": 360,
+   "h": 760,
+   "title": "B1 10. Suspended",
+   "page": "b1"
+  },
+  "B1-Phone-Loading.dc.html": {
+   "x": 880,
+   "y": 1044,
+   "w": 360,
+   "h": 760,
+   "title": "B1 11. Loading",
+   "page": "b1"
+  },
+  "B1-Phone-Error.dc.html": {
+   "x": 1320,
+   "y": 1044,
+   "w": 360,
+   "h": 964,
+   "title": "B1 12. Error with reference",
+   "page": "b1"
+  },
+  "B1-Phone-Offline.dc.html": {
+   "x": 1760,
+   "y": 1044,
+   "w": 360,
+   "h": 819,
+   "title": "B1 13. Offline",
+   "page": "b1"
+  },
+  "B1-Phone-Stale.dc.html": {
+   "x": 2200,
+   "y": 1044,
+   "w": 360,
+   "h": 760,
+   "title": "B1 14. Stale, with as-of time",
+   "page": "b1"
+  },
+  "B1-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 2428,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 1. Individual or business",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Individual.dc.html": {
+   "x": 1360,
+   "y": 2428,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 2. Details, individual",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Business.dc.html": {
+   "x": 2720,
+   "y": 2428,
+   "w": 1280,
+   "h": 862,
+   "title": "B1 3. Details, business",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-FieldErrors.dc.html": {
+   "x": 0,
+   "y": 3410,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 4. Field errors",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Documents.dc.html": {
+   "x": 1360,
+   "y": 3410,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 5. Documents",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Sending.dc.html": {
+   "x": 2720,
+   "y": 3410,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 6. Documents being sent",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Waiting.dc.html": {
+   "x": 0,
+   "y": 4330,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 7. Waiting for review",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Rejected.dc.html": {
+   "x": 1360,
+   "y": 4330,
+   "w": 1280,
+   "h": 886,
+   "title": "B1 8. A document was rejected",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Approved.dc.html": {
+   "x": 2720,
+   "y": 4330,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 9. Approved",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Suspended.dc.html": {
+   "x": 0,
+   "y": 5336,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 10. Suspended",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Loading.dc.html": {
+   "x": 1360,
+   "y": 5336,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 11. Loading",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Error.dc.html": {
+   "x": 2720,
+   "y": 5336,
+   "w": 1280,
+   "h": 832,
+   "title": "B1 12. Error with reference",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Offline.dc.html": {
+   "x": 0,
+   "y": 6288,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 13. Offline",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B1-Wide-Stale.dc.html": {
+   "x": 1360,
+   "y": 6288,
+   "w": 1280,
+   "h": 800,
+   "title": "B1 14. Stale, with as-of time",
+   "page": "b1",
+   "expand": "fill"
+  },
+  "B2-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 821,
+   "title": "B2 1. Waiting for review",
+   "page": "b2"
+  },
+  "B2-Phone-Approved.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "B2 2. Ready to book",
+   "page": "b2"
+  },
+  "B2-Phone-Rejected.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 821,
+   "title": "B2 3. A document was rejected",
+   "page": "b2"
+  },
+  "B2-Phone-Staff.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "B2 4. Seen by seller staff",
+   "page": "b2"
+  },
+  "B2-Phone-Loading.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "B2 5. Loading",
+   "page": "b2"
+  },
+  "B2-Phone-Error.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "B2 6. Error with reference",
+   "page": "b2"
+  },
+  "B2-Phone-Offline.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 958,
+   "title": "B2 7. Offline",
+   "page": "b2"
+  },
+  "B2-Phone-Stale.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 987,
+   "title": "B2 8. Stale, with as-of time",
+   "page": "b2"
+  },
+  "B2-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 1407,
+   "w": 1280,
+   "h": 841,
+   "title": "B2 1. Waiting for review",
+   "page": "b2",
+   "expand": "fill"
+  },
+  "B2-Wide-Approved.dc.html": {
+   "x": 1360,
+   "y": 1407,
+   "w": 1280,
+   "h": 841,
+   "title": "B2 2. Ready to book",
+   "page": "b2",
+   "expand": "fill"
+  },
+  "B2-Wide-Rejected.dc.html": {
+   "x": 2720,
+   "y": 1407,
+   "w": 1280,
+   "h": 841,
+   "title": "B2 3. A document was rejected",
+   "page": "b2",
+   "expand": "fill"
+  },
+  "B2-Wide-Staff.dc.html": {
+   "x": 0,
+   "y": 2368,
+   "w": 1280,
+   "h": 800,
+   "title": "B2 4. Seen by seller staff",
+   "page": "b2",
+   "expand": "fill"
+  },
+  "B2-Wide-Offline.dc.html": {
+   "x": 1360,
+   "y": 2368,
+   "w": 1280,
+   "h": 914,
+   "title": "B2 7. Offline",
+   "page": "b2",
+   "expand": "fill"
+  },
+  "B2-Wide-Stale.dc.html": {
+   "x": 2720,
+   "y": 2368,
+   "w": 1280,
+   "h": 841,
+   "title": "B2 8. Stale, with as-of time",
+   "page": "b2",
+   "expand": "fill"
+  },
+  "B2-Wide-States.dc.html": {
+   "x": 0,
+   "y": 3402,
+   "w": 2680,
+   "h": 965,
+   "title": "B2 loading, error",
+   "page": "b2"
+  },
+  "C1-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1073,
+   "title": "C1 1. Seller administrator",
+   "page": "c1"
+  },
+  "C1-Phone-Staff.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 893,
+   "title": "C1 2. Seller staff: no fee balance",
+   "page": "c1"
+  },
+  "C1-Phone-More.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 853,
+   "title": "C1 3. More menu, administrator",
+   "page": "c1"
+  },
+  "C1-Phone-MoreStaff.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C1 4. More menu, staff",
+   "page": "c1"
+  },
+  "C1-Phone-Loading.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 811,
+   "title": "C1 5. Loading",
+   "page": "c1"
+  },
+  "C1-Phone-Empty.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C1 6. Empty: nothing on the way",
+   "page": "c1"
+  },
+  "C1-Phone-Error.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C1 7. Error with reference",
+   "page": "c1"
+  },
+  "C1-Phone-NoPermission.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C1 8. No permission",
+   "page": "c1"
+  },
+  "C1-Phone-Offline.dc.html": {
+   "x": 0,
+   "y": 1193,
+   "w": 360,
+   "h": 1282,
+   "title": "C1 9. Offline",
+   "page": "c1"
+  },
+  "C1-Phone-Stale.dc.html": {
+   "x": 440,
+   "y": 1193,
+   "w": 360,
+   "h": 1239,
+   "title": "C1 10. Stale, with as-of time",
+   "page": "c1"
+  },
+  "C1-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 2895,
+   "w": 1280,
+   "h": 841,
+   "title": "C1 1. Seller administrator",
+   "page": "c1",
+   "expand": "fill"
+  },
+  "C1-Wide-Staff.dc.html": {
+   "x": 1360,
+   "y": 2895,
+   "w": 1280,
+   "h": 800,
+   "title": "C1 2. Seller staff: no fee balance",
+   "page": "c1",
+   "expand": "fill"
+  },
+  "C1-Wide-Offline.dc.html": {
+   "x": 2720,
+   "y": 2895,
+   "w": 1280,
+   "h": 914,
+   "title": "C1 9. Offline",
+   "page": "c1",
+   "expand": "fill"
+  },
+  "C1-Wide-Stale.dc.html": {
+   "x": 0,
+   "y": 3929,
+   "w": 1280,
+   "h": 841,
+   "title": "C1 10. Stale, with as-of time",
+   "page": "c1",
+   "expand": "fill"
+  },
+  "C1-Wide-States.dc.html": {
+   "x": 0,
+   "y": 4890,
+   "w": 2680,
+   "h": 1890,
+   "title": "C1 loading, empty, error, no permission",
+   "page": "c1"
+  },
+  "C2-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 895,
+   "title": "C2 1. Waiting to send",
+   "page": "c2"
+  },
+  "C2-Phone-Price.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C2 2. Price before sending",
+   "page": "c2"
+  },
+  "C2-Phone-Sending.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 801,
+   "title": "C2 3. Sending",
+   "page": "c2"
+  },
+  "C2-Phone-Refused.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 1001,
+   "title": "C2 4. One was not accepted",
+   "page": "c2"
+  },
+  "C2-Phone-Unknown.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 881,
+   "title": "C2 5. Sent, no answer yet",
+   "page": "c2"
+  },
+  "C2-Phone-DeleteAsk.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C2 6. Before deleting",
+   "page": "c2"
+  },
+  "C2-Phone-Loading.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C2 7. Loading",
+   "page": "c2"
+  },
+  "C2-Phone-Empty.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C2 8. Empty",
+   "page": "c2"
+  },
+  "C2-Phone-Error.dc.html": {
+   "x": 0,
+   "y": 1121,
+   "w": 360,
+   "h": 760,
+   "title": "C2 9. Error with reference",
+   "page": "c2"
+  },
+  "C2-Phone-NoPermission.dc.html": {
+   "x": 440,
+   "y": 1121,
+   "w": 360,
+   "h": 760,
+   "title": "C2 10. No permission",
+   "page": "c2"
+  },
+  "C2-Phone-Offline.dc.html": {
+   "x": 880,
+   "y": 1121,
+   "w": 360,
+   "h": 1040,
+   "title": "C2 11. Offline",
+   "page": "c2"
+  },
+  "C2-Phone-Stale.dc.html": {
+   "x": 1320,
+   "y": 1121,
+   "w": 360,
+   "h": 879,
+   "title": "C2 12. Old draft",
+   "page": "c2"
+  },
+  "C2-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 2581,
+   "w": 1280,
+   "h": 841,
+   "title": "C2 1. Waiting to send",
+   "page": "c2",
+   "expand": "fill"
+  },
+  "C2-Wide-Price.dc.html": {
+   "x": 1360,
+   "y": 2581,
+   "w": 1280,
+   "h": 841,
+   "title": "C2 2. Price before sending",
+   "page": "c2",
+   "expand": "fill"
+  },
+  "C2-Wide-Sending.dc.html": {
+   "x": 2720,
+   "y": 2581,
+   "w": 1280,
+   "h": 841,
+   "title": "C2 3. Sending",
+   "page": "c2",
+   "expand": "fill"
+  },
+  "C2-Wide-Refused.dc.html": {
+   "x": 0,
+   "y": 3542,
+   "w": 1280,
+   "h": 841,
+   "title": "C2 4. One was not accepted",
+   "page": "c2",
+   "expand": "fill"
+  },
+  "C2-Wide-Unknown.dc.html": {
+   "x": 1360,
+   "y": 3542,
+   "w": 1280,
+   "h": 841,
+   "title": "C2 5. Sent, no answer yet",
+   "page": "c2",
+   "expand": "fill"
+  },
+  "C2-Wide-DeleteAsk.dc.html": {
+   "x": 2720,
+   "y": 3542,
+   "w": 1280,
+   "h": 841,
+   "title": "C2 6. Before deleting",
+   "page": "c2",
+   "expand": "fill"
+  },
+  "C2-Wide-Offline.dc.html": {
+   "x": 0,
+   "y": 4503,
+   "w": 1280,
+   "h": 914,
+   "title": "C2 11. Offline",
+   "page": "c2",
+   "expand": "fill"
+  },
+  "C2-Wide-Stale.dc.html": {
+   "x": 1360,
+   "y": 4503,
+   "w": 1280,
+   "h": 841,
+   "title": "C2 12. Old draft",
+   "page": "c2",
+   "expand": "fill"
+  },
+  "C2-Wide-States.dc.html": {
+   "x": 0,
+   "y": 5537,
+   "w": 2680,
+   "h": 1890,
+   "title": "C2 loading, empty, error, no permission",
+   "page": "c2"
+  },
+  "C3-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1271,
+   "title": "C3 1. List",
+   "page": "c3"
+  },
+  "C3-Phone-Add.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 965,
+   "title": "C3 2. Add",
+   "page": "c3"
+  },
+  "C3-Phone-Duplicate.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 989,
+   "title": "C3 3. Phone number already saved",
+   "page": "c3"
+  },
+  "C3-Phone-Edit.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 906,
+   "title": "C3 4. Edit",
+   "page": "c3"
+  },
+  "C3-Phone-Edited.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 1125,
+   "title": "C3 5. Edited by someone else",
+   "page": "c3"
+  },
+  "C3-Phone-DeleteAsk.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C3 6. Before deleting",
+   "page": "c3"
+  },
+  "C3-Phone-Loading.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C3 7. Loading",
+   "page": "c3"
+  },
+  "C3-Phone-Empty.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C3 8. Empty",
+   "page": "c3"
+  },
+  "C3-Phone-Error.dc.html": {
+   "x": 0,
+   "y": 1391,
+   "w": 360,
+   "h": 760,
+   "title": "C3 9. Error with reference",
+   "page": "c3"
+  },
+  "C3-Phone-NoPermission.dc.html": {
+   "x": 440,
+   "y": 1391,
+   "w": 360,
+   "h": 760,
+   "title": "C3 10. No permission",
+   "page": "c3"
+  },
+  "C3-Phone-Offline.dc.html": {
+   "x": 880,
+   "y": 1391,
+   "w": 360,
+   "h": 1480,
+   "title": "C3 11. Offline",
+   "page": "c3"
+  },
+  "C3-Phone-Stale.dc.html": {
+   "x": 1320,
+   "y": 1391,
+   "w": 360,
+   "h": 1413,
+   "title": "C3 12. Stale, with as-of time",
+   "page": "c3"
+  },
+  "C3-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 3291,
+   "w": 1280,
+   "h": 841,
+   "title": "C3 1. List",
+   "page": "c3",
+   "expand": "fill"
+  },
+  "C3-Wide-Add.dc.html": {
+   "x": 1360,
+   "y": 3291,
+   "w": 1280,
+   "h": 904,
+   "title": "C3 2. Add",
+   "page": "c3",
+   "expand": "fill"
+  },
+  "C3-Wide-Duplicate.dc.html": {
+   "x": 2720,
+   "y": 3291,
+   "w": 1280,
+   "h": 904,
+   "title": "C3 3. Phone number already saved",
+   "page": "c3",
+   "expand": "fill"
+  },
+  "C3-Wide-Edit.dc.html": {
+   "x": 0,
+   "y": 4315,
+   "w": 1280,
+   "h": 849,
+   "title": "C3 4. Edit",
+   "page": "c3",
+   "expand": "fill"
+  },
+  "C3-Wide-Edited.dc.html": {
+   "x": 1360,
+   "y": 4315,
+   "w": 1280,
+   "h": 906,
+   "title": "C3 5. Edited by someone else",
+   "page": "c3",
+   "expand": "fill"
+  },
+  "C3-Wide-DeleteAsk.dc.html": {
+   "x": 2720,
+   "y": 4315,
+   "w": 1280,
+   "h": 841,
+   "title": "C3 6. Before deleting",
+   "page": "c3",
+   "expand": "fill"
+  },
+  "C3-Wide-Offline.dc.html": {
+   "x": 0,
+   "y": 5341,
+   "w": 1280,
+   "h": 914,
+   "title": "C3 11. Offline",
+   "page": "c3",
+   "expand": "fill"
+  },
+  "C3-Wide-Stale.dc.html": {
+   "x": 1360,
+   "y": 5341,
+   "w": 1280,
+   "h": 841,
+   "title": "C3 12. Stale, with as-of time",
+   "page": "c3",
+   "expand": "fill"
+  },
+  "C3-Wide-States.dc.html": {
+   "x": 0,
+   "y": 6375,
+   "w": 2680,
+   "h": 1890,
+   "title": "C3 loading, empty, error, no permission",
+   "page": "c3"
+  },
+  "C4-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1181,
+   "title": "C4 1. Label",
+   "page": "c4"
+  },
+  "C4-Phone-Loading.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C4 2. Loading",
+   "page": "c4"
+  },
+  "C4-Phone-Empty.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C4 3. Empty: no label yet",
+   "page": "c4"
+  },
+  "C4-Phone-Error.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C4 4. Error with reference",
+   "page": "c4"
+  },
+  "C4-Phone-NoPermission.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C4 5. No permission",
+   "page": "c4"
+  },
+  "C4-Phone-Offline.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 1390,
+   "title": "C4 6. Offline",
+   "page": "c4"
+  },
+  "C4-Phone-Stale.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 1347,
+   "title": "C4 7. Out of date label",
+   "page": "c4"
+  },
+  "C4-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 1810,
+   "w": 1280,
+   "h": 841,
+   "title": "C4 1. Label",
+   "page": "c4",
+   "expand": "fill"
+  },
+  "C4-Wide-Offline.dc.html": {
+   "x": 1360,
+   "y": 1810,
+   "w": 1280,
+   "h": 914,
+   "title": "C4 6. Offline",
+   "page": "c4",
+   "expand": "fill"
+  },
+  "C4-Wide-Stale.dc.html": {
+   "x": 2720,
+   "y": 1810,
+   "w": 1280,
+   "h": 841,
+   "title": "C4 7. Out of date label",
+   "page": "c4",
+   "expand": "fill"
+  },
+  "C4-Wide-States.dc.html": {
+   "x": 0,
+   "y": 2844,
+   "w": 2680,
+   "h": 1890,
+   "title": "C4 loading, empty, error, no permission",
+   "page": "c4"
+  },
+  "C4-A6.dc.html": {
+   "x": 0,
+   "y": 5154,
+   "w": 397,
+   "h": 559,
+   "title": "Printed label, A6",
+   "page": "c4"
+  },
+  "C4-Share.dc.html": {
+   "x": 477,
+   "y": 5154,
+   "w": 1080,
+   "h": 1500,
+   "title": "Label to share as an image",
+   "page": "c4"
+  },
+  "C5-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1175,
+   "title": "C5 1. Returns",
+   "page": "c5"
+  },
+  "C5-Phone-Loading.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C5 2. Loading",
+   "page": "c5"
+  },
+  "C5-Phone-Empty.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C5 3. Empty",
+   "page": "c5"
+  },
+  "C5-Phone-Error.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C5 4. Error with reference",
+   "page": "c5"
+  },
+  "C5-Phone-NoPermission.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C5 5. No permission",
+   "page": "c5"
+  },
+  "C5-Phone-Offline.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 1360,
+   "title": "C5 6. Offline",
+   "page": "c5"
+  },
+  "C5-Phone-Stale.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 1317,
+   "title": "C5 7. Stale, with as-of time",
+   "page": "c5"
+  },
+  "C5-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 1780,
+   "w": 1280,
+   "h": 841,
+   "title": "C5 1. Returns",
+   "page": "c5",
+   "expand": "fill"
+  },
+  "C5-Wide-Offline.dc.html": {
+   "x": 1360,
+   "y": 1780,
+   "w": 1280,
+   "h": 914,
+   "title": "C5 6. Offline",
+   "page": "c5",
+   "expand": "fill"
+  },
+  "C5-Wide-Stale.dc.html": {
+   "x": 2720,
+   "y": 1780,
+   "w": 1280,
+   "h": 841,
+   "title": "C5 7. Stale, with as-of time",
+   "page": "c5",
+   "expand": "fill"
+  },
+  "C5-Wide-States.dc.html": {
+   "x": 0,
+   "y": 2814,
+   "w": 2680,
+   "h": 1890,
+   "title": "C5 loading, empty, error, no permission",
+   "page": "c5"
+  },
+  "C6-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 807,
+   "title": "C6 1. Your cases",
+   "page": "c6"
+  },
+  "C6-Phone-PickParcel.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C6 2. Which parcel?",
+   "page": "c6"
+  },
+  "C6-Phone-Choose.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 907,
+   "title": "C6 3. What went wrong?",
+   "page": "c6"
+  },
+  "C6-Phone-Form.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 763,
+   "title": "C6 4. Tell us more",
+   "page": "c6"
+  },
+  "C6-Phone-FormErrors.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 933,
+   "title": "C6 5. Field errors",
+   "page": "c6"
+  },
+  "C6-Phone-Sent.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C6 6. Report sent",
+   "page": "c6"
+  },
+  "C6-Phone-Case.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 1315,
+   "title": "C6 7. A case",
+   "page": "c6"
+  },
+  "C6-Phone-Closed.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 1203,
+   "title": "C6 8. A case that is resolved",
+   "page": "c6"
+  },
+  "C6-Phone-Edited.dc.html": {
+   "x": 0,
+   "y": 1435,
+   "w": 360,
+   "h": 1631,
+   "title": "C6 9. New entry while you typed",
+   "page": "c6"
+  },
+  "C6-Phone-Loading.dc.html": {
+   "x": 440,
+   "y": 1435,
+   "w": 360,
+   "h": 760,
+   "title": "C6 10. Loading",
+   "page": "c6"
+  },
+  "C6-Phone-Empty.dc.html": {
+   "x": 880,
+   "y": 1435,
+   "w": 360,
+   "h": 760,
+   "title": "C6 11. Empty",
+   "page": "c6"
+  },
+  "C6-Phone-Error.dc.html": {
+   "x": 1320,
+   "y": 1435,
+   "w": 360,
+   "h": 760,
+   "title": "C6 12. Error with reference",
+   "page": "c6"
+  },
+  "C6-Phone-NoPermission.dc.html": {
+   "x": 1760,
+   "y": 1435,
+   "w": 360,
+   "h": 760,
+   "title": "C6 13. No permission",
+   "page": "c6"
+  },
+  "C6-Phone-Offline.dc.html": {
+   "x": 2200,
+   "y": 1435,
+   "w": 360,
+   "h": 1548,
+   "title": "C6 14. Offline",
+   "page": "c6"
+  },
+  "C6-Phone-Stale.dc.html": {
+   "x": 2640,
+   "y": 1435,
+   "w": 360,
+   "h": 1457,
+   "title": "C6 15. Stale, with as-of time",
+   "page": "c6"
+  },
+  "C6-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 3486,
+   "w": 1280,
+   "h": 841,
+   "title": "C6 1. Your cases",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-PickParcel.dc.html": {
+   "x": 1360,
+   "y": 3486,
+   "w": 1280,
+   "h": 841,
+   "title": "C6 2. Which parcel?",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-Choose.dc.html": {
+   "x": 2720,
+   "y": 3486,
+   "w": 1280,
+   "h": 866,
+   "title": "C6 3. What went wrong?",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-Form.dc.html": {
+   "x": 0,
+   "y": 4472,
+   "w": 1280,
+   "h": 841,
+   "title": "C6 4. Tell us more",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-FormErrors.dc.html": {
+   "x": 1360,
+   "y": 4472,
+   "w": 1280,
+   "h": 876,
+   "title": "C6 5. Field errors",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-Sent.dc.html": {
+   "x": 2720,
+   "y": 4472,
+   "w": 1280,
+   "h": 841,
+   "title": "C6 6. Report sent",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-Case.dc.html": {
+   "x": 0,
+   "y": 5468,
+   "w": 1280,
+   "h": 841,
+   "title": "C6 7. A case",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-Closed.dc.html": {
+   "x": 1360,
+   "y": 5468,
+   "w": 1280,
+   "h": 841,
+   "title": "C6 8. A case that is resolved",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-Edited.dc.html": {
+   "x": 2720,
+   "y": 5468,
+   "w": 1280,
+   "h": 1014,
+   "title": "C6 9. New entry while you typed",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-Offline.dc.html": {
+   "x": 0,
+   "y": 6602,
+   "w": 1280,
+   "h": 943,
+   "title": "C6 14. Offline",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-Stale.dc.html": {
+   "x": 1360,
+   "y": 6602,
+   "w": 1280,
+   "h": 892,
+   "title": "C6 15. Stale, with as-of time",
+   "page": "c6",
+   "expand": "fill"
+  },
+  "C6-Wide-States.dc.html": {
+   "x": 0,
+   "y": 7665,
+   "w": 2680,
+   "h": 1890,
+   "title": "C6 loading, empty, error, no permission",
+   "page": "c6"
+  },
+  "C7-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1127,
+   "title": "C7 1. Notifications",
+   "page": "c7"
+  },
+  "C7-Phone-Loading.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C7 2. Loading",
+   "page": "c7"
+  },
+  "C7-Phone-Empty.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C7 3. Empty",
+   "page": "c7"
+  },
+  "C7-Phone-Error.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "C7 4. Error with reference",
+   "page": "c7"
+  },
+  "C7-Phone-Offline.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 1288,
+   "title": "C7 5. Offline",
+   "page": "c7"
+  },
+  "C7-Phone-Stale.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 1269,
+   "title": "C7 6. Stale, with as-of time",
+   "page": "c7"
+  },
+  "C7-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 1708,
+   "w": 1280,
+   "h": 950,
+   "title": "C7 1. Notifications",
+   "page": "c7",
+   "expand": "fill"
+  },
+  "C7-Wide-Offline.dc.html": {
+   "x": 1360,
+   "y": 1708,
+   "w": 1280,
+   "h": 1043,
+   "title": "C7 5. Offline",
+   "page": "c7",
+   "expand": "fill"
+  },
+  "C7-Wide-Stale.dc.html": {
+   "x": 2720,
+   "y": 1708,
+   "w": 1280,
+   "h": 1016,
+   "title": "C7 6. Stale, with as-of time",
+   "page": "c7",
+   "expand": "fill"
+  },
+  "C7-Wide-States.dc.html": {
+   "x": 0,
+   "y": 2871,
+   "w": 2680,
+   "h": 1890,
+   "title": "C7 loading, empty, error",
+   "page": "c7"
+  },
+  "D1-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 940,
+   "title": "D1 1. How do you want to pay?",
+   "page": "d1"
+  },
+  "D1-Phone-MpesaPrompt.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D1 2. M-Pesa: a prompt",
+   "page": "d1"
+  },
+  "D1-Phone-MpesaPaybill.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 1088,
+   "title": "D1 3. M-Pesa: PayBill",
+   "page": "d1"
+  },
+  "D1-Phone-AirtelPrompt.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D1 4. Airtel Money: a prompt",
+   "page": "d1"
+  },
+  "D1-Phone-AirtelNumber.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 1088,
+   "title": "D1 5. Airtel Money: business number",
+   "page": "d1"
+  },
+  "D1-Phone-Bank.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 1162,
+   "title": "D1 6. Bank or PesaLink",
+   "page": "d1"
+  },
+  "D1-Phone-Crypto.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 1218,
+   "title": "D1 7. Crypto",
+   "page": "d1"
+  },
+  "D1-Phone-Loading.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D1 8. Loading",
+   "page": "d1"
+  },
+  "D1-Phone-Empty.dc.html": {
+   "x": 0,
+   "y": 1338,
+   "w": 360,
+   "h": 760,
+   "title": "D1 9. Empty: no way to pay now",
+   "page": "d1"
+  },
+  "D1-Phone-Error.dc.html": {
+   "x": 440,
+   "y": 1338,
+   "w": 360,
+   "h": 760,
+   "title": "D1 10. Error with reference",
+   "page": "d1"
+  },
+  "D1-Phone-NoPermission.dc.html": {
+   "x": 880,
+   "y": 1338,
+   "w": 360,
+   "h": 760,
+   "title": "D1 11. No permission",
+   "page": "d1"
+  },
+  "D1-Phone-Offline.dc.html": {
+   "x": 1320,
+   "y": 1338,
+   "w": 360,
+   "h": 1133,
+   "title": "D1 12. Offline",
+   "page": "d1"
+  },
+  "D1-Phone-Stale.dc.html": {
+   "x": 1760,
+   "y": 1338,
+   "w": 360,
+   "h": 1130,
+   "title": "D1 13. Stale rate and amount",
+   "page": "d1"
+  },
+  "D1-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 2891,
+   "w": 1280,
+   "h": 841,
+   "title": "D1 1. How do you want to pay?",
+   "page": "d1",
+   "expand": "fill"
+  },
+  "D1-Wide-MpesaPrompt.dc.html": {
+   "x": 1360,
+   "y": 2891,
+   "w": 1280,
+   "h": 841,
+   "title": "D1 2. M-Pesa: a prompt",
+   "page": "d1",
+   "expand": "fill"
+  },
+  "D1-Wide-MpesaPaybill.dc.html": {
+   "x": 2720,
+   "y": 2891,
+   "w": 1280,
+   "h": 841,
+   "title": "D1 3. M-Pesa: PayBill",
+   "page": "d1",
+   "expand": "fill"
+  },
+  "D1-Wide-AirtelPrompt.dc.html": {
+   "x": 0,
+   "y": 3852,
+   "w": 1280,
+   "h": 841,
+   "title": "D1 4. Airtel Money: a prompt",
+   "page": "d1",
+   "expand": "fill"
+  },
+  "D1-Wide-AirtelNumber.dc.html": {
+   "x": 1360,
+   "y": 3852,
+   "w": 1280,
+   "h": 841,
+   "title": "D1 5. Airtel Money: business number",
+   "page": "d1",
+   "expand": "fill"
+  },
+  "D1-Wide-Bank.dc.html": {
+   "x": 2720,
+   "y": 3852,
+   "w": 1280,
+   "h": 841,
+   "title": "D1 6. Bank or PesaLink",
+   "page": "d1",
+   "expand": "fill"
+  },
+  "D1-Wide-Crypto.dc.html": {
+   "x": 0,
+   "y": 4813,
+   "w": 1280,
+   "h": 990,
+   "title": "D1 7. Crypto",
+   "page": "d1",
+   "expand": "fill"
+  },
+  "D1-Wide-Offline.dc.html": {
+   "x": 1360,
+   "y": 4813,
+   "w": 1280,
+   "h": 914,
+   "title": "D1 12. Offline",
+   "page": "d1",
+   "expand": "fill"
+  },
+  "D1-Wide-Stale.dc.html": {
+   "x": 2720,
+   "y": 4813,
+   "w": 1280,
+   "h": 841,
+   "title": "D1 13. Stale rate and amount",
+   "page": "d1",
+   "expand": "fill"
+  },
+  "D1-Wide-States.dc.html": {
+   "x": 0,
+   "y": 5923,
+   "w": 2680,
+   "h": 1890,
+   "title": "D1 loading, empty, error, no permission",
+   "page": "d1"
+  },
+  "D1-Phone-mpesa-waiting.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 911,
+   "title": "D1 14. M-Pesa: started, waiting",
+   "page": "d1m"
+  },
+  "D1-Phone-mpesa-paid.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 820,
+   "title": "D1 15. M-Pesa: paid",
+   "page": "d1m"
+  },
+  "D1-Phone-mpesa-failed.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 876,
+   "title": "D1 16. M-Pesa: failed",
+   "page": "d1m"
+  },
+  "D1-Phone-mpesa-cancelled.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 848,
+   "title": "D1 17. M-Pesa: cancelled",
+   "page": "d1m"
+  },
+  "D1-Phone-mpesa-timed.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 848,
+   "title": "D1 18. M-Pesa: timed out",
+   "page": "d1m"
+  },
+  "D1-Phone-mpesa-checking.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 875,
+   "title": "D1 19. M-Pesa: checking payment",
+   "page": "d1m"
+  },
+  "D1-Phone-airtel-waiting.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 911,
+   "title": "D1 20. Airtel Money: started, waiting",
+   "page": "d1m"
+  },
+  "D1-Phone-airtel-paid.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 820,
+   "title": "D1 21. Airtel Money: paid",
+   "page": "d1m"
+  },
+  "D1-Phone-airtel-failed.dc.html": {
+   "x": 0,
+   "y": 1031,
+   "w": 360,
+   "h": 876,
+   "title": "D1 22. Airtel Money: failed",
+   "page": "d1m"
+  },
+  "D1-Phone-airtel-cancelled.dc.html": {
+   "x": 440,
+   "y": 1031,
+   "w": 360,
+   "h": 848,
+   "title": "D1 23. Airtel Money: cancelled",
+   "page": "d1m"
+  },
+  "D1-Phone-airtel-timed.dc.html": {
+   "x": 880,
+   "y": 1031,
+   "w": 360,
+   "h": 848,
+   "title": "D1 24. Airtel Money: timed out",
+   "page": "d1m"
+  },
+  "D1-Phone-airtel-checking.dc.html": {
+   "x": 1320,
+   "y": 1031,
+   "w": 360,
+   "h": 899,
+   "title": "D1 25. Airtel Money: checking payment",
+   "page": "d1m"
+  },
+  "D1-Wide-Results-mpesa.dc.html": {
+   "x": 0,
+   "y": 2350,
+   "w": 4000,
+   "h": 1890,
+   "title": "D1 M-Pesa: every result",
+   "page": "d1m"
+  },
+  "D1-Wide-Results-airtel.dc.html": {
+   "x": 0,
+   "y": 4360,
+   "w": 4000,
+   "h": 1890,
+   "title": "D1 Airtel Money: every result",
+   "page": "d1m"
+  },
+  "D1-Phone-bank-waiting.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 980,
+   "title": "D1 26. Bank or PesaLink: started, waiting",
+   "page": "d1b"
+  },
+  "D1-Phone-bank-paid.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 844,
+   "title": "D1 27. Bank or PesaLink: paid",
+   "page": "d1b"
+  },
+  "D1-Phone-bank-failed.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 900,
+   "title": "D1 28. Bank or PesaLink: failed",
+   "page": "d1b"
+  },
+  "D1-Phone-bank-cancelled.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 932,
+   "title": "D1 29. Bank or PesaLink: cancelled",
+   "page": "d1b"
+  },
+  "D1-Phone-bank-timed.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 968,
+   "title": "D1 30. Bank or PesaLink: timed out",
+   "page": "d1b"
+  },
+  "D1-Phone-bank-checking.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 899,
+   "title": "D1 31. Bank or PesaLink: checking payment",
+   "page": "d1b"
+  },
+  "D1-Phone-crypto-waiting.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 924,
+   "title": "D1 32. Crypto: started, waiting",
+   "page": "d1b"
+  },
+  "D1-Phone-crypto-paid.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 844,
+   "title": "D1 33. Crypto: paid",
+   "page": "d1b"
+  },
+  "D1-Phone-crypto-failed.dc.html": {
+   "x": 0,
+   "y": 1100,
+   "w": 360,
+   "h": 900,
+   "title": "D1 34. Crypto: failed",
+   "page": "d1b"
+  },
+  "D1-Phone-crypto-cancelled.dc.html": {
+   "x": 440,
+   "y": 1100,
+   "w": 360,
+   "h": 932,
+   "title": "D1 35. Crypto: cancelled",
+   "page": "d1b"
+  },
+  "D1-Phone-crypto-timed.dc.html": {
+   "x": 880,
+   "y": 1100,
+   "w": 360,
+   "h": 932,
+   "title": "D1 36. Crypto: timed out",
+   "page": "d1b"
+  },
+  "D1-Phone-crypto-checking.dc.html": {
+   "x": 1320,
+   "y": 1100,
+   "w": 360,
+   "h": 923,
+   "title": "D1 37. Crypto: checking payment",
+   "page": "d1b"
+  },
+  "D1-Phone-crypto-under.dc.html": {
+   "x": 1760,
+   "y": 1100,
+   "w": 360,
+   "h": 862,
+   "title": "D1 38. Crypto: too little arrived",
+   "page": "d1b"
+  },
+  "D1-Phone-crypto-over.dc.html": {
+   "x": 2200,
+   "y": 1100,
+   "w": 360,
+   "h": 760,
+   "title": "D1 39. Crypto: too much arrived",
+   "page": "d1b"
+  },
+  "D1-Phone-crypto-late.dc.html": {
+   "x": 2640,
+   "y": 1100,
+   "w": 360,
+   "h": 806,
+   "title": "D1 40. Crypto: arrived late",
+   "page": "d1b"
+  },
+  "D1-Wide-Results-bank.dc.html": {
+   "x": 0,
+   "y": 2452,
+   "w": 4000,
+   "h": 1890,
+   "title": "D1 Bank or PesaLink: every result",
+   "page": "d1b"
+  },
+  "D1-Wide-Results-crypto.dc.html": {
+   "x": 0,
+   "y": 4462,
+   "w": 4000,
+   "h": 2815,
+   "title": "D1 Crypto: every result",
+   "page": "d1b"
+  },
+  "D2-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1110,
+   "title": "D2 1. Balance and history",
+   "page": "d2"
+  },
+  "D2-Phone-TopUp.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D2 2. Top up: how much?",
+   "page": "d2"
+  },
+  "D2-Phone-TooLow.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 1528,
+   "title": "D2 3. Must prepay, balance too low",
+   "page": "d2"
+  },
+  "D2-Phone-Loading.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D2 4. Loading",
+   "page": "d2"
+  },
+  "D2-Phone-Empty.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D2 5. Empty: nothing yet",
+   "page": "d2"
+  },
+  "D2-Phone-Error.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D2 6. Error with reference",
+   "page": "d2"
+  },
+  "D2-Phone-NoPermission.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D2 7. No permission: seller staff",
+   "page": "d2"
+  },
+  "D2-Phone-Offline.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 1319,
+   "title": "D2 8. Offline",
+   "page": "d2"
+  },
+  "D2-Phone-Stale.dc.html": {
+   "x": 0,
+   "y": 1648,
+   "w": 360,
+   "h": 1252,
+   "title": "D2 9. Stale, with as-of time",
+   "page": "d2"
+  },
+  "D2-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 3320,
+   "w": 1280,
+   "h": 978,
+   "title": "D2 1. Balance and history",
+   "page": "d2",
+   "expand": "fill"
+  },
+  "D2-Wide-TopUp.dc.html": {
+   "x": 1360,
+   "y": 3320,
+   "w": 1280,
+   "h": 978,
+   "title": "D2 2. Top up: how much?",
+   "page": "d2",
+   "expand": "fill"
+  },
+  "D2-Wide-TooLow.dc.html": {
+   "x": 2720,
+   "y": 3320,
+   "w": 1280,
+   "h": 1352,
+   "title": "D2 3. Must prepay, balance too low",
+   "page": "d2",
+   "expand": "fill"
+  },
+  "D2-Wide-Offline.dc.html": {
+   "x": 0,
+   "y": 4792,
+   "w": 1280,
+   "h": 1095,
+   "title": "D2 8. Offline",
+   "page": "d2",
+   "expand": "fill"
+  },
+  "D2-Wide-Stale.dc.html": {
+   "x": 1360,
+   "y": 4792,
+   "w": 1280,
+   "h": 1044,
+   "title": "D2 9. Stale, with as-of time",
+   "page": "d2",
+   "expand": "fill"
+  },
+  "D2-Wide-States.dc.html": {
+   "x": 0,
+   "y": 6007,
+   "w": 2680,
+   "h": 1890,
+   "title": "D2 loading, empty, error, no permission",
+   "page": "d2"
+  },
+  "D3-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1251,
+   "title": "D3 1. To check and confirm",
+   "page": "d3"
+  },
+  "D3-Phone-ConfirmAsk.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D3 2. Before confirming",
+   "page": "d3"
+  },
+  "D3-Phone-NotReceived.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D3 3. Money not received",
+   "page": "d3"
+  },
+  "D3-Phone-Confirmed.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 1309,
+   "title": "D3 4. Confirmed",
+   "page": "d3"
+  },
+  "D3-Phone-Edited.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 1389,
+   "title": "D3 5. Someone else confirmed it first",
+   "page": "d3"
+  },
+  "D3-Phone-Loading.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D3 6. Loading",
+   "page": "d3"
+  },
+  "D3-Phone-Empty.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D3 7. Empty",
+   "page": "d3"
+  },
+  "D3-Phone-Error.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D3 8. Error with reference",
+   "page": "d3"
+  },
+  "D3-Phone-NoPermission.dc.html": {
+   "x": 0,
+   "y": 1509,
+   "w": 360,
+   "h": 760,
+   "title": "D3 9. No permission",
+   "page": "d3"
+  },
+  "D3-Phone-Offline.dc.html": {
+   "x": 440,
+   "y": 1509,
+   "w": 360,
+   "h": 1460,
+   "title": "D3 10. Offline",
+   "page": "d3"
+  },
+  "D3-Phone-Stale.dc.html": {
+   "x": 880,
+   "y": 1509,
+   "w": 360,
+   "h": 1417,
+   "title": "D3 11. Stale, with as-of time",
+   "page": "d3"
+  },
+  "D3-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 3389,
+   "w": 1280,
+   "h": 1183,
+   "title": "D3 1. To check and confirm",
+   "page": "d3",
+   "expand": "fill"
+  },
+  "D3-Wide-ConfirmAsk.dc.html": {
+   "x": 1360,
+   "y": 3389,
+   "w": 1280,
+   "h": 1183,
+   "title": "D3 2. Before confirming",
+   "page": "d3",
+   "expand": "fill"
+  },
+  "D3-Wide-NotReceived.dc.html": {
+   "x": 2720,
+   "y": 3389,
+   "w": 1280,
+   "h": 1183,
+   "title": "D3 3. Money not received",
+   "page": "d3",
+   "expand": "fill"
+  },
+  "D3-Wide-Confirmed.dc.html": {
+   "x": 0,
+   "y": 4692,
+   "w": 1280,
+   "h": 1241,
+   "title": "D3 4. Confirmed",
+   "page": "d3",
+   "expand": "fill"
+  },
+  "D3-Wide-Edited.dc.html": {
+   "x": 1360,
+   "y": 4692,
+   "w": 1280,
+   "h": 1241,
+   "title": "D3 5. Someone else confirmed it first",
+   "page": "d3",
+   "expand": "fill"
+  },
+  "D3-Wide-Offline.dc.html": {
+   "x": 2720,
+   "y": 4692,
+   "w": 1280,
+   "h": 1300,
+   "title": "D3 10. Offline",
+   "page": "d3",
+   "expand": "fill"
+  },
+  "D3-Wide-Stale.dc.html": {
+   "x": 0,
+   "y": 6112,
+   "w": 1280,
+   "h": 1249,
+   "title": "D3 11. Stale, with as-of time",
+   "page": "d3",
+   "expand": "fill"
+  },
+  "D3-Wide-States.dc.html": {
+   "x": 0,
+   "y": 7481,
+   "w": 2680,
+   "h": 1890,
+   "title": "D3 loading, empty, error, no permission",
+   "page": "d3"
+  },
+  "D4-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1644,
+   "title": "D4 1. Statements and refunds",
+   "page": "d4"
+  },
+  "D4-Phone-Loading.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D4 2. Loading",
+   "page": "d4"
+  },
+  "D4-Phone-Empty.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D4 3. Empty",
+   "page": "d4"
+  },
+  "D4-Phone-Error.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D4 4. Error with reference",
+   "page": "d4"
+  },
+  "D4-Phone-NoPermission.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "D4 5. No permission: seller staff",
+   "page": "d4"
+  },
+  "D4-Phone-Offline.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 1853,
+   "title": "D4 6. Offline",
+   "page": "d4"
+  },
+  "D4-Phone-Stale.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 1786,
+   "title": "D4 7. Stale, with as-of time",
+   "page": "d4"
+  },
+  "D4-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 2273,
+   "w": 1280,
+   "h": 997,
+   "title": "D4 1. Statements and refunds",
+   "page": "d4",
+   "expand": "fill"
+  },
+  "D4-Wide-Offline.dc.html": {
+   "x": 1360,
+   "y": 2273,
+   "w": 1280,
+   "h": 1114,
+   "title": "D4 6. Offline",
+   "page": "d4",
+   "expand": "fill"
+  },
+  "D4-Wide-Stale.dc.html": {
+   "x": 2720,
+   "y": 2273,
+   "w": 1280,
+   "h": 1063,
+   "title": "D4 7. Stale, with as-of time",
+   "page": "d4",
+   "expand": "fill"
+  },
+  "D4-Wide-States.dc.html": {
+   "x": 0,
+   "y": 3507,
+   "w": 2680,
+   "h": 1890,
+   "title": "D4 loading, empty, error, no permission",
+   "page": "d4"
+  },
+  "E1-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1299,
+   "title": "E1 1. Active",
+   "page": "e1"
+  },
+  "E1-Phone-Pending.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 1349,
+   "title": "E1 2. Pending",
+   "page": "e1"
+  },
+  "E1-Phone-Suspended.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 1397,
+   "title": "E1 3. Suspended",
+   "page": "e1"
+  },
+  "E1-Phone-Edit.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 943,
+   "title": "E1 4. Edit",
+   "page": "e1"
+  },
+  "E1-Phone-TillAsk.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E1 5. Before changing the till",
+   "page": "e1"
+  },
+  "E1-Phone-Edited.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 1273,
+   "title": "E1 6. Edited by someone else",
+   "page": "e1"
+  },
+  "E1-Phone-Loading.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E1 7. Loading",
+   "page": "e1"
+  },
+  "E1-Phone-Error.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E1 8. Error with reference",
+   "page": "e1"
+  },
+  "E1-Phone-NoPermission.dc.html": {
+   "x": 0,
+   "y": 1517,
+   "w": 360,
+   "h": 760,
+   "title": "E1 9. No permission: seller staff",
+   "page": "e1"
+  },
+  "E1-Phone-Offline.dc.html": {
+   "x": 440,
+   "y": 1517,
+   "w": 360,
+   "h": 1508,
+   "title": "E1 10. Offline",
+   "page": "e1"
+  },
+  "E1-Phone-Stale.dc.html": {
+   "x": 880,
+   "y": 1517,
+   "w": 360,
+   "h": 1465,
+   "title": "E1 11. Stale, with as-of time",
+   "page": "e1"
+  },
+  "E1-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 3445,
+   "w": 1280,
+   "h": 841,
+   "title": "E1 1. Active",
+   "page": "e1",
+   "expand": "fill"
+  },
+  "E1-Wide-Pending.dc.html": {
+   "x": 1360,
+   "y": 3445,
+   "w": 1280,
+   "h": 841,
+   "title": "E1 2. Pending",
+   "page": "e1",
+   "expand": "fill"
+  },
+  "E1-Wide-Suspended.dc.html": {
+   "x": 2720,
+   "y": 3445,
+   "w": 1280,
+   "h": 841,
+   "title": "E1 3. Suspended",
+   "page": "e1",
+   "expand": "fill"
+  },
+  "E1-Wide-Edit.dc.html": {
+   "x": 0,
+   "y": 4406,
+   "w": 1280,
+   "h": 841,
+   "title": "E1 4. Edit",
+   "page": "e1",
+   "expand": "fill"
+  },
+  "E1-Wide-TillAsk.dc.html": {
+   "x": 1360,
+   "y": 4406,
+   "w": 1280,
+   "h": 841,
+   "title": "E1 5. Before changing the till",
+   "page": "e1",
+   "expand": "fill"
+  },
+  "E1-Wide-Edited.dc.html": {
+   "x": 2720,
+   "y": 4406,
+   "w": 1280,
+   "h": 908,
+   "title": "E1 6. Edited by someone else",
+   "page": "e1",
+   "expand": "fill"
+  },
+  "E1-Wide-Offline.dc.html": {
+   "x": 0,
+   "y": 5434,
+   "w": 1280,
+   "h": 914,
+   "title": "E1 10. Offline",
+   "page": "e1",
+   "expand": "fill"
+  },
+  "E1-Wide-Stale.dc.html": {
+   "x": 1360,
+   "y": 5434,
+   "w": 1280,
+   "h": 841,
+   "title": "E1 11. Stale, with as-of time",
+   "page": "e1",
+   "expand": "fill"
+  },
+  "E1-Wide-States.dc.html": {
+   "x": 0,
+   "y": 6468,
+   "w": 2680,
+   "h": 1849,
+   "title": "E1 loading, error, no permission",
+   "page": "e1"
+  },
+  "E2-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1025,
+   "title": "E2 1. Team",
+   "page": "e2"
+  },
+  "E2-Phone-Invite.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E2 2. Invite",
+   "page": "e2"
+  },
+  "E2-Phone-Role.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E2 3. Change role",
+   "page": "e2"
+  },
+  "E2-Phone-RemoveAsk.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E2 4. Before removing",
+   "page": "e2"
+  },
+  "E2-Phone-LastAdmin.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 767,
+   "title": "E2 5. Last administrator cannot leave",
+   "page": "e2"
+  },
+  "E2-Phone-Edited.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E2 6. Edited by someone else",
+   "page": "e2"
+  },
+  "E2-Phone-Loading.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E2 7. Loading",
+   "page": "e2"
+  },
+  "E2-Phone-Empty.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E2 8. Empty: only you",
+   "page": "e2"
+  },
+  "E2-Phone-Error.dc.html": {
+   "x": 0,
+   "y": 1145,
+   "w": 360,
+   "h": 760,
+   "title": "E2 9. Error with reference",
+   "page": "e2"
+  },
+  "E2-Phone-NoPermission.dc.html": {
+   "x": 440,
+   "y": 1145,
+   "w": 360,
+   "h": 760,
+   "title": "E2 10. No permission: seller staff",
+   "page": "e2"
+  },
+  "E2-Phone-Offline.dc.html": {
+   "x": 880,
+   "y": 1145,
+   "w": 360,
+   "h": 1210,
+   "title": "E2 11. Offline",
+   "page": "e2"
+  },
+  "E2-Phone-Stale.dc.html": {
+   "x": 1320,
+   "y": 1145,
+   "w": 360,
+   "h": 1167,
+   "title": "E2 12. Stale, with as-of time",
+   "page": "e2"
+  },
+  "E2-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 2775,
+   "w": 1280,
+   "h": 841,
+   "title": "E2 1. Team",
+   "page": "e2",
+   "expand": "fill"
+  },
+  "E2-Wide-Invite.dc.html": {
+   "x": 1360,
+   "y": 2775,
+   "w": 1280,
+   "h": 841,
+   "title": "E2 2. Invite",
+   "page": "e2",
+   "expand": "fill"
+  },
+  "E2-Wide-Role.dc.html": {
+   "x": 2720,
+   "y": 2775,
+   "w": 1280,
+   "h": 841,
+   "title": "E2 3. Change role",
+   "page": "e2",
+   "expand": "fill"
+  },
+  "E2-Wide-RemoveAsk.dc.html": {
+   "x": 0,
+   "y": 3736,
+   "w": 1280,
+   "h": 841,
+   "title": "E2 4. Before removing",
+   "page": "e2",
+   "expand": "fill"
+  },
+  "E2-Wide-LastAdmin.dc.html": {
+   "x": 1360,
+   "y": 3736,
+   "w": 1280,
+   "h": 841,
+   "title": "E2 5. Last administrator cannot leave",
+   "page": "e2",
+   "expand": "fill"
+  },
+  "E2-Wide-Edited.dc.html": {
+   "x": 2720,
+   "y": 3736,
+   "w": 1280,
+   "h": 841,
+   "title": "E2 6. Edited by someone else",
+   "page": "e2",
+   "expand": "fill"
+  },
+  "E2-Wide-Offline.dc.html": {
+   "x": 0,
+   "y": 4697,
+   "w": 1280,
+   "h": 914,
+   "title": "E2 11. Offline",
+   "page": "e2",
+   "expand": "fill"
+  },
+  "E2-Wide-Stale.dc.html": {
+   "x": 1360,
+   "y": 4697,
+   "w": 1280,
+   "h": 841,
+   "title": "E2 12. Stale, with as-of time",
+   "page": "e2",
+   "expand": "fill"
+  },
+  "E2-Wide-States.dc.html": {
+   "x": 0,
+   "y": 5731,
+   "w": 2680,
+   "h": 1890,
+   "title": "E2 loading, empty, error, no permission",
+   "page": "e2"
+  },
+  "E3-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1457,
+   "title": "E3 1. Choose what we send",
+   "page": "e3"
+  },
+  "E3-Phone-Edited.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 773,
+   "title": "E3 2. Changed on another device",
+   "page": "e3"
+  },
+  "E3-Phone-Loading.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E3 3. Loading",
+   "page": "e3"
+  },
+  "E3-Phone-Error.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E3 4. Error with reference",
+   "page": "e3"
+  },
+  "E3-Phone-NoPermission.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E3 5. No permission",
+   "page": "e3"
+  },
+  "E3-Phone-Offline.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 1642,
+   "title": "E3 6. Offline",
+   "page": "e3"
+  },
+  "E3-Phone-Stale.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 1599,
+   "title": "E3 7. Stale, with as-of time",
+   "page": "e3"
+  },
+  "E3-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 2062,
+   "w": 1280,
+   "h": 952,
+   "title": "E3 1. Choose what we send",
+   "page": "e3",
+   "expand": "fill"
+  },
+  "E3-Wide-Edited.dc.html": {
+   "x": 1360,
+   "y": 2062,
+   "w": 1280,
+   "h": 841,
+   "title": "E3 2. Changed on another device",
+   "page": "e3",
+   "expand": "fill"
+  },
+  "E3-Wide-Offline.dc.html": {
+   "x": 2720,
+   "y": 2062,
+   "w": 1280,
+   "h": 1069,
+   "title": "E3 6. Offline",
+   "page": "e3",
+   "expand": "fill"
+  },
+  "E3-Wide-Stale.dc.html": {
+   "x": 0,
+   "y": 3251,
+   "w": 1280,
+   "h": 1018,
+   "title": "E3 7. Stale, with as-of time",
+   "page": "e3",
+   "expand": "fill"
+  },
+  "E3-Wide-States.dc.html": {
+   "x": 0,
+   "y": 4389,
+   "w": 2680,
+   "h": 1849,
+   "title": "E3 loading, error, no permission",
+   "page": "e3"
+  },
+  "E4-Phone-Ready.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 1408,
+   "title": "E4 1. My account",
+   "page": "e4"
+  },
+  "E4-Phone-Password.dc.html": {
+   "x": 440,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E4 2. Change password",
+   "page": "e4"
+  },
+  "E4-Phone-PasswordWrong.dc.html": {
+   "x": 880,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E4 3. Password not right",
+   "page": "e4"
+  },
+  "E4-Phone-SignOutAsk.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E4 4. Before signing out everywhere",
+   "page": "e4"
+  },
+  "E4-Phone-Edited.dc.html": {
+   "x": 1760,
+   "y": 0,
+   "w": 360,
+   "h": 1744,
+   "title": "E4 5. Changed on another device",
+   "page": "e4"
+  },
+  "E4-Phone-Loading.dc.html": {
+   "x": 2200,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E4 6. Loading",
+   "page": "e4"
+  },
+  "E4-Phone-Error.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 360,
+   "h": 760,
+   "title": "E4 7. Error with reference",
+   "page": "e4"
+  },
+  "E4-Phone-Offline.dc.html": {
+   "x": 3080,
+   "y": 0,
+   "w": 360,
+   "h": 1617,
+   "title": "E4 8. Offline",
+   "page": "e4"
+  },
+  "E4-Phone-Stale.dc.html": {
+   "x": 0,
+   "y": 1864,
+   "w": 360,
+   "h": 1550,
+   "title": "E4 9. Stale, with as-of time",
+   "page": "e4"
+  },
+  "E4-Wide-Ready.dc.html": {
+   "x": 0,
+   "y": 3834,
+   "w": 1280,
+   "h": 841,
+   "title": "E4 1. My account",
+   "page": "e4",
+   "expand": "fill"
+  },
+  "E4-Wide-Password.dc.html": {
+   "x": 1360,
+   "y": 3834,
+   "w": 1280,
+   "h": 841,
+   "title": "E4 2. Change password",
+   "page": "e4",
+   "expand": "fill"
+  },
+  "E4-Wide-PasswordWrong.dc.html": {
+   "x": 2720,
+   "y": 3834,
+   "w": 1280,
+   "h": 841,
+   "title": "E4 3. Password not right",
+   "page": "e4",
+   "expand": "fill"
+  },
+  "E4-Wide-SignOutAsk.dc.html": {
+   "x": 0,
+   "y": 4795,
+   "w": 1280,
+   "h": 841,
+   "title": "E4 4. Before signing out everywhere",
+   "page": "e4",
+   "expand": "fill"
+  },
+  "E4-Wide-Edited.dc.html": {
+   "x": 1360,
+   "y": 4795,
+   "w": 1280,
+   "h": 978,
+   "title": "E4 5. Changed on another device",
+   "page": "e4",
+   "expand": "fill"
+  },
+  "E4-Wide-Offline.dc.html": {
+   "x": 2720,
+   "y": 4795,
+   "w": 1280,
+   "h": 914,
+   "title": "E4 8. Offline",
+   "page": "e4",
+   "expand": "fill"
+  },
+  "E4-Wide-Stale.dc.html": {
+   "x": 0,
+   "y": 5893,
+   "w": 1280,
+   "h": 862,
+   "title": "E4 9. Stale, with as-of time",
+   "page": "e4",
+   "expand": "fill"
+  },
+  "E4-Wide-States.dc.html": {
+   "x": 0,
+   "y": 6875,
+   "w": 2680,
+   "h": 965,
+   "title": "E4 loading, error",
+   "page": "e4"
+  },
+  "Map-Flows.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 2640,
+   "h": 1900,
+   "title": "How the screens connect",
+   "page": "map"
+  },
+  "Map-Table.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1240,
+   "h": 1555,
+   "title": "Where each screen is reached from",
+   "page": "map"
+  },
+  "Seller-Screens.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1240,
+   "h": 1679,
+   "title": "What each screen uses",
+   "page": "hand"
+  },
+  "Seller-Components.dc.html": {
+   "x": 1320,
+   "y": 0,
+   "w": 1240,
+   "h": 1210,
+   "title": "New components, and why",
+   "page": "hand"
+  },
+  "Seller-Tokens.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 1240,
+   "h": 840,
+   "title": "Component tokens added",
+   "page": "hand"
+  },
+  "Seller-Menu.dc.html": {
+   "x": 3960,
+   "y": 0,
+   "w": 1240,
+   "h": 975,
+   "title": "Menu by permission",
+   "page": "hand"
+  },
+  "Seller-Actions.dc.html": {
+   "x": 0,
+   "y": 1799,
+   "w": 1240,
+   "h": 899,
+   "title": "Actions by parcel status",
+   "page": "hand"
+  },
+  "Seller-Questions.dc.html": {
+   "x": 1320,
+   "y": 1799,
+   "w": 1240,
+   "h": 1900,
+   "title": "Questions for the backend",
+   "page": "hand"
+  },
+  "Seller-NotDrawn.dc.html": {
+   "x": 2640,
+   "y": 1799,
+   "w": 1240,
+   "h": 957,
+   "title": "States we did not draw, and why",
+   "page": "hand"
+  },
+  "Seller-Copy1.dc.html": {
+   "x": 3960,
+   "y": 1799,
+   "w": 1240,
+   "h": 3432,
+   "title": "Swahili review: read these first, 1 of 2",
+   "page": "hand"
+  },
+  "Seller-Copy2.dc.html": {
+   "x": 0,
+   "y": 5351,
+   "w": 1240,
+   "h": 3432,
+   "title": "Swahili review: read these first, 2 of 2",
+   "page": "hand"
   }
  },
  "order": [
@@ -445,8 +4301,827 @@
   "Handover-Screens.dc.html",
   "Handover-Components.dc.html",
   "Handover-Questions.dc.html",
-  "Handover-Swahili.dc.html"
+  "Handover-Swahili.dc.html",
+  "A1-Phone-Ready.dc.html",
+  "A1-Phone-Phone.dc.html",
+  "A1-Phone-Code.dc.html",
+  "A1-Phone-Wrong.dc.html",
+  "A1-Phone-CodeExpired.dc.html",
+  "A1-Phone-Locked.dc.html",
+  "A1-Phone-Disabled.dc.html",
+  "A1-Phone-Reset.dc.html",
+  "A1-Phone-ResetSent.dc.html",
+  "A1-Phone-NewPassword.dc.html",
+  "A1-Phone-Loading.dc.html",
+  "A1-Phone-Error.dc.html",
+  "A1-Phone-Offline.dc.html",
+  "A1-Wide-Ready.dc.html",
+  "A1-Wide-Phone.dc.html",
+  "A1-Wide-Code.dc.html",
+  "A1-Wide-Wrong.dc.html",
+  "A1-Wide-CodeExpired.dc.html",
+  "A1-Wide-Locked.dc.html",
+  "A1-Wide-Disabled.dc.html",
+  "A1-Wide-Reset.dc.html",
+  "A1-Wide-ResetSent.dc.html",
+  "A1-Wide-NewPassword.dc.html",
+  "A1-Wide-Loading.dc.html",
+  "A1-Wide-Error.dc.html",
+  "A1-Wide-Offline.dc.html",
+  "A2-Phone-Ready.dc.html",
+  "A2-Phone-Attention.dc.html",
+  "A2-Phone-Filter.dc.html",
+  "A2-Phone-NoMatch.dc.html",
+  "A2-Phone-Loading.dc.html",
+  "A2-Phone-Empty.dc.html",
+  "A2-Phone-Error.dc.html",
+  "A2-Phone-NoPermission.dc.html",
+  "A2-Phone-Offline.dc.html",
+  "A2-Phone-Stale.dc.html",
+  "A2-Wide-Ready.dc.html",
+  "A2-Wide-Attention.dc.html",
+  "A2-Wide-Filter.dc.html",
+  "A2-Wide-NoMatch.dc.html",
+  "A2-Wide-Offline.dc.html",
+  "A2-Wide-Stale.dc.html",
+  "A2-Wide-States.dc.html",
+  "A3-Phone-Ready.dc.html",
+  "A3-Phone-Booked.dc.html",
+  "A3-Phone-Confirm.dc.html",
+  "A3-Phone-Unknown.dc.html",
+  "A3-Phone-CancelAsk.dc.html",
+  "A3-Phone-ReturnAsk.dc.html",
+  "A3-Phone-Loading.dc.html",
+  "A3-Phone-NotFound.dc.html",
+  "A3-Phone-Error.dc.html",
+  "A3-Phone-NoPermission.dc.html",
+  "A3-Phone-Offline.dc.html",
+  "A3-Phone-Stale.dc.html",
+  "A3-Phone-Edited.dc.html",
+  "A3-Wide-Ready.dc.html",
+  "A3-Wide-Booked.dc.html",
+  "A3-Wide-Confirm.dc.html",
+  "A3-Wide-Unknown.dc.html",
+  "A3-Wide-CancelAsk.dc.html",
+  "A3-Wide-ReturnAsk.dc.html",
+  "A3-Wide-NotFound.dc.html",
+  "A3-Wide-Offline.dc.html",
+  "A3-Wide-Stale.dc.html",
+  "A3-Wide-Edited.dc.html",
+  "A3-Wide-States.dc.html",
+  "A4-Phone-Ready.dc.html",
+  "A4-Phone-PickSaved.dc.html",
+  "A4-Phone-Parcel.dc.html",
+  "A4-Phone-Door.dc.html",
+  "A4-Phone-Point.dc.html",
+  "A4-Phone-Locker.dc.html",
+  "A4-Phone-Service.dc.html",
+  "A4-Phone-Cod.dc.html",
+  "A4-Phone-Review.dc.html",
+  "A4-Phone-Result.dc.html",
+  "A4-Phone-ResultStaff.dc.html",
+  "A4-Phone-FieldErrors.dc.html",
+  "A4-Phone-PhoneError.dc.html",
+  "A4-Phone-TooBig.dc.html",
+  "A4-Phone-MustPrepay.dc.html",
+  "A4-Phone-PriceChanged.dc.html",
+  "A4-Phone-Offline.dc.html",
+  "A4-Phone-DraftSaved.dc.html",
+  "A4-Phone-SentTwice.dc.html",
+  "A4-Phone-Unknown.dc.html",
+  "A4-Phone-Loading.dc.html",
+  "A4-Phone-Empty.dc.html",
+  "A4-Phone-Error.dc.html",
+  "A4-Phone-NoPermission.dc.html",
+  "A4-Phone-Stale.dc.html",
+  "A4-Wide-Ready.dc.html",
+  "A4-Wide-PickSaved.dc.html",
+  "A4-Wide-Door.dc.html",
+  "A4-Wide-Point.dc.html",
+  "A4-Wide-Review.dc.html",
+  "A4-Wide-Result.dc.html",
+  "A4-Wide-ResultStaff.dc.html",
+  "A4-Wide-FieldErrors.dc.html",
+  "A4-Wide-TooBig.dc.html",
+  "A4-Wide-MustPrepay.dc.html",
+  "A4-Wide-PriceChanged.dc.html",
+  "A4-Wide-Offline.dc.html",
+  "A4-Wide-DraftSaved.dc.html",
+  "A4-Wide-SentTwice.dc.html",
+  "A4-Wide-Unknown.dc.html",
+  "A4-Wide-Stale.dc.html",
+  "A4-Wide-States.dc.html",
+  "B1-Phone-Ready.dc.html",
+  "B1-Phone-Individual.dc.html",
+  "B1-Phone-Business.dc.html",
+  "B1-Phone-FieldErrors.dc.html",
+  "B1-Phone-Documents.dc.html",
+  "B1-Phone-Sending.dc.html",
+  "B1-Phone-Waiting.dc.html",
+  "B1-Phone-Rejected.dc.html",
+  "B1-Phone-Approved.dc.html",
+  "B1-Phone-Suspended.dc.html",
+  "B1-Phone-Loading.dc.html",
+  "B1-Phone-Error.dc.html",
+  "B1-Phone-Offline.dc.html",
+  "B1-Phone-Stale.dc.html",
+  "B1-Wide-Ready.dc.html",
+  "B1-Wide-Individual.dc.html",
+  "B1-Wide-Business.dc.html",
+  "B1-Wide-FieldErrors.dc.html",
+  "B1-Wide-Documents.dc.html",
+  "B1-Wide-Sending.dc.html",
+  "B1-Wide-Waiting.dc.html",
+  "B1-Wide-Rejected.dc.html",
+  "B1-Wide-Approved.dc.html",
+  "B1-Wide-Suspended.dc.html",
+  "B1-Wide-Loading.dc.html",
+  "B1-Wide-Error.dc.html",
+  "B1-Wide-Offline.dc.html",
+  "B1-Wide-Stale.dc.html",
+  "B2-Phone-Ready.dc.html",
+  "B2-Phone-Approved.dc.html",
+  "B2-Phone-Rejected.dc.html",
+  "B2-Phone-Staff.dc.html",
+  "B2-Phone-Loading.dc.html",
+  "B2-Phone-Error.dc.html",
+  "B2-Phone-Offline.dc.html",
+  "B2-Phone-Stale.dc.html",
+  "B2-Wide-Ready.dc.html",
+  "B2-Wide-Approved.dc.html",
+  "B2-Wide-Rejected.dc.html",
+  "B2-Wide-Staff.dc.html",
+  "B2-Wide-Offline.dc.html",
+  "B2-Wide-Stale.dc.html",
+  "B2-Wide-States.dc.html",
+  "C1-Phone-Ready.dc.html",
+  "C1-Phone-Staff.dc.html",
+  "C1-Phone-More.dc.html",
+  "C1-Phone-MoreStaff.dc.html",
+  "C1-Phone-Loading.dc.html",
+  "C1-Phone-Empty.dc.html",
+  "C1-Phone-Error.dc.html",
+  "C1-Phone-NoPermission.dc.html",
+  "C1-Phone-Offline.dc.html",
+  "C1-Phone-Stale.dc.html",
+  "C1-Wide-Ready.dc.html",
+  "C1-Wide-Staff.dc.html",
+  "C1-Wide-Offline.dc.html",
+  "C1-Wide-Stale.dc.html",
+  "C1-Wide-States.dc.html",
+  "C2-Phone-Ready.dc.html",
+  "C2-Phone-Price.dc.html",
+  "C2-Phone-Sending.dc.html",
+  "C2-Phone-Refused.dc.html",
+  "C2-Phone-Unknown.dc.html",
+  "C2-Phone-DeleteAsk.dc.html",
+  "C2-Phone-Loading.dc.html",
+  "C2-Phone-Empty.dc.html",
+  "C2-Phone-Error.dc.html",
+  "C2-Phone-NoPermission.dc.html",
+  "C2-Phone-Offline.dc.html",
+  "C2-Phone-Stale.dc.html",
+  "C2-Wide-Ready.dc.html",
+  "C2-Wide-Price.dc.html",
+  "C2-Wide-Sending.dc.html",
+  "C2-Wide-Refused.dc.html",
+  "C2-Wide-Unknown.dc.html",
+  "C2-Wide-DeleteAsk.dc.html",
+  "C2-Wide-Offline.dc.html",
+  "C2-Wide-Stale.dc.html",
+  "C2-Wide-States.dc.html",
+  "C3-Phone-Ready.dc.html",
+  "C3-Phone-Add.dc.html",
+  "C3-Phone-Duplicate.dc.html",
+  "C3-Phone-Edit.dc.html",
+  "C3-Phone-Edited.dc.html",
+  "C3-Phone-DeleteAsk.dc.html",
+  "C3-Phone-Loading.dc.html",
+  "C3-Phone-Empty.dc.html",
+  "C3-Phone-Error.dc.html",
+  "C3-Phone-NoPermission.dc.html",
+  "C3-Phone-Offline.dc.html",
+  "C3-Phone-Stale.dc.html",
+  "C3-Wide-Ready.dc.html",
+  "C3-Wide-Add.dc.html",
+  "C3-Wide-Duplicate.dc.html",
+  "C3-Wide-Edit.dc.html",
+  "C3-Wide-Edited.dc.html",
+  "C3-Wide-DeleteAsk.dc.html",
+  "C3-Wide-Offline.dc.html",
+  "C3-Wide-Stale.dc.html",
+  "C3-Wide-States.dc.html",
+  "C4-Phone-Ready.dc.html",
+  "C4-Phone-Loading.dc.html",
+  "C4-Phone-Empty.dc.html",
+  "C4-Phone-Error.dc.html",
+  "C4-Phone-NoPermission.dc.html",
+  "C4-Phone-Offline.dc.html",
+  "C4-Phone-Stale.dc.html",
+  "C4-Wide-Ready.dc.html",
+  "C4-Wide-Offline.dc.html",
+  "C4-Wide-Stale.dc.html",
+  "C4-Wide-States.dc.html",
+  "C4-A6.dc.html",
+  "C4-Share.dc.html",
+  "C5-Phone-Ready.dc.html",
+  "C5-Phone-Loading.dc.html",
+  "C5-Phone-Empty.dc.html",
+  "C5-Phone-Error.dc.html",
+  "C5-Phone-NoPermission.dc.html",
+  "C5-Phone-Offline.dc.html",
+  "C5-Phone-Stale.dc.html",
+  "C5-Wide-Ready.dc.html",
+  "C5-Wide-Offline.dc.html",
+  "C5-Wide-Stale.dc.html",
+  "C5-Wide-States.dc.html",
+  "C6-Phone-Ready.dc.html",
+  "C6-Phone-PickParcel.dc.html",
+  "C6-Phone-Choose.dc.html",
+  "C6-Phone-Form.dc.html",
+  "C6-Phone-FormErrors.dc.html",
+  "C6-Phone-Sent.dc.html",
+  "C6-Phone-Case.dc.html",
+  "C6-Phone-Closed.dc.html",
+  "C6-Phone-Edited.dc.html",
+  "C6-Phone-Loading.dc.html",
+  "C6-Phone-Empty.dc.html",
+  "C6-Phone-Error.dc.html",
+  "C6-Phone-NoPermission.dc.html",
+  "C6-Phone-Offline.dc.html",
+  "C6-Phone-Stale.dc.html",
+  "C6-Wide-Ready.dc.html",
+  "C6-Wide-PickParcel.dc.html",
+  "C6-Wide-Choose.dc.html",
+  "C6-Wide-Form.dc.html",
+  "C6-Wide-FormErrors.dc.html",
+  "C6-Wide-Sent.dc.html",
+  "C6-Wide-Case.dc.html",
+  "C6-Wide-Closed.dc.html",
+  "C6-Wide-Edited.dc.html",
+  "C6-Wide-Offline.dc.html",
+  "C6-Wide-Stale.dc.html",
+  "C6-Wide-States.dc.html",
+  "C7-Phone-Ready.dc.html",
+  "C7-Phone-Loading.dc.html",
+  "C7-Phone-Empty.dc.html",
+  "C7-Phone-Error.dc.html",
+  "C7-Phone-Offline.dc.html",
+  "C7-Phone-Stale.dc.html",
+  "C7-Wide-Ready.dc.html",
+  "C7-Wide-Offline.dc.html",
+  "C7-Wide-Stale.dc.html",
+  "C7-Wide-States.dc.html",
+  "D1-Phone-Ready.dc.html",
+  "D1-Phone-MpesaPrompt.dc.html",
+  "D1-Phone-MpesaPaybill.dc.html",
+  "D1-Phone-AirtelPrompt.dc.html",
+  "D1-Phone-AirtelNumber.dc.html",
+  "D1-Phone-Bank.dc.html",
+  "D1-Phone-Crypto.dc.html",
+  "D1-Phone-Loading.dc.html",
+  "D1-Phone-Empty.dc.html",
+  "D1-Phone-Error.dc.html",
+  "D1-Phone-NoPermission.dc.html",
+  "D1-Phone-Offline.dc.html",
+  "D1-Phone-Stale.dc.html",
+  "D1-Wide-Ready.dc.html",
+  "D1-Wide-MpesaPrompt.dc.html",
+  "D1-Wide-MpesaPaybill.dc.html",
+  "D1-Wide-AirtelPrompt.dc.html",
+  "D1-Wide-AirtelNumber.dc.html",
+  "D1-Wide-Bank.dc.html",
+  "D1-Wide-Crypto.dc.html",
+  "D1-Wide-Offline.dc.html",
+  "D1-Wide-Stale.dc.html",
+  "D1-Wide-States.dc.html",
+  "D1-Phone-mpesa-waiting.dc.html",
+  "D1-Phone-mpesa-paid.dc.html",
+  "D1-Phone-mpesa-failed.dc.html",
+  "D1-Phone-mpesa-cancelled.dc.html",
+  "D1-Phone-mpesa-timed.dc.html",
+  "D1-Phone-mpesa-checking.dc.html",
+  "D1-Phone-airtel-waiting.dc.html",
+  "D1-Phone-airtel-paid.dc.html",
+  "D1-Phone-airtel-failed.dc.html",
+  "D1-Phone-airtel-cancelled.dc.html",
+  "D1-Phone-airtel-timed.dc.html",
+  "D1-Phone-airtel-checking.dc.html",
+  "D1-Wide-Results-mpesa.dc.html",
+  "D1-Wide-Results-airtel.dc.html",
+  "D1-Phone-bank-waiting.dc.html",
+  "D1-Phone-bank-paid.dc.html",
+  "D1-Phone-bank-failed.dc.html",
+  "D1-Phone-bank-cancelled.dc.html",
+  "D1-Phone-bank-timed.dc.html",
+  "D1-Phone-bank-checking.dc.html",
+  "D1-Phone-crypto-waiting.dc.html",
+  "D1-Phone-crypto-paid.dc.html",
+  "D1-Phone-crypto-failed.dc.html",
+  "D1-Phone-crypto-cancelled.dc.html",
+  "D1-Phone-crypto-timed.dc.html",
+  "D1-Phone-crypto-checking.dc.html",
+  "D1-Phone-crypto-under.dc.html",
+  "D1-Phone-crypto-over.dc.html",
+  "D1-Phone-crypto-late.dc.html",
+  "D1-Wide-Results-bank.dc.html",
+  "D1-Wide-Results-crypto.dc.html",
+  "D2-Phone-Ready.dc.html",
+  "D2-Phone-TopUp.dc.html",
+  "D2-Phone-TooLow.dc.html",
+  "D2-Phone-Loading.dc.html",
+  "D2-Phone-Empty.dc.html",
+  "D2-Phone-Error.dc.html",
+  "D2-Phone-NoPermission.dc.html",
+  "D2-Phone-Offline.dc.html",
+  "D2-Phone-Stale.dc.html",
+  "D2-Wide-Ready.dc.html",
+  "D2-Wide-TopUp.dc.html",
+  "D2-Wide-TooLow.dc.html",
+  "D2-Wide-Offline.dc.html",
+  "D2-Wide-Stale.dc.html",
+  "D2-Wide-States.dc.html",
+  "D3-Phone-Ready.dc.html",
+  "D3-Phone-ConfirmAsk.dc.html",
+  "D3-Phone-NotReceived.dc.html",
+  "D3-Phone-Confirmed.dc.html",
+  "D3-Phone-Edited.dc.html",
+  "D3-Phone-Loading.dc.html",
+  "D3-Phone-Empty.dc.html",
+  "D3-Phone-Error.dc.html",
+  "D3-Phone-NoPermission.dc.html",
+  "D3-Phone-Offline.dc.html",
+  "D3-Phone-Stale.dc.html",
+  "D3-Wide-Ready.dc.html",
+  "D3-Wide-ConfirmAsk.dc.html",
+  "D3-Wide-NotReceived.dc.html",
+  "D3-Wide-Confirmed.dc.html",
+  "D3-Wide-Edited.dc.html",
+  "D3-Wide-Offline.dc.html",
+  "D3-Wide-Stale.dc.html",
+  "D3-Wide-States.dc.html",
+  "D4-Phone-Ready.dc.html",
+  "D4-Phone-Loading.dc.html",
+  "D4-Phone-Empty.dc.html",
+  "D4-Phone-Error.dc.html",
+  "D4-Phone-NoPermission.dc.html",
+  "D4-Phone-Offline.dc.html",
+  "D4-Phone-Stale.dc.html",
+  "D4-Wide-Ready.dc.html",
+  "D4-Wide-Offline.dc.html",
+  "D4-Wide-Stale.dc.html",
+  "D4-Wide-States.dc.html",
+  "E1-Phone-Ready.dc.html",
+  "E1-Phone-Pending.dc.html",
+  "E1-Phone-Suspended.dc.html",
+  "E1-Phone-Edit.dc.html",
+  "E1-Phone-TillAsk.dc.html",
+  "E1-Phone-Edited.dc.html",
+  "E1-Phone-Loading.dc.html",
+  "E1-Phone-Error.dc.html",
+  "E1-Phone-NoPermission.dc.html",
+  "E1-Phone-Offline.dc.html",
+  "E1-Phone-Stale.dc.html",
+  "E1-Wide-Ready.dc.html",
+  "E1-Wide-Pending.dc.html",
+  "E1-Wide-Suspended.dc.html",
+  "E1-Wide-Edit.dc.html",
+  "E1-Wide-TillAsk.dc.html",
+  "E1-Wide-Edited.dc.html",
+  "E1-Wide-Offline.dc.html",
+  "E1-Wide-Stale.dc.html",
+  "E1-Wide-States.dc.html",
+  "E2-Phone-Ready.dc.html",
+  "E2-Phone-Invite.dc.html",
+  "E2-Phone-Role.dc.html",
+  "E2-Phone-RemoveAsk.dc.html",
+  "E2-Phone-LastAdmin.dc.html",
+  "E2-Phone-Edited.dc.html",
+  "E2-Phone-Loading.dc.html",
+  "E2-Phone-Empty.dc.html",
+  "E2-Phone-Error.dc.html",
+  "E2-Phone-NoPermission.dc.html",
+  "E2-Phone-Offline.dc.html",
+  "E2-Phone-Stale.dc.html",
+  "E2-Wide-Ready.dc.html",
+  "E2-Wide-Invite.dc.html",
+  "E2-Wide-Role.dc.html",
+  "E2-Wide-RemoveAsk.dc.html",
+  "E2-Wide-LastAdmin.dc.html",
+  "E2-Wide-Edited.dc.html",
+  "E2-Wide-Offline.dc.html",
+  "E2-Wide-Stale.dc.html",
+  "E2-Wide-States.dc.html",
+  "E3-Phone-Ready.dc.html",
+  "E3-Phone-Edited.dc.html",
+  "E3-Phone-Loading.dc.html",
+  "E3-Phone-Error.dc.html",
+  "E3-Phone-NoPermission.dc.html",
+  "E3-Phone-Offline.dc.html",
+  "E3-Phone-Stale.dc.html",
+  "E3-Wide-Ready.dc.html",
+  "E3-Wide-Edited.dc.html",
+  "E3-Wide-Offline.dc.html",
+  "E3-Wide-Stale.dc.html",
+  "E3-Wide-States.dc.html",
+  "E4-Phone-Ready.dc.html",
+  "E4-Phone-Password.dc.html",
+  "E4-Phone-PasswordWrong.dc.html",
+  "E4-Phone-SignOutAsk.dc.html",
+  "E4-Phone-Edited.dc.html",
+  "E4-Phone-Loading.dc.html",
+  "E4-Phone-Error.dc.html",
+  "E4-Phone-Offline.dc.html",
+  "E4-Phone-Stale.dc.html",
+  "E4-Wide-Ready.dc.html",
+  "E4-Wide-Password.dc.html",
+  "E4-Wide-PasswordWrong.dc.html",
+  "E4-Wide-SignOutAsk.dc.html",
+  "E4-Wide-Edited.dc.html",
+  "E4-Wide-Offline.dc.html",
+  "E4-Wide-Stale.dc.html",
+  "E4-Wide-States.dc.html",
+  "Map-Flows.dc.html",
+  "Map-Table.dc.html",
+  "Seller-Screens.dc.html",
+  "Seller-Components.dc.html",
+  "Seller-Tokens.dc.html",
+  "Seller-Menu.dc.html",
+  "Seller-Actions.dc.html",
+  "Seller-Questions.dc.html",
+  "Seller-NotDrawn.dc.html",
+  "Seller-Copy1.dc.html",
+  "Seller-Copy2.dc.html"
  ],
- "notes": {},
+ "notes": {
+  "t-a1-p": {
+   "x": 0,
+   "y": -250,
+   "text": "A1 Sign in, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "a1"
+  },
+  "t-a1-w": {
+   "x": 0,
+   "y": 1818,
+   "text": "A1 Sign in, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "a1"
+  },
+  "t-a2-p": {
+   "x": 0,
+   "y": -250,
+   "text": "A2 Parcel list, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "a2"
+  },
+  "t-a2-w": {
+   "x": 0,
+   "y": 3584,
+   "text": "A2 Parcel list, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "a2"
+  },
+  "t-a3-p": {
+   "x": 0,
+   "y": -250,
+   "text": "A3 Parcel detail, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "a3"
+  },
+  "t-a3-w": {
+   "x": 0,
+   "y": 4999,
+   "text": "A3 Parcel detail, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "a3"
+  },
+  "t-a4-p": {
+   "x": 0,
+   "y": -250,
+   "text": "A4 Book a parcel, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "a4"
+  },
+  "t-a4-w": {
+   "x": 0,
+   "y": 7020,
+   "text": "A4 Book a parcel, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "a4"
+  },
+  "t-b1-p": {
+   "x": 0,
+   "y": -250,
+   "text": "B1 Register as a seller, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "b1"
+  },
+  "t-b1-w": {
+   "x": 0,
+   "y": 2178,
+   "text": "B1 Register as a seller, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "b1"
+  },
+  "t-b2-p": {
+   "x": 0,
+   "y": -250,
+   "text": "B2 First-time home, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "b2"
+  },
+  "t-b2-w": {
+   "x": 0,
+   "y": 1157,
+   "text": "B2 First-time home, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "b2"
+  },
+  "t-c1-p": {
+   "x": 0,
+   "y": -250,
+   "text": "C1 Home, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "c1"
+  },
+  "t-c1-w": {
+   "x": 0,
+   "y": 2645,
+   "text": "C1 Home, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "c1"
+  },
+  "t-c2-p": {
+   "x": 0,
+   "y": -250,
+   "text": "C2 Drafts, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "c2"
+  },
+  "t-c2-w": {
+   "x": 0,
+   "y": 2331,
+   "text": "C2 Drafts, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "c2"
+  },
+  "t-c3-p": {
+   "x": 0,
+   "y": -250,
+   "text": "C3 Saved recipients, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "c3"
+  },
+  "t-c3-w": {
+   "x": 0,
+   "y": 3041,
+   "text": "C3 Saved recipients, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "c3"
+  },
+  "t-c4-p": {
+   "x": 0,
+   "y": -250,
+   "text": "C4 Label, 360",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "c4"
+  },
+  "t-c4-w": {
+   "x": 0,
+   "y": 1560,
+   "text": "C4 Label, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "c4"
+  },
+  "t-c5-p": {
+   "x": 0,
+   "y": -250,
+   "text": "C5 Returns, 360",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "c5"
+  },
+  "t-c5-w": {
+   "x": 0,
+   "y": 1530,
+   "text": "C5 Returns, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "c5"
+  },
+  "t-c6-p": {
+   "x": 0,
+   "y": -250,
+   "text": "C6 Problems, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "c6"
+  },
+  "t-c6-w": {
+   "x": 0,
+   "y": 3236,
+   "text": "C6 Problems, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "c6"
+  },
+  "t-c7-p": {
+   "x": 0,
+   "y": -250,
+   "text": "C7 Notifications, 360",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "c7"
+  },
+  "t-c7-w": {
+   "x": 0,
+   "y": 1458,
+   "text": "C7 Notifications, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "c7"
+  },
+  "t-d1-p": {
+   "x": 0,
+   "y": -250,
+   "text": "D1 Pay: choose and start, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "d1"
+  },
+  "t-d1-w": {
+   "x": 0,
+   "y": 2641,
+   "text": "D1 Pay: choose and start, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "d1"
+  },
+  "t-d1m-p": {
+   "x": 0,
+   "y": -250,
+   "text": "D1 Pay: M-Pesa and Airtel, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "d1m"
+  },
+  "t-d1m-w": {
+   "x": 0,
+   "y": 2100,
+   "text": "D1 Pay: M-Pesa and Airtel, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "d1m"
+  },
+  "t-d1b-p": {
+   "x": 0,
+   "y": -250,
+   "text": "D1 Pay: bank and crypto, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "d1b"
+  },
+  "t-d1b-w": {
+   "x": 0,
+   "y": 2202,
+   "text": "D1 Pay: bank and crypto, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "d1b"
+  },
+  "t-d2-p": {
+   "x": 0,
+   "y": -250,
+   "text": "D2 Fee balance, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "d2"
+  },
+  "t-d2-w": {
+   "x": 0,
+   "y": 3070,
+   "text": "D2 Fee balance, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "d2"
+  },
+  "t-d3-p": {
+   "x": 0,
+   "y": -250,
+   "text": "D3 Confirm pay on delivery, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "d3"
+  },
+  "t-d3-w": {
+   "x": 0,
+   "y": 3139,
+   "text": "D3 Confirm pay on delivery, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "d3"
+  },
+  "t-d4-p": {
+   "x": 0,
+   "y": -250,
+   "text": "D4 Statements, 360",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "d4"
+  },
+  "t-d4-w": {
+   "x": 0,
+   "y": 2023,
+   "text": "D4 Statements, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "d4"
+  },
+  "t-e1-p": {
+   "x": 0,
+   "y": -250,
+   "text": "E1 Organisation, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "e1"
+  },
+  "t-e1-w": {
+   "x": 0,
+   "y": 3195,
+   "text": "E1 Organisation, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "e1"
+  },
+  "t-e2-p": {
+   "x": 0,
+   "y": -250,
+   "text": "E2 Team, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "e2"
+  },
+  "t-e2-w": {
+   "x": 0,
+   "y": 2525,
+   "text": "E2 Team, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "e2"
+  },
+  "t-e3-p": {
+   "x": 0,
+   "y": -250,
+   "text": "E3 Notification settings, 360",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "e3"
+  },
+  "t-e3-w": {
+   "x": 0,
+   "y": 1812,
+   "text": "E3 Notification settings, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "e3"
+  },
+  "t-e4-p": {
+   "x": 0,
+   "y": -250,
+   "text": "E4 My account, 360",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "e4"
+  },
+  "t-e4-w": {
+   "x": 0,
+   "y": 3584,
+   "text": "E4 My account, 1280",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "e4"
+  }
+ },
  "designSystems": []
 }

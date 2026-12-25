@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A1 2. Phone number</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0B57A4}a:hover{color:#08417B}
+button,input,select{cursor:pointer}
+button:disabled,input:disabled{cursor:not-allowed}
+::placeholder{color:#5C667A;opacity:1}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #0B57A4;outline-offset:2px}
+header button:focus-visible{outline-color:#FFC629}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0!important}
+</style>
+</helmet>
+<div lang="en" style="position: relative; width: 360px; height: 760px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; background: #F3F5F8; color: #17203A; font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, Roboto, sans-serif">
+<header style="flex: none; min-height: 56px; box-sizing: border-box; padding: 6px 8px 6px 16px; background: #17203A; color: #FFFFFF; display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: 18px; line-height: 26px; font-weight: 700">[Service name]</span><button type="button" lang="sw" style="flex: none; box-sizing: border-box; min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: #FFFFFF; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 400; text-decoration: underline">Kiswahili</button></header>
+
+<main style="flex: 1 1 auto; min-height: 0; overflow: hidden; box-sizing: border-box; padding: 24px 16px; display: flex; flex-direction: column; gap: 16px"><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700; ">Sign in</h1><div role="group" aria-label="How to sign in" style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #E9ECF2; border: 1px solid #737D93"><button type="button" aria-pressed="false" style="flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 12px; border: 2px solid transparent; border-radius: 8px; background: transparent; color: #17203A; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 400">Email</button><button type="button" aria-pressed="true" style="flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 12px; border: 2px solid #17203A; border-radius: 8px; background: #FFFFFF; color: #17203A; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 700">Phone number</button></div><div style="min-width: 0; display: flex; flex-direction: column; gap: 6px"><label for="ph" style="font-size: 16px; line-height: 24px; font-weight: 700">Phone number</label><div style="display: flex; gap: 8px"><input id="ph" type="tel" inputmode="tel" value="" aria-describedby="ph-h" style="box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid #737D93; border-radius: 8px; background: #FFFFFF; color: #17203A; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 400; height: 48px; padding: 0 12px"></div><p id="ph-h" style="margin: 0; color: #475069; font-size: 16px; line-height: 24px; font-weight: 400">We will send a code by SMS. For example 0712 345 678.</p></div><a href="A1-Phone-Code.dc.html" style="text-decoration: none; box-sizing: border-box; min-height: 48px; padding: 10px 20px; border-radius: 8px; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #17203A; color: #FFFFFF; border: 1px solid #17203A; "><span>Send me a code</span></a><div style="border-top: 1px solid #D5DAE3"></div><div style="display: flex; flex-direction: column; gap: 8px; "><p style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 400; ">New here?</p><a href="B1-Phone-Ready.dc.html" style="text-decoration: none; box-sizing: border-box; min-height: 48px; padding: 10px 20px; border-radius: 8px; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #FFFFFF; color: #17203A; border: 1px solid #737D93; "><span>Register as a seller</span></a></div></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":760}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
