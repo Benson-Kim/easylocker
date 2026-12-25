@@ -48,6 +48,7 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
       })),
     },
     handoffs: answer.handoffs.map((handoff) => ({
+      movement: handoff.movement,
       from: handoff.from_party,
       to: handoff.to_party,
       occurredAt: Date.parse(handoff.occurred_at),

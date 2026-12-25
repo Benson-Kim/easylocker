@@ -453,7 +453,6 @@ export const en = {
     "The recipient pays you directly. This money never passes through us.",
   "parcel.payOnDelivery.none": "The recipient pays nothing.",
   "parcel.timeline": "Where it has been",
-  "parcel.timeline.empty": "Nobody has handed this parcel over yet.",
   "parcel.timeline.unconfirmed": "Unconfirmed. Only one side has reported this hand-off.",
   "parcel.timeline.onPaper": "Signed for on paper.",
   "parcel.timeline.earlier": "There are earlier hand-offs that are not shown here.",

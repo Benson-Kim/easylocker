@@ -4,7 +4,7 @@ import { type HoursLine, openingHoursLines } from "../../lib/format/openingHours
 import { formatSides, formatWeight, priceLineLabel } from "../../lib/format/parcel";
 import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
-import type { Handoff, ParcelDetails, Party } from "./port";
+import type { ParcelDetails, Party } from "./port";
 
 type Words = Pick<Translator, "t" | "plural" | "language">;
 
@@ -29,6 +29,8 @@ export function describeParty({ kind, organisation, person, place }: Party, { t 
 export interface TimelineEntry {
   key: string;
   title: string;
+  /** Between whom. Null for the booking itself. */
+  between: string | null;
   when: string;
   isUnconfirmed: boolean;
   isOnPaper: boolean;
@@ -38,24 +40,47 @@ function moment(at: number, { t }: Words, format: TimeFormat): string {
   return t("reference.at", { date: format.date(at), time: format.time(at) });
 }
 
+const movements: Readonly<Record<string, MessageKey>> = {
+  COLLECT: "parcel.movement.COLLECT",
+  TRANSFER: "parcel.movement.TRANSFER",
+  DEPOSIT: "parcel.movement.DEPOSIT",
+  HANDOVER: "parcel.movement.HANDOVER",
+  PUT_BACK: "parcel.movement.PUT_BACK",
+  RETURN: "parcel.movement.RETURN",
+  RETURN_HANDOVER: "parcel.movement.RETURN_HANDOVER",
+  TAKE_CUSTODY: "parcel.movement.TAKE_CUSTODY",
+};
+
+function movementLabel(movement: string): MessageKey {
+  return (Object.hasOwn(movements, movement) && movements[movement]) || "parcel.movement.unknown";
+}
+
 /** Newest first, because where the parcel is now is the first thing anyone looks for. */
 export function timelineOf(
-  handoffs: readonly Handoff[],
+  { handoffs, bookedAt }: Pick<ParcelDetails, "handoffs" | "bookedAt">,
   words: Words,
   format: TimeFormat,
 ): TimelineEntry[] {
-  return handoffs
-    .map((handoff, index) => ({
-      key: `${index}-${handoff.occurredAt}`,
-      title: words.t("parcel.handoff", {
-        from: describeParty(handoff.from, words),
-        to: describeParty(handoff.to, words),
-      }),
-      when: moment(handoff.occurredAt, words, format),
-      isUnconfirmed: handoff.isUnconfirmed,
-      isOnPaper: handoff.isOnPaper,
-    }))
-    .reverse();
+  const booked: TimelineEntry = {
+    key: "booked",
+    title: words.t("parcel.timeline.booked"),
+    between: null,
+    when: moment(bookedAt, words, format),
+    isUnconfirmed: false,
+    isOnPaper: false,
+  };
+  const moves = handoffs.map((handoff, index) => ({
+    key: `${index}-${handoff.occurredAt}`,
+    title: words.t(movementLabel(handoff.movement)),
+    between: words.t("parcel.handoff", {
+      from: describeParty(handoff.from, words),
+      to: describeParty(handoff.to, words),
+    }),
+    when: moment(handoff.occurredAt, words, format),
+    isUnconfirmed: handoff.isUnconfirmed,
+    isOnPaper: handoff.isOnPaper,
+  }));
+  return [booked, ...moves].reverse();
 }
 
 const destinationLabels = {
@@ -88,11 +113,11 @@ function contentItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
       : []),
     { label: t("parcel.service"), value: t(`service.${parcel.service}`) },
     {
-      label: t("book.handOver"),
+      label: t("parcel.handOver"),
       value: t(parcel.isDroppedOff ? "book.handOver.self" : "book.handOver.rider"),
     },
     ...(parcel.collectedFrom && !parcel.isDroppedOff
-      ? [{ label: t("book.fromArea"), value: parcel.collectedFrom }]
+      ? [{ label: t("parcel.fromArea"), value: parcel.collectedFrom }]
       : []),
   ];
 }
@@ -110,7 +135,6 @@ function priceItems({ price }: ParcelDetails, { t }: Words): DetailItem[] {
 export interface ParcelScreen {
   code: string;
   status: string;
-  bookedAt: string;
   recipient: DetailItem[];
   hours: HoursLine[];
   placeStatus: string | null;
@@ -119,6 +143,7 @@ export interface ParcelScreen {
   payOnDelivery: string | null;
   timeline: TimelineEntry[];
   hasEarlierHandoffs: boolean;
+  hasUnconfirmed: boolean;
   deadline: string | null;
   failedAttempts: string | null;
   cancelled: { reason: string; note: string | null } | null;
@@ -127,6 +152,8 @@ export interface ParcelScreen {
   needsContentsCheck: boolean;
   /** The point or locker, while the seller still has the parcel and a place can run out. */
   placeToKeep: string | null;
+  /** A label is of no use once somebody has taken the parcel. */
+  canPrintLabel: boolean;
 }
 
 const WITH_SELLER = new Set(["BOOKED", "READY"]);
@@ -141,7 +168,6 @@ export function parcelScreen(
   return {
     code: formatTrackingNumber(parcel.trackingNumber),
     status: parcel.status,
-    bookedAt: words.t("parcels.bookedOn", { date: format.date(parcel.bookedAt) }),
     recipient: recipientItems(parcel, words),
     hours: place ? openingHoursLines(place.hours, words.language) : [],
     placeStatus:
@@ -149,8 +175,9 @@ export function parcelScreen(
     contents: contentItems(parcel, words),
     price: priceItems(parcel, words),
     payOnDelivery: parcel.payOnDelivery ? formatMoney(parcel.payOnDelivery) : null,
-    timeline: timelineOf(parcel.handoffs, words, format),
+    timeline: timelineOf(parcel, words, format),
     hasEarlierHandoffs: parcel.hasEarlierHandoffs,
+    hasUnconfirmed: parcel.handoffs.some(({ isUnconfirmed }) => isUnconfirmed),
     deadline: parcel.pickupDeadline ? moment(parcel.pickupDeadline, words, format) : null,
     failedAttempts:
       parcel.failedAttempts > 0
@@ -164,6 +191,7 @@ export function parcelScreen(
     canRequestReturn: parcel.canRequestReturn,
     needsContentsCheck: parcel.needsContentsCheck && isStillWithSeller(parcel),
     placeToKeep: place && isStillWithSeller(parcel) ? parcel.destination.name : null,
+    canPrintLabel: isStillWithSeller(parcel),
   };
 }
 

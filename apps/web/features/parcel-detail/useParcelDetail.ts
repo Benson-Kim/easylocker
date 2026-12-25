@@ -14,22 +14,32 @@ const STALE_AFTER = 15 * MINUTE;
 
 export type ParcelAction = "cancel" | "return";
 
+export interface ParcelLinks {
+  another?: string;
+  label?: string;
+  problem?: string;
+}
+
 export interface ParcelDetailOptions {
   port: ParcelDetailPort;
   parcelId: string;
   online: boolean;
   /** Whether this person may take a place again. The server decides in the end. */
   canKeepPlace: boolean;
+  /** Pages that can start from this parcel. One that is missing is not offered. */
+  links?: ParcelLinks;
+  startsAsking?: ParcelAction | null;
 }
 
-export function useParcelDetail({ port, parcelId, online, canKeepPlace }: ParcelDetailOptions) {
+export function useParcelDetail(options: ParcelDetailOptions) {
+  const { port, parcelId, online, canKeepPlace, links = {}, startsAsking = null } = options;
   const messages = useLanguage();
   const format = useTimeFormat();
   const load = useCallback((signal: AbortSignal) => port.load(parcelId, signal), [port, parcelId]);
   const { state, reload } = useLoad(load);
   const parcel = state.kind === "ready" ? state.value : null;
 
-  const [open, setOpen] = useState<ParcelAction | null>(null);
+  const [open, setOpen] = useState<ParcelAction | null>(startsAsking);
   const [done, setDone] = useState<ParcelAction | null>(null);
   const [reason, setReason] = useState<CancelReason>("CHANGED_MIND");
   const [note, setNote] = useState("");
@@ -67,6 +77,7 @@ export function useParcelDetail({ port, parcelId, online, canKeepPlace }: Parcel
     screen,
     reload,
     online,
+    links,
     staleAfter: online ? STALE_AFTER : undefined,
     done,
     place: {

@@ -1,5 +1,7 @@
 "use client";
 
+import { SafetyCertificateOutlined } from "@ant-design/icons";
+
 import { StatusTag } from "../../components/StatusTag";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { TimelineEntry } from "./model";
@@ -12,13 +14,13 @@ export interface TimelineProps {
 
 export function Timeline({ entries, hasEarlier }: TimelineProps) {
   const { t } = useLanguage();
-  if (entries.length === 0) return <p>{t("parcel.timeline.empty")}</p>;
   return (
     <>
       <ol className={styles.timeline}>
-        {entries.map(({ key, title, when, isUnconfirmed, isOnPaper }) => (
-          <li key={key} className={styles.handoff}>
+        {entries.map(({ key, title, between, when, isUnconfirmed, isOnPaper }) => (
+          <li key={key} className={`${styles.handoff} ${isUnconfirmed ? styles.open : ""}`}>
             <span className={styles.handoffTitle}>{title}</span>
+            {between ? <span>{between}</span> : null}
             <span className={styles.quiet}>{when}</span>
             {isUnconfirmed ? (
               <span className={styles.unconfirmed}>
@@ -26,7 +28,12 @@ export function Timeline({ entries, hasEarlier }: TimelineProps) {
                 {t("parcel.timeline.unconfirmed")}
               </span>
             ) : null}
-            {isOnPaper ? <span>{t("parcel.timeline.onPaper")}</span> : null}
+            {isOnPaper ? (
+              <span className={styles.proof}>
+                <SafetyCertificateOutlined aria-hidden />
+                {t("parcel.timeline.onPaper")}
+              </span>
+            ) : null}
           </li>
         ))}
       </ol>

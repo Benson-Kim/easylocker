@@ -16,6 +16,38 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "parcels.attention.none.body":
     "Vifurushi vyenye mzozo, vinavyorudi au vinavyosubiri ada yetu vitaonekana hapa.",
 
+  "asOf.pageMinutes.one":
+    "Hii ni ya dakika {count} iliyopita. Huenda imebadilika tangu wakati huo.",
+  "asOf.pageMinutes.other":
+    "Hii ni ya dakika {count} zilizopita. Huenda imebadilika tangu wakati huo.",
+  "asOf.pageHours.one": "Hii ni ya saa {count} iliyopita. Huenda imebadilika tangu wakati huo.",
+  "asOf.pageHours.other": "Hii ni ya saa {count} zilizopita. Huenda imebadilika tangu wakati huo.",
+  "asOf.pageDays.one": "Hii ni ya siku {count} iliyopita. Huenda imebadilika tangu wakati huo.",
+  "asOf.pageDays.other": "Hii ni ya siku {count} zilizopita. Huenda imebadilika tangu wakati huo.",
+  "parcel.movement.COLLECT": "Kimechukuliwa kwako",
+  "parcel.movement.TRANSFER": "Kimekabidhiwa",
+  "parcel.movement.DEPOSIT": "Kimewekwa kwenye kabati",
+  "parcel.movement.HANDOVER": "Kimekabidhiwa mpokeaji",
+  "parcel.movement.PUT_BACK": "Kimerudishwa kwenye kabati",
+  "parcel.movement.RETURN": "Kiko njiani kurudi",
+  "parcel.movement.RETURN_HANDOVER": "Umerudishiwa",
+  "parcel.movement.TAKE_CUSTODY": "Tunakihifadhi",
+  "parcel.movement.unknown": "Kimekabidhiwa",
+  "parcel.timeline.booked": "Kilisajiliwa",
+  "parcel.unconfirmed.title": "Makabidhiano moja bado hayajathibitishwa",
+  "parcel.unconfirmed.body":
+    "Upande mmoja tu ndio umeyarekodi. Tunauliza upande wa pili. Huhitaji kufanya chochote.",
+  "parcel.price.fixed": "Ilipangwa uliposajili.",
+  "parcel.payment": "Malipo",
+  "parcel.actions": "Unachoweza kufanya",
+  "parcel.actions.another": "Tuma kingine kama hiki",
+  "parcel.actions.label": "Chapisha au shiriki lebo",
+  "parcel.actions.problem": "Ripoti tatizo",
+  "parcel.goToList": "Nenda kwenye Vifurushi",
+
+  "parcel.handOver": "Tunakipataje",
+  "parcel.fromArea": "Eneo la kuchukulia",
+
   "demo.screen": "Skrini",
   "demo.screen.shell": "Fremu na orodha ya vifurushi",
   "demo.screen.A2": "A2 Orodha ya vifurushi",
@@ -32,4 +64,11 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "demo.state.attention": "Vinahitaji uangalizi",
   "demo.state.filter": "Vichujio viko wazi",
   "demo.state.noMatch": "Hakuna kinacholingana",
+  "demo.screen.A3": "A3 Maelezo ya kifurushi",
+  "demo.state.booked": "Kimesajiliwa, kinaweza kufutwa",
+  "demo.state.cancelAsk": "Kabla ya kufuta",
+  "demo.state.returnAsk": "Kabla ya kurudisha",
+  "demo.state.unconfirmed": "Upande mmoja haujathibitisha",
+  "demo.state.notFound": "Hakijapatikana",
+  "demo.state.cancelled": "Kimefutwa",
 };

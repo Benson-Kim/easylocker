@@ -21,6 +21,7 @@ const party = (kind: Party["kind"], more: Partial<Party> = {}): Party => ({
   ...more,
 });
 const handoff = (from: Party, to: Party, more: Partial<Handoff> = {}): Handoff => ({
+  movement: "TRANSFER",
   from,
   to,
   occurredAt: Date.parse("2026-12-23T07:00:00Z"),
@@ -129,13 +130,49 @@ describe("the parcel", () => {
     );
     open();
     const items = await screen.findAllByRole("listitem");
-    const moves = items.map((item) => item.textContent).filter((text) => text.startsWith("From"));
+    const moves = items.map((item) => item.textContent).filter((text) => text.includes("From "));
     expect(moves[0]).toContain("From Rider to Locker, Kisumu Mega Plaza");
     expect(moves[0]).toContain("Unconfirmed");
     expect(moves[0]).toContain("Unknown");
     expect(moves[1]).toContain("From Grace Njeri to Rider at Mwendo Carriers");
     expect(moves[1]).toContain("Signed for on paper");
     expect(screen.getByText(/earlier hand-offs/)).toBeTruthy();
+  });
+
+  test("one unconfirmed hand-off is said at the top, and the parcel keeps its own status", async () => {
+    port.load.mockResolvedValue(
+      parcel({
+        status: "AT_POINT",
+        handoffs: [handoff(party("RIDER"), party("LOCATION"), { isUnconfirmed: true })],
+      }),
+    );
+    open();
+    expect(await screen.findByText("One hand-off is not confirmed yet")).toBeTruthy();
+    expect(screen.getByText("At pickup point")).toBeTruthy();
+  });
+
+  test("other pages are offered only when they exist, and a label only before collection", async () => {
+    const links = { another: "/book?like=p1", label: "/parcels/p1/label" };
+    const show = () =>
+      showPage(
+        createElement(ParcelDetail, {
+          port,
+          parcelId: "p1",
+          online: true,
+          canKeepPlace: true,
+          links,
+        }),
+      );
+    show();
+    const label = await screen.findByRole("link", { name: "Print or share the label" });
+    expect(label.getAttribute("href")).toBe("/parcels/p1/label");
+    expect(screen.getByRole("link", { name: "Book another like this" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Report a problem" })).toBeNull();
+    cleanup();
+    port.load.mockResolvedValue(parcel({ status: "IN_TRANSIT" }));
+    show();
+    await screen.findByText("Achieng Odhiambo");
+    expect(screen.queryByRole("link", { name: "Print or share the label" })).toBeNull();
   });
 
   test("an address is written once, although the server also names it", async () => {
@@ -174,7 +211,7 @@ describe("the parcel", () => {
     port.load.mockRejectedValue(refused(status, code));
     open();
     expect(await screen.findByText(title)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Parcels" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Parcels$/ })).toBeTruthy();
   });
 
   test("offline keeps what was loaded and says it may be old", async () => {

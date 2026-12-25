@@ -460,7 +460,6 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "parcel.payOnDelivery.direct": "Mpokeaji anakulipa moja kwa moja. Pesa hii haipiti kwetu.",
   "parcel.payOnDelivery.none": "Mpokeaji halipi chochote.",
   "parcel.timeline": "Kimepitia wapi",
-  "parcel.timeline.empty": "Hakuna aliyekabidhi kifurushi hiki bado.",
   "parcel.timeline.unconfirmed": "Haijathibitishwa. Upande mmoja tu umeripoti makabidhiano haya.",
   "parcel.timeline.onPaper": "Kilisainiwa kwenye karatasi.",
   "parcel.timeline.earlier": "Kuna makabidhiano ya awali ambayo hayaonyeshwi hapa.",

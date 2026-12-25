@@ -14,6 +14,8 @@ export interface Party {
 }
 
 export interface Handoff {
+  /** What happened, in the words of the custody rules. */
+  movement: string;
   from: Party;
   to: Party;
   occurredAt: number;

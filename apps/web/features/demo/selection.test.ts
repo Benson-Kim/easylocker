@@ -54,7 +54,7 @@ describe("demo address", () => {
   test("links stay inside the preview, and being offline stays true between pages", () => {
     const offline = parseSelection({ state: "offline" });
     expect(resolveInPreview(offline, "/money")).toContain("state=offline");
-    expect(resolveInPreview(offline, "/parcels/sample-1")).toContain("place=booking");
+    expect(resolveInPreview(offline, "/parcels/sample-1")).toContain("screen=A3");
     expect(resolveInPreview(parseSelection({ state: "error" }), "/money")).toContain("state=ready");
   });
 

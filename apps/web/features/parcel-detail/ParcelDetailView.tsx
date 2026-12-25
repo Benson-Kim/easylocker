@@ -2,9 +2,17 @@
 
 import {
   CheckCircleFilled,
-  ClockCircleOutlined,
   DisconnectOutlined,
   EyeOutlined,
+  FlagOutlined,
+  HourglassOutlined,
+  PlusOutlined,
+  PrinterOutlined,
+  QuestionCircleOutlined,
+  RollbackOutlined,
+  SearchOutlined,
+  StopOutlined,
+  SwapOutlined,
 } from "@ant-design/icons";
 import { Button, Skeleton } from "antd";
 import { useRef } from "react";
@@ -14,11 +22,13 @@ import { ButtonLink } from "../../components/ButtonLink";
 import { DetailList } from "../../components/DetailList";
 import { FailureState } from "../../components/FailureState";
 import { Notice } from "../../components/Notice";
-import { PageHeader } from "../../components/PageHeader";
+import { BackLink, PageHeader } from "../../components/PageHeader";
 import { Section } from "../../components/Section";
+import { StateMessage } from "../../components/StateMessage";
 import { StatusTag } from "../../components/StatusTag";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
+import { useChangeOrganisation } from "../shell/ChangeOrganisationContext";
 import type { ParcelScreen } from "./model";
 import { ParcelActionDialog } from "./ParcelActionDialog";
 import styles from "./ParcelDetail.module.css";
@@ -26,26 +36,90 @@ import { ProblemNotice } from "./ProblemNotice";
 import { Timeline } from "./Timeline";
 import type { ParcelAction, ParcelDetailWorkflow } from "./useParcelDetail";
 
-function BackToList() {
+function NotFound() {
   const { t } = useLanguage();
-  return <ButtonLink href={pages.parcels.path}>{t("parcel.back")}</ButtonLink>;
+  const changeOrganisation = useChangeOrganisation();
+  return (
+    <StateMessage
+      Icon={SearchOutlined}
+      title={t("parcel.notFound.title")}
+      actions={
+        <>
+          <ButtonLink type="primary" href={pages.parcels.path}>
+            {t("parcel.goToList")}
+          </ButtonLink>
+          {changeOrganisation ? (
+            <Button icon={<SwapOutlined aria-hidden />} onClick={changeOrganisation}>
+              {t("organisation.change")}
+            </Button>
+          ) : null}
+        </>
+      }
+    >
+      <p>{t("parcel.notFound.body")}</p>
+    </StateMessage>
+  );
+}
+
+interface ActionsSectionProps {
+  screen: ParcelScreen;
+  links: ParcelDetailWorkflow["links"];
+  onStart: (action: ParcelAction) => void;
+}
+
+function ActionsSection({ screen, links, onStart }: ActionsSectionProps) {
+  const { t } = useLanguage();
+  const { canCancel, canRequestReturn, canPrintLabel } = screen;
+  const label = canPrintLabel ? links.label : undefined;
+  if (!canCancel && !canRequestReturn && !label && !links.problem && !links.another) return null;
+  return (
+    <Section title={t("parcel.actions")}>
+      <div className={styles.actions}>
+        {canRequestReturn ? (
+          <Button icon={<RollbackOutlined aria-hidden />} onClick={() => onStart("return")}>
+            {t("return.open")}
+          </Button>
+        ) : null}
+        {label ? (
+          <ButtonLink icon={<PrinterOutlined aria-hidden />} href={label}>
+            {t("parcel.actions.label")}
+          </ButtonLink>
+        ) : null}
+        {links.problem ? (
+          <ButtonLink icon={<FlagOutlined aria-hidden />} href={links.problem}>
+            {t("parcel.actions.problem")}
+          </ButtonLink>
+        ) : null}
+        {links.another ? (
+          <ButtonLink icon={<PlusOutlined aria-hidden />} href={links.another}>
+            {t("parcel.actions.another")}
+          </ButtonLink>
+        ) : null}
+        {canCancel ? (
+          <Button danger icon={<StopOutlined aria-hidden />} onClick={() => onStart("cancel")}>
+            {t("cancel.open")}
+          </Button>
+        ) : null}
+      </div>
+    </Section>
+  );
 }
 
 function RecipientSection({ screen }: { screen: ParcelScreen }) {
   const { t } = useLanguage();
+  const hours = screen.hours.length > 0 && {
+    label: t("parcel.hours"),
+    value: (
+      <ul className={styles.hours}>
+        {screen.hours.map(({ days, hours: open }) => (
+          <li key={days}>{t("hours.line", { days, hours: open })}</li>
+        ))}
+      </ul>
+    ),
+  };
   return (
     <Section title={t("parcel.recipient")}>
-      <DetailList items={screen.recipient} />
-      {screen.hours.length > 0 ? (
-        <div>
-          <p className={styles.quiet}>{t("parcel.hours")}</p>
-          <ul className={styles.hours}>
-            {screen.hours.map(({ days, hours }) => (
-              <li key={days}>{t("hours.line", { days, hours })}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <DetailList items={hours ? [...screen.recipient, hours] : screen.recipient} />
       {screen.placeStatus ? (
         <p>
           <StatusTag domain="location" code={screen.placeStatus} />
@@ -55,14 +129,14 @@ function RecipientSection({ screen }: { screen: ParcelScreen }) {
   );
 }
 
-function PayOnDeliverySection({ amount }: { amount: string | null }) {
+function PaymentSection({ amount }: { amount: string | null }) {
   const { t } = useLanguage();
   return (
-    <Section title={t("parcel.payOnDelivery")}>
+    <Section title={t("parcel.payment")}>
       {amount ? (
         <>
-          <p className={styles.strong}>{amount}</p>
-          <p>{t("parcel.payOnDelivery.direct")}</p>
+          <p className={styles.strong}>{t("parcels.recipientPays", { amount })}</p>
+          <p className={styles.quiet}>{t("parcel.payOnDelivery.direct")}</p>
         </>
       ) : (
         <p>{t("parcel.payOnDelivery.none")}</p>
@@ -73,9 +147,17 @@ function PayOnDeliverySection({ amount }: { amount: string | null }) {
 
 function Facts({ screen }: { screen: ParcelScreen }) {
   const { t } = useLanguage();
-  const { deadline, failedAttempts, cancelled, needsContentsCheck } = screen;
+  const { deadline, failedAttempts, cancelled, needsContentsCheck, hasUnconfirmed } = screen;
   return (
     <>
+      {hasUnconfirmed ? (
+        <Notice
+          tone="unknown"
+          Icon={QuestionCircleOutlined}
+          title={t("parcel.unconfirmed.title")}
+          body={t("parcel.unconfirmed.body")}
+        />
+      ) : null}
       {needsContentsCheck ? (
         <Notice
           tone="attention"
@@ -86,8 +168,8 @@ function Facts({ screen }: { screen: ParcelScreen }) {
       ) : null}
       {deadline ? (
         <Notice
-          tone="attention"
-          Icon={ClockCircleOutlined}
+          tone="neutral"
+          Icon={HourglassOutlined}
           title={t("parcel.deadline", { when: deadline })}
           body={t("parcel.deadline.body")}
         />
@@ -130,31 +212,35 @@ function PlaceSection({ place, name }: { place: ParcelDetailWorkflow["place"]; n
 }
 
 export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
-  const { state, screen, reload, online, staleAfter, done, place, dialog } = workflow;
+  const { state, screen, reload, online, staleAfter, done, place, dialog, links } = workflow;
   const { t } = useLanguage();
   const opener = useRef<HTMLElement | null>(null);
   const page = useRef<HTMLDivElement>(null);
 
+  const back = { href: pages.parcels.path, label: t("parcel.back") };
+
   if (state.kind === "failed") {
-    const isMissing = state.failure.kind === "notFound";
+    if (state.failure.kind === "notFound") return <NotFound />;
     return (
       <>
+        <BackLink {...back} />
         <FailureState
           failure={state.failure}
-          title={t(isMissing ? "parcel.notFound.title" : "parcel.error.title")}
-          body={t(isMissing ? "parcel.notFound.body" : "parcel.error.body")}
+          title={t("parcel.error.title")}
+          body={t("parcel.error.body")}
           onRetry={reload}
         />
-        <div className={styles.back}>
-          <BackToList />
-        </div>
       </>
     );
   }
   if (state.kind === "loading" || !screen) {
     return (
       <>
-        <PageHeader title={t("parcel.title")} detail={<p role="status">{t("parcel.loading")}</p>} />
+        <PageHeader
+          back={back}
+          title={t("parcel.title")}
+          detail={<p role="status">{t("parcel.loading")}</p>}
+        />
         <div aria-hidden>
           <Skeleton active={false} paragraph={{ rows: 6 }} />
         </div>
@@ -170,20 +256,16 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
     const target = opener.current?.isConnected ? opener.current : page.current;
     target?.focus();
   };
-  const { canCancel, canRequestReturn } = screen;
 
   return (
     <div ref={page} tabIndex={-1} className={styles.page}>
       <PageHeader
+        back={back}
         title={screen.code}
+        tag={<StatusTag domain="parcel" code={screen.status} />}
         detail={
-          <div className={styles.standing}>
-            <StatusTag domain="parcel" code={screen.status} />
-            <span>{screen.bookedAt}</span>
-            <AsOf at={state.value.asOf} staleAfter={staleAfter} onRefresh={reload} />
-          </div>
+          <AsOf at={state.value.asOf} staleAfter={staleAfter} onRefresh={reload} subject="page" />
         }
-        action={<BackToList />}
       />
       {state.isRefreshFailed || !online ? (
         <Notice
@@ -208,33 +290,23 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
           <Section title={t("parcel.timeline")}>
             <Timeline entries={screen.timeline} hasEarlier={screen.hasEarlierHandoffs} />
           </Section>
+          <Section title={t("parcel.parcel")}>
+            <DetailList items={screen.contents} />
+          </Section>
+        </div>
+        <div className={styles.column}>
           <RecipientSection screen={screen} />
           {screen.placeToKeep && place.isOffered ? (
             <PlaceSection place={place} name={screen.placeToKeep} />
           ) : null}
-        </div>
-        <div className={styles.column}>
-          <Section title={t("parcel.parcel")}>
-            <DetailList items={screen.contents} />
-          </Section>
+          <PaymentSection amount={screen.payOnDelivery} />
           <Section title={t("parcel.price")}>
             <DetailList amounts items={screen.price} />
+            <p className={styles.quiet}>{t("parcel.price.fixed")}</p>
           </Section>
-          <PayOnDeliverySection amount={screen.payOnDelivery} />
+          <ActionsSection screen={screen} links={links} onStart={start} />
         </div>
       </div>
-      {canCancel || canRequestReturn ? (
-        <div className={styles.actions}>
-          {canRequestReturn ? (
-            <Button onClick={() => start("return")}>{t("return.open")}</Button>
-          ) : null}
-          {canCancel ? (
-            <Button danger onClick={() => start("cancel")}>
-              {t("cancel.open")}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
       <ParcelActionDialog dialog={dialog} action="cancel" onClosed={returnFocus} />
       <ParcelActionDialog dialog={dialog} action="return" onClosed={returnFocus} />
     </div>

@@ -10,13 +10,6 @@
   outline: none;
 }
 
-.standing {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--el-space-xs) var(--el-space-md);
-}
-
 .columns {
   display: flex;
   flex-direction: var(--el-shell-row);
@@ -24,8 +17,12 @@
   gap: var(--el-shell-page-gap);
 }
 
-.column {
+.column:first-child {
   flex: 1 1 var(--el-shell-option-basis);
+}
+
+.column:last-child {
+  flex: 0 0 var(--el-shell-aside-basis);
 }
 
 .timeline,
@@ -43,11 +40,50 @@
 }
 
 .handoff {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--el-space-xxs);
-  padding-left: var(--el-space-md);
-  border-left: var(--el-measure-edge-strong) solid var(--el-color-divider);
+  padding-left: var(--el-space-xl);
+}
+
+.handoff::before,
+.handoff::after {
+  position: absolute;
+  content: "";
+}
+
+.handoff::before {
+  top: var(--el-space-xs);
+  left: 0;
+  width: var(--el-space-sm);
+  height: var(--el-space-sm);
+  border: var(--el-measure-edge-strong) solid var(--el-color-ink);
+  border-radius: 50%;
+  background: var(--el-color-ink);
+}
+
+.handoff::after {
+  top: var(--el-space-xl);
+  bottom: calc(-1 * var(--el-space-lg));
+  left: calc((var(--el-space-sm) - var(--el-measure-edge-strong)) / 2);
+  width: var(--el-measure-edge-strong);
+  background: var(--el-color-control-border);
+}
+
+.handoff:last-child::after {
+  content: none;
+}
+
+.open::before {
+  border: var(--el-measure-edge-strong) dashed var(--el-tone-unknown-edge);
+  background: var(--el-color-surface);
+}
+
+.proof {
+  display: flex;
+  align-items: baseline;
+  gap: var(--el-space-xs);
 }
 
 .handoffTitle,
@@ -71,14 +107,8 @@
 .actions,
 .dialogActions {
   display: flex;
-  flex-direction: var(--el-shell-row);
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--el-space-sm);
-}
-
-.back {
-  display: flex;
-  justify-content: center;
 }
 
 .reasons {

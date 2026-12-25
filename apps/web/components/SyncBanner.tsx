@@ -24,7 +24,10 @@ export interface SyncBannerProps extends SyncState {
   onOpenRefused: () => void;
 }
 
-const icons: Record<SyncNotice["kind"], ComponentType<{ className?: string }>> = {
+const icons: Record<
+  SyncNotice["kind"],
+  ComponentType<{ className?: string; "aria-hidden"?: boolean }>
+> = {
   offlineNothingWaiting: DisconnectOutlined,
   offlineWaiting: DisconnectOutlined,
   sending: SyncOutlined,

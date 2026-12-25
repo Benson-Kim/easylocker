@@ -9,7 +9,7 @@ export type NoticeTone = "neutral" | "moving" | "done" | "attention" | "failed" 
 
 export interface NoticeProps {
   tone: NoticeTone;
-  Icon: ComponentType<{ className?: string }>;
+  Icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   title: string;
   body: string;
   action?: ReactNode;
@@ -42,7 +42,7 @@ export function Notice({ tone, Icon, title, body, action, banner = false }: Noti
       role={tone === "failed" ? "alert" : "status"}
       banner={banner}
       showIcon
-      icon={<Icon className={styles.icon ?? ""} />}
+      icon={<Icon aria-hidden className={styles.icon ?? ""} />}
       title={title}
       description={body}
       action={action}

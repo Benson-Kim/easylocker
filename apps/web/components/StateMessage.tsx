@@ -6,7 +6,7 @@ import type { ComponentType, ReactNode } from "react";
 import styles from "./StateMessage.module.css";
 
 export interface StateMessageProps {
-  Icon: ComponentType<{ className?: string }>;
+  Icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   isFailure?: boolean;
   title: string;
   children: ReactNode;
@@ -23,7 +23,7 @@ export function StateMessage(props: StateMessageProps) {
     <Result
       className={styles.message ?? ""}
       classNames={{ icon: styles.iconBox ?? "", extra: styles.actions ?? "" }}
-      icon={<Icon className={`${styles.icon} ${isFailure ? styles.failed : ""}`} />}
+      icon={<Icon aria-hidden className={`${styles.icon} ${isFailure ? styles.failed : ""}`} />}
       title={<Heading className={styles.title}>{title}</Heading>}
       subTitle={<div className={styles.body}>{children}</div>}
       extra={actions}
