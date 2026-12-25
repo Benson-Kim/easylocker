@@ -150,9 +150,9 @@ class Issuing:
 
     def _phone_changed(self, stored: Stored, need: Need) -> bool:
         sealed = self._grants.sealed_code(stored.grant.id)
-        if need.phone_suffix is None or sealed is None:
+        if need.phone is None or sealed is None:
             return False
-        return self._vault.open(stored.grant.id, sealed).phone_suffix != need.phone_suffix
+        return self._vault.phone_of(stored.grant.id, sealed) != need.phone
 
     def _may_follow(self, grant: AccessGrant) -> bool:
         if grant.generation < self._rules_now().limits.max_codes:
@@ -179,7 +179,7 @@ class Issuing:
         self._journal.save(
             stored, "access_grant.replaced", reason=because, successor_id=str(fresh.grant.id)
         )
-        return self._add(fresh, stored.holder)
+        return self._add(fresh, stored.holder, need.phone)
 
     def _issue(self, need: Need, *, generation: int) -> UUID:
         need.holder.require_fit(need.scope)
@@ -194,11 +194,11 @@ class Issuing:
             self._context.now(),
             generation,
         )
-        return self._add(fresh, need.holder).grant.id
+        return self._add(fresh, need.holder, need.phone).grant.id
 
-    def _add(self, fresh: IssuedGrant, holder: CodeHolder) -> Stored:
+    def _add(self, fresh: IssuedGrant, holder: CodeHolder, phone: str | None) -> Stored:
         stored = Stored(fresh.grant, holder, 1)
-        self._journal.add(stored, self._vault.seal(fresh.grant.id, fresh.entry))
+        self._journal.add(stored, self._vault.seal(fresh.grant.id, fresh.entry, phone))
         return stored
 
     def _rules_now(self) -> RulesInForce:

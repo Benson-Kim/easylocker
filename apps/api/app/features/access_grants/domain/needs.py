@@ -6,6 +6,7 @@ from uuid import UUID
 
 from app.features.access_grants.domain.grant import DeliveryMode, GrantPurpose, GrantScope
 from app.features.access_grants.domain.holder import CodeHolder, HolderKind
+from easylocker_rules import phone_suffix
 from easylocker_rules.custody import TERMINAL_STATES, LegKind, ParcelState
 
 FOLLOWS_THE_PARCEL = frozenset(
@@ -33,7 +34,7 @@ class ParcelFacts:
     status: ParcelState
     goes_to_locker: bool
     open_legs: tuple[OpenLeg, ...]
-    phone_suffix: str = field(repr=False)
+    phone: str = field(repr=False)
 
     @property
     def has_ended(self) -> bool:
@@ -47,7 +48,11 @@ class ParcelFacts:
 class Need:
     scope: GrantScope
     holder: CodeHolder
-    phone_suffix: str | None = field(default=None, repr=False)
+    phone: str | None = field(default=None, repr=False)
+
+    @property
+    def phone_suffix(self) -> str | None:
+        return None if self.phone is None else phone_suffix(self.phone)
 
 
 def needs_of(parcel: ParcelFacts) -> tuple[Need, ...]:
@@ -79,7 +84,7 @@ def _handover(parcel: ParcelFacts) -> Need:
     return Need(
         _scope(parcel, GrantPurpose.HANDOVER, None),
         CodeHolder(HolderKind.RECIPIENT, parcel.id),
-        parcel.phone_suffix,
+        parcel.phone,
     )
 
 

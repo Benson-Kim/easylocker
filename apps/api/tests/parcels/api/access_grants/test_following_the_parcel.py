@@ -211,3 +211,19 @@ def test_the_database_refuses_a_grant_that_cannot_be(parcel, codes, database, ch
         pytest.raises(CheckViolation),
     ):
         connection.execute(f"UPDATE access_grant SET {change}")  # noqa: S608
+
+
+def test_a_corrected_phone_with_the_same_ending_also_replaces_the_code(
+    parcel, codes, inbox, moved
+) -> None:
+    record = parcel("AT_POINT")
+    codes.follow(record)
+    codes.deliver()
+    old = codes.live(record, "handover")
+    old_code = codes.code_of(old)
+    moved(record, recipient=replace(record.recipient, phone=ConfirmedPhone("+254722345678")))
+    codes.deliver()
+
+    assert codes.live(record, "handover").generation == 2
+    assert not codes.redeem(old, old_code, suffix="5678").accepted
+    assert len(inbox.messages) == 2

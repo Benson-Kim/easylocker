@@ -59,7 +59,7 @@ from app.shared.scope import Scope
 from app.shared.tenancy import within
 from app.shared.uow import UnitOfWork
 from app.shared.versioning import update_versioned
-from easylocker_rules import ArmedGrant, CodeEntry, GrantTerms, Holder, phone_suffix
+from easylocker_rules import ArmedGrant, CodeEntry, GrantTerms, Holder
 
 logger = logging.getLogger(__name__)
 
@@ -103,15 +103,22 @@ class GrantKeys:
             raise UnreadableCode("no key for this version")
         return found
 
-    def seal(self, grant_id: UUID, entry: CodeEntry) -> bytes:
+    def seal(self, grant_id: UUID, entry: CodeEntry, phone: str | None) -> bytes:
         """Bound to its grant, so a ciphertext copied to another row cannot be read."""
         version = self._current.to_bytes(VERSION_BYTES, "big")
         nonce = secrets.token_bytes(NONCE_BYTES)
-        plain = json.dumps([entry.code, entry.phone_suffix]).encode()
+        plain = json.dumps([entry.code, entry.phone_suffix, phone]).encode()
         sealed = self._ciphers[self._current].encrypt(nonce, plain, version + grant_id.bytes)
         return version + nonce + sealed
 
     def open(self, grant_id: UUID, sealed: bytes) -> CodeEntry:
+        code, suffix, _ = self._opened(grant_id, sealed)
+        return CodeEntry(code, suffix)
+
+    def phone_of(self, grant_id: UUID, sealed: bytes) -> str | None:
+        return self._opened(grant_id, sealed)[2]
+
+    def _opened(self, grant_id: UUID, sealed: bytes) -> tuple[str, str | None, str | None]:
         version, rest = sealed[:VERSION_BYTES], sealed[VERSION_BYTES:]
         cipher = self._ciphers.get(int.from_bytes(version, "big"))
         if cipher is None:
@@ -120,8 +127,8 @@ class GrantKeys:
             plain = cipher.decrypt(rest[:NONCE_BYTES], rest[NONCE_BYTES:], version + grant_id.bytes)
         except InvalidTag:
             raise UnreadableCode("the stored value does not decrypt") from None
-        code, suffix = json.loads(plain)
-        return CodeEntry(code, suffix)
+        code, suffix, phone = json.loads(plain)
+        return code, suffix, phone
 
 
 def _derived(key: bytes, use: bytes) -> bytes:
@@ -566,7 +573,7 @@ class BookedParcels:
                 )
                 for leg in record.route.open_legs
             ),
-            phone_suffix=phone_suffix(record.recipient.phone.e164),
+            phone=record.recipient.phone.e164,
         )
 
     def is_owned(self, reach: Scope, parcel_id: UUID) -> bool:

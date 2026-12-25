@@ -118,11 +118,13 @@ class ServerKeys(Protocol):
 
 
 class CodeVault(Protocol):
-    """Encrypts a code together with the phone digits it was made for."""
+    """Encrypts a code together with the phone number it was made for."""
 
-    def seal(self, grant_id: UUID, entry: CodeEntry) -> bytes: ...
+    def seal(self, grant_id: UUID, entry: CodeEntry, phone: str | None) -> bytes: ...
 
     def open(self, grant_id: UUID, sealed: bytes) -> CodeEntry: ...
+
+    def phone_of(self, grant_id: UUID, sealed: bytes) -> str | None: ...
 
 
 class BatchSigner(Protocol):
