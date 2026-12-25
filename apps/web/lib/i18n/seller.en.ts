@@ -197,6 +197,45 @@ export const sellerEn = {
   "home.task.firstParcel.notYet": "You can do this when your registration is approved.",
   "home.task.administrator": "An administrator of your organisation does this.",
 
+  "drafts.count.one": "{count} draft",
+  "drafts.count.other": "{count} drafts",
+  "drafts.where.phone": "Drafts live only on this phone",
+  "drafts.where.computer": "Drafts live only on this computer",
+  "drafts.where.body":
+    "They are not bookings yet. We show the price first, and you confirm each one.",
+  "drafts.refused.one": "{count} draft was not accepted",
+  "drafts.refused.other": "{count} drafts were not accepted",
+  "drafts.refused.body": "Nothing is lost. Edit it, then send it again.",
+  "drafts.sending": "Sending now. Keep this page open.",
+  "drafts.noReply":
+    "We sent it but no answer came back. Do not book it again. Checking from here is safe.",
+  "drafts.waiting": "Not sent yet. It has no price and no tracking number until you send it.",
+  "drafts.old.one": "This is {count} day old. Check the place and the parcel before you send it.",
+  "drafts.old.other":
+    "This is {count} days old. Check the place and the parcel before you send it.",
+  "drafts.savedToday": "Saved at {time} today",
+  "drafts.savedOn": "Saved {date}, {time}",
+  "drafts.send": "See price and send",
+  "drafts.send.named": "See price and send: {name}",
+  "drafts.ask": "Check again",
+  "drafts.ask.named": "Check again: {name}",
+  "drafts.edit": "Edit",
+  "drafts.edit.named": "Edit the draft for {name}",
+  "drafts.delete": "Delete",
+  "drafts.delete.named": "Delete the draft for {name}",
+  "drafts.offline": "You can edit or delete drafts now. Sending needs a network.",
+  "drafts.elsewhere.one":
+    "{count} more is saved for your other organisations. Change organisation to see it.",
+  "drafts.elsewhere.other":
+    "{count} more are saved for your other organisations. Change organisation to see them.",
+  "drafts.empty.title": "No drafts here",
+  "drafts.empty.phone": "A booking you make with no network is saved here, on this phone only.",
+  "drafts.empty.computer":
+    "A booking you make with no network is saved here, on this computer only.",
+  "drafts.error.title": "We could not read your drafts",
+  "drafts.error.phone": "They may still be on this phone. Do not clear the browser’s data.",
+  "drafts.error.computer": "They may still be on this computer. Do not clear the browser’s data.",
+
   "demo.screen": "Screen",
   "demo.screen.shell": "Shell and parcel list",
   "demo.screen.A2": "A2 Parcel list",
@@ -247,4 +286,9 @@ export const sellerEn = {
   "demo.state.approved": "Approved",
   "demo.state.refusedDocument": "A document was refused",
   "demo.state.staff": "Seen by staff",
+  "demo.screen.C2": "C2 Drafts",
+  "demo.state.sending": "Sending",
+  "demo.state.refused": "Not accepted",
+  "demo.state.tooOld": "No answer, and too late to ask",
+  "demo.state.deleteDraftAsk": "Before deleting",
 } as const;

@@ -47,7 +47,13 @@ let canSetCollection = true;
 let made = 0;
 const draftOf = (form = doorForm): Draft => newDraft(() => `draft-key-${(made += 1)}`, 1, form);
 
-function Page({ initial, online = true }: { initial: Draft | null; online?: boolean }) {
+interface PageProps {
+  initial: Draft | null;
+  online?: boolean;
+  startsAt?: "review";
+}
+
+function Page({ initial, online = true, startsAt }: PageProps) {
   const outbox = useOutbox({ store, book: port.book, owner, online });
   const [round, setRound] = useState(0);
   return createElement(Booking, {
@@ -62,6 +68,7 @@ function Page({ initial, online = true }: { initial: Draft | null; online?: bool
     access: { canPick: true, canSave: true, canSetCollection },
     onAnother: () => setRound(round + 1),
     onDiscarded: vi.fn(),
+    ...(startsAt ? { startsAt } : {}),
   });
 }
 const pageOf = (initial: Draft | null, online = true) => createElement(Page, { initial, online });
@@ -462,6 +469,20 @@ describe("offline and unanswered", () => {
     view.rerender(pageElement(pageOf(kept()[0] ?? null, true)));
     await screen.findByRole("radio", { name: /Next day/ });
     expect(port.book).not.toHaveBeenCalled();
+  });
+
+  test("a complete draft opens on its price, and still waits for a yes", async () => {
+    showPage(createElement(Page, { initial: draftOf(), startsAt: "review" }));
+    expect(await screen.findByText("This is a quote until you confirm.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Check and confirm" })).toBeTruthy();
+    expect(port.book).not.toHaveBeenCalled();
+  });
+
+  test("a draft that lacks what only the server offers is asked for it first", async () => {
+    const initial = draftOf({ ...doorForm, service: null });
+    showPage(createElement(Page, { initial, startsAt: "review" }));
+    expect(await screen.findByText("Choose a service.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirm booking" })).toBeNull();
   });
 
   test("without an answer it asks again with the same key, and then shows the first result", async () => {

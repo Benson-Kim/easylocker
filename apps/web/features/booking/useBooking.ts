@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { ApiFailure } from "../../lib/api/failure";
 import { intentAfter, intentFor, newIdempotencyKey } from "../../lib/api/intent";
@@ -169,6 +169,17 @@ export function useBooking(options: BookingOptions) {
     }
     return !hasProblems(found);
   };
+
+  const isUnchecked = useRef(startsAt === "review");
+  const checkOnOpening = useEffectEvent(() => {
+    if (!isUnchecked.current || isChecking) return;
+    isUnchecked.current = false;
+    isAccepted(SECTIONS);
+  });
+  // A draft made without a network lacks what only the server could offer, so it is asked for now.
+  useEffect(() => {
+    if (online && !isChecking) checkOnOpening();
+  }, [online, isChecking]);
 
   const refuse = (problem: Problem) => {
     const { code, reference, message, details } = problem;

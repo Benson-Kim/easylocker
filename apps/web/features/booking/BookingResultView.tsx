@@ -113,8 +113,8 @@ function Saved({ result, form, onAnother }: Of<"saved">) {
       title={t("book.saved.title")}
       actions={
         <>
-          <ButtonLink type="primary" href={pages.parcels.path}>
-            {t("parcel.goToList")}
+          <ButtonLink type="primary" href={pages.drafts.path}>
+            {t("home.drafts.open")}
           </ButtonLink>
           <Button icon={<PlusOutlined aria-hidden />} onClick={onAnother}>
             {t("book.another")}

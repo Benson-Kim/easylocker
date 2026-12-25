@@ -203,6 +203,45 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "home.task.firstParcel.notYet": "Unaweza kufanya hivi usajili wako ukiidhinishwa.",
   "home.task.administrator": "Msimamizi wa shirika lako ndiye anayefanya hivi.",
 
+  "drafts.count.one": "Rasimu {count}",
+  "drafts.count.other": "Rasimu {count}",
+  "drafts.where.phone": "Rasimu ziko kwenye simu hii tu",
+  "drafts.where.computer": "Rasimu ziko kwenye kompyuta hii tu",
+  "drafts.where.body": "Bado hazijasajiliwa. Tunaonyesha bei kwanza, na unathibitisha kila moja.",
+  "drafts.refused.one": "Rasimu {count} haikukubaliwa",
+  "drafts.refused.other": "Rasimu {count} hazikukubaliwa",
+  "drafts.refused.body": "Hakuna kilichopotea. Ihariri, kisha uitume tena.",
+  "drafts.sending": "Inatumwa sasa. Acha ukurasa huu wazi.",
+  "drafts.noReply":
+    "Tuliituma lakini hatukupata jibu. Usitume tena. Kuangalia kutoka hapa ni salama.",
+  "drafts.waiting": "Bado haijatumwa. Haina bei wala namba ya kufuatilia hadi uitume.",
+  "drafts.old.one":
+    "Hii ni ya siku {count} iliyopita. Angalia mahali na kifurushi kabla ya kuituma.",
+  "drafts.old.other":
+    "Hii ni ya siku {count} zilizopita. Angalia mahali na kifurushi kabla ya kuituma.",
+  "drafts.savedToday": "Ilihifadhiwa saa {time} leo",
+  "drafts.savedOn": "Ilihifadhiwa {date}, {time}",
+  "drafts.send": "Angalia bei na utume",
+  "drafts.send.named": "Angalia bei na utume: {name}",
+  "drafts.ask": "Angalia tena",
+  "drafts.ask.named": "Angalia tena: {name}",
+  "drafts.edit": "Hariri",
+  "drafts.edit.named": "Hariri rasimu ya {name}",
+  "drafts.delete": "Futa",
+  "drafts.delete.named": "Futa rasimu ya {name}",
+  "drafts.offline": "Unaweza kuhariri au kufuta rasimu sasa. Kutuma kunahitaji mtandao.",
+  "drafts.elsewhere.one":
+    "{count} nyingine imehifadhiwa kwa mashirika yako mengine. Badilisha shirika ili kuiona.",
+  "drafts.elsewhere.other":
+    "{count} nyingine zimehifadhiwa kwa mashirika yako mengine. Badilisha shirika ili kuziona.",
+  "drafts.empty.title": "Hakuna rasimu hapa",
+  "drafts.empty.phone": "Usajili unaofanya bila mtandao huhifadhiwa hapa, kwenye simu hii tu.",
+  "drafts.empty.computer":
+    "Usajili unaofanya bila mtandao huhifadhiwa hapa, kwenye kompyuta hii tu.",
+  "drafts.error.title": "Hatukuweza kusoma rasimu zako",
+  "drafts.error.phone": "Huenda bado ziko kwenye simu hii. Usifute data ya kivinjari.",
+  "drafts.error.computer": "Huenda bado ziko kwenye kompyuta hii. Usifute data ya kivinjari.",
+
   "demo.screen": "Skrini",
   "demo.screen.shell": "Fremu na orodha ya vifurushi",
   "demo.screen.A2": "A2 Orodha ya vifurushi",
@@ -253,4 +292,9 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "demo.state.approved": "Imeidhinishwa",
   "demo.state.refusedDocument": "Hati imekataliwa",
   "demo.state.staff": "Inavyoonekana na wafanyakazi",
+  "demo.screen.C2": "C2 Rasimu",
+  "demo.state.sending": "Inatumwa",
+  "demo.state.refused": "Haikukubaliwa",
+  "demo.state.tooOld": "Hakuna jibu, na ni kuchelewa kuuliza",
+  "demo.state.deleteDraftAsk": "Kabla ya kufuta",
 };

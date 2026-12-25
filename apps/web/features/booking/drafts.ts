@@ -75,6 +75,8 @@ export interface DraftOwner {
 export interface DraftStore {
   list: (owner: DraftOwner) => readonly Draft[];
   countElsewhere: (owner: DraftOwner) => number;
+  /** False when the browser does not let this page look at what it keeps. */
+  isReadable: () => boolean;
   save: (owner: DraftOwner, draft: Draft) => boolean;
   remove: (owner: DraftOwner, draftId: string) => void;
   removeAllOf: (personId: string) => void;

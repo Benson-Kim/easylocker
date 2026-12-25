@@ -8,11 +8,12 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { draft, like, to } = await searchParams;
+  const { draft, like, to, step } = await searchParams;
   return (
     <BookPage
       draftId={typeof draft === "string" ? draft : null}
       likeParcelId={typeof like === "string" ? like : null}
+      isReview={step === "review"}
       recipientId={typeof to === "string" ? to : null}
     />
   );

@@ -21,9 +21,11 @@ interface BookingPageProps {
   draftId: string | null;
   /** Filled in from an older parcel. */
   copied?: BookingForm | null;
+  /** Opens on the price and the last question, for a draft that is ready to go. */
+  isReview?: boolean;
 }
 
-function BookingPage({ draftId, copied = null }: BookingPageProps) {
+function BookingPage({ draftId, copied = null, isReview = false }: BookingPageProps) {
   const clock = useClock();
   const router = useRouter();
   const workspace = useWorkspace();
@@ -49,6 +51,7 @@ function BookingPage({ draftId, copied = null }: BookingPageProps) {
       outbox={outbox}
       online={online}
       initial={round === 0 ? initial : null}
+      startsAt={round === 0 && initial && isReview ? "review" : "recipient"}
       collectionArea={collectionArea}
       onWork={onWork}
       onSessionLost={workspace.reloadSession}
@@ -97,9 +100,11 @@ export interface BookPageProps {
   likeParcelId?: string | null;
   /** Start with a saved recipient. */
   recipientId?: string | null;
+  isReview?: boolean;
 }
 
-export function BookPage({ draftId, likeParcelId = null, recipientId = null }: BookPageProps) {
+export function BookPage(props: BookPageProps) {
+  const { draftId, likeParcelId = null, recipientId = null, isReview = false } = props;
   const { organisation, parcelDetail, recipients } = useWorkspace();
   const { status } = organisation;
   const copy = useMemo(() => {
@@ -118,7 +123,7 @@ export function BookPage({ draftId, likeParcelId = null, recipientId = null }: B
       ) : copy ? (
         <CopiedBookingPage key={likeParcelId ?? recipientId} copy={copy} />
       ) : (
-        <BookingPage key={draftId ?? "new"} draftId={draftId} />
+        <BookingPage key={draftId ?? "new"} draftId={draftId} isReview={isReview} />
       )}
     </Permitted>
   );

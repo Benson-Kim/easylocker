@@ -732,8 +732,7 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "book.done.open": "Fungua kifurushi",
   "book.saved.title": "Imehifadhiwa kwenye kifaa hiki tu",
   "book.saved.body": "Bado haijasajiliwa. Haina bei wala msimbo.",
-  "book.saved.next":
-    "Mtandao ukirudi, ifungue kutoka kwenye vifurushi vyako, angalia bei kisha uitume.",
+  "book.saved.next": "Mtandao ukirudi, fungua Rasimu, angalia bei kisha uitume.",
   "book.saved.notKept":
     "Kivinjari hiki hakikuruhusu kuhifadhi. Acha ukurasa huu wazi, la sivyo itapotea.",
   "book.noReply.title": "Hatujui bado kama hii imesajiliwa",

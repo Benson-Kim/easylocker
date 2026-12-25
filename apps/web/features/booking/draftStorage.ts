@@ -42,6 +42,9 @@ function parse(text: string | null): Draft[] {
   }
 }
 
+/** Always the same list, because a page that is shown a new one each time never settles. */
+const nothing: readonly Draft[] = [];
+
 export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget): DraftStore {
   const listeners = new Set<() => void>();
   const announce = () => listeners.forEach((listener) => listener());
@@ -54,7 +57,7 @@ export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget):
     try {
       text ??= storage().getItem(key);
     } catch {
-      return [];
+      return nothing;
     }
     const known = cache.get(key);
     if (known && known.text === text) return known.drafts;
@@ -93,6 +96,14 @@ export function deviceDrafts(storage: () => DeviceStorage, target: EventTarget):
       keysOf(owner.personId)
         .filter((key) => key !== keyOf(owner))
         .reduce((total, key) => total + read(key).length, 0),
+    isReadable: () => {
+      try {
+        storage().getItem(PREFIX);
+        return true;
+      } catch {
+        return false;
+      }
+    },
     save: (owner, draft) => {
       const others = read(keyOf(owner)).filter(({ id }) => id !== draft.id);
       return write(keyOf(owner), [...others, draft]);

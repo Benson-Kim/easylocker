@@ -1,4 +1,5 @@
 import { bookingScreen } from "./booking";
+import { draftsScreen } from "./drafts";
 import { firstHomeScreen } from "./firstHome";
 import { homeScreen } from "./home";
 import { parcelDetailScreen } from "./parcelDetail";
@@ -14,6 +15,7 @@ export const demoScreens = {
   A4: bookingScreen,
   B2: firstHomeScreen,
   C1: homeScreen,
+  C2: draftsScreen,
   C3: recipientsScreen,
 } as const satisfies Record<string, DemoScreen>;
 
@@ -37,6 +39,7 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/parcels$/, { id: "A2" }],
   [/^\/parcels\/[^/]+$/, { id: "A3" }],
   [/^\/book$/, { id: "A4" }],
+  [/^\/drafts$/, { id: "C2" }],
   [/^\/recipients$/, { id: "C3" }],
   [/^\/recipients\/new$/, { id: "C3", state: "add" }],
   [/^\/recipients\/[^/]+$/, { id: "C3", state: "editing" }],
