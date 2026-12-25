@@ -1,0 +1,566 @@
+import type { ReactNode } from "react";
+
+import { dayName, shopAt, shopLine } from "../hours";
+import type { RecipientKey } from "../messages.en";
+import { definePage } from "../page";
+import {
+  Actions,
+  AsOf,
+  Ask,
+  Box,
+  CallUs,
+  Facts,
+  Go,
+  Note,
+  Press,
+  Rich,
+  Row,
+  Tag,
+  TextLink,
+} from "../parts";
+import type { HistoryStep, Parcel, ShopDay } from "../port";
+import { knownStatus, statusTag } from "../statusTag";
+import type { View } from "../view";
+import { parcelDigits, type Run, type Words } from "../words";
+
+interface Told {
+  title: string;
+  lead?: readonly Run[];
+  /** What to do, and what follows if nothing is done. */
+  next?: ReactNode;
+}
+
+const shopOf = ({ destination }: Parcel) =>
+  destination?.kind === "shop" ? destination.shop.name : null;
+const doorOf = ({ destination }: Parcel) =>
+  destination?.kind === "door" ? destination.address : null;
+
+const lastStep = ({ history }: Parcel, kind: HistoryStep["kind"]) =>
+  history.find((step) => step.kind === kind) ?? null;
+
+function ElseLinks({ view }: { view: View }) {
+  const { words, href } = view;
+  return (
+    <Box title={words.t("parcel.else")}>
+      <div className="col stack">
+        <TextLink to={href("time")}>{words.t("parcel.moreTime")}</TextLink>
+        <TextLink to={href("someone")}>{words.t("parcel.someone")}</TextLink>
+        <TextLink to={href("report")}>{words.t("parcel.wrong")}</TextLink>
+        <TextLink to={href("realSms")}>{words.t("shell.realSms")}</TextLink>
+      </div>
+    </Box>
+  );
+}
+
+function beforeItLeaves(parcel: Parcel, view: View): Told {
+  const { t, runs } = view.words;
+  return {
+    title: t("parcel.sending.title", { seller: parcel.seller, contents: parcel.contents }),
+    lead: runs(parcel.status === "READY" ? "parcel.ready" : "parcel.booked"),
+    next:
+      parcel.acceptedAt === null ? (
+        <Ask view={view}>
+          <Actions>
+            <Press action="accept" look="main">
+              {t("parcel.right")}
+            </Press>
+            <Go to={view.href("refuse")}>{t("parcel.notOrdered")}</Go>
+          </Actions>
+        </Ask>
+      ) : (
+        <TextLink to={view.href("refuse")}>{t("parcel.notOrdered")}</TextLink>
+      ),
+  };
+}
+
+function missedWords({ missed }: Parcel): RecipientKey {
+  if (missed?.reason === "NO_ANSWER" && !missed.hasCallRecord) return "parcel.missed.noRecord";
+  return `parcel.missed.${missed?.reason ?? "NO_ANSWER"}`;
+}
+
+function onItsWay(parcel: Parcel, view: View): Told {
+  const { words, href, now } = view;
+  const { t, runs } = words;
+  const shop = shopOf(parcel);
+  const door = doorOf(parcel);
+  if (parcel.missed) {
+    const { at } = parcel.missed;
+    return {
+      title: t(words.isSameDay(at, now) ? "parcel.missed.title" : "parcel.missed.titlePast"),
+      lead: runs(missedWords(parcel), { time: words.recent(at, now) }),
+      next: (
+        <Go to={href("missed")} look="main">
+          {t("parcel.missed.choose")}
+        </Go>
+      ),
+    };
+  }
+  if (parcel.question === "SHOP_FULL" && shop) {
+    return {
+      title: t("parcel.question.title"),
+      lead: runs("parcel.question.lead", { place: shop }),
+      next: (
+        <>
+          <Go to={href("place")} look="main">
+            {t("parcel.question.see")}
+          </Go>
+          <p>{t("parcel.question.wait")}</p>
+        </>
+      ),
+    };
+  }
+  if (parcel.question === "ADDRESS" && door) {
+    return {
+      title: t("parcel.address.title"),
+      lead: [{ text: `${door.near}, ${door.area}`, isStrong: false }],
+      next: (
+        <Ask view={view}>
+          <Actions>
+            <Press action="confirmDoor" look="main">
+              {t("parcel.right")}
+            </Press>
+            <Go to={href("door", { step: "correct" })} icon="edit">
+              {t("parcel.address.correct")}
+            </Go>
+          </Actions>
+        </Ask>
+      ),
+    };
+  }
+  if (parcel.isLate) {
+    return {
+      title: t("parcel.late.title"),
+      lead:
+        parcel.expectedOn === null
+          ? runs("parcel.late.noDay")
+          : runs("parcel.late.lead", { day: words.day(parcel.expectedOn) }),
+      next: (
+        <Note tone="attention" icon="clock" title={t("parcel.late.notice")}>
+          <p>{t("parcel.late.body")}</p>
+        </Note>
+      ),
+    };
+  }
+  const kind = shop ? "shop" : "door";
+  const town = parcel.status === "AT_HUB" ? (lastStep(parcel, "AT_HUB")?.town ?? null) : null;
+  const names = { place: shop ?? "", town: town ?? "" };
+  return {
+    title: t(town ? `parcel.hub.${kind}` : `parcel.onWay.${kind}`, names),
+    lead:
+      parcel.expectedOn === null
+        ? runs(`parcel.noDay.${kind}`)
+        : runs(`parcel.expected.${kind}`, { day: words.day(parcel.expectedOn) }),
+    next: <p>{t("parcel.nothingToDo")}</p>,
+  };
+}
+
+function atShop(parcel: Parcel, view: View): Told {
+  const { words, href, now } = view;
+  const { t, runs } = words;
+  const place = shopOf(parcel) ?? "";
+  const { collectBy, toPay, destination, shopSilentSince } = parcel;
+  const isLastDay = collectBy !== null && words.isSameDay(collectBy, now);
+  const collect = (
+    <Go to={href("collect")} look="main">
+      {t("parcel.howToCollect")}
+    </Go>
+  );
+  const pay = toPay ? (
+    <Note
+      tone="neutral"
+      icon="wallet"
+      title={t("parcel.pay.title", { amount: words.money(toPay) })}
+    >
+      <p>{t("parcel.pay.body")}</p>
+    </Note>
+  ) : null;
+  if (isLastDay) {
+    const days = destination?.kind === "shop" ? destination.days : [];
+    const closes = shopAt(days, now).today?.hours?.closes;
+    const ends = words.time(collectBy);
+    return {
+      title: t("parcel.lastDay.title"),
+      lead: closes
+        ? runs("parcel.lastDay.lead", { place, closes: words.hour(closes), ends })
+        : runs("parcel.lastDay.leadClosed", { ends }),
+      next: (
+        <>
+          {pay}
+          <Actions>
+            {collect}
+            <Go to={href("time")} icon="calendar">
+              {t("parcel.lastDay.ask")}
+            </Go>
+          </Actions>
+          <p>{t("parcel.lastDay.after", { seller: parcel.seller })}</p>
+        </>
+      ),
+    };
+  }
+  const lead =
+    collectBy === null ? undefined : runs("parcel.collectBy", { when: words.moment(collectBy) });
+  if (shopSilentSince !== null) {
+    return {
+      title: t("parcel.was.title", { place }),
+      ...(lead ? { lead } : {}),
+      next: (
+        <>
+          <Note
+            tone="neutral"
+            icon="clock"
+            title={t("parcel.silent.title", { when: words.recent(shopSilentSince, now) })}
+          >
+            <p>{t("parcel.silent.body")}</p>
+          </Note>
+          {pay}
+          <Actions>
+            <Go to={href("parcel")} icon="again">
+              {t("checkAgain")}
+            </Go>
+            {collect}
+          </Actions>
+        </>
+      ),
+    };
+  }
+  return {
+    title: t("parcel.at.title", { place }),
+    ...(lead ? { lead } : {}),
+    next: (
+      <>
+        {pay}
+        <Actions>
+          {collect}
+          <Go to={href("code")} icon="message">
+            {t("parcel.codeAgain")}
+          </Go>
+        </Actions>
+        <ElseLinks view={view} />
+      </>
+    ),
+  };
+}
+
+function handedOver(parcel: Parcel, { words, href }: View): Told {
+  const { t, runs } = words;
+  const step = lastStep(parcel, "HANDED_OVER");
+  const lead = !step
+    ? undefined
+    : step.place
+      ? runs("parcel.delivered.lead", { place: step.place, when: words.moment(step.at) })
+      : runs("parcel.delivered.leadDoor", { when: words.moment(step.at) });
+  return {
+    title: t("parcel.delivered.title"),
+    ...(lead ? { lead } : {}),
+    next: (
+      <Actions>
+        <Go to={href("report", { step: "not-me" })}>{t("parcel.delivered.notMe")}</Go>
+        <Go to={href("report")}>{t("parcel.delivered.wrong")}</Go>
+      </Actions>
+    ),
+  };
+}
+
+function ReportOrCall({ hasReport, view }: { hasReport: boolean; view: View }) {
+  return hasReport ? (
+    <Go to={view.href("myReport")} look="main">
+      {view.words.t("parcel.seeReport")}
+    </Go>
+  ) : (
+    <CallUs words={view.words} />
+  );
+}
+
+/** One plain sentence first: where it is, and what to do. */
+export function tell(parcel: Parcel, view: View): Told {
+  const { words, now } = view;
+  const { t, runs } = words;
+  const { seller, collectBy } = parcel;
+  const shop = shopOf(parcel);
+  switch (knownStatus(parcel.status)) {
+    case "BOOKED":
+    case "READY":
+      return beforeItLeaves(parcel, view);
+    case "IN_TRANSIT":
+    case "AT_HUB":
+      return onItsWay(parcel, view);
+    case "OUT_FOR_DELIVERY": {
+      const door = doorOf(parcel);
+      return {
+        title: parcel.riderName
+          ? t("parcel.out.title", { rider: parcel.riderName })
+          : t("parcel.out.titleNoName"),
+        ...(door ? { lead: runs("parcel.out.lead", { near: door.near }) } : {}),
+        next: (
+          <Actions>
+            <Go to={view.href("rider")} look="main">
+              {t("parcel.out.see")}
+            </Go>
+            <Go to={view.href("code")} icon="message">
+              {t("parcel.codeAgain")}
+            </Go>
+          </Actions>
+        ),
+      };
+    }
+    case "AT_POINT":
+      return atShop(parcel, view);
+    case "DELIVERED":
+      return handedOver(parcel, view);
+    case "DISPUTED":
+      return {
+        title: t("parcel.disputed.title"),
+        lead: runs("parcel.disputed.lead"),
+        next: <ReportOrCall hasReport={parcel.hasReport} view={view} />,
+      };
+    case "EXPIRED":
+      return {
+        title: t("parcel.expired.title"),
+        lead:
+          collectBy !== null && shop
+            ? runs("parcel.expired.lead", { when: words.moment(collectBy), place: shop })
+            : runs("parcel.expired.leadShort"),
+        next: (
+          <>
+            <p>{t("parcel.expired.body", { seller })}</p>
+            <CallUs words={words} />
+          </>
+        ),
+      };
+    case "RETURNING":
+      return {
+        title: t("parcel.returning.title", { seller }),
+        ...(collectBy !== null && collectBy < now
+          ? { lead: runs("parcel.returning.lead", { day: words.day(collectBy) }) }
+          : {}),
+        next: <p>{t("parcel.back.ask", { seller })}</p>,
+      };
+    case "RETURNED": {
+      const step = lastStep(parcel, "BACK_WITH_SELLER");
+      return {
+        title: t("parcel.returned.title", { seller }),
+        ...(step ? { lead: runs("parcel.returned.lead", { when: words.moment(step.at) }) } : {}),
+        next: <p>{t("parcel.back.ask", { seller })}</p>,
+      };
+    }
+    case "IN_CUSTODY":
+      return {
+        title: t("parcel.held.title"),
+        lead: runs("parcel.held.lead"),
+        next: (
+          <>
+            <p>{t("parcel.held.body")}</p>
+            <CallUs words={words} />
+          </>
+        ),
+      };
+    case "CANCELLED":
+      return {
+        title: t("parcel.cancelled.title"),
+        lead: runs("parcel.cancelled.lead"),
+        next: <p>{t("parcel.cancelled.body", { seller })}</p>,
+      };
+    case "LOST":
+    case "DAMAGED": {
+      const kind = parcel.status === "LOST" ? "lost" : "damaged";
+      return {
+        title: t(`parcel.${kind}.title`),
+        lead: runs(`parcel.${kind}.lead`, { seller }),
+        next: (
+          <>
+            <ReportOrCall hasReport={parcel.hasReport} view={view} />
+            <p>{t("parcel.lost.body", { seller })}</p>
+          </>
+        ),
+      };
+    }
+    case "DISPOSED":
+      return {
+        title: t("parcel.disposed.title"),
+        lead: runs("parcel.disposed.lead"),
+        next: (
+          <>
+            <p>{t("parcel.disposed.body")}</p>
+            <CallUs words={words} />
+          </>
+        ),
+      };
+    case "UNKNOWN":
+      return shop
+        ? {
+            title: t("parcel.maybe.title", { place: shop }),
+            lead: runs("parcel.maybe.lead"),
+            next: <p>{t("parcel.nothingToDo")}</p>,
+          }
+        : {
+            title: t("parcel.unknown.title"),
+            lead: runs("parcel.unknown.lead"),
+            next: <p>{t("parcel.nothingToDo")}</p>,
+          };
+  }
+}
+
+function openWords(days: readonly ShopDay[], now: number, words: Words): string {
+  const { t } = words;
+  const { today, later } = shopAt(days, now);
+  const holiday = later.find((day) => day.isHoliday);
+  return [
+    today?.hours
+      ? t("parcel.open.today", { closes: words.hour(today.hours.closes) })
+      : t("parcel.open.closedToday"),
+    holiday &&
+      (holiday.hours
+        ? t("parcel.open.holiday", {
+            day: dayName(holiday, words),
+            hours: words.hours(holiday.hours),
+          })
+        : t("parcel.open.holidayClosed", { day: dayName(holiday, words) })),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** The place matters only while the parcel can still get there. */
+const isUnderway = ({ status }: Parcel) =>
+  ["BOOKED", "READY", "IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY", "AT_POINT", "UNKNOWN"].includes(
+    knownStatus(status),
+  );
+
+function About({ parcel, view }: { parcel: Parcel; view: View }) {
+  const { words, now } = view;
+  const { t } = words;
+  const { destination, toPay, seller } = parcel;
+  const isThere = parcel.status === "AT_POINT";
+  const shop = isUnderway(parcel) && destination?.kind === "shop" ? destination : null;
+  const door = isUnderway(parcel) && destination?.kind === "door" ? destination.address : null;
+  return (
+    <Box title={t("parcel.about")}>
+      <Facts
+        facts={[
+          [t("parcel.from"), seller],
+          [t("parcel.what"), parcel.contents],
+          shop && !isThere
+            ? [t("parcel.goingTo"), [shop.shop.name, shop.shop.area].join(", ")]
+            : null,
+          shop && isThere
+            ? [t("parcel.collectAt"), `${shop.shop.name}, ${shopLine(shop.shop)}`]
+            : null,
+          shop && isThere && shop.days.length > 0
+            ? [t("parcel.open"), openWords(shop.days, now, words)]
+            : null,
+          door ? [t("parcel.bringTo"), `${door.near}, ${door.area}`] : null,
+          [
+            t("parcel.toPay"),
+            toPay ? t("parcel.toPay.seller", { amount: words.money(toPay), seller }) : t("nothing"),
+          ],
+          [t("find.number"), parcelDigits(parcel.number).whole],
+        ]}
+      />
+    </Box>
+  );
+}
+
+function stepWords(step: HistoryStep, { t }: Words): string {
+  return t(`history.${step.kind}`, { place: step.place ?? step.town ?? "" });
+}
+
+function History({ parcel, words }: { parcel: Parcel; words: Words }) {
+  const { t } = words;
+  return (
+    <Box title={t("parcel.history")}>
+      <ol className="past">
+        {parcel.history.map((step) => {
+          // The title of an arrival already names the shop, so only the town is left to say.
+          const isNamed = step.kind === "AT_POINT" || step.kind === "LEFT_FOR";
+          const where = [isNamed ? null : step.place, step.town].filter(Boolean).join(", ");
+          return (
+            <li key={`${step.kind} ${step.at}`} className={step.isBeingConfirmed ? "open" : ""}>
+              <span className="rail" aria-hidden="true" />
+              <div className="col close">
+                <b>{stepWords(step, words)}</b>
+                <span className="quiet">
+                  {[words.moment(step.at), where].filter(Boolean).join(". ")}
+                </span>
+                {step.isBeingConfirmed ? (
+                  <>
+                    <Row>
+                      <Tag {...statusTag("UNKNOWN")}>{t("status.UNKNOWN")}</Tag>
+                      <b>{t("history.confirming")}</b>
+                    </Row>
+                    <p>
+                      {t(
+                        step.kind === "AT_POINT"
+                          ? "history.confirming.body"
+                          : "history.confirming.other",
+                      )}
+                    </p>
+                  </>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </Box>
+  );
+}
+
+export const parcelPage = definePage<Parcel>({
+  id: "parcel",
+  needs: "reader",
+  load: (port) => port.parcel(),
+  offline: ({ asOf }, { words }) => words.runs("offline.known", { time: words.time(asOf) }),
+  failed: { load: ["parcel.failed.title", "parcel.failed.body"] },
+  readerActs: ["accept"],
+  acts: {
+    accept: async ({ port, key }) => {
+      await port.acceptParcel(key);
+      return { go: "parcel" };
+    },
+    confirmDoor: async ({ port, key }) => {
+      await port.confirmDoor("given", key);
+      return { go: "door" };
+    },
+  },
+  show: (parcel, view) => {
+    const { t } = view.words;
+    const told = tell(parcel, view);
+    const status = knownStatus(parcel.status);
+    const isBeforeItLeaves = status === "BOOKED" || status === "READY";
+    const mayMove =
+      (status === "IN_TRANSIT" || status === "AT_HUB") &&
+      parcel.destination?.kind === "shop" &&
+      parcel.question === null &&
+      !parcel.isLate;
+    return {
+      title: told.title,
+      back: null,
+      news:
+        isBeforeItLeaves && parcel.acceptedAt !== null ? (
+          <Note tone="done" icon="done" title={t("parcel.thanks.title")} isNews>
+            <p>{t("parcel.thanks.body")}</p>
+          </Note>
+        ) : null,
+      body: (
+        <>
+          {told.lead ? (
+            <p className="lead">
+              <Rich runs={told.lead} />
+            </p>
+          ) : null}
+          <Row>
+            <Tag {...statusTag(status)}>{t(`status.${status}`)}</Tag>
+            <AsOf at={parcel.asOf} view={view} />
+          </Row>
+          {told.next}
+          <About parcel={parcel} view={view} />
+          {parcel.toPay && isUnderway(parcel) ? (
+            <TextLink to={view.href("payment")}>{t("parcel.pay.how")}</TextLink>
+          ) : null}
+          {mayMove ? <TextLink to={view.href("place")}>{t("parcel.elsewhere")}</TextLink> : null}
+          <History parcel={parcel} words={view.words} />
+        </>
+      ),
+    };
+  },
+});
