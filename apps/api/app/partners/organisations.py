@@ -4,13 +4,19 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.features.approvals.commands import ApprovalKind
+from app.features.approvals.wiring import approvals_in_use
+from app.features.custody.ports import Evidence
 from app.features.identity.queries import (
-    are_active_members,
+    all_hold,
     organisation_names,
     organisation_status,
     seller_standing,
 )
 from app.features.parcels.ports import RiderCard
+from app.shared.access import Permission
+from app.shared.errors import Conflict
+from app.shared.uow import UnitOfWork
 
 
 class RegisteredSellers:
@@ -48,10 +54,26 @@ class NoFlaggedRecipients:
         return False
 
 
-class StaffApprovers:
-    def __init__(self, session: Session) -> None:
-        self._session = session
+class ApprovedCustody:
+    """Never takes a device's word for who approved. A device of an earlier release names two
+    people, and counts only when those two approved."""
 
-    def are_staff(self, person_ids: tuple[str, ...], organisation_id: str) -> bool:
-        people = {UUID(person) for person in person_ids}
-        return are_active_members(self._session, people, UUID(organisation_id))
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._session = uow.session
+        self._approvals = approvals_in_use(uow)
+
+    def spend(
+        self, parcel_id: UUID, operator_id: UUID, evidence: Evidence
+    ) -> tuple[UUID, UUID] | None:
+        kind = ApprovalKind.TAKE_CUSTODY
+        named = frozenset(UUID(person) for person in evidence.approver_ids)
+        try:
+            people = (
+                self._approvals.use(UUID(evidence.approval_id), kind, parcel_id)
+                if evidence.approval_id
+                else self._approvals.use_given_by(named, kind, parcel_id)
+            )
+        except Conflict:
+            return None
+        still = all_hold(self._session, people, operator_id, Permission.CUSTODY_TAKE)
+        return people if still else None

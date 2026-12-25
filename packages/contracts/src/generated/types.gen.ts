@@ -60,6 +60,7 @@ export type Permission =
   | "contracts.read"
   | "custody_exceptions.read"
   | "custody_exceptions.resolve"
+  | "custody.take"
   | "dashboard.read"
   | "device_events.review"
   | "devices.manage"
@@ -260,7 +261,7 @@ export type ApprovalStatus =
  * ApprovalKind
  * What two people agree to. subject_id names the one record it is about.
  */
-export type ApprovalKind = "extra_code";
+export type ApprovalKind = "extra_code" | "take_custody";
 
 /** ActorKind */
 export type ActorKind =
@@ -1804,7 +1805,7 @@ export interface NewApproval {
   reason: string;
   /**
    * Subject Id
-   * For an extra code, the code that is replaced.
+   * The code that is replaced, for `extra_code`. The parcel, for `take_custody`.
    * @format uuid
    */
   subject_id: string;

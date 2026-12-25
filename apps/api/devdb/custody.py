@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
+from app.features.approvals.tables import ApprovalRow
 from app.features.custody.commands.support import CloseGap, SupportCommands
 from app.features.custody.consumers import custody_consumers
 from app.features.custody.fakes import FakeCustodyPartners
@@ -167,7 +168,12 @@ class DeviceWorld:
         )
         return organisation_id
 
-    def person(self, person_id: UUID | None = None, member_of: UUID | None = None) -> UUID:
+    def person(
+        self,
+        person_id: UUID | None = None,
+        member_of: UUID | None = None,
+        role: str = "operations",
+    ) -> UUID:
         person_id = person_id or uuid4()
         self._add(
             person_id,
@@ -182,7 +188,7 @@ class DeviceWorld:
         )
         if member_of:
             member_id = uuid4()
-            role_id = self.rows("SELECT id FROM role WHERE key = 'operations'")[0]["id"]
+            role_id = self.rows("SELECT id FROM role WHERE key = %s", role)[0]["id"]
             self._add(
                 member_id,
                 lambda dates: MemberRow(
@@ -196,6 +202,32 @@ class DeviceWorld:
                 ),
             )
         return person_id
+
+    def approved(
+        self,
+        parcel_id: str,
+        people: tuple[UUID, UUID] | None = None,
+        approval_id: UUID | None = None,
+    ) -> str:
+        """What two people agreed to in their own sessions: that the platform takes this parcel."""
+        first, second = people or [self.person(member_of=OPERATOR) for _ in range(2)]
+        now, approval_id = self.clock.now(), approval_id or uuid4()
+        self._add(
+            approval_id,
+            lambda dates: ApprovalRow(
+                id=approval_id,
+                kind="take_custody",
+                subject_id=UUID(parcel_id),
+                reason="Nobody collected it",
+                requested_by=first,
+                status="approved",
+                expires_at=now + timedelta(hours=72),
+                decided_by=second,
+                decided_at=now,
+                **dates,
+            ),
+        )
+        return str(approval_id)
 
     def location(self, location_id: UUID | None = None, organisation: UUID = CARRIER) -> UUID:
         location_id = location_id or uuid4()

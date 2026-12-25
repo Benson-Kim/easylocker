@@ -19,6 +19,7 @@ The person who asks is the first of the two. `decided_by` is the second.
 | Kind | About | Permission | Used by |
 |---|---|---|---|
 | `extra_code` | An access grant | `access_grants.manage` | Access grants, for a code past the limit |
+| `take_custody` | A parcel | `custody.take`, which operations hold | The custody applier, when an operations device reports `TAKE_CUSTODY` |
 
 To add a kind: add it to `ApprovalKind`, give it a permission in `policy.NEEDED`, and widen the `kind` check in a migration.
 
@@ -29,6 +30,7 @@ To add a kind: add it to `ApprovalKind`, give it a permission in `policy.NEEDED`
 | Two different people | `Approval.approve`; CHECK `two_people` |
 | One use | `Approval.use` in the transaction of the step, under the row's lock. If the step fails, the approval is not spent |
 | One open request for one step on one record | Partial unique index `uq_approval_open` |
+| Someone who lost the permission since does not count | For `take_custody`, checked again when it is used (`all_hold`) |
 | Nobody approves for someone else | Every command takes the person from the session |
 
 `approvals.valid_hours` (72) counts from the request. It is as long as a device may be without network.

@@ -370,13 +370,18 @@ def organisation_names(database: Database, organisations: Collection[UUID]) -> d
     return {found: name for found, name in database.execute(statement)}
 
 
-def are_active_members(
-    database: Database, user_ids: Collection[UUID], organisation_id: UUID
+def all_hold(
+    database: Database,
+    user_ids: Collection[UUID],
+    organisation_id: UUID,
+    permission: Permission,
 ) -> bool:
-    """Whether every one of these people may act for the organisation now."""
+    """Whether every one of these people has the permission now, through a role they hold in this
+    organisation. For work that goes on after they signed in and out again."""
     members = (
-        select(MemberRow.user_id)
+        select(MemberRow.user_id, RoleRow.key, OrganisationRow.kind)
         .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
         .where(
             MemberRow.user_id.in_(user_ids),
             MemberRow.status == MemberStatus.ACTIVE.value,
@@ -384,8 +389,13 @@ def are_active_members(
         )
     )
     mine = within(members, OrganisationRow, OrganisationRow.id == organisation_id)
-    found = database.scalars(within(mine, MemberRow, Scope.organisation(organisation_id)))
-    return set(found) == set(user_ids)
+    held = database.execute(within(mine, MemberRow, Scope.organisation(organisation_id)))
+    holders = {
+        user_id
+        for user_id, role, kind in held
+        if permission in access_of([Role(role)], OrganisationKind(kind)).permissions
+    }
+    return holders == set(user_ids)
 
 
 def organisation_status(database: Database, organisation_id: UUID) -> str | None:

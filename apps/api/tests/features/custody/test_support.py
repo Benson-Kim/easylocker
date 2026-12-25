@@ -4,7 +4,6 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from devdb.custody import OPERATOR
 
 from easylocker_rules import Grant
 
@@ -183,32 +182,6 @@ def test_an_unconfirmed_handover_is_raised_once(crew):
     crew.world.run_job("alert_unconfirmed")
     (alert,) = crew.exceptions(kind="unconfirmed")
     assert str(alert["parcel_id"]) == lonely
-
-
-@pytest.mark.parametrize("both_are_staff", [True, False])
-def test_the_platform_takes_a_parcel_only_with_two_of_its_own_people(crew, both_are_staff):
-    office = crew.operations()
-    shop = crew.place()
-    parcel = crew.parcel(shop, "EXPIRED")
-    staff = [crew.world.person(member_of=OPERATOR) for _ in range(2)]
-    approvers = staff if both_are_staff else [staff[0], crew.world.person()]
-    event = crew.move(
-        office,
-        parcel,
-        shop,
-        office,
-        kind="TAKE_CUSTODY",
-        approver_ids=[str(person) for person in approvers],
-        reason="nobody collected it",
-    )
-    answer = crew.outcomes(crew.send(office, event))
-    if both_are_staff:
-        assert answer == [("APPLIED", None)]
-        assert crew.world.holder_of(parcel) == ("IN_CUSTODY", "OPERATOR", str(OPERATOR))
-    else:
-        assert answer == [("CONFLICT", "WRONG_STATE")]
-        assert crew.exceptions()[0]["detail"] == "ApproversNotStaff"
-        assert crew.world.holder_of(parcel)[2] == shop.id
 
 
 def test_a_spent_code_does_not_open_a_second_handover(crew):

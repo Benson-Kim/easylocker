@@ -204,7 +204,12 @@ class Movements:
         self._outcomes.save(first.confirmed(now))
 
     def _evidence(self, device_id: UUID, stored: StoredEvent, report: CustodyReport) -> Evidence:
-        return Evidence(self._door(device_id, stored, report), report.approver_ids, report.reason)
+        return Evidence(
+            self._door(device_id, stored, report),
+            report.approval_id,
+            report.approver_ids,
+            report.reason,
+        )
 
     def _door(
         self, device_id: UUID, stored: StoredEvent, report: CustodyReport

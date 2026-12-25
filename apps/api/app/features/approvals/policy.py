@@ -7,7 +7,10 @@ from app.shared.errors import Forbidden
 from app.shared.request_context import Actor
 
 NEEDED: Mapping[ApprovalKind, Permission] = MappingProxyType(
-    {ApprovalKind.EXTRA_CODE: Permission.ACCESS_GRANTS_MANAGE}
+    {
+        ApprovalKind.EXTRA_CODE: Permission.ACCESS_GRANTS_MANAGE,
+        ApprovalKind.TAKE_CUSTODY: Permission.CUSTODY_TAKE,
+    }
 )
 """Whoever asks for a step or approves it may also take that step."""
 

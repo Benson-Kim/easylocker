@@ -18,7 +18,7 @@ Every command bumps `version` once and records events, which `pull_events()` han
 
 `transitions.py` holds which state allows which command, `movements.py` what each custody movement does, and `leg_history.py` turns leg changes into events. `facts.py` holds what other features supply: payments, arrival, door events, approvals. The aggregate never looks anything up and never reads a clock.
 
-The custody rule in `packages/rules` decides whether an event applies. The aggregate accepts only an `APPLY` decision (or `CONFIRMS_PAIR` for the second half of a hand-off). It adds only what the rule leaves to it: payment, door evidence, two approvers, the return leg and the parcel's own seller. 
+The custody rule in `packages/rules` decides whether an event applies. The aggregate accepts only an `APPLY` decision (or `CONFIRMS_PAIR` for the second half of a hand-off). It adds only what the rule leaves to it: payment, door evidence, the two people of an approval, the return leg and the parcel's own seller. 
 ## Errors, and what the caller does
 
 | Family | Meaning | For a custody event |

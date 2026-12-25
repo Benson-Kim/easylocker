@@ -20,6 +20,7 @@ class Permission(str, Enum):
     CONTRACTS_READ = "contracts.read"
     CUSTODY_EXCEPTIONS_READ = "custody_exceptions.read"
     CUSTODY_EXCEPTIONS_RESOLVE = "custody_exceptions.resolve"
+    CUSTODY_TAKE = "custody.take"
     DASHBOARD_READ = "dashboard.read"
     DEVICE_EVENTS_REVIEW = "device_events.review"
     DEVICES_MANAGE = "devices.manage"

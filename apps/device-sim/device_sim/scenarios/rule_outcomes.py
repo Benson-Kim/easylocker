@@ -88,7 +88,7 @@ def platform_takes_custody(stage: Stage) -> None:
             from_holder=shop,
             to_holder=hub.holder,
             handover_id=stage.entropy.uuid(),
-            approver_ids=(stage.entropy.uuid(), stage.entropy.uuid()),
+            approval_id=stage.entropy.uuid(),
             reason="nobody collected it",
         ),
     )

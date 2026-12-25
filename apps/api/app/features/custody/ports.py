@@ -45,7 +45,11 @@ class DoorEvidence:
 
 @dataclass(frozen=True)
 class Evidence:
+    """approval_id names what two people approved. A device of an earlier release names the two
+    people in approver_ids instead."""
+
     door: DoorEvidence | None = None
+    approval_id: str | None = None
     approver_ids: tuple[str, ...] = ()
     reason: str = ""
 

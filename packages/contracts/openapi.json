@@ -527,7 +527,8 @@
       "ApprovalKind": {
         "description": "What two people agree to. subject_id names the one record it is about.",
         "enum": [
-          "extra_code"
+          "extra_code",
+          "take_custody"
         ],
         "title": "ApprovalKind",
         "type": "string"
@@ -3941,7 +3942,7 @@
             "type": "string"
           },
           "subject_id": {
-            "description": "For an extra code, the code that is replaced.",
+            "description": "The code that is replaced, for `extra_code`. The parcel, for `take_custody`.",
             "format": "uuid",
             "title": "Subject Id",
             "type": "string"
@@ -5486,6 +5487,7 @@
           "contracts.read",
           "custody_exceptions.read",
           "custody_exceptions.resolve",
+          "custody.take",
           "dashboard.read",
           "device_events.review",
           "devices.manage",

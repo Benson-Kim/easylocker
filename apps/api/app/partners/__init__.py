@@ -10,10 +10,10 @@ from app.partners.booking import BookableQuotes
 from app.partners.custody import ParcelFacts, ParcelsForCustody
 from app.partners.not_built import NoCompartments, NoFeePaid, NoGrants, NoPaperCodes
 from app.partners.organisations import (
+    ApprovedCustody,
     IdentityParties,
     NoFlaggedRecipients,
     RegisteredSellers,
-    StaffApprovers,
 )
 from app.partners.places import DirectoryOfPlaces, HeldPlaces, NoReturnRoutes, OccupiedPlaces
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings
@@ -36,7 +36,7 @@ PARCEL_FACTS = ParcelFacts(
     payments=lambda session: NoFeePaid(),
     places=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     sites=lambda session: NoCompartments(),
-    approvers=StaffApprovers,
+    approvals=ApprovedCustody,
 )
 CUSTODY_PARTNERS = CustodyPartners(
     parcels=lambda uow: ParcelsForCustody(uow, PARCEL_FACTS),

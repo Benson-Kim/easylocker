@@ -1,4 +1,4 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -52,6 +52,20 @@ class SqlApprovals:
                 ApprovalRow.status == ApprovalStatus.OPEN.value,
             )
         )
+
+    def given_for(self, kind: ApprovalKind, subject_id: UUID) -> Sequence[Approval]:
+        given = and_(
+            ApprovalRow.kind == kind.value,
+            ApprovalRow.subject_id == subject_id,
+            ApprovalRow.status == ApprovalStatus.APPROVED.value,
+        )
+        rows = self._session.scalars(
+            within(select(ApprovalRow), ApprovalRow, given)
+            .order_by(ApprovalRow.created_at.desc(), ApprovalRow.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return [_to_approval(row) for row in rows]
 
     def save(self, approval: Approval, expected_version: int) -> None:
         update_versioned(

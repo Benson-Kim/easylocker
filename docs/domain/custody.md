@@ -32,7 +32,7 @@ Acceptance is what ends the releasing side's liability. An event reported by the
 | `PUT_BACK` | recipient → compartment or location | Only inside the dispute window after a `HANDOVER`, on the same device, door closed with the item reported inside |
 | `RETURN` | any holder → rider or location on the return leg | Same as `TRANSFER`, on a leg of kind return |
 | `RETURN_HANDOVER` | rider or location → seller | Return code held by the seller |
-| `TAKE_CUSTODY` | any holder → operator | Operations device, two approvers, reason |
+| `TAKE_CUSTODY` | any holder → operator | Operations device, reason, and the approval of two different people of operations, each given in their own session before. The device names the approval, not the people |
 | `MANUAL` | a `COLLECT`, `TRANSFER` or `RETURN` keyed in from paper | The paper manifest's printed per-parcel code, which resolves to the manifest line's `handover_id`; flagged `manual`, with the person who keyed it. Without a grant or a valid paper code it is `BAD_GRANT`. A paper code never stands in for the recipient's or the seller's own code: `HANDOVER`, `DEPOSIT`, `PUT_BACK`, `RETURN_HANDOVER` and `TAKE_CUSTODY` cannot be reported as `MANUAL`. `occurred_at` is the time of keying; the time written on the paper goes in `stated_at` |
 
 Events that do not move the parcel are also logged by devices and synced the same way, but are not custody events: `ATTEMPT_FAILED` (with reason), `DOOR_OPENED`, `DOOR_CLOSED`, `CODE_REJECTED`, `TAMPER`, `HEARTBEAT`, `CODE_ACCEPTED` (a locker accepted a code; stored together with the code's use, before the door moves), `OPEN_FAILED` (a door was told to open and no opening was seen: `LOCK_DID_NOT_MOVE`, `DOOR_NOT_SEEN_OPEN` or `POWER_LOST`), `CONTENTS_UNKNOWN` (the controller cannot say whether the parcel is inside; opens a custody exception).
@@ -57,7 +57,7 @@ signature                      over all of the above, with the device key; exact
                                packages/rules/vectors/signed_event
 ```
 
-The device writes the event durably before it shows success. A locker writes `CODE_ACCEPTED` durably before it opens a door, and finishes every opening it started after a power cut. A `MANUAL` event also carries `stated_at`, `keyed_by` and the paper code.
+The device writes the event durably before it shows success. A `TAKE_CUSTODY` event carries `approval_id` and `reason`; an earlier release sends exactly two different `approver_ids`, which count only when those two approved. A locker writes `CODE_ACCEPTED` durably before it opens a door, and finishes every opening it started after a power cut. A `MANUAL` event also carries `stated_at`, `keyed_by` and the paper code.
 
 ## 5. When the server accepts an event
 
@@ -125,7 +125,7 @@ A conflict never overwrites anything. Both events are kept, the parcel keeps its
 | `REVOKED_DEVICE` | Events from a phone reported lost | Review each; accept those before the loss was reported |
 | `WRONG_DEVICE` | Rider signed in on someone else's phone | Accept with reason; flag the account |
 | `AFTER_TERMINAL` | Late event for a delivered or cancelled parcel | Usually discard with reason |
-| `WRONG_STATE` | Handover of a disputed or unpaid parcel | Resolve the dispute or payment first; accept with reason or open a case |
+| `WRONG_STATE` | Handover of a disputed or unpaid parcel; goods taken into our care that two people did not approve | Resolve the dispute or payment first; accept with reason or open a case |
 | `BAD_TIME` | Device clock ahead of the server | Correct the time from evidence; accept with reason |
 | `DEVICE_NOT_ACTIVE` | Events from a suspended or not yet activated device | Review once the device's status is settled |
 

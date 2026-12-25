@@ -35,7 +35,7 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `plan_return` | Unclaimed; replanned; reclaimed by the seller (one reason per state) | same (return leg added) | Support, return job | `ReturnPlanned` |
 | any non-terminal state after collection | apply `RETURN` | A return leg is open. The event may name an earlier return leg that was replaced while the rider was offline; the open one moves | `RETURNING` | Custody applier | `ParcelReturning`; `DisputeOvertakenByReturn` from `DISPUTED` |
 | `RETURNING`; `IN_TRANSIT`, `AT_HUB`, `AT_POINT`, `EXPIRED` | apply `RETURN_HANDOVER` | Custody checks; a return leg is open; the parcel's own seller | `RETURNED` | Custody applier | `ParcelReturned` |
-| `RETURNING`, `EXPIRED` | apply `TAKE_CUSTODY` | Return failed or seller unreachable; two approvers | `IN_CUSTODY` | Operations | `ParcelInCustody` |
+| `RETURNING`, `EXPIRED` | apply `TAKE_CUSTODY` | Return failed or seller unreachable; an approval of two people (section 19), used once | `IN_CUSTODY` | Operations | `ParcelInCustody` |
 | `IN_CUSTODY` | `dispose` | Storage period for the country elapsed; approval; rule configured | `DISPOSED` | Operations, second approver | `ParcelDisposed` |
 | `OUT_FOR_DELIVERY`, `AT_POINT` | apply `TRANSFER` | Custody checks | `IN_TRANSIT` (rider), `AT_HUB` (other location) or `AT_POINT` (destination); the pickup deadline is cleared on leaving | Custody applier | as for the new state |
 | `EXPIRED`, `DISPUTED`, `RETURNING` | apply `TRANSFER` | Custody checks | same; only the holder moves | Custody applier | `CustodyChanged` |

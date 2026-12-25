@@ -8,7 +8,6 @@ import {
   isFlag,
   isListOf,
   isOneOf,
-  isRecord,
   isText,
   isWhole,
   matches,
@@ -52,7 +51,8 @@ export interface Payloads {
   RETURN: Movement;
   RETURN_HANDOVER: Movement;
   PUT_BACK: Movement & { readonly item_inside: true };
-  TAKE_CUSTODY: Movement & { readonly approver_ids: readonly string[]; readonly reason: string };
+  /** `approval_id` names what two people approved in their own sessions, never the people. */
+  TAKE_CUSTODY: Movement & { readonly approval_id: string; readonly reason: string };
   MANUAL: Movement & {
     /** The time on the paper. The event's own time is when it was keyed in. */
     readonly stated_at_ms: number;
@@ -104,11 +104,6 @@ const movementFields = {
 };
 
 const isMovement = hasExactly(movementFields);
-const isTakeCustody = hasExactly({
-  ...movementFields,
-  approver_ids: isListOf(isText),
-  reason: isText,
-});
 
 const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
   COLLECT: isMovement,
@@ -117,10 +112,7 @@ const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
   RETURN: isMovement,
   RETURN_HANDOVER: isMovement,
   PUT_BACK: hasExactly({ ...movementFields, item_inside: isOneOf(true) }),
-  TAKE_CUSTODY: (value) =>
-    isTakeCustody(value) &&
-    isRecord(value) &&
-    new Set(value["approver_ids"] as readonly string[]).size >= 2,
+  TAKE_CUSTODY: hasExactly({ ...movementFields, approval_id: isText, reason: isText }),
   MANUAL: hasExactly({
     ...movementFields,
     stated_at_ms: isWhole(0),

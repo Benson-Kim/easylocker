@@ -52,7 +52,7 @@ def test_unknown_kind_does_not_parse() -> None:
     assert parse_payload("CORRECTIVE", {}) is None
 
 
-def test_custody_is_taken_by_two_different_people() -> None:
+def test_custody_is_taken_with_an_approval_and_never_with_names() -> None:
     shared = {
         "parcel_id": "p",
         "leg_id": None,
@@ -62,10 +62,10 @@ def test_custody_is_taken_by_two_different_people() -> None:
         "reason": "unclaimed",
     }
     with pytest.raises(ValidationError):
-        TakeCustody(**shared, approver_ids=("a", "a"))
+        TakeCustody(**shared, approver_ids=("a", "b"))
     stage = Stage("operations")
     operations = stage.operations("hub")
-    event = operations.device.record("TAKE_CUSTODY", TakeCustody(**shared, approver_ids=("a", "b")))
+    event = operations.device.record("TAKE_CUSTODY", TakeCustody(**shared, approval_id="a"))
     assert event.kind == "TAKE_CUSTODY"
 
 

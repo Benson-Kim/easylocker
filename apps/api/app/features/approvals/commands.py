@@ -129,6 +129,20 @@ class ApprovalsInUse:
         approval = self._approvals.find([kind], approval_id)
         if approval is None:
             raise Conflict("Two people have not approved this.", code="approval_needed")
+        return self._spend(approval, kind, subject_id)
+
+    def use_given_by(
+        self, people: frozenset[UUID], kind: ApprovalKind, subject_id: UUID
+    ) -> tuple[UUID, UUID]:
+        """For whoever knows the people and not the approval. It is spent only when these two gave
+        it. Raises the same as use."""
+        now = self._context.now()
+        for approval in self._approvals.given_for(kind, subject_id):
+            if frozenset(approval.people or ()) == people and not approval.has_expired(now):
+                return self._spend(approval, kind, subject_id)
+        raise Conflict("Two people have not approved this.", code="approval_needed")
+
+    def _spend(self, approval: Approval, kind: ApprovalKind, subject_id: UUID) -> tuple[UUID, UUID]:
         before = approval.version
         people = approval.use(kind, subject_id, self._context.now())
         self._approvals.save(approval, before)

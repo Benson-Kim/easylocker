@@ -71,7 +71,7 @@ An entry that breaks any of this is stored as it came and `QUARANTINED` as `MALF
 
 **Payloads**
 
-Custody kinds have `parcel_id`, `leg_id`, `from_holder`, `to_holder`, `handover_id`, `grant_id`, `position`, `distance_to_place_m` and `evidence_refs`. `DEPOSIT` adds `door`, `PUT_BACK` adds `item_inside`, `TAKE_CUSTODY` adds `approver_ids` and `reason`, `MANUAL` adds `keyed_by`, `paper_code` and `stated_at_ms`. The schemas are in `payloads.py`.
+Custody kinds have `parcel_id`, `leg_id`, `from_holder`, `to_holder`, `handover_id`, `grant_id`, `position`, `distance_to_place_m` and `evidence_refs`. `DEPOSIT` adds `door`, `PUT_BACK` adds `item_inside`, `TAKE_CUSTODY` adds `approval_id` and `reason` (the server also reads the earlier form, with exactly two different `approver_ids` in place of `approval_id`), `MANUAL` adds `keyed_by`, `paper_code` and `stated_at_ms`. The schemas are in `payloads.py`.
 
 **Batch and answer**
 

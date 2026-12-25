@@ -73,9 +73,12 @@ class CompartmentSites(Protocol):
     def is_reserved_for(self, compartment_id: str, parcel_id: str) -> bool: ...
 
 
-class Approvers(Protocol):
-    def are_staff(self, person_ids: tuple[str, ...], organisation_id: str) -> bool:
-        """Whether every one of them may act for the operator today."""
+class Approvals(Protocol):
+    def spend(
+        self, parcel_id: UUID, operator_id: UUID, evidence: Evidence
+    ) -> tuple[UUID, UUID] | None:
+        """The two people who approved taking this parcel, each in their own session. None unless
+        both did and may still decide that for the operator."""
 
 
 @dataclass(frozen=True)
@@ -83,7 +86,7 @@ class ParcelFacts:
     payments: Callable[[Session], Payments]
     places: Callable[[UnitOfWork], Places]
     sites: Callable[[Session], CompartmentSites]
-    approvers: Callable[[Session], Approvers]
+    approvals: Callable[[UnitOfWork], Approvals]
 
 
 class ParcelsForCustody:
@@ -230,10 +233,12 @@ class ParcelInHand:
     def _approval(self, event: CustodyEvent, evidence: Evidence) -> DualApproval | None:
         if event.kind != "TAKE_CUSTODY":
             return None
-        approvers = self._facts.approvers(self._uow.session)
-        if not approvers.are_staff(evidence.approver_ids, event.to_holder.id):
-            raise MovementRefusedError("ApproversNotStaff")
-        first, second = evidence.approver_ids[:2]
+        people = self._facts.approvals(self._uow).spend(
+            UUID(self._parcel.id), UUID(event.to_holder.id), evidence
+        )
+        if people is None:
+            raise MovementRefusedError("NotApprovedByTwo")
+        first, second = (str(person) for person in people)
         known = evidence.reason in get_args(ApprovalReason)
         return DualApproval(
             first,

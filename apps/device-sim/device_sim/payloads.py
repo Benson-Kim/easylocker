@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from device_sim.encoding import JsonObject, canonical_json
 from device_sim.errors import NotCanonicalError
@@ -85,14 +85,11 @@ class PutBack(Movement):
 
 
 class TakeCustody(Movement):
-    approver_ids: tuple[Text, ...]
-    reason: Text
+    """`approval_id` names what two people approved in their own sessions. The device never says
+    who they are."""
 
-    @model_validator(mode="after")
-    def _two_people_approve(self) -> "TakeCustody":
-        if len(set(self.approver_ids)) < 2:
-            raise ValueError("two different approvers are needed")
-        return self
+    approval_id: Text
+    reason: Text
 
 
 class Manual(Movement):

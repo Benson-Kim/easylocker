@@ -132,8 +132,8 @@ class Replay:
     def _batch(self, line: Any) -> None:
         batch, wanted = line["batch"], line["expected_ack"]
         for payload in _movements([line]):
-            for person in payload.get("approver_ids", ()):
-                self.world.person(UUID(person), member_of=OPERATOR)
+            if "approval_id" in payload:
+                self.world.approved(payload["parcel_id"], approval_id=UUID(payload["approval_id"]))
         signature = line["request_signature"]
         response = self.world.post(
             batch["device_id"], request_body(batch), sign=lambda _: signature

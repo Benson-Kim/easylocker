@@ -58,6 +58,14 @@ The time to collect is `pickup.staffed_window_hours` or `pickup.locker_window_ho
 
 The arrival rests on the device's clock, which can be wrong, and a shop without network reports it late. So the recipient always has at least `pickup.minimum_notice_hours` (24) opening hours from the moment the server hears of the parcel, which is when they are told. An event flagged `CLOCK_SUSPECT` counts from its receipt.
 
+## Taking goods into the platform's care
+
+Two people of operations approve it for the parcel first, each in their own session (`/approvals`, kind `take_custody`). The device's `TAKE_CUSTODY` event names the approval in `approval_id`, never the people. The applier spends the approval with the event and writes the two people it finds there on the parcel. Without a valid approval the outcome is `WRONG_STATE` with `NotApprovedByTwo`, the parcel stays where it is, and the device may report it again with a new approval.
+
+A device of the earlier release sends `approver_ids` in place of `approval_id`. That form is still read. It works when exactly those two people approved this parcel. Names alone move nothing. Remove `EARLIER_FIELDS` when no such device is left.
+
+A list that is not exactly two different people, or an approval that is no id, is `MALFORMED`: that one event is set aside and the log goes on.
+
 ## Invariants
 
 I01 to I07, I09, I41, I65 and I66, each by the test that `docs/domain/invariants.md` names.

@@ -11,7 +11,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I03 | A hand-off is accepted only from the current holder | Check 12 in `packages/rules` custody rule; otherwise `PENDING` then `CONFLICT` | Shared vectors `custody/not_holder_*.json`; `test_two_devices_claim_one_parcel` (C29) | P08, P18 |
 | I04 | A conflict never overwrites | Applier has no branch that changes holder on `CONFLICT`; both events kept | `test_conflict_keeps_both_events_and_holder` | P18 |
 | I05 | Events from one device apply in sequence order | Applier selects the lowest unapplied sequence; gaps wait | `test_gap_waits_then_applies` | P18 |
-| I06 | A malformed or badly signed event blocks nothing else | `QUARANTINED` state; applier continues | `test_poison_event_quarantined` (C33) | P18 |
+| I06 | A malformed or badly signed event blocks nothing else | `QUARANTINED` state; applier continues | `test_poison_event_quarantined` (C33), `test_a_malformed_approval_refuses_that_event_and_nothing_behind_it` | P18 |
 | I07 | Custody, device, parcel and access history are never edited | No `UPDATE`/`DELETE` grant for the app role; trigger `refuse_mutation` | `test_append_only_tables_refuse_update` | P05, P17 |
 | I08 | `DELIVERED` comes only from an applied `HANDOVER` | No other transition to `DELIVERED` in the aggregate; architecture test on writers of `status` | `test_no_delivered_without_handover_event` | P21 |
 | I09 | Corrections are new events | `resolve_exception` inserts a `CORRECTIVE` custody event; no update path | `test_resolution_writes_corrective` | P37 |
@@ -38,7 +38,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I23 | Attempt limits survive restart | Counters persisted on the device and the server | `test_lockout_persists_across_restart` (C16) | P17, P45 |
 | I24 | Every door open and every release leaves a log row | Event written durably before the action on the device; `access_log` insert in the applier transaction | `test_release_without_event_impossible` | P20, P34 |
 | I27 | Waiting never uses up the codes of a hand-off, and after the last one with a wrong try each further code needs a checked person | `may_be_followed`; `codes_tried` counts in the database | `test_waiting_alone_never_uses_up_the_codes`, `test_after_the_last_code_support_checks_the_person_for_each_one_more`, `test_one_more_code_for_goods_of_value_takes_two_people` | P17 |
-| I28 | An approval names two different people who each agreed in their own session, and is used once | `Approval.approve`, `Approval.use`; CHECK `two_people` | `test_one_person_asks_and_another_approves` | P17 |
+| I28 | An approval names two different people who each agreed in their own session, and is used once | `Approval.approve`, `Approval.use`; CHECK `two_people` | `test_one_person_asks_and_another_approves`, `test_two_people_approve_in_their_own_sessions_and_the_device_names_the_approval`, `test_two_names_typed_on_the_device_are_not_an_approval` | P17, P18 |
 | I25 | No bulk-open exists | No command or route accepts more than one compartment; per-device rate cap | Route matrix test; `test_mass_open_rate_capped` (C41) | P32 |
 | I26 | An override always has a reason, a time box and, above the threshold, a second approver | `override` row required by `ManualRelease` handler; check that approver differs | `test_override_rules` (C24) | P36 |
 

@@ -73,6 +73,7 @@ RULES = MappingProxyType(
             Permission.APPROVALS_DECIDE,
             Permission.COMPLIANCE_READ,
             Permission.CUSTODY_EXCEPTIONS_READ,
+            Permission.CUSTODY_TAKE,
             Permission.DASHBOARD_READ,
             Permission.DEVICES_MANAGE,
             Permission.DEVICES_PAIR,

@@ -55,7 +55,7 @@ def _list_of(check: Check) -> Check:
 
 
 def _two_people(value: Any) -> bool:
-    return _list_of(_id)(value) and len(set(value)) >= 2
+    return _list_of(_id)(value) and len(value) == len(set(value)) == 2
 
 
 _HOLDER = _record({"kind": _among(*get_args(HolderKind)), "id": _id})
@@ -106,7 +106,7 @@ CUSTODY_FIELDS: Mapping[str, Fields] = MappingProxyType(
         "PUT_BACK": {**_MOVEMENT, "item_inside": lambda value: value is True},
         "RETURN": _MOVEMENT,
         "RETURN_HANDOVER": _MOVEMENT,
-        "TAKE_CUSTODY": {**_MOVEMENT, "approver_ids": _two_people, "reason": _text},
+        "TAKE_CUSTODY": {**_MOVEMENT, "approval_id": _id, "reason": _text},
         "MANUAL": {
             **_MOVEMENT,
             "stated_at_ms": _whole(0),
@@ -115,6 +115,12 @@ CUSTODY_FIELDS: Mapping[str, Fields] = MappingProxyType(
         },
     }
 )
+
+EARLIER_FIELDS: Mapping[str, Fields] = MappingProxyType(
+    {"TAKE_CUSTODY": {**_MOVEMENT, "approver_ids": _two_people, "reason": _text}}
+)
+"""The form an earlier release of the device app sends. It names two people. They must have approved
+in their own sessions all the same."""
 
 OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
     {
@@ -199,6 +205,10 @@ class CustodyReport:
         return self.fields.get("item_inside") is True
 
     @property
+    def approval_id(self) -> str | None:
+        return self.fields.get("approval_id")
+
+    @property
     def approver_ids(self) -> tuple[str, ...]:
         return tuple(self.fields.get("approver_ids", ()))
 
@@ -220,7 +230,8 @@ def read_payload(
 ) -> CustodyReport | Observation | None:
     """None for an unknown kind, and for a payload that does not match its kind exactly."""
     if kind in CUSTODY_FIELDS:
-        if not _record(CUSTODY_FIELDS[kind])(payload):
+        forms = (CUSTODY_FIELDS[kind], *filter(None, [EARLIER_FIELDS.get(kind)]))
+        if not any(_record(form)(payload) for form in forms):
             return None
         event = CustodyEvent(
             kind=cast(EventKind, kind),

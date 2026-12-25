@@ -11,6 +11,7 @@ class ApprovalKind(str, Enum):
     """What two people agree to. subject_id names the one record it is about."""
 
     EXTRA_CODE = "extra_code"
+    TAKE_CUSTODY = "take_custody"
 
 
 class ApprovalStatus(str, Enum):

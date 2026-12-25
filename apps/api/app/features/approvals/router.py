@@ -23,7 +23,9 @@ router = APIRouter(prefix="/approvals", tags=["approvals"])
 
 class NewApproval(RequestModel):
     kind: ApprovalKind
-    subject_id: UUID = Field(description="For an extra code, the code that is replaced.")
+    subject_id: UUID = Field(
+        description="The code that is replaced, for `extra_code`. The parcel, for `take_custody`."
+    )
     reason: Annotated[str, Field(min_length=1, max_length=1000)]
 
 
