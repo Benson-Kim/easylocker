@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { createElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -236,6 +236,19 @@ describe("finding a parcel", () => {
     await press(screen.getByRole("checkbox", { name: "Locker" }));
     expect(asked()[0]).toMatchObject({ bookedFrom: "2026-12-01", destinations: ["LOCKER"] });
     expect(screen.getByText("Filter: 2 in use")).toBeTruthy();
+  });
+
+  test("on a phone every status is a box inside the sheet, and nothing opens over it", async () => {
+    open({ startsFiltering: true });
+    const sheet = within(await screen.findByRole("dialog"));
+    const group = within(sheet.getByRole("group", { name: "Status" }));
+    expect(group.getAllByRole("checkbox").length).toBeGreaterThan(10);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    await press(group.getByRole("checkbox", { name: "In locker" }));
+    await press(group.getByRole("checkbox", { name: "Out for delivery" }));
+    expect(asked()[0]).toMatchObject({
+      statuses: expect.arrayContaining(["IN_LOCKER", "OUT_FOR_DELIVERY"]),
+    });
   });
 
   test("a filter the server refuses can still be changed", async () => {
