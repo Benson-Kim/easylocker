@@ -59,7 +59,7 @@ function Entries({ entries }: { entries: readonly EntryRow[] }) {
 }
 
 function AddEntry({ form, online }: Pick<CaseWorkflow, "form" | "online">) {
-  const { message, photos, isEmpty, isBusy, isChanged, trouble } = form;
+  const { message, photos, isEmpty, isBusy, isChanged, isAdded, trouble } = form;
   const { t } = useLanguage();
   return (
     <Section title={t("cases.add")}>
@@ -94,6 +94,7 @@ function AddEntry({ form, online }: Pick<CaseWorkflow, "form" | "online">) {
                 : "cases.sendEntry",
           )}
         </Button>
+        <p role="status">{isAdded ? t("cases.added") : null}</p>
         {isChanged ? <Button onClick={form.discard}>{t("cases.discard")}</Button> : null}
         {online ? null : <OfflineNote>{t("cases.offline")}</OfflineNote>}
       </form>

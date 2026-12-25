@@ -113,3 +113,8 @@
   gap: var(--el-space-xs);
   font-weight: var(--el-font-bold);
 }
+
+/* Drawn, not written, so the button is spoken and found by its name alone. */
+.avatar::before {
+  content: attr(data-initials);
+}

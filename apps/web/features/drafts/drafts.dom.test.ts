@@ -173,7 +173,12 @@ test("deleting says what is lost before it happens", async () => {
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByText(/it cannot be brought back/)).toBeTruthy();
   expect(kept()).toHaveLength(1);
-  await press(dialog.getByRole("button", { name: "Delete it" }));
+  await press(dialog.getByRole("button", { name: "Keep it" }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(button("Delete the draft for Achieng Odhiambo")),
+  );
+  await press(button("Delete the draft for Achieng Odhiambo"));
+  await press(await screen.findByRole("button", { name: "Delete it" }));
   expect(kept()).toEqual([]);
   expect(screen.getByText("No drafts here")).toBeTruthy();
 });

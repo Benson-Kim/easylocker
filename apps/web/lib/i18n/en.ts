@@ -380,7 +380,7 @@ export const en = {
     "After several wrong tries, sign-in stops for a while. If you still cannot get in, ask an administrator of your organisation.",
   "signIn.problem.email": "Type an email address, such as name@example.com.",
   "signIn.problem.password": "Type your password.",
-  "signIn.problem.phone": "Type a phone number, such as 0712 345 678.",
+  "signIn.problem.phone": "Type a mobile number, such as 0712 345 678. We send an SMS to it.",
   "signIn.problem.code": "Type the 6 digits from the SMS.",
   "signIn.wrong.password.title": "The email or password is not right",
   "signIn.wrong.password.body":
@@ -636,7 +636,7 @@ export const en = {
   "book.refused.tooMany": "Too many bookings in a short time. Wait a minute, then try again.",
   "book.refused.fields": "Some details need another look.",
   "book.problem.name": "Type the recipient’s name.",
-  "book.problem.phone": "Type a phone number, such as 0712 345 678.",
+  "book.problem.phone": "Type a mobile number, such as 0712 345 678. We send an SMS to it.",
   "book.problem.phoneAgain": "The two phone numbers are not the same.",
   "book.problem.email": "Type an email address, such as name@example.com, or leave it empty.",
   "book.problem.side": "Type a number of centimetres, up to 500.",

@@ -6,7 +6,9 @@ import { useEffect, useId, useRef } from "react";
 
 import { ConflictField } from "../../components/ConflictField";
 import { FailureState } from "../../components/FailureState";
+import { DetailList } from "../../components/DetailList";
 import { Field } from "../../components/Field";
+import { FocusOnShow } from "../../components/FocusOnShow";
 import { Notice } from "../../components/Notice";
 import { OfflineNote } from "../../components/OfflineNote";
 import { BackLink, PageHeader } from "../../components/PageHeader";
@@ -15,7 +17,6 @@ import { WriteProblem } from "../../components/WriteProblem";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
-import { roleLabel } from "../../lib/navigation/roles";
 import { formOf, partOf, type RecipientForm } from "./model";
 import styles from "./Recipients.module.css";
 import type { RecipientClash, RecipientFormWorkflow } from "./useRecipientForm";
@@ -116,17 +117,20 @@ function Clash({ workflow, clash }: { workflow: Workflow; clash: RecipientClash 
   const { form, choose, keepMine, discardMine } = workflow;
   const { t } = useLanguage();
   const format = useTimeFormat();
-  const { role, savedAt, theirs, parts, choices } = clash;
-  const name = t(role ? roleLabel(role) : "role.unknown");
+  const { savedAt, theirs, parts, others, choices } = clash;
+  // The server says when, and not who.
+  const name = t("person.inTeam");
   const time = savedAt === null ? "–" : format.time(savedAt);
   return (
     <>
-      <Notice
-        tone="attention"
-        Icon={EditOutlined}
-        title={t("recipients.clash.title")}
-        body={t("recipients.clash.body", { name, time })}
-      />
+      <FocusOnShow>
+        <Notice
+          tone="attention"
+          Icon={EditOutlined}
+          title={t("recipients.clash.title")}
+          body={t("recipients.clash.body", { name, time })}
+        />
+      </FocusOnShow>
       {parts.map((part) => (
         <ConflictField
           key={part}
@@ -139,6 +143,17 @@ function Clash({ workflow, clash }: { workflow: Workflow; clash: RecipientClash 
           onChange={(choice) => choose(part, choice)}
         />
       ))}
+      {others.length > 0 ? (
+        <div className={styles.stack}>
+          <p>{t("recipients.clash.also")}</p>
+          <DetailList
+            items={others.map((part) => ({
+              label: t(partLabels[part]),
+              value: partOf(formOf(theirs), part) || t("recipients.address.none"),
+            }))}
+          />
+        </div>
+      ) : null}
       <div className={styles.actions}>
         <Button type="primary" icon={<ReloadOutlined aria-hidden />} onClick={keepMine}>
           {t("edit.conflict.keep")}
@@ -216,9 +231,11 @@ function Form({ workflow, onCancel }: { workflow: Workflow; onCancel: () => void
         }}
       >
         {reloaded ? (
-          <p role="status" className={styles.reloaded}>
-            {t(reloaded === "kept" ? "edit.reloaded" : "edit.discarded")}
-          </p>
+          <FocusOnShow>
+            <p role="status" className={styles.reloaded}>
+              {t(reloaded === "kept" ? "edit.reloaded" : "edit.discarded")}
+            </p>
+          </FocusOnShow>
         ) : null}
         {problem && !isKnownProblem ? <WriteProblem problem={problem} /> : null}
         {online ? null : <OfflineNote>{t("recipients.form.offline")}</OfflineNote>}

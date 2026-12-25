@@ -11,7 +11,7 @@ import { useWorkspace } from "./WorkspaceContext";
 /** `recipientId` is null for someone new. */
 export function RecipientPage({ recipientId }: { recipientId: string | null }) {
   const router = useRouter();
-  const { recipients, online } = useWorkspace();
+  const { recipients, online, setRecipientDone } = useWorkspace();
   const toList = () => router.push(pages.recipients.path);
   return (
     <Permitted page="recipients">
@@ -20,7 +20,10 @@ export function RecipientPage({ recipientId }: { recipientId: string | null }) {
         port={recipients}
         recipientId={recipientId}
         online={online}
-        onDone={toList}
+        onDone={(done) => {
+          setRecipientDone(done);
+          toList();
+        }}
         onCancel={toList}
         onOpen={(id) => router.push(recipientHref(id))}
       />

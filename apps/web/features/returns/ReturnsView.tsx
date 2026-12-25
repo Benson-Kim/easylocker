@@ -85,6 +85,7 @@ export function ReturnsView({ list, rows, view, setView, online }: ReturnsWorkfl
     <PagedView
       title={t("nav.returns")}
       list={list}
+      count={rows.length}
       isCards={!isWide}
       offline={t("returns.offline")}
       words={{

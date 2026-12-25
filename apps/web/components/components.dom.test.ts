@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { TimeZoneProvider } from "../lib/format/TimeZoneProvider";
 import { LanguageProvider } from "../lib/i18n/LanguageProvider";
+import { Choice } from "./Choice";
 import { ConflictField } from "./ConflictField";
 import { Reference } from "./Reference";
 
@@ -40,6 +41,22 @@ test("a refused clipboard is reported, not hidden", async () => {
   fireEvent.click(screen.getByRole("button"));
   await vi.waitFor(() => expect(screen.getByRole("status").textContent).not.toBe(""));
   expect(screen.queryByText("Copied")).toBeNull();
+});
+
+test("a choice is one stop for the keyboard, not one for the group and one for the choice", () => {
+  show(
+    createElement(Choice<"a" | "b">, {
+      label: "Which parcels",
+      value: "a",
+      options: [
+        { value: "a", label: "All" },
+        { value: "b", label: "Needs attention" },
+      ],
+      onChange: vi.fn(),
+    }),
+  );
+  expect(screen.getByRole("radiogroup", { name: "Which parcels" }).tabIndex).toBe(-1);
+  expect(screen.getAllByRole("radio").map((radio) => radio.tabIndex)).toEqual([0, 0]);
 });
 
 test("a conflict shows both values with their source and reports the choice", () => {

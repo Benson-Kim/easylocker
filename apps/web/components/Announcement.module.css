@@ -1,0 +1,7 @@
+.unseen {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  max-width: 1%;
+}

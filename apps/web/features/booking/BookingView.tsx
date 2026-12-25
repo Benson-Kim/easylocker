@@ -241,7 +241,9 @@ export function BookingView(props: BookingViewProps) {
         <div className={isWide ? styles.aside : styles.phoneEnd}>
           {isWide || step === "review" ? <PriceSection workflow={workflow} /> : null}
           {isWide ? null : discardButton}
-          {step === "review" ? <p className={styles.quiet}>{t("book.canCancel")}</p> : null}
+          {step === "review" && workflow.online ? (
+            <p className={styles.quiet}>{t("book.canCancel")}</p>
+          ) : null}
           {isWide ? (
             <div className={styles.actions}>
               <Actions workflow={workflow} isWide />

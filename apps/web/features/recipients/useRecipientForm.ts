@@ -21,6 +21,7 @@ import {
   saveProblem,
   settled,
 } from "./model";
+import type { RecipientDone } from "./useRecipientList";
 import type { RecipientsPort, SavedRecipient } from "./port";
 
 export interface RecipientFormOptions {
@@ -29,7 +30,7 @@ export interface RecipientFormOptions {
   recipientId: string | null;
   online: boolean;
   /** After it is saved or deleted. */
-  onDone: () => void;
+  onDone: (done: RecipientDone | null) => void;
   onOpen: (recipientId: string) => void;
   startsWith?: RecipientForm;
   startsAsking?: boolean;
@@ -37,10 +38,10 @@ export interface RecipientFormOptions {
 
 export interface RecipientClash {
   parts: readonly Part[];
+  /** What they changed and this person did not, which is taken over either way. */
+  others: readonly Part[];
   theirs: SavedRecipient;
   savedAt: number | null;
-  /** The role of whoever saved it. The server does not say who it was. */
-  role: string | null;
   choices: Partial<Record<Part, ConflictChoice>>;
 }
 
@@ -72,9 +73,10 @@ export function useRecipientForm(options: RecipientFormOptions) {
   const [isAsking, setIsAsking] = useState(startsAsking);
   const [reloaded, setReloaded] = useState<"kept" | "removed" | null>(null);
 
-  const save = useMutation(port.save, onDone);
-  const change = useMutation(port.change, onDone);
-  const remove = useMutation(port.remove ?? nobody, onDone);
+  const saved = () => onDone({ kind: "saved", name: form?.name.trim() ?? "" });
+  const save = useMutation(port.save, saved);
+  const change = useMutation(port.change, saved);
+  const remove = useMutation(port.remove ?? nobody, () => onDone({ kind: "deleted" }));
   const find = useMutation(
     (phone: string) => port.list(phone, null, new AbortController().signal),
     ({ recipients: [first] }) => {
@@ -90,8 +92,10 @@ export function useRecipientForm(options: RecipientFormOptions) {
       ? {
           theirs,
           parts: clashingParts(form, base, theirs),
+          others: changedParts(formOf(theirs), base).filter(
+            (part) => !changedParts(form, base).includes(part),
+          ),
           savedAt: failed?.clash?.saved_at ? Date.parse(failed.clash.saved_at) : null,
-          role: failed?.clash?.saved_by?.role ?? null,
           choices,
         }
       : null;
@@ -142,7 +146,7 @@ export function useRecipientForm(options: RecipientFormOptions) {
         return;
       }
       if (!base) return void save.run(newRecipient(form, known));
-      if (changedParts(form, base).length === 0) return onDone();
+      if (changedParts(form, base).length === 0) return onDone(null);
       void change.run(recipientChange(form, base, known));
     },
     openSaved: () => {

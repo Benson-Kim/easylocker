@@ -94,6 +94,7 @@ function CaseListView({ list, rows, reportHref }: CaseListWorkflow) {
       title={t("nav.problems")}
       action={report}
       list={list}
+      count={rows.length}
       isCards={!isWide}
       offline={t("returns.offline")}
       words={{

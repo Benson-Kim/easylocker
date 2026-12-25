@@ -42,8 +42,10 @@ export function useCase({ port, caseId, online, startsWith = "" }: CaseOptions) 
     setPhotos([]);
     setIsEmpty(false);
   };
+  const [isAdded, setIsAdded] = useState(false);
   const add = useMutation(port.add, () => {
     clear();
+    setIsAdded(true);
     reload();
   });
   const trouble = writeTrouble(add.state);
@@ -69,11 +71,13 @@ export function useCase({ port, caseId, online, startsWith = "" }: CaseOptions) 
       isEmpty,
       trouble,
       isChanged,
+      isAdded,
       // Until the newest entries are on screen nobody can say they have been read.
       isBusy: add.state.kind === "running" || (isChanged && isLoading),
       write: (next: string) => {
         setMessage(next);
         setIsEmpty(false);
+        setIsAdded(false);
       },
       setPhotos,
       discard: () => {

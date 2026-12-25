@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useMutation } from "../../lib/api/useMutation";
 import { useNow } from "../../lib/clock/ClockProvider";
@@ -21,7 +21,11 @@ export function useNotifications({ port, online }: NotificationsOptions) {
   const now = useNow();
   const list = usePaged({ load: port.load, online });
   const { state, reload } = list;
-  const mark = useMutation(port.markAllRead, reload);
+  const [isMarked, setIsMarked] = useState(false);
+  const mark = useMutation(port.markAllRead, () => {
+    setIsMarked(true);
+    reload();
+  });
   const page = state.kind === "ready" ? state.value : null;
   const rows = useMemo(
     () => page?.notifications.map((one) => notificationRow(one, now, messages, format)) ?? [],
@@ -33,6 +37,7 @@ export function useNotifications({ port, online }: NotificationsOptions) {
     online,
     unread: page?.unread ?? 0,
     trouble: markTrouble(mark.state),
+    isMarked,
     isMarking: mark.state.kind === "running",
     markAllRead: () => {
       if (page) void mark.run({ until: page.asOf });

@@ -21,6 +21,7 @@ import { AsOf } from "../../components/AsOf";
 import { ButtonLink } from "../../components/ButtonLink";
 import { DetailList } from "../../components/DetailList";
 import { FailureState } from "../../components/FailureState";
+import { moveTo } from "../../components/moveTo";
 import { Notice } from "../../components/Notice";
 import { BackLink, PageHeader } from "../../components/PageHeader";
 import { Section } from "../../components/Section";
@@ -216,6 +217,7 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
   const { t } = useLanguage();
   const opener = useRef<HTMLElement | null>(null);
   const page = useRef<HTMLDivElement>(null);
+  const finished = useRef<HTMLDivElement>(null);
 
   const back = { href: pages.parcels.path, label: t("parcel.back") };
 
@@ -253,6 +255,7 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
     dialog.start(action);
   };
   const returnFocus = () => {
+    if (finished.current) return moveTo(finished.current);
     const target = opener.current?.isConnected ? opener.current : page.current;
     target?.focus();
   };
@@ -277,12 +280,14 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
         />
       ) : null}
       {done ? (
-        <Notice
-          tone="done"
-          Icon={CheckCircleFilled}
-          title={t(`${done}.done.title`)}
-          body={t(`${done}.done.body`)}
-        />
+        <div ref={finished} tabIndex={-1} className={styles.finished}>
+          <Notice
+            tone="done"
+            Icon={CheckCircleFilled}
+            title={t(`${done}.done.title`)}
+            body={t(`${done}.done.body`)}
+          />
+        </div>
       ) : null}
       <Facts screen={screen} />
       <div className={styles.columns}>

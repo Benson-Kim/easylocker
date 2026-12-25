@@ -10,7 +10,6 @@ import { PartFailed } from "../../components/PartFailed";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { roleLabel } from "../../lib/navigation/roles";
 import { useIsWide } from "../../theme/useIsWide";
 import styles from "./Booking.module.css";
 import { type BookingForm, withRecipient } from "./model";
@@ -111,7 +110,6 @@ function Saving({ saving, form, online }: SavingProps) {
   const format = useTimeFormat();
   const { state, offer } = saving;
   if (state.kind === "clash") {
-    const savedBy = state.role ? t(roleLabel(state.role)) : t("role.unknown");
     return (
       <div className={styles.fields} role="group" aria-label={t("book.clash.title")}>
         <p role="alert" className={styles.strong}>
@@ -124,7 +122,7 @@ function Saving({ saving, form, online }: SavingProps) {
             label={t(fieldLabels[field])}
             mine={form[field]}
             theirs={state.theirs[field] ?? "–"}
-            theirName={savedBy}
+            theirName={t("person.inTeam")}
             theirTime={state.savedAt === null ? "–" : format.time(state.savedAt)}
             value={state.choices[field] ?? "mine"}
             onChange={(choice) => saving.choose(field, choice)}

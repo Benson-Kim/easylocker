@@ -295,7 +295,9 @@ describe("what the person may do", () => {
       { parcelId: "p1", version: 3, reason: "NOT_PAID", note: "waited two days" },
       expect.any(String),
     );
-    expect(await screen.findByText("The parcel is cancelled")).toBeTruthy();
+    const said = await screen.findByText("The parcel is cancelled");
+    await waitFor(() => expect(document.activeElement?.contains(said)).toBe(true));
+    expect(document.activeElement).not.toBe(document.body);
     expect(await screen.findByText("Cancelled")).toBeTruthy();
   });
 

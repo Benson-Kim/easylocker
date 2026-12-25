@@ -34,7 +34,7 @@ interface CardProps {
   row: DraftRow;
   canSend: boolean;
   onAskAgain: () => void;
-  onDelete: (key: string) => void;
+  onDelete: (key: string, opener: HTMLElement) => void;
 }
 
 function Card({ row, canSend, onAskAgain, onDelete }: CardProps) {
@@ -68,7 +68,12 @@ function Card({ row, canSend, onAskAgain, onDelete }: CardProps) {
         );
       case "delete":
         return (
-          <Button key={kind} danger onClick={() => onDelete(row.key)} {...named}>
+          <Button
+            key={kind}
+            danger
+            onClick={(event) => onDelete(row.key, event.currentTarget)}
+            {...named}
+          >
             {label}
           </Button>
         );
@@ -134,6 +139,7 @@ export function DraftsView(workflow: DraftsWorkflow) {
   const isWide = useIsWide();
   const device = isWide ? "computer" : "phone";
   const page = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   if (!canRead) {
     return (
       <ErrorState
@@ -199,7 +205,10 @@ export function DraftsView(workflow: DraftsWorkflow) {
               row={row}
               canSend={online && canSend}
               onAskAgain={workflow.askAgain}
-              onDelete={removal.ask}
+              onDelete={(key, button) => {
+                opener.current = button;
+                removal.ask(key);
+              }}
             />
           ))}
         </ul>
@@ -208,7 +217,10 @@ export function DraftsView(workflow: DraftsWorkflow) {
   return (
     <div ref={page} tabIndex={-1} className={styles.page}>
       {content}
-      <DeleteDialog removal={removal} onClosed={() => page.current?.focus()} />
+      <DeleteDialog
+        removal={removal}
+        onClosed={() => (opener.current?.isConnected ? opener.current : page.current)?.focus()}
+      />
     </div>
   );
 }

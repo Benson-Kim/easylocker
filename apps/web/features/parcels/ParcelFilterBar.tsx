@@ -1,12 +1,12 @@
 "use client";
 
-import { FilterOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Input } from "antd";
-import { type SyntheticEvent, useRef, useState } from "react";
+import { FilterOutlined } from "@ant-design/icons";
+import { Button, type InputRef } from "antd";
+import { type RefObject, useRef, useState } from "react";
 
 import { Choice } from "../../components/Choice";
-import { Field } from "../../components/Field";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
+import { SearchBox } from "../../components/SearchBox";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useIsWide } from "../../theme/useIsWide";
 import styles from "./ParcelFilterBar.module.css";
@@ -24,24 +24,28 @@ export interface ParcelFilterBarProps {
   onOpen: (isOpen: boolean) => void;
   onFilter: (change: Partial<ParcelFilters>) => void;
   onClear: () => void;
+  searchBox: RefObject<InputRef | null>;
 }
 
 export function ParcelFilterBar(props: ParcelFilterBarProps) {
   const { filters, filterCount, canClear, isDisabled, isOpen, onOpen } = props;
-  const { onFilter, onClear } = props;
+  const { onFilter, onClear, searchBox } = props;
   const { t } = useLanguage();
   const isWide = useIsWide();
   const [search, setSearch] = useState(filters.search);
+  const [asked, setAsked] = useState(filters.search);
+  // The page can clear the search as well, and then the words have to go from here too.
+  if (asked !== filters.search) {
+    setAsked(filters.search);
+    setSearch(filters.search);
+  }
   const opener = useRef<HTMLButtonElement>(null);
   const done = useRef<HTMLButtonElement>(null);
 
-  const find = (event: SyntheticEvent) => {
-    event.preventDefault();
-    onFilter({ search });
-  };
   const clear = () => {
     setSearch("");
     onClear();
+    if (!isOpen) searchBox.current?.focus();
   };
   const fields = { filters, onFilter, isDisabled };
 
@@ -58,29 +62,15 @@ export function ParcelFilterBar(props: ParcelFilterBarProps) {
         onChange={(view) => onFilter({ needsAttention: view === "attention" })}
       />
       <div className={styles.row}>
-        <form role="search" className={styles.search} onSubmit={find}>
-          <Field label={t("parcels.search.label")}>
-            {(control) => (
-              <div className={styles.find}>
-                <Input
-                  {...control}
-                  type="search"
-                  maxLength={120}
-                  disabled={isDisabled}
-                  placeholder={t("parcels.search.placeholder")}
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-                <Button
-                  htmlType="submit"
-                  disabled={isDisabled}
-                  aria-label={t("parcels.search.find")}
-                  icon={<SearchOutlined aria-hidden />}
-                />
-              </div>
-            )}
-          </Field>
-        </form>
+        <SearchBox
+          label={t("parcels.search.label")}
+          placeholder={t("parcels.search.placeholder")}
+          value={search}
+          inputRef={searchBox}
+          isDisabled={isDisabled}
+          onChange={setSearch}
+          onFind={() => onFilter({ search })}
+        />
         {isWide ? <ParcelFilterFields {...fields} isCompact /> : null}
       </div>
       {isWide ? null : (

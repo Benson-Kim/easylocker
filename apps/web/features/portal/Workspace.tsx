@@ -14,6 +14,7 @@ import { parcelDetailAdapter } from "../parcel-detail/adapter";
 import { parcelListAdapter } from "../parcels/adapter";
 import { noFilters } from "../parcels/model";
 import { recipientsAdapter } from "../recipients/adapter";
+import type { RecipientDone } from "../recipients/useRecipientList";
 import { labelAdapter } from "../label/adapter";
 import { registrationAdapter } from "../registration/adapter";
 import { returnsAdapter } from "../returns/adapter";
@@ -67,6 +68,7 @@ export function Workspace(props: WorkspaceProps) {
   const registration = useMemo(() => registrationAdapter(api), [api]);
   const outbox = useOutbox({ store, book: booking.book, owner, online });
   const [filters, setFilters] = useState(noFilters);
+  const [recipientDone, setRecipientDone] = useState<RecipientDone | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState(current.asOf);
   const onSynced = useCallback(
     (asOf: number) => setLastSyncedAt((before) => Math.max(before, asOf)),
@@ -92,6 +94,8 @@ export function Workspace(props: WorkspaceProps) {
     setFilters,
     onSynced,
     collectionArea,
+    recipientDone,
+    setRecipientDone,
     reloadSession: session.reload,
   };
 

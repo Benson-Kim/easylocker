@@ -107,7 +107,7 @@ describe("the list", () => {
   test("an empty list invites the first one", async () => {
     port.list.mockResolvedValue(page({ recipients: [] }));
     openList();
-    expect(await screen.findByText("No saved recipients yet")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "No saved recipients yet" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Add a recipient" })).toBeTruthy();
   });
 
@@ -118,10 +118,22 @@ describe("the list", () => {
     type("Find a recipient", " Wanjala ");
     await press(button("Find"));
     expect(port.list.mock.calls.at(-1)?.slice(0, 2)).toEqual(["Wanjala", null]);
-    expect(await screen.findByText("No recipient matches “Wanjala”")).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "No recipient matches “Wanjala”" }),
+    ).toBeTruthy();
     port.list.mockResolvedValue(page());
     await press(button("Show all recipients"));
+    expect(document.activeElement).toBe(field("Find a recipient"));
     expect(await screen.findByText("Achieng Odhiambo")).toBeTruthy();
+  });
+
+  test.each([
+    [{ kind: "saved", name: "Achieng" } as const, "Achieng is saved"],
+    [{ kind: "deleted" } as const, "The recipient is deleted"],
+  ])("says once what was done on the page before: %j", async (done, title) => {
+    openList({ done });
+    const words = await screen.findByText(title);
+    expect(document.activeElement?.contains(words)).toBe(true);
   });
 
   test("an error can be quoted and tried again", async () => {
@@ -265,6 +277,11 @@ describe("adding and editing", () => {
     expect(await screen.findByText("Someone else changed this recipient")).toBeTruthy();
     expect(screen.getByText("Achieng O.")).toBeTruthy();
     expect(screen.getByText("Achieng Otieno")).toBeTruthy();
+    expect(screen.getByText(/^Someone in your team saved a change/)).toBeTruthy();
+    expect(screen.queryByText(/Seller staff/)).toBeNull();
+    expect(document.activeElement?.textContent).toContain("Someone else changed this recipient");
+    expect(screen.getByText("They also changed this, and you did not:")).toBeTruthy();
+    expect(screen.getByText("Address").nextSibling?.textContent).toBe("None saved");
     await press(button("Reload and keep my choice"));
     expect(field("Name").value).toBe("Achieng O.");
     expect(port.change).toHaveBeenCalledTimes(1);

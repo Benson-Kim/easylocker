@@ -83,6 +83,8 @@ test("marking as read stops at what is on screen, and is retried with the same k
   await press(await screen.findByRole("button", { name: "Check again" }));
   expect(port.markAllRead.mock.calls[1]).toEqual(port.markAllRead.mock.calls[0]);
   await waitFor(() => expect(screen.queryByText("1 new")).toBeNull());
+  expect(screen.getAllByRole("status")[0]?.textContent).toContain("Everything is marked as read.");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
 });
 
 test("says it is loading", () => {
@@ -94,7 +96,7 @@ test("says it is loading", () => {
 test("empty, failed and unreachable are told apart", async () => {
   port.load.mockResolvedValue(page({ notifications: [], unread: 0 }));
   open();
-  expect(await screen.findByText("Nothing new")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Nothing new" })).toBeTruthy();
   cleanup();
   port.load.mockRejectedValue(refused(500, "internal", { reference: "E7K4MQ29" }));
   open();

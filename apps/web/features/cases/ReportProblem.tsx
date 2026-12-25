@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { Field } from "../../components/Field";
+import { FreshActions } from "../../components/FreshActions";
 import { OfflineNote } from "../../components/OfflineNote";
 import { BackLink, PageHeader } from "../../components/PageHeader";
 import { Reference } from "../../components/Reference";
@@ -12,6 +13,7 @@ import { SearchBox } from "../../components/SearchBox";
 import { Section } from "../../components/Section";
 import { StatusTag } from "../../components/StatusTag";
 import { StepBack, StepHeader } from "../../components/StepHeader";
+import { useArrival } from "../../components/useArrival";
 import { WriteProblem } from "../../components/WriteProblem";
 import { formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -177,9 +179,10 @@ function ParcelCard({ parcel }: { parcel: CaseParcel }) {
 
 function Sent({ report }: { report: CaseSummary }) {
   const { t } = useLanguage();
+  const heading = useArrival();
   return (
     <div className={styles.page}>
-      <PageHeader title={t("cases.sent.title")} />
+      <PageHeader title={t("cases.sent.title")} headingRef={heading} />
       <Reference code={report.reference} at={report.changedAt} />
       <div>
         <StatusTag domain="case" code={report.status} />
@@ -190,12 +193,12 @@ function Sent({ report }: { report: CaseSummary }) {
           <li>{t("cases.next.answer")}</li>
         </ol>
       </Section>
-      <div className={styles.stack}>
+      <FreshActions className={styles.stack}>
         <ButtonLink type="primary" href={caseHref(report.id)}>
           {t("cases.sent.open")}
         </ButtonLink>
         <ButtonLink href={pages.parcels.path}>{t("parcel.goToList")}</ButtonLink>
-      </div>
+      </FreshActions>
     </div>
   );
 }

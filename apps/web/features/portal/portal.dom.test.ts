@@ -209,7 +209,7 @@ afterEach(() => {
 describe("the session", () => {
   test("fills the menu from its permissions and names the organisation", async () => {
     open(parcels());
-    expect(await screen.findByText("No parcels yet")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "No parcels yet" })).toBeTruthy();
     const menus = screen.getAllByRole("navigation", { name: "Main menu" });
     const names = menus.map((menu) =>
       within(menu)
@@ -332,7 +332,7 @@ describe("the session", () => {
     Object.assign(server, { active: null });
     open(parcels());
     await press(await screen.findByRole("button", { name: seller.name }));
-    expect(await screen.findByText("No parcels yet")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "No parcels yet" })).toBeTruthy();
   });
 });
 
@@ -356,7 +356,7 @@ describe("signing out", () => {
 
   test("a failure leaves the person signed in, with their drafts, and says so", async () => {
     open(parcels());
-    await screen.findByText("No parcels yet");
+    await screen.findByRole("heading", { name: "No parcels yet" });
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
     await press(button("Sign out"));
     expect(await screen.findByText("We could not sign you out")).toBeTruthy();
@@ -463,7 +463,7 @@ describe("a phone that more than one person uses", () => {
   test("signing out with only unfinished work asks first", async () => {
     drafts().keepUnfinished(grace, half());
     open(parcels());
-    await screen.findByText("No parcels yet");
+    await screen.findByRole("heading", { name: "No parcels yet" });
     await press(button("Sign out"));
     expect(await screen.findByText("Sign out and delete your unfinished booking?")).toBeTruthy();
     expect(server.signedIn).toBe(true);
@@ -499,7 +499,7 @@ test("no script on the page can read the session token", async () => {
   expect(cookies.written.at(-1)).toContain("HttpOnly");
   cleanup();
   open(parcels());
-  await screen.findByText("No parcels yet");
+  await screen.findByRole("heading", { name: "No parcels yet" });
 
   const readable = [
     ...(await Promise.all(answers.map((answer) => answer.text()))),

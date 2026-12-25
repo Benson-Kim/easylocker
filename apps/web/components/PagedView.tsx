@@ -2,11 +2,12 @@
 
 import { DisconnectOutlined } from "@ant-design/icons";
 import { Button, Skeleton } from "antd";
-import type { ComponentType, ReactNode } from "react";
+import { type ComponentType, Fragment, type ReactNode, type Ref } from "react";
 
 import { useNow } from "../lib/clock/ClockProvider";
 import { useLanguage } from "../lib/i18n/LanguageProvider";
 import type { Paged, PageOf } from "../lib/usePaged";
+import { Announcement } from "./Announcement";
 import { AsOf } from "./AsOf";
 import { FailureState } from "./FailureState";
 import { freshness } from "./freshness";
@@ -40,6 +41,11 @@ export interface PagedViewProps<Page extends PageOf> {
   words: { loading: string; errorTitle: string; errorBody: string; pages: string };
   /** Said while there is no network. */
   offline?: string;
+  /** How many are on the page, to say it to whoever cannot see the list change. */
+  count: number;
+  /** Something else that has just happened here. */
+  said?: string | null;
+  headingRef?: Ref<HTMLHeadingElement> | undefined;
   /** Set when the page that was loaded has nothing on it. */
   nothing: NothingToList | null;
   isCards?: boolean;
@@ -62,7 +68,26 @@ function Loading({ isCards }: { isCards: boolean }) {
 
 /** Every state a list from the server can be in, so that each list only draws its rows. */
 export function PagedView<Page extends PageOf>(props: PagedViewProps<Page>) {
-  const { title, action, controls, list, words, offline, nothing, isCards = true } = props;
+  const { title, list, words, nothing, count, said = null } = props;
+  const { state, paging } = list;
+  const { t, plural } = useLanguage();
+  const found = nothing
+    ? nothing.title
+    : [plural("list.shown", count, { title }), paging.next ? t("list.more") : ""].join(". ");
+  const result = state.kind === "loading" ? words.loading : state.kind === "ready" ? found : "";
+  return (
+    <>
+      <Announcement>{[said, result].filter(Boolean).join(" ")}</Announcement>
+      <Content {...props} />
+    </>
+  );
+}
+
+function Content<Page extends PageOf>(props: PagedViewProps<Page>) {
+  const { title, action, list, words, offline, nothing, isCards = true } = props;
+  const { headingRef } = props;
+  // Kept as one while the list around it loads, so a search keeps its focus and its words.
+  const controls = <Fragment key="controls">{props.controls}</Fragment>;
   const { state, online, reload, paging } = list;
   const { t } = useLanguage();
   const now = useNow();
@@ -71,7 +96,7 @@ export function PagedView<Page extends PageOf>(props: PagedViewProps<Page>) {
   if (state.kind === "loading") {
     return (
       <>
-        <PageHeader title={title} detail={<p role="status">{words.loading}</p>} action={action} />
+        <PageHeader title={title} detail={<p>{words.loading}</p>} action={action} />
         {controls}
         <Loading isCards={isCards} />
       </>
@@ -109,7 +134,12 @@ export function PagedView<Page extends PageOf>(props: PagedViewProps<Page>) {
   if (message && !nothing?.isPart && paging.page === 1) return message;
   return (
     <>
-      <PageHeader title={title} detail={isStale ? null : asOf} action={action} />
+      <PageHeader
+        title={title}
+        detail={isStale ? null : asOf}
+        action={action}
+        headingRef={headingRef}
+      />
       {isStale ? asOf : null}
       {note}
       {state.isRefreshFailed ? (

@@ -8,7 +8,7 @@ import {
   StopOutlined,
 } from "@ant-design/icons";
 import { Button } from "antd";
-import type { ComponentType } from "react";
+import { type ComponentType, useEffect, useRef } from "react";
 
 import { AsOf } from "../../components/AsOf";
 import { ButtonLink } from "../../components/ButtonLink";
@@ -16,6 +16,7 @@ import { CallSupport } from "../../components/CallSupport";
 import { DetailList } from "../../components/DetailList";
 import { DocumentUpload } from "../../components/DocumentUpload";
 import { FailureState } from "../../components/FailureState";
+import { moveTo } from "../../components/moveTo";
 import { Notice } from "../../components/Notice";
 import { OfflineNote } from "../../components/OfflineNote";
 import { PageHeader } from "../../components/PageHeader";
@@ -105,6 +106,16 @@ function Sent({ registration }: { registration: Registration }) {
 export function RegistrationStatusView(workflow: RegistrationStatusWorkflow) {
   const { state, reload, online, staleAfter } = workflow;
   const { t } = useLanguage();
+  const standingBox = useRef<HTMLDivElement>(null);
+  const now = state.kind === "ready" ? standingOf(state.value) : null;
+  const before = useRef(now);
+  useEffect(() => {
+    // What was sent again has gone from the page, and with it the button that sent it.
+    if (before.current === "documentRejected" && now !== "documentRejected") {
+      moveTo(standingBox.current);
+    }
+    before.current = now;
+  }, [now]);
   if (state.kind === "failed") {
     return (
       <FailureState
@@ -144,12 +155,14 @@ export function RegistrationStatusView(workflow: RegistrationStatusWorkflow) {
         />
       ) : null}
       {online ? null : <OfflineNote>{t("register.status.offline")}</OfflineNote>}
-      <Notice
-        tone={tone}
-        Icon={Icon}
-        title={t(`register.standing.${standing}.title`)}
-        body={reason ?? t(`register.standing.${standing}.body`)}
-      />
+      <div ref={standingBox} tabIndex={-1} className={styles.standing}>
+        <Notice
+          tone={tone}
+          Icon={Icon}
+          title={t(`register.standing.${standing}.title`)}
+          body={reason ?? t(`register.standing.${standing}.body`)}
+        />
+      </div>
       {standing === "documentRejected" && documents ? (
         <Rejected documents={documents} workflow={workflow} />
       ) : null}

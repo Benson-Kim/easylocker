@@ -108,7 +108,7 @@ describe("the list", () => {
       cleanup();
       port.list.mockImplementation(answer);
       openList();
-      expect(await screen.findByText(words)).toBeTruthy();
+      await waitFor(() => expect(screen.getAllByText(words).length).toBeGreaterThan(0));
     }
   });
 
@@ -141,7 +141,8 @@ describe("reporting", () => {
       { parcelId: "p1", kind: "DAMAGED", message: "It was wet", photos: [] },
       expect.any(String),
     );
-    expect(await screen.findByText("We have your report")).toBeTruthy();
+    const title = await screen.findByRole("heading", { name: "We have your report" });
+    expect(document.activeElement).toBe(title);
     expect(screen.getByText(/7K4M.2QXR/)).toBeTruthy();
   });
 
@@ -200,6 +201,7 @@ describe("one case", () => {
     expect(port.add.mock.calls[0]?.[0]).toMatchObject({ caseId: "c1", version: 2 });
     expect(port.add.mock.calls[1]).toEqual(port.add.mock.calls[0]);
     await waitFor(() => expect(field("Your message").value).toBe(""));
+    expect(screen.getByText("Your message is added.").getAttribute("role")).toBe("status");
   });
 
   test("a newer entry is shown before mine is sent, and mine is kept", async () => {

@@ -64,7 +64,7 @@ test("another view asks the server again from the first page", async () => {
   load.mockResolvedValue(page({ parcels: [] }));
   await press(screen.getByRole("radio", { name: "Returned" }));
   expect(load.mock.calls.at(-1)?.slice(0, 2)).toEqual(["returned", null]);
-  expect(await screen.findByText("Nothing has been returned")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Nothing has been returned" })).toBeTruthy();
   expect(screen.getByRole("radio", { name: "All" })).toBeTruthy();
 });
 

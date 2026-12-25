@@ -36,9 +36,11 @@ function initials(name: string): string {
 
 function Avatar({ name, large = false }: { name: string; large?: boolean }) {
   return (
-    <span className={`${styles.avatar} ${large ? styles.large : ""}`} aria-hidden>
-      {initials(name)}
-    </span>
+    <span
+      className={`${styles.avatar} ${large ? styles.large : ""}`}
+      aria-hidden
+      data-initials={initials(name)}
+    />
   );
 }
 

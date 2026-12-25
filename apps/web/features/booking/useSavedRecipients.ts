@@ -42,7 +42,6 @@ export type SavingState =
       fields: readonly RecipientField[];
       theirs: SavedRecipient;
       savedAt: number | null;
-      role: string | null;
       choices: Partial<Record<RecipientField, ConflictChoice>>;
     };
 
@@ -79,7 +78,6 @@ export function useRecipientSaving({ port, form, onForm }: RecipientSavingOption
         theirs,
         fields: recipientClashes(form, theirs),
         savedAt: clash?.saved_at ? Date.parse(clash.saved_at) : null,
-        role: clash?.saved_by?.role ?? null,
         choices,
       };
     }

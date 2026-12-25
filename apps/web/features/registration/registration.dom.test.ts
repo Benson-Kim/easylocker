@@ -194,6 +194,7 @@ describe("documents, once the server takes them", () => {
     expect(await screen.findByText("Too dark to read.")).toBeTruthy();
     expect(button("Send the new document")).toHaveProperty("disabled", true);
     choose("National ID, back", "new.png");
+    port.read.mockResolvedValue(registration());
     await press(button("Send the new document"));
     expect(sendDocument).toHaveBeenCalledTimes(1);
     expect(sendDocument.mock.calls[0]?.[0]).toMatchObject({
@@ -201,6 +202,9 @@ describe("documents, once the server takes them", () => {
       kind: "ID_BACK",
     });
     await waitFor(() => expect(port.read.mock.calls.length).toBeGreaterThan(2));
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toContain("We are checking your details"),
+    );
   });
 });
 

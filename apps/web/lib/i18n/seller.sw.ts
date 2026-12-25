@@ -534,6 +534,20 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "device.clear.done":
     "Kilichohifadhiwa kwenye kifaa hiki kimefutwa. Bado hujaondoka kwenye akaunti.",
 
+  "list.shown.one": "{title}: {count} kwenye ukurasa huu",
+  "list.shown.other": "{title}: {count} kwenye ukurasa huu",
+  "list.more": "Kuna zaidi kwenye ukurasa unaofuata.",
+  "parcels.found.one": "Kifurushi {count} kwenye ukurasa huu",
+  "parcels.found.other": "Vifurushi {count} kwenye ukurasa huu",
+  "person.inTeam": "Mtu katika timu yako",
+  "recipients.saved.title": "{name} amehifadhiwa",
+  "recipients.saved.body": "Unaweza kumchagua mpokeaji huyu unaposajili kifurushi.",
+  "recipients.deleted.title": "Mpokeaji amefutwa",
+  "recipients.deleted.body": "Vifurushi vilivyosajiliwa kwake havibadiliki.",
+  "recipients.clash.also": "Pia alibadilisha hili, na wewe hukulibadilisha:",
+  "cases.added": "Ujumbe wako umeongezwa.",
+  "notifications.marked": "Vyote vimewekwa kama vimesomwa.",
+
   "demo.screen": "Skrini",
   "demo.screen.shell": "Fremu na orodha ya vifurushi",
   "demo.screen.A2": "A2 Orodha ya vifurushi",

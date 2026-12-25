@@ -8,6 +8,7 @@ import type { Outbox } from "../booking/useOutbox";
 import type { ParcelDetailPort } from "../parcel-detail/port";
 import type { ParcelFilters, ParcelListPort } from "../parcels/port";
 import type { RecipientsPort } from "../recipients/port";
+import type { RecipientDone } from "../recipients/useRecipientList";
 import type { LabelPort } from "../label/port";
 import type { RegistrationPort } from "../registration/port";
 import type { ReturnsPort } from "../returns/port";
@@ -31,6 +32,9 @@ export interface Workspace {
   setFilters: (filters: ParcelFilters) => void;
   onSynced: (asOf: number) => void;
   collectionArea: CollectionArea;
+  /** What was just done to a recipient, for the list to say once. */
+  recipientDone: RecipientDone | null;
+  setRecipientDone: (done: RecipientDone | null) => void;
   reloadSession: () => void;
 }
 

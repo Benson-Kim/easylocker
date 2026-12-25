@@ -87,11 +87,11 @@ describe("the parcel list", () => {
   test("an empty list invites a first booking, and only if the person may book", async () => {
     load.mockResolvedValue(page({ parcels: [] }));
     open();
-    expect(await screen.findByText("No parcels yet")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "No parcels yet" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Book a parcel" })).toBeTruthy();
     cleanup();
     open({ canBook: false });
-    await screen.findByText("No parcels yet");
+    await screen.findByRole("heading", { name: "No parcels yet" });
     expect(screen.queryByRole("link", { name: "Book a parcel" })).toBeNull();
   });
 
@@ -139,6 +139,45 @@ describe("the parcel list", () => {
   });
 });
 
+describe("what someone who cannot see the list hears", () => {
+  const said = () => screen.getAllByRole("status")[0]?.textContent;
+
+  test("is how many there are, and that nothing matches", async () => {
+    let answer: (page: ParcelPage) => void = () => undefined;
+    load.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    open();
+    expect(said()).toBe("Loading your parcels…");
+    const region = screen.getAllByRole("status")[0];
+    answer(page({ parcels: [parcel(1), parcel(2)], nextCursor: "next" }));
+    await waitFor(() =>
+      expect(said()).toBe("2 parcels on this page. There are more on the next page."),
+    );
+    expect(screen.getAllByRole("status")[0]).toBe(region);
+    load.mockResolvedValue(page({ parcels: [] }));
+    type("Find a parcel", "Wanjala");
+    await press(button("Find"));
+    await waitFor(() => expect(said()).toBe("No parcel matches “Wanjala”"));
+  });
+
+  test("clearing a search goes back to the search, which is empty again", async () => {
+    load.mockResolvedValue(page({ parcels: [] }));
+    open();
+    await screen.findByRole("heading", { name: "No parcels yet" });
+    cleanup();
+    load.mockResolvedValue(page());
+    open();
+    await screen.findByRole("link", { name: /Recipient 1/ });
+    load.mockResolvedValue(page({ parcels: [] }));
+    type("Find a parcel", "Wanjala");
+    await press(button("Find"));
+    await screen.findByRole("heading", { name: "No parcel matches “Wanjala”" });
+    load.mockResolvedValue(page());
+    await press(button("Clear search and filters"));
+    const box = screen.getByLabelText<HTMLInputElement>("Find a parcel");
+    expect([document.activeElement, box.value]).toEqual([box, ""]);
+  });
+});
+
 describe("finding a parcel", () => {
   test("a search goes to the server and starts from the first page", async () => {
     load.mockResolvedValue(page({ nextCursor: "c2" }));
@@ -161,7 +200,9 @@ describe("finding a parcel", () => {
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Needs attention" }).checked).toBe(
       true,
     );
-    expect(await screen.findByText("Nothing needs your attention")).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Nothing needs your attention" }),
+    ).toBeTruthy();
     const [clear] = screen.getAllByRole("button", { name: "Clear search and filters" });
     if (clear) await press(clear);
     expect(asked()[0]).toEqual(noFilters);
@@ -173,7 +214,9 @@ describe("finding a parcel", () => {
     load.mockResolvedValue(page({ parcels: [] }));
     type("Find a parcel", "Wanjala");
     await press(button("Find"));
-    expect(await screen.findByText("No parcel matches “Wanjala”")).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "No parcel matches “Wanjala”" }),
+    ).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Clear search and filters" })).toHaveLength(1);
   });
 

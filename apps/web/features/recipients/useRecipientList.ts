@@ -14,10 +14,14 @@ export interface RecipientListOptions {
   canBook: boolean;
   onLoaded?: ((asOf: number) => void) | undefined;
   startsWith?: string;
+  /** Said once, on coming back from the form. */
+  done?: RecipientDone | null;
 }
 
+export type RecipientDone = { kind: "saved"; name: string } | { kind: "deleted" };
+
 export function useRecipientList(options: RecipientListOptions) {
-  const { port, online, canManage, canBook, onLoaded, startsWith = "" } = options;
+  const { port, online, canManage, canBook, onLoaded, startsWith = "", done = null } = options;
   const [typed, setTyped] = useState(startsWith);
   const [search, setSearch] = useState(startsWith);
   const load = useCallback(
@@ -34,6 +38,7 @@ export function useRecipientList(options: RecipientListOptions) {
     list,
     rows,
     online,
+    done,
     canManage,
     canBook,
     typed,

@@ -388,7 +388,8 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
     "Ukikosea mara kadhaa, kuingia kunasimama kwa muda. Kama bado huwezi kuingia, mwulize msimamizi wa shirika lako.",
   "signIn.problem.email": "Andika barua pepe, kama vile name@example.com.",
   "signIn.problem.password": "Andika nenosiri lako.",
-  "signIn.problem.phone": "Andika namba ya simu, kama vile 0712 345 678.",
+  "signIn.problem.phone":
+    "Andika namba ya simu ya mkononi, kama vile 0712 345 678. Tunaitumia SMS.",
   "signIn.problem.code": "Andika tarakimu 6 zilizo kwenye SMS.",
   "signIn.wrong.password.title": "Barua pepe au nenosiri si sahihi",
   "signIn.wrong.password.body":
@@ -641,7 +642,7 @@ const buildDrafts: Record<Exclude<MessageKey, DraftedByDesigners>, string> = {
   "book.refused.tooMany": "Umetuma vingi kwa muda mfupi. Subiri dakika moja, kisha ujaribu tena.",
   "book.refused.fields": "Baadhi ya maelezo yanahitaji kuangaliwa tena.",
   "book.problem.name": "Andika jina la mpokeaji.",
-  "book.problem.phone": "Andika namba ya simu, kama vile 0712 345 678.",
+  "book.problem.phone": "Andika namba ya simu ya mkononi, kama vile 0712 345 678. Tunaitumia SMS.",
   "book.problem.phoneAgain": "Namba mbili za simu hazifanani.",
   "book.problem.email": "Andika barua pepe, kama vile name@example.com, au iache wazi.",
   "book.problem.side": "Andika idadi ya sentimita, hadi 500.",

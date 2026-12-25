@@ -11,7 +11,7 @@ import {
   ShopOutlined,
 } from "@ant-design/icons";
 import { Button } from "antd";
-import type { ComponentType } from "react";
+import { type ComponentType, useEffect, useRef } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { PagedView } from "../../components/PagedView";
@@ -65,12 +65,21 @@ function Row({ row }: { row: NotificationRow }) {
 }
 
 function NotificationsView(workflow: NotificationsWorkflow) {
-  const { list, rows, online, unread, trouble, isMarking, markAllRead } = workflow;
+  const { list, rows, online, unread, trouble, isMarked, isMarking, markAllRead } = workflow;
   const { t, plural } = useLanguage();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button goes away with the last unread one, so reading goes on from the title.
+  const isAllRead = isMarked && unread === 0;
+  useEffect(() => {
+    if (isAllRead) heading.current?.focus();
+  }, [isAllRead]);
   return (
     <PagedView
       title={t("nav.notifications")}
       list={list}
+      count={rows.length}
+      headingRef={heading}
+      said={isAllRead ? t("notifications.marked") : null}
       offline={t("notifications.offline")}
       words={{
         loading: t("notifications.loading"),

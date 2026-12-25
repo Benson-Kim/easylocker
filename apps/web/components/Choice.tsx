@@ -22,6 +22,8 @@ export function Choice<Value extends string>(props: ChoiceProps<Value>) {
     <Segmented<Value>
       className={styles.track ?? ""}
       aria-label={label}
+      // The choices are the stops. The group itself would be one more that does nothing.
+      tabIndex={-1}
       name={name}
       disabled={isDisabled}
       value={value}

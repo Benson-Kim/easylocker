@@ -127,3 +127,7 @@
   min-height: var(--el-size-touch);
   align-items: center;
 }
+
+.finished:focus {
+  outline: none;
+}

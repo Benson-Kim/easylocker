@@ -1,9 +1,10 @@
 "use client";
 
 import { DisconnectOutlined, InboxOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button } from "antd";
-import { type ReactNode, useState } from "react";
+import { Button, type InputRef } from "antd";
+import { type ReactNode, useRef, useState } from "react";
 
+import { Announcement } from "../../components/Announcement";
 import { AsOf } from "../../components/AsOf";
 import { ButtonLink } from "../../components/ButtonLink";
 import { FailureState } from "../../components/FailureState";
@@ -39,11 +40,36 @@ function Rows({ rows }: { rows: readonly ParcelRow[] }) {
 }
 
 export function ParcelListView(props: ParcelListViewProps) {
+  const { state, rows, paging, noMatch, isFiltered } = props;
+  const { t, plural } = useLanguage();
+  const more = paging.next ? t("list.more") : "";
+  const none = isFiltered || paging.page > 1 ? noMatch.title : t("parcels.empty.title");
+  const found = rows.length > 0 ? `${plural("parcels.found", rows.length)}. ${more}` : none;
+  return (
+    <>
+      <Announcement>
+        {state.kind === "loading"
+          ? t("parcels.loading")
+          : state.kind === "ready"
+            ? found.trim()
+            : ""}
+      </Announcement>
+      <Content {...props} />
+    </>
+  );
+}
+
+function Content(props: ParcelListViewProps) {
   const { state, rows, unsentRows, reload, staleAfter, canBook, isFiltered, paging } = props;
   const { t } = useLanguage();
   const isWide = useIsWide();
   const now = useNow();
   const [isFilterOpen, setIsFilterOpen] = useState(props.startsFiltering);
+  const searchBox = useRef<InputRef>(null);
+  const clear = () => {
+    props.clearFilters();
+    searchBox.current?.focus();
+  };
   const bookButton = canBook ? <BookButton /> : null;
 
   const filterBar = (
@@ -56,6 +82,7 @@ export function ParcelListView(props: ParcelListViewProps) {
       onOpen={setIsFilterOpen}
       onFilter={props.filter}
       onClear={props.clearFilters}
+      searchBox={searchBox}
     />
   );
   const page = (detail: ReactNode, content: ReactNode) => (
@@ -74,7 +101,7 @@ export function ParcelListView(props: ParcelListViewProps) {
 
   if (state.kind === "loading") {
     return page(
-      <p role="status">{t("parcels.loading")}</p>,
+      <p>{t("parcels.loading")}</p>,
       isWide ? <ParcelTableLoading /> : <ParcelCardsLoading />,
     );
   }
@@ -129,11 +156,7 @@ export function ParcelListView(props: ParcelListViewProps) {
           isPart
           Icon={SearchOutlined}
           title={props.noMatch.title}
-          actions={
-            isFiltered ? (
-              <Button onClick={props.clearFilters}>{t("parcels.filter.clear")}</Button>
-            ) : null
-          }
+          actions={isFiltered ? <Button onClick={clear}>{t("parcels.filter.clear")}</Button> : null}
         >
           <p>{props.noMatch.body}</p>
         </StateMessage>

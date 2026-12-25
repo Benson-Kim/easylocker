@@ -13,7 +13,7 @@ export interface PageHeaderProps {
   detail?: ReactNode;
   action?: ReactNode;
   /** Lets a page move focus here when it opens. */
-  headingRef?: Ref<HTMLHeadingElement>;
+  headingRef?: Ref<HTMLHeadingElement> | undefined;
 }
 
 export function BackLink({ href, label }: { href: string; label: string }) {
