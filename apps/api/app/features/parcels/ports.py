@@ -1,6 +1,6 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal, Protocol
 from uuid import UUID
@@ -261,7 +261,9 @@ class PlaceLost:
 
 
 class SellerNotices(Protocol):
-    def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None: ...
+    """Joins a transaction and sends after it."""
+
+    def place_lost(self, notice: PlaceLost, *, event_id: UUID) -> None: ...
 
 
 class PayOnDelivery(Protocol):

@@ -7,7 +7,7 @@ import pytest
 from devdb.identity import done, refusal
 
 from app.features.capacity.wiring import RELEASE_EXPIRED
-from app.features.parcels.consumers import NoNoticeSender, notices_from_settings, parcel_consumers
+from app.features.parcels.consumers import parcel_consumers
 from app.features.parcels.wiring import parcels, secure_place
 from app.partners import PARCEL_PARTNERS
 from app.shared.consumers import Consumers, Lane
@@ -22,7 +22,7 @@ class Notices:
     def __init__(self) -> None:
         self.sent = []
 
-    def place_lost(self, notice, *, message_id, timeout) -> None:
+    def place_lost(self, notice, *, event_id) -> None:
         self.sent.append(notice)
 
 
@@ -30,7 +30,7 @@ class Notices:
 def told(market):
     """Delivers what is waiting and returns what sellers were told."""
     notices = Notices()
-    consumers = Consumers(parcel_consumers(PARCEL_PARTNERS, lambda: notices))
+    consumers = Consumers(parcel_consumers(PARCEL_PARTNERS, lambda uow: notices))
 
     def deliver() -> list:
         service = market.service
@@ -141,12 +141,3 @@ def test_whoever_takes_the_parcel_in_secures_its_place_first(market) -> None:
     with pytest.raises(AppError) as refused:
         take_in()
     assert refused.value.code == "not_possible_in_this_state"
-
-
-def test_a_deployment_without_a_message_provider_does_not_start(monkeypatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://app:x@localhost/x")
-    monkeypatch.setenv("ENVIRONMENT", "production")
-    notices_from_settings.cache_clear()
-    with pytest.raises(NoNoticeSender):
-        notices_from_settings()
-    notices_from_settings.cache_clear()

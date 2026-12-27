@@ -26,11 +26,7 @@ from app.features.pay_on_delivery.domain.record import (
 from app.features.pay_on_delivery.domain.till import SellerTill
 from app.features.pay_on_delivery.ports import (
     ClaimRules,
-    MoneyToSettle,
     PaidParcel,
-    RecipientUpdate,
-    SellerQuestion,
-    SellerReminder,
     UnrecordedPayment,
 )
 from app.features.pay_on_delivery.tables import CodRecordRow, SellerProfileRow
@@ -45,7 +41,6 @@ from app.features.settings.queries import (
     SqlSettingValues,
 )
 from app.shared.errors import StaleVersion
-from app.shared.logs import log_event
 from app.shared.money import Money
 from app.shared.scope import Scope
 from app.shared.tenancy import within
@@ -352,70 +347,4 @@ class TimesFromSettings:
             collect_after_answer=timedelta(
                 hours=value(PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS, moment)
             ),
-        )
-
-
-class LoggedPaymentNotices:
-    """For development. The log says who would have been told, by id, and never a phone, a till
-    or an amount. No provider took anything, so nobody was told."""
-
-    def ask_seller(
-        self, notice: SellerQuestion, *, message_id: UUID, timeout: timedelta
-    ) -> Channel | None:
-        log_event(
-            logger,
-            logging.INFO,
-            "payment_notice.seller_asked",
-            message_id=str(message_id),
-            parcel_id=str(notice.parcel_id),
-        )
-        return None
-
-    def remind_seller(
-        self, notice: SellerReminder, *, message_id: UUID, timeout: timedelta
-    ) -> Channel | None:
-        log_event(
-            logger,
-            logging.INFO,
-            "payment_notice.seller_reminded",
-            message_id=str(message_id),
-            seller_id=str(notice.seller_id),
-            parcel_id=str(notice.parcel_id),
-        )
-        return None
-
-    def update_recipient(
-        self, notice: RecipientUpdate, *, message_id: UUID, timeout: timedelta
-    ) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "payment_notice.recipient_updated",
-            message_id=str(message_id),
-            parcel_id=str(notice.parcel_id),
-            status=notice.status.value,
-        )
-
-    def tell_seller_to_settle(
-        self, notice: MoneyToSettle, *, message_id: UUID, timeout: timedelta
-    ) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "payment_notice.seller_told_to_settle",
-            message_id=str(message_id),
-            seller_id=str(notice.seller_id),
-            parcel_id=str(notice.parcel_id),
-        )
-
-    def tell_recipient_of_settlement(
-        self, notice: MoneyToSettle, *, message_id: UUID, timeout: timedelta
-    ) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "payment_notice.recipient_told_of_settlement",
-            message_id=str(message_id),
-            parcel_id=str(notice.parcel_id),
-            said_repaid=notice.said_repaid,
         )

@@ -7,9 +7,11 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.features.access_grants.queries import locked_since
+from app.features.messages.queries import has_not_heard_of_the_code, reached_nobody
 from app.features.parcels.queries import (
     changed_at,
     is_for_its_recipient,
+    is_going_on,
     standing_still,
 )
 from app.features.settings.queries import (
@@ -42,7 +44,9 @@ class LockedCodes:
         self._now = now
 
     def holds_time_still(self, parcel_id: UUID) -> bool:
-        since = locked_since(self._session, parcel_id)
+        """While no code opens the parcel, or its recipient has not heard of the one that does."""
+        locked = locked_since(self._session, parcel_id)
+        since = locked or has_not_heard_of_the_code(self._session, parcel_id)
         if since is None:
             return False
         hours = SqlSettingValues(self._session).value(GRANTS_LOCKED_HOLDS_HOURS, self._now)
@@ -71,3 +75,6 @@ class WatchedParcels:
     def has_no_code(self, parcel_id: UUID) -> bool:
         is_locked = locked_since(self._session, parcel_id) is not None
         return is_locked and is_for_its_recipient(self._session, parcel_id)
+
+    def reached_nobody(self, parcel_id: UUID) -> bool:
+        return is_going_on(self._session, parcel_id) and reached_nobody(self._session, parcel_id)

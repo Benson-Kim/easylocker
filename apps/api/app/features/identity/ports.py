@@ -175,7 +175,9 @@ class Tokens(Protocol):
 
 
 class Codes(Protocol):
-    def new(self) -> Secret: ...
+    def new(self, code_id: UUID, user_id: UUID) -> Secret:
+        """The digits follow from the key and from an id that nobody else knows, so the same code
+        can be sent once more and is never stored."""
 
     def sign(self, code_id: UUID, user_id: UUID, code: Secret) -> bytes: ...
 
@@ -205,16 +207,18 @@ class SignInLog(Protocol):
 
 @dataclass(frozen=True)
 class SignInCode:
+    id: UUID
     phone: Secret
     code: Secret
     valid_for: timedelta
 
 
 class CodeSender(Protocol):
-    def send(self, message: SignInCode, *, message_id: UUID, timeout: timedelta) -> None: ...
+    """Joins a transaction and sends after it. The code is made at the moment of sending, by
+    whoever sends it."""
+
+    def code_asked(self, user_id: UUID, requested_at: datetime, *, event_id: UUID) -> None: ...
 
 
 class NoticeSender(Protocol):
-    def send_notice(
-        self, phone: Secret, notice: Notice, *, message_id: UUID, timeout: timedelta
-    ) -> None: ...
+    def notice_due(self, user_id: UUID, notice: Notice, *, event_id: UUID) -> None: ...

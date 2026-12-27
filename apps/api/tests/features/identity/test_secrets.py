@@ -1,14 +1,12 @@
-import io
 import json
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
 from argon2 import PasswordHasher
 from devdb.identity import ADMIN_EMAIL, ADMIN_PHONE, GOOD_PASSWORD, done
 
-from app.features.identity.adapters.code_senders import ConsoleCodeSender
 from app.features.identity.adapters.secrets import (
     Argon2Passwords,
     EncryptedTaxIds,
@@ -17,7 +15,7 @@ from app.features.identity.adapters.secrets import (
     UnreadableTaxId,
 )
 from app.features.identity.domain.login_code import LoginCode
-from app.features.identity.ports import SignInCode, TaxId
+from app.features.identity.ports import TaxId
 from app.shared.keys import KeyRing
 from app.shared.secret import Secret
 
@@ -87,6 +85,18 @@ def test_a_code_is_bound_to_its_row_its_person_and_a_key() -> None:
     assert not KeyedCodes(KeyRing.parse(NEW)).matches(stored, code)
 
 
+def test_the_same_code_can_be_made_again_only_with_the_key() -> None:
+    code_id, person = uuid4(), uuid4()
+    code = KeyedCodes(KeyRing.parse(OLD)).new(code_id, person)
+    assert KeyedCodes(KeyRing.parse(OLD)).new(code_id, person) == code
+    others = [
+        KeyedCodes(KeyRing.parse(NEW)).new(code_id, person),
+        KeyedCodes(KeyRing.parse(OLD)).new(uuid4(), person),
+        KeyedCodes(KeyRing.parse(OLD)).new(code_id, uuid4()),
+    ]
+    assert any(other != code for other in others)
+
+
 def test_no_code_matches_the_stand_in() -> None:
     codes = KeyedCodes(KeyRing.parse(OLD))
     decoy = LoginCode.decoy(uuid4(), uuid4(), NOW)
@@ -95,7 +105,8 @@ def test_no_code_matches_the_stand_in() -> None:
 
 
 def test_codes_are_six_digits_and_tokens_are_long_and_different() -> None:
-    codes = {KeyedCodes(KeyRing.parse(OLD)).new().reveal() for _ in range(200)}
+    keyed = KeyedCodes(KeyRing.parse(OLD))
+    codes = {keyed.new(uuid4(), uuid4()).reveal() for _ in range(200)}
     assert all(len(code) == 6 and code.isdigit() for code in codes)
     assert len(codes) > 190
     tokens = {RandomTokens().new()[0].reveal() for _ in range(200)}
@@ -120,21 +131,6 @@ def test_an_old_password_hash_is_strengthened_at_sign_in(service, member, query,
     done(service.try_password(member.email, GOOD_PASSWORD))
     ((stored,),) = query(f"SELECT password_hash FROM \"user\" WHERE phone = '{member.phone}'")  # noqa: S608
     assert "m=19456" in stored
-
-
-class Terminal(io.StringIO):
-    def isatty(self) -> bool:
-        return True
-
-
-def test_the_console_shows_a_code_only_on_a_terminal() -> None:
-    message = SignInCode(Secret(ADMIN_PHONE), Secret("483920"), timedelta(minutes=10))
-    screen, collected = Terminal(), io.StringIO()
-    for output in (screen, collected):
-        sender = ConsoleCodeSender(output)
-        sender.send(message, message_id=uuid4(), timeout=timedelta(seconds=1))
-    assert "483920" in screen.getvalue()
-    assert collected.getvalue() == ""
 
 
 def test_no_code_token_password_or_contact_reaches_the_logs(capsys, service, admin, member) -> None:

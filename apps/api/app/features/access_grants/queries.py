@@ -88,3 +88,29 @@ def locked_since(session: Session, parcel_id: UUID) -> datetime | None:
     )
     found = session.execute(within(newest, row, row.parcel_id == parcel_id)).one_or_none()
     return found.locked_at if found and found.status == GrantStatus.LOCKED.value else None
+
+
+@dataclass(frozen=True)
+class GrantToTell:
+    parcel_id: UUID
+    purpose: GrantPurpose
+
+
+def grant_to_tell(session: Session, grant_id: UUID) -> GrantToTell | None:
+    row = AccessGrantRow
+    statement = select(row.parcel_id, row.purpose)
+    found = session.execute(within(statement, row, row.id == grant_id)).one_or_none()
+    return GrantToTell(found.parcel_id, GrantPurpose(found.purpose)) if found else None
+
+
+def live_handover_code(session: Session, parcel_id: UUID, now: datetime) -> UUID | None:
+    """The grant whose code the recipient can use now."""
+    row = AccessGrantRow
+    statement = select(row.id).where(
+        row.purpose == GrantPurpose.HANDOVER.value,
+        row.status.in_(LIVE_STATUSES),
+        row.expires_at > now,
+    )
+    newest = within(statement, row, row.parcel_id == parcel_id)
+    found: UUID | None = session.scalar(newest.order_by(row.generation.desc(), row.id).limit(1))
+    return found

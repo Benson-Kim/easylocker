@@ -37,6 +37,7 @@ from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
 from app.features.identity.queries import IdentityQueries
 from app.shared.clock import Clock
+from app.shared.keys import KeyRing
 from app.shared.limits import RateLimiter
 from app.shared.ports import Subject
 from app.shared.secret import Secret
@@ -168,6 +169,10 @@ def build_identity(settings: Settings, limiter: RateLimiter) -> Identity:
         limiter=limiter,
         policy=IdentityPolicy(),
     )
+
+
+def sign_in_codes(keys: KeyRing) -> Codes:
+    return KeyedCodes(keys)
 
 
 def code_commands(uow: UnitOfWork, codes: Codes) -> CodeCommands:

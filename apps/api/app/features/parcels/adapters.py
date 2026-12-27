@@ -2,7 +2,7 @@ import logging
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import asdict, dataclass, fields
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -43,7 +43,6 @@ from app.features.parcels.domain.values import (
 )
 from app.features.parcels.ports import (
     PhoneAlreadySavedError,
-    PlaceLost,
     QuoteAlreadyBookedError,
     Sellers,
     TrackingNumberTakenError,
@@ -58,7 +57,6 @@ from app.features.parcels.tables import (
 )
 from app.shared.database import Base
 from app.shared.errors import StaleVersion
-from app.shared.logs import log_event
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
 from app.shared.sensitive import refuse_sensitive
@@ -723,17 +721,3 @@ class SqlSellerRecords:
             up_to=RAISE_AFTER_DELIVERED,
         )
         return SellerRecord(self._sellers.in_good_standing_since(seller_id), delivered)
-
-
-class LoggedNotices:
-    """For development. The log says that a seller would have been told, and which one."""
-
-    def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "seller_notice.place_lost",
-            message_id=str(message_id),
-            seller_id=str(notice.seller_id),
-            parcel_id=str(notice.parcel_id),
-        )

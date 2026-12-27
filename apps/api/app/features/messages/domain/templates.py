@@ -1,0 +1,510 @@
+"""What the messages say. The Swahili is a draft until a reviewer has read it.
+
+A message has one part where that is possible: optional pieces are left out, the least important
+first, until it fits. No text holds a link, and none holds both a code and an amount.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from types import MappingProxyType
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from app.features.messages.domain.kinds import Kind, Language
+from app.features.messages.domain.wording import parts_of
+
+EN, SW = Language.ENGLISH, Language.SWAHILI
+DAYS = MappingProxyType(
+    {
+        EN: ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+        SW: ("Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi", "Jumapili"),
+    }
+)
+MONTHS = MappingProxyType(
+    {
+        EN: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+        SW: ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ago", "Sep", "Okt", "Nov", "Des"],
+    }
+)
+
+
+@dataclass(frozen=True)
+class Piece:
+    """`leave_out` orders the optional pieces: 1 goes first. A piece also goes when one of its
+    fields is empty. `only_with` and `only_without` choose between two ways to say it."""
+
+    text: str
+    leave_out: int | None = None
+    only_with: str | None = None
+    only_without: str | None = None
+
+
+@dataclass(frozen=True)
+class Template:
+    version: int
+    pieces: Mapping[Language, Sequence[Piece]]
+
+
+class MissingField(Exception):
+    """A programming error: a message was asked for without what it has to say."""
+
+
+def _t(
+    english: Sequence[Piece | str], swahili: Sequence[Piece | str], version: int = 1
+) -> Template:
+    def pieces(given: Sequence[Piece | str]) -> tuple[Piece, ...]:
+        return tuple(Piece(item) if isinstance(item, str) else item for item in given)
+
+    return Template(version, MappingProxyType({EN: pieces(english), SW: pieces(swahili)}))
+
+
+def _help(english: str = "Questions?", swahili: str = "Maswali?", leave_out: int = 2) -> Any:
+    return (
+        Piece(f" {english} {{help}}", leave_out),
+        Piece(f" {swahili} {{help}}", leave_out),
+    )
+
+
+_HELP_EN, _HELP_SW = _help()
+_NOT_YOURS_EN, _NOT_YOURS_SW = _help("Not yours?", "Si chako?")
+_NOT_YOU_EN, _NOT_YOU_SW = _help("Not you? Call", "Si wewe? Piga", 1)
+
+TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
+    {
+        Kind.COMING: _t(
+            [
+                "{shop}: parcel {parcel} for you is on its way",
+                Piece(" to {place}", only_with="place"),
+                ".",
+                Piece(" You get your code when it is there.", 3, only_with="place"),
+                Piece(" You get your code before the rider comes.", 3, only_without="place"),
+                Piece(" We never send payment links.", 1),
+                _NOT_YOURS_EN,
+            ],
+            [
+                "{shop}: kifurushi {parcel} chako kiko njiani",
+                Piece(" kwenda {place}", only_with="place"),
+                ".",
+                Piece(" Utapata msimbo kikifika.", 3, only_with="place"),
+                Piece(" Utapata msimbo kabla ya rider kufika.", 3, only_without="place"),
+                Piece(" Hatutumi link za malipo.", 1),
+                _NOT_YOURS_SW,
+            ],
+        ),
+        Kind.CODE_AT_SHOP: _t(
+            [
+                "{shop}: parcel {parcel} is at {place}",
+                Piece(", {landmark}", 3),
+                ".",
+                Piece(" Open {hours}.", 4),
+                " Collect by {until}. Code {code}.",
+                Piece(" Give it only at the counter.", 2),
+                Piece(" Help {help}", 1),
+            ],
+            [
+                "{shop}: kifurushi {parcel} kiko {place}",
+                Piece(", {landmark}", 3),
+                ".",
+                Piece(" Wazi {hours}.", 4),
+                " Chukua kabla ya {until}. Msimbo {code}.",
+                Piece(" Utoe kaunta tu.", 2),
+                Piece(" Msaada {help}", 1),
+            ],
+        ),
+        Kind.CODE_FOR_DOOR: _t(
+            [
+                "{shop}: your code for parcel {parcel} is {code}.",
+                " Give it to the rider only when the parcel is in front of you.",
+                Piece(" We never call to ask for it.", 2),
+                Piece(" Help {help}", 1),
+            ],
+            [
+                "{shop}: msimbo wa kifurushi {parcel} ni {code}.",
+                " Mpe rider ukiwa umekiona kifurushi mbele yako.",
+                Piece(" Hatupigi simu kuuliza msimbo.", 2),
+                Piece(" Msaada {help}", 1),
+            ],
+        ),
+        Kind.CODE_REPLACED: _t(
+            [
+                "{shop}: your new code for parcel {parcel} is {code}. The old one has stopped.",
+                Piece(" It is at {place}.", 3),
+                Piece(" Collect by {until}.", 4),
+                Piece(" We never call to ask for it.", 2),
+                Piece(" Help {help}", 1),
+            ],
+            [
+                "{shop}: msimbo mpya wa kifurushi {parcel} ni {code}. Wa zamani haufanyi kazi.",
+                Piece(" Kiko {place}.", 3),
+                Piece(" Chukua kabla ya {until}.", 4),
+                Piece(" Hatupigi simu kuuliza.", 2),
+                Piece(" Msaada {help}", 1),
+            ],
+        ),
+        Kind.PAY_SELLER: _t(
+            [
+                "{shop}: {amount} is to be paid for parcel {parcel} when you collect it.",
+                Piece(" Look inside first.", 2, only_without="sealed"),
+                " Pay the seller's own number shown there, never us.",
+                Piece(" We never send payment links.", 1),
+            ],
+            [
+                "{shop}: {amount} italipwa kwa kifurushi {parcel} ukikichukua.",
+                Piece(" Kagua ndani kwanza.", 2, only_without="sealed"),
+                " Lipa nambari ya muuzaji utakayoonyeshwa hapo, si sisi.",
+                Piece(" Hatutumi link za malipo.", 1),
+            ],
+        ),
+        Kind.LAST_DAY: _t(
+            [
+                "{shop}: parcel {parcel} is still at {place}. Collect it by {until}.",
+                Piece(" After that it goes back.", 3),
+                Piece(" Use the code we sent you.", 1),
+                Piece(" Need more time? Call {help}", 2),
+            ],
+            [
+                "{shop}: kifurushi {parcel} bado kiko {place}. Kichukue kabla ya {until}.",
+                Piece(" Baadaye kitarudishwa.", 3),
+                Piece(" Tumia msimbo tuliokutumia.", 1),
+                Piece(" Unahitaji muda? Piga {help}", 2),
+            ],
+        ),
+        Kind.LATE: _t(
+            [
+                Piece("{shop}: sorry, parcel {parcel} is late.", only_without="count"),
+                Piece(
+                    "{shop}: sorry, {count} parcels for you are late: {parcels}.", only_with="count"
+                ),
+                " We now expect {day}, but cannot promise it.",
+                Piece(" You need to do nothing. We write when you can collect.", 1),
+                _HELP_EN,
+            ],
+            [
+                Piece("{shop}: samahani, kifurushi {parcel} kimechelewa.", only_without="count"),
+                Piece(
+                    "{shop}: samahani, vifurushi {count} vyako vimechelewa: {parcels}.",
+                    only_with="count",
+                ),
+                " Tunatarajia {day}, lakini hatuwezi kuahidi.",
+                Piece(" Huhitaji kufanya chochote. Tutakuandikia.", 1),
+                _HELP_SW,
+            ],
+        ),
+        Kind.GOING_BACK: _t(
+            [
+                "{shop}: parcel {parcel} is not waiting for you any more.",
+                " It goes back to the seller.",
+                Piece(" You owe us nothing.", 1),
+                _HELP_EN,
+            ],
+            [
+                "{shop}: kifurushi {parcel} hakikusubiri tena. Kinarudishwa kwa muuzaji.",
+                Piece(" Hudaiwi chochote na sisi.", 1),
+                _HELP_SW,
+            ],
+        ),
+        Kind.FEE_RETURNED: _t(
+            [
+                "EasyLocker: we send back {amount} for parcel {parcel}, the same way it was paid.",
+                Piece(" You need to do nothing.", 1),
+                _HELP_EN,
+            ],
+            [
+                "EasyLocker: tunarudisha {amount} za kifurushi {parcel}",
+                " kwa njia ile ile ya malipo.",
+                Piece(" Huhitaji kufanya chochote.", 1),
+                _HELP_SW,
+            ],
+        ),
+        Kind.CODE_LOCKED: _t(
+            [
+                "{shop}: wrong codes were typed for parcel {parcel}, so its code is locked.",
+                " It is safe and you lose no time. We call you.",
+                Piece(" We never ask for a code or PIN.", 1),
+                _HELP_EN,
+            ],
+            [
+                "{shop}: msimbo wa kifurushi {parcel} umefungwa kwa sababu ya makosa.",
+                " Kiko salama na hupotezi muda. Tutakupigia.",
+                Piece(" Hatuulizi msimbo wala PIN.", 1),
+                _HELP_SW,
+            ],
+        ),
+        Kind.PAYMENT_WAITS: _t(
+            [
+                "{shop}: the seller has not confirmed your payment for parcel {parcel} yet.",
+                " Wait or go: it stays safe and you lose no time.",
+                Piece(" Do not pay again.", 3),
+                _HELP_EN,
+            ],
+            [
+                "{shop}: muuzaji bado hajathibitisha malipo ya kifurushi {parcel}.",
+                " Subiri au nenda: kiko salama na hupotezi muda.",
+                Piece(" Usilipe tena.", 3),
+                _HELP_SW,
+            ],
+        ),
+        Kind.PAYMENT_WAIT_ENDED: _t(
+            [
+                "{shop}: we could not reach the seller about your payment for parcel {parcel}.",
+                " Your days to collect go on now.",
+                Piece(" Call us: {help}", 1),
+            ],
+            [
+                "{shop}: hatukumpata muuzaji kuhusu malipo ya kifurushi {parcel}.",
+                " Siku zako za kukichukua zinaendelea sasa.",
+                Piece(" Tupigie: {help}", 1),
+            ],
+        ),
+        Kind.PAYMENT_CAME: _t(
+            [
+                "{shop}: the seller has your payment for parcel {parcel}. You can collect it now",
+                " with your code.",
+                _HELP_EN,
+            ],
+            [
+                "{shop}: muuzaji amepokea malipo ya kifurushi {parcel}. Kichukue sasa",
+                " kwa msimbo wako.",
+                _HELP_SW,
+            ],
+        ),
+        Kind.PAYMENT_NOT_FOUND: _t(
+            [
+                "{shop}: the seller does not see your payment for parcel {parcel}.",
+                " Send them your M-Pesa message.",
+                Piece(" Do not pay again before that.", 3),
+                _HELP_EN,
+            ],
+            [
+                "{shop}: muuzaji haoni malipo yako ya kifurushi {parcel}.",
+                " Mtumie ujumbe wako wa M-Pesa.",
+                Piece(" Usilipe tena kabla ya hapo.", 3),
+                _HELP_SW,
+            ],
+        ),
+        Kind.PAYMENT_WAIVED: _t(
+            [
+                "{shop}: the seller lets you have parcel {parcel} without paying there.",
+                " Collect it with your code.",
+                _HELP_EN,
+            ],
+            [
+                "{shop}: muuzaji amekubali uchukue kifurushi {parcel} bila kulipa hapo.",
+                " Kichukue kwa msimbo wako.",
+                _HELP_SW,
+            ],
+        ),
+        Kind.MONEY_TO_COME_BACK: _t(
+            [
+                "{shop}: you did not get parcel {parcel}, and you said that you paid.",
+                " The seller has to answer for that money. We follow it up.",
+                _HELP_EN,
+            ],
+            [
+                "{shop}: hukupata kifurushi {parcel}, na ulisema umelipa.",
+                " Muuzaji anapaswa kujibu kuhusu pesa hizo. Tunafuatilia.",
+                _HELP_SW,
+            ],
+        ),
+        Kind.MONEY_SAID_REPAID: _t(
+            [
+                "{shop}: the seller says they paid you back for parcel {parcel}.",
+                " Look in your own M-Pesa.",
+                Piece(" Not there? Call {help}", 1),
+            ],
+            [
+                "{shop}: muuzaji anasema amekurudishia pesa za kifurushi {parcel}.",
+                " Angalia M-Pesa yako mwenyewe.",
+                Piece(" Hazipo? Piga {help}", 1),
+            ],
+        ),
+        Kind.CODE_FOR_PICK_UP: _t(
+            [
+                "EasyLocker: code {code} for the pick-up of parcel {parcel}.",
+                " Give it to the rider when you hand the parcel over, not before.",
+            ],
+            [
+                "EasyLocker: msimbo {code} wa kuchukuliwa kwa kifurushi {parcel}.",
+                " Mpe rider unapokabidhi kifurushi, si kabla.",
+            ],
+        ),
+        Kind.CODE_FOR_RETURN: _t(
+            [
+                "EasyLocker: parcel {parcel} comes back to you. Code {code}.",
+                " Give it only when the parcel is in your hands.",
+            ],
+            [
+                "EasyLocker: kifurushi {parcel} kinarudi kwako. Msimbo {code}.",
+                " Utoe tu ukiwa umekishika kifurushi.",
+            ],
+        ),
+        Kind.LATE_TO_BUYERS: _t(
+            [
+                Piece("EasyLocker: sorry, your parcel {parcel} is late.", only_without="count"),
+                Piece(
+                    "EasyLocker: sorry, {count} of your parcels are late: {parcels}.",
+                    only_with="count",
+                ),
+                " We now expect {day}, but cannot promise it.",
+                Piece(" We write to the buyers too.", 2),
+                Piece(" Questions? {help}", 1),
+            ],
+            [
+                Piece(
+                    "EasyLocker: samahani, kifurushi {parcel} kimechelewa.", only_without="count"
+                ),
+                Piece(
+                    "EasyLocker: samahani, vifurushi vyako {count} vimechelewa: {parcels}.",
+                    only_with="count",
+                ),
+                " Tunatarajia {day}, lakini hatuwezi kuahidi.",
+                Piece(" Tunawaandikia wanunuzi pia.", 2),
+                Piece(" Maswali? {help}", 1),
+            ],
+        ),
+        Kind.PAYMENT_ASKED: _t(
+            [
+                "EasyLocker: the buyer of parcel {parcel} says they paid {amount}",
+                Piece(" to your number ending {till}", 3),
+                ".",
+                Piece(" They said so on {said_at}.", 2),
+                " Look in your own M-Pesa, then answer in EasyLocker.",
+            ],
+            [
+                "EasyLocker: mnunuzi wa kifurushi {parcel} anasema amelipa {amount}",
+                Piece(" kwa nambari yako inayoishia {till}", 3),
+                ".",
+                Piece(" Alisema {said_at}.", 2),
+                " Angalia M-Pesa yako, kisha ujibu kwenye EasyLocker.",
+            ],
+        ),
+        Kind.PAYMENT_REMINDER: _t(
+            [
+                "EasyLocker: the buyer of parcel {parcel} is still waiting. They say they paid",
+                " {amount}. Look in your own M-Pesa and answer in EasyLocker now.",
+            ],
+            [
+                "EasyLocker: mnunuzi wa kifurushi {parcel} bado anasubiri. Anasema amelipa",
+                " {amount}. Angalia M-Pesa yako na ujibu kwenye EasyLocker sasa.",
+            ],
+        ),
+        Kind.MONEY_TO_PAY_BACK: _t(
+            [
+                "EasyLocker: parcel {parcel} did not reach its buyer,",
+                " who says they paid you {amount}.",
+                " Say in EasyLocker what happened to it.",
+                Piece(" If you have it, pay it back.", 1),
+            ],
+            [
+                "EasyLocker: kifurushi {parcel} hakikumfikia mnunuzi,",
+                " anayesema alikulipa {amount}.",
+                " Eleza kwenye EasyLocker.",
+                Piece(" Kama unazo, mrudishie.", 1),
+            ],
+        ),
+        Kind.PLACE_LOST: _t(
+            [
+                "EasyLocker: no place is kept for parcel {parcel} any more. It is still booked.",
+                " Choose a place again in EasyLocker before you bring it.",
+            ],
+            [
+                "EasyLocker: nafasi ya kifurushi {parcel} haijahifadhiwa tena. Oda bado ipo.",
+                " Chagua mahali tena kwenye EasyLocker kabla ya kukileta.",
+            ],
+        ),
+        Kind.SIGN_IN_CODE: _t(
+            [
+                "{code} is your EasyLocker sign-in code. It works for {minutes} minutes.",
+                " Tell it to nobody, not even us.",
+            ],
+            [
+                "{code} ni msimbo wako wa kuingia EasyLocker. Unafanya kazi kwa dakika {minutes}.",
+                " Usimwambie mtu yeyote, hata sisi.",
+            ],
+        ),
+        Kind.PASSWORD_CHANGED: _t(
+            ["EasyLocker: your email and password were changed.", _NOT_YOU_EN],
+            ["EasyLocker: barua pepe na nenosiri lako vimebadilishwa.", _NOT_YOU_SW],
+        ),
+        Kind.EMAIL_NOT_ACCEPTED: _t(
+            [
+                "EasyLocker: your email and password were not changed, because this address cannot",
+                " be used for your account. Try another one.",
+                _NOT_YOU_EN,
+            ],
+            [
+                "EasyLocker: barua pepe na nenosiri havikubadilishwa, kwa sababu anwani hii",
+                " haiwezi kutumika. Jaribu nyingine.",
+                _NOT_YOU_SW,
+            ],
+        ),
+        Kind.TILL_CHANGED: _t(
+            [
+                "EasyLocker: the number your buyers pay to was set or changed.",
+                Piece(" If this was not you, call {help} now.", 1),
+            ],
+            [
+                "EasyLocker: nambari ambayo wanunuzi wako hulipa imewekwa au imebadilishwa.",
+                Piece(" Kama si wewe, piga {help} sasa.", 1),
+            ],
+        ),
+    }
+)
+
+
+@dataclass(frozen=True)
+class Rendered:
+    text: str
+    version: int
+
+    @property
+    def parts(self) -> int:
+        return parts_of(self.text)
+
+
+def render(kind: Kind, language: Language, fields: Mapping[str, Any], zone: ZoneInfo) -> Rendered:
+    """`fields` may hold moments and days. Times are always those of the place."""
+    template = TEMPLATES[kind]
+    said = {name: _said(value, language, zone) for name, value in fields.items()}
+    kept = [piece for piece in template.pieces[language] if _fits(piece, said)]
+    while True:
+        text = "".join(piece.text.format_map(_Fields(said)) for piece in kept)
+        optional = [piece for piece in kept if piece.leave_out is not None]
+        if parts_of(text) == 1 or not optional:
+            return Rendered(text, template.version)
+        kept.remove(min(optional, key=lambda piece: piece.leave_out or 0))
+
+
+class _Fields(dict[str, str | None]):
+    def __missing__(self, name: str) -> str:
+        raise MissingField(name)
+
+
+def _fits(piece: Piece, said: Mapping[str, str | None]) -> bool:
+    if piece.only_with is not None and not said.get(piece.only_with):
+        return False
+    if piece.only_without is not None and said.get(piece.only_without):
+        return False
+    return piece.leave_out is None or all(said.get(name) for name in _names_in(piece.text))
+
+
+def _names_in(text: str) -> list[str]:
+    return [part.split("}")[0] for part in text.split("{")[1:]]
+
+
+def _said(value: Any, language: Language, zone: ZoneInfo) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        local = value.astimezone(zone)
+        return f"{_day(local.date(), language)} {local:%H:%M}"
+    if isinstance(value, date):
+        return _day(value, language)
+    if isinstance(value, Mapping):
+        return str(value[language.value])
+    return str(value)
+
+
+def _day(day: date, language: Language) -> str:
+    return f"{DAYS[language][day.weekday()]} {day.day} {MONTHS[language][day.month - 1]}"

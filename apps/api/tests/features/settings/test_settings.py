@@ -5,6 +5,7 @@ import pytest
 from devdb.places import Places
 
 from app.features.settings.domain.registry import REGISTRY
+from app.features.settings.domain.values import DayList, InvalidSettingValue, SupportPhone
 from app.features.settings.fakes import InMemorySettings
 from app.features.settings.queries import (
     CAPACITY_RESERVATION_HOURS,
@@ -124,7 +125,8 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
     }
     watch = {name for name in REGISTRY if name.startswith("watch.")}
     paying = {name for name in REGISTRY if name.startswith("pay_on_delivery.")}
-    assert used == custody | windows | grants | paying | watch | {
+    messages = {name for name in REGISTRY if name.startswith("messages.")}
+    assert used == custody | windows | grants | paying | watch | messages | {
         HOURS,
         "bookings.per_person_per_minute",
         "bookings.per_seller_per_minute",
@@ -167,3 +169,34 @@ def test_every_default_obeys_its_own_rule() -> None:
         key.parse(key.default)
         with pytest.raises(AppError):
             key.parse(object())
+
+
+@pytest.mark.parametrize(
+    ("typed", "kept"),
+    [
+        ("0712 345 678", "0712345678"),
+        ("+254 712 345678", "0712345678"),
+        ("254712345678", "0712345678"),
+        ("0800 123 456", "0800123456"),
+        ("", ""),
+    ],
+)
+def test_a_support_number_is_kept_as_people_dial_it(typed, kept) -> None:
+    assert SupportPhone().parse(typed) == kept
+
+
+@pytest.mark.parametrize("typed", ["*000#", "12", "+40712345678", "0712345678 or 0722", 5, None])
+def test_what_people_cannot_dial_is_no_support_number(typed) -> None:
+    with pytest.raises(InvalidSettingValue):
+        SupportPhone().parse(typed)
+
+
+@pytest.mark.parametrize("typed", ["12-25 02-29 2027-03-26", ""])
+def test_closed_days_are_dates(typed) -> None:
+    assert DayList().parse(typed) == typed
+
+
+@pytest.mark.parametrize("typed", ["25-12", "2027-02-29", "Christmas", "12/25", 1, "12-25 " * 80])
+def test_what_is_no_date_is_no_closed_day(typed) -> None:
+    with pytest.raises(InvalidSettingValue):
+        DayList().parse(typed)

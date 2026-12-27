@@ -34,6 +34,7 @@ class Permission(str, Enum):
     LOCATIONS_READ = "locations.read"
     MANIFESTS_DISPATCH = "manifests.dispatch"
     MANIFESTS_READ = "manifests.read"
+    MESSAGES_READ = "messages.read"
     NOTIFICATIONS_READ = "notifications.read"
     ORGANISATIONS_READ = "organisations.read"
     ORGANISATIONS_REGISTER = "organisations.register"

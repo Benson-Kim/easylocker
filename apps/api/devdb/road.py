@@ -4,7 +4,6 @@ with the partners of a running system."""
 
 import json
 from dataclasses import dataclass, field
-from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -14,13 +13,13 @@ from app.features.access_grants.ports import CodeMessage
 from app.features.access_grants.wiring import EXPIRE_OVERDUE
 from app.features.custody.consumers import custody_consumers
 from app.features.custody.wiring import custody_jobs
-from app.features.parcels.adapters import LoggedNotices
 from app.features.parcels.consumers import parcel_consumers
 from app.shared.consumers import Consumers, Lane
 from app.shared.jobs import Job
 from app.shared.uow import Transactions
 from devdb.custody import in_ms
 from devdb.identity import Person, Service, done
+from devdb.telling import NobodyIsTold, opened_for
 from device_sim.device import CodeResult, DeviceIdentity, DeviceKind, Pairing, SimulatedDevice
 from device_sim.entropy import SeededEntropy
 from device_sim.errors import LinkUnreachableError
@@ -43,10 +42,10 @@ class Inbox:
     messages: list[CodeMessage] = field(default_factory=list)
     locked: list[str] = field(default_factory=list)
 
-    def send(self, message: CodeMessage, *, message_id: UUID, timeout: timedelta) -> None:
+    def send(self, message: CodeMessage, *, message_id: UUID) -> None:
         self.messages.append(message)
 
-    def tell_locked(self, parcel_id: UUID, *, message_id: UUID, timeout: timedelta) -> None:
+    def tell_locked(self, parcel_id: UUID, *, message_id: UUID) -> None:
         self.locked.append(str(parcel_id))
 
     def codes(self, parcel: str, purpose: str) -> list[str]:
@@ -163,10 +162,11 @@ class Road:
         self.operations = operations
         self.inbox = Inbox()
         self.entropy = SeededEntropy("road")
-        delivery = GrantDelivery(service.app.state.access_grant_tools, self.inbox)
+        tools = service.app.state.access_grant_tools
+        delivery = GrantDelivery(tools, opened_for(tools, self.inbox))
         self._consumers = Consumers(
             [
-                *parcel_consumers(service.app.state.parcel_partners, LoggedNotices),
+                *parcel_consumers(service.app.state.parcel_partners, lambda uow: NobodyIsTold()),
                 *custody_consumers(service.app.state.custody_partners, code_locked=CODE_LOCKED),
                 *access_grant_consumers(lambda: delivery),
             ]

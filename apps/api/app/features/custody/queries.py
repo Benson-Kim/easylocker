@@ -226,7 +226,11 @@ def unconfirmed_since(session: Session, before: datetime, limit: int) -> list[UU
 def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -> list[UUID]:
     """Those that end by themselves, in the order of their ids."""
     row = CustodyExceptionRow
-    kinds = (ExceptionKind.CODE_LOCKED.value, ExceptionKind.STANDING_STILL.value)
+    kinds = (
+        ExceptionKind.CODE_LOCKED.value,
+        ExceptionKind.STANDING_STILL.value,
+        ExceptionKind.MESSAGE_NOT_DELIVERED.value,
+    )
     statement = select(row.id).where(row.status != "resolved", row.kind.in_(kinds))
     if after is not None:
         statement = statement.where(row.id > after)

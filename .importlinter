@@ -339,3 +339,22 @@ forbidden_modules =
     app.features.locations.domain
     app.features.pricing.domain
 allow_indirect_imports = True
+
+[importlinter:contract:messages-know-only-settings]
+name = Messages read settings and learn what they are about only through ports
+type = forbidden
+source_modules =
+    app.features.messages
+forbidden_modules =
+    app.features.access_grants
+    app.features.approvals
+    app.features.capacity
+    app.features.custody
+    app.features.devices
+    app.features.identity
+    app.features.locations
+    app.features.parcels
+    app.features.pay_on_delivery
+    app.features.payments
+    app.features.pricing
+    app.features.unlock_commands

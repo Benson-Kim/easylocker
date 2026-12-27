@@ -159,6 +159,10 @@ class Watched(Protocol):
     def has_no_code(self, parcel_id: UUID) -> bool:
         """The recipient's code was locked and nobody has made another."""
 
+    def reached_nobody(self, parcel_id: UUID) -> bool:
+        """A message about the parcel, which has not ended, did not arrive, and nothing later
+        did."""
+
 
 class PaperCodes(Protocol):
     def is_printed(self, code: str, handover_id: UUID, parcel_id: UUID) -> bool:

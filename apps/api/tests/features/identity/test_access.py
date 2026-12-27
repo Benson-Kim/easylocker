@@ -10,7 +10,7 @@ from fastapi.routing import APIRoute
 from app.features.identity.domain.roles import RULES, OrganisationKind, Role, access_of
 from app.main import FEATURE_ROUTERS
 from app.shared.access import Permission
-from app.shared.http.access import DEVICE, PUBLIC, SIGNED_IN, access_rule
+from app.shared.http.access import DEVICE, PROVIDER, PUBLIC, SIGNED_IN, access_rule
 
 ROUTES = {
     "POST /sign-in/password": PUBLIC,
@@ -126,10 +126,19 @@ ROUTES = {
     "POST /access-grants/{grant_id}/resend": "access_grants.manage",
     "POST /access-grants/{grant_id}/replace": "access_grants.manage",
     "POST /parcels/{parcel_id}/collect-code/resend": "access_grants.resend_own",
+    "GET /parcels/{parcel_id}/messages": "messages.read",
+    "GET /messages": "messages.read",
+    "GET /messages/summary": "messages.read",
+    "POST /message-reports/{provider}/{secret}": PROVIDER,
+    "POST /recipient/sent-messages": PUBLIC,
+    "PUT /recipient/message-preferences": PUBLIC,
+    "GET /recipient/contact": PUBLIC,
 }
 """Who may call each route. A new route is added here, so its rule is a decision someone made."""
 
-GUARDED = [route for route, rule in ROUTES.items() if rule not in {PUBLIC, SIGNED_IN, DEVICE}]
+GUARDED = [
+    route for route, rule in ROUTES.items() if rule not in {PUBLIC, SIGNED_IN, DEVICE, PROVIDER}
+]
 
 
 def rules_of(dependant: Dependant) -> Iterator[str]:
@@ -172,7 +181,8 @@ def path_for(route: str, person) -> tuple[str, str]:
 
 
 def test_nobody_gets_in_without_signing_in(service, admin) -> None:
-    for route in (route for route, rule in ROUTES.items() if rule != PUBLIC):
+    """A provider that is not one finds nothing at its address."""
+    for route in (route for route, rule in ROUTES.items() if rule not in {PUBLIC, PROVIDER}):
         method, path = path_for(route, admin)
         for token in (None, "x" * 43):
             response = service.send(method, path, {} if method != "GET" else None, token=token)

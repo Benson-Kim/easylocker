@@ -14,6 +14,9 @@ from app.features.access_grants.wiring import (
 from app.features.capacity.wiring import capacity_commands
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.wiring import DeviceRegistry
+from app.features.identity.ports import Codes
+from app.features.identity.wiring import sign_in_codes
+from app.features.messages.wiring import MessagePartners
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import TillPartners, claiming
 from app.features.settings.queries import SqlSettingValues
@@ -21,6 +24,7 @@ from app.features.settings.wiring import setting_commands
 from app.partners.booking import BookableQuotes
 from app.partners.custody import ParcelFacts, ParcelsForCustody
 from app.partners.devices import AnsweredBySellers, RegisteredDevices, sender_of
+from app.partners.messages import ParcelStories, ProvenRecipients, WhatIsTrue
 from app.partners.not_built import NoCompartments, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
@@ -104,3 +108,21 @@ def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPa
         payments=AnsweredBySellers,
         signer=PlatformSigner(signing_secret),
     )
+
+
+@lru_cache
+def sign_in_codes_from_settings() -> Codes:
+    return sign_in_codes(CodeSettings().login_code_key_ring)
+
+
+def message_partners(
+    tools: Callable[[], AccessGrantTools], codes: Callable[[], Codes]
+) -> MessagePartners:
+    return MessagePartners(
+        facts=lambda uow: WhatIsTrue(uow, tools(), codes()),
+        parcels=ParcelStories,
+        recipients=ProvenRecipients,
+    )
+
+
+MESSAGE_PARTNERS = message_partners(grant_tools_from_settings, sign_in_codes_from_settings)

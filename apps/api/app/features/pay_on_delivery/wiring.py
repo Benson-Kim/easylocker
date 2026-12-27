@@ -150,6 +150,8 @@ def seller_question(
         return None
     return SellerQuestion(
         parcel_id,
+        record.seller_id,
+        person_id,
         contact[0],
         record.expected,
         record.payee_till[-2:] if record.payee_till else None,

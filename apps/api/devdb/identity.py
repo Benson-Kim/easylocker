@@ -3,17 +3,17 @@
 from collections.abc import Callable
 from copy import copy
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import datetime
 from itertools import count
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from app.features.identity.commands.first_admin import CreateFirstAdmin
-from app.features.identity.consumers import CodeDelivery, notice_consumer, sign_in_code_consumer
+from app.features.identity.consumers import notice_consumer, sign_in_code_consumer
 from app.features.identity.domain.notices import Notice
 from app.features.identity.domain.roles import Role
 from app.features.identity.domain.staff import STAFF_ROLES
@@ -24,9 +24,10 @@ from app.shared.http.kernel import Kernel
 from app.shared.rate_limits import LocalRateLimiter
 from app.shared.request_context import Actor, RequestContext
 from app.shared.secret import Secret
-from app.shared.uow import Transactions
+from app.shared.uow import Transactions, UnitOfWork
 from devdb.clock import FrozenClock
 from devdb.limits import NoLimits
+from devdb.telling import OpenedSignIn
 from worker.delivery import LaneWorker
 
 GOOD_PASSWORD = "correct horse battery"  # noqa: S105
@@ -40,14 +41,6 @@ class Outbox:
     def __init__(self) -> None:
         self.sent: list[SignInCode] = []
         self.notices: list[tuple[str, Notice]] = []
-
-    def send(self, message: SignInCode, *, message_id: UUID, timeout: timedelta) -> None:
-        self.sent.append(message)
-
-    def send_notice(
-        self, phone: Secret, notice: Notice, *, message_id: UUID, timeout: timedelta
-    ) -> None:
-        self.notices.append((phone.reveal(), notice))
 
     @property
     def code(self) -> str:
@@ -152,10 +145,10 @@ class Service:
         return self.client.request(method, path, json=body, headers=headers)
 
     def deliver_codes(self) -> int:
-        tools = CodeDelivery(self.identity.codes, self.phone)
-        consumers = Consumers(
-            [sign_in_code_consumer(lambda: tools), notice_consumer(lambda: self.phone)]
-        )
+        def opened(uow: UnitOfWork) -> OpenedSignIn:
+            return OpenedSignIn(uow, self.identity.codes, self.phone)
+
+        consumers = Consumers([sign_in_code_consumer(opened), notice_consumer(opened)])
         transactions = Transactions(self.kernel.transactions.sessions, consumers)
         worker = LaneWorker(transactions, consumers, self.clock, lane=Lane.CODE)
         delivered = 0

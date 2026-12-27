@@ -26,6 +26,7 @@ class ExceptionKind(str, Enum):
     COLLECTED_AFTER_CANCEL = "collected_after_cancel"
     CODE_LOCKED = "code_locked"
     STANDING_STILL = "standing_still"
+    MESSAGE_NOT_DELIVERED = "message_not_delivered"
 
 
 CONFLICTS = frozenset(

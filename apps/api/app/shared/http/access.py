@@ -12,6 +12,7 @@ ACCESS_RULE = "access_rule"
 PUBLIC = "public"
 SIGNED_IN = "signed_in"
 DEVICE = "device"
+PROVIDER = "provider"
 
 
 def _declared(check: Callable[..., None], rule: str) -> Any:
@@ -52,6 +53,15 @@ def signed_by_a_device() -> Any:
         return None
 
     return _declared(check, DEVICE)
+
+
+def called_by_a_provider() -> Any:
+    """As above, for a company that sends us reports."""
+
+    def check() -> None:
+        return None
+
+    return _declared(check, PROVIDER)
 
 
 def access_rule(dependency: object) -> str | None:

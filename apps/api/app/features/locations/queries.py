@@ -413,6 +413,7 @@ class DirectoryEntry:
     kind: LocationKind
     name: str
     area: str
+    landmark: str | None
     status: str
     organisation_id: UUID
     accepts_parcels: bool
@@ -446,6 +447,7 @@ def directory(session: Session, locations: Collection[UUID], at: datetime) -> li
             kind=LocationKind(row.kind),
             name=row.name,
             area=row.area,
+            landmark=row.landmark,
             status=row.status,
             organisation_id=row.organisation_id,
             accepts_parcels=to_location(row).accepts_new_parcels and terms_id is not None,
