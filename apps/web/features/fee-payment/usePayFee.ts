@@ -86,6 +86,8 @@ export function usePayFee({ port, purpose, online, startsAt }: PayFeeOptions) {
   const unfinished = offer?.unfinished ?? null;
   const payment = started ?? (unfinished?.id === leftBehind ? null : unfinished);
   const start = (method: MethodKind, by: FeePayment["way"]) => {
+    // The fee may have been read again since. Another amount would be another payment.
+    if (isUnknown) return void starting.again();
     if (!offer) return;
     if (by === "prompt" && !isPhone(payerPhone)) {
       setIsPhoneBad(true);

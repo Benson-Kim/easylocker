@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -11,6 +11,7 @@ import {
   field,
   lost,
   NOW,
+  pageElement,
   press,
   refused,
   setScreen,
@@ -145,6 +146,24 @@ describe("starting", () => {
     const keys = start.mock.calls.map(([, key]) => key);
     expect(keys[0]).toBe(keys[1]);
     expect(await heading("Check your phone")).toBeTruthy();
+  });
+
+  test("asking again is about the same payment, although the fee was read again and has changed", async () => {
+    start.mockRejectedValueOnce(lost());
+    const port = { offer, start, read };
+    const page = (online: boolean) =>
+      pageElement(createElement(PayFee, { port, purpose: due, online }));
+    const { rerender } = render(page(true));
+    await press(await screen.findByRole("button", { name: "Next" }));
+    await press(await screen.findByRole("button", { name: "Send the prompt" }));
+    await screen.findByText("We do not know if this payment has started");
+    offer.mockResolvedValue(fresh({ total: kes(1_750) }));
+    const reads = offer.mock.calls.length;
+    rerender(page(false));
+    rerender(page(true));
+    await waitFor(() => expect(offer.mock.calls.length).toBeGreaterThan(reads));
+    await press(button("Check again"));
+    expect(start.mock.calls[1]).toEqual(start.mock.calls[0]);
   });
 
   test("an amount that changed meanwhile is shown, old and new, before anything is paid", async () => {
