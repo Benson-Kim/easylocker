@@ -165,6 +165,9 @@ describe("allow-list", () => {
     ["GET", "/http://evil.example/"],
     ["POST", "/session"],
     ["PATCH", `/parcels/${ID}`],
+    ["GET", `/pay-on-delivery/${ID}`],
+    ["POST", "/pay-on-delivery/till/confirm"],
+    ["GET", `/pay-on-delivery/${ID}/confirm`],
   ])("%s %s is not forwarded", async (method, path) => {
     const { answer, upstream } = open();
     const headers = { origin: ORIGIN, "content-type": "application/json" };
@@ -173,6 +176,34 @@ describe("allow-list", () => {
     );
     expect(response.status).toBe(404);
     expect(upstream).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["GET", "/pay-on-delivery?status=CLAIMED_PAID&limit=25&cursor=a"],
+    ["GET", "/pay-on-delivery/till"],
+    ["PUT", "/pay-on-delivery/till"],
+    ["POST", `/pay-on-delivery/${ID}/confirm`],
+    ["POST", `/pay-on-delivery/${ID}/dispute`],
+    ["POST", `/pay-on-delivery/${ID}/waive`],
+  ])("%s %s goes on with the session, and only with one", async (method, path) => {
+    const headers = { origin: ORIGIN, "content-type": "application/json" };
+    const body = method === "GET" ? undefined : "{}";
+    const { answer, upstream } = open();
+    const signedOut = request(method, path, { ...headers, cookie: "language=en" }, body);
+    expect((await answer(signedOut)).status).toBe(401);
+    expect(upstream).not.toHaveBeenCalled();
+    await answer(request(method, path, headers, body));
+    expect(String(upstream.mock.calls[0]?.[0])).toBe(`http://api.internal:8000${path}`);
+  });
+
+  test("a till is never written to the log", async () => {
+    const { answer, upstream, entries } = open();
+    const headers = { origin: ORIGIN, "content-type": "application/json" };
+    const body = JSON.stringify({ version: 0, till: "111111" });
+    await answer(request("PUT", "/pay-on-delivery/till", headers, body));
+    expect(upstream.mock.calls[0]?.[1].body).toBe(body);
+    expect(entries).toHaveLength(1);
+    expect(JSON.stringify(entries)).not.toContain("111111");
   });
 
   test("only query names the route knows go on", async () => {

@@ -88,9 +88,9 @@ export type Section = (typeof SECTIONS)[number];
 export const STEPS = [...SECTIONS, "review"] as const;
 export type Step = (typeof STEPS)[number];
 
-/** What is really asked for this parcel, in order. Where nothing can be paid, that step is gone. */
+/** What is really asked for this parcel, in order. A locker takes no payment, so that step goes. */
 export const stepsFor = (form: BookingForm, rules: BookingRules): readonly Step[] =>
-  STEPS.filter((step) => step !== "payment" || whyNoPayment(form, rules) === null);
+  STEPS.filter((step) => step !== "payment" || whyNoPayment(form, rules) !== "locker");
 export type Field = Exclude<
   keyof BookingForm,
   "saved" | "kind" | "isDroppedOff" | "sizePreset" | "weightBand"
@@ -187,18 +187,21 @@ const isBlank = (text: string) => text.trim() === "";
 export function whyNoPayment(
   { kind }: Pick<BookingForm, "kind">,
   { payOnDelivery }: Pick<BookingRules, "payOnDelivery">,
-): "locker" | "notYet" | null {
-  if (!payOnDelivery) return "notYet";
+): "locker" | "noTill" | null {
   // No person hands the parcel over at a locker, so nobody can look at the payment there.
-  return kind === "LOCKER" ? "locker" : null;
+  if (kind === "LOCKER") return "locker";
+  return payOnDelivery === false ? "noTill" : null;
 }
 
 /** What the server decides and the form is checked against. Null while it is not known. */
 export interface BookingRules {
   areas: readonly string[] | null;
   goods: RefusedGoodsList | null;
-  /** False until a payment on delivery can be confirmed. Nothing is offered or sent till then. */
-  payOnDelivery: boolean;
+  /**
+   * Whether the server takes pay on delivery from this seller now, which needs a till. Null while
+   * nobody knows: an amount may then be typed, and the server decides when it is sent.
+   */
+  payOnDelivery: boolean | null;
 }
 const nothingKnown: BookingRules = { areas: null, goods: null, payOnDelivery: true };
 

@@ -24,6 +24,7 @@ const parcel = (n: number, more: Partial<ParcelSummary> = {}): ParcelSummary => 
   status: "IN_LOCKER",
   deliveryUnconfirmed: false,
   payOnDelivery: { minor: 240_000, currency: "KES" },
+  payOnDeliveryStatus: null,
   bookedAt: Date.parse("2026-12-22T07:00:00Z"),
   ...more,
 });
@@ -281,3 +282,26 @@ describe("finding a parcel", () => {
     expect(screen.queryByRole("button", { name: "4" })).toBeNull();
   });
 });
+
+test.each(["phone", "wide"] as const)(
+  "a %s shows what became of each payment, and a claim as unchecked",
+  async (size) => {
+    setScreen(size);
+    load.mockResolvedValue(
+      page({
+        parcels: [
+          parcel(1, { status: "AT_POINT", payOnDeliveryStatus: "CLAIMED_PAID" }),
+          parcel(2, { payOnDeliveryStatus: "CONFIRMED" }),
+          parcel(3, { status: "RETURNED", payOnDeliveryStatus: "CLAIMED_PAID" }),
+        ],
+      }),
+    );
+    open();
+    expect(await screen.findByText("Seller confirmed")).toBeTruthy();
+    for (const claim of screen.getAllByText("Buyer says paid: not checked")) {
+      expect(claim.closest(".ant-tag")?.className).toMatch(/attention/);
+    }
+    // The third parcel has ended, so nobody waits for an answer about it.
+    expect(screen.getAllByText("Check your own M-Pesa, then answer")).toHaveLength(1);
+  },
+);

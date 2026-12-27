@@ -14,7 +14,7 @@ interface Refusal {
   field?: Field;
   /** The price on screen no longer stands. */
   needsNewPrice?: boolean;
-  /** The collection address or the list of refused goods on screen no longer stands. */
+  /** The collection address, the list of refused goods or the till on file no longer stands. */
   needsNewRules?: boolean;
   /** The same, with the numbers and names the server sent. Null when it sent none. */
   explain?: (details: Details, words: Words) => string | null;
@@ -107,6 +107,11 @@ const refusals: Readonly<Record<string, Refusal>> = {
   location_unavailable: placeClosed,
   no_capacity: { message: "book.refused.placeFull", field: "place" },
   parcel_does_not_fit: { message: "book.problem.tooBig", field: "place" },
+  till_needed: {
+    message: "book.refused.tillNeeded",
+    field: "payOnDelivery",
+    needsNewRules: true,
+  },
   recipient_must_prepay: { message: "book.refused.mustPrepay", field: "payOnDelivery" },
   pay_on_delivery_paused: { message: "book.refused.payOnDeliveryPaused", field: "payOnDelivery" },
   phone_not_confirmed: { message: "book.problem.phoneAgain", field: "phoneAgain" },

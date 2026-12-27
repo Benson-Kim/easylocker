@@ -229,7 +229,7 @@ export const en = {
 
   "status.payOnDelivery.EXPECTED.label": "Expected",
   "status.payOnDelivery.EXPECTED.meaning": "The recipient still has to pay the seller.",
-  "status.payOnDelivery.CLAIMED_PAID.label": "Recipient says paid",
+  "status.payOnDelivery.CLAIMED_PAID.label": "Buyer says paid: not checked",
   "status.payOnDelivery.CLAIMED_PAID.meaning": "A claim, not proof. The seller must check.",
   "status.payOnDelivery.CONFIRMED.label": "Seller confirmed",
   "status.payOnDelivery.CONFIRMED.meaning": "The seller has seen the money.",

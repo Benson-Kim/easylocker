@@ -59,6 +59,7 @@ export const inLocker: ParcelDetails = {
   contents: "2 cotton dresses",
   declaredValue: kes(2_400),
   payOnDelivery: null,
+  payOnDeliveryStatus: null,
   price: {
     total: kes(250),
     lines: [
@@ -80,6 +81,7 @@ export const inLocker: ParcelDetails = {
   ],
   hasEarlierHandoffs: false,
   pickupDeadline: on(27, "18:00"),
+  deadlinePausedSince: null,
   failedAttempts: 0,
   cancellation: null,
   canCancel: false,
@@ -125,6 +127,7 @@ export const unconfirmed: ParcelDetails = {
     place: { area: "Nakuru", status: "active", hours: everyDay.slice(0, 6) },
   },
   payOnDelivery: kes(1_150),
+  payOnDeliveryStatus: "EXPECTED",
   handoffs: [
     collected,
     handoff("TRANSFER", rider, at("Nakuru, Kenyatta Avenue"), on(23, "16:48"), {
@@ -141,4 +144,24 @@ export const cancelled: ParcelDetails = {
   status: "CANCELLED",
   canCancel: false,
   cancellation: { reason: "SOLD_ELSEWHERE", note: "Sold to a neighbour." },
+};
+
+/** At a point, where the buyer says they paid and has been told to wait for the seller. */
+export const claimed: ParcelDetails = {
+  ...inLocker,
+  id: "sample-4",
+  trackingNumber: "4820552819063",
+  status: "AT_POINT",
+  recipient: { name: "Peter Kiprono", phone: "+254700000455", email: null },
+  destination: {
+    kind: "POINT",
+    name: "Eldoret, Kapsoya",
+    address: null,
+    place: { area: "Eldoret", status: "active", hours: everyDay },
+  },
+  payOnDelivery: kes(3_500),
+  payOnDeliveryStatus: "CLAIMED_PAID",
+  deadlinePausedSince: DEMO_NOW - 5 * 60_000,
+  handoffs: [collected, handoff("TRANSFER", rider, at("Eldoret, Kapsoya"), on(23, "16:48"))],
+  canRequestReturn: false,
 };

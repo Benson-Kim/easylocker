@@ -55,7 +55,7 @@ const designerDrafts = {
   "status.payment.UNKNOWN.label": "Bado haijulikani",
   "status.payment.REFUNDED.label": "Pesa zimerudishwa",
   "status.payOnDelivery.EXPECTED.label": "Yanatarajiwa",
-  "status.payOnDelivery.CLAIMED_PAID.label": "Mpokeaji anasema amelipa",
+  "status.payOnDelivery.CLAIMED_PAID.label": "Mnunuzi anasema amelipa: haijaangaliwa",
   "status.payOnDelivery.CONFIRMED.label": "Muuzaji amethibitisha",
   "status.parcel.BOOKED.label": "Kimesajiliwa",
   "status.parcel.READY.label": "Tayari",

@@ -8,7 +8,7 @@ import type { ParcelDetailPort } from "../../parcel-detail/port";
 import { currentOrganisation } from "../../shell/model";
 import { answerFor, noAnswer, refusal } from "../outcomes";
 import { DEMO_NOW } from "../sampleData";
-import { booked, cancelled, inLocker, unconfirmed } from "../sampleParcels";
+import { booked, cancelled, claimed, inLocker, unconfirmed } from "../sampleParcels";
 import { demoScreen, type DemoScreenProps } from "./types";
 
 const states = {
@@ -17,6 +17,7 @@ const states = {
   cancelAsk: { label: "demo.state.cancelAsk" },
   returnAsk: { label: "demo.state.returnAsk" },
   unconfirmed: { label: "demo.state.unconfirmed" },
+  claimed: { label: "demo.state.claimed" },
   edited: { label: "demo.state.edited" },
   unknown: { label: "demo.state.unknown" },
   cancelled: { label: "demo.state.cancelled" },
@@ -35,6 +36,7 @@ const CAN_CANCEL: readonly State[] = ["booked", "cancelAsk", "edited", "unknown"
 function sampleFor(state: State) {
   if (CAN_CANCEL.includes(state)) return booked;
   if (state === "unconfirmed") return unconfirmed;
+  if (state === "claimed") return claimed;
   if (state === "cancelled") return cancelled;
   return state === "stale" ? { ...inLocker, asOf: DEMO_NOW - 3 * HOUR } : inLocker;
 }
@@ -82,6 +84,7 @@ function Screen({ state, session, online }: DemoScreenProps<State>) {
         another: "/book?like=sample",
         label: "/parcels/sample-6/label",
         problem: "/cases/new",
+        payment: "/pay-on-delivery",
       }}
       canKeepPlace={canOpen("book", currentOrganisation(session).permissions)}
       promisesRefund

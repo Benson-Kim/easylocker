@@ -30,7 +30,11 @@ import type { BookingWorkflow } from "./useBooking";
 export interface BookingViewProps {
   workflow: BookingWorkflow;
   port: BookingPort;
-  access: RecipientAccess & { canSetCollection: boolean };
+  access: RecipientAccess & {
+    canSetCollection: boolean;
+    /** Where the till is set. Null for whoever may not do that. */
+    tillHref: string | null;
+  };
   /** Where a label can be printed. Left out while there is no such page. */
   labelHref?: ((parcelId: string) => string) | undefined;
   /** The form takes the place of something else on the same page, so its title is said. */
@@ -195,7 +199,7 @@ export function BookingView(props: BookingViewProps) {
       />
     ),
     service: <ServiceFields workflow={workflow} />,
-    payment: <PaymentFields workflow={workflow} />,
+    payment: <PaymentFields workflow={workflow} tillHref={access.tillHref} />,
   };
   const discardButton =
     isStored || workflow.keeping ? (

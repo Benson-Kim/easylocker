@@ -1,5 +1,7 @@
 "use client";
 
+import { pages } from "../../lib/navigation/entries";
+import { canOpen } from "../../lib/navigation/menu";
 import { switches } from "../../lib/switches";
 import { ParcelDetail } from "../parcel-detail/ParcelDetail";
 import { labelHref, likeHref } from "./model";
@@ -8,7 +10,8 @@ import { useWorkspace } from "./WorkspaceContext";
 
 export function ParcelPage({ parcelId }: { parcelId: string }) {
   const { parcelDetail, online, organisation } = useWorkspace();
-  const canBook = organisation.permissions.includes("parcels.book");
+  const { permissions } = organisation;
+  const canBook = permissions.includes("parcels.book");
   return (
     <Permitted page="parcels">
       <ParcelDetail
@@ -18,14 +21,11 @@ export function ParcelPage({ parcelId }: { parcelId: string }) {
         online={online}
         canKeepPlace={canBook}
         promisesRefund={switches.refundPromise}
-        links={
-          canBook
-            ? {
-                label: labelHref(parcelId),
-                ...(organisation.status === "active" ? { another: likeHref(parcelId) } : {}),
-              }
-            : {}
-        }
+        links={{
+          ...(canBook ? { label: labelHref(parcelId) } : {}),
+          ...(canBook && organisation.status === "active" ? { another: likeHref(parcelId) } : {}),
+          ...(canOpen("payOnDelivery", permissions) ? { payment: pages.payOnDelivery.path } : {}),
+        }}
       />
     </Permitted>
   );

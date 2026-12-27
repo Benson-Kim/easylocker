@@ -2,8 +2,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from devdb.clock import moment
-from devdb.identity import ADMIN_EMAIL, ADMIN_PHONE, GOOD_PASSWORD, Person, done, refusal
+from devdb.identity import ADMIN_EMAIL, ADMIN_PHONE, GOOD_PASSWORD, Person, done, moment, refusal
 
 NOT_SIGNED_IN = (401, "unauthenticated")
 NEW_PASSWORD = "a different long one"  # noqa: S105

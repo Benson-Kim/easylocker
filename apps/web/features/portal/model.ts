@@ -76,7 +76,7 @@ export function formTo({ address, ...recipient }: SavedRecipient): BookingForm {
     : form;
 }
 
-function payOnDelivery(draft: Draft, isOffered: boolean): Money | null {
+function payOnDelivery(draft: Draft, isOffered: boolean | null): Money | null {
   // What was sent stays as it was sent. A draft is shown with what will really be asked for.
   const due =
     draft.attempt?.request.payOnDelivery ??
@@ -95,7 +95,7 @@ const states = {
 export function unsentBookings(
   drafts: readonly Draft[],
   sending: string | null,
-  offersPayOnDelivery: boolean,
+  offersPayOnDelivery: boolean | null,
 ): UnsentBooking[] {
   return [...drafts]
     .sort((a, b) => b.savedAt - a.savedAt)

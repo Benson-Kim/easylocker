@@ -13,6 +13,7 @@ export const pages = {
   parcels: { label: "nav.parcels", path: "/parcels" },
   places: { label: "nav.places", path: "/places" },
   book: { label: "nav.book", path: "/book" },
+  payOnDelivery: { label: "nav.payOnDelivery", path: "/pay-on-delivery" },
   money: { label: "nav.money", path: "/money" },
   riders: { label: "nav.riders", path: "/riders" },
   payments: { label: "nav.payments", path: "/payments" },
@@ -31,14 +32,20 @@ export const pages = {
   contracts: { label: "nav.contracts", path: "/contracts" },
   settings: { label: "nav.settings", path: "/settings" },
   notifications: { label: "nav.notifications", path: "/notifications" },
+  organisation: { label: "nav.organisation", path: "/organisation" },
 } as const satisfies Record<string, NavigationPage>;
 
 export type PageId = keyof typeof pages;
+
+/** Where the seller's own till is set. It belongs to the page of the organisation. */
+export const TILL_PATH = `${pages.organisation.path}/till`;
 
 /**
  * The one map from menu entry to permission, in menu order. Only sellers may book, so booking also
  * opens the pages that are about booking. Manifests appears twice because
  * dispatchers work from it and operations only look things up in it; the first match wins.
+ * `also` is a second permission the page needs: our own staff may change organisations too, and
+ * that page is about a seller's own.
  */
 export const menuEntries = [
   { page: "home", permission: "parcels.book" },
@@ -48,6 +55,7 @@ export const menuEntries = [
   { page: "parcels", permission: "parcels.read" },
   { page: "places", permission: "locations.read" },
   { page: "book", permission: "parcels.book" },
+  { page: "payOnDelivery", permission: "pay_on_delivery.answer" },
   { page: "money", permission: "seller_money.read" },
   { page: "drafts", permission: "parcels.book" },
   { page: "returns", permission: "parcels.return" },
@@ -67,6 +75,7 @@ export const menuEntries = [
   { page: "contracts", permission: "contracts.read" },
   { page: "settings", permission: "settings.read" },
   { page: "notifications", permission: "notifications.read" },
-] as const satisfies readonly { page: PageId; permission: string }[];
+  { page: "organisation", permission: "organisations.update", also: "parcels.book" },
+] as const satisfies readonly { page: PageId; permission: string; also?: string }[];
 
 export type MenuPermission = (typeof menuEntries)[number]["permission"];

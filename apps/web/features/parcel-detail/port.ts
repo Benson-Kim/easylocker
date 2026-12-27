@@ -54,11 +54,15 @@ export interface ParcelDetails {
   contents: string;
   declaredValue: Money | null;
   payOnDelivery: Money | null;
+  /** What became of that payment. Null when nothing is due, or nobody has written it down. */
+  payOnDeliveryStatus: string | null;
   price: { total: Money; lines: readonly { kind: string; amount: Money }[] };
   /** Oldest first, as the server sends them. */
   handoffs: readonly Handoff[];
   hasEarlierHandoffs: boolean;
   pickupDeadline: number | null;
+  /** Set while the time to collect stands still because the buyer waits for the seller's answer. */
+  deadlinePausedSince: number | null;
   failedAttempts: number;
   cancellation: { reason: CancelReason; note: string | null } | null;
   canCancel: boolean;

@@ -29,7 +29,7 @@ const counted: HomeSummary = {
   hasParcels: true,
   counts: { needsAttention: 5, inTransit: 12, waiting: 4, deliveredThisWeek: 9 },
   feeBalance: kes(1_240),
-  claims: { count: 2, amount: kes(4_450) },
+  claims: { count: 2, amount: kes(4_450), isMore: false },
 };
 const nothing = { needsAttention: 0, inTransit: 0, waiting: 0, deliveredThisWeek: 0 };
 
@@ -37,7 +37,7 @@ function summaryFor(state: State, seesMoney: boolean): HomeSummary {
   const summary = seesMoney ? counted : { ...counted, feeBalance: null };
   switch (state) {
     case "notCounted":
-      return { ...counted, counts: null, feeBalance: null, claims: null };
+      return { ...counted, counts: null, feeBalance: null };
     case "empty":
       return { ...summary, counts: nothing, claims: null };
     case "offline":

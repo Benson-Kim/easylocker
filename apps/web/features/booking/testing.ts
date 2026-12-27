@@ -90,6 +90,7 @@ export function fakeBookingPort() {
       version: 1,
       categories: ["CASH", "MEDICINES"],
     })),
+    takesPayOnDelivery: vi.fn<BookingPort["takesPayOnDelivery"]>(async () => true),
     collectionAddress: vi.fn<BookingPort["collectionAddress"]>(async () => collection),
     setCollectionAddress: vi.fn<BookingPort["setCollectionAddress"]>(async () => undefined),
     quote: vi.fn<BookingPort["quote"]>(async () => quoteOf()),

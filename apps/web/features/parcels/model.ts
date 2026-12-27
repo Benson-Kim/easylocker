@@ -6,6 +6,7 @@ import {
 } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
 import type { ParcelView } from "../../lib/navigation/parcelViews";
+import { hasEnded } from "../../lib/status/parcelStates";
 import type { StatusDomain } from "../../lib/status/registry";
 import type { Destination, ParcelFilters, ParcelSummary, UnsentBooking } from "./port";
 
@@ -58,6 +59,8 @@ export interface ParcelRow {
   /** Empty when the recipient pays nothing. */
   payOnDelivery: string;
   recipientPays: string;
+  /** What became of that payment. Null when there is nothing to say about it. */
+  payment: string | null;
 }
 
 const destinationWords: Record<Destination["kind"], MessageKey> = {
@@ -104,6 +107,7 @@ export function unsentRow(booking: UnsentBooking, words: Words, format: TimeForm
     date: saved,
     dateLine: saved,
     note: words.t(unsentNotes[booking.state]),
+    payment: null,
     ...payment(booking.payOnDelivery, words),
   };
 }
@@ -122,7 +126,12 @@ export function parcelRow(parcel: ParcelSummary, words: Words, format: TimeForma
     },
     date,
     dateLine: words.t("parcels.bookedOn", { date }),
-    note: parcel.deliveryUnconfirmed ? words.t("parcels.noDeliveryResult") : null,
+    note: parcel.deliveryUnconfirmed
+      ? words.t("parcels.noDeliveryResult")
+      : parcel.payOnDeliveryStatus === "CLAIMED_PAID" && !hasEnded(parcel.status)
+        ? words.t("parcels.checkPayment")
+        : null,
+    payment: parcel.payOnDeliveryStatus,
     ...payment(parcel.payOnDelivery, words),
   };
 }

@@ -5,6 +5,7 @@ import { formatPhone } from "../../lib/format/phone";
 import { sizeWords, weightWords, priceLineLabel } from "../../lib/format/parcel";
 import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
+import { hasEnded } from "../../lib/status/parcelStates";
 import type { ParcelDetails, Party } from "./port";
 
 type Words = Pick<Translator, "t" | "plural" | "language">;
@@ -142,6 +143,12 @@ export interface ParcelScreen {
   contents: DetailItem[];
   price: DetailItem[];
   payOnDelivery: string | null;
+  payOnDeliveryStatus: string | null;
+  /** The buyer says they paid and nobody has checked. */
+  claim: { name: string; amount: string } | null;
+  canAnswerPayment: boolean;
+  /** Since when the time to collect stands still. The deadline then says nothing. */
+  pausedSince: string | null;
   timeline: TimelineEntry[];
   hasEarlierHandoffs: boolean;
   hasUnconfirmed: boolean;
@@ -155,6 +162,14 @@ export interface ParcelScreen {
   placeToKeep: string | null;
   /** A label is of no use once somebody has taken the parcel. */
   canPrintLabel: boolean;
+}
+
+const UNSETTLED = new Set(["EXPECTED", "CLAIMED_PAID", "DISPUTED"]);
+
+function claimOn({ status, payOnDelivery, payOnDeliveryStatus, recipient }: ParcelDetails) {
+  return payOnDeliveryStatus === "CLAIMED_PAID" && payOnDelivery && !hasEnded(status)
+    ? { name: recipient.name, amount: formatMoney(payOnDelivery) }
+    : null;
 }
 
 const WITH_SELLER = new Set(["BOOKED", "READY"]);
@@ -176,6 +191,13 @@ export function parcelScreen(
     contents: contentItems(parcel, words),
     price: priceItems(parcel, words),
     payOnDelivery: parcel.payOnDelivery ? formatMoney(parcel.payOnDelivery) : null,
+    payOnDeliveryStatus: parcel.payOnDeliveryStatus,
+    claim: claimOn(parcel),
+    canAnswerPayment: UNSETTLED.has(parcel.payOnDeliveryStatus ?? "") && !hasEnded(parcel.status),
+    pausedSince:
+      parcel.deadlinePausedSince === null
+        ? null
+        : moment(parcel.deadlinePausedSince, words, format),
     timeline: timelineOf(parcel, words, format),
     hasEarlierHandoffs: parcel.hasEarlierHandoffs,
     hasUnconfirmed: parcel.handoffs.some(({ isUnconfirmed }) => isUnconfirmed),

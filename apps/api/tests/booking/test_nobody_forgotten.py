@@ -4,8 +4,7 @@ ends by itself when it is over, and comes back when it is not."""
 from datetime import datetime, timedelta
 
 import pytest
-from devdb.clock import moment
-from devdb.identity import done
+from devdb.identity import done, moment
 from devdb.road import another_code
 
 APPLIED = ("APPLIED", None)

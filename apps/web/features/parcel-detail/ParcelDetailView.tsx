@@ -6,6 +6,8 @@ import {
   EyeOutlined,
   FlagOutlined,
   HourglassOutlined,
+  MessageOutlined,
+  PauseCircleOutlined,
   PlusOutlined,
   PrinterOutlined,
   QuestionCircleOutlined,
@@ -130,14 +132,31 @@ function RecipientSection({ screen }: { screen: ParcelScreen }) {
   );
 }
 
-function PaymentSection({ amount }: { amount: string | null }) {
+interface PaymentSectionProps {
+  screen: ParcelScreen;
+  /** Where it is answered. Undefined for whoever may not answer. */
+  href: string | undefined;
+}
+
+function PaymentSection({ screen, href }: PaymentSectionProps) {
+  const { payOnDelivery: amount, payOnDeliveryStatus: status, canAnswerPayment } = screen;
   const { t } = useLanguage();
   return (
     <Section title={t("parcel.payment")}>
       {amount ? (
         <>
           <p className={styles.strong}>{t("parcels.recipientPays", { amount })}</p>
+          {status ? (
+            <p>
+              <StatusTag domain="payOnDelivery" code={status} />
+            </p>
+          ) : null}
           <p className={styles.quiet}>{t("parcel.payOnDelivery.direct")}</p>
+          {canAnswerPayment && href ? (
+            <div>
+              <ButtonLink href={href}>{t("parcel.payOnDelivery.open")}</ButtonLink>
+            </div>
+          ) : null}
         </>
       ) : (
         <p>{t("parcel.payOnDelivery.none")}</p>
@@ -146,9 +165,42 @@ function PaymentSection({ amount }: { amount: string | null }) {
   );
 }
 
+function PaymentFacts({ screen, href }: PaymentSectionProps) {
+  const { claim, pausedSince } = screen;
+  const { t } = useLanguage();
+  return (
+    <>
+      {claim ? (
+        <Notice
+          tone="attention"
+          Icon={MessageOutlined}
+          title={t("parcel.claim.title", claim)}
+          body={t("parcel.claim.body")}
+          action={
+            href ? (
+              <ButtonLink type="primary" href={href}>
+                {t("parcel.claim.open")}
+              </ButtonLink>
+            ) : undefined
+          }
+        />
+      ) : null}
+      {pausedSince ? (
+        <Notice
+          tone="attention"
+          Icon={PauseCircleOutlined}
+          title={t("parcel.paused.title")}
+          body={t("parcel.paused.body", { when: pausedSince })}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function Facts({ screen }: { screen: ParcelScreen }) {
   const { t } = useLanguage();
-  const { deadline, failedAttempts, cancelled, needsContentsCheck, hasUnconfirmed } = screen;
+  const { failedAttempts, cancelled, needsContentsCheck, hasUnconfirmed, pausedSince } = screen;
+  const deadline = pausedSince ? null : screen.deadline;
   return (
     <>
       {hasUnconfirmed ? (
@@ -289,6 +341,7 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
           />
         </div>
       ) : null}
+      <PaymentFacts screen={screen} href={links.payment} />
       <Facts screen={screen} />
       <div className={styles.columns}>
         <div className={styles.column}>
@@ -304,7 +357,7 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
           {screen.placeToKeep && place.isOffered ? (
             <PlaceSection place={place} name={screen.placeToKeep} />
           ) : null}
-          <PaymentSection amount={screen.payOnDelivery} />
+          <PaymentSection screen={screen} href={links.payment} />
           <Section title={t("parcel.price")}>
             <DetailList amounts items={screen.price} />
             <p className={styles.quiet}>{t("parcel.price.fixed")}</p>

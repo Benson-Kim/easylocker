@@ -53,6 +53,7 @@ const parcel = (more: Partial<ParcelDetails> = {}): ParcelDetails => ({
   contents: "Two dresses",
   declaredValue: kes(3_000),
   payOnDelivery: kes(2_400),
+  payOnDeliveryStatus: "EXPECTED",
   price: {
     total: kes(250),
     lines: [
@@ -63,6 +64,7 @@ const parcel = (more: Partial<ParcelDetails> = {}): ParcelDetails => ({
   handoffs: [],
   hasEarlierHandoffs: false,
   pickupDeadline: null,
+  deadlinePausedSince: null,
   failedAttempts: 0,
   cancellation: null,
   canCancel: false,
@@ -389,5 +391,59 @@ describe("what the person may do", () => {
     expect(port.requestReturn).toHaveBeenCalledTimes(1);
     expect(await screen.findByText("The return is planned")).toBeTruthy();
     expect(button("Ask for a return")).toBeTruthy();
+  });
+});
+
+describe("a payment on delivery", () => {
+  const claimed = { status: "AT_POINT", payOnDeliveryStatus: "CLAIMED_PAID" } as const;
+  const openWith = (more: Partial<ParcelDetails>, payment: string | null = "/pay-on-delivery") => {
+    port.load.mockResolvedValue(parcel(more));
+    return showPage(
+      createElement(ParcelDetail, {
+        port,
+        parcelId: "p1",
+        online: true,
+        canKeepPlace: true,
+        links: payment ? { payment } : {},
+      }),
+    );
+  };
+
+  test("a claim is said to be unchecked and leads to where it is answered", async () => {
+    openWith(claimed);
+    expect(await screen.findByText(/says KES.2,400 is paid: not checked/)).toBeTruthy();
+    expect(screen.getByText(/Check your own M-Pesa messages first/)).toBeTruthy();
+    const way = screen.getByRole("link", { name: "Check and answer" });
+    expect(way.getAttribute("href")).toBe("/pay-on-delivery");
+    const tag = screen.getByText("Buyer says paid: not checked").closest(".ant-tag");
+    expect(tag?.className).toMatch(/attention/);
+  });
+
+  test("whoever may not answer sees the claim and no way to answer", async () => {
+    openWith(claimed, null);
+    expect(await screen.findByText(/not checked$/, { selector: "div" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /answer|pay on delivery/i })).toBeNull();
+  });
+
+  test("a paused deadline says so, and the old date is not shown as if it stood", async () => {
+    const pickupDeadline = Date.parse("2026-12-27T15:00:00Z");
+    openWith({
+      ...claimed,
+      pickupDeadline,
+      deadlinePausedSince: Date.parse("2026-12-24T11:07:00Z"),
+    });
+    expect(await screen.findByText("The time to collect is paused")).toBeTruthy();
+    expect(screen.getByText(/stands still since 24 December, 14:07/)).toBeTruthy();
+    expect(screen.queryByText(/To be collected by/)).toBeNull();
+  });
+
+  test("nobody is asked about a parcel that has ended, and an answered one shows its answer", async () => {
+    openWith({ ...claimed, status: "RETURNED" });
+    expect(await screen.findByText("Buyer says paid: not checked")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Check and answer" })).toBeNull();
+    cleanup();
+    openWith({ payOnDeliveryStatus: "CONFIRMED" });
+    expect(await screen.findByText("Seller confirmed")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Open pay on delivery" })).toBeNull();
   });
 });

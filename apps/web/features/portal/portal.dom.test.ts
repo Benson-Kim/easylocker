@@ -12,10 +12,13 @@ import { doorForm } from "../booking/testing";
 import { BookPage } from "./BookPage";
 import { HomePage } from "./HomePage";
 import { OtherPage } from "./OtherPage";
+import { OrganisationPage } from "./OrganisationPage";
 import { ParcelPage } from "./ParcelPage";
 import { ParcelsPage } from "./ParcelsPage";
+import { PayOnDeliveryPage } from "./PayOnDeliveryPage";
 import { Portal } from "./Portal";
 import { SignInPage } from "./SignInPage";
+import { TillPage } from "./TillPage";
 
 const router = { push: vi.fn(), replace: vi.fn() };
 vi.mock("next/navigation", () => ({
@@ -58,6 +61,7 @@ interface Server {
   permissions: string[];
   status: string;
   organisations: { id: string; name: string }[];
+  till: { version: number; number: string | null; needsProof: boolean };
 }
 let server: Server;
 let answers: Response[];
@@ -115,11 +119,54 @@ const api = vi.fn<typeof fetch>(async (input, init) => {
     return json(200, { as_of: new Date().toISOString(), list_version: 1, categories: ["CASH"] });
   }
   if (pathname === `/parcels/${parcelId}`) return json(200, parcelView);
+  if (pathname === "/pay-on-delivery/till") {
+    if (init?.method === "PUT") {
+      if (server.till.needsProof) return problem(403, "proof_needed");
+      const sent = JSON.parse(String(init.body)) as { version: number; till: string };
+      server.till = { ...server.till, version: sent.version + 1, number: sent.till };
+    }
+    return json(200, tillView());
+  }
+  if (pathname === `/pay-on-delivery/${parcelId}/confirm`) {
+    paymentView.status = "CONFIRMED";
+    paymentView.version = 3;
+    paymentView.confirmed_at = new Date().toISOString();
+    return json(200, { ...paymentView, as_of: new Date().toISOString() });
+  }
+  if (pathname === "/pay-on-delivery") {
+    const wanted = new URL(String(input)).searchParams.getAll("status");
+    const items = wanted.includes(paymentView.status) ? [paymentView] : [];
+    return json(200, { as_of: new Date().toISOString(), items, next_cursor: null });
+  }
   if (pathname === "/collection-address") return problem(404, "not_found");
   return json(200, { as_of: new Date().toISOString(), items: [], next_cursor: null });
 });
 
 const parcelId = "33333333-3333-4333-8333-333333333333";
+const tillView = () => ({
+  as_of: new Date().toISOString(),
+  version: server.till.version,
+  till: server.till.number,
+  pay_on_delivery_available: server.till.number !== null,
+  changed_at: null,
+});
+const claimedPayment = {
+  parcel_id: parcelId,
+  version: 2,
+  status: "CLAIMED_PAID",
+  tracking_number: "4820552819063",
+  parcel_status: "AT_POINT",
+  recipient_name: "Peter Kiprono",
+  amount: "3500.00",
+  currency: "KES",
+  payee_till: "000012",
+  created_at: "2026-12-22T07:00:00Z",
+  claimed_at: "2026-12-24T11:02:00Z",
+  recipient_told_at: null,
+  confirmed_at: null as string | null,
+  confirmed_by: "person-1",
+};
+let paymentView = { ...claimedPayment };
 const parcelView = {
   id: parcelId,
   version: 1,
@@ -139,6 +186,8 @@ const parcelView = {
   contents: "Two dresses",
   declared_value: "2400.00",
   pay_on_delivery: "2400.00",
+  pay_on_delivery_status: "CONFIRMED",
+  deadline_paused_since: null,
   price: { currency: "KES", total: "250.00", lines: [] },
   handoffs: [],
   has_earlier_handoffs: false,
@@ -189,12 +238,14 @@ const saveDraft = (organisationId: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+  paymentView = { ...claimedPayment };
   server = {
     active: seller.id,
     signedIn: true,
     permissions: everything,
     status: "active",
     organisations: [seller, other],
+    till: { version: 1, number: "000012", needsProof: false },
   };
   answers = [];
   cookies.jar = `__Host-session=${TOKEN}`;
@@ -283,11 +334,8 @@ describe("the session", () => {
     const name = await screen.findByLabelText<HTMLInputElement>("Recipient’s name");
     expect(name.value).toBe("Achieng Odhiambo");
     expect(screen.getByLabelText<HTMLInputElement>("Address").value).toBe("House 14");
-    expect(screen.getAllByText("Pay on delivery is not available yet.").length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/^The amount to collect, KES.2,400, will be removed$/)).toHaveLength(
-      2,
-    );
-    expect(screen.queryByLabelText(/Amount the recipient pays you/)).toBeNull();
+    const amount = await screen.findByLabelText<HTMLInputElement>(/Amount the recipient pays you/);
+    expect(amount.value).toBe("2400");
     expect(api.mock.calls.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
   });
 
@@ -520,4 +568,94 @@ test("no script on the page can read the session token", async () => {
   expect(window.localStorage.getItem("sign-in-method:1")).toBe("password");
   expect(answers.length).toBeGreaterThan(2);
   for (const text of readable) expect(text).not.toContain(TOKEN);
+});
+
+describe("pay on delivery", () => {
+  const staff = [...everything, "pay_on_delivery.answer"];
+  const administrator = [...staff, "organisations.update", "organisations.read"];
+  const sentTo = (method: string, path: string) =>
+    api.mock.calls.filter(
+      ([input, init]) => init?.method === method && new URL(String(input)).pathname === path,
+    );
+
+  test("an answer goes through the proxy once, with a key, and comes back as this person's", async () => {
+    server.permissions = staff;
+    open(createElement(PayOnDeliveryPage));
+    await press(await screen.findByRole("button", { name: /^Money received: Peter/ }));
+    await press(await screen.findByRole("button", { name: "Yes, I have the money" }));
+    expect(await screen.findByText(/^You confirmed it today/)).toBeTruthy();
+    const sent = sentTo("POST", `/pay-on-delivery/${parcelId}/confirm`);
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(String(sent[0]?.[1]?.body))).toEqual({ version: 2 });
+    expect(new Headers(sent[0]?.[1]?.headers).get("Idempotency-Key")).toBeTruthy();
+  });
+
+  test("without the permission it is neither shown nor asked for", async () => {
+    server.permissions = everything;
+    open(createElement(PayOnDeliveryPage));
+    expect(await screen.findByText("You cannot open Pay on delivery")).toBeTruthy();
+    expect(sentTo("GET", "/pay-on-delivery")).toEqual([]);
+  });
+
+  test("staff can answer, and see neither the till's form nor the whole number", async () => {
+    server.permissions = staff;
+    open(createElement(PayOnDeliveryPage));
+    await press(await screen.findByRole("button", { name: /^Money received: Peter/ }));
+    expect(await screen.findByText(/your till ending in 12/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("000012");
+    cleanup();
+    for (const page of [TillPage, OrganisationPage]) {
+      open(createElement(page));
+      expect(await screen.findByText("You cannot open Organisation")).toBeTruthy();
+      cleanup();
+    }
+    expect(sentTo("GET", "/pay-on-delivery/till")).toEqual([]);
+  });
+
+  test("an old sign-in leads to sign-in and back to the till, which stays off the device", async () => {
+    server.permissions = administrator;
+    server.till.needsProof = true;
+    open(createElement(TillPage));
+    await screen.findByText("000012");
+    type("New till number", "111111");
+    await press(button("Save the till"));
+    await press(await screen.findByRole("button", { name: "Yes, use 111111" }));
+    const way = await screen.findByRole("link", { name: "Sign in again" });
+    expect(way.getAttribute("href")).toBe("/sign-in?next=%2Forganisation%2Ftill");
+    // Only being signed out ends the session here. This refusal does not.
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(JSON.stringify({ ...window.localStorage })).not.toMatch(/111111|000012/);
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toMatch(/111111|000012/);
+  });
+
+  test("booking follows the server: with no till it asks for one, with one it takes an amount", async () => {
+    server.permissions = administrator;
+    server.till.number = null;
+    open(createElement(BookPage, { draftId: null }));
+    expect(await screen.findByText("Set your till first")).toBeTruthy();
+    expect(screen.queryByLabelText("Amount the recipient pays you, if any")).toBeNull();
+    cleanup();
+    server.till.number = "000012";
+    open(createElement(BookPage, { draftId: null }));
+    expect(await screen.findByLabelText("Amount the recipient pays you, if any")).toBeTruthy();
+    await waitFor(() => expect(sentTo("GET", "/pay-on-delivery/till").length).toBeGreaterThan(2));
+    expect(screen.queryByText("Set your till first")).toBeNull();
+  });
+
+  test("a draft's amount is shown in the list only when it can be collected", async () => {
+    const owner = { personId: "person-1", organisationId: seller.id };
+    const form = { ...doorForm, payOnDelivery: "500" };
+    drafts().save(
+      owner,
+      newDraft(() => `stored-draft-${(made += 1)}`, Date.now(), form),
+    );
+    server.till.number = null;
+    open(parcels());
+    await screen.findByText("Achieng Odhiambo");
+    await waitFor(() => expect(screen.queryByText(/KES.500/)).toBeNull());
+    cleanup();
+    server.till.number = "000012";
+    open(parcels());
+    expect(await screen.findByText(/KES.500/)).toBeTruthy();
+  });
 });

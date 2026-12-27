@@ -42,6 +42,20 @@ function StatusCell({ row }: { row: ParcelRow }) {
   );
 }
 
+function PaymentCell({ row }: { row: ParcelRow }) {
+  const { t } = useLanguage();
+  return (
+    <>
+      {row.payOnDelivery || t("parcels.paysNothing")}
+      {row.payment ? (
+        <span className={styles.under}>
+          <StatusTag domain="payOnDelivery" code={row.payment} />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export function ParcelTable({ rows }: { rows: readonly ParcelRow[] }) {
   const { t } = useLanguage();
   const columns: NonNullable<TableProps<ParcelRow>["columns"]> = [
@@ -74,7 +88,7 @@ export function ParcelTable({ rows }: { rows: readonly ParcelRow[] }) {
       title: t("parcels.column.payOnDelivery"),
       width: "13%",
       className: styles.amount ?? "",
-      render: (_, row) => row.payOnDelivery || t("parcels.paysNothing"),
+      render: (_, row) => <PaymentCell row={row} />,
     },
     {
       key: "date",

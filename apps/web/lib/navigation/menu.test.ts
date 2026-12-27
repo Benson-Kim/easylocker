@@ -12,7 +12,15 @@ describe("menu by role, in the order the boards draw it", () => {
     [
       "seller_admin",
       ["home", "parcels", "book"],
-      ["money", "drafts", "returns", "recipients", "notifications"],
+      [
+        "payOnDelivery",
+        "money",
+        "drafts",
+        "returns",
+        "recipients",
+        "notifications",
+        "organisation",
+      ],
     ],
     ["carrier_dispatcher", ["manifests", "parcels", "riders"], ["vehicles", "notifications"]],
     ["operations", ["problems", "parcels", "places"], ["dashboard", "manifests", "notifications"]],
@@ -62,6 +70,16 @@ describe("menu rules", () => {
       expect(menuOf(role).all.includes("home"), role).toBe(isSeller);
       expect(menuOf(role).all.includes("drafts"), role).toBe(isSeller);
     }
+  });
+
+  test("whoever may answer payments gets their page, and only a seller's own people the till's", () => {
+    expect(menuFor(["parcels.read"]).all).not.toContain("payOnDelivery");
+    expect(menuFor(["pay_on_delivery.answer"]).all).toEqual(["payOnDelivery"]);
+    expect(menuOf("seller_staff").all).toContain("payOnDelivery");
+    expect(menuOf("seller_staff").all).not.toContain("organisation");
+    expect(menuOf("operations").all).not.toContain("organisation");
+    expect(canOpen("organisation", ["organisations.update"])).toBe(false);
+    expect(canOpen("organisation", ["organisations.update", "parcels.book"])).toBe(true);
   });
 
   test("role names and unknown permissions give nothing", () => {

@@ -5,7 +5,8 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import type { ApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
-import { type PageId, pages } from "../../lib/navigation/entries";
+import { type PageId, pages, TILL_PATH } from "../../lib/navigation/entries";
+import { canOpen } from "../../lib/navigation/menu";
 import { useOnline } from "../../lib/useOnline";
 import { bookingAdapter } from "../booking/adapter";
 import type { DraftStore } from "../booking/drafts";
@@ -16,12 +17,15 @@ import { noFilters } from "../parcels/model";
 import { recipientsAdapter } from "../recipients/adapter";
 import type { RecipientDone } from "../recipients/useRecipientList";
 import { labelAdapter } from "../label/adapter";
+import { organisationAdapter } from "../organisation/adapter";
+import { payOnDeliveryAdapter } from "../pay-on-delivery/adapter";
 import { registrationAdapter } from "../registration/adapter";
 import { returnsAdapter } from "../returns/adapter";
 import { sellerHomeAdapter } from "../seller-home/adapter";
 import type { CurrentSession } from "../session/SessionGate";
 import type { useSession } from "../session/useSession";
 import { AppShell } from "../shell/AppShell";
+import { tillAdapter } from "../till/adapter";
 import { deviceCollectionArea } from "./collectionArea";
 import { draftHref, firstRefused, syncState } from "./model";
 import { WorkspaceContext, type Workspace as WorkspaceValue } from "./WorkspaceContext";
@@ -62,7 +66,19 @@ export function Workspace(props: WorkspaceProps) {
   );
   const parcelDetail = useMemo(() => parcelDetailAdapter(api), [api]);
   const recipients = useMemo(() => recipientsAdapter(api), [api]);
-  const sellerHome = useMemo(() => sellerHomeAdapter(api), [api]);
+  const { permissions } = organisation;
+  const seesTill = canOpen("organisation", permissions);
+  const answersPayments = canOpen("payOnDelivery", permissions);
+  const sellerHome = useMemo(
+    () => sellerHomeAdapter(api, { answersPayments, seesTill }),
+    [api, answersPayments, seesTill],
+  );
+  const payOnDelivery = useMemo(
+    () => payOnDeliveryAdapter(api, { personId, seesTill }),
+    [api, personId, seesTill],
+  );
+  const till = useMemo(() => tillAdapter(api), [api]);
+  const organisationDetails = useMemo(() => organisationAdapter(api), [api]);
   const returns = useMemo(() => returnsAdapter(api), [api]);
   const label = useMemo(() => labelAdapter(api), [api]);
   const registration = useMemo(() => registrationAdapter(api), [api]);
@@ -86,6 +102,10 @@ export function Workspace(props: WorkspaceProps) {
     recipients,
     sellerHome,
     returns,
+    payOnDelivery,
+    till,
+    organisationDetails,
+    tillHref: seesTill ? TILL_PATH : null,
     label,
     registration,
     outbox,

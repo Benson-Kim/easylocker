@@ -53,7 +53,7 @@ describe.each(["en", "sw"] as const)("every demo screen in %s", (language) => {
 });
 
 test("the demo keeps what the live pages leave out until the server can do it", async () => {
-  expect(switches).toEqual({ payOnDelivery: false, refundPromise: false });
+  expect(switches).toEqual({ refundPromise: false });
   setScreen("wide");
   const show = async (query: Record<string, string>) => {
     cleanup();
@@ -62,9 +62,6 @@ test("the demo keeps what the live pages leave out until the server can do it", 
       await Promise.resolve();
     });
   };
-  await show({ screen: "A4", state: "ready" });
-  expect(screen.getByLabelText("Amount the recipient pays you, if any")).toBeTruthy();
-  expect(screen.queryByText("Pay on delivery is not available yet.")).toBeNull();
   await show({ screen: "A3", state: "cancelAsk" });
   expect(await screen.findByText(/^You get the full KES.\d+ back/)).toBeTruthy();
 });

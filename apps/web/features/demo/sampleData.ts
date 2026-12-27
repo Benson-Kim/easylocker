@@ -98,6 +98,7 @@ const parcels: ParcelPage["parcels"] = [
     status: "IN_LOCKER",
     deliveryUnconfirmed: false,
     payOnDelivery: null,
+    payOnDeliveryStatus: null,
     bookedAt: on(22),
   },
   {
@@ -108,6 +109,7 @@ const parcels: ParcelPage["parcels"] = [
     status: "OUT_FOR_DELIVERY",
     deliveryUnconfirmed: false,
     payOnDelivery: kes(2_400),
+    payOnDeliveryStatus: "EXPECTED",
     bookedAt: on(23),
   },
   {
@@ -118,16 +120,18 @@ const parcels: ParcelPage["parcels"] = [
     status: "AT_POINT",
     deliveryUnconfirmed: true,
     payOnDelivery: kes(1_150),
+    payOnDeliveryStatus: "EXPECTED",
     bookedAt: on(22),
   },
   {
     id: "sample-4",
     trackingNumber: "4820552819063",
     recipientName: "Peter Kiprono",
-    destination: { kind: "door", place: "Eldoret Kapsoya" },
-    status: "DELIVERED",
+    destination: { kind: "point", place: "Eldoret Kapsoya" },
+    status: "AT_POINT",
     deliveryUnconfirmed: false,
-    payOnDelivery: null,
+    payOnDelivery: kes(3_500),
+    payOnDeliveryStatus: "CLAIMED_PAID",
     bookedAt: on(20),
   },
   {
@@ -137,7 +141,8 @@ const parcels: ParcelPage["parcels"] = [
     destination: { kind: "point", place: "Kericho Town" },
     status: "RETURNING",
     deliveryUnconfirmed: false,
-    payOnDelivery: null,
+    payOnDelivery: kes(1_300),
+    payOnDeliveryStatus: "DISPUTED",
     bookedAt: on(14),
   },
   {
@@ -148,6 +153,7 @@ const parcels: ParcelPage["parcels"] = [
     status: "BOOKED",
     deliveryUnconfirmed: false,
     payOnDelivery: null,
+    payOnDeliveryStatus: null,
     bookedAt: on(24),
   },
 ];

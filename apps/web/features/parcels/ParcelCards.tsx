@@ -13,7 +13,12 @@ export function ParcelCards({ rows }: { rows: readonly ParcelRow[] }) {
           <RecordCard
             title={row.recipient}
             lines={[row.destination, row.recipientPays, row.dateLine].filter((line) => line !== "")}
-            status={<StatusTag {...row.status} />}
+            status={
+              <>
+                <StatusTag {...row.status} />
+                {row.payment ? <StatusTag domain="payOnDelivery" code={row.payment} /> : null}
+              </>
+            }
             detail={row.code ?? ""}
             note={row.note ?? undefined}
             href={row.href}

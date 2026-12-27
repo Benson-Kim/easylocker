@@ -16,6 +16,8 @@ export interface ParcelSummary {
   deliveryUnconfirmed: boolean;
   /** What the recipient pays the seller. Null when nothing is due. */
   payOnDelivery: Money | null;
+  /** What became of that payment. Null when nothing is due, or nobody has written it down. */
+  payOnDeliveryStatus: string | null;
   bookedAt: number;
 }
 

@@ -64,10 +64,9 @@ test("every kind has words, also when the server leaves the details out", () => 
   }
 });
 
-test("each leads to its parcel, and a new one says so in words", async () => {
+test("a new one says so in words", async () => {
   open();
   const link = await screen.findByRole("link", { name: /Payment to confirm \(new\)/ });
-  expect(link.getAttribute("href")).toBe("/parcels/p1");
   expect(link.textContent).toMatch(/Peter Kiprono says KES.3,500 is paid/);
   expect(screen.getByText("1 new")).toBeTruthy();
 });
@@ -115,4 +114,15 @@ test("without a network nothing is marked, and an old list says how old", async 
   port.load.mockResolvedValue(page({ asOf: Date.now() - 6 * 60 * 60_000 }));
   open();
   expect(await screen.findByText(/This is 6 hours old/)).toBeTruthy();
+});
+
+test("a payment to confirm leads to where it is answered, and the rest to their parcel", async () => {
+  port.load.mockResolvedValue(
+    page({ notifications: [one(), one({ id: "n2", kind: "RETURNING", isRead: true })] }),
+  );
+  open();
+  const claim = await screen.findByRole("link", { name: /Payment to confirm/ });
+  expect(claim.getAttribute("href")).toBe("/pay-on-delivery");
+  const [, other] = screen.getAllByRole("link");
+  expect(other?.getAttribute("href")).toBe("/parcels/p1");
 });

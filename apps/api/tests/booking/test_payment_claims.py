@@ -7,8 +7,7 @@ from threading import Barrier
 from uuid import uuid4
 
 import pytest
-from devdb.clock import moment
-from devdb.identity import done, refusal
+from devdb.identity import done, moment, refusal
 
 from app.features.pay_on_delivery.adapters import LoggedPaymentNotices
 from app.features.pay_on_delivery.consumers import NoPaymentNotices, notices_from_settings
