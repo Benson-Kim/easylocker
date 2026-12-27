@@ -34,6 +34,16 @@ export function useTextScale(): number {
   return Math.max(drawn, fontScale);
 }
 
+/** Words that are large already grow less, so that a long Swahili word is not cut in two. */
+const MOST: Readonly<Partial<Record<TextKind, number>>> = {
+  fact: 1.4,
+  number: 1.5,
+  result: 1.5,
+  heading: 1.6,
+  title: 1.7,
+  say: 1.7,
+};
+
 const LOW_SCREEN = 700;
 
 /** A small phone, or large words: what is pressed most has to stay in view. */
@@ -55,7 +65,8 @@ export interface WordsProps {
 }
 
 export function Words(props: WordsProps) {
-  const { children, kind = "body", tint = color.text, isCentred, isHeading, most, style } = props;
+  const { children, kind = "body", tint = color.text, isCentred, isHeading, style } = props;
+  const most = props.most ?? MOST[kind];
   const drawn = Math.min(useContext(DrawnScale), most ?? Number.POSITIVE_INFINITY);
   const { size: fontSize, line, isBold } = text[kind];
   return (
@@ -375,6 +386,7 @@ export interface RowProps {
 export function Row(props: RowProps) {
   const { title, line, icon } = props;
   const { press } = useOnePress(props.onPress);
+  const isLarge = useTextScale() > 1.6;
   return (
     <Pressable
       accessibilityRole="button"
@@ -392,7 +404,7 @@ export function Row(props: RowProps) {
         backgroundColor: pressed ? color.surfaceSunk : color.surface,
       })}
     >
-      {icon && <Icon name={icon} />}
+      {icon && !isLarge && <Icon name={icon} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Words kind="strong">{title}</Words>
         {line ? <Words>{line}</Words> : null}

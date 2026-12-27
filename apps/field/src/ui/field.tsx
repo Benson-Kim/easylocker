@@ -86,7 +86,7 @@ export function Screen(props: ScreenProps) {
           </View>
         )}
         <View style={{ flex: 1 }}>
-          <Words kind="strong" tint={color.onDark} isHeading={!tab} most={1.6}>
+          <Words kind="strong" tint={color.onDark} isHeading={!tab} most={1.4}>
             {title}
           </Words>
           {step ? (
@@ -293,7 +293,7 @@ export function Result(props: {
       }}
     >
       <Icon name={props.icon} tint={look.mark} px={size.iconResult} />
-      <Words kind="result" isCentred isHeading isAnnounced most={1.5}>
+      <Words kind="result" isCentred isHeading isAnnounced>
         {props.title}
       </Words>
       {props.line ? <Words isCentred>{props.line}</Words> : null}
@@ -567,6 +567,7 @@ export function CountCard(props: {
   readonly onPress: () => void;
 }) {
   const { press } = useOnePress(props.onPress);
+  const isLarge = useTextScale() > 1.3;
   return (
     <Pressable
       accessibilityRole="button"
@@ -574,8 +575,9 @@ export function CountCard(props: {
       style={{
         minHeight: 88,
         flexDirection: "row",
+        flexWrap: isLarge ? "wrap" : "nowrap",
         alignItems: "center",
-        gap: space.md,
+        gap: isLarge ? space.xxs : space.md,
         padding: space.md,
         backgroundColor: color.surface,
         borderWidth: 2,
@@ -586,11 +588,11 @@ export function CountCard(props: {
       <Words kind="fact" most={1.4}>
         {props.count}
       </Words>
-      <View style={{ flex: 1 }}>
+      <View style={isLarge ? { width: "100%" } : { flex: 1 }}>
         <Words kind="title">{props.title}</Words>
         <Words>{props.line}</Words>
       </View>
-      <Icon name="next" px={16} />
+      {!isLarge && <Icon name="next" px={16} />}
     </Pressable>
   );
 }

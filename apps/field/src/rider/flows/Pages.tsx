@@ -47,7 +47,7 @@ import { useApp, useDesk, useFeel, useOnline, useStatus } from "../useApp";
 import { Collect } from "./Collect";
 import { CouldNot } from "./CouldNot";
 import { Deliver } from "./Deliver";
-import { Loading } from "./Small";
+import { Loading, NotSaved } from "./Small";
 import { Scan } from "./Scan";
 
 const HOUR = 3_600_000;
@@ -432,6 +432,27 @@ function useWhenOf() {
   return (ms: number) => times.said(ms, clock.nowMs());
 }
 
+/** Runs what a press stores. When the phone cannot, the page says so and the same press works later. */
+function useSaving(onBack: () => void) {
+  const [failed, setFailed] = useState<{ error: unknown; again: () => Promise<void> } | null>(null);
+  const save = async (action: () => Promise<void>): Promise<void> => {
+    try {
+      await action();
+      setFailed(null);
+    } catch (error) {
+      setFailed({ error, again: () => save(action) });
+    }
+  };
+  const page = failed && (
+    <NotSaved
+      error={failed.error}
+      onAgain={failed.again}
+      onBack={() => (setFailed(null), onBack())}
+    />
+  );
+  return { page, save };
+}
+
 const PAGE = 30;
 
 function useLines(limit: number) {
@@ -628,8 +649,10 @@ function ShiftPage() {
     if ((await phone.position.permission()) !== "ALLOWED") return;
     await phone.position.startShift(words).catch(() => false);
   };
+  const saving = useSaving(go.back);
   const tell = (step: "START" | "BREAK" | "RESUME") =>
     void desk.server.shift.step(step, desk.newKey()).catch(() => undefined);
+  if (saving.page) return saving.page;
   return (
     <MyShift
       time={time}
@@ -637,22 +660,28 @@ function ShiftPage() {
       held={held.length}
       position={position}
       isLongPastEnd={isLongPastEnd}
-      onStart={async () => {
-        await desk.keepTime({ startedAtMs: clock.nowMs(), breakSinceMs: null });
-        tell("START");
-        await follow();
-        void desk.heartbeat(desk.newKey()).catch(() => undefined);
-      }}
-      onBreak={async () => {
-        await desk.keepTime({ ...time, breakSinceMs: clock.nowMs() });
-        tell("BREAK");
-        await phone.position.endShift();
-      }}
-      onResume={async () => {
-        await desk.keepTime({ ...time, breakSinceMs: null });
-        tell("RESUME");
-        await follow();
-      }}
+      onStart={() =>
+        saving.save(async () => {
+          await desk.keepTime({ startedAtMs: clock.nowMs(), breakSinceMs: null });
+          tell("START");
+          await follow();
+          void desk.heartbeat(desk.newKey()).catch(() => undefined);
+        })
+      }
+      onBreak={() =>
+        saving.save(async () => {
+          await desk.keepTime({ ...time, breakSinceMs: clock.nowMs() });
+          tell("BREAK");
+          await phone.position.endShift();
+        })
+      }
+      onResume={() =>
+        saving.save(async () => {
+          await desk.keepTime({ ...time, breakSinceMs: null });
+          tell("RESUME");
+          await follow();
+        })
+      }
       onEnd={() => go.open({ name: "endDay" })}
       onHolding={() => go.open({ name: "holding" })}
       onPosition={() => go.open({ name: "what" })}
@@ -669,6 +698,7 @@ function EndDayPage() {
   const [ended, setEnded] = useState<{ readonly atMs: number; readonly workedMs: number } | null>(
     null,
   );
+  const saving = useSaving(go.back);
   if (ended !== null) {
     return (
       <DayEnded
@@ -680,6 +710,7 @@ function EndDayPage() {
       />
     );
   }
+  if (saving.page) return saving.page;
   return (
     <EndDay
       held={held}
@@ -687,15 +718,17 @@ function EndDayPage() {
       waiting={pendingCount}
       onHandIn={() => go.open({ name: "soon", title: "end.handIn" })}
       onBack={go.back}
-      onEnd={async () => {
-        const atMs = clock.nowMs();
-        const workedMs = Math.max(0, atMs - (time.startedAtMs ?? atMs));
-        await phone.position.endShift();
-        await desk.keepTime({ startedAtMs: null, breakSinceMs: null });
-        void desk.server.shift.step("END", desk.newKey()).catch(() => undefined);
-        setEnded({ atMs, workedMs });
-        void desk.wake();
-      }}
+      onEnd={() =>
+        saving.save(async () => {
+          const atMs = clock.nowMs();
+          const workedMs = Math.max(0, atMs - (time.startedAtMs ?? atMs));
+          await phone.position.endShift();
+          await desk.keepTime({ startedAtMs: null, breakSinceMs: null });
+          void desk.server.shift.step("END", desk.newKey()).catch(() => undefined);
+          setEnded({ atMs, workedMs });
+          void desk.wake();
+        })
+      }
     />
   );
 }
@@ -706,10 +739,13 @@ export function WhatPage(props: {
 }) {
   const { phone, clock, go, noticeReadAtMs } = useApp();
   const [page, setPage] = useState<NoticePage>("WHAT");
+  const saving = useSaving(() => setPage("RIGHTS"));
+  const { onRead } = props;
   const finish = async () => {
-    if (props.onRead) await props.onRead({ atMs: clock.nowMs(), version: NOTICE_VERSION });
+    if (onRead) await saving.save(() => onRead({ atMs: clock.nowMs(), version: NOTICE_VERSION }));
     else go.back();
   };
+  if (saving.page) return saving.page;
   return (
     <WhatWeRecord
       page={page}

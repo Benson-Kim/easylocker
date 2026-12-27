@@ -3,7 +3,7 @@ import { m } from "../message";
 export const waiting = {
   bringBy: m("Bring it by", "Kilete kabla ya"),
   ownWords: m("In your own words (optional)", "Kwa maneno yako (si lazima)"),
-  "wait.clock": m("{m} min {s} s", "dakika {m} sekunde {s}"),
+  "wait.clock": m("{m} min {s} s", "dk {m} sek {s}"),
   "wait.of": m("of {n} minutes. You arrived at {time}", "kati ya dakika {n}. Ulifika saa {time}"),
   "wait.enough": m(
     "You waited the {n} minutes. You arrived at {time}",

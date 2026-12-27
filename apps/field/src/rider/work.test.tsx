@@ -426,3 +426,26 @@ test("a build without a server it may use says so and does nothing else", async 
   const world = await sampleWorld();
   await onScreen(world, { ...world.environment, address: null }).see("This build is not set up");
 });
+
+test("a full phone cannot start or end a shift, says so, and nothing follows the rider", async () => {
+  const world = await sampleWorld({ server: notYetAvailable });
+  const app = onScreen(world);
+  await app.pressTab("More");
+  await app.press("My shift");
+  await app.settle();
+  const { capacity } = world.device.disk;
+  world.device.disk.capacity = 1;
+  await app.press("Start my shift");
+  await app.see("Nothing was saved.");
+  expect(world.phone.isFollowing).toBe(false);
+  world.device.disk.capacity = capacity;
+  await app.press("Try again");
+  await app.see("You are on shift");
+});
+
+test("a service left over from a shift that is over is ended when the app opens", async () => {
+  const world = await sampleWorld();
+  world.phone.isFollowing = true;
+  await onScreen(world).see("parcels with you");
+  expect(world.phone.isFollowing).toBe(false);
+});

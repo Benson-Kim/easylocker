@@ -214,7 +214,7 @@ export const me = {
     "Ask the police for the report number (OB). Then call support.",
     "Omba polisi namba ya ripoti (OB). Kisha piga simu ya huduma.",
   ),
-  "help.POLICE": m("Police stopped me", "Polisi wamenisimamisha"),
+  "help.POLICE": m("Police stopped me", "Polisi wamenizuia"),
   "help.POLICE.first": m("Stay calm. Show your papers.", "Tulia. Onyesha hati zako."),
   "help.POLICE.1": m(
     "Say that you carry parcels for other people.",
