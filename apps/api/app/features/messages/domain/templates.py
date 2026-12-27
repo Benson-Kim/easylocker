@@ -2,6 +2,10 @@
 
 A message has one part where that is possible: optional pieces are left out, the least important
 first, until it fits. No text holds a link, and none holds both a code and an amount.
+
+The first text that a recipient gets about a parcel holds its whole number, because the page asks
+for it, and says that we never send payment links. A text with their code holds the whole number as
+well when that fits, and optional pieces make room for it.
 """
 
 from collections.abc import Mapping, Sequence
@@ -9,12 +13,15 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from types import MappingProxyType
 from typing import Any
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from app.features.messages.domain.kinds import Kind, Language
+from app.features.messages.domain.kinds import CODES, FOR_THE_RECIPIENT, Kind, Language
+from app.features.messages.domain.numbers import ParcelNumber, namings
 from app.features.messages.domain.wording import parts_of
 
 EN, SW = Language.ENGLISH, Language.SWAHILI
+LAST = 9
 DAYS = MappingProxyType(
     {
         EN: ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
@@ -67,6 +74,7 @@ def _help(english: str = "Questions?", swahili: str = "Maswali?", leave_out: int
 
 
 _HELP_EN, _HELP_SW = _help()
+_NO_LINKS = MappingProxyType({EN: " We never send payment links.", SW: " Hatutumi link za malipo."})
 _NOT_YOURS_EN, _NOT_YOURS_SW = _help("Not yours?", "Si chako?")
 _NOT_YOU_EN, _NOT_YOU_SW = _help("Not you? Call", "Si wewe? Piga", 1)
 
@@ -79,7 +87,7 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 ".",
                 Piece(" You get your code when it is there.", 3, only_with="place"),
                 Piece(" You get your code before the rider comes.", 3, only_without="place"),
-                Piece(" We never send payment links.", 1),
+                Piece(_NO_LINKS[EN], 1),
                 _NOT_YOURS_EN,
             ],
             [
@@ -88,7 +96,7 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 ".",
                 Piece(" Utapata msimbo kikifika.", 3, only_with="place"),
                 Piece(" Utapata msimbo kabla ya rider kufika.", 3, only_without="place"),
-                Piece(" Hatutumi link za malipo.", 1),
+                Piece(_NO_LINKS[SW], 1),
                 _NOT_YOURS_SW,
             ],
         ),
@@ -129,31 +137,29 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         Kind.CODE_REPLACED: _t(
             [
                 "{shop}: your new code for parcel {parcel} is {code}. The old one has stopped.",
-                Piece(" It is at {place}.", 3),
-                Piece(" Collect by {until}.", 4),
+                Piece(" Collect at {place} by {until}.", only_with="place"),
                 Piece(" We never call to ask for it.", 2),
                 Piece(" Help {help}", 1),
             ],
             [
                 "{shop}: msimbo mpya wa kifurushi {parcel} ni {code}. Wa zamani haufanyi kazi.",
-                Piece(" Kiko {place}.", 3),
-                Piece(" Chukua kabla ya {until}.", 4),
+                Piece(" Chukua {place} hadi {until}.", only_with="place"),
                 Piece(" Hatupigi simu kuuliza.", 2),
                 Piece(" Msaada {help}", 1),
             ],
         ),
         Kind.PAY_SELLER: _t(
             [
-                "{shop}: {amount} is to be paid for parcel {parcel} when you collect it.",
+                "{shop}: {amount} due for parcel {parcel} when you collect.",
                 Piece(" Look inside first.", 2, only_without="sealed"),
-                " Pay the seller's own number shown there, never us.",
-                Piece(" We never send payment links.", 1),
+                " Pay the seller's number shown there, not us.",
+                Piece(_NO_LINKS[EN], 1),
             ],
             [
                 "{shop}: {amount} italipwa kwa kifurushi {parcel} ukikichukua.",
                 Piece(" Kagua ndani kwanza.", 2, only_without="sealed"),
-                " Lipa nambari ya muuzaji utakayoonyeshwa hapo, si sisi.",
-                Piece(" Hatutumi link za malipo.", 1),
+                " Lipa nambari ya muuzaji hapo, si sisi.",
+                Piece(_NO_LINKS[SW], 1),
             ],
         ),
         Kind.LAST_DAY: _t(
@@ -219,8 +225,8 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         ),
         Kind.CODE_LOCKED: _t(
             [
-                "{shop}: wrong codes were typed for parcel {parcel}, so its code is locked.",
-                " It is safe and you lose no time. We call you.",
+                "{shop}: the code for parcel {parcel} is locked after wrong tries.",
+                " It is safe. You lose no time. We call you.",
                 Piece(" We never ask for a code or PIN.", 1),
                 _HELP_EN,
             ],
@@ -322,13 +328,13 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         Kind.SEALED: _t(
             [
                 "{shop}: parcel {parcel} is booked for you: {goods}.",
-                " It stays sealed until you have paid. You can refuse it unopened.",
+                " Sealed until you pay. You can refuse it unopened.",
                 Piece(" Not what you ordered? Tell the seller now.", 1),
                 Piece(" Help {help}", 2),
             ],
             [
-                "{shop}: kifurushi {parcel} kimeandikwa kwako: {goods}.",
-                " Kitabaki kimefungwa hadi ulipe. Unaweza kukikataa bila kukifungua.",
+                "{shop}: kifurushi {parcel} chako kina {goods}.",
+                " Kimefungwa hadi ulipe. Unaweza kukikataa bila kukifungua.",
                 Piece(" Si ulichoagiza? Mwambie muuzaji sasa.", 1),
                 Piece(" Msaada {help}", 2),
             ],
@@ -358,12 +364,12 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         Kind.PLACE_OUT: _t(
             [
                 "{shop}: {place} may not be able to give you parcel {parcel} now.",
-                " Ask there before you go. Your days stand still until we write.",
+                " Ask before you go. Your days stand still until we write.",
                 Piece(" Help {help}", 1),
             ],
             [
                 "{shop}: huenda {place} haliwezi kukupa kifurushi {parcel} sasa.",
-                " Uliza kabla ya kwenda. Siku zako zimesimama hadi tukuandikie.",
+                " Uliza kwanza. Siku zako zimesimama hadi tukuandikie.",
                 Piece(" Msaada {help}", 1),
             ],
         ),
@@ -579,22 +585,51 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
 class Rendered:
     text: str
     version: int
+    given_whole: Sequence[UUID] = ()
 
     @property
     def parts(self) -> int:
         return parts_of(self.text)
 
 
-def render(kind: Kind, language: Language, fields: Mapping[str, Any], zone: ZoneInfo) -> Rendered:
+def render(
+    kind: Kind,
+    language: Language,
+    fields: Mapping[str, Any],
+    zone: ZoneInfo,
+    numbers: Sequence[ParcelNumber] = (),
+) -> Rendered:
     """`fields` may hold moments and days. Times are always those of the place."""
-    template = TEMPLATES[kind]
     said = {name: _said(value, language, zone) for name, value in fields.items()}
-    kept = [piece for piece in template.pieces[language] if _fits(piece, said)]
+    pieces = TEMPLATES[kind].pieces[language]
+    if any(number.is_new for number in numbers):
+        pieces = _with_no_links(pieces, language)
+    of_a_code = kind in CODES and kind in FOR_THE_RECIPIENT
+    text, naming = "", None
+    for naming in namings(numbers, whole_if_it_fits=of_a_code):
+        text = _fitted(pieces, {**said, "parcel": naming.parcel, "parcels": naming.parcels})
+        if parts_of(text) == 1:
+            break
+    if naming is None:
+        text = _fitted(pieces, said)
+    return Rendered(text, TEMPLATES[kind].version, naming.given_whole if naming else ())
+
+
+def _with_no_links(pieces: Sequence[Piece], language: Language) -> Sequence[Piece]:
+    """It leaves last, and stands before the number to call, which has no full stop."""
+    no_links = _NO_LINKS[language]
+    others = [piece for piece in pieces if piece.text != no_links]
+    end = next((at for at, piece in enumerate(others) if "{help}" in piece.text), len(others))
+    return [*others[:end], Piece(no_links, LAST), *others[end:]]
+
+
+def _fitted(pieces: Sequence[Piece], said: Mapping[str, str | None]) -> str:
+    kept = [piece for piece in pieces if _fits(piece, said)]
     while True:
         text = "".join(piece.text.format_map(_Fields(said)) for piece in kept)
         optional = [piece for piece in kept if piece.leave_out is not None]
         if parts_of(text) == 1 or not optional:
-            return Rendered(text, template.version)
+            return text
         kept.remove(min(optional, key=lambda piece: piece.leave_out or 0))
 
 

@@ -1,14 +1,14 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, exists, func, or_, select, true
+from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, true
 from sqlalchemy.orm import Session, aliased
 
 from app.features.messages.domain.failure import Unsent
 from app.features.messages.domain.kinds import CODES, FOR_THE_RECIPIENT, Kind
-from app.features.messages.domain.message import AttemptStatus, MessageStatus
+from app.features.messages.domain.message import GIVEN_WHOLE, AttemptStatus, MessageStatus
 from app.features.messages.policy import MessagePolicy
 from app.features.messages.tables import (
     MessageAttemptRow,
@@ -274,6 +274,25 @@ def was_sent_a_code(session: Session, parcel_id: UUID, *, besides: UUID) -> bool
         row.status != MessageStatus.WITHDRAWN.value,
     )
     return session.scalar(within(select(row.id), row, earlier).limit(1)) is not None
+
+
+def given_whole_numbers(
+    session: Session, parcel_ids: Collection[UUID], phone_ends_in: str
+) -> set[UUID]:
+    """The parcels whose whole number this phone was sent, as far as anybody knows. A message that
+    failed, or that nobody reported on in time, does not count."""
+    row, attempt = MessageRow, MessageAttemptRow
+    came = [AttemptStatus.ACCEPTED.value, AttemptStatus.DELIVERED.value]
+    statement = (
+        select(row.fields[GIVEN_WHOLE])
+        .join(attempt, attempt.message_id == row.id)
+        .where(row.kind.in_(_RECIPIENTS), attempt.number_ends_in == phone_ends_in)
+        .where(attempt.status.in_(came))
+    )
+    about = or_(*(_about(parcel_id) for parcel_id in parcel_ids), false())
+    found = session.scalars(within(within(statement, row, about), attempt, true()))
+    given = {UUID(parcel_id) for ids in found for parcel_id in ids or ()}
+    return given & set(parcel_ids)
 
 
 def was_told(session: Session, parcel_id: UUID) -> bool:

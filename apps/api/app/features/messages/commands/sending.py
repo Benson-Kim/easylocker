@@ -8,6 +8,7 @@ from app.features.messages.commands.telling import send_due
 from app.features.messages.domain.failure import Failure, Unsent
 from app.features.messages.domain.kinds import CAN_BE_STOPPED, CAN_WAIT
 from app.features.messages.domain.message import (
+    GIVEN_WHOLE,
     Accepted,
     Answer,
     Attempt,
@@ -159,9 +160,10 @@ class Sending:
         said = {**message.fields, **standing.fields}
         if standing.code is not None:
             said["code"] = standing.code.reveal()
-        rendered = render(message.kind, message.language, said, rules.zone)
+        rendered = render(message.kind, message.language, said, rules.zone, standing.numbers)
         message.write(rendered.version, None if message.holds_a_code else rendered.text)
-        message.fields = {**message.fields, **standing.fields}
+        whole = [str(parcel_id) for parcel_id in rendered.given_whole]
+        message.fields = {**message.fields, **standing.fields, GIVEN_WHOLE: whole}
         attempt = message.begin(
             provider.name,
             phone.reveal()[-2:],

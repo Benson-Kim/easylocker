@@ -8,6 +8,9 @@ from uuid import UUID, uuid4
 from app.features.messages.domain.failure import Failure, Unsent
 from app.features.messages.domain.kinds import CODES, FOR_THE_RECIPIENT, Kind, Language
 
+GIVEN_WHOLE = "given_whole"
+"""The field with the parcels whose whole number the text held. The number itself is not in it."""
+
 
 class MessageStatus(str, Enum):
     WAITING = "waiting"

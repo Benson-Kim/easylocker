@@ -142,6 +142,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I115 | A recipient's code that waited is not sent when the parcel is no longer at its shop | `WhatIsTrue`, on top of I96 | `test_the_buyer_hears_first_that_it_comes_and_then_that_it_is_there` | P24 |
 | I116 | A late parcel is announced once for each new day, to its buyer and its seller | `Planning.announce_late` counts from the last day that was told | `test_twice_in_a_day_is_once`, `test_a_buyer_and_a_seller_with_many_get_one_message_each` | P24 |
 | I117 | A server that can send nothing says so and does not pretend | `providers_from` when the worker starts; the API starts, logs an error and shows `has_a_provider` | `test_the_worker_does_not_start_when_it_could_send_nothing`, `test_the_web_server_starts_and_says_so_loudly` | P24 |
+| I118 | A recipient has the whole number of their parcel from the first text that reached them, and no text holds a link or a name with a dot that a phone makes one of | `ParcelNumber.is_new` from `given_whole_numbers`; `render`; `safe_name` | `test_whichever_text_is_the_first_holds_the_whole_number`, `test_when_the_first_failed_the_next_makes_up_for_it`, `test_no_text_holds_anything_that_a_phone_turns_into_a_link` | P24 |
 
 ## Structure
 

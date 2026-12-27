@@ -27,11 +27,12 @@ from app.features.messages.ports import (
     Standing,
     WaitingParcel,
 )
-from app.features.messages.queries import was_sent_a_code, was_told
+from app.features.messages.queries import given_whole_numbers, was_sent_a_code, was_told
 from app.features.messages.wiring import (
     About,
     Kind,
     MessagePartners,
+    ParcelNumber,
     contact_now,
     deliver,
     late_rules,
@@ -73,19 +74,12 @@ from app.shared.uow import UnitOfWork
 logger = logging.getLogger(__name__)
 
 LONGEST_PLACE = 24
-DIGITS_SHOWN = 5
-NUMBERS_LISTED = 3
 OUT_OF_ORDER = ("OFFLINE", "FAULT", "SUSPENDED")
 """No time runs out at a place in one of these states."""
 LAST_DAY_IS_NEAR = timedelta(hours=36)
 SOMEBODY = {"en": "your seller", "sw": "muuzaji wako"}
 NOTHING: Mapping[str, Any] = MappingProxyType({})
 A_SHOP = {"en": "the pickup shop", "sw": "duka la kuchukua"}
-
-
-def _digits(tracking_number: str) -> str:
-    """People tell their parcels apart by the end of the number."""
-    return tracking_number[-DIGITS_SHOWN:]
 
 
 def _money(amount: Decimal, currency: str) -> str:
@@ -119,17 +113,29 @@ class WhatIsTrue:
         if extra is None:
             return NOT_NEEDED
         code = extra.pop("code", None)
+        parcels = extra.pop("late", None) or ([parcel] if parcel else [])
         fields = {"help": contact_now(self._session, self._now).phone, **extra}
         if message.is_for_the_recipient and parcel is not None:
-            return Standing(parcel.phone, code, {**self._parcel(parcel), **fields})
+            numbers = self._numbers(parcels, parcel.phone)
+            fields = {"shop": self._shop(parcel), **fields}
+            return Standing(parcel.phone, code, fields, numbers=numbers)
         phone = phone_of(self._uow, about.person_id) if about.person_id else None
-        number = {"parcel": _digits(parcel.tracking_number)} if parcel else {}
-        return Standing(phone, code, {**number, **fields})
+        return Standing(phone, code, fields, numbers=self._numbers(parcels))
 
-    def _parcel(self, parcel: ParcelToTellAbout) -> dict[str, Any]:
+    def _numbers(
+        self, parcels: Sequence[ParcelToTellAbout], phone: Secret | None = None
+    ) -> Sequence[ParcelNumber]:
+        """`phone` is that of the recipient, who may not have the whole number yet."""
+        ids = [parcel.id for parcel in parcels]
+        known = given_whole_numbers(self._session, ids, phone.reveal()[-2:]) if phone else set(ids)
+        return [
+            ParcelNumber(parcel.id, parcel.tracking_number, parcel.id not in known)
+            for parcel in parcels
+        ]
+
+    def _shop(self, parcel: ParcelToTellAbout) -> Any:
         names = organisation_names(self._session, [parcel.seller_id])
-        shop = safe_name(names.get(parcel.seller_id, "")) or SOMEBODY
-        return {"shop": shop, "parcel": _digits(parcel.tracking_number)}
+        return safe_name(names.get(parcel.seller_id, "")) or SOMEBODY
 
     def _place(self, parcel: ParcelToTellAbout) -> dict[str, Any]:
         location_id = parcel.destination_location_id
@@ -229,14 +235,10 @@ class WhatIsTrue:
         is_out = all(parcel.status == "OUT_FOR_DELIVERY" for parcel in late)
         soonest = rules.pace.new_day(self._now, rules.calendar, is_out=is_out)
         told: date = message.fields["day"]
-        numbers = [_digits(parcel.tracking_number) for parcel in late]
-        more = len(numbers) - NUMBERS_LISTED
-        listed = ", ".join(numbers[:NUMBERS_LISTED]) + (f" +{more}" if more > 0 else "")
         return {
             "day": max(told, soonest),
-            "parcel": numbers[0],
-            "count": len(numbers) if len(numbers) > 1 else None,
-            "parcels": listed,
+            "count": len(late) if len(late) > 1 else None,
+            "late": late,
         }
 
     def _hand_on(self, message: Any) -> Standing:

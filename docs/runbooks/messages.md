@@ -35,6 +35,12 @@ To change the secret: set the new one, restart, change the address at Africa's T
 
 The expected day is `messages.expected_after_days` working days after the parcel left its seller, without Sundays and `messages.closed_days`. Easter and the days that follow the moon are not in the default: add them each year.
 
+The page for buyers asks for all 13 digits, so the first text that a buyer gets about a parcel holds them, in groups of 4, 4 and 5 as on the label, and says that we never send payment links. "First" means that no earlier text with the whole number was taken by a network for this phone: one that failed, was muted, went to another number or was never confirmed does not count. A text with the buyer's code holds the whole number as well. Every other text has the last five digits.
+
+When a text gets too long, these go first: the help line, "give it only at the counter", the landmark, the opening hours. The code, the shop, the last day and the whole number stay. In a first text the sentence about payment links stays as well; with the longest names there is no room for it when the first text is a replaced code, a payment that waits, money to come back or a place that is out.
+
+No text says where to type the number, because phones make a link of an address. The label and the poster in the shop say it, and support says it on the phone.
+
 ## "I got no message"
 
 Open the parcel's messages. Each try shows the provider, the last two digits of the number, and why it failed. Never read a code to anybody. Send it again from the parcel's codes, or let two people release the parcel.

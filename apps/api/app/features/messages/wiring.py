@@ -25,6 +25,7 @@ from app.features.messages.commands.telling import Draft, Telling
 from app.features.messages.commands.watching import Watching
 from app.features.messages.domain.kinds import Kind, Language
 from app.features.messages.domain.message import About, MessageStatus, Report
+from app.features.messages.domain.numbers import ParcelNumber
 from app.features.messages.domain.opening_words import opening_words
 from app.features.messages.domain.wording import safe_name
 from app.features.messages.policy import MessagePolicy
@@ -65,6 +66,7 @@ __all__ = [
     "Draft",
     "Kind",
     "NothingCanBeSentError",
+    "ParcelNumber",
     "Standing",
     "UnreadableReport",
     "opening_words",

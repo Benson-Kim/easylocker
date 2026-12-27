@@ -1,10 +1,14 @@
+import re
 import string
+from dataclasses import replace
 from datetime import date, datetime, time, timezone
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.features.messages.domain.kinds import CODES, Kind, Language
+from app.features.messages.domain.kinds import CODES, FOR_THE_RECIPIENT, Kind, Language
+from app.features.messages.domain.numbers import ParcelNumber
 from app.features.messages.domain.opening_words import opening_words
 from app.features.messages.domain.templates import TEMPLATES, MissingField, render
 from app.features.messages.domain.wording import (
@@ -68,6 +72,98 @@ def test_a_place_lost_on_the_road_is_said_in_one_part(language) -> None:
     text = render(Kind.PLACE_LOST, language, {**LONGEST, "on_the_road": "yes"}, NAIROBI).text
     assert parts_of(text) == 1
     assert "Mama Njeri Supermarket A" in text
+
+
+NUMBERS = [
+    ParcelNumber(uuid4(), digits)
+    for digits in ("4829150744156", "7730218890215", "1029384777340", "5566778812345")
+]
+NEW = [replace(number, is_new=True) for number in NUMBERS]
+WHOLE = "4829 1507 44156"
+NO_LINKS = {Language.ENGLISH: "never send payment links", Language.SWAHILI: "Hatutumi link"}
+TO_THE_BUYER = sorted(FOR_THE_RECIPIENT)
+CROWDED = {
+    (Kind.PAYMENT_WAITS, Language.ENGLISH),
+    (Kind.MONEY_TO_COME_BACK, Language.ENGLISH),
+    (Kind.CODE_REPLACED, Language.ENGLISH),
+    (Kind.CODE_REPLACED, Language.SWAHILI),
+    (Kind.PLACE_OUT, Language.ENGLISH),
+    (Kind.PLACE_OUT, Language.SWAHILI),
+}
+"""With the longest names there is no room to say that we never send payment links."""
+
+
+@pytest.mark.parametrize("language", list(Language))
+@pytest.mark.parametrize("kind", TO_THE_BUYER)
+def test_whichever_text_is_the_first_holds_the_whole_number(kind, language) -> None:
+    first = render(kind, language, {**LONGEST, "count": None}, NAIROBI, NEW[:1])
+    assert parts_of(first.text) == 1, (len(first.text), first.text)
+    assert WHOLE in first.text
+    assert first.given_whole == (NEW[0].parcel_id,)
+    assert (NO_LINKS[language] in first.text) is ((kind, language) not in CROWDED)
+    assert first.text.count(NO_LINKS[language]) <= 1
+
+
+@pytest.mark.parametrize("language", list(Language))
+@pytest.mark.parametrize("kind", TO_THE_BUYER)
+def test_later_texts_are_short_but_the_code_brings_the_whole_number_again(kind, language) -> None:
+    later = render(kind, language, {**LONGEST, "count": None}, NAIROBI, NUMBERS[:1])
+    assert parts_of(later.text) == 1
+    assert (WHOLE in later.text) is (kind in CODES)
+    assert "44156" in later.text
+
+
+@pytest.mark.parametrize("language", list(Language))
+@pytest.mark.parametrize("kind", sorted(set(Kind) - FOR_THE_RECIPIENT))
+def test_sellers_and_riders_get_the_short_number(kind, language) -> None:
+    assert WHOLE not in render(kind, language, LONGEST, NAIROBI, NUMBERS[:1]).text
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_the_code_at_the_shop_keeps_what_matters_with_the_longest_names(language) -> None:
+    text = render(Kind.CODE_AT_SHOP, language, LONGEST, NAIROBI, NEW[:1]).text
+    for needed in (WHOLE, "Mama Njeri Supermarket A", "18:30", "482916", NO_LINKS[language]):
+        assert needed in text
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_a_new_code_names_the_place_and_the_last_day_with_the_longest_names(language) -> None:
+    text = render(Kind.CODE_REPLACED, language, LONGEST, NAIROBI, NUMBERS[:1]).text
+    for needed in (WHOLE, "Mama Njeri Supermarket A", "18:30", "482916"):
+        assert needed in text
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_several_late_parcels_get_as_many_whole_numbers_as_fit(language) -> None:
+    late = {**LONGEST, "count": 4}
+    first = render(Kind.LATE, language, late, NAIROBI, NEW)
+    assert parts_of(first.text) == 1
+    given = [number for number in NEW if number.whole in first.text]
+    assert given
+    assert [number.parcel_id for number in given] == list(first.given_whole)
+
+    one_is_new = [NUMBERS[0], NEW[1], *NUMBERS[2:]]
+    assert (
+        "7730 2188 90215, 44156, 77340 +1"
+        in render(Kind.LATE, language, late, NAIROBI, one_is_new).text
+    )
+
+
+BECOMES_A_LINK = re.compile(r"(?i)://|www|@|\w\.[a-z]|\w/\w")
+"""Phones make a link of any two words with a dot between them, also without http."""
+TYPED = ["https://duka.co.ke", "duka.co.ke", "www.duka.shop", "bit.ly/x1", "a@b.ke", "Duka.Kali"]
+
+
+@pytest.mark.parametrize("typed", TYPED)
+def test_no_text_holds_anything_that_a_phone_turns_into_a_link(typed) -> None:
+    names = {name: safe_name(typed) or None for name in ("shop", "place", "landmark")}
+    for kind, language in EVERY:
+        for fields in (LONGEST, {**LONGEST, **names, "shop": names["shop"] or "Duka"}):
+            for numbers in ((), NUMBERS[:1], NEW[:1], NEW):
+                told = {**fields, "count": len(numbers) if len(numbers) > 1 else None}
+                for road in (None, "yes"):
+                    text = render(kind, language, {**told, "on_the_road": road}, NAIROBI, numbers)
+                    assert not BECOMES_A_LINK.search(text.text), text.text
 
 
 def test_templates_have_no_links() -> None:

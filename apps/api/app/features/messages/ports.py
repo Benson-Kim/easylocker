@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from app.features.messages.domain.expected_day import Pace, WorkingDays
 from app.features.messages.domain.kinds import Kind, Language, Patience
 from app.features.messages.domain.message import Answer, OutgoingMessage, Report
+from app.features.messages.domain.numbers import ParcelNumber
 from app.features.messages.domain.quiet_hours import QuietHours
 from app.features.messages.domain.routes import Route
 from app.shared.secret import Secret
@@ -57,6 +58,7 @@ class Standing:
     code: Secret | None = None
     fields: Mapping[str, Any] = field(default_factory=dict, repr=False)
     language: Language | None = None
+    numbers: Sequence[ParcelNumber] = ()
     needed: bool = True
 
 
