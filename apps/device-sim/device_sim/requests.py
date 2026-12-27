@@ -8,7 +8,7 @@ from device_sim.wire import EventBatch
 REQUEST_DOMAIN = "easylocker/device-request/v1"
 SIGNATURE_HEADER = "Device-Signature"
 
-Purpose = Literal["pair", "sync", "grants", "pay-to"]
+Purpose = Literal["pair", "sync", "grants", "pay-to", "hand-on"]
 
 
 def request_message(purpose: Purpose, body: bytes) -> bytes:

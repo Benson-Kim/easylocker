@@ -375,8 +375,8 @@ class Parcel:
         same_visit = (
             record.last_visit_at is not None and visit.at < record.last_visit_at + rules.between
         )
-        counts = visit.uses_up_a_try and not same_visit
-        excused = not visit.uses_up_a_try and not same_visit
+        uses_up = visit.uses_up_a_try(left_early_counts=rules.left_early_counts)
+        counts, excused = uses_up and not same_visit, not uses_up and not same_visit
         attempts = record.failed_attempts + counts
         self._commit(
             now,

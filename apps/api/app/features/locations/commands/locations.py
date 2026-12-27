@@ -6,17 +6,18 @@ from uuid import UUID
 from app.features.locations.commands.readiness import Readiness, local_date
 from app.features.locations.domain.location import Location
 from app.features.locations.domain.schedule import Schedule
-from app.features.locations.domain.terms import AgreedTerms, PointTerms
+from app.features.locations.domain.terms import AgreedTerms, PointTerms, TermsNotice
 from app.features.locations.domain.values import LocationDetails, LocationKind
-from app.features.locations.events import BACK_IN_SERVICE, OUT_OF_SERVICE
+from app.features.locations.events import BACK_IN_SERVICE, OUT_OF_SERVICE, TERMS_WILL_CHANGE
 from app.features.locations.policy import LocationPolicy
 from app.features.locations.ports import (
     Locations,
+    NoticeInForce,
     Outages,
     Schedules,
     TermsOfLocations,
 )
-from app.shared.errors import NotFound, ValidationFailed
+from app.shared.errors import NotFound, Unauthenticated, ValidationFailed
 from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
@@ -78,6 +79,7 @@ class LocationCommands:
         terms: TermsOfLocations,
         readiness: Readiness,
         outages: Outages,
+        notice: NoticeInForce,
         audit: AuditTrail,
         outbox: Outbox,
         policy: LocationPolicy,
@@ -88,6 +90,7 @@ class LocationCommands:
         self._terms = terms
         self._readiness = readiness
         self._outages = outages
+        self._notice = notice
         self._audit = audit
         self._outbox = outbox
         self._policy = policy
@@ -150,14 +153,68 @@ class LocationCommands:
                 raise NotFound("This location has no terms yet.")
             terms = PointTerms.agree(location.id, command.agreed, now)
             self._terms.add(terms)
+        elif location.is_in_service:
+            terms.propose(
+                command.version, command.agreed, self._person(), self._notice_for(location), now
+            )
+            self._terms.save(terms, command.version)
         else:
             terms.revise(command.version, command.agreed, local_date(self._context, location), now)
             self._terms.save(terms, command.version)
-        subject = Subject("point_terms", location.id)
-        self._audit.record(
-            AuditRecord("point_terms.set", subject, terms.snapshot(), version=terms.version)
-        )
+        self._record_terms("point_terms.set", terms)
         return terms
+
+    def approve_terms(self, command: LocationStep) -> PointTerms:
+        location, terms = self._terms_of(command)
+        notice, now = self._notice_for(location), self._context.now()
+        terms.approve(command.version, self._person(), notice, now)
+        self._terms.save(terms, command.version)
+        self._record_terms("point_terms.approved", terms)
+        payload = {"organisation_id": str(location.organisation_id)}
+        self._outbox.enqueue(TERMS_WILL_CHANGE, payload, subject=_subject(location))
+        return terms
+
+    def withdraw_terms(self, command: LocationStep) -> PointTerms:
+        _, terms = self._terms_of(command)
+        terms.withdraw(command.version, self._context.now())
+        self._terms.save(terms, command.version)
+        self._record_terms("point_terms.withdrawn", terms)
+        return terms
+
+    def start_next_terms(self, location_id: UUID) -> bool:
+        """For the job. On the day itself, by the clock of the location."""
+        location = self._load(self._policy.manage_terms(self._context.actor), location_id)
+        terms = self._terms.of(location.id)
+        if terms is None:
+            return False
+        before, today = terms.version, local_date(self._context, location)
+        if not terms.start_next(today, self._context.now()):
+            return False
+        self._terms.save(terms, before)
+        self._record_terms("point_terms.started", terms)
+        return True
+
+    def _terms_of(self, command: LocationStep) -> tuple[Location, PointTerms]:
+        scope = self._policy.manage_terms(self._context.actor)
+        location = self._load(scope, command.location_id)
+        terms = self._terms.of(location.id)
+        if terms is None:
+            raise NotFound("This location has no terms yet.")
+        return location, terms
+
+    def _notice_for(self, location: Location) -> TermsNotice:
+        days = self._notice.days(self._context.now())
+        return TermsNotice(local_date(self._context, location), days)
+
+    def _record_terms(self, action: str, terms: PointTerms) -> None:
+        subject = Subject("point_terms", terms.location_id)
+        self._audit.record(AuditRecord(action, subject, terms.snapshot(), version=terms.version))
+
+    def _person(self) -> UUID:
+        actor = self._context.actor
+        if actor.id is None:
+            raise Unauthenticated
+        return actor.id
 
     def activate(self, command: LocationStep) -> Location:
         scope = self._policy.activate(self._context.actor)

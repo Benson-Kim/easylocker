@@ -13,9 +13,11 @@ from sqlalchemy import exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.features.devices.domain import Device, Owner
+from app.features.devices.domain import Device, DeviceStatus, Owner
 from app.features.devices.tables import DeviceRow, to_device
+from app.features.identity.queries import holders_of
 from app.features.locations.queries import LocationQueries
+from app.shared.access import Permission
 from app.shared.errors import Conflict
 from app.shared.keys import KeyRing
 from app.shared.request_context import Actor
@@ -29,10 +31,11 @@ VERSION_BYTES = 4
 NONCE_BYTES = 12
 VERIFIER_BYTES = 32
 EVERYWHERE = Scope.all_organisations()
+ACTIVE, REGISTERED = DeviceStatus.ACTIVE.value, DeviceStatus.REGISTERED.value
 
 
 def _changing(device: Device) -> Mapping[str, Any]:
-    revoked = device.revocation
+    revoked, held = device.revocation, device.suspension
     return {
         "status": device.status.value,
         "approved_by": device.approved_by,
@@ -41,6 +44,10 @@ def _changing(device: Device) -> Mapping[str, Any]:
         "revocation_reason": revoked.reason.value if revoked else None,
         "revoked_at_sequence": revoked.after_sequence if revoked else None,
         "revoked_by": revoked.by if revoked else None,
+        "suspended_at": held.at if held else None,
+        "suspension_reason": held.reason.value if held else None,
+        "suspension_note": held.note if held else None,
+        "suspended_by": held.by if held else None,
         "updated_at": device.updated_at,
     }
 
@@ -126,6 +133,12 @@ class SqlDevices:
         )
         return bool(self._session.scalar(select(exists(found))))
 
+    def active_of(self, user_id: UUID, organisation_id: UUID) -> Sequence[UUID]:
+        row = DeviceRow
+        found = select(row.id).where(row.user_id == user_id, row.status.in_([ACTIVE, REGISTERED]))
+        own = Scope.organisation(organisation_id)
+        return self._session.scalars(within(found.order_by(row.id), row, own)).all()
+
     def save(self, device: Device, expected_version: int) -> None:
         update_versioned(
             self._session,
@@ -147,6 +160,14 @@ class SqlDevices:
         statement = select(DeviceRow.sealed_verifier).where(DeviceRow.id == device_id)
         sealed: bytes = self._session.scalars(within(statement, DeviceRow, EVERYWHERE)).one()
         return sealed
+
+
+class PeopleFromRoles:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def work_with_a_phone(self, user_id: UUID, organisation_id: UUID) -> bool:
+        return user_id in holders_of(self._session, organisation_id, Permission.DEVICES_PAIR)
 
 
 class SitesFromLocations:

@@ -5,6 +5,7 @@ from typing import Protocol
 from uuid import UUID
 
 from app.features.identity.domain.document import Document, StoredObject
+from app.features.identity.domain.emergency import NamedPerson
 from app.features.identity.domain.login_code import LoginCode
 from app.features.identity.domain.membership import Membership
 from app.features.identity.domain.notices import Notice
@@ -14,6 +15,12 @@ from app.features.identity.domain.session import Session
 from app.features.identity.domain.user import User
 from app.shared.scope import Scope
 from app.shared.secret import Secret
+
+
+class EmergencyContacts(Protocol):
+    def set(self, user_id: UUID, contact: NamedPerson | None, now: datetime) -> None: ...
+
+    def of(self, user_id: UUID) -> NamedPerson | None: ...
 
 
 class Users(Protocol):

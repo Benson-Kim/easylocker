@@ -4,12 +4,13 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.features.devices.adapters import (
+    PeopleFromRoles,
     SealedVerifierKeys,
     SitesFromLocations,
     SqlDevices,
     platform_public_key,
 )
-from app.features.devices.commands import DeviceCommands, DeviceLogs, DeviceStatus
+from app.features.devices.commands import DeviceCommands, DeviceLogs, DeviceStatus, EndingWork
 from app.features.devices.policy import DevicePolicy
 from app.features.devices.queries import DeviceQueries
 from app.features.locations.wiring import location_queries
@@ -33,6 +34,7 @@ class DeviceRegistry:
             SqlDevices(uow.session),
             self.verifiers,
             SitesFromLocations(location_queries(uow.session)),
+            PeopleFromRoles(uow.session),
             uow.audit,
             uow.outbox,
             DevicePolicy(),
@@ -53,6 +55,11 @@ def build_registry(settings: Settings) -> DeviceRegistry:
         SealedVerifierKeys(settings.device_verifier_key_ring),
         platform_public_key(settings.platform_signing_secret),
     )
+
+
+def ending_work(uow: UnitOfWork) -> EndingWork:
+    people = PeopleFromRoles(uow.session)
+    return EndingWork(uow.context, SqlDevices(uow.session), people, uow.audit, uow.outbox)
 
 
 def device_queries(session: Session) -> DeviceQueries:

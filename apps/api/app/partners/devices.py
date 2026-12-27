@@ -5,10 +5,11 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.features.access_grants.ports import DeviceStanding
+from app.features.access_grants.ports import Colleague, DeviceStanding
 from app.features.devices.commands import Device, DeviceKind, DeviceStatus, Purpose
 from app.features.devices.queries import DeviceSignatures, KnownDevices
 from app.features.devices.wiring import DeviceRegistry
+from app.features.identity.queries import rider_with_phone
 from app.features.locations.queries import is_in_fault
 from app.features.pay_on_delivery.queries import payments_of
 from app.shared.request_context import Actor
@@ -27,6 +28,24 @@ def asks_what_is_paid(
     session: Session, device_id: UUID, body: bytes, signature: str
 ) -> Actor | None:
     return DeviceSignatures(session).sender(device_id, Purpose.PAY_TO, body, signature)
+
+
+def asks_to_hand_on(session: Session, device_id: UUID, body: bytes, signature: str) -> Actor | None:
+    return DeviceSignatures(session).sender(device_id, Purpose.HAND_ON, body, signature)
+
+
+class ColleaguesOfRiders:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def giver(self, device_id: UUID) -> Holder | None:
+        holder = speaks_for(self._session, device_id)
+        return holder if holder is not None and holder.kind == "RIDER" else None
+
+    def find(self, device_id: UUID, phone: str) -> Colleague | None:
+        device = KnownDevices(self._session).find([device_id])[device_id]
+        found = rider_with_phone(self._session, device.owner.organisation_id, phone)
+        return Colleague(found[0], found[1]) if found else None
 
 
 def speaks_for(session: Session, device_id: UUID) -> Holder | None:

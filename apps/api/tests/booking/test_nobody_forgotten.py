@@ -9,6 +9,8 @@ from devdb.road import another_code
 
 APPLIED = ("APPLIED", None)
 
+STANDING_STILL = "SELECT count(*) FROM custody_exception WHERE kind = 'standing_still'"
+
 
 def locked(trip) -> str:
     parcel = trip.at_point(trip.book())
@@ -128,8 +130,8 @@ def test_a_task_about_a_parcel_that_moved_on_ends_by_itself(trip, desk) -> None:
     assert desk.found(parcel, "standing_still", "resolved")["ruling"] == "settled"
 
 
-@pytest.mark.parametrize(("status", "hours"), [("RETURNING", 72), ("IN_TRANSIT", 48)])
-def test_every_state_that_can_last_has_a_limit(trip, desk, status, hours) -> None:
+@pytest.mark.parametrize(("status", "hours"), [("RETURNING", 72), ("IN_TRANSIT", 10)])
+def test_every_state_that_can_last_has_a_limit(trip, desk, query, status, hours) -> None:
     parcel = trip.at_hub(trip.book())
     if status == "RETURNING":
         trip.close(trip.point)
@@ -142,10 +144,11 @@ def test_every_state_that_can_last_has_a_limit(trip, desk, status, hours) -> Non
         trip.rider.take(parcel, trip.hub_desk.holder)
     assert trip.rider.sync() == [APPLIED]
     trip.clock.advance(timedelta(hours=hours - 1))
-    assert trip.road.run_job("custody.watch_parcels") == 0
+    trip.road.run_job("custody.watch_parcels")
+    assert query(STANDING_STILL) == [(0,)]
     trip.clock.advance(timedelta(hours=1))
-
-    assert trip.road.run_job("custody.watch_parcels") == 1
+    trip.road.run_job("custody.watch_parcels")
+    assert query(STANDING_STILL) == [(1,)]
 
     assert desk.found(parcel, "standing_still")["detail"] == status
 

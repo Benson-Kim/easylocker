@@ -56,9 +56,13 @@ class ParcelFacts:
 
 @dataclass(frozen=True)
 class Need:
+    """tell_now is false while the code waits for the parcel. The place it goes to is sent what it
+    checks codes with ahead of time, and the recipient hears once there is something to collect."""
+
     scope: GrantScope
     holder: CodeHolder
     phone: str | None = field(default=None, repr=False)
+    tell_now: bool = True
 
     @property
     def phone_suffix(self) -> str | None:
@@ -95,6 +99,7 @@ def _handover(parcel: ParcelFacts) -> Need:
         _scope(parcel, GrantPurpose.HANDOVER, None),
         CodeHolder(HolderKind.RECIPIENT, parcel.id),
         parcel.phone,
+        tell_now=parcel.goes_to_door or parcel.status in _WAITING,
     )
 
 
@@ -102,3 +107,7 @@ def _scope(
     parcel: ParcelFacts, purpose: GrantPurpose, leg_id: UUID | None, rider_id: UUID | None = None
 ) -> GrantScope:
     return GrantScope(parcel.id, purpose, DeliveryMode.OFFLINE, leg_id, rider_id)
+
+
+def is_told_now(parcel: ParcelFacts, scope: GrantScope) -> bool:
+    return all(need.tell_now for need in needs_of(parcel) if need.scope == scope)

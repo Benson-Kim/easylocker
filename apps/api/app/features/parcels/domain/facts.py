@@ -25,7 +25,13 @@ PayOnDeliveryStatus = Literal["EXPECTED", "CLAIMED_PAID", "CONFIRMED", "DISPUTED
 RefusalReason = Literal["NOT_ORDERED", "DAMAGED", "CHANGED_MIND"]
 """Why a recipient does not take a parcel that they were shown."""
 AttemptFailure = Literal[
-    "NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED", "PAYMENT_NOT_ANSWERED"
+    "NOT_FOUND",
+    "NOT_ANSWERING",
+    "REFUSED",
+    "UNSAFE",
+    "CLOSED",
+    "PAYMENT_NOT_ANSWERED",
+    "LEFT_EARLY",
 ]
 ReportedProblem = Literal["WRONG", "EMPTY", "DAMAGED"]
 DisputeReason = ReportedProblem | Literal["PUT_BACK"]
@@ -203,6 +209,7 @@ class VisitRules:
 
     attempt_limit: int
     between: timedelta
+    left_early_counts: bool = False
 
     def __post_init__(self) -> None:
         if self.attempt_limit < 1:
@@ -222,12 +229,14 @@ class FailedVisit:
         require_member(self.reason, AttemptFailure, "a failed-attempt reason")
         require_aware(self.at)
 
-    @property
-    def uses_up_a_try(self) -> bool:
+    def uses_up_a_try(self, *, left_early_counts: bool) -> bool:
         """Not when it was unsafe to go there, and not when the recipient paid and the seller kept
-        them waiting. A rider who says that without any claim is not believed."""
+        them waiting. A rider who says that without any claim is not believed. LEFT_EARLY is a
+        rider who did not wait: rain, the next parcel, no time."""
         if self.reason == "PAYMENT_NOT_ANSWERED":
             return not self.paid_by_word
+        if self.reason == "LEFT_EARLY":
+            return left_early_counts
         return self.reason != "UNSAFE"
 
 

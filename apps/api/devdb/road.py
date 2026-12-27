@@ -14,6 +14,8 @@ from app.features.access_grants.ports import CodeMessage
 from app.features.access_grants.wiring import EXPIRE_OVERDUE
 from app.features.custody.consumers import custody_consumers
 from app.features.custody.wiring import custody_jobs
+from app.features.devices.consumers import device_consumers
+from app.features.identity.consumers import notice_consumer
 from app.features.parcels.adapters import LoggedNotices
 from app.features.parcels.consumers import parcel_consumers, recipient_consumers
 from app.shared.consumers import Consumers, Lane
@@ -68,6 +70,7 @@ class Phone:
         self.has_network = True
         self.results: list[Result] = []
         self.labels: dict[str, str] = {}
+        self.person: Person | None = None
 
     @property
     def id(self) -> str:
@@ -82,6 +85,17 @@ class Phone:
         )
         headers = {"Content-Type": "application/json", "Device-Signature": signature}
         return self.road.service.client.post("/device-grants", content=body, headers=headers)
+
+    def hand_on(self, colleague: "Phone", *parcels: str, sign_as: str = "hand-on") -> Any:
+        person = colleague.person
+        phone = person.phone if person else "0799000000"
+        asked = {"device_id": self.id, "colleague_phone": phone, "parcel_ids": parcels}
+        body = json.dumps(asked).encode()
+        signature = self.device.signing_key.sign(
+            request_message(sign_as, body)  # type: ignore[arg-type]
+        )
+        headers = {"Content-Type": "application/json", "Device-Signature": signature}
+        return self.road.service.client.post("/device-hand-ons", content=body, headers=headers)
 
     def fetch(self) -> list[GrantRecord]:
         """Asks until nothing new comes, and says which codes it can check now."""
@@ -168,6 +182,8 @@ class Road:
             [
                 *parcel_consumers(service.app.state.parcel_partners, LoggedNotices),
                 *recipient_consumers(service.app.state.parcel_partners, LoggedNotices),
+                *device_consumers(),
+                notice_consumer(lambda: service.phone),
                 *custody_consumers(service.app.state.custody_partners, code_locked=CODE_LOCKED),
                 *access_grant_consumers(lambda: delivery),
             ]
@@ -203,6 +219,7 @@ class Road:
         user_id = person.session()["person"]["id"]
         holder = HolderRef(kind="RIDER", id=user_id)
         first = self._pair(person, "field_phone", holder)
+        first.person = person
         further = [self._pair(person, "field_phone", holder) for _ in range(count - 1)]
         return [first, *map(self._approved, further)]
 
@@ -272,6 +289,17 @@ class Road:
         """The newest code that somebody was sent."""
         self.work()
         return self.inbox.codes(parcel, purpose)[-1]
+
+    def hold(self, phone: Phone, reason: str = "SAFETY", person: Person | None = None) -> Any:
+        by = person or self.operations
+        version = done(self.operations.get(f"/devices/{phone.id}"))["version"]
+        body = {"version": version, "reason": reason, "note": "Seen riding without a helmet."}
+        return by.send("POST", f"/devices/{phone.id}/suspend", body)
+
+    def lift(self, phone: Phone, person: Person | None = None) -> Any:
+        by = person or self.operations
+        version = done(self.operations.get(f"/devices/{phone.id}"))["version"]
+        return by.send("POST", f"/devices/{phone.id}/reactivate", {"version": version})
 
     def revoke(self, phone: Phone, reason: str = "REPORTED_LOST") -> None:
         version = done(self.operations.get(f"/devices/{phone.id}"))["version"]

@@ -124,7 +124,8 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
     }
     watch = {name for name in REGISTRY if name.startswith("watch.")}
     paying = {name for name in REGISTRY if name.startswith("pay_on_delivery.")}
-    assert used == custody | windows | grants | paying | watch | {
+    riders = {name for name in REGISTRY if name.startswith("riders.")}
+    assert used == custody | windows | grants | paying | watch | riders | {
         HOURS,
         "bookings.per_person_per_minute",
         "bookings.per_seller_per_minute",
@@ -133,6 +134,9 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
         "delivery.attempt_limit",
         "delivery.refused_goes_back_minutes",
         "delivery.hours_between_attempts",
+        "delivery.left_early_counts",
+        "devices.hear_within_hours",
+        "points.terms_notice_days",
         "locations.interim_activation",
         "pricing.currency",
         "pricing.quote_valid_minutes",

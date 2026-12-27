@@ -13,10 +13,11 @@ from app.features.identity.domain.organisation import Organisation, Organisation
 from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind, Role
 from app.features.identity.domain.staff import STAFF_ROLES
 from app.features.identity.domain.user import User
+from app.features.identity.events import ROLE_ENDED
 from app.features.identity.policy import ChangeFromOutside, IdentityPolicy
 from app.features.identity.ports import Memberships, Organisations, Users
 from app.shared.errors import Conflict, NotFound, Unauthenticated
-from app.shared.ports import AuditRecord, AuditTrail, Subject
+from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 
 
@@ -57,6 +58,7 @@ class MemberCommands:
         organisations: Organisations,
         memberships: Memberships,
         audit: AuditTrail,
+        outbox: Outbox,
         policy: IdentityPolicy,
         quota: Quota,
     ) -> None:
@@ -65,6 +67,7 @@ class MemberCommands:
         self._organisations = organisations
         self._memberships = memberships
         self._audit = audit
+        self._outbox = outbox
         self._policy = policy
         self._quota = quota
 
@@ -132,7 +135,9 @@ class MemberCommands:
             changed = earlier
         if ruled:
             self._keep_an_administrator(organisation, member)
-        return self._save("member.role_changed", changed, before, command.reason)
+        saved = self._save("member.role_changed", changed, before, command.reason)
+        self._role_ended(member)
+        return saved
 
     def remove(self, command: RemoveMember) -> Membership:
         organisation = self._organisation(command.organisation_id, locked=True)
@@ -142,7 +147,9 @@ class MemberCommands:
         member.remove(command.version, self._context.now())
         if ruled:
             self._keep_an_administrator(organisation, member)
-        return self._save("member.removed", member, command.version, command.reason)
+        saved = self._save("member.removed", member, command.version, command.reason)
+        self._role_ended(member)
+        return saved
 
     def answer_invitation(self, member_id: UUID, *, accepted: bool) -> Membership:
         user_id = self._context.actor.id
@@ -216,6 +223,13 @@ class MemberCommands:
                 "This is the last administrator. Give someone else the role first.",
                 code="last_administrator",
             )
+
+    def _role_ended(self, member: Membership) -> None:
+        self._outbox.enqueue(
+            ROLE_ENDED,
+            {"organisation_id": str(member.organisation_id)},
+            subject=Subject("user", member.user_id),
+        )
 
     def _save(
         self, action: str, member: Membership, expected_version: int, reason: str | None = None

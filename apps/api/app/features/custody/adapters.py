@@ -35,7 +35,9 @@ from app.features.settings.queries import (
     CUSTODY_PAPER_MAX_AGE_DAYS,
     CUSTODY_PENDING_WINDOW_HOURS,
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
+    DEVICES_HEAR_WITHIN_HOURS,
     GRANTS_LOCKED_ANSWER_MINUTES,
+    RIDERS_CALL_WITHIN_MINUTES,
     SqlSettingValues,
 )
 from app.shared.scope import Scope
@@ -388,6 +390,7 @@ class SqlExceptions:
                 last_missing=exception.last_missing,
                 detail=exception.detail,
                 due_at=exception.due_at,
+                person_id=exception.person_id,
                 **_exception_values(exception),
             )
             .on_conflict_do_nothing()
@@ -412,6 +415,19 @@ class SqlExceptions:
             row.parcel_id == parcel_id, row.kind == kind.value, row.created_at > moment
         )
         return self._session.scalar(_all(found, row).limit(1)) is not None
+
+    def raised_about(self, person_id: UUID, kind: ExceptionKind, moment: datetime) -> bool:
+        row = CustodyExceptionRow
+        found = select(row.id).where(
+            row.person_id == person_id, row.kind == kind.value, row.created_at > moment
+        )
+        return self._session.scalar(_all(found, row).limit(1)) is not None
+
+    def open_about_device(self, device_id: UUID, kind: ExceptionKind) -> CustodyException | None:
+        row = CustodyExceptionRow
+        return self._locked(
+            row.device_id == device_id, row.kind == kind.value, row.status != "resolved"
+        )
 
     def lock_gap(self, device_id: UUID, first_missing: int) -> CustodyException | None:
         return self._locked(
@@ -523,4 +539,6 @@ class RulesFromSettings:
             unconfirmed_alert=timedelta(hours=value(CUSTODY_UNCONFIRMED_ALERT_HOURS)),
             decide_within=timedelta(hours=value(CUSTODY_DECIDE_WITHIN_HOURS)),
             answer_locked_within=timedelta(minutes=value(GRANTS_LOCKED_ANSWER_MINUTES)),
+            hear_within=timedelta(hours=value(DEVICES_HEAR_WITHIN_HOURS)),
+            call_rider_within=timedelta(minutes=value(RIDERS_CALL_WITHIN_MINUTES)),
         )

@@ -1,7 +1,15 @@
 from uuid import UUID
 
 from app.features.custody.domain.exception import CustodyException, ExceptionKind
-from app.features.custody.ports import EventLog, Exceptions, Grants, Outcomes, RulesInForce, Watched
+from app.features.custody.ports import (
+    EventLog,
+    Exceptions,
+    Grants,
+    Outcomes,
+    RulesInForce,
+    Watched,
+    WatchedPeople,
+)
 from app.features.devices.commands import DeviceLogs
 from app.shared.request_context import RequestContext
 
@@ -18,6 +26,7 @@ class Alerts:
         exceptions: Exceptions,
         grants: Grants,
         watched: Watched,
+        people: WatchedPeople,
         rules: RulesInForce,
     ) -> None:
         self._context = context
@@ -27,6 +36,7 @@ class Alerts:
         self._exceptions = exceptions
         self._grants = grants
         self._watched = watched
+        self._people = people
         self._rules = rules
 
     def gap(self, device_id: UUID) -> bool:
@@ -92,6 +102,81 @@ class Alerts:
             )
         )
 
+    def phone_on_hold(
+        self,
+        device_id: UUID,
+        person_id: UUID,
+        organisation_id: UUID,
+        reason: str,
+        *,
+        codes_stop: bool,
+        has_left: bool,
+    ) -> None:
+        """Whoever loses their phone may lose their income, so a person hears them within a day.
+        Somebody who left is not heard. What they still have by the record is fetched."""
+        now = self._context.now()
+        if codes_stop:
+            self._grants.revoke_all_on(device_id)
+        if has_left and not self._people.has_parcels(person_id, organisation_id):
+            return
+        kind = ExceptionKind.LEFT_WITH_PARCELS if has_left else ExceptionKind.PHONE_ON_HOLD
+        self._exceptions.add(
+            CustodyException.open(
+                kind,
+                now,
+                device_id=device_id,
+                person_id=person_id,
+                detail=reason,
+                due_at=now + self._rules.at(now).hear_within,
+            )
+        )
+
+    def phone_back(self, device_id: UUID) -> None:
+        found = self._exceptions.open_about_device(device_id, ExceptionKind.PHONE_ON_HOLD)
+        if found is not None:
+            self._settle(found)
+
+    def rider_silent(self, person_id: UUID) -> bool:
+        """Raised again only when the rider was heard of or handed something on in between."""
+        now, kind = self._context.now(), ExceptionKind.RIDER_SILENT
+        if not self._people.is_silent(person_id):
+            return False
+        if self._exceptions.raised_about(person_id, kind, self._people.heard_of(person_id)):
+            return False
+        return self._exceptions.add(
+            CustodyException.open(
+                kind,
+                now,
+                person_id=person_id,
+                due_at=now + self._rules.at(now).call_rider_within,
+            )
+        )
+
+    def look_at_person(self, exception_id: UUID) -> bool:
+        """Ends a task about a person when there is nothing left to do, and escalates the call of
+        a silent rider that nobody took up in time."""
+        found = self._exceptions.lock(exception_id)
+        if found is None or found.resolved_at is not None or found.person_id is None:
+            return False
+        if found.kind is ExceptionKind.RIDER_SILENT and self._people.is_silent(found.person_id):
+            if not found.is_neglected(self._context.now()):
+                return False
+            before = found.version
+            found.escalate(self._context.now())
+            self._exceptions.save(found, before)
+            return True
+        if found.kind is ExceptionKind.LEFT_WITH_PARCELS and self._people.has_parcels(
+            found.person_id
+        ):
+            return False
+        self._settle(found)
+        return True
+
+    def _settle(self, found: CustodyException) -> None:
+        before = found.version
+        found.settle_itself(self._context.now())
+        self._exceptions.save(found, before)
+
     def settle_if_over(self, exception_id: UUID) -> bool:
         """A task about a parcel ends by itself when the parcel moved or the code was replaced."""
         found = self._exceptions.lock(exception_id)
@@ -102,9 +187,7 @@ class Alerts:
         else:
             is_over = self._watched.moved_since(found.parcel_id, found.created_at)
         if is_over:
-            before = found.version
-            found.settle_itself(self._context.now())
-            self._exceptions.save(found, before)
+            self._settle(found)
         return is_over
 
     def device_revoked(self, device_id: UUID) -> None:

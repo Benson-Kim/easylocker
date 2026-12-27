@@ -156,6 +156,7 @@ OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
                 "UNSAFE",
                 "CLOSED",
                 "PAYMENT_NOT_ANSWERED",
+                "LEFT_EARLY",
             ),
         },
         RECIPIENT_REFUSED: {

@@ -6,12 +6,14 @@ from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.features.access_grants.commands.sending import ReplaceCode, ResendCode
+from app.features.access_grants.commands.throttle import SendingThrottle
 from app.features.access_grants.domain.grant import GrantPurpose, GrantStatus
 from app.features.access_grants.domain.holder import HolderKind
 from app.features.access_grants.ports import ReplaceReason, ResendReason
 from app.features.access_grants.wiring import (
     AccessGrantTools,
     SupplyPartners,
+    hand_on,
     sending,
     show_grants,
     standing,
@@ -222,6 +224,19 @@ def current_supply(request: Request) -> SupplyPartners:
     return partners
 
 
+class HandOnAsked(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: UUID
+    colleague_phone: Annotated[str, Field(min_length=1, max_length=30)]
+    parcel_ids: Annotated[list[UUID], Field(min_length=1, max_length=50)]
+
+
+class ColleagueAsked(ReadView):
+    colleague_name: str
+    parcels: int
+
+
 def _asked(body: bytes) -> CodesAsked | None:
     try:
         return CodesAsked.model_validate_json(body)
@@ -289,3 +304,63 @@ def send_codes_to_device(
         },
         view=CodesForDevice,
     )
+
+
+def handing_device(
+    kernel: CurrentKernel,
+    body: RawBody,
+    partners: Annotated[SupplyPartners, Depends(current_supply)],
+    device_signature: Annotated[
+        str | None,
+        Header(
+            description="Over 'easylocker/device-request/v1', a new line, 'hand-on', a new line "
+            "and the body as it is sent, with the device's key, in lower-case hexadecimal."
+        ),
+    ] = None,
+) -> Actor:
+    """An unknown device, a wrong signature and an unreadable request get the same answer."""
+    signature = device_signature
+    try:
+        asked = HandOnAsked.model_validate_json(body)
+    except ValidationError:
+        asked = None
+    if asked is not None and signature is not None:
+        sender = kernel.read(
+            lambda db: partners.asks_to_hand_on(db, asked.device_id, body, signature)
+        )
+        if sender is not None:
+            return sender
+    raise Unauthenticated("This request is not signed by a known device.")
+
+
+@router.post(
+    "/device-hand-ons",
+    response_model=ColleagueAsked,
+    dependencies=[signed_by_a_device()],
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": HandOnAsked.model_json_schema()}},
+        }
+    },
+)
+def ask_colleague(
+    intake: Annotated[EventIntake, Depends(event_intake_from(handing_device))],
+    body: RawBody,
+    tools: Tools,
+    limiter: Limiter,
+    partners: Annotated[SupplyPartners, Depends(current_supply)],
+) -> Any:
+    """A rider gives parcels to a colleague of the same organisation. The colleague is sent one
+    code, and how many parcels it is for. They count them and say the code. The giver's phone gets
+    what it checks the code with from `/device-grants`, and records a hand-off for each parcel.
+    Asking again ends the code from before. `not_a_colleague` for every other number."""
+    asked = HandOnAsked.model_validate_json(body)
+    SendingThrottle(limiter).count_hand_on(asked.device_id)
+    name = intake.apply(
+        lambda uow: hand_on(
+            uow, tools, partners, asked.device_id, asked.colleague_phone, asked.parcel_ids
+        )
+    )
+    answer = {"colleague_name": name, "parcels": len(set(asked.parcel_ids))}
+    return intake.answer(answer, view=ColleagueAsked)

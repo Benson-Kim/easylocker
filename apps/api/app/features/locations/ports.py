@@ -53,6 +53,11 @@ class TermsOfLocations(Protocol):
     def save(self, terms: PointTerms, expected_version: int) -> None: ...
 
 
+class NoticeInForce(Protocol):
+    def days(self, at: datetime) -> int:
+        """How long before a shop has to hear of terms that are worse for it."""
+
+
 class ActivationRequirements(Protocol):
     def unmet(self, location: Location, now: datetime) -> frozenset[str]:
         """What is missing: an active contract, a current compliance record, a paired device."""

@@ -69,6 +69,7 @@ class ParcelFilter:
     booked_from: datetime | None = None
     booked_before: datetime | None = None
     needs_attention: bool = False
+    held_by_rider: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -209,6 +210,10 @@ def _filtered(
         statement = statement.where(ParcelRow.created_at >= wanted.booked_from)
     if wanted.booked_before:
         statement = statement.where(ParcelRow.created_at < wanted.booked_before)
+    if wanted.held_by_rider:
+        statement = statement.where(
+            ParcelRow.holder_kind == "RIDER", ParcelRow.holder_id == wanted.held_by_rider
+        )
     if wanted.needs_attention:
         statement = statement.where(_needs_attention())
     return statement
@@ -476,6 +481,45 @@ def parcels_ended_without_delivery() -> Select[tuple[UUID]]:
 
 
 DUE_AT_ONCE = 200
+
+
+def _with_riders() -> ColumnElement[bool]:
+    return and_(ParcelRow.holder_kind == "RIDER", ParcelRow.status.not_in(sorted(TERMINAL_STATES)))
+
+
+def riders_overdue(session: Session, moment: datetime) -> Mapping[UUID, datetime]:
+    """Riders who have parcels and took or handed on the last of them before this moment, with
+    when that was."""
+    row, last = ParcelRow, func.max(ParcelRow.updated_at)
+    statement = select(row.holder_id, last).where(_with_riders()).group_by(row.holder_id)
+    found = session.execute(within(statement.having(last <= moment), row, EVERY_PARCEL))
+    return {rider_id: moved_at for rider_id, moved_at in found}
+
+
+def last_move_of(session: Session, rider_id: UUID) -> datetime | None:
+    """None when they have nothing."""
+    statement = select(func.max(ParcelRow.updated_at)).where(
+        _with_riders(), ParcelRow.holder_id == rider_id
+    )
+    found: datetime | None = session.scalar(within(statement, ParcelRow, EVERY_PARCEL))
+    return found
+
+
+def carries_for(session: Session, rider_id: UUID, organisation_id: UUID) -> bool:
+    """A parcel counts for this carrier unless the rider's open leg names another one."""
+    leg = ParcelLegRow
+    for_another = and_(
+        leg.parcel_id == ParcelRow.id,
+        leg.rider_id == rider_id,
+        leg.status.in_(OPEN_LEG_STATUSES),
+        leg.carrier_organisation_id != organisation_id,
+    )
+    statement = select(ParcelRow.id).where(
+        _with_riders(),
+        ParcelRow.holder_id == rider_id,
+        ~within(select(leg.id), leg, for_another).exists(),
+    )
+    return session.scalar(within(statement.limit(1), ParcelRow, EVERY_PARCEL)) is not None
 
 
 def standing_still(

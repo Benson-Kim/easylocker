@@ -50,6 +50,7 @@ from app.features.parcels.queries import parcel_labels, sealed_goods_of
 from app.features.parcels.wiring import hold_parcel, parcels
 from app.features.settings.queries import (
     CUSTODY_CLOCK_SKEW_MINUTES,
+    GRANTS_HAND_ON_MINUTES,
     GRANTS_LOCATION_WRONG_TRIES,
     GRANTS_MAX_CODES,
     GRANTS_MAX_TRIES,
@@ -284,6 +285,31 @@ class SqlAccessGrants:
             )
         )
         self._session.flush()
+
+    def bundle(self, grant_id: UUID, bundle: UUID) -> None:
+        row = AccessGrantRow
+        self._session.execute(
+            within(update(row), row, row.id == grant_id)
+            .values(bundle_id=bundle, announced_at=self._now)
+            .execution_options(synchronize_session=False)
+        )
+
+    def in_bundle(self, bundle: UUID) -> Collection[UUID]:
+        row = AccessGrantRow
+        return self._session.scalars(
+            within(select(row.id), row, row.bundle_id == bundle).order_by(row.id)
+        ).all()
+
+    def announce(self, grant_id: UUID) -> bool:
+        row = AccessGrantRow
+        first = and_(row.id == grant_id, row.announced_at.is_(None))
+        told = self._session.execute(
+            within(update(row), row, first)
+            .values(announced_at=self._now)
+            .returning(row.id)
+            .execution_options(synchronize_session=False)
+        )
+        return told.first() is not None
 
     def save(self, stored: Stored) -> int:
         grant, version = stored.grant, stored.version + 1
@@ -690,6 +716,7 @@ class RulesFromSettings:
                 source=value(GRANTS_SOURCE_WRONG_TRIES, moment),
             ),
             guess_window=timedelta(minutes=value(GRANTS_WRONG_TRIES_WINDOW_MINUTES, moment)),
+            hand_on_within=timedelta(minutes=value(GRANTS_HAND_ON_MINUTES, moment)),
             clock_skew=timedelta(minutes=value(CUSTODY_CLOCK_SKEW_MINUTES, moment)),
             second_person_above=value(GRANTS_SECOND_PERSON_ABOVE_VALUE, moment),
         )

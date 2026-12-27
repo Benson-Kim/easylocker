@@ -8,7 +8,7 @@ from app.features.access_grants.commands.on_devices import (
 )
 from app.features.access_grants.domain.grant import GrantPurpose, GrantScope
 from app.features.access_grants.domain.needs import ParcelFacts
-from app.features.access_grants.domain.supply import hand_off_with, scopes_for
+from app.features.access_grants.domain.supply import hand_off_with, is_given_on_by, scopes_for
 from app.features.access_grants.ports import (
     AccessGrants,
     AnsweredPayments,
@@ -66,6 +66,11 @@ class Supplying:
             grant.scope: grant.id
             for grant in self._grants.open_for([parcel.id for parcel in parcels])
         }
+        by_id = {parcel.id: parcel for parcel in parcels}
+        for scope, grant_id in ready.items():
+            held = by_id[scope.parcel_id]
+            if is_given_on_by(scope, held, holder):
+                yield ArmGrant(grant_id, hand_off_with(grant_id, scope, held, holder))
         for parcel in parcels:
             waits = parcel.pays_on_delivery and parcel.id not in answered
             for scope in scopes_for(parcel, holder):

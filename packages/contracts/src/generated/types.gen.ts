@@ -6,6 +6,20 @@ export type WaiveReason =
   | "OTHER";
 
 /**
+ * SuspensionReason
+ * Why a device is on hold. LEFT is what the server writes when its person's work ended.
+ */
+export type SuspensionReason =
+  | "LOST"
+  | "STOLEN"
+  | "THEFT"
+  | "WRONG_RECORDS"
+  | "COMPLAINT"
+  | "SAFETY"
+  | "OTHER"
+  | "LEFT";
+
+/**
  * Settlement
  * How support found the money of a parcel that ended without a delivery.
  */
@@ -255,7 +269,10 @@ export type ExceptionKind =
   | "put_back"
   | "collected_after_cancel"
   | "code_locked"
-  | "standing_still";
+  | "standing_still"
+  | "phone_on_hold"
+  | "left_with_parcels"
+  | "rider_silent";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -785,6 +802,30 @@ export interface BookingReceipt {
   version: number;
 }
 
+/** CallView */
+export interface CallView {
+  /** Name */
+  name: string | null;
+  /**
+   * Phone
+   * Null when nobody gave one. Go on to the next.
+   */
+  phone: string | null;
+  /** Who */
+  who: "RIDER" | "NAMED_PERSON" | "CARRIER" | "EMERGENCY";
+}
+
+/** CallsView */
+export interface CallsView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Calls */
+  calls: CallView[];
+}
+
 /** Cancellation */
 export interface Cancellation {
   /**
@@ -915,6 +956,19 @@ export interface CodesForDevice {
    * What is written on the parcels that these messages arm a code for.
    */
   parcels: ArmedParcel[];
+}
+
+/** ColleagueAsked */
+export interface ColleagueAsked {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Colleague Name */
+  colleague_name: string;
+  /** Parcels */
+  parcels: number;
 }
 
 /** CollectionAddressView */
@@ -1264,6 +1318,16 @@ export interface DeviceItem {
   /** Revoked At Sequence */
   revoked_at_sequence: number | null;
   status: DeviceStatus;
+  /** Suspended At */
+  suspended_at: string | null;
+  /**
+   * Suspended By
+   * Null when the server did it.
+   */
+  suspended_by: string | null;
+  /** Suspension Note */
+  suspension_note: string | null;
+  suspension_reason: SuspensionReason | null;
   /** User Id */
   user_id: string | null;
   verified_protection: KeyProtection | null;
@@ -1353,6 +1417,16 @@ export interface DeviceView {
   /** Revoked At Sequence */
   revoked_at_sequence: number | null;
   status: DeviceStatus;
+  /** Suspended At */
+  suspended_at: string | null;
+  /**
+   * Suspended By
+   * Null when the server did it.
+   */
+  suspended_by: string | null;
+  /** Suspension Note */
+  suspension_note: string | null;
+  suspension_reason: SuspensionReason | null;
   /** User Id */
   user_id: string | null;
   verified_protection: KeyProtection | null;
@@ -1427,6 +1501,44 @@ export interface DocumentView {
   version: number;
 }
 
+/** EmergencyContact */
+export interface EmergencyContact {
+  /**
+   * Name
+   * @minLength 1
+   * @maxLength 120
+   */
+  name: string;
+  /**
+   * Phone
+   * @minLength 1
+   * @maxLength 30
+   */
+  phone: string;
+}
+
+/** EmergencyContactChange */
+export interface EmergencyContactChange {
+  /** Null takes it back. */
+  contact: EmergencyContact | null;
+}
+
+/**
+ * EmergencyContactView
+ * What the person typed about somebody else. Nobody but them sees it here.
+ */
+export interface EmergencyContactView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Name */
+  name: string | null;
+  /** Phone */
+  phone: string | null;
+}
+
 /** ErrorBody */
 export interface ErrorBody {
   error: ErrorDetail;
@@ -1493,6 +1605,11 @@ export interface ExceptionItem {
   last_missing: number | null;
   /** Parcel Id */
   parcel_id: string | null;
+  /**
+   * Person Id
+   * Whom it is about: hear them, fetch what they have, or find them. What they have by the record is in `GET /parcels?held_by_rider=`.
+   */
+  person_id: string | null;
   /** Resolution */
   resolution: string | null;
   /** Resolved At */
@@ -1568,6 +1685,11 @@ export interface ExceptionView {
   last_missing: number | null;
   /** Parcel Id */
   parcel_id: string | null;
+  /**
+   * Person Id
+   * Whom it is about: hear them, fetch what they have, or find them. What they have by the record is in `GET /parcels?held_by_rider=`.
+   */
+  person_id: string | null;
   /** Resolution */
   resolution: string | null;
   /** Resolved At */
@@ -2398,6 +2520,18 @@ export interface NewTill {
    * @max 2147483646
    */
   version: number;
+}
+
+/** NextTermsItem */
+export interface NextTermsItem {
+  agreed: AgreedTermsItem;
+  /** Approved By */
+  approved_by: string | null;
+  /**
+   * Proposed By
+   * @format uuid
+   */
+  proposed_by: string;
 }
 
 /** OccupancyView */
@@ -3302,6 +3436,8 @@ export interface PointTermsView {
    * @format uuid
    */
   location_id: string;
+  /** What was proposed. It starts on its day once a second person approved it. */
+  next: NextTermsItem | null;
   /** Version */
   version: number;
 }
@@ -4557,6 +4693,32 @@ export interface SizeView {
   width_mm: number;
 }
 
+/** SuspendDevice */
+export interface SuspendDevice {
+  /**
+   * Note
+   * What happened. The person can ask.
+   * @minLength 1
+   * @maxLength 500
+   */
+  note: string;
+  /** Reason */
+  reason:
+    | "LOST"
+    | "STOLEN"
+    | "THEFT"
+    | "WRONG_RECORDS"
+    | "COMPLAINT"
+    | "SAFETY"
+    | "OTHER";
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** TaxNumber */
 export interface TaxNumber {
   /** Kind */
@@ -4602,6 +4764,16 @@ export interface TermsReplacement {
   /**
    * Version
    * @min 0
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** TermsVersion */
+export interface TermsVersion {
+  /**
+   * Version
+   * @min 1
    * @max 2147483646
    */
   version: number;
@@ -4820,6 +4992,46 @@ export namespace AccessGrants {
 }
 
 export namespace Account {
+  /**
+   * No description
+   * @tags account
+   * @name ReadEmergencyContactAccountEmergencyContactGet
+   * @summary Read Emergency Contact
+   * @request GET:/account/emergency-contact
+   * @secure
+   */
+  export namespace ReadEmergencyContactAccountEmergencyContactGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = EmergencyContactView;
+  }
+
+  /**
+   * @description Whom we call when you fall silent at work and do not answer. It is used for nothing else, and only shown to who looks for you then. Tell them that you named them.
+   * @tags account
+   * @name SetEmergencyContactAccountEmergencyContactPut
+   * @summary Set Emergency Contact
+   * @request PUT:/account/emergency-contact
+   * @secure
+   */
+  export namespace SetEmergencyContactAccountEmergencyContactPut {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = EmergencyContactChange;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = EmergencyContactView;
+  }
+
   /**
    * @description Every sign-in ends, this one included. Sign in again with the new password. The answer is the same when the email belongs to another account: a message to the person's phone tells.
    * @tags account
@@ -5319,6 +5531,28 @@ export namespace CustodyExceptions {
   }
 
   /**
+   * @description For a rider who fell silent: whom to call, in this order, until somebody has heard of them. The person they named is for this and nothing else. Who read it is written down.
+   * @tags custody
+   * @name ReadWhomToCallCustodyExceptionsExceptionIdCallsGet
+   * @summary Read Whom To Call
+   * @request GET:/custody-exceptions/{exception_id}/calls
+   * @secure
+   */
+  export namespace ReadWhomToCallCustodyExceptionsExceptionIdCallsGet {
+    export type RequestParams = {
+      /**
+       * Exception Id
+       * @format uuid
+       */
+      exceptionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = CallsView;
+  }
+
+  /**
    * No description
    * @tags custody
    * @name EscalateExceptionCustodyExceptionsExceptionIdEscalatePost
@@ -5548,6 +5782,47 @@ export namespace DeviceGrants {
   }
 }
 
+export namespace DeviceHandOns {
+  /**
+   * @description A rider gives parcels to a colleague of the same organisation. The colleague is sent one code, and how many parcels it is for. They count them and say the code. The giver's phone gets what it checks the code with from `/device-grants`, and records a hand-off for each parcel. Asking again ends the code from before. `not_a_colleague` for every other number.
+   * @tags access grants
+   * @name AskColleagueDeviceHandOnsPost
+   * @summary Ask Colleague
+   * @request POST:/device-hand-ons
+   */
+  export namespace AskColleagueDeviceHandOnsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = {
+      /**
+       * Colleague Phone
+       * @minLength 1
+       * @maxLength 30
+       */
+      colleague_phone: string;
+      /**
+       * Device Id
+       * @format uuid
+       */
+      device_id: string;
+      /**
+       * Parcel Ids
+       * @maxItems 50
+       * @minItems 1
+       */
+      parcel_ids: string[];
+    };
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * Over 'easylocker/device-request/v1', a new line, 'hand-on', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.
+       */
+      "device-signature"?: string | null;
+    };
+    export type ResponseBody = ColleagueAsked;
+  }
+}
+
 export namespace Devices {
   /**
    * No description
@@ -5701,7 +5976,7 @@ export namespace Devices {
   }
 
   /**
-   * No description
+   * @description By one person, who is recorded, and never by whoever uses the phone. After `STOLEN` and `THEFT` it takes somebody else than who put it on hold (`second_person_needed`). Refused with `work_ended` when the person has no role there any more.
    * @tags devices
    * @name ReactivateDeviceDevicesDeviceIdReactivatePost
    * @summary Reactivate Device
@@ -5761,7 +6036,7 @@ export namespace Devices {
   }
 
   /**
-   * No description
+   * @description One person can do it. The person who uses it is told, and has to be heard within a day. A phone in the wrong hands also loses its codes. What it recorded and sends later is kept for support to look at.
    * @tags devices
    * @name SuspendDeviceDevicesDeviceIdSuspendPost
    * @summary Suspend Device
@@ -5777,7 +6052,7 @@ export namespace Devices {
       deviceId: string;
     };
     export type RequestQuery = {};
-    export type RequestBody = DeviceStep;
+    export type RequestBody = SuspendDevice;
     export type RequestHeaders = {
       /**
        * Idempotency-Key
@@ -6286,7 +6561,7 @@ export namespace Locations {
   }
 
   /**
-   * No description
+   * @description Before a location opens, these are its terms at once. Later they are only proposed, as `next`, until somebody else approves them. Terms that are worse for the shop start `points.terms_notice_days` after that at the earliest, else `terms_notice_too_short`. A new proposal takes the place of the one before.
    * @tags locations
    * @name ReplaceTermsLocationsLocationIdTermsPut
    * @summary Replace Terms
@@ -6303,6 +6578,66 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = TermsReplacement;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = PointTermsView;
+  }
+
+  /**
+   * @description Never by whoever proposed them (`second_person_needed`). The people of the shop are told.
+   * @tags locations
+   * @name ApproveTermsLocationsLocationIdTermsApprovePost
+   * @summary Approve Terms
+   * @request POST:/locations/{location_id}/terms/approve
+   * @secure
+   */
+  export namespace ApproveTermsLocationsLocationIdTermsApprovePost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = TermsVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = PointTermsView;
+  }
+
+  /**
+   * @description The terms in force stay as they are.
+   * @tags locations
+   * @name WithdrawTermsLocationsLocationIdTermsWithdrawPost
+   * @summary Withdraw Terms
+   * @request POST:/locations/{location_id}/terms/withdraw
+   * @secure
+   */
+  export namespace WithdrawTermsLocationsLocationIdTermsWithdrawPost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = TermsVersion;
     export type RequestHeaders = {
       /**
        * Idempotency-Key
@@ -6588,6 +6923,11 @@ export namespace Parcels {
        * @default false
        */
       needs_attention?: boolean;
+      /**
+       * Held By Rider
+       * What this rider has now, by the record.
+       */
+      held_by_rider?: string | null;
     };
     export type RequestBody = never;
     export type RequestHeaders = {};

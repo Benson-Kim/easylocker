@@ -1,4 +1,4 @@
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -20,6 +20,7 @@ from app.features.access_grants.adapters import (
 )
 from app.features.access_grants.commands.delivering import Delivering
 from app.features.access_grants.commands.expiring import Expiring
+from app.features.access_grants.commands.handing_on import HandingOn
 from app.features.access_grants.commands.issuing import Issuing
 from app.features.access_grants.commands.journal import GrantJournal
 from app.features.access_grants.commands.on_devices import (
@@ -35,6 +36,7 @@ from app.features.access_grants.policy import AccessGrantPolicy
 from app.features.access_grants.ports import (
     AnsweredPayments,
     CodeGenerator,
+    Colleagues,
     DeviceKeys,
     DeviceRegister,
     StoredBatch,
@@ -76,6 +78,8 @@ class SupplyPartners:
     register: Callable[[UnitOfWork], DeviceRegister]
     payments: Callable[[Session], AnsweredPayments]
     signer: PlatformSigner
+    asks_to_hand_on: Callable[[Session, UUID, bytes, str], Actor | None]
+    colleagues: Callable[[Session], Colleagues]
 
 
 @dataclass(frozen=True)
@@ -192,6 +196,26 @@ def supply(
         if not in_one(next_batch):
             break
     return in_one(answer)  # type: ignore[no-any-return]
+
+
+def hand_on(
+    uow: UnitOfWork,
+    tools: AccessGrantTools,
+    partners: SupplyPartners,
+    device_id: UUID,
+    phone: str,
+    parcel_ids: Collection[UUID],
+) -> str:
+    """The name of the colleague who was asked."""
+    colleagues = partners.colleagues(uow.session)
+    giver = colleagues.giver(device_id)
+    colleague = colleagues.find(device_id, phone) if giver else None
+    if giver is None or colleague is None:
+        raise NotFound("No colleague of yours has this number.", code="not_a_colleague")
+    HandingOn(BookedParcels(uow), issuing(uow, tools), tools.codes).ask(
+        giver, colleague, parcel_ids
+    )
+    return colleague.name
 
 
 def grants_for_custody(uow: UnitOfWork, tools: AccessGrantTools) -> GrantsForCustody:

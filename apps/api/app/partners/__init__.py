@@ -22,7 +22,9 @@ from app.partners.booking import BookableQuotes
 from app.partners.custody import ParcelFacts, ParcelsForCustody
 from app.partners.devices import (
     AnsweredBySellers,
+    ColleaguesOfRiders,
     RegisteredDevices,
+    asks_to_hand_on,
     asks_what_is_paid,
     sender_of,
     speaks_for,
@@ -47,7 +49,7 @@ from app.partners.payments import (
 from app.partners.places import DirectoryOfPlaces, HeldPlaces, OccupiedPlaces, OutagesOfPlaces
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
-from app.partners.watching import LockedCodes, WatchedParcels
+from app.partners.watching import LockedCodes, WatchedParcels, WatchedRiders
 from app.shared.settings import CodeSettings
 
 PARCEL_PARTNERS = ParcelPartners(
@@ -93,6 +95,7 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         two_people=ApprovedDecisions,
         holders=RidersAndPlaces,
         watched=WatchedParcels,
+        people=WatchedRiders,
     )
 
 
@@ -111,4 +114,6 @@ def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPa
         register=lambda uow: RegisteredDevices(registry, uow),
         payments=AnsweredBySellers,
         signer=PlatformSigner(signing_secret),
+        asks_to_hand_on=asks_to_hand_on,
+        colleagues=ColleaguesOfRiders,
     )

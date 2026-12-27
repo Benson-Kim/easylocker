@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Annotated, Any
@@ -9,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.features.locations.commands import (
     ActivationDecision,
     ChangeLocation,
+    LocationCommands,
     LocationStep,
     RegisterLocation,
     RequestActivation,
@@ -24,7 +26,12 @@ from app.features.locations.domain.schedule import (
     Schedule,
     WeekdayHours,
 )
-from app.features.locations.domain.terms import MOST_HOLD_DAYS, MOST_PARCELS, AgreedTerms
+from app.features.locations.domain.terms import (
+    MOST_HOLD_DAYS,
+    MOST_PARCELS,
+    AgreedTerms,
+    PointTerms,
+)
 from app.features.locations.domain.values import (
     Capabilities,
     LocationDetails,
@@ -46,7 +53,7 @@ from app.shared.http.dependencies import Paging, RequestModel
 from app.shared.http.parcel_size import FitsParcel, Size
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
-from app.shared.http.writes import Latest, Permit, Replay, SignedInWrites, replays
+from app.shared.http.writes import Latest, Permit, Replay, SignedInWrites, Writes, replays
 from app.shared.money import Money
 from app.shared.ports import Subject
 from app.shared.request_context import Actor
@@ -211,6 +218,10 @@ class ScheduleReplacement(RequestModel):
         )
 
 
+class TermsVersion(RequestModel):
+    version: Annotated[int, Field(ge=1, le=2_147_483_646, strict=True)]
+
+
 class TermsReplacement(RequestModel):
     """version is 0 when the location has no terms yet."""
 
@@ -317,11 +328,22 @@ class AgreedTermsItem(BaseModel):
     effective_from: date
 
 
+class NextTermsItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    agreed: AgreedTermsItem
+    proposed_by: UUID
+    approved_by: UUID | None
+
+
 class PointTermsView(ReadView):
     id: UUID
     location_id: UUID
     version: int
     agreed: AgreedTermsItem
+    next: NextTermsItem | None = Field(
+        description="What was proposed. It starts on its day once a second person approved it."
+    )
 
 
 class ActivationRequestItem(BaseModel):
@@ -523,6 +545,10 @@ def read_terms(location_id: UUID, reads: SignedInReads) -> Any:
     dependencies=[requires(Permission.POINT_TERMS_MANAGE)],
 )
 def replace_terms(location_id: UUID, sent: TermsReplacement, writes: SignedInWrites) -> Any:
+    """Before a location opens, these are its terms at once. Later they are only proposed, as
+    `next`, until somebody else approves them. Terms that are worse for the shop start
+    `points.terms_notice_days` after that at the earliest, else `terms_notice_too_short`. A new
+    proposal takes the place of the one before."""
     actor = writes.context.actor
     command = SetPointTerms(location_id, sent.version, sent.agreed())
     return writes.run(
@@ -534,6 +560,45 @@ def replace_terms(location_id: UUID, sent: TermsReplacement, writes: SignedInWri
             lambda session: location_queries(session).terms(actor, location_id),
         ),
     )
+
+
+def _change_terms(
+    location_id: UUID,
+    writes: Writes,
+    change: Callable[[LocationCommands], PointTerms],
+) -> Any:
+    actor = writes.context.actor
+    return writes.run(
+        lambda uow: change(location_commands(uow)),
+        permit=lambda uow: location_commands(uow).permit_terms(location_id),
+        view=PointTermsView,
+        latest=Latest(
+            Subject("point_terms", location_id),
+            lambda session: location_queries(session).terms(actor, location_id),
+        ),
+    )
+
+
+@router.post(
+    "/{location_id}/terms/approve",
+    response_model=PointTermsView,
+    dependencies=[requires(Permission.POINT_TERMS_MANAGE)],
+)
+def approve_terms(location_id: UUID, sent: TermsVersion, writes: SignedInWrites) -> Any:
+    """Never by whoever proposed them (`second_person_needed`). The people of the shop are told."""
+    step = LocationStep(location_id, sent.version)
+    return _change_terms(location_id, writes, lambda it: it.approve_terms(step))
+
+
+@router.post(
+    "/{location_id}/terms/withdraw",
+    response_model=PointTermsView,
+    dependencies=[requires(Permission.POINT_TERMS_MANAGE)],
+)
+def withdraw_terms(location_id: UUID, sent: TermsVersion, writes: SignedInWrites) -> Any:
+    """The terms in force stay as they are."""
+    step = LocationStep(location_id, sent.version)
+    return _change_terms(location_id, writes, lambda it: it.withdraw_terms(step))
 
 
 @router.post(

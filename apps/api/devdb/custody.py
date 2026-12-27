@@ -176,6 +176,7 @@ class DeviceWorld:
         person_id: UUID | None = None,
         member_of: UUID | None = None,
         role: str = "operations",
+        kind: str = "operator",
     ) -> UUID:
         person_id = person_id or uuid4()
         self._add(
@@ -198,7 +199,7 @@ class DeviceWorld:
                     id=member_id,
                     user_id=person_id,
                     organisation_id=member_of,
-                    organisation_kind="operator",
+                    organisation_kind=kind,
                     role_id=role_id,
                     status="active",
                     **dates,

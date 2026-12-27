@@ -52,6 +52,14 @@ class AccessGrants(Protocol):
     def live_of_parcel(self, parcel_id: UUID) -> Sequence[Stored]:
         """Also those whose time is over and that nobody has closed yet."""
 
+    def bundle(self, grant_id: UUID, bundle: UUID) -> None:
+        """Its code is that of the others in this bundle."""
+
+    def in_bundle(self, bundle: UUID) -> Collection[UUID]: ...
+
+    def announce(self, grant_id: UUID) -> bool:
+        """True the first time: its holder has to be sent the code now."""
+
     def latest(self, scope: GrantScope) -> Stored | None:
         """The newest grant for the same parcel, leg and purpose, whatever its status."""
 
@@ -144,6 +152,21 @@ class DeviceStanding:
     speaks_for: Holder | None
 
 
+@dataclass(frozen=True)
+class Colleague:
+    rider_id: UUID
+    name: str = field(repr=False)
+
+
+class Colleagues(Protocol):
+    def giver(self, device_id: UUID) -> Holder | None:
+        """The rider an active phone speaks for. None for the phone of a place."""
+
+    def find(self, device_id: UUID, phone: str) -> Colleague | None:
+        """A rider of the organisation the phone was paired for. None for anybody else, so that
+        nobody can try out numbers."""
+
+
 class DeviceRegister(DeviceKeys, Protocol):
     def standing_of(self, device_id: UUID) -> DeviceStanding:
         """Of a device that has just proved who it is."""
@@ -197,6 +220,7 @@ class RulesInForce:
     guesses: GuessLimits
     guess_window: timedelta
     clock_skew: timedelta
+    hand_on_within: timedelta
     second_person_above: Decimal
 
 
@@ -217,6 +241,9 @@ class CodeMessage:
     is_another: bool = False
     """The holder had a code for this before. The text then says what to do when they have the
     parcel already."""
+    parcels: int = 1
+    """How many the code is for. The text says it, and the holder counts them before they give the
+    code."""
 
 
 class CodeNotifier(Protocol):

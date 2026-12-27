@@ -14,6 +14,9 @@ from easylocker_rules import PublicKey
 VECTORS = Path(__file__).parents[5] / "packages" / "rules" / "vectors" / "signed_event"
 
 
+ON_HOLD = {"reason": "SAFETY", "note": "Seen riding without a helmet."}
+
+
 def refusal(response):
     return response.status_code, response.json()["error"]["code"]
 
@@ -214,14 +217,14 @@ class TestRegistry:
     def test_suspend_reactivate_revoke(self, phones):
         key = phones.key()
         device = phones.pair(key)
-        assert phones.step("suspend", device, 1).json()["status"] == "suspended"
+        assert phones.step("suspend", device, 1, **ON_HOLD).json()["status"] == "suspended"
         assert beat(phones, device, key).json()["device_status"] == "SUSPENDED"
-        assert phones.step("suspend", device, 1).status_code == 409
+        assert phones.step("suspend", device, 1, **ON_HOLD).status_code == 409
         assert phones.step("reactivate", device, 2).json()["status"] == "active"
         revoked = phones.step("revoke", device, 3, reason="REPORTED_LOST").json()
         assert (revoked["status"], revoked["revoked_at_sequence"]) == ("revoked", 0)
-        for name in ("reactivate", "suspend"):
-            assert phones.step(name, device, 4).status_code == 409
+        assert phones.step("reactivate", device, 4).status_code == 409
+        assert phones.step("suspend", device, 4, **ON_HOLD).status_code == 409
 
     def test_a_revocation_point_is_never_past_what_was_sent(self, phones):
         device = phones.pair(phones.key())
@@ -235,8 +238,8 @@ class TestRegistry:
         )
         assert rival.get(f"/devices/{device}").status_code == 404
         assert rival.get("/devices").json()["items"] == []
-        for name in ("approve", "suspend", "reactivate"):
-            assert phones.step(name, device, 1, by=rival).status_code == 404
+        for name, more in (("approve", {}), ("suspend", ON_HOLD), ("reactivate", {})):
+            assert phones.step(name, device, 1, by=rival, **more).status_code == 404
         assert phones.step("revoke", device, 1, by=rival, reason="RETIRED").status_code == 404
         assert phones.row(device)["status"] == "active"
 

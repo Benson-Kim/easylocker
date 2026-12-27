@@ -7,6 +7,7 @@ from app.features.identity.adapters.authentication import SessionAuthenticator
 from app.features.identity.adapters.documents import SqlDecisionLog, SqlDocuments
 from app.features.identity.adapters.lookups import SqlSignInLookups
 from app.features.identity.adapters.repositories import (
+    SqlEmergencyContacts,
     SqlLoginCodes,
     SqlMemberships,
     SqlOrganisations,
@@ -24,14 +25,16 @@ from app.features.identity.adapters.sign_in_log import LoggedRefusals
 from app.features.identity.commands.account import AccountCommands
 from app.features.identity.commands.codes import CodeCommands
 from app.features.identity.commands.documents import DocumentCommands
+from app.features.identity.commands.emergency import NamingSomebody
 from app.features.identity.commands.first_admin import FirstAdminCommands
 from app.features.identity.commands.members import MemberCommands
 from app.features.identity.commands.organisations import OrganisationCommands
 from app.features.identity.commands.review import SellerReviews
 from app.features.identity.commands.sign_in import PasswordCheck, SignInCommands
 from app.features.identity.commands.throttle import Quota, SignInThrottle
+from app.features.identity.domain.emergency import NamedPerson
 from app.features.identity.domain.notices import Notice
-from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind
+from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind, Role
 from app.features.identity.events import NOTICE_DUE
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
@@ -148,9 +151,14 @@ class Identity:
             SqlOrganisations(uow.session),
             SqlMemberships(uow.session),
             uow.audit,
+            uow.outbox,
             self.policy,
             self.quota,
         )
+
+    def naming_somebody(self, uow: UnitOfWork) -> NamingSomebody:
+        contacts = SqlEmergencyContacts(uow.session)
+        return NamingSomebody(uow.context, contacts, uow.audit, self.policy)
 
     def queries(self, database: Database) -> IdentityQueries:
         return IdentityQueries(
@@ -190,6 +198,25 @@ def tell_till_changed(uow: UnitOfWork, seller_id: UUID) -> int:
         payload = {"notice": Notice.TILL_CHANGED.value}
         uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", user_id))
     return len(people)
+
+
+def tell_terms_change(uow: UnitOfWork, host_id: UUID) -> int:
+    """Everybody who works at the shops of this host."""
+    people = SqlMemberships(uow.session).active_holders(host_id, Role.POINT_STAFF)
+    for user_id in people:
+        payload = {"notice": Notice.TERMS_WILL_CHANGE.value}
+        uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", user_id))
+    return len(people)
+
+
+def tell_phone_on_hold(uow: UnitOfWork, user_id: UUID) -> None:
+    payload = {"notice": Notice.PHONE_ON_HOLD.value}
+    uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", user_id))
+
+
+def named_person_of(uow: UnitOfWork, user_id: UUID) -> NamedPerson | None:
+    """Only for somebody who looks for a person that fell silent."""
+    return SqlEmergencyContacts(uow.session).of(user_id)
 
 
 def phone_of(uow: UnitOfWork, user_id: UUID) -> Secret | None:

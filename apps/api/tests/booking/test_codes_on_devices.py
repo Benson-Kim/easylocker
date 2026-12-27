@@ -186,9 +186,7 @@ def test_a_phone_that_was_told_to_forget_a_code_still_loses_it_when_it_is_stolen
 
 def test_a_suspended_phone_is_given_nothing_and_keeps_what_it_has(trip) -> None:
     parcel = trip.at_point(trip.book())
-    device = f"/devices/{trip.shop.id}"
-    staff = trip.market.operations
-    done(staff.send("POST", f"{device}/suspend", {"version": 1}))
+    done(trip.road.hold(trip.shop))
     trip.road.work()
 
     answer = done(trip.shop.ask())

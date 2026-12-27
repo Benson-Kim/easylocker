@@ -14,6 +14,7 @@ from app.features.settings.queries import (
     BOOKINGS_PREPAY_REFUSALS_PER_DAY,
     DELIVERY_ATTEMPT_LIMIT,
     DELIVERY_HOURS_BETWEEN_ATTEMPTS,
+    DELIVERY_LEFT_EARLY_COUNTS,
     SELLERS_MAX_DECLARED_VALUE,
     SELLERS_PARCELS_PER_DAY,
     SELLERS_STAFFED_FIRST_PARCELS,
@@ -89,4 +90,5 @@ class VisitsFromSettings:
         return VisitRules(
             self._values.value(DELIVERY_ATTEMPT_LIMIT, self._now),
             timedelta(hours=self._values.value(DELIVERY_HOURS_BETWEEN_ATTEMPTS, self._now)),
+            self._values.value(DELIVERY_LEFT_EARLY_COUNTS, self._now),
         )

@@ -73,6 +73,10 @@ class Location:
         return self.status is _S.ACTIVE
 
     @property
+    def is_in_service(self) -> bool:
+        return self.status not in {_S.PLANNED, _S.INACTIVE}
+
+    @property
     def time_stands_still(self) -> bool:
         return self.status in STANDS_STILL
 

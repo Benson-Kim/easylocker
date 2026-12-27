@@ -72,6 +72,18 @@ def test_a_visit_that_was_not_safe_costs_the_buyer_nothing_and_has_an_end(trip) 
     done(trip.ask_back(parcel, support, staff_reason="NOT_DELIVERABLE"))
 
 
+def test_a_rider_who_did_not_wait_costs_the_buyer_nothing_unless_we_say_so(trip) -> None:
+    parcel = out_for_a_door(trip)
+    in_vain(trip, parcel, "LEFT_EARLY")
+    assert visits(trip, parcel) == (0, 1)
+
+    trip.clock.advance(timedelta(hours=4))
+    trip.sign_staff_in()
+    trip.market.set("delivery.left_early_counts", True)
+    in_vain(trip, parcel, "LEFT_EARLY")
+    assert visits(trip, parcel) == (1, 1)
+
+
 def test_waiting_for_the_sellers_answer_is_no_failed_visit(trip) -> None:
     trip.take_pay_on_delivery()
     parcel = out_for_a_door(trip, pay_on_delivery="500")
