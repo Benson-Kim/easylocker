@@ -608,6 +608,7 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "book.missing.location_unavailable": "Kituo hiki hakipokei vifurushi sasa.",
   "book.missing.parcel_too_big": "Kifurushi ni kikubwa au kizito mno.",
   "book.missing.no_way_back": "Bado hakuna bei ya kurudisha kifurushi kutoka huko.",
+  "book.missing.no_licensed_carrier": "Kwa sasa hakuna mchukuzi mwenye leseni anayefika huko.",
   "book.payOnDelivery": "Kiasi ambacho mpokeaji anakulipa, kama kipo",
   "book.payOnDelivery.hint": "Kwa shilingi. Acha wazi kama mpokeaji hakulipi chochote.",
   "book.payOnDelivery.locker": "Haiwezekani kwa loka, kwa sababu hakuna mtu wa kuangalia malipo.",

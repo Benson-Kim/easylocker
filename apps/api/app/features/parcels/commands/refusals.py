@@ -1,6 +1,6 @@
 """What a person is told when a parcel rule says no. Each code is one state of a screen."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -255,6 +255,23 @@ def pay_back_first(amount: Money) -> Conflict:
 
 def rider_not_found() -> NotFound:
     return NotFound("This rider was not found.", code="rider_not_found")
+
+
+def carrier_not_licensed() -> Conflict:
+    return Conflict(
+        "This rider works for nobody with a courier licence in force. Choose a rider of a licensed"
+        " carrier.",
+        code="carrier_not_licensed",
+    )
+
+
+def rider_papers_missing(lacking: Sequence[str]) -> Conflict:
+    return Conflict(
+        "This rider's papers do not let them carry today. Choose somebody else, or put the papers"
+        " in order.",
+        code="rider_papers_missing",
+        details={"missing": list(lacking)},
+    )
 
 
 def no_leg_to_give() -> Conflict:

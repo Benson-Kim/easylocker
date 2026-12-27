@@ -7,6 +7,7 @@ from app.features.pricing.domain.quoting import (
     AskedOption,
     ChosenAgain,
     Quote,
+    QuotedCarrier,
     QuotedPlace,
     QuoteRequest,
     compose,
@@ -65,7 +66,13 @@ class InMemoryQuotes:
 
     def _priced(self, request: QuoteRequest, expires_at: datetime) -> Quote:
         place = self._place(request)
-        return compose(request, place, self.rates, self._hubs, self._currency, expires_at)
+        everyone = {
+            rate.payee_organisation_id: QuotedCarrier(
+                rate.payee_organisation_id, "Haraka Couriers", "CA/NAT/1"
+            )
+            for rate in self.rates
+        }
+        return compose(request, place, self.rates, self._hubs, self._currency, expires_at, everyone)
 
     def _place(self, request: QuoteRequest) -> QuotedPlace | None:
         return self._places.get(request.location_id) if request.location_id else None

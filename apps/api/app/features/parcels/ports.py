@@ -18,7 +18,7 @@ from app.features.parcels.domain.facts import (
 )
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
-from app.features.parcels.domain.quote import ChosenOption, LegPlan
+from app.features.parcels.domain.quote import ChosenOption, LegPlan, Licensee
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.saved_recipient import SavedRecipient
 from app.features.parcels.domain.sealed_goods import NAMES, SealedGoods
@@ -454,6 +454,12 @@ class ReturnLegs(Protocol):
 class Riders(Protocol):
     def employers_of(self, rider_id: UUID) -> Sequence[str]:
         """The active organisations this person rides for now. Empty for anyone else."""
+
+    def licensees(self, organisation_ids: Sequence[str]) -> Mapping[str, Licensee]:
+        """Those of them whose courier licence is in force today."""
+
+    def papers_lacking(self, rider_id: UUID) -> Sequence[str]:
+        """What this person may not carry without, by name. Empty for one who may."""
 
 
 class ParcelPayments(Protocol):

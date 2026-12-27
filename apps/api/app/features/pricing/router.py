@@ -190,6 +190,15 @@ class PriceLineItem(BaseModel):
     rule_version: int
 
 
+class CarrierItem(BaseModel):
+    """Who carries the parcel, and under which courier licence. Show both."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    licence_number: str
+
+
 class QuotedOptionItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -202,6 +211,7 @@ class QuotedOptionItem(BaseModel):
     lines: list[PriceLineItem]
     size: Size
     expires_at: datetime
+    carriers: list[CarrierItem]
 
 
 class MissingOptionItem(BaseModel):

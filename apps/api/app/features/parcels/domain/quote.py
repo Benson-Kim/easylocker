@@ -44,6 +44,14 @@ class PriceLine:
 
 
 @dataclass(frozen=True)
+class Licensee:
+    """Who carries a leg, by the name and the number on their courier licence."""
+
+    name: str
+    licence_number: str
+
+
+@dataclass(frozen=True)
 class LegPlan:
     id: str
     kind: LegKind
@@ -51,6 +59,7 @@ class LegPlan:
     to_place: Place
     price: Money
     payee_organisation_id: str | None = None
+    licensee: Licensee | None = None
 
     def __post_init__(self) -> None:
         require_text(self.id, "a leg id")

@@ -59,7 +59,7 @@ from app.features.parcels.domain.movements import (
     is_arrival,
     point_event,
 )
-from app.features.parcels.domain.quote import ChosenOption, LegPlan, require_fit
+from app.features.parcels.domain.quote import ChosenOption, LegPlan, Licensee, require_fit
 from app.features.parcels.domain.record import (
     Acceptance,
     BookedVia,
@@ -292,12 +292,14 @@ class Parcel:
             partial(events.RecipientPhoneCorrected),
         )
 
-    def assign_leg(self, leg_id: str, carrier: Carrier, now: datetime) -> None:
+    def assign_leg(
+        self, leg_id: str, carrier: Carrier, now: datetime, licensee: Licensee | None = None
+    ) -> None:
         self._require("assign_leg", now)
         _require_carrier(carrier)
         self._commit(
             now,
-            replace(self._record, route=self._record.route.assign(leg_id, carrier)),
+            replace(self._record, route=self._record.route.assign(leg_id, carrier, licensee)),
             _assigned(leg_id, carrier),
         )
 
@@ -308,12 +310,15 @@ class Parcel:
         replacement_leg_id: str,
         changed_by: str,
         now: datetime,
+        licensee: Licensee | None = None,
     ) -> None:
         """Gives an assigned leg to someone else before it starts, and keeps who decided it."""
         self._require("reassign_leg", now)
         _require_carrier(carrier)
         require_text(changed_by, "who changed the leg")
-        route = self._record.route.reassign(leg_id, carrier, replacement_leg_id, changed_by)
+        route = self._record.route.reassign(
+            leg_id, carrier, replacement_leg_id, changed_by, licensee
+        )
         self._commit(
             now,
             replace(self._record, route=route),

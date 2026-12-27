@@ -102,7 +102,7 @@ class ParcelPartners:
     standings: Callable[[Session], RecipientStandings]
     parties: Callable[[Session], Parties]
     return_legs: Callable[[Session, datetime], ReturnLegs]
-    riders: Callable[[Session], Riders]
+    riders: Callable[[Session, datetime], Riders]
     sellers: Callable[[Session], Sellers]
     rules: Callable[[Session, datetime], RulesOfSellers]
     limit_changes: Callable[[UnitOfWork], LimitChanges]
@@ -256,7 +256,11 @@ def collect_here(uow: UnitOfWork, partners: ParcelPartners) -> CollectHereHandle
 
 def dispatch(uow: UnitOfWork, partners: ParcelPartners) -> DispatchHandler:
     return DispatchHandler(
-        uow.context, ParcelPolicy(), parcels(uow), partners.riders(uow.session), journal(uow)
+        uow.context,
+        ParcelPolicy(),
+        parcels(uow),
+        partners.riders(uow.session, uow.context.now()),
+        journal(uow),
     )
 
 

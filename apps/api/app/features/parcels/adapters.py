@@ -19,7 +19,7 @@ from app.features.parcels.domain.facts import DualApproval
 from app.features.parcels.domain.legs import OPEN_LEG_STATUSES, Carrier, ParcelLeg, Route
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
-from app.features.parcels.domain.quote import Price, PriceLine, RuleVersion
+from app.features.parcels.domain.quote import Licensee, Price, PriceLine, RuleVersion
 from app.features.parcels.domain.record import (
     Acceptance,
     Cancellation,
@@ -230,6 +230,8 @@ def leg_values(leg: ParcelLeg) -> dict[str, Any]:
         "closed_because": leg.closed_because,
         "failure_note": leg.failure_note,
         "assigned_by": _optional(leg.assigned_by),
+        "carrier_name": leg.licensee.name if leg.licensee else None,
+        "carrier_licence": leg.licensee.licence_number if leg.licensee else None,
     }
 
 
@@ -363,6 +365,9 @@ def _to_leg(row: ParcelLegRow, currency: str) -> ParcelLeg:
         closed_because=stored.closed_because,
         failure_note=row.failure_note,
         assigned_by=_text(row.assigned_by),
+        licensee=Licensee(row.carrier_name, row.carrier_licence)
+        if row.carrier_name and row.carrier_licence
+        else None,
     )
 
 

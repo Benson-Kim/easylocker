@@ -855,6 +855,13 @@
             "title": "As Of",
             "type": "string"
           },
+          "carriers": {
+            "items": {
+              "$ref": "#/components/schemas/CarrierView"
+            },
+            "title": "Carriers",
+            "type": "array"
+          },
           "contents_check_required": {
             "title": "Contents Check Required",
             "type": "boolean"
@@ -1011,7 +1018,8 @@
           "drop_off_location_id",
           "contents_check_required",
           "declared_value",
-          "liability_cap"
+          "liability_cap",
+          "carriers"
         ],
         "title": "BookingReceipt",
         "type": "object"
@@ -1166,6 +1174,44 @@
         ],
         "title": "CardStatus",
         "type": "string"
+      },
+      "CarrierItem": {
+        "description": "Who carries the parcel, and under which courier licence. Show both.",
+        "properties": {
+          "licence_number": {
+            "title": "Licence Number",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "licence_number"
+        ],
+        "title": "CarrierItem",
+        "type": "object"
+      },
+      "CarrierView": {
+        "description": "Show both, on the label too.",
+        "properties": {
+          "licence_number": {
+            "title": "Licence Number",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "licence_number"
+        ],
+        "title": "CarrierView",
+        "type": "object"
       },
       "Channel": {
         "description": "How a message left us. A line in a log is none.",
@@ -5874,7 +5920,8 @@
           "no_route",
           "location_unavailable",
           "parcel_too_big",
-          "no_way_back"
+          "no_way_back",
+          "no_licensed_carrier"
         ],
         "title": "NotOffered",
         "type": "string"
@@ -7055,6 +7102,14 @@
             ],
             "title": "Cancel Reason"
           },
+          "carriers": {
+            "description": "Who carries it, and under which courier licence. Empty on a parcel booked before this was kept.",
+            "items": {
+              "$ref": "#/components/schemas/CarrierView"
+            },
+            "title": "Carriers",
+            "type": "array"
+          },
           "contents": {
             "title": "Contents",
             "type": "string"
@@ -7344,6 +7399,7 @@
           "destination",
           "price",
           "liability_cap",
+          "carriers",
           "pay_on_delivery",
           "pay_on_delivery_status",
           "pay_on_delivery_available",
@@ -9224,6 +9280,13 @@
       },
       "QuotedOptionItem": {
         "properties": {
+          "carriers": {
+            "items": {
+              "$ref": "#/components/schemas/CarrierItem"
+            },
+            "title": "Carriers",
+            "type": "array"
+          },
           "destination_kind": {
             "$ref": "#/components/schemas/DestinationKind"
           },
@@ -9278,7 +9341,8 @@
           "platform_fee",
           "lines",
           "size",
-          "expires_at"
+          "expires_at",
+          "carriers"
         ],
         "title": "QuotedOptionItem",
         "type": "object"

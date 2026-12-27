@@ -35,6 +35,7 @@ class NotOffered(str, Enum):
     LOCATION_UNAVAILABLE = "location_unavailable"
     PARCEL_TOO_BIG = "parcel_too_big"
     NO_WAY_BACK = "no_way_back"
+    NO_LICENSED_CARRIER = "no_licensed_carrier"
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,19 @@ class PriceLine:
 
 
 @dataclass(frozen=True)
+class QuotedCarrier:
+    """Who carries the parcel on a part of its way, and under which courier licence."""
+
+    organisation_id: UUID
+    name: str
+    licence_number: str
+
+
+Licensed = Mapping[UUID, QuotedCarrier]
+CARRIAGE = frozenset({LegKind.COLLECT, LegKind.LINE_HAUL, LegKind.DOOR, LegKind.RETURN})
+
+
+@dataclass(frozen=True)
 class QuotedOption:
     id: str
     destination_kind: DestinationKind
@@ -103,6 +117,7 @@ class QuotedOption:
     lines: tuple[PriceLine, ...]
     size: ParcelSize
     expires_at: datetime
+    carriers: tuple[QuotedCarrier, ...]
 
 
 @dataclass(frozen=True)
@@ -168,11 +183,13 @@ def compose(
     hubs: Mapping[str, UUID],
     currency: str,
     expires_at: datetime,
+    licensed: Licensed,
 ) -> Quote:
     """Prices every service to every destination asked for. An option with a leg nobody has a
     rate for is left out with the reason, never priced as if that leg were free. So is one whose
     way back nobody has a rate for: a parcel must be able to come home from every stop. hubs has
-    the hub that serves each area, by area key."""
+    the hub that serves each area, by area key. licensed has the carriers whose courier licence is
+    in force: nobody else is offered for any part of the way, there or back."""
     options: list[QuotedOption] = []
     missing: list[MissingOption] = []
     goals: list[_Goal] = []
@@ -187,7 +204,8 @@ def compose(
             missing.append(MissingOption(place.kind, place.id, None, reason))
         else:
             goals.append(_Goal(place.kind, place.area, place))
-    usable = [rate for rate in rates if rate.terms.price.currency == currency]
+    priced = [rate for rate in rates if rate.terms.price.currency == currency]
+    usable = [rate for rate in priced if _may_carry(rate, licensed)]
     for goal in goals:
         legs = _legs(request.from_area, goal, route_between(request.from_area, goal.area, hubs))
         if legs is None:
@@ -197,14 +215,20 @@ def compose(
         for service in Service:
             lines = _lines(request, goal, legs, service, usable, currency)
             if lines is None:
-                reason = NotOffered.NO_RATE
+                unlicensed = _lines(request, goal, legs, service, priced, currency) is not None
+                reason = NotOffered.NO_LICENSED_CARRIER if unlicensed else NotOffered.NO_RATE
                 missing.append(MissingOption(goal.kind, goal.location_id, service, reason))
             elif not _comes_back(request, goal, service, usable):
-                reason = NotOffered.NO_WAY_BACK
+                unlicensed = _comes_back(request, goal, service, priced)
+                reason = NotOffered.NO_LICENSED_CARRIER if unlicensed else NotOffered.NO_WAY_BACK
                 missing.append(MissingOption(goal.kind, goal.location_id, service, reason))
             else:
-                options.append(_option(request, goal, service, lines, expires_at))
+                options.append(_option(request, goal, service, lines, expires_at, licensed))
     return Quote(tuple(options), tuple(missing))
+
+
+def _may_carry(rate: Rate, licensed: Licensed) -> bool:
+    return rate.terms.leg_kind not in CARRIAGE or rate.payee_organisation_id in licensed
 
 
 def route_between(origin: str, goal: str, hubs: Mapping[str, UUID]) -> Route:
@@ -302,6 +326,7 @@ def _option(
     service: Service,
     lines: tuple[PriceLine, ...],
     expires_at: datetime,
+    licensed: Licensed,
 ) -> QuotedOption:
     fee = next(line for line in lines if line.kind == LegKind.PLATFORM_FEE.value)
     total = reduce(add, (line.amount for line in lines))
@@ -326,7 +351,14 @@ def _option(
         lines=lines,
         size=request.size,
         expires_at=expires_at,
+        carriers=_carriers_on(lines, licensed),
     )
+
+
+def _carriers_on(lines: tuple[PriceLine, ...], licensed: Licensed) -> tuple[QuotedCarrier, ...]:
+    kinds = {kind.value for kind in CARRIAGE}
+    named = dict.fromkeys(line.payee_organisation_id for line in lines if line.kind in kinds)
+    return tuple(licensed[found] for found in named)
 
 
 def _digest(
@@ -443,6 +475,11 @@ def pick(quote: Quote, service: Service) -> QuotedOption:
     reasons = {missing.reason for missing in quote.missing if missing.service in (None, service)}
     if NotOffered.NO_ROUTE in reasons:
         raise Conflict("Nobody can take a parcel to that area at the moment.", code="no_route")
+    if NotOffered.NO_LICENSED_CARRIER in reasons:
+        raise Conflict(
+            "No carrier with a licence in force takes a parcel there at the moment.",
+            code="no_licensed_carrier",
+        )
     if NotOffered.NO_WAY_BACK in reasons:
         raise Conflict(
             "Nobody has set a price yet for bringing a parcel back from there. Try again later.",

@@ -289,6 +289,7 @@ class ParcelLegRow(Identified, Guarded, Updated, Base):
         one_of("from_kind", *get_args(PlaceKind), name="from_kind"),
         one_of("to_kind", *get_args(PlaceKind), name="to_kind"),
         CheckConstraint("price >= 0 AND seq > 0 AND stage > 0", name="numbers"),
+        CheckConstraint("(carrier_name IS NULL) = (carrier_licence IS NULL)", name="licence"),
         Index(
             None,
             "rider_id",
@@ -313,6 +314,8 @@ class ParcelLegRow(Identified, Guarded, Updated, Base):
     closed_because: Mapped[str | None] = mapped_column(Text)
     failure_note: Mapped[str] = mapped_column(Text)
     assigned_by: Mapped[UUID | None]
+    carrier_name: Mapped[str | None] = mapped_column(Text)
+    carrier_licence: Mapped[str | None] = mapped_column(Text)
 
 
 class ParcelEventRow(Identified, Guarded, Created, Base):

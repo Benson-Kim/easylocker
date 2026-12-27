@@ -51,18 +51,28 @@ class DispatchHandler:
         employers = self._riders.employers_of(command.rider_id)
         if not employers:
             raise refusals.rider_not_found()
+        licensees = self._riders.licensees(employers)
+        licensed = [employer for employer in employers if employer in licensees]
+        if not licensed:
+            raise refusals.carrier_not_licensed()
         payee = leg.payee_organisation_id
-        carrier = Carrier(payee if payee in employers else employers[0], str(command.rider_id))
+        chosen = payee if payee in licensed else licensed[0]
+        carrier = Carrier(chosen, str(command.rider_id))
         if leg.carrier == carrier:
             return parcel
+        lacking = self._riders.papers_lacking(command.rider_id)
+        if lacking:
+            raise refusals.rider_papers_missing(lacking)
         now, person = self._context.now(), self._context.actor.id
         if person is None:
             raise Unauthenticated
         with telling_the_person():
             if leg.status == "PLANNED":
-                parcel.assign_leg(leg.id, carrier, now)
+                parcel.assign_leg(leg.id, carrier, now, licensees[chosen])
             else:
-                parcel.reassign_leg(leg.id, carrier, str(uuid4()), str(person), now)
+                parcel.reassign_leg(
+                    leg.id, carrier, str(uuid4()), str(person), now, licensees[chosen]
+                )
         self._parcels.save(parcel)
         self._journal.record("parcel.given_to_rider", parcel)
         return parcel

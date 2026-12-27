@@ -80,8 +80,9 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 
 | # | Invariant | Enforced by | Proved by | Prompt |
 |---|---|---|---|---|
-| I50 | A carrier, location, device or rider is active only with current compliance records | `activate` guard; daily job suspends on lapse. While the setting `locations.interim_activation` is on, I56 may stand in for the missing records of a location | `test_expired_licence_suspends` | P12, P13 |
-| I51 | Platform-signed riders work only while the platform's licence is valid | `assign` guard on the operator's `courier_licence` record | `test_unlicensed_rider_unassignable` | P46 |
+| I50 | Nothing new begins without the papers it needs, checked by a second person and in force: a permit for a location, a courier licence for a carrier, a licence and an insurance for a rider. What is on its way still arrives and comes back. I56 may stand in for a hosting agreement, never for a permit | `subjects_with` in quotes, `offerable`, `hubs_for` and `Space.admit`; `assign_rider`; the days on the paper, no job | `test_nobody_is_quoted_or_booked_without_a_licensed_carrier`, `test_a_place_whose_permit_ends_takes_nothing_new_and_opens_again_by_itself`, `test_a_parcel_on_its_way_goes_on_when_the_papers_end`, `test_two_people_cannot_agree_to_go_without_a_permit` | P12, P13 |
+| I51 | Platform-signed riders work only while the platform's licence is valid | `assign_rider` asks for the `courier_licence` of the organisation the rider rides for, the operator included | `test_a_parcel_on_its_way_goes_on_when_the_papers_end` | P46 |
+| I108 | Nobody checks a paper that they added or that is about them, and one number counts for one subject | `Paper.check`; CHECK `somebody_else`; a lock on the number | `test_nobody_checks_what_they_added`, `test_nobody_keeps_their_own_papers`, `test_a_number_counts_for_one_only` | P12 |
 | I52 | Contract detail matches contract kind | Deferred constraint trigger | `test_wrong_detail_refused_by_db` | P12 |
 | I53 | A contract ends only when its locations are inactive | Guard in `terminate`; otherwise `TERMINATION_SCHEDULED` | `test_termination_blocked` | P12 |
 | I54 | No overlapping shifts or vehicle use | Exclusion constraints | `test_overlap_refused_by_db` | P46 |

@@ -14,6 +14,7 @@ from app.features.pricing.domain.quoting import (
     DestinationKind,
     Handling,
     NotOffered,
+    QuotedCarrier,
     QuotedOption,
     QuotedPlace,
     QuoteRequest,
@@ -67,7 +68,14 @@ WAYS_BACK = [
 
 def compose(request, place, rates, *rest):
     """With a price for every way back, which most of these tests are not about."""
-    return quoting.compose(request, place, [*rates, *WAYS_BACK], *rest)
+    return composed(request, place, [*rates, *WAYS_BACK], *rest)
+
+
+def composed(request, place, rates, *rest):
+    """Everyone who has a rate has a licence too."""
+    payees = {rate.payee_organisation_id for rate in rates}
+    licensed = {payee: QuotedCarrier(payee, "Haraka", "CA/NAT/1") for payee in payees}
+    return quoting.compose(request, place, rates, *rest, licensed)
 
 
 FEE = rate(K.PLATFORM_FEE, "10.05", OPERATOR)
@@ -130,7 +138,7 @@ def test_a_route_that_a_parcel_cannot_come_home_from_is_not_sold(priced_from) ->
     if priced_from:
         rates.append(rate(K.RETURN, "80.00", zone_from=priced_from))
 
-    quote = quoting.compose(to_door("Kisumu"), None, rates, HUBS, "KES", NOW)
+    quote = composed(to_door("Kisumu"), None, rates, HUBS, "KES", NOW)
 
     assert quote.options == ()
     reasons = {item.service: item.reason for item in quote.missing}
@@ -365,3 +373,24 @@ def test_a_client_cannot_extend_a_quote() -> None:
     with pytest.raises(AppError) as refused:
         AskedOption.read(forged(expires=later), NOW, HALF_AN_HOUR)
     assert refused.value.code == "invalid_quote_option"
+
+
+def test_only_a_carrier_with_a_licence_is_offered_there_or_back() -> None:
+    other = uuid4()
+    rates = [rate(K.DOOR, "50.00"), rate(K.DOOR, "70.00", other), FEE, *WAYS_BACK]
+    licence = {CARRIER: QuotedCarrier(CARRIER, "Haraka", "CA/NAT/1")}
+
+    def quote(licensed, rates=rates):
+        return quoting.compose(to_door(), None, rates, HUBS, "KES", NOW, licensed)
+
+    [option] = quote(licence).options
+    assert [one.name for one in option.carriers] == ["Haraka"]
+    assert option.total == kes("60.05")
+
+    for licensed in ({}, {other: QuotedCarrier(other, "Pepe", "CA/NAT/2")}):
+        found = quote(licensed)
+        assert found.options == ()
+        assert NotOffered.NO_LICENSED_CARRIER in {one.reason for one in found.missing}
+        with pytest.raises(AppError) as refused:
+            quoting.pick(found, Service.NEXT_DAY)
+        assert refused.value.code == "no_licensed_carrier"

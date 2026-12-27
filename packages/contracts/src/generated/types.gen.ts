@@ -229,7 +229,8 @@ export type NotOffered =
   | "no_route"
   | "location_unavailable"
   | "parcel_too_big"
-  | "no_way_back";
+  | "no_way_back"
+  | "no_licensed_carrier";
 
 /** MemberStatus */
 export type MemberStatus = "invited" | "active" | "removed";
@@ -812,6 +813,8 @@ export interface BookingReceipt {
    * @format date-time
    */
   as_of: string;
+  /** Carriers */
+  carriers: CarrierView[];
   /** Contents Check Required */
   contents_check_required: boolean;
   /**
@@ -955,6 +958,28 @@ export interface CapabilitiesModel {
    * @default false
    */
   takes_counter_payment?: boolean;
+}
+
+/**
+ * CarrierItem
+ * Who carries the parcel, and under which courier licence. Show both.
+ */
+export interface CarrierItem {
+  /** Licence Number */
+  licence_number: string;
+  /** Name */
+  name: string;
+}
+
+/**
+ * CarrierView
+ * Show both, on the label too.
+ */
+export interface CarrierView {
+  /** Licence Number */
+  licence_number: string;
+  /** Name */
+  name: string;
 }
 
 /**
@@ -3327,6 +3352,11 @@ export interface ParcelView {
     | "SOLD_ELSEWHERE"
     | "OTHER"
     | null;
+  /**
+   * Carriers
+   * Who carries it, and under which courier licence. Empty on a parcel booked before this was kept.
+   */
+  carriers: CarrierView[];
   /** Contents */
   contents: string;
   /**
@@ -4124,6 +4154,8 @@ export interface QuoteView {
 
 /** QuotedOptionItem */
 export interface QuotedOptionItem {
+  /** Carriers */
+  carriers: CarrierItem[];
   destination_kind: DestinationKind;
   /**
    * Expires At

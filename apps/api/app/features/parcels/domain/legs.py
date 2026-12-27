@@ -11,7 +11,7 @@ from app.features.parcels.domain.errors import (
     UnknownLegError,
 )
 from app.features.parcels.domain.money import Money
-from app.features.parcels.domain.quote import LegPlan
+from app.features.parcels.domain.quote import LegPlan, Licensee
 from app.features.parcels.domain.values import Place, require_member
 from easylocker_rules.custody import LegKind
 
@@ -59,6 +59,7 @@ class ParcelLeg:
     closed_because: LegFailure | LegClosure | None = None
     failure_note: str = field(default="", repr=False)
     assigned_by: str | None = None
+    licensee: Licensee | None = None
 
     @classmethod
     def plan(cls, plan: LegPlan, *, seq: int, stage: int) -> "ParcelLeg":
@@ -71,15 +72,27 @@ class ParcelLeg:
             to_place=plan.to_place,
             price=plan.price,
             payee_organisation_id=plan.payee_organisation_id,
+            licensee=plan.licensee,
         )
 
     @property
     def is_open(self) -> bool:
         return self.status in OPEN_LEG_STATUSES
 
-    def assign(self, carrier: Carrier, assigned_by: str | None = None) -> "ParcelLeg":
+    def assign(
+        self,
+        carrier: Carrier,
+        assigned_by: str | None = None,
+        licensee: Licensee | None = None,
+    ) -> "ParcelLeg":
         self._require("assign", "PLANNED")
-        return replace(self, status="ASSIGNED", carrier=carrier, assigned_by=assigned_by)
+        return replace(
+            self,
+            status="ASSIGNED",
+            carrier=carrier,
+            assigned_by=assigned_by,
+            licensee=licensee or self.licensee,
+        )
 
     def start(self, at: datetime) -> "ParcelLeg":
         self._require("start", "ASSIGNED")
@@ -157,8 +170,8 @@ class Route:
                 return leg
         raise UnknownLegError("the parcel has no such leg")
 
-    def assign(self, leg_id: str, carrier: Carrier) -> "Route":
-        return self._with(self.leg(leg_id).assign(carrier))
+    def assign(self, leg_id: str, carrier: Carrier, licensee: Licensee | None = None) -> "Route":
+        return self._with(self.leg(leg_id).assign(carrier, licensee=licensee))
 
     def replace_failed(
         self, leg_id: str, reason: LegFailure, replacement_id: str, note: str = ""
@@ -167,13 +180,18 @@ class Route:
         return self._replace_leg(self.leg(leg_id).fail(reason, note), replacement_id)
 
     def reassign(
-        self, leg_id: str, carrier: Carrier, replacement_id: str, changed_by: str
+        self,
+        leg_id: str,
+        carrier: Carrier,
+        replacement_id: str,
+        changed_by: str,
+        licensee: Licensee | None = None,
     ) -> "Route":
         leg = self.leg(leg_id)
         if leg.status != "ASSIGNED":
             raise IllegalLegTransitionError(leg.status, "reassign")
         route = self._replace_leg(leg.supersede("REASSIGNED"), replacement_id)
-        return route._with(route.leg(replacement_id).assign(carrier, changed_by))
+        return route._with(route.leg(replacement_id).assign(carrier, changed_by, licensee))
 
     def _replace_leg(self, closed: ParcelLeg, replacement_id: str) -> "Route":
         plan = LegPlan(
@@ -183,6 +201,7 @@ class Route:
             to_place=closed.to_place,
             price=closed.price,
             payee_organisation_id=closed.payee_organisation_id,
+            licensee=closed.licensee,
         )
         return self._with(closed)._append(plan, closed.stage)
 

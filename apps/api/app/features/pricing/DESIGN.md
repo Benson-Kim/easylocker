@@ -36,6 +36,8 @@ If any leg has no rate, the option is left out with a reason. It is never priced
 
 The same goes for the way back (`no_way_back`): there must be a `return` rate from each area of the route to the area of the seller. It is not part of the price. It only keeps a parcel from being sold a trip it cannot come home from.
 
+Only a carrier whose courier licence is in force is offered, for any part of the way there or back. When the price exists but its carrier has no licence, the reason is `no_licensed_carrier`, and a booking of such an option answers 409 with the same code. Each option names its `carriers` with their licence numbers.
+
 ## The booking port
 
 `ParcelQuotes.chosen(option_id)` (SQL: `SqlParcelQuotes`; fake: `InMemoryQuotes`) prices the same request again. It returns the option as it is now, whether it still stands, and the total that was quoted. An expired option is returned with its end time, and the parcel refuses it.

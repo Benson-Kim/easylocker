@@ -126,7 +126,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 | `ReturnLegs` | One leg from where the parcel is to its seller, at the price of a `return` rule in force. Without one the answer is `return_not_priced` |
 | `VisitRulesInForce` | Settings `delivery.*` |
 | `Arrivals` | Capacity and the opening hours, as for custody |
-| `Riders` | Identity: whoever is a rider of an active organisation. Licences and vetting are not kept yet (I50, I51) |
+| `Riders` | Identity: whoever is a rider of an active organisation. Papers: the courier licence of that organisation, and what the rider lacks (I50, I51) |
 
 ### The route rule
 

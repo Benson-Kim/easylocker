@@ -6,6 +6,11 @@ from sqlalchemy.orm import Session
 
 from app.features.approvals.commands import ApprovalKind
 from app.features.approvals.wiring import approvals_in_use
+from app.features.compliance.queries import (
+    licences_of,
+    papers_a_rider_lacks,
+    today_in_kenya,
+)
 from app.features.custody.ports import Evidence, NamedHolder
 from app.features.identity.queries import (
     organisation_names,
@@ -15,6 +20,7 @@ from app.features.identity.queries import (
     staff_hold,
 )
 from app.features.locations.queries import directory
+from app.features.parcels.domain.quote import Licensee
 from app.features.parcels.ports import RiderCard
 from app.shared.errors import Conflict
 from app.shared.uow import UnitOfWork
@@ -50,13 +56,27 @@ class IdentityParties:
 
 
 class RegisteredRiders:
-    """Nobody keeps licences or vetting of riders yet, so only their membership is asked."""
+    """Whom a parcel may be given to: a rider with their own papers, of a carrier with a licence.
+    That holds for the platform's own riders as well."""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, now: datetime) -> None:
         self._session = session
+        self._now = now
 
     def employers_of(self, rider_id: UUID) -> Sequence[str]:
         return [str(organisation) for organisation in rides_for(self._session, rider_id)]
+
+    def licensees(self, organisation_ids: Sequence[str]) -> Mapping[str, Licensee]:
+        today = [today_in_kenya(self._now)]
+        ids = [UUID(item) for item in organisation_ids]
+        found = licences_of(self._session, ids, today)
+        return {
+            str(organisation_id): Licensee(licence.holder_name, licence.number)
+            for organisation_id, licence in found.items()
+        }
+
+    def papers_lacking(self, rider_id: UUID) -> Sequence[str]:
+        return papers_a_rider_lacks(self._session, rider_id, self._now)
 
 
 class NoFlaggedRecipients:

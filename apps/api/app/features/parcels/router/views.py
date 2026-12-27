@@ -137,6 +137,13 @@ class LiabilityCap(BaseModel):
     currency: str
 
 
+class CarrierView(_Shown):
+    """Show both, on the label too."""
+
+    name: str
+    licence_number: str
+
+
 class ParcelView(ReadView):
     """`handoffs` holds the newest 100, oldest first."""
 
@@ -155,6 +162,10 @@ class ParcelView(ReadView):
     price: PriceView
     liability_cap: LiabilityCap | None = Field(
         description="As the quote said. Null on a parcel booked before this was kept."
+    )
+    carriers: list[CarrierView] = Field(
+        description="Who carries it, and under which courier licence. Empty on a parcel booked"
+        " before this was kept."
     )
     pay_on_delivery: Decimal
     pay_on_delivery_status: Status
@@ -225,6 +236,7 @@ class BookingReceipt(ReadView):
     contents_check_required: bool
     declared_value: Decimal | None
     liability_cap: LiabilityCap | None
+    carriers: list[CarrierView]
 
 
 class PlaceView(ReadView):
@@ -268,6 +280,7 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
         "pay_on_delivery": row.cod_expected,
         "pay_on_delivery_status": detail.pay_on_delivery_status,
         "pay_on_delivery_available": detail.pay_on_delivery_available,
+        "carriers": detail.carriers,
         "handoffs": detail.handoffs,
         "has_earlier_handoffs": detail.has_earlier_handoffs,
         "can_cancel": detail.can_cancel,
@@ -301,4 +314,8 @@ def booking_receipt(parcel: Parcel, *, takes_pay_on_delivery: bool) -> dict[str,
         "contents_check_required": record.acceptance.contents_check_required,
         "declared_value": declared.amount if declared else None,
         "liability_cap": {"amount": cap.amount, "currency": cap.currency} if cap else None,
+        "carriers": [
+            {"name": one.name, "licence_number": one.licence_number}
+            for one in dict.fromkeys(leg.licensee for leg in record.route.legs if leg.licensee)
+        ],
     }

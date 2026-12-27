@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -7,6 +7,7 @@ from sqlalchemy import ColumnElement, and_, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.features.capacity.queries import OpenDestinations
+from app.features.compliance.queries import days_to_cover, licences_of
 from app.features.identity.queries import stopped_organisations
 from app.features.locations.queries import (
     BookableLocation,
@@ -21,6 +22,7 @@ from app.features.pricing.domain.quoting import (
     Handling,
     PriceLine,
     Quote,
+    QuotedCarrier,
     QuotedOption,
     QuotedPlace,
     QuoteRequest,
@@ -63,6 +65,7 @@ __all__ = [
     "PriceLine",
     "Quote",
     "QuoteRequest",
+    "QuotedCarrier",
     "QuotedOption",
     "RateCardQueries",
     "Route",
@@ -271,11 +274,28 @@ class SqlParcelQuotes:
         areas = {area_key(request.from_area)}
         areas |= {area_key(area) for area in (request.to_area, place and place.area) if area}
         rates = self._rates(areas, request.size.weight_g, currency)
-        return compose(request, place, rates, self._hubs(request, place), currency, expires_at)
+        payees = {rate.payee_organisation_id for rate in rates}
+        return compose(
+            request,
+            place,
+            rates,
+            self._hubs(request, place),
+            currency,
+            expires_at,
+            self._licensed(payees),
+        )
+
+    def _licensed(self, organisations: Collection[UUID]) -> dict[UUID, QuotedCarrier]:
+        days = days_to_cover(self._session, self._now)
+        found = licences_of(self._session, organisations, days)
+        return {
+            organisation_id: QuotedCarrier(organisation_id, licence.holder_name, licence.number)
+            for organisation_id, licence in found.items()
+        }
 
     def _hubs(self, request: QuoteRequest, place: QuotedPlace | None) -> dict[str, UUID]:
         named = (request.from_area, request.to_area, place and place.area)
-        return hubs_for(self._session, [area for area in named if area])
+        return hubs_for(self._session, [area for area in named if area], self._now)
 
     def _with_room(self, location_id: UUID | None) -> QuotedPlace | None:
         found = self._destinations.find(location_id, self._now) if location_id else None

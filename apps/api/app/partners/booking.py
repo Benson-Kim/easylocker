@@ -1,5 +1,6 @@
 """Turns a quote, which knows areas, into the option a parcel keeps, which knows a route."""
 
+from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -81,21 +82,21 @@ class BookableQuotes:
 def _route(chosen: pricing.ChosenAgain, seller: Place, goal: Goal) -> tuple[parcel.LegPlan, ...]:
     """One leg for each trip that is paid for. A trip that ends at the destination is the final
     one. A haul ends at a point or a locker, or, for a door, at the hub of the second area."""
-    end = goal.destination.place
+    end, carriers = goal.destination.place, chosen.option.carriers
     paid = {line.kind: line for line in chosen.option.lines}
     collect = paid.get(pricing.LegKind.COLLECT.value)
     haul = paid.get(pricing.LegKind.LINE_HAUL.value)
     door = paid.get(pricing.LegKind.DOOR.value)
     if collect is None or (haul is None and door is None):
         only = collect or door
-        return (_leg("FINAL", seller, end, only),) if only else ()
+        return (_leg("FINAL", seller, end, only, carriers),) if only else ()
     first = Place("LOCATION", str(chosen.route.origin_hub))
-    collected = _leg("COLLECT", seller, first, collect)
+    collected = _leg("COLLECT", seller, first, collect, carriers)
     if door is None:
-        return (collected, _leg("FINAL", first, end, haul)) if haul else (collected,)
+        return (collected, _leg("FINAL", first, end, haul, carriers)) if haul else (collected,)
     last = Place("LOCATION", str(chosen.route.goal_hub))
-    hauled = (_leg("LINE_HAUL", first, last, haul),) if haul else ()
-    return (collected, *hauled, _leg("FINAL", last, end, door))
+    hauled = (_leg("LINE_HAUL", first, last, haul, carriers),) if haul else ()
+    return (collected, *hauled, _leg("FINAL", last, end, door, carriers))
 
 
 def _leads_to(chosen: pricing.ChosenAgain, goal: Goal) -> bool:
@@ -106,7 +107,14 @@ def _leads_to(chosen: pricing.ChosenAgain, goal: Goal) -> bool:
     return to_a_door and area_key(chosen.to_area) == area_key(goal.area)
 
 
-def _leg(kind: LegKind, start: Place, end: Place, line: pricing.PriceLine) -> parcel.LegPlan:
+def _leg(
+    kind: LegKind,
+    start: Place,
+    end: Place,
+    line: pricing.PriceLine,
+    carriers: Collection[pricing.QuotedCarrier],
+) -> parcel.LegPlan:
+    carrier = next(one for one in carriers if one.organisation_id == line.payee_organisation_id)
     return parcel.LegPlan(
         str(uuid4()),
         kind,
@@ -114,4 +122,5 @@ def _leg(kind: LegKind, start: Place, end: Place, line: pricing.PriceLine) -> pa
         end,
         parcel_money(line.amount),
         str(line.payee_organisation_id),
+        parcel.Licensee(carrier.name, carrier.licence_number),
     )

@@ -130,11 +130,18 @@ class Handoff:
 
 
 @dataclass(frozen=True)
+class CarrierShown:
+    name: str
+    licence_number: str
+
+
+@dataclass(frozen=True)
 class ParcelDetail:
     row: ParcelRow
     pay_on_delivery_status: PayOnDeliveryStatus | None
     pay_on_delivery_available: bool
     destination: DestinationCard
+    carriers: Sequence[CarrierShown]
     handoffs: Sequence[Handoff]
     has_earlier_handoffs: bool
     can_cancel: bool
@@ -295,6 +302,7 @@ class ParcelQueries:
             else None,
             pay_on_delivery_available=self.takes_pay_on_delivery(actor),
             destination=destination,
+            carriers=carriers_of(legs),
             handoffs=handoffs,
             has_earlier_handoffs=has_earlier,
             can_cancel=self._policy.may_cancel(actor) and row.status in ALLOWED_STATES["cancel"],
@@ -377,6 +385,17 @@ class ParcelQueries:
             for event in events
         ]
         return handoffs, len(newest) > MAX_HANDOFFS
+
+
+def carriers_of(legs: Sequence[ParcelLegRow]) -> list[CarrierShown]:
+    """Who carries it or carried it, in the order of its way. A leg that was given to somebody
+    else before it began had no part in it."""
+    named = [
+        CarrierShown(leg.carrier_name, leg.carrier_licence)
+        for leg in sorted(legs, key=lambda leg: (leg.stage, leg.seq))
+        if leg.carrier_name and leg.carrier_licence and leg.status != "SUPERSEDED"
+    ]
+    return list(dict.fromkeys(named))
 
 
 def _correction_behind(event: ParcelEventRow) -> UUID | None:
