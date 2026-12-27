@@ -1,6 +1,9 @@
+"use client";
+
 import { LeftOutlined } from "@ant-design/icons";
 import type { ReactNode, Ref } from "react";
 
+import { useBackTo } from "../lib/listPlace";
 import styles from "./PageHeader.module.css";
 import { RouteLink } from "./RouteLink";
 
@@ -18,7 +21,7 @@ export interface PageHeaderProps {
 
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
-    <RouteLink href={href} className={styles.back}>
+    <RouteLink href={useBackTo(href)} className={styles.back}>
       <LeftOutlined aria-hidden />
       {label}
     </RouteLink>

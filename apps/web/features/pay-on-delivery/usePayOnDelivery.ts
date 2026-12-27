@@ -6,6 +6,7 @@ import { useMutation } from "../../lib/api/useMutation";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { useKeptPlace } from "../../lib/listPlace";
 import { usePaged } from "../../lib/usePaged";
 import { answerTrouble, changedWords, paymentRow, paymentSections } from "./model";
 import type {
@@ -58,7 +59,7 @@ export function usePayOnDelivery(options: PayOnDeliveryOptions) {
   const messages = useLanguage();
   const format = useTimeFormat();
   const now = useNow();
-  const list = usePaged({ load: port.load, online, onLoaded });
+  const list = usePaged({ load: port.load, online, onLoaded, kept: useKeptPlace() });
   const { state, reload, paging } = list;
 
   const [asking, setAsking] = useState<Asking | null>(startsAsking);

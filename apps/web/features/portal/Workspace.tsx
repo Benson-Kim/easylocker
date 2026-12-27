@@ -1,10 +1,11 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import type { ApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
+import { createListPlaces, ListPlacesContext } from "../../lib/listPlace";
 import { closedPages, type PageId, pages, TILL_PATH } from "../../lib/navigation/entries";
 import { canOpen } from "../../lib/navigation/menu";
 import { useOnline } from "../../lib/useOnline";
@@ -99,6 +100,9 @@ export function Workspace(props: WorkspaceProps) {
     (asOf: number) => setLastSyncedAt((before) => Math.max(before, asOf)),
     [],
   );
+  const [places] = useState(createListPlaces);
+  useEffect(() => places.visit(pathname), [places, pathname]);
+  const inLists = useMemo(() => ({ places, path: pathname }), [places, pathname]);
   const collectionArea = useMemo(() => deviceCollectionArea(owner), [owner]);
 
   const { drafts, sending, sent, elsewhere } = outbox;
@@ -157,7 +161,7 @@ export function Workspace(props: WorkspaceProps) {
         signOut={() => void session.signOut()}
       >
         {notice}
-        {children}
+        <ListPlacesContext value={inLists}>{children}</ListPlacesContext>
       </AppShell>
     </WorkspaceContext>
   );

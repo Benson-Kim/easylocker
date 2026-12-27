@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { type Cursors, useKeptPlace, usePlaceInList } from "../../lib/listPlace";
 import { useLoad } from "../../lib/useLoad";
+import { cursorsOf } from "../../lib/usePaged";
 import {
   filterCount,
   isFiltered,
@@ -35,13 +37,16 @@ export function useParcelList(options: ParcelListOptions) {
   const messages = useLanguage();
   const format = useTimeFormat();
   /** The cursor of every page opened so far. The first page has none. */
-  const [cursors, setCursors] = useState<readonly (string | null)[]>([null]);
+  const kept = useKeptPlace();
+  const question = JSON.stringify(filters);
+  const [cursors, setCursors] = useState<Cursors>(() => cursorsOf(kept, question));
   const cursor = cursors.at(-1) ?? null;
   const load = useCallback(
     (signal: AbortSignal) => port.load(filters, cursor, signal),
     [port, filters, cursor],
   );
   const { state, reload } = useLoad(load);
+  usePlaceInList({ kept, question, cursors, isReady: state.kind === "ready" });
 
   const wasOnline = useRef(online);
   useEffect(() => {

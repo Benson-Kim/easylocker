@@ -1,6 +1,7 @@
 export type ReturnStatus = "EXPIRED" | "RETURNING" | "IN_CUSTODY" | "RETURNED";
 export type ReturnReason = "NOT_COLLECTED" | "REFUSED" | "SELLER_ASKED";
-export type ReturnView = "coming" | "returned" | "all";
+export const RETURN_VIEWS = ["coming", "returned", "all"] as const;
+export type ReturnView = (typeof RETURN_VIEWS)[number];
 
 export interface ReturnedParcel {
   id: string;

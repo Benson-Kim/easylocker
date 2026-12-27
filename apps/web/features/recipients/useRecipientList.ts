@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 
+import { useKeptPlace } from "../../lib/listPlace";
 import { usePaged } from "../../lib/usePaged";
 import { recipientRow } from "./model";
 import type { RecipientsPort } from "./port";
@@ -22,13 +23,14 @@ export type RecipientDone = { kind: "saved"; name: string } | { kind: "deleted" 
 
 export function useRecipientList(options: RecipientListOptions) {
   const { port, online, canManage, canBook, onLoaded, startsWith = "", done = null } = options;
-  const [typed, setTyped] = useState(startsWith);
-  const [search, setSearch] = useState(startsWith);
+  const kept = useKeptPlace();
+  const [search, setSearch] = useState(kept?.question ?? startsWith);
+  const [typed, setTyped] = useState(search);
   const load = useCallback(
     (cursor: string | null, signal: AbortSignal) => port.list(search, cursor, signal),
     [port, search],
   );
-  const list = usePaged({ load, online, onLoaded });
+  const list = usePaged({ load, online, onLoaded, kept, question: search });
   const { state } = list;
   const rows = useMemo(
     () => (state.kind === "ready" ? state.value.recipients.map(recipientRow) : []),
