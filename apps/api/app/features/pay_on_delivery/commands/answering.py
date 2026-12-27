@@ -4,12 +4,22 @@ from datetime import datetime
 from uuid import UUID
 
 from app.features.pay_on_delivery.commands.journal import note
-from app.features.pay_on_delivery.domain.record import CodRecord, ConfirmedBy, WaiveReason
-from app.features.pay_on_delivery.events import SELLER_ANSWERED
+from app.features.pay_on_delivery.domain.record import (
+    CodRecord,
+    CodStatus,
+    ConfirmedBy,
+    WaiveReason,
+)
+from app.features.pay_on_delivery.events import SELLER_ANSWERED, SELLER_SAID_REPAID
 from app.features.pay_on_delivery.policy import PayOnDeliveryPolicy
-from app.features.pay_on_delivery.ports import CodRecords, PaidParcels
+from app.features.pay_on_delivery.ports import (
+    ClaimRulesInForce,
+    CodRecords,
+    PaidParcel,
+    PaidParcels,
+)
 from app.shared.errors import Forbidden, NotFound
-from app.shared.ports import AuditTrail, Outbox, Subject
+from app.shared.ports import AuditTrail, Outbox, Subject, Topic
 from app.shared.request_context import ActorKind, RequestContext
 
 
@@ -35,6 +45,7 @@ class Answering:
         policy: PayOnDeliveryPolicy,
         parcels: PaidParcels,
         records: CodRecords,
+        rules: ClaimRulesInForce,
         audit: AuditTrail,
         outbox: Outbox,
     ) -> None:
@@ -42,6 +53,7 @@ class Answering:
         self._policy = policy
         self._parcels = parcels
         self._records = records
+        self._rules = rules
         self._audit = audit
         self._outbox = outbox
 
@@ -66,10 +78,31 @@ class Answering:
             lambda record, by, now: record.waive(waiver.reason, waiver.note, by, now),
         )
 
+    def say_repaid(self, answer: Answer) -> None:
+        """It stays in the list of support, who asks the recipient."""
+        person, now = self._person(), self._context.now()
+        parcel, record = self._locked(answer)
+        if parcel.ended_without_delivery:
+            record.open_settlement(now)
+        record.say_repaid(person, now)
+        self._records.save(record, answer.version)
+        note(self._audit, "said_repaid", record)
+        self._announce(SELLER_SAID_REPAID, record)
+
     def _decide(
         self, answer: Answer, action: str, decide: Callable[[CodRecord, UUID, datetime], None]
     ) -> None:
-        person = self._person()
+        person, now = self._person(), self._context.now()
+        parcel, record = self._locked(answer)
+        decide(record, person, now)
+        self._records.save(record, answer.version)
+        parcel.resume_deadline()
+        if record.status in (CodStatus.CONFIRMED, CodStatus.WAIVED):
+            parcel.leave_time_to_collect(self._rules.rules_at(now).collect_after_answer)
+        note(self._audit, action, record)
+        self._announce(SELLER_ANSWERED, record)
+
+    def _locked(self, answer: Answer) -> tuple[PaidParcel, CodRecord]:
         self.permit(answer.parcel_id)
         parcel = self._parcels.lock(answer.parcel_id)
         scope = self._policy.answer(self._context.actor)
@@ -77,15 +110,11 @@ class Answering:
         if parcel is None or record is None:
             raise NotFound("No payment is expected for this parcel.")
         record.require_version(answer.version)
-        decide(record, person, self._context.now())
-        self._records.save(record, answer.version)
-        parcel.resume_deadline()
-        note(self._audit, action, record)
-        self._outbox.enqueue(
-            SELLER_ANSWERED,
-            {"version": record.version},
-            subject=Subject("parcel", answer.parcel_id),
-        )
+        return parcel, record
+
+    def _announce(self, topic: Topic, record: CodRecord) -> None:
+        subject = Subject("parcel", record.parcel_id)
+        self._outbox.enqueue(topic, {"version": record.version}, subject=subject)
 
     def _person(self) -> UUID:
         """No device and no job answers for a seller."""

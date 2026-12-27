@@ -122,15 +122,13 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
     windows = {name for name in REGISTRY if name.startswith("pickup.")} - {
         "pickup.expiry_grace_minutes"
     }
-    assert used == custody | windows | grants | {
+    paying = {name for name in REGISTRY if name.startswith("pay_on_delivery.")}
+    assert used == custody | windows | grants | paying | {
         HOURS,
         "bookings.per_person_per_minute",
         "bookings.per_seller_per_minute",
         "bookings.prepay_refusals_per_day",
         "approvals.valid_hours",
-        "pay_on_delivery.remind_seller_minutes",
-        "pay_on_delivery.support_after_hours",
-        "pay_on_delivery.wait_or_leave_minutes",
         "locations.interim_activation",
         "pricing.currency",
         "pricing.quote_valid_minutes",

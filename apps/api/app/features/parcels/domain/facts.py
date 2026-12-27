@@ -212,6 +212,7 @@ class RedirectOffer:
 @dataclass(frozen=True)
 class ExpiryCheck:
     """`paused_for` is all the time the location could not serve since the parcel arrived there.
+    `answer_awaited` says that the recipient paid by their own word and the seller did not answer.
 
     Time inside a dispute counts too: resolving the dispute leaves it out of its own extension.
     """
@@ -219,6 +220,7 @@ class ExpiryCheck:
     paused_for: timedelta
     handover_grace: timedelta
     handover_started_at: datetime | None = None
+    answer_awaited: bool = False
 
     def __post_init__(self) -> None:
         _require_not_negative(self.paused_for)

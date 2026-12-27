@@ -148,14 +148,25 @@ class NewBooking(RequestModel):
         )
 
 
+WillPayBack = Annotated[
+    bool,
+    Field(
+        description="The seller promises to send the recipient's money back. Needed when they have"
+        " it: the platform never does, so it cannot pay it back."
+    ),
+]
+
+
 class Cancellation(RequestModel):
     version: Version
     reason: CancelReason
     note: Note = ""
+    will_pay_back: WillPayBack = False
 
 
 class ReturnRequest(RequestModel):
     version: Version
+    will_pay_back: WillPayBack = False
 
 
 class RiderChoice(RequestModel):
@@ -271,11 +282,12 @@ def _standing(uow: UnitOfWork, partners: ParcelPartners, parcel: Parcel) -> dict
     dependencies=[requires(Permission.PARCELS_CANCEL)],
 )
 def cancel(parcel_id: UUID, sent: Cancellation, writes: SignedInWrites, partners: Partners) -> Any:
-    """Only before collection."""
-    command = CancelParcel(parcel_id, sent.version, sent.reason, sent.note)
+    """Only before collection. Refused with `pay_back_first` when the recipient has paid already and
+    `will_pay_back` is not set. `details.owed` then holds the amount."""
+    command = CancelParcel(parcel_id, sent.version, sent.reason, sent.note, sent.will_pay_back)
     return writes.run(
-        lambda uow: _standing(uow, partners, cancel_parcel(uow).handle(command)),
-        permit=lambda uow: cancel_parcel(uow).permit(parcel_id),
+        lambda uow: _standing(uow, partners, cancel_parcel(uow, partners).handle(command)),
+        permit=lambda uow: cancel_parcel(uow, partners).permit(parcel_id),
         view=ParcelStanding,
         latest=_latest(writes, partners, parcel_id),
     )
@@ -289,8 +301,10 @@ def cancel(parcel_id: UUID, sent: Cancellation, writes: SignedInWrites, partners
 def ask_for_return(
     parcel_id: UUID, sent: ReturnRequest, writes: SignedInWrites, partners: Partners
 ) -> Any:
-    """The server decides from its own facts whether a return is possible, and why."""
-    command = RequestReturn(parcel_id, sent.version)
+    """The server decides from its own facts whether a return is possible, and why. A seller hears
+    `answer_payment_first` while the recipient says that they paid and nobody answered, and
+    `pay_back_first` when the money came and `will_pay_back` is not set."""
+    command = RequestReturn(parcel_id, sent.version, sent.will_pay_back)
     return writes.run(
         lambda uow: _standing(uow, partners, request_return(uow, partners).handle(command)),
         permit=lambda uow: request_return(uow, partners).permit(parcel_id),

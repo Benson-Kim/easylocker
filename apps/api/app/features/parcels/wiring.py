@@ -19,7 +19,7 @@ from app.features.parcels.adapters import (
 from app.features.parcels.commands.booking import BookingPartners, BookParcelHandler
 from app.features.parcels.commands.changes import CancelParcelHandler, RequestReturnHandler
 from app.features.parcels.commands.collection_address import CollectionAddressHandler
-from app.features.parcels.commands.deadlines import HeldParcel
+from app.features.parcels.commands.deadlines import Expiring, HeldParcel
 from app.features.parcels.commands.disclosure import DisclosureLog, Shown
 from app.features.parcels.commands.dispatching import DispatchHandler
 from app.features.parcels.commands.journal import ParcelJournal
@@ -54,10 +54,13 @@ from app.features.parcels.queries import (
     RecipientCard,
     RecipientQueries,
     SellerLimitQueries,
+    overdue_for_collection,
 )
+from app.shared.clock import Clock
+from app.shared.jobs import Job, job_context
 from app.shared.limits import RateLimiter
 from app.shared.pagination import Page, PageRequest
-from app.shared.uow import UnitOfWork
+from app.shared.uow import Transactions, UnitOfWork
 
 COUNTRY = "KE"
 ZONE = ZoneInfo("Africa/Nairobi")
@@ -154,8 +157,14 @@ def lost_place(uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID) -> Pl
     return PlaceLost(UUID(record.seller_organisation_id), parcel_id, record.tracking_number.value)
 
 
-def cancel_parcel(uow: UnitOfWork) -> CancelParcelHandler:
-    return CancelParcelHandler(uow.context, ParcelPolicy(), parcels(uow), journal(uow))
+def cancel_parcel(uow: UnitOfWork, partners: ParcelPartners) -> CancelParcelHandler:
+    return CancelParcelHandler(
+        uow.context,
+        ParcelPolicy(),
+        parcels(uow),
+        partners.payment_standings(uow.session),
+        journal(uow),
+    )
 
 
 def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHandler:
@@ -165,6 +174,7 @@ def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHa
         parcels(uow),
         partners.locations(uow.session, uow.context.now()),
         partners.return_legs(uow.session, uow.context.now()),
+        partners.payment_standings(uow.session),
         journal(uow),
         attempt_limit=DELIVERY_ATTEMPT_LIMIT,
     )
@@ -276,3 +286,27 @@ def show_recipient(uow: UnitOfWork, recipient_id: UUID) -> RecipientCard:
     shown = Shown(found.id, found.organisation_id)
     DisclosureLog(uow.context, uow.audit).opened("saved_recipients", shown)
     return found
+
+
+def parcel_jobs(partners: ParcelPartners) -> list[Job]:
+    def expire_overdue(transactions: Transactions, clock: Clock) -> int:
+        """One transaction for each parcel. Those whose time stands still keep nobody waiting."""
+        with transactions.sessions() as session:
+            due = list(overdue_for_collection(session, clock.now()))
+        expired = 0
+        for parcel_id in due:
+            with transactions.begin(job_context(clock)) as uow:
+                expired += expiring(uow, partners).expire(parcel_id)
+        return expired
+
+    return [Job("parcels.expire_overdue", expire_overdue)]
+
+
+def expiring(uow: UnitOfWork, partners: ParcelPartners) -> Expiring:
+    return Expiring(
+        uow.context,
+        parcels(uow),
+        partners.locations(uow.session, uow.context.now()),
+        partners.payment_standings(uow.session),
+        journal(uow),
+    )

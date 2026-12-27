@@ -7,12 +7,19 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.features.pay_on_delivery.commands.answering import Answer, Waiver
+from app.features.pay_on_delivery.commands.settling import Settle
 from app.features.pay_on_delivery.commands.till import SetTill
-from app.features.pay_on_delivery.domain.record import CodStatus, ConfirmedBy, WaiveReason
+from app.features.pay_on_delivery.domain.record import (
+    CodStatus,
+    ConfirmedBy,
+    Settlement,
+    WaiveReason,
+)
 from app.features.pay_on_delivery.wiring import (
     TillPartners,
     answering,
     pay_on_delivery_queries,
+    settling,
     show_payment,
     show_payments,
     till_commands,
@@ -78,6 +85,23 @@ class PaymentItem(BaseModel):
     waived_by: UUID | None
     waive_reason: WaiveReason | None
     waive_note: str | None
+    claims: int = Field(description="How often the recipient said that they paid.")
+    wait_ended_at: datetime | None = Field(
+        description="When we gave up waiting for the seller. The time to collect goes on since."
+    )
+    to_settle_since: datetime | None = Field(
+        description="The parcel ended without a delivery, and somebody said that it was paid. It"
+        " stays in the list until `settled_at`."
+    )
+    settlement_with_support_since: datetime | None
+    repaid_at: datetime | None = Field(
+        description="When the seller said that they paid it back. The recipient may not agree."
+    )
+    repaid_by: UUID | None
+    settled_at: datetime | None
+    settled_by: UUID | None
+    settlement: Settlement | None
+    settlement_note: str | None
 
 
 class PaymentView(PaymentItem, ReadView):
@@ -103,6 +127,9 @@ class PaymentAnswered(ReadView):
     disputed_at: datetime | None
     waived_at: datetime | None
     waive_reason: WaiveReason | None
+    repaid_at: datetime | None
+    settled_at: datetime | None
+    settlement: Settlement | None
 
 
 class AnswerRequest(RequestModel):
@@ -115,6 +142,12 @@ class WaiverRequest(RequestModel):
     note: Annotated[
         str, Field(max_length=500, description="Needed when the reason is `OTHER`.")
     ] = ""
+
+
+class SettlementRequest(RequestModel):
+    version: Version
+    settlement: Settlement
+    note: Annotated[str, Field(min_length=1, max_length=500, description="Who told you, and when.")]
 
 
 class NewTill(RequestModel):
@@ -184,11 +217,20 @@ def list_payments(
     paging: Paging,
     status: Annotated[list[CodStatus], Query(max_length=len(CodStatus))] = [],  # noqa: B006
     with_support: bool = False,
+    to_settle: Annotated[
+        bool | None,
+        Query(
+            description="True leaves only parcels that ended without a delivery whose payment is"
+            " still open. False leaves only parcels on their way."
+        ),
+    ] = None,
 ) -> Any:
     """Payments that are not settled, oldest booking first. `status=CLAIMED_PAID` are the ones a
-    recipient waits for. `with_support` leaves those the seller has not answered in a day."""
+    recipient waits for. `with_support` leaves those that support has taken over."""
     return reads.run_recorded(
-        lambda uow: show_payments(uow, status, paging, with_support=with_support),
+        lambda uow: show_payments(
+            uow, status, paging, with_support=with_support, to_settle=to_settle
+        ),
         view=PaymentPage,
     )
 
@@ -244,7 +286,7 @@ def confirm(parcel_id: UUID, sent: AnswerRequest, writes: SignedInWrites) -> Any
 )
 def dispute(parcel_id: UUID, sent: AnswerRequest, writes: SignedInWrites) -> Any:
     """The recipient says they paid, and you did not receive it. The parcel stays where it is.
-    After this it can only be waived."""
+    You can still confirm it when the money comes, or waive it."""
     answer = Answer(parcel_id, sent.version)
     return _answer(writes, parcel_id, lambda uow: answering(uow).dispute(answer))
 
@@ -258,3 +300,37 @@ def waive(parcel_id: UUID, sent: WaiverRequest, writes: SignedInWrites) -> Any:
     """You let the parcel go without this payment. This cannot be taken back."""
     waiver = Waiver(parcel_id, sent.version, sent.reason, sent.note)
     return _answer(writes, parcel_id, lambda uow: answering(uow).waive(waiver))
+
+
+@router.post(
+    "/{parcel_id}/repaid",
+    response_model=PaymentAnswered,
+    dependencies=[requires(Permission.PAY_ON_DELIVERY_ANSWER)],
+)
+def say_repaid(parcel_id: UUID, sent: AnswerRequest, writes: SignedInWrites) -> Any:
+    """You sent the recipient their money back, from your own till or phone. We ask them. Refused
+    with `nothing_to_settle` unless the parcel ended without a delivery."""
+    answer = Answer(parcel_id, sent.version)
+    return _answer(writes, parcel_id, lambda uow: answering(uow).say_repaid(answer))
+
+
+@router.post(
+    "/{parcel_id}/settle",
+    response_model=PaymentAnswered,
+    dependencies=[requires(Permission.PAY_ON_DELIVERY_SETTLE)],
+)
+def settle(parcel_id: UUID, sent: SettlementRequest, writes: SignedInWrites) -> Any:
+    """For support, after asking both sides how the money of a parcel that ended without a
+    delivery was settled. It leaves the list, and this cannot be taken back."""
+    command = Settle(parcel_id, sent.version, sent.settlement, sent.note)
+
+    def work(uow: UnitOfWork) -> Any:
+        settling(uow).settle(command)
+        return _stored(uow, parcel_id)
+
+    return writes.run(
+        work,
+        permit=lambda uow: settling(uow).permit(),
+        view=PaymentAnswered,
+        latest=_latest(writes.context, parcel_id),
+    )

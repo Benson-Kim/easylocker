@@ -230,6 +230,12 @@ class FakePayments:
     def is_available(self, seller_id: UUID) -> bool:
         return self.till is not None
 
+    def waits_for_answer(self, parcel_id: UUID) -> bool:
+        return self.statuses.get(parcel_id) == "CLAIMED_PAID"
+
+    def was_received(self, parcel_id: UUID) -> bool:
+        return self.statuses.get(parcel_id) == "CONFIRMED"
+
 
 @dataclass(frozen=True)
 class FakePartners:

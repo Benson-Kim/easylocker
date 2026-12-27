@@ -115,6 +115,7 @@ RULES = MappingProxyType(
             Permission.NOTIFICATIONS_READ,
             Permission.ORGANISATIONS_READ,
             Permission.PARCELS_READ,
+            Permission.PAY_ON_DELIVERY_SETTLE,
             Permission.USERS_READ,
         ),
         Role.FINANCE: _staff(

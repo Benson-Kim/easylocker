@@ -9,6 +9,7 @@ from app.features.pay_on_delivery.domain.record import (
     UNSETTLED,
     CodStatus,
     ConfirmedBy,
+    Settlement,
     WaiveReason,
 )
 from app.shared.database import Base, Identified, Updated, one_of
@@ -16,6 +17,7 @@ from app.shared.tenancy import OrganisationOwned
 from app.shared.versioning import Versioned
 
 TILL = "~ '^[1-9][0-9]{4,6}$'"
+TO_SETTLE = "to_settle_since IS NOT NULL AND settled_at IS NULL"
 _UNSETTLED = ", ".join(f"'{status.value}'" for status in UNSETTLED)
 
 
@@ -40,6 +42,14 @@ class CodRecordRow(Identified, Versioned, OrganisationOwned, Updated, Base):
             "confirmed_by_kind", *(kind.value for kind in ConfirmedBy), name="confirmed_by_kind"
         ),
         one_of("waive_reason", *(reason.value for reason in WaiveReason), name="waive_reason"),
+        one_of("settlement", *(how.value for how in Settlement), name="settlement"),
+        CheckConstraint(
+            "(to_settle_since IS NOT NULL OR num_nonnulls(settlement_with_support_since,"
+            " repaid_at, settled_at) = 0)"
+            " AND (repaid_at IS NULL) = (repaid_by_id IS NULL)"
+            " AND num_nulls(settled_at, settled_by_id, settlement, settlement_note) IN (0, 4)",
+            name="settled",
+        ),
         CheckConstraint("expected > 0", name="expected"),
         CheckConstraint(f"payee_till {TILL}", name="payee_till"),
         CheckConstraint(
@@ -77,6 +87,12 @@ class CodRecordRow(Identified, Versioned, OrganisationOwned, Updated, Base):
             "claimed_at",
             postgresql_where=text("status = 'CLAIMED_PAID'"),
         ),
+        Index(
+            "ix_cod_record_to_settle",
+            "created_at",
+            "id",
+            postgresql_where=text(TO_SETTLE),
+        ),
     )
 
     organisation_id: Mapped[UUID] = mapped_column(
@@ -101,3 +117,13 @@ class CodRecordRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     waived_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
     waive_reason: Mapped[str | None] = mapped_column(Text)
     waive_note: Mapped[str | None] = mapped_column(Text)
+    claims: Mapped[int] = mapped_column(server_default=text("0"))
+    wait_ended_at: Mapped[datetime | None]
+    to_settle_since: Mapped[datetime | None]
+    settlement_with_support_since: Mapped[datetime | None]
+    repaid_at: Mapped[datetime | None]
+    repaid_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    settled_at: Mapped[datetime | None]
+    settled_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    settlement: Mapped[str | None] = mapped_column(Text)
+    settlement_note: Mapped[str | None] = mapped_column(Text)

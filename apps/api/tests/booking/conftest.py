@@ -19,9 +19,11 @@ from app.features.custody.fakes import FakeCustodyPartners
 from app.features.locations.commands import LocationStep
 from app.features.locations.fakes import NothingMissing
 from app.features.locations.wiring import location_commands
+from app.features.parcels.wiring import parcel_jobs
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
 from app.features.pay_on_delivery.wiring import CHASE_ANSWERS
 from app.main import create_app
+from app.partners import PARCEL_PARTNERS
 from app.shared.consumers import Consumers, Lane
 from app.shared.rate_limits import LocalRateLimiter
 from app.shared.request_context import Actor, RequestContext
@@ -260,6 +262,31 @@ class Counter:
     def update_recipient(self, notice, *, message_id, timeout) -> None:
         self.told.append(notice)
 
+    def tell_seller_to_settle(self, notice, *, message_id, timeout) -> None:
+        self.told.append(("seller", notice))
+
+    def tell_recipient_of_settlement(self, notice, *, message_id, timeout) -> None:
+        self.told.append(("recipient", notice))
+
+    def expire(self) -> int:
+        """One round of the job that looks at the last day to collect."""
+        [job] = parcel_jobs(PARCEL_PARTNERS)
+        return job.run(self.market.service.kernel.transactions, self.clock)
+
+    def staff(self, role: str) -> Person:
+        """Signed in just now: staff are signed out after 12 hours."""
+        service = self.market.service
+        return service.join(service.sign_in_again(self.market.admin), role)
+
+    def price_ways_back(self) -> None:
+        self.market.service.sign_in_again(self.market.operations)
+        self.market.publish(
+            rule("return", "80.00"),
+            rule("collect", "100.00"),
+            rule("line_haul", "70.00"),
+            rule("door", "150.00"),
+        )
+
 
 @pytest.fixture
 def counter(market, clock) -> Counter:
@@ -344,6 +371,44 @@ class Trip:
         staff = self.market.operations
         version = done(staff.get(f"/locations/{location}"))["version"]
         done(staff.send("POST", f"/locations/{location}/drain", {"version": version}))
+
+    def price_ways_back(self) -> None:
+        self.market.publish(
+            rule("return", "80.00"),
+            rule("collect", "100.00"),
+            rule("line_haul", "70.00"),
+            rule("door", "150.00"),
+        )
+
+    def take_pay_on_delivery(self) -> None:
+        till = {"version": 0, "till": "55501"}
+        done(self.seller.send("PUT", "/pay-on-delivery/till", till))
+
+    def ask_back(self, parcel: str, person: Person | None = None, **more: Any) -> Any:
+        version = self.road.parcel(parcel)["version"]
+        sender = person or self.seller
+        return sender.send("POST", f"/parcels/{parcel}/return", {"version": version, **more})
+
+    def answer(self, parcel: str, step: str, person: Person | None = None, **more: Any) -> Any:
+        path = f"/pay-on-delivery/{parcel}"
+        version = done(self.seller.get(path))["version"]
+        sender = person or self.seller
+        return sender.send("POST", f"{path}/{step}", {"version": version, **more})
+
+    def paid_by_word(self, parcel: str, phone: Any) -> None:
+        phone.device.record_unchecked("PAYMENT_CLAIMED", {"parcel_id": parcel})
+        assert phone.sync()[-1] == ("APPLIED", None)
+
+    def back_from_hub(self, parcel: str) -> None:
+        """The hub gives it to the seller, against the seller's code."""
+        self.road.work()
+        self.hub_desk.fetch()
+        self.hub_desk.enter(parcel, self.road.code(parcel, "return"))
+        assert self.hub_desk.sync() == [("APPLIED", None)]
+        assert self.road.status(parcel) == "RETURNED"
+
+    def chase(self) -> int:
+        return CHASE_ANSWERS.run(self.market.service.kernel.transactions, self.clock)
 
     def support(self) -> Person:
         return self.market.service.join(self.market.admin, "support")

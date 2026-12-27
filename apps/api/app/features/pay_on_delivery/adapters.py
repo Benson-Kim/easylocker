@@ -8,17 +8,24 @@ from sqlalchemy import ColumnElement, and_, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.features.parcels.queries import parcels_going_on, select_paid_on_delivery
+from app.features.parcels.queries import (
+    parcels_ended_without_delivery,
+    parcels_going_on,
+    select_paid_on_delivery,
+)
 from app.features.parcels.wiring import hold_parcel
 from app.features.pay_on_delivery.domain.record import (
     AnswerTimes,
     CodRecord,
     CodStatus,
     ConfirmedBy,
+    Settlement,
     WaiveReason,
 )
 from app.features.pay_on_delivery.domain.till import SellerTill
 from app.features.pay_on_delivery.ports import (
+    ClaimRules,
+    MoneyToSettle,
     PaidParcel,
     RecipientUpdate,
     SellerReminder,
@@ -26,7 +33,11 @@ from app.features.pay_on_delivery.ports import (
 )
 from app.features.pay_on_delivery.tables import CodRecordRow, SellerProfileRow
 from app.features.settings.queries import (
+    PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS,
+    PAY_ON_DELIVERY_GIVE_UP_AFTER_DAYS,
+    PAY_ON_DELIVERY_MAX_CLAIMS,
     PAY_ON_DELIVERY_REMIND_SELLER_MINUTES,
+    PAY_ON_DELIVERY_SETTLE_AFTER_HOURS,
     PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS,
     PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES,
     SqlSettingValues,
@@ -71,6 +82,7 @@ class SqlCodRecords:
             (row.seller_reminded_at, times.remind_seller),
             (row.recipient_told_at, times.tell_recipient),
             (row.with_support_since, times.give_to_support),
+            (row.wait_ended_at, times.end_wait),
         ]
         statement = (
             select(row.parcel_id)
@@ -82,6 +94,38 @@ class SqlCodRecords:
                 row.parcel_id.in_(parcels_going_on()),
             )
             .order_by(row.claimed_at)
+            .limit(limit)
+        )
+        return self._session.scalars(within(statement, row, EVERYONE)).all()
+
+    def to_open(self, limit: int) -> Sequence[UUID]:
+        row = CodRecordRow
+        said_paid = or_(
+            row.status == CodStatus.CONFIRMED.value,
+            row.claimed_at.is_not(None),
+            row.waive_reason == WaiveReason.PAID_ANOTHER_WAY.value,
+        )
+        statement = (
+            select(row.parcel_id)
+            .where(
+                row.to_settle_since.is_(None),
+                said_paid,
+                row.parcel_id.in_(parcels_ended_without_delivery()),
+            )
+            .limit(limit)
+        )
+        return self._session.scalars(within(statement, row, EVERYONE)).all()
+
+    def settlements_due(self, times: AnswerTimes, now: datetime, limit: int) -> Sequence[UUID]:
+        row = CodRecordRow
+        statement = (
+            select(row.parcel_id)
+            .where(
+                row.to_settle_since <= now - times.settlement_to_support,
+                row.settlement_with_support_since.is_(None),
+                row.settled_at.is_(None),
+            )
+            .order_by(row.created_at)
             .limit(limit)
         )
         return self._session.scalars(within(statement, row, EVERYONE)).all()
@@ -118,6 +162,9 @@ class SqlCodRecords:
             "seller_reminded_at": record.seller_reminded_at,
             "recipient_told_at": record.recipient_told_at,
             "with_support_since": record.with_support_since,
+            "wait_ended_at": record.wait_ended_at,
+            "to_settle_since": record.to_settle_since,
+            "settlement_with_support_since": record.settlement_with_support_since,
         }
         self._session.execute(
             within(update(CodRecordRow), CodRecordRow, CodRecordRow.id == record.id)
@@ -155,6 +202,16 @@ def _changing(record: CodRecord) -> dict[str, Any]:
         "waived_by_id": record.waived_by,
         "waive_reason": reason.value if reason else None,
         "waive_note": record.waive_note,
+        "claims": record.claims,
+        "wait_ended_at": record.wait_ended_at,
+        "to_settle_since": record.to_settle_since,
+        "settlement_with_support_since": record.settlement_with_support_since,
+        "repaid_at": record.repaid_at,
+        "repaid_by_id": record.repaid_by,
+        "settled_at": record.settled_at,
+        "settled_by_id": record.settled_by,
+        "settlement": record.settlement.value if record.settlement else None,
+        "settlement_note": record.settlement_note,
         "updated_at": record.updated_at,
     }
 
@@ -184,6 +241,16 @@ def _to_record(row: CodRecordRow) -> CodRecord:
         waived_by=row.waived_by_id,
         waive_reason=WaiveReason(row.waive_reason) if row.waive_reason else None,
         waive_note=row.waive_note,
+        claims=row.claims,
+        wait_ended_at=row.wait_ended_at,
+        to_settle_since=row.to_settle_since,
+        settlement_with_support_since=row.settlement_with_support_since,
+        repaid_at=row.repaid_at,
+        repaid_by=row.repaid_by_id,
+        settled_at=row.settled_at,
+        settled_by=row.settled_by_id,
+        settlement=Settlement(row.settlement) if row.settlement else None,
+        settlement_note=row.settlement_note,
     )
 
 
@@ -248,10 +315,25 @@ class TimesFromSettings:
 
     def at(self, moment: datetime) -> AnswerTimes:
         value = self._values.value
+        to_support = timedelta(hours=value(PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS, moment))
+        tries = timedelta(days=value(PAY_ON_DELIVERY_GIVE_UP_AFTER_DAYS, moment))
         return AnswerTimes(
             remind_seller=timedelta(minutes=value(PAY_ON_DELIVERY_REMIND_SELLER_MINUTES, moment)),
             tell_recipient=timedelta(minutes=value(PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES, moment)),
-            give_to_support=timedelta(hours=value(PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS, moment)),
+            give_to_support=to_support,
+            end_wait=to_support + tries,
+            settlement_to_support=timedelta(
+                hours=value(PAY_ON_DELIVERY_SETTLE_AFTER_HOURS, moment)
+            ),
+        )
+
+    def rules_at(self, moment: datetime) -> ClaimRules:
+        value = self._values.value
+        return ClaimRules(
+            max_claims=value(PAY_ON_DELIVERY_MAX_CLAIMS, moment),
+            collect_after_answer=timedelta(
+                hours=value(PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS, moment)
+            ),
         )
 
 
@@ -281,4 +363,28 @@ class LoggedPaymentNotices:
             message_id=str(message_id),
             parcel_id=str(notice.parcel_id),
             status=notice.status.value,
+        )
+
+    def tell_seller_to_settle(
+        self, notice: MoneyToSettle, *, message_id: UUID, timeout: timedelta
+    ) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "payment_notice.seller_told_to_settle",
+            message_id=str(message_id),
+            seller_id=str(notice.seller_id),
+            parcel_id=str(notice.parcel_id),
+        )
+
+    def tell_recipient_of_settlement(
+        self, notice: MoneyToSettle, *, message_id: UUID, timeout: timedelta
+    ) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "payment_notice.recipient_told_of_settlement",
+            message_id=str(message_id),
+            parcel_id=str(notice.parcel_id),
+            said_repaid=notice.said_repaid,
         )

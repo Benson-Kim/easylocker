@@ -42,6 +42,20 @@ def test_a_paused_parcel_does_not_expire_and_gets_its_time_back(world, waiting):
     assert waiting.status == "EXPIRED"
 
 
+def test_nothing_expires_while_an_answer_is_awaited(world, waiting):
+    with pytest.raises(errors.DeadlinePausedError):
+        waiting.expire(replace(AT_ONCE, answer_awaited=True), world.now + 2 * HOUR)
+
+
+def test_time_to_collect_after_an_answer_is_never_shortened(world, waiting):
+    waiting.leave_time_to_collect(world.now + 24 * HOUR, world.now)
+
+    assert waiting.record.pickup_deadline == world.now + 24 * HOUR
+    assert waiting.record.deadline_extensions == 0
+    with pytest.raises(errors.GuardRefusedError):
+        waiting.leave_time_to_collect(world.now + 20 * HOUR, world.now)
+
+
 def test_pausing_twice_and_resuming_what_runs_are_refused(world, waiting):
     with pytest.raises(errors.GuardRefusedError):
         waiting.resume_deadline(world.now)

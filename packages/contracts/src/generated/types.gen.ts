@@ -5,6 +5,16 @@ export type WaiveReason =
   | "WRONG_AMOUNT"
   | "OTHER";
 
+/**
+ * Settlement
+ * How support found the money of a parcel that ended without a delivery.
+ */
+export type Settlement =
+  | "PAID_BACK"
+  | "NOTHING_WAS_PAID"
+  | "AGREED_BETWEEN_THEM"
+  | "NOT_RECOVERED";
+
 /** Service */
 export type Service = "same_day" | "next_day" | "standard";
 
@@ -93,6 +103,7 @@ export type Permission =
   | "parcels.read"
   | "parcels.return"
   | "pay_on_delivery.answer"
+  | "pay_on_delivery.settle"
   | "payments.read"
   | "recipients.manage"
   | "platform_rates.manage"
@@ -761,6 +772,12 @@ export interface Cancellation {
    * @max 2147483646
    */
   version: number;
+  /**
+   * Will Pay Back
+   * The seller promises to send the recipient's money back. Needed when they have it: the platform never does, so it cannot pay it back.
+   * @default false
+   */
+  will_pay_back?: boolean;
 }
 
 /** CapabilitiesModel */
@@ -2620,6 +2637,11 @@ export interface PaymentAnswered {
    * @format uuid
    */
   parcel_id: string;
+  /** Repaid At */
+  repaid_at: string | null;
+  /** Settled At */
+  settled_at: string | null;
+  settlement: Settlement | null;
   status: CodStatus;
   /** Version */
   version: number;
@@ -2641,6 +2663,11 @@ export interface PaymentItem {
    * When we heard that the recipient says they paid. It proves nothing.
    */
   claimed_at: string | null;
+  /**
+   * Claims
+   * How often the recipient said that they paid.
+   */
+  claims: number;
   /** Confirmed At */
   confirmed_at: string | null;
   /** Confirmed By */
@@ -2679,15 +2706,41 @@ export interface PaymentItem {
    */
   recipient_told_at: string | null;
   /**
+   * Repaid At
+   * When the seller said that they paid it back. The recipient may not agree.
+   */
+  repaid_at: string | null;
+  /** Repaid By */
+  repaid_by: string | null;
+  /**
    * Seller Id
    * @format uuid
    */
   seller_id: string;
+  /** Settled At */
+  settled_at: string | null;
+  /** Settled By */
+  settled_by: string | null;
+  settlement: Settlement | null;
+  /** Settlement Note */
+  settlement_note: string | null;
+  /** Settlement With Support Since */
+  settlement_with_support_since: string | null;
   status: CodStatus;
+  /**
+   * To Settle Since
+   * The parcel ended without a delivery, and somebody said that it was paid. It stays in the list until `settled_at`.
+   */
+  to_settle_since: string | null;
   /** Tracking Number */
   tracking_number: string;
   /** Version */
   version: number;
+  /**
+   * Wait Ended At
+   * When we gave up waiting for the seller. The time to collect goes on since.
+   */
+  wait_ended_at: string | null;
   /** Waive Note */
   waive_note: string | null;
   waive_reason: WaiveReason | null;
@@ -2726,6 +2779,11 @@ export interface PaymentView {
    * When we heard that the recipient says they paid. It proves nothing.
    */
   claimed_at: string | null;
+  /**
+   * Claims
+   * How often the recipient said that they paid.
+   */
+  claims: number;
   /** Confirmed At */
   confirmed_at: string | null;
   /** Confirmed By */
@@ -2764,15 +2822,41 @@ export interface PaymentView {
    */
   recipient_told_at: string | null;
   /**
+   * Repaid At
+   * When the seller said that they paid it back. The recipient may not agree.
+   */
+  repaid_at: string | null;
+  /** Repaid By */
+  repaid_by: string | null;
+  /**
    * Seller Id
    * @format uuid
    */
   seller_id: string;
+  /** Settled At */
+  settled_at: string | null;
+  /** Settled By */
+  settled_by: string | null;
+  settlement: Settlement | null;
+  /** Settlement Note */
+  settlement_note: string | null;
+  /** Settlement With Support Since */
+  settlement_with_support_since: string | null;
   status: CodStatus;
+  /**
+   * To Settle Since
+   * The parcel ended without a delivery, and somebody said that it was paid. It stays in the list until `settled_at`.
+   */
+  to_settle_since: string | null;
   /** Tracking Number */
   tracking_number: string;
   /** Version */
   version: number;
+  /**
+   * Wait Ended At
+   * When we gave up waiting for the seller. The time to collect goes on since.
+   */
+  wait_ended_at: string | null;
   /** Waive Note */
   waive_note: string | null;
   waive_reason: WaiveReason | null;
@@ -3477,6 +3561,12 @@ export interface ReturnRequest {
    * @max 2147483646
    */
   version: number;
+  /**
+   * Will Pay Back
+   * The seller promises to send the recipient's money back. Needed when they have it: the platform never does, so it cannot pay it back.
+   * @default false
+   */
+  will_pay_back?: boolean;
 }
 
 /** RevokeDevice */
@@ -4005,6 +4095,25 @@ export interface SettingView {
   /** Value */
   value: boolean | number | string;
   /** Version */
+  version: number;
+}
+
+/** SettlementRequest */
+export interface SettlementRequest {
+  /**
+   * Note
+   * Who told you, and when.
+   * @minLength 1
+   * @maxLength 500
+   */
+  note: string;
+  /** How support found the money of a parcel that ended without a delivery. */
+  settlement: Settlement;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
   version: number;
 }
 
@@ -6138,7 +6247,7 @@ export namespace Parcels {
   }
 
   /**
-   * @description Only before collection.
+   * @description Only before collection. Refused with `pay_back_first` when the recipient has paid already and `will_pay_back` is not set. `details.owed` then holds the amount.
    * @tags parcels
    * @name CancelParcelsParcelIdCancelPost
    * @summary Cancel
@@ -6228,7 +6337,7 @@ export namespace Parcels {
   }
 
   /**
-   * @description The server decides from its own facts whether a return is possible, and why.
+   * @description The server decides from its own facts whether a return is possible, and why. A seller hears `answer_payment_first` while the recipient says that they paid and nobody answered, and `pay_back_first` when the money came and `will_pay_back` is not set.
    * @tags parcels
    * @name AskForReturnParcelsParcelIdReturnPost
    * @summary Ask For Return
@@ -6290,7 +6399,7 @@ export namespace Parcels {
 
 export namespace PayOnDelivery {
   /**
-   * @description Payments that are not settled, oldest booking first. `status=CLAIMED_PAID` are the ones a recipient waits for. `with_support` leaves those the seller has not answered in a day.
+   * @description Payments that are not settled, oldest booking first. `status=CLAIMED_PAID` are the ones a recipient waits for. `with_support` leaves those that support has taken over.
    * @tags pay on delivery
    * @name ListPaymentsPayOnDeliveryGet
    * @summary List Payments
@@ -6311,6 +6420,11 @@ export namespace PayOnDelivery {
        * @default false
        */
       with_support?: boolean;
+      /**
+       * To Settle
+       * True leaves only parcels that ended without a delivery whose payment is still open. False leaves only parcels on their way.
+       */
+      to_settle?: boolean | null;
       /**
        * Limit
        * @min 1
@@ -6419,7 +6533,7 @@ export namespace PayOnDelivery {
   }
 
   /**
-   * @description The recipient says they paid, and you did not receive it. The parcel stays where it is. After this it can only be waived.
+   * @description The recipient says they paid, and you did not receive it. The parcel stays where it is. You can still confirm it when the money comes, or waive it.
    * @tags pay on delivery
    * @name DisputePayOnDeliveryParcelIdDisputePost
    * @summary Dispute
@@ -6436,6 +6550,66 @@ export namespace PayOnDelivery {
     };
     export type RequestQuery = {};
     export type RequestBody = AnswerRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = PaymentAnswered;
+  }
+
+  /**
+   * @description You sent the recipient their money back, from your own till or phone. We ask them. Refused with `nothing_to_settle` unless the parcel ended without a delivery.
+   * @tags pay on delivery
+   * @name SayRepaidPayOnDeliveryParcelIdRepaidPost
+   * @summary Say Repaid
+   * @request POST:/pay-on-delivery/{parcel_id}/repaid
+   * @secure
+   */
+  export namespace SayRepaidPayOnDeliveryParcelIdRepaidPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = AnswerRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = PaymentAnswered;
+  }
+
+  /**
+   * @description For support, after asking both sides how the money of a parcel that ended without a delivery was settled. It leaves the list, and this cannot be taken back.
+   * @tags pay on delivery
+   * @name SettlePayOnDeliveryParcelIdSettlePost
+   * @summary Settle
+   * @request POST:/pay-on-delivery/{parcel_id}/settle
+   * @secure
+   */
+  export namespace SettlePayOnDeliveryParcelIdSettlePost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = SettlementRequest;
     export type RequestHeaders = {
       /**
        * Idempotency-Key

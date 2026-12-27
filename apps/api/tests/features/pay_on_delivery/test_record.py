@@ -12,6 +12,7 @@ from app.features.pay_on_delivery.domain.record import (
     CodRecord,
     CodStatus,
     ConfirmedBy,
+    Settlement,
     Step,
     WaiveReason,
 )
@@ -21,11 +22,13 @@ from app.shared.money import Money
 
 NOW = datetime(2030, 3, 4, 9, tzinfo=timezone.utc)
 MINUTE = timedelta(minutes=1)
-TIMES = AnswerTimes(5 * MINUTE, 15 * MINUTE, 24 * 60 * MINUTE)
+TIMES = AnswerTimes(
+    5 * MINUTE, 15 * MINUTE, 24 * 60 * MINUTE, 8 * 24 * 60 * MINUTE, 24 * 60 * MINUTE
+)
 PERSON = uuid4()
 
 COMMANDS = {
-    "claim_paid": lambda record: record.claim_paid(uuid4(), NOW),
+    "claim_paid": lambda record: record.claim_paid(uuid4(), 3, NOW),
     "confirm": lambda record: record.confirm(ConfirmedBy.SELLER_SESSION, PERSON, NOW),
     "dispute": lambda record: record.dispute(PERSON, NOW),
     "waive": lambda record: record.waive(WaiveReason.WRONG_AMOUNT, "", PERSON, NOW),
@@ -35,6 +38,8 @@ LEADS_TO = {
     ("EXPECTED", "confirm"): "CONFIRMED",
     ("CLAIMED_PAID", "confirm"): "CONFIRMED",
     ("CLAIMED_PAID", "dispute"): "DISPUTED",
+    ("DISPUTED", "claim_paid"): "CLAIMED_PAID",
+    ("DISPUTED", "confirm"): "CONFIRMED",
     ("EXPECTED", "waive"): "WAIVED",
     ("CLAIMED_PAID", "waive"): "WAIVED",
     ("DISPUTED", "waive"): "WAIVED",
@@ -74,10 +79,10 @@ def test_each_command_leads_where_the_table_says_and_nowhere_else(status, comman
 
 
 def test_a_claim_after_the_answer_changes_nothing() -> None:
-    for status in ("CLAIMED_PAID", "CONFIRMED", "DISPUTED", "WAIVED"):
+    for status in ("CLAIMED_PAID", "CONFIRMED", "WAIVED"):
         made = record(status)
         claimed_at = made.claimed_at
-        assert made.claim_paid(uuid4(), NOW + MINUTE) is False
+        assert made.claim_paid(uuid4(), 3, NOW + MINUTE) is False
         assert made.claimed_at == claimed_at
 
 
@@ -114,6 +119,8 @@ def test_each_step_comes_once_at_its_time() -> None:
         (23 * 60 * MINUTE, []),
         (24 * 60 * MINUTE, [Step.GIVE_TO_SUPPORT]),
         (99 * 60 * MINUTE, []),
+        (8 * 24 * 60 * MINUTE, [Step.END_WAIT]),
+        (99 * 24 * 60 * MINUTE, []),
     ]
     for waited, steps in moments:
         assert made.chase(TIMES, NOW + waited) == steps
@@ -122,12 +129,79 @@ def test_each_step_comes_once_at_its_time() -> None:
 
 
 def test_steps_that_were_missed_come_together_and_in_order() -> None:
-    assert record("CLAIMED_PAID").chase(TIMES, NOW + 30 * 60 * MINUTE) == list(Step)
+    assert record("CLAIMED_PAID").chase(TIMES, NOW + 9 * 24 * 60 * MINUTE) == list(Step)[:4]
 
 
 @pytest.mark.parametrize("status", ["EXPECTED", "CONFIRMED", "DISPUTED", "WAIVED"])
 def test_nothing_is_chased_without_an_open_claim(status) -> None:
     assert record(status).chase(TIMES, NOW + 30 * 60 * MINUTE) == []
+
+
+def test_a_claim_that_is_made_again_starts_every_step_again() -> None:
+    made = record("CLAIMED_PAID")
+    made.chase(TIMES, NOW + 9 * 24 * 60 * MINUTE)
+    assert not made.holds_time_still
+    made.dispute(PERSON, NOW)
+    later = NOW + 10 * 24 * 60 * MINUTE
+
+    assert made.claim_paid(uuid4(), 3, later)
+
+    assert made.holds_time_still
+    assert made.chase(TIMES, later + 5 * MINUTE) == [Step.REMIND_SELLER]
+
+
+def test_the_last_claim_is_the_last() -> None:
+    made = record("DISPUTED")
+    assert made.claim_paid(uuid4(), 2, NOW)
+    made.dispute(PERSON, NOW)
+    assert not made.claim_paid(uuid4(), 2, NOW)
+    assert made.status is CodStatus.DISPUTED
+
+
+@pytest.mark.parametrize(
+    ("way", "opens"),
+    [
+        ((), False),
+        (("waive",), False),
+        (("confirm",), True),
+        (("claim_paid",), True),
+        (("claim_paid", "dispute"), True),
+        (("claim_paid", "waive"), True),
+    ],
+)
+def test_whatever_the_seller_answered_a_claim_has_to_be_settled(way, opens) -> None:
+    made = record()
+    for command in way:
+        COMMANDS[command](made)
+    version = made.version
+
+    steps = made.chase_settlement(TIMES, NOW)
+
+    assert steps == ([Step.OPEN_SETTLEMENT] if opens else [])
+    assert made.is_to_settle is opens
+    assert made.version == version
+    after_a_day = made.chase_settlement(TIMES, NOW + 24 * 60 * MINUTE)
+    assert after_a_day == ([Step.SETTLEMENT_TO_SUPPORT] if opens else [])
+
+
+def test_settling_ends_it_once_and_keeps_the_answer() -> None:
+    made = record("CONFIRMED")
+    with pytest.raises(Conflict):
+        made.settle(Settlement.PAID_BACK, "By phone", PERSON, NOW)
+    made.open_settlement(NOW)
+    with pytest.raises(ValidationFailed):
+        made.settle(Settlement.PAID_BACK, " ", PERSON, NOW)
+    made.settle(Settlement.PAID_BACK, "By phone", PERSON, NOW)
+
+    assert (made.is_to_settle, made.status) == (False, CodStatus.CONFIRMED)
+    assert "By phone" not in repr(made) + str(made.snapshot())
+    assert made.chase_settlement(TIMES, NOW + 99 * 24 * 60 * MINUTE) == []
+    for again in (
+        lambda: made.settle(Settlement.NOT_RECOVERED, "Again", PERSON, NOW),
+        lambda: made.say_repaid(PERSON, NOW),
+    ):
+        with pytest.raises(Conflict):
+            again()
 
 
 def test_another_version_is_stale() -> None:

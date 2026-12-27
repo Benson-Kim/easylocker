@@ -4,11 +4,11 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.features.parcels.queries import parcel_labels, parcels_going_on
-from app.features.pay_on_delivery.domain.record import UNSETTLED, CodStatus
+from app.features.pay_on_delivery.domain.record import UNSETTLED, CodStatus, WaiveReason
 from app.features.pay_on_delivery.policy import PayOnDeliveryPolicy
 from app.features.pay_on_delivery.tables import CodRecordRow, SellerProfileRow
 from app.shared.errors import NotFound
@@ -44,6 +44,16 @@ class PaymentCard:
     waived_by: UUID | None
     waive_reason: str | None
     waive_note: str | None = field(repr=False)
+    claims: int
+    wait_ended_at: datetime | None
+    to_settle_since: datetime | None
+    settlement_with_support_since: datetime | None
+    repaid_at: datetime | None
+    repaid_by: UUID | None
+    settled_at: datetime | None
+    settled_by: UUID | None
+    settlement: str | None
+    settlement_note: str | None = field(repr=False)
 
     @property
     def id(self) -> UUID:
@@ -66,8 +76,12 @@ class TillCard:
 
 @dataclass(frozen=True)
 class PaymentStanding:
+    """waits_for_answer ends with the seller's answer, or when nobody could reach the seller."""
+
     status: CodStatus
+    waits_for_answer: bool
     answer_overdue: bool
+    was_received: bool
 
 
 class PayOnDeliveryQueries:
@@ -82,15 +96,23 @@ class PayOnDeliveryQueries:
         request: PageRequest,
         *,
         with_support: bool = False,
+        to_settle: bool | None = None,
     ) -> Page[PaymentCard]:
-        """Oldest booking first. Payments of parcels that have ended wait for nobody."""
+        """Oldest booking first. A payment waits for somebody while its parcel is on its way, and
+        after the parcel ended without a delivery until it is settled."""
         scope, row = self._policy.read(actor), CodRecordRow
-        wanted = [status.value for status in statuses or UNSETTLED]
-        statement = within(select(row), row, scope).where(
-            row.status.in_(wanted), row.parcel_id.in_(parcels_going_on())
+        settling = and_(row.to_settle_since.is_not(None), row.settled_at.is_(None))
+        going_on = and_(
+            row.status.in_([status.value for status in statuses or UNSETTLED]),
+            row.parcel_id.in_(parcels_going_on()),
         )
+        if statuses:
+            settling = and_(settling, row.status.in_([status.value for status in statuses]))
         if with_support:
-            statement = statement.where(row.with_support_since.is_not(None))
+            settling = and_(settling, row.settlement_with_support_since.is_not(None))
+            going_on = and_(going_on, row.with_support_since.is_not(None))
+        kinds = {True: settling, False: going_on, None: or_(going_on, settling)}
+        statement = within(select(row), row, scope).where(kinds[to_settle])
         found = fetch_page(
             self._session,
             statement,
@@ -148,6 +170,16 @@ class PayOnDeliveryQueries:
                 waived_by=row.waived_by_id,
                 waive_reason=row.waive_reason,
                 waive_note=row.waive_note,
+                claims=row.claims,
+                wait_ended_at=row.wait_ended_at,
+                to_settle_since=row.to_settle_since,
+                settlement_with_support_since=row.settlement_with_support_since,
+                repaid_at=row.repaid_at,
+                repaid_by=row.repaid_by_id,
+                settled_at=row.settled_at,
+                settled_by=row.settled_by_id,
+                settlement=row.settlement,
+                settlement_note=row.settlement_note,
             )
             for row in rows
         ]
@@ -159,14 +191,22 @@ _NO_TILL = TillCard(0, None, None)
 def payments_of(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, PaymentStanding]:
     """For whoever may already read these parcels, or holds their locks."""
     row = CodRecordRow
-    wanted = select(row.parcel_id, row.status, row.recipient_told_at)
+    wanted = select(
+        row.parcel_id, row.status, row.recipient_told_at, row.wait_ended_at, row.waive_reason
+    )
     found = session.execute(within(wanted, row, row.parcel_id.in_(parcel_ids)))
     return {
-        parcel_id: PaymentStanding(
-            CodStatus(status), status == CodStatus.CLAIMED_PAID.value and told_at is not None
-        )
-        for parcel_id, status, told_at in found
+        parcel_id: _standing(status, told_at, ended_at, reason)
+        for parcel_id, status, told_at, ended_at, reason in found
     }
+
+
+def _standing(
+    status: str, told_at: datetime | None, ended_at: datetime | None, reason: str | None
+) -> PaymentStanding:
+    waits = status == CodStatus.CLAIMED_PAID.value and ended_at is None
+    received = status == CodStatus.CONFIRMED.value or reason == WaiveReason.PAID_ANOTHER_WAY.value
+    return PaymentStanding(CodStatus(status), waits, waits and told_at is not None, received)
 
 
 def till_of(session: Session, seller_id: UUID) -> str | None:

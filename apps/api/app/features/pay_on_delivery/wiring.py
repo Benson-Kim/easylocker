@@ -17,10 +17,12 @@ from app.features.pay_on_delivery.commands.answering import Answering
 from app.features.pay_on_delivery.commands.chasing import Chasing
 from app.features.pay_on_delivery.commands.claiming import Claiming
 from app.features.pay_on_delivery.commands.expecting import Expecting
+from app.features.pay_on_delivery.commands.settling import Settling
 from app.features.pay_on_delivery.commands.till import TillCommands
 from app.features.pay_on_delivery.domain.record import CodStatus
 from app.features.pay_on_delivery.policy import PayOnDeliveryPolicy
 from app.features.pay_on_delivery.ports import (
+    MoneyToSettle,
     RecipientUpdate,
     SellerAdministrators,
     SellerReminder,
@@ -50,7 +52,11 @@ def expecting(uow: UnitOfWork) -> Expecting:
 def claiming(uow: UnitOfWork) -> Claiming:
     """For whatever hears a recipient say that they paid. It has locked the parcel and checked
     who heard it."""
-    return Claiming(uow.context, SqlCodRecords(uow.session), uow.audit)
+    return Claiming(uow.context, SqlCodRecords(uow.session), _rules(uow), uow.audit)
+
+
+def _rules(uow: UnitOfWork) -> TimesFromSettings:
+    return TimesFromSettings(SqlSettingValues(uow.session))
 
 
 def answering(uow: UnitOfWork) -> Answering:
@@ -59,8 +65,19 @@ def answering(uow: UnitOfWork) -> Answering:
         PayOnDeliveryPolicy(),
         LockedParcels(uow),
         SqlCodRecords(uow.session),
+        _rules(uow),
         uow.audit,
         uow.outbox,
+    )
+
+
+def settling(uow: UnitOfWork) -> Settling:
+    return Settling(
+        uow.context,
+        PayOnDeliveryPolicy(),
+        LockedParcels(uow),
+        SqlCodRecords(uow.session),
+        uow.audit,
     )
 
 
@@ -85,12 +102,19 @@ def pay_on_delivery_queries(session: Session) -> PayOnDeliveryQueries:
 
 
 def show_payments(
-    uow: UnitOfWork, statuses: Collection[CodStatus], paging: PageRequest, *, with_support: bool
+    uow: UnitOfWork,
+    statuses: Collection[CodStatus],
+    paging: PageRequest,
+    *,
+    with_support: bool,
+    to_settle: bool | None,
 ) -> Page[PaymentCard]:
     """For a person. When staff read about another organisation's recipients, the record of it
     commits before the page is sent."""
     queries = pay_on_delivery_queries(uow.session)
-    page = queries.page(uow.context.actor, statuses, paging, with_support=with_support)
+    page = queries.page(
+        uow.context.actor, statuses, paging, with_support=with_support, to_settle=to_settle
+    )
     shown = [Shown(item.parcel_id, item.seller_id) for item in page.items]
     DisclosureLog(uow.context, uow.audit).listed("parcels", shown, None)
     return page
@@ -120,14 +144,37 @@ def recipient_update(uow: UnitOfWork, parcel_id: UUID, *, answered: bool) -> Rec
         return None
     if record.awaits_answer == answered:
         return None
-    return RecipientUpdate(parcel_id, contact[0], contact[1], record.status)
+    is_over = record.wait_ended_at is not None and record.awaits_answer
+    return RecipientUpdate(parcel_id, contact[0], contact[1], record.status, is_over)
+
+
+def money_to_settle(uow: UnitOfWork, parcel_id: UUID) -> MoneyToSettle | None:
+    """None once it is settled."""
+    record = SqlCodRecords(uow.session).find(parcel_id)
+    contact = recipient_contact(uow.session, parcel_id)
+    if record is None or contact is None or not record.is_to_settle:
+        return None
+    return MoneyToSettle(
+        parcel_id,
+        record.seller_id,
+        contact[0],
+        record.expected,
+        contact[1],
+        record.status,
+        record.repaid_at is not None,
+    )
 
 
 def chase_answers(transactions: Transactions, clock: Clock) -> int:
     """One transaction for each parcel. All of them use the times that are in force now."""
     with transactions.sessions() as session:
         times = TimesFromSettings(SqlSettingValues(session)).at(clock.now())
-        due = SqlCodRecords(session).due(times, clock.now(), DUE_AT_ONCE)
+        records, now = SqlCodRecords(session), clock.now()
+        due = [
+            *records.due(times, now, DUE_AT_ONCE),
+            *records.to_open(DUE_AT_ONCE),
+            *records.settlements_due(times, now, DUE_AT_ONCE),
+        ]
     taken = 0
     for parcel_id in due:
         with transactions.begin(job_context(clock)) as uow:

@@ -13,6 +13,7 @@ from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
     Locations,
     ParcelRepository,
+    PaymentStandings,
     ReturnLegs,
     ReturnNotPricedError,
 )
@@ -25,12 +26,14 @@ class CancelParcel:
     version: int
     reason: CancelReason
     note: str = field(default="", repr=False)
+    will_pay_back: bool = False
 
 
 @dataclass(frozen=True)
 class RequestReturn:
     parcel_id: UUID
     version: int
+    will_pay_back: bool = False
 
 
 class CancelParcelHandler:
@@ -41,11 +44,13 @@ class CancelParcelHandler:
         context: RequestContext,
         policy: ParcelPolicy,
         parcels: ParcelRepository,
+        payments: PaymentStandings,
         journal: ParcelJournal,
     ) -> None:
         self._context = context
         self._policy = policy
         self._parcels = parcels
+        self._payments = payments
         self._journal = journal
 
     def permit(self, parcel_id: UUID) -> None:
@@ -55,6 +60,8 @@ class CancelParcelHandler:
     def handle(self, command: CancelParcel) -> Parcel:
         scope = self._policy.cancel(self._context.actor)
         parcel = load_at_version(self._parcels, scope, command.parcel_id, command.version)
+        if scope.organisation_id is not None:
+            _require_honest_seller(self._payments, parcel, will_pay_back=command.will_pay_back)
         with telling_the_person():
             parcel.cancel(command.reason, self._context.now(), command.note)
         self._parcels.save(parcel)
@@ -70,6 +77,7 @@ class RequestReturnHandler:
         parcels: ParcelRepository,
         locations: Locations,
         return_legs: ReturnLegs,
+        payments: PaymentStandings,
         journal: ParcelJournal,
         *,
         attempt_limit: int,
@@ -79,6 +87,7 @@ class RequestReturnHandler:
         self._parcels = parcels
         self._locations = locations
         self._return_legs = return_legs
+        self._payments = payments
         self._journal = journal
         self._attempt_limit = attempt_limit
 
@@ -95,6 +104,8 @@ class RequestReturnHandler:
         reason = grounds.reason()
         if reason is None:
             raise refusals.return_not_possible()
+        if scope.organisation_id is not None:
+            _require_honest_seller(self._payments, parcel, will_pay_back=command.will_pay_back)
         try:
             leg = self._return_legs.plan(parcel.record)
         except ReturnNotPricedError:
@@ -116,3 +127,15 @@ class RequestReturnHandler:
             attempt_limit=self._attempt_limit,
             destination_unavailable=card is not None and not card.accepts_parcels,
         )
+
+
+def _require_honest_seller(
+    payments: PaymentStandings, parcel: Parcel, *, will_pay_back: bool
+) -> None:
+    """A seller who takes the goods back says first whether the recipient's money came, and if it
+    did, that they will pay it back. Without this, silence would be worth money."""
+    parcel_id = UUID(parcel.id)
+    if payments.of([parcel_id]).get(parcel_id) == "CLAIMED_PAID":
+        raise refusals.answer_payment_first()
+    if payments.was_received(parcel_id) and not will_pay_back:
+        raise refusals.pay_back_first(parcel.record.expected_on_delivery)

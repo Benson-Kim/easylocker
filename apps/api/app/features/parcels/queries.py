@@ -1,12 +1,21 @@
 import re
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal, TypeVar, cast
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, bindparam, false, func, literal_column, select
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    bindparam,
+    false,
+    func,
+    literal_column,
+    select,
+    tuple_,
+)
 from sqlalchemy.orm import Session
 
 from app.features.parcels.domain.facts import PayOnDeliveryStatus
@@ -450,6 +459,34 @@ def parcels_going_on() -> Select[tuple[UUID]]:
     """The parcels that have not ended, to use inside another query, which says whose it reads."""
     running = ParcelRow.status.not_in(sorted(TERMINAL_STATES))
     return within(select(ParcelRow.id).where(running), ParcelRow, EVERY_PARCEL)
+
+
+def parcels_ended_without_delivery() -> Select[tuple[UUID]]:
+    """As parcels_going_on, for those that ended and never reached their recipient."""
+    ended = ParcelRow.status.in_(sorted(TERMINAL_STATES - {"DELIVERED"}))
+    return within(select(ParcelRow.id).where(ended), ParcelRow, EVERY_PARCEL)
+
+
+DUE_AT_ONCE = 200
+
+
+def overdue_for_collection(session: Session, now: datetime) -> Iterator[UUID]:
+    """Parcels whose last day to collect is over and does not stand still, longest over first."""
+    row, after = ParcelRow, None
+    while True:
+        statement = select(row.pickup_deadline, row.id).where(
+            row.status.in_(("AT_POINT", "IN_LOCKER")),
+            row.pickup_deadline <= now,
+            row.deadline_paused_since.is_(None),
+        )
+        if after is not None:
+            statement = statement.where(tuple_(row.pickup_deadline, row.id) > tuple_(*after))
+        statement = statement.order_by(row.pickup_deadline, row.id).limit(DUE_AT_ONCE)
+        found = session.execute(within(statement, row, EVERY_PARCEL)).all()
+        yield from (parcel_id for _, parcel_id in found)
+        if len(found) < DUE_AT_ONCE:
+            return
+        after = found[-1]
 
 
 def select_paid_on_delivery(

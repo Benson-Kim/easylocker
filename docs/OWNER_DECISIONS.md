@@ -29,5 +29,7 @@ The owner said "take the best decisions" on 2026-12-25, and accepted rows 16 to 
 | 23 | Recording a delivery with no valid code | Two people | One person could otherwise turn a refusal into a delivery |
 | 24 | A point's only phone is dead | No hand-over on paper; support releases with two people | Proof stays a code (ADR 0006) |
 | 25 | An arrival the server hears of days later | The recipient gets at least 24 opening hours from the moment they are told | They cannot collect what they have not heard of |
+| 26 | The seller never answers a claim that a buyer paid | Seven days after support took over, the time to collect goes on and the parcel can go back. Nobody releases it, not even two people. *Proposed 2026-12-27* | A message on the buyer's phone can be made up. Row 21 stays whole |
+| 27 | The buyer paid and the parcel went back, was cancelled or was lost | It stays an open matter between seller and buyer: 24 hours for the seller, then support, until support writes down how it ended. *Proposed 2026-12-27* | We never hold the money, so we can only record it and chase it |
 
 Still the owner's alone: questions for a lawyer (courier licence and locker drops, data protection impact assessment 60 days before storing learned locations, crypto), who reviews the Swahili, first sellers and sites, and access to the Safaricom and tax authority checks.

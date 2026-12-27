@@ -57,7 +57,7 @@ class PaymentsOnDelivery:
 
 
 class StandingOfPayments:
-    """What the seller's screens show."""
+    """What the seller's screens show, and what is asked before a parcel goes back."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -65,6 +65,14 @@ class StandingOfPayments:
     def of(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, PayOnDeliveryStatus]:
         found = payments_of(self._session, parcel_ids)
         return {parcel_id: payment.status.value for parcel_id, payment in found.items()}
+
+    def waits_for_answer(self, parcel_id: UUID) -> bool:
+        found = payments_of(self._session, [parcel_id]).get(parcel_id)
+        return found is not None and found.waits_for_answer
+
+    def was_received(self, parcel_id: UUID) -> bool:
+        found = payments_of(self._session, [parcel_id]).get(parcel_id)
+        return found is not None and found.was_received
 
     def is_available(self, seller_id: UUID) -> bool:
         return has_till(self._session, seller_id)

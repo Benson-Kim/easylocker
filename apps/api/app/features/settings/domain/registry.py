@@ -208,6 +208,37 @@ PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS = SettingKey(
     24,
     in_use=True,
 )
+PAY_ON_DELIVERY_GIVE_UP_AFTER_DAYS = SettingKey(
+    "pay_on_delivery.give_up_after_days",
+    "How long support tries to reach a seller who does not answer. After that the time to collect"
+    " goes on, and the parcel can go back.",
+    WholeNumber(1, 60),
+    7,
+    in_use=True,
+)
+PAY_ON_DELIVERY_MAX_CLAIMS = SettingKey(
+    "pay_on_delivery.max_claims",
+    "How often a recipient can say that they paid for one parcel. After the last time the seller"
+    " can still confirm it.",
+    WholeNumber(1, 20),
+    3,
+    in_use=True,
+)
+PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS = SettingKey(
+    "pay_on_delivery.collect_after_answer_hours",
+    "The least time a recipient has to collect once the seller confirmed or waived the payment.",
+    WholeNumber(1, 24 * 7),
+    24,
+    in_use=True,
+)
+PAY_ON_DELIVERY_SETTLE_AFTER_HOURS = SettingKey(
+    "pay_on_delivery.settle_after_hours",
+    "How long a seller has to pay back money for a parcel that ended without a delivery before"
+    " support takes it over.",
+    WholeNumber(1, 24 * 14),
+    24,
+    in_use=True,
+)
 PRICING_CURRENCY = SettingKey(
     "pricing.currency",
     "The currency every quote is made in.",
@@ -221,6 +252,12 @@ PRICING_QUOTE_VALID_MINUTES = SettingKey(
     WholeNumber(1, 24 * 60),
     30,
     in_use=True,
+)
+PICKUP_EXPIRY_GRACE_MINUTES = SettingKey(
+    "pickup.expiry_grace_minutes",
+    "How long a started handover holds off the pickup deadline.",
+    WholeNumber(0, 120),
+    15,
 )
 PICKUP_LOCKER_WINDOW_HOURS = SettingKey(
     "pickup.locker_window_hours",
@@ -283,7 +320,11 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     SELLERS_MAX_DECLARED_VALUE,
     SELLERS_PARCELS_PER_DAY,
     SELLERS_STAFFED_FIRST_PARCELS,
+    PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS,
+    PAY_ON_DELIVERY_GIVE_UP_AFTER_DAYS,
+    PAY_ON_DELIVERY_MAX_CLAIMS,
     PAY_ON_DELIVERY_REMIND_SELLER_MINUTES,
+    PAY_ON_DELIVERY_SETTLE_AFTER_HOURS,
     PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS,
     PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES,
     PRICING_CURRENCY,
@@ -336,12 +377,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         WholeNumber(1, 24 * 7),
         24,
     ),
-    SettingKey(
-        "pickup.expiry_grace_minutes",
-        "How long a started handover holds off the pickup deadline.",
-        WholeNumber(0, 120),
-        15,
-    ),
+    PICKUP_EXPIRY_GRACE_MINUTES,
 )
 
 

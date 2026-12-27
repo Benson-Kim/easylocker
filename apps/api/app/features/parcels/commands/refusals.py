@@ -219,6 +219,22 @@ def return_not_priced() -> Conflict:
     )
 
 
+def answer_payment_first() -> Conflict:
+    return Conflict(
+        "The recipient says that they paid you. Say first whether the money came.",
+        code="answer_payment_first",
+    )
+
+
+def pay_back_first(amount: Money) -> Conflict:
+    return Conflict(
+        f"The recipient paid you {amount.currency} {amount.amount}. Say that you will send it back"
+        " to them.",
+        code="pay_back_first",
+        details={"owed": _money(amount)},
+    )
+
+
 def rider_not_found() -> NotFound:
     return NotFound("This rider was not found.", code="rider_not_found")
 

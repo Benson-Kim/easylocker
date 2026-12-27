@@ -275,6 +275,12 @@ class PaymentStandings(Protocol):
     def is_available(self, seller_id: UUID) -> bool:
         """Whether a payee is on file."""
 
+    def waits_for_answer(self, parcel_id: UUID) -> bool:
+        """The recipient says they paid, and the time we give the seller to answer is not over."""
+
+    def was_received(self, parcel_id: UUID) -> bool:
+        """The seller has the recipient's money, by their own word."""
+
 
 class RecipientStandings(Protocol):
     def must_prepay(self, phone: str) -> bool: ...

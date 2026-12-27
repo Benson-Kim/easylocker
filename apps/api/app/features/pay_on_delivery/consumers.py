@@ -7,9 +7,16 @@ from app.features.pay_on_delivery.events import (
     RECIPIENT_MUST_CHOOSE,
     SELLER_ANSWERED,
     SELLER_REMINDER_DUE,
+    SELLER_SAID_REPAID,
+    SETTLEMENT_OPENED,
+    WAIT_ENDED,
 )
 from app.features.pay_on_delivery.ports import PaymentNotices
-from app.features.pay_on_delivery.wiring import recipient_update, seller_reminder
+from app.features.pay_on_delivery.wiring import (
+    money_to_settle,
+    recipient_update,
+    seller_reminder,
+)
 from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
 from app.shared.settings import DatabaseSettings
 
@@ -46,6 +53,22 @@ def pay_on_delivery_consumers(
         if notice is not None:
             sender.update_recipient(notice, message_id=message.id, timeout=work.time_left())
 
+    def tell_seller_to_settle(message: Message, work: Work) -> None:
+        sender, parcel_id = notices(), _parcel_of(message)
+        with work.unit_of_work() as uow:
+            notice = money_to_settle(uow, parcel_id)
+        if notice is not None:
+            sender.tell_seller_to_settle(notice, message_id=message.id, timeout=work.time_left())
+
+    def tell_recipient_of_settlement(message: Message, work: Work) -> None:
+        sender, parcel_id = notices(), _parcel_of(message)
+        with work.unit_of_work() as uow:
+            notice = money_to_settle(uow, parcel_id)
+        if notice is not None:
+            sender.tell_recipient_of_settlement(
+                notice, message_id=message.id, timeout=work.time_left()
+            )
+
     return [
         Consumer(
             "pay_on_delivery.remind_seller",
@@ -56,8 +79,22 @@ def pay_on_delivery_consumers(
         ),
         Consumer(
             "pay_on_delivery.update_recipient",
-            (RECIPIENT_MUST_CHOOSE, SELLER_ANSWERED),
+            (RECIPIENT_MUST_CHOOSE, WAIT_ENDED, SELLER_ANSWERED),
             update_recipient,
+            lane=Lane.MESSAGE,
+            prepare=notices,
+        ),
+        Consumer(
+            "pay_on_delivery.tell_seller_to_settle",
+            (SETTLEMENT_OPENED,),
+            tell_seller_to_settle,
+            lane=Lane.MESSAGE,
+            prepare=notices,
+        ),
+        Consumer(
+            "pay_on_delivery.tell_recipient_of_settlement",
+            (SETTLEMENT_OPENED, SELLER_SAID_REPAID),
+            tell_recipient_of_settlement,
             lane=Lane.MESSAGE,
             prepare=notices,
         ),

@@ -46,6 +46,7 @@ class Permission(str, Enum):
     PARCELS_READ = "parcels.read"
     PARCELS_RETURN = "parcels.return"
     PAY_ON_DELIVERY_ANSWER = "pay_on_delivery.answer"
+    PAY_ON_DELIVERY_SETTLE = "pay_on_delivery.settle"
     PAYMENTS_READ = "payments.read"
     RECIPIENTS_MANAGE = "recipients.manage"
     PLATFORM_RATES_MANAGE = "platform_rates.manage"

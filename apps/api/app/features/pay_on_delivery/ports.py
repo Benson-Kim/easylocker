@@ -32,6 +32,13 @@ class CodRecords(Protocol):
     def due(self, times: AnswerTimes, now: datetime, limit: int) -> Sequence[UUID]:
         """Parcels with a claim whose next step is due. Those that ended are left out."""
 
+    def to_open(self, limit: int) -> Sequence[UUID]:
+        """Parcels that ended without a delivery, whose money may be with the seller and is in
+        nobody's list yet."""
+
+    def settlements_due(self, times: AnswerTimes, now: datetime, limit: int) -> Sequence[UUID]:
+        """Settlements that support has to take over now."""
+
     def missing(self, booked_since: datetime, limit: int) -> Sequence[UnrecordedPayment]:
         """Locks nothing."""
 
@@ -40,7 +47,7 @@ class CodRecords(Protocol):
     def save(self, record: CodRecord, expected_version: int) -> None: ...
 
     def save_steps(self, record: CodRecord) -> None:
-        """Only what chase wrote down. The version stays."""
+        """Only what chase and chase_settlement wrote down. The version stays."""
 
 
 class Tills(Protocol):
@@ -59,19 +66,35 @@ class PaidParcel(Protocol):
     @property
     def has_ended(self) -> bool: ...
 
+    @property
+    def ended_without_delivery(self) -> bool: ...
+
     def pause_deadline(self) -> bool:
         """False when the parcel is not waiting to be collected, or its time stands still."""
 
     def resume_deadline(self) -> None:
         """Harmless when it was not paused."""
 
+    def leave_time_to_collect(self, at_least: timedelta) -> None:
+        """From now. Harmless when more is left, or when nobody has to collect it."""
+
 
 class PaidParcels(Protocol):
     def lock(self, parcel_id: UUID) -> PaidParcel | None: ...
 
 
+@dataclass(frozen=True)
+class ClaimRules:
+    max_claims: int
+    collect_after_answer: timedelta
+
+
 class TimesInForce(Protocol):
     def at(self, moment: datetime) -> AnswerTimes: ...
+
+
+class ClaimRulesInForce(Protocol):
+    def rules_at(self, moment: datetime) -> ClaimRules: ...
 
 
 class SellerAdministrators(Protocol):
@@ -92,12 +115,28 @@ class SellerReminder:
 
 @dataclass(frozen=True)
 class RecipientUpdate:
-    """`status` is what the seller answered, or CLAIMED_PAID while there is no answer."""
+    """`status` is what the seller answered, or CLAIMED_PAID while there is no answer.
+    `wait_is_over` says that the seller was never reached and the time to collect goes on."""
 
     parcel_id: UUID
     tracking_number: str
     recipient_phone: Secret = field(repr=False)
     status: CodStatus
+    wait_is_over: bool = False
+
+
+@dataclass(frozen=True)
+class MoneyToSettle:
+    """The parcel ended without a delivery, and somebody said that it was paid. `status` says
+    whether the seller had it, denies it or never answered, so that no message claims more."""
+
+    parcel_id: UUID
+    seller_id: UUID
+    tracking_number: str
+    expected: Money
+    recipient_phone: Secret = field(repr=False)
+    status: CodStatus
+    said_repaid: bool
 
 
 class PaymentNotices(Protocol):
@@ -107,4 +146,12 @@ class PaymentNotices(Protocol):
 
     def update_recipient(
         self, notice: RecipientUpdate, *, message_id: UUID, timeout: timedelta
+    ) -> None: ...
+
+    def tell_seller_to_settle(
+        self, notice: MoneyToSettle, *, message_id: UUID, timeout: timedelta
+    ) -> None: ...
+
+    def tell_recipient_of_settlement(
+        self, notice: MoneyToSettle, *, message_id: UUID, timeout: timedelta
     ) -> None: ...

@@ -7,10 +7,16 @@ from app.shared.scope import Scope
 class PayOnDeliveryPolicy:
     """Whoever may read a parcel may read what is owed for it. Only the seller's own people
     answer for the money and choose the till: the platform never touches it, so its staff cannot
-    either. Records outside the returned scope are reported as missing."""
+    either. Once a parcel ended without a delivery, support writes down how it was settled.
+    Records outside the returned scope are reported as missing."""
 
     def read(self, actor: Actor) -> Scope:
         return actor.scope_for(Permission.PARCELS_READ)
+
+    def settle(self, actor: Actor) -> None:
+        """Neither side may write down for itself how their money was settled."""
+        if not actor.scope_for(Permission.PAY_ON_DELIVERY_SETTLE).everything:
+            raise Forbidden("Only support can close this, after asking both sides.")
 
     def answer(self, actor: Actor) -> Scope:
         return self._own_seller(actor, Permission.PAY_ON_DELIVERY_ANSWER)

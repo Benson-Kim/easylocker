@@ -535,8 +535,8 @@ class Parcel:
 
     def expire(self, check: ExpiryCheck, now: datetime) -> None:
         self._require("expire", now)
-        if self.deadline_is_paused:
-            raise DeadlinePausedError("the deadline is paused")
+        if self.deadline_is_paused or check.answer_awaited:
+            raise DeadlinePausedError("the recipient waits for an answer")
         paused = max(check.paused_for, self._record.deadline_paused)
         if now < self._pickup_deadline() + paused:
             raise DeadlineNotReachedError("the pickup deadline has not passed")
@@ -596,6 +596,15 @@ class Parcel:
             replace(self._record, pickup_deadline=deadline, deadline_paused_since=None),
             partial(events.DeadlineResumed, pickup_deadline=deadline),
         )
+
+    def leave_time_to_collect(self, until: datetime, now: datetime) -> None:
+        """The recipient has just heard that they can come. It never shortens their time, and does
+        not count as one of their extensions."""
+        self._require("extend_deadline", now)
+        if self._pickup_deadline() + self._record.deadline_paused >= until:
+            raise GuardRefusedError("the recipient has that much time already")
+        after = replace(self._record, pickup_deadline=until, deadline_paused=timedelta(0))
+        self._commit(now, after, partial(events.DeadlineExtended, pickup_deadline=until))
 
     @property
     def deadline_is_paused(self) -> bool:

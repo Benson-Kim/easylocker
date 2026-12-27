@@ -29,10 +29,11 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `AT_POINT`, `IN_LOCKER`, `OUT_FOR_DELIVERY` | `open_dispute` | Case opened at handover ("wrong, empty, damaged") | `DISPUTED` | Recipient via device, support | `ParcelDisputed` |
 | `DISPUTED` | `attach_case` | The dispute has no case yet (it began with a `PUT_BACK`) | `DISPUTED` | Support | `DisputeCaseAttached` |
 | `DISPUTED` | `resolve_dispute` | The attached case is decided. Resuming on the way needs an open leg or a new final leg | the state that matches where the parcel now is, or `RETURNING` with a new return leg | Support | `DisputeResolved`; `ParcelAtPoint` if it arrived during the dispute |
-| `AT_POINT`, `IN_LOCKER` | `expire` | `pickup_deadline` passed, net of paused time; no handover attempt in its grace period | `EXPIRED` | Expiry job | `ParcelExpired` |
+| `AT_POINT`, `IN_LOCKER` | `expire` | `pickup_deadline` passed, net of paused time; no handover attempt in its grace period; no claim of the recipient that they paid waits for its first answer (section 9); the location is not `OFFLINE` or in `FAULT` | `EXPIRED` | Expiry job | `ParcelExpired` |
 | `AT_POINT`, `IN_LOCKER` | `extend_deadline` | Location has space; within the extension limit | same | Recipient (USSD), support | `DeadlineExtended` |
+| `AT_POINT`, `IN_LOCKER` | `leave_time_to_collect` | The seller confirmed or waived the payment, and less than `pay_on_delivery.collect_after_answer_hours` is left. It never shortens the time and is no extension | same | The seller's answer | `DeadlineExtended` |
 | `AT_POINT`, `IN_LOCKER`, `DISPUTED` | `pause_deadline` | The recipient waits for the seller's answer about a payment; not paused yet | same; `expire` is refused | Worker | `DeadlinePaused` |
-| any with a paused deadline | `resume_deadline` | — | same; `pickup_deadline` moves by the time it was paused | The seller's answer | `DeadlineResumed` |
+| any with a paused deadline | `resume_deadline` | — | same; `pickup_deadline` moves by the time it was paused | The seller's answer; the worker when the seller was not reached in time (section 9) | `DeadlineResumed` |
 | `IN_TRANSIT`, `AT_HUB` | `plan_return` | Attempts exhausted, the destination point or locker is unavailable, or the recipient refuses | same (return leg added) | Support, return job | `ReturnPlanned` |
 | `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `plan_return` | Unclaimed; replanned; reclaimed by the seller (one reason per state) | same (return leg added) | Support, return job | `ReturnPlanned` |
 | any non-terminal state after collection | apply `RETURN` | A return leg is open. The event may name an earlier return leg that was replaced while the rider was offline; the open one moves | `RETURNING` | Custody applier | `ParcelReturning`; `DisputeOvertakenByReturn` from `DISPUTED` |
@@ -146,13 +147,27 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 |---|---|---|---|---|
 | — | created with the parcel | `cod_expected > 0`; payee till on file | `EXPECTED` | Booking |
 | `EXPECTED` | `claim_paid` | The device speaks for the holder of the parcel | `CLAIMED_PAID` | Recipient (tells the rider or point; the device records `PAYMENT_CLAIMED`) |
-| `EXPECTED`, `CLAIMED_PAID` | `confirm` | From the seller's authenticated session or USSD, or from an authorised till notification | `CONFIRMED` | Seller, integration |
+| `DISPUTED` | `claim_paid` | As above; said fewer than `pay_on_delivery.max_claims` (3) times. All waiting times start again | `CLAIMED_PAID` | Recipient, as above |
+| `EXPECTED`, `CLAIMED_PAID`, `DISPUTED` | `confirm` | From the seller's authenticated session or USSD, or from an authorised till notification | `CONFIRMED` | Seller, integration |
 | `CLAIMED_PAID` | `dispute` | Seller says not received | `DISPUTED` | Seller |
 | `EXPECTED`, `CLAIMED_PAID`, `DISPUTED` | `waive` | Seller releases without payment; reason | `WAIVED` | Seller |
 
 `HANDOVER` of a pay-on-delivery parcel requires `CONFIRMED` or `WAIVED`. No field device can issue `confirm`.
 
-While a claim has no answer the seller is reminded after `pay_on_delivery.remind_seller_minutes` (5). After `pay_on_delivery.wait_or_leave_minutes` (15) the recipient is told to wait or leave, and the pickup deadline is paused until the seller answers. After `pay_on_delivery.support_after_hours` (24) it is work for support, who ask the seller and cannot answer for them. The status stays `CLAIMED_PAID` throughout. All times count from the server's receipt of the claim.
+While a claim has no answer the seller is reminded after `pay_on_delivery.remind_seller_minutes` (5). After `pay_on_delivery.wait_or_leave_minutes` (15) the recipient is told to wait or leave, and the pickup deadline is paused until the seller answers. After `pay_on_delivery.support_after_hours` (24) it is work for support, who ask the seller and cannot answer for them. The status stays `CLAIMED_PAID` throughout. All times count from the server's receipt of the claim. Before the pause begins the parcel does not expire either.
+
+The pause has an end. `pay_on_delivery.give_up_after_days` (7) after support took over, the worker starts the time to collect again and tells the recipient. The parcel then expires and goes back like any other. Nobody can release it: what a recipient shows on their phone is still their own word. The claim stays open, and the seller can still answer.
+
+**After a parcel ended without a delivery** (`RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`) its payment stays open when anybody said that it was paid: the status is `CONFIRMED`, the recipient claimed it once, or it was waived as `PAID_ANOTHER_WAY`. The status does not change any more, except by a late answer of the seller. Beside it:
+
+| Step | Guard | Who | Effect |
+|---|---|---|---|
+| `open_settlement` | As above, once | Worker, within a minute | In the list of the seller and of support. Both sides are told |
+| `settlement_to_support` | `pay_on_delivery.settle_after_hours` (24) later | Worker | Support takes over |
+| `say_repaid` | Open; once | Seller | The recipient is told. It stays open |
+| `settle` | Open; how it ended and who said so | Support | Leaves the list. Cannot be undone |
+
+A seller who cancels a parcel or asks for it back first answers an open claim (`answer_payment_first`), and says that they will pay back money they have (`pay_back_first`).
 
 Changing the seller's till needs one of the seller's administrators, signed in within the last 15 minutes. Every administrator is told. Records keep the till they were booked with.
 
