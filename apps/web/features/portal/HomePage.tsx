@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-import { pages } from "../../lib/navigation/entries";
+import { closedPages, pages } from "../../lib/navigation/entries";
 import { canOpen, menuFor } from "../../lib/navigation/menu";
 import { SellerHome } from "../seller-home/SellerHome";
 import { Permitted } from "./Permitted";
@@ -15,7 +15,7 @@ export function HomePage() {
   const { organisation, outbox, online, sellerHome, onSynced } = useWorkspace();
   const { permissions, status } = organisation;
   const isSeller = canOpen("home", permissions);
-  const [first] = menuFor(permissions).all;
+  const [first] = menuFor(permissions, closedPages).all;
   const elsewhere = !isSeller && first ? pages[first].path : null;
   useEffect(() => {
     if (elsewhere) router.replace(elsewhere);

@@ -18,6 +18,7 @@ import styles from "./AppShell.module.css";
 import { ChangeOrganisationContext } from "./ChangeOrganisationContext";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { deviceKind, type Holdings, type Session, type ShellDialog } from "./model";
+import type { MenuBadges } from "./MenuList";
 import { MoreMenu } from "./MoreMenu";
 import { SideNav } from "./SideNav";
 import { SignOutDialog } from "./SignOutDialog";
@@ -31,14 +32,23 @@ export interface AppShellProps extends ShellActions {
   currentPage: PageId | null;
   onOpenRefused: () => void;
   initialDialog?: ShellDialog | null;
+  /** Pages this deployment does not have, whatever the person may open. */
+  closedPages?: readonly PageId[];
+  /** In the top bar, such as the search of our own staff. */
+  tools?: ReactNode;
+  /** How many wait behind an entry of the menu, as words. */
+  badges?: MenuBadges;
   children: ReactNode;
 }
+
+const none: readonly PageId[] = [];
 
 const MAIN_ID = "main";
 
 export function AppShell(props: AppShellProps) {
   const { session, sync, currentPage, onOpenRefused, initialDialog = null, children } = props;
-  const { switchOrganisation, signOut, holdings = () => nothingHeld } = props;
+  const { switchOrganisation, signOut, holdings = () => nothingHeld, closedPages = none } = props;
+  const { tools, badges } = props;
   const { t } = useLanguage();
   const device = deviceKind(useIsWide());
   const shell = useShell({
@@ -47,6 +57,7 @@ export function AppShell(props: AppShellProps) {
     actions: { switchOrganisation, signOut },
     holdings,
     initialDialog,
+    closedPages,
   });
   const changeOrganisation =
     session.organisations.length > 1 ? () => shell.open("organisations") : null;
@@ -72,6 +83,7 @@ export function AppShell(props: AppShellProps) {
                   onSwitch={shell.switchOrganisation}
                 />
               </div>
+              {tools}
               <div className={styles.topBarEnd}>
                 <LanguageSwitch />
                 <span className={styles.person}>{session.personName}</span>
@@ -83,6 +95,7 @@ export function AppShell(props: AppShellProps) {
             <SideNav
               entries={shell.menu.all}
               current={currentPage}
+              badges={badges}
               onSignOut={shell.requestSignOut}
             />
             <main id={MAIN_ID} ref={shell.main} tabIndex={-1} className={styles.main}>
@@ -104,6 +117,7 @@ export function AppShell(props: AppShellProps) {
           open={shell.dialog === "more"}
           entries={shell.menu.more}
           current={currentPage}
+          badges={badges}
           personName={session.personName}
           organisation={shell.organisation}
           onChangeOrganisation={changeOrganisation}

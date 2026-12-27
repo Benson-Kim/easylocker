@@ -33,6 +33,9 @@ export const pages = {
   settings: { label: "nav.settings", path: "/settings" },
   notifications: { label: "nav.notifications", path: "/notifications" },
   organisation: { label: "nav.organisation", path: "/organisation" },
+  approvals: { label: "nav.approvals", path: "/approvals" },
+  sellers: { label: "nav.sellers", path: "/sellers" },
+  devices: { label: "nav.devices", path: "/devices" },
 } as const satisfies Record<string, NavigationPage>;
 
 export type PageId = keyof typeof pages;
@@ -40,12 +43,33 @@ export type PageId = keyof typeof pages;
 /** Where the seller's own till is set. It belongs to the page of the organisation. */
 export const TILL_PATH = `${pages.organisation.path}/till`;
 
+/** Where our own staff look for a parcel. What they type never goes into the address. */
+export const FIND_PATH = "/find";
+
+/**
+ * Pages the server cannot fill yet. Outside the demo they have no menu entry, because a page that
+ * leads nowhere is worse than none.
+ */
+export const closedPages: readonly PageId[] = [
+  "cases",
+  "payments",
+  "refunds",
+  "invoices",
+  "users",
+  "compliance",
+  "audit",
+  "statements",
+  "claims",
+  "contracts",
+];
+
 /**
  * The one map from menu entry to permission, in menu order. Only sellers may book, so booking also
  * opens the pages that are about booking. Manifests appears twice because
  * dispatchers work from it and operations only look things up in it; the first match wins.
  * `also` is a second permission the page needs: our own staff may change organisations too, and
- * that page is about a seller's own.
+ * that page is about a seller's own. `unless` keeps out whoever has a page of their own for it.
+ * Our own staff are the only ones who hold `approvals.decide`.
  */
 export const menuEntries = [
   { page: "home", permission: "parcels.book" },
@@ -54,12 +78,15 @@ export const menuEntries = [
   { page: "cases", permission: "cases.read" },
   { page: "parcels", permission: "parcels.read" },
   { page: "places", permission: "locations.read" },
+  { page: "approvals", permission: "approvals.decide" },
+  { page: "sellers", permission: "organisations.review" },
+  { page: "devices", permission: "devices.read", also: "approvals.decide" },
   { page: "book", permission: "parcels.book" },
   { page: "payOnDelivery", permission: "pay_on_delivery.answer" },
   { page: "money", permission: "seller_money.read" },
   { page: "drafts", permission: "parcels.book" },
   { page: "returns", permission: "parcels.return" },
-  { page: "riders", permission: "riders.read" },
+  { page: "riders", permission: "riders.read", unless: "approvals.decide" },
   { page: "payments", permission: "payments.read" },
   { page: "refunds", permission: "refunds.read" },
   { page: "invoices", permission: "invoices.read" },
@@ -69,13 +96,18 @@ export const menuEntries = [
   { page: "recipients", permission: "recipients.read" },
   { page: "vehicles", permission: "vehicles.read" },
   { page: "dashboard", permission: "dashboard.read" },
-  { page: "manifests", permission: "manifests.read" },
+  { page: "manifests", permission: "manifests.read", unless: "approvals.decide" },
   { page: "statements", permission: "statements.read" },
   { page: "claims", permission: "claims.read" },
   { page: "contracts", permission: "contracts.read" },
   { page: "settings", permission: "settings.read" },
   { page: "notifications", permission: "notifications.read" },
   { page: "organisation", permission: "organisations.update", also: "parcels.book" },
-] as const satisfies readonly { page: PageId; permission: string; also?: string }[];
+] as const satisfies readonly {
+  page: PageId;
+  permission: string;
+  also?: string;
+  unless?: string;
+}[];
 
 export type MenuPermission = (typeof menuEntries)[number]["permission"];

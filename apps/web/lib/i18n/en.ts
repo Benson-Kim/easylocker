@@ -1,5 +1,7 @@
 import type { demoEn } from "./demo.en";
+import type { demoStaffEn } from "./demoStaff.en";
 import { sellerEn } from "./seller.en";
+import type { staffEn } from "./staff.en";
 
 export const en = {
   "app.name": "EasyLocker",
@@ -31,6 +33,16 @@ export const en = {
   "nav.compliance": "Compliance",
   "nav.audit": "Audit log",
   "nav.settings": "Settings",
+  "nav.approvals": "Approvals",
+  "nav.sellers": "Sellers",
+  "nav.devices": "Devices",
+  "nav.find": "Find a parcel",
+  "nav.waiting.one": "{count} waits for you",
+  "nav.waiting.other": "{count} wait for you",
+  "nav.waitingMany": "{count} or more wait for you",
+  "nav.nothing.title": "There is nothing for you to open yet",
+  "nav.nothing.body":
+    "The pages for your work are still being built. Ask a system administrator if you expected something here.",
 
   "role.system_admin": "Admin",
   "role.operations": "Operations",
@@ -756,6 +768,7 @@ export const en = {
 } as const;
 
 type OwnKey = keyof typeof en;
-/** The demo adds its own words when it is opened. Only its pages may use them. */
-export type MessageKey = OwnKey | keyof typeof demoEn;
+/** The demo and the staff pages add their own words when they are opened. Only they may use them. */
+export type MessageKey =
+  OwnKey | keyof typeof demoEn | keyof typeof staffEn | keyof typeof demoStaffEn;
 export type Messages = Record<OwnKey, string>;

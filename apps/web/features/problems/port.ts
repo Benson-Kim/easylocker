@@ -1,0 +1,128 @@
+import type { ExceptionKind, ExceptionStatus, Ruling } from "@easylocker/contracts";
+
+import type { Handoff } from "../parcel-detail/port";
+
+export type ProblemKind = ExceptionKind;
+export type ProblemStatus = ExceptionStatus;
+export type { Ruling };
+
+export const PROBLEM_KINDS = [
+  "not_holder",
+  "grant_reused",
+  "bad_grant",
+  "revoked_device",
+  "device_not_active",
+  "wrong_device",
+  "after_terminal",
+  "wrong_state",
+  "bad_time",
+  "quarantined",
+  "unconfirmed",
+  "contents_unknown",
+  "sequence_gap",
+  "missing_events",
+] as const satisfies readonly ProblemKind[];
+export const PROBLEM_STATUSES = [
+  "open",
+  "in_review",
+  "escalated",
+  "resolved",
+] as const satisfies readonly ProblemStatus[];
+
+export interface Problem {
+  id: string;
+  version: number;
+  kind: ProblemKind;
+  status: ProblemStatus;
+  parcelId: string | null;
+  deviceId: string | null;
+  missing: { first: number; last: number } | null;
+  reviewerId: string | null;
+  raisedAt: number;
+  settled: {
+    ruling: Ruling | null;
+    reason: string | null;
+    by: string | null;
+    at: number | null;
+  } | null;
+}
+
+/** One side of a hand-off as a device names it: a kind and an id, never a name. */
+export interface NamedHolder {
+  kind: string;
+  id: string;
+}
+
+export interface DeviceRecord {
+  id: string;
+  deviceId: string;
+  number: number | null;
+  kind: string | null;
+  state: string;
+  flags: readonly string[];
+  /** The device's own clock, which may be wrong. */
+  deviceTime: number | null;
+  receivedAt: number;
+  movement: {
+    from: NamedHolder;
+    to: NamedHolder;
+    hasCode: boolean;
+    distanceM: number | null;
+    photos: number;
+    paperTime: number | null;
+  } | null;
+  /** Everything the device said, as text. The server takes codes out. */
+  said: string | null;
+}
+
+export interface ProblemDetails extends Problem {
+  asOf: number;
+  records: readonly DeviceRecord[];
+  /** Null when there is none, or this person may not see it. */
+  parcel: {
+    id: string;
+    trackingNumber: string;
+    status: string;
+    lastHandoff: Handoff | null;
+  } | null;
+  device: {
+    id: string;
+    status: string;
+    userId: string | null;
+    lastHeardAt: number | null;
+    /** Every number up to it is here. */
+    completeThrough: number;
+    lastNumber: number;
+  } | null;
+  /** The names of places, by id. Empty for whoever may not read places. */
+  placeNames: Readonly<Record<string, string>>;
+}
+
+export interface ProblemFilter {
+  status: ProblemStatus;
+  kind: ProblemKind | null;
+}
+
+export interface ProblemPage {
+  asOf: number;
+  problems: readonly Problem[];
+  nextCursor: string | null;
+}
+
+export interface Step {
+  id: string;
+  version: number;
+}
+
+/** Every call rejects with ApiFailure. */
+export interface ProblemsPort {
+  list: (filter: ProblemFilter, cursor: string | null, signal: AbortSignal) => Promise<ProblemPage>;
+  load: (id: string, signal: AbortSignal) => Promise<ProblemDetails>;
+  take: (step: Step, key: string) => Promise<unknown>;
+  passUp: (step: Step, key: string) => Promise<unknown>;
+  settle: (step: Step & { ruling: Ruling; reason: string }, key: string) => Promise<unknown>;
+  closeGap: (
+    gap: { deviceId: string; first: number; last: number; reason: string },
+    key: string,
+  ) => Promise<unknown>;
+}

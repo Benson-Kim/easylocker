@@ -9,13 +9,14 @@ import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { PageId } from "../../lib/navigation/entries";
 import { roleList } from "../../lib/navigation/roles";
 import { MenuButton } from "./MenuButton";
-import { MenuList } from "./MenuList";
+import { type MenuBadges, MenuList } from "./MenuList";
 import styles from "./MoreMenu.module.css";
 
 export interface MoreMenuProps {
   open: boolean;
   entries: readonly PageId[];
   current: PageId | null;
+  badges?: MenuBadges | undefined;
   personName: string;
   organisation: OrganisationOption;
   /** Null when the person belongs to one organisation only. */
@@ -26,7 +27,7 @@ export interface MoreMenuProps {
 }
 
 export function MoreMenu(props: MoreMenuProps) {
-  const { open, entries, current, personName, organisation, onChangeOrganisation } = props;
+  const { open, entries, current, badges, personName, organisation, onChangeOrganisation } = props;
   const { onSignOut, onClose, onClosed } = props;
   const messages = useLanguage();
   const { t } = messages;
@@ -41,7 +42,7 @@ export function MoreMenu(props: MoreMenuProps) {
       showCloseButton
     >
       <nav aria-label={t("nav.more")}>
-        <MenuList entries={entries} current={current} onSelect={onClose} />
+        <MenuList entries={entries} current={current} badges={badges} onSelect={onClose} />
       </nav>
       {onChangeOrganisation ? (
         <MenuButton Icon={SwapOutlined} onClick={onChangeOrganisation}>

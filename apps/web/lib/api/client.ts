@@ -84,6 +84,9 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
   const id = encodeURIComponent;
 
   return {
+    /** For calls that only some pages make, so that the others do not carry them. */
+    read,
+    write,
     signInWithPassword: (
       body: SignIn.SignInWithPasswordSignInPasswordPost.RequestBody,
       key: string,

@@ -14,6 +14,7 @@ import { registrationScreen } from "./registration";
 import { registrationStatusScreen } from "./registrationStatus";
 import { returnsScreen } from "./returns";
 import { signInScreen } from "./signIn";
+import { problemScreen, problemsScreen } from "../staff/problems";
 import type { DemoScreen, DemoState } from "./types";
 
 export const demoScreens = {
@@ -33,6 +34,8 @@ export const demoScreens = {
   C7: notificationsScreen,
   D3: payOnDeliveryScreen,
   E1: organisationScreen,
+  problems: problemsScreen,
+  problem: problemScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -56,6 +59,8 @@ interface Target {
 }
 
 const addresses: readonly (readonly [RegExp, Target])[] = [
+  [/^\/problems$/, { id: "problems" }],
+  [/^\/problems\/[^/]+$/, { id: "problem" }],
   [/^\/home$/, { id: "C1" }],
   [/^\/parcels$/, { id: "A2" }],
   [/^\/parcels\/[^/]+$/, { id: "A3" }],

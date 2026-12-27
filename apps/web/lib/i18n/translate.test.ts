@@ -2,13 +2,17 @@ import { describe, expect, test } from "vitest";
 
 import { demoEn } from "./demo.en";
 import { demoSw } from "./demo.sw";
+import { demoStaffEn } from "./demoStaff.en";
+import { demoStaffSw } from "./demoStaff.sw";
 import { en as ownEn, type MessageKey } from "./en";
 import { languageCookie, languageFrom } from "./languagePreference";
 import { sw as ownSw, swahiliReviewState } from "./sw";
+import { staffEn } from "./staff.en";
+import { staffSw } from "./staff.sw";
 import { createTranslator, fill } from "./translate";
 
-const en = { ...ownEn, ...demoEn };
-const sw = { ...ownSw, ...demoSw };
+const en = { ...ownEn, ...staffEn, ...demoEn, ...demoStaffEn };
+const sw = { ...ownSw, ...staffSw, ...demoSw, ...demoStaffSw };
 const keys = Object.keys(en) as MessageKey[];
 const placeholders = (text: string) => [...text.matchAll(/\{\w+\}/g)].map(String).sort();
 

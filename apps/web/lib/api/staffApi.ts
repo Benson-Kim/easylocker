@@ -1,0 +1,177 @@
+import type {
+  ActivationRequestPage,
+  ActivationRequestView,
+  ApprovalPage,
+  ApprovalView,
+  AppFeaturesLocationsRouterLocationView as LocationView,
+  AreaList,
+  DevicePageView,
+  DeviceView,
+  DocumentView,
+  ExceptionPageView,
+  ExceptionView,
+  GapClosed,
+  GrantItem,
+  GrantPage,
+  LocationPage,
+  NewApproval,
+  NewLocation,
+  OccupancyView,
+  PointTermsView,
+  ReplaceRequest,
+  ResendRequest,
+  Resolution,
+  RevokeDevice,
+  ScheduleReplacement,
+  ScheduleView,
+  SellerLimitsView,
+  SellerPage,
+  SellerView,
+  SettingChangePage,
+  SettingList,
+  SettingUpdate,
+  SettingView,
+  TermsReplacement,
+} from "@easylocker/contracts";
+
+import type { ApiClient } from "./client";
+
+export interface PageQuery {
+  limit?: number;
+  cursor?: string | null;
+}
+interface Versioned {
+  version: number;
+}
+type Query<Filters> = PageQuery & Partial<Filters>;
+
+/** The calls of our own staff. Kept out of the client that every seller downloads. */
+export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
+  const id = encodeURIComponent;
+  /** A step on one record, asked about the version the person saw. */
+  const step =
+    <Answer>(collection: string, name: string) =>
+    (recordId: string, body: Versioned, key: string) =>
+      write<Answer>("POST", `/${collection}/${id(recordId)}/${name}`, key, body);
+
+  return {
+    problems: (
+      query: Query<{ status: string; kind: string; device_id: string; parcel_id: string }>,
+      signal: AbortSignal,
+    ) => read<ExceptionPageView>("/custody-exceptions", signal, { ...query }),
+    problem: (problemId: string, signal: AbortSignal) =>
+      read<ExceptionView>(`/custody-exceptions/${id(problemId)}`, signal),
+    takeProblem: step<ExceptionView>("custody-exceptions", "review"),
+    passUpProblem: step<ExceptionView>("custody-exceptions", "escalate"),
+    settleProblem: (problemId: string, body: Resolution, key: string) =>
+      write<ExceptionView>("POST", `/custody-exceptions/${id(problemId)}/resolve`, key, body),
+    closeGap: (
+      deviceId: string,
+      body: { first_missing: number; last_missing: number; reason: string },
+      key: string,
+    ) => write<GapClosed>("POST", `/devices/${id(deviceId)}/close-gap`, key, body),
+
+    codes: (parcelId: string, query: PageQuery, signal: AbortSignal) =>
+      read<GrantPage>(`/parcels/${id(parcelId)}/access-grants`, signal, { ...query }),
+    resendCode: (grantId: string, body: ResendRequest, key: string) =>
+      write<GrantItem>("POST", `/access-grants/${id(grantId)}/resend`, key, body),
+    replaceCode: (grantId: string, body: ReplaceRequest, key: string) =>
+      write<GrantItem>("POST", `/access-grants/${id(grantId)}/replace`, key, body),
+
+    approvals: (query: Query<{ status: string; kind: string }>, signal: AbortSignal) =>
+      read<ApprovalPage>("/approvals", signal, { ...query }),
+    approval: (approvalId: string, signal: AbortSignal) =>
+      read<ApprovalView>(`/approvals/${id(approvalId)}`, signal),
+    askApproval: (body: NewApproval, key: string) =>
+      write<ApprovalView>("POST", "/approvals", key, body),
+    approve: step<ApprovalView>("approvals", "approve"),
+    decline: step<ApprovalView>("approvals", "decline"),
+    openings: (query: Query<{ status: string; location_id: string }>, signal: AbortSignal) =>
+      read<ActivationRequestPage>("/activation-requests", signal, { ...query }),
+    opening: (requestId: string, signal: AbortSignal) =>
+      read<ActivationRequestView>(`/activation-requests/${id(requestId)}`, signal),
+    approveOpening: step<ActivationRequestView>("activation-requests", "approve"),
+    declineOpening: step<ActivationRequestView>("activation-requests", "decline"),
+
+    sellers: (query: Query<{ status: string }>, signal: AbortSignal) =>
+      read<SellerPage>("/sellers", signal, { ...query }),
+    seller: (sellerId: string, signal: AbortSignal) =>
+      read<SellerView>(`/sellers/${id(sellerId)}`, signal),
+    decideSeller: (
+      decision: "approve" | "reject" | "suspend" | "reinstate",
+      sellerId: string,
+      body: Versioned & { reason: string },
+      key: string,
+    ) => write<SellerView>("POST", `/sellers/${id(sellerId)}/${decision}`, key, body),
+    answerPaper: (
+      answer: "accept" | "reject",
+      sellerId: string,
+      documentId: string,
+      body: Versioned,
+      key: string,
+    ) =>
+      write<DocumentView>(
+        "POST",
+        `/sellers/${id(sellerId)}/documents/${id(documentId)}/${answer}`,
+        key,
+        body,
+      ),
+    sellerLimits: (sellerId: string, signal: AbortSignal) =>
+      read<SellerLimitsView>(`/seller-limits/${id(sellerId)}`, signal),
+
+    areas: (signal: AbortSignal) => read<AreaList>("/areas", signal),
+    places: (query: Query<{ kind: string; status: string; area: string }>, signal: AbortSignal) =>
+      read<LocationPage>("/locations", signal, { ...query }),
+    addPlace: (body: NewLocation, key: string) =>
+      write<LocationView>("POST", "/locations", key, body),
+    place: (placeId: string, signal: AbortSignal) =>
+      read<LocationView>(`/locations/${id(placeId)}`, signal),
+    occupancy: (placeId: string, signal: AbortSignal) =>
+      read<OccupancyView>(`/locations/${id(placeId)}/occupancy`, signal),
+    openingHours: (placeId: string, signal: AbortSignal) =>
+      read<ScheduleView>(`/locations/${id(placeId)}/opening-hours`, signal),
+    setOpeningHours: (placeId: string, body: ScheduleReplacement, key: string) =>
+      write<ScheduleView>("PUT", `/locations/${id(placeId)}/opening-hours`, key, body),
+    terms: (placeId: string, signal: AbortSignal) =>
+      read<PointTermsView>(`/locations/${id(placeId)}/terms`, signal),
+    setTerms: (placeId: string, body: TermsReplacement, key: string) =>
+      write<PointTermsView>("PUT", `/locations/${id(placeId)}/terms`, key, body),
+    openPlace: step<LocationView>("locations", "activate"),
+    askOpening: (placeId: string, body: Versioned & { reason: string }, key: string) =>
+      write<ActivationRequestView>(
+        "POST",
+        `/locations/${id(placeId)}/activation-requests`,
+        key,
+        body,
+      ),
+    closePlace: step<OccupancyView>("locations", "drain"),
+    reportFault: step<LocationView>("locations", "report-fault"),
+    clearFault: step<LocationView>("locations", "clear-fault"),
+
+    devices: (
+      query: Query<{ kind: string; status: string; flagged: boolean; silent_hours: number }>,
+      signal: AbortSignal,
+    ) => read<DevicePageView>("/devices", signal, { ...query }),
+    device: (deviceId: string, signal: AbortSignal) =>
+      read<DeviceView>(`/devices/${id(deviceId)}`, signal),
+    approveDevice: step<DeviceView>("devices", "approve"),
+    holdDevice: step<DeviceView>("devices", "suspend"),
+    releaseDevice: step<DeviceView>("devices", "reactivate"),
+    revokeDevice: (deviceId: string, body: RevokeDevice, key: string) =>
+      write<DeviceView>("POST", `/devices/${id(deviceId)}/revoke`, key, body),
+
+    settings: (query: { location_id?: string | null }, signal: AbortSignal) =>
+      read<SettingList>("/settings", signal, { ...query }),
+    setting: (name: string, query: { location_id?: string | null }, signal: AbortSignal) =>
+      read<SettingView>(`/settings/${id(name)}`, signal, { ...query }),
+    settingHistory: (
+      name: string,
+      query: PageQuery & { location_id?: string | null },
+      signal: AbortSignal,
+    ) => read<SettingChangePage>(`/settings/${id(name)}/history`, signal, { ...query }),
+    changeSetting: (name: string, body: SettingUpdate, key: string) =>
+      write<SettingView>("PUT", `/settings/${id(name)}`, key, body),
+  };
+}
+
+export type StaffApi = ReturnType<typeof staffApi>;

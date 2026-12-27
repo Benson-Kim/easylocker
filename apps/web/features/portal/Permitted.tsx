@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import type { PageId } from "../../lib/navigation/entries";
+import { closedPages, type PageId } from "../../lib/navigation/entries";
 import { canOpen, menuFor } from "../../lib/navigation/menu";
 import { NoPermission } from "../shell/NoPermission";
 import { useWorkspace } from "./WorkspaceContext";
@@ -11,6 +11,6 @@ import { useWorkspace } from "./WorkspaceContext";
 export function Permitted({ page, children }: { page: PageId; children: ReactNode }) {
   const { organisation } = useWorkspace();
   if (canOpen(page, organisation.permissions)) return children;
-  const goTo = menuFor(organisation.permissions).all.at(0) ?? null;
+  const goTo = menuFor(organisation.permissions, closedPages).all.at(0) ?? null;
   return <NoPermission page={page} organisationName={organisation.name} goTo={goTo} />;
 }

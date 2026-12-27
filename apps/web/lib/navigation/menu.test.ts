@@ -1,11 +1,15 @@
 import { describe, expect, test } from "vitest";
 
 import { samplePermissions } from "../../features/demo/samplePermissions";
-import { menuEntries, pages } from "./entries";
+import { closedPages, menuEntries, pages } from "./entries";
 import { canOpen, isPageId, menuFor } from "./menu";
 import { roleLabel, ROLE_KEYS, type RoleKey } from "./roles";
 
-const menuOf = (...roles: RoleKey[]) => menuFor(roles.flatMap((role) => samplePermissions[role]));
+const menuOf = (...roles: RoleKey[]) =>
+  menuFor(
+    roles.flatMap((role) => samplePermissions[role]),
+    closedPages,
+  );
 
 describe("menu by role, in the order the boards draw it", () => {
   test.each([
@@ -23,14 +27,15 @@ describe("menu by role, in the order the boards draw it", () => {
       ],
     ],
     ["carrier_dispatcher", ["manifests", "parcels", "riders"], ["vehicles", "notifications"]],
-    ["operations", ["problems", "parcels", "places"], ["dashboard", "manifests", "notifications"]],
-    ["support", ["cases", "parcels", "claims"], ["notifications"]],
     [
-      "finance",
-      ["payments", "refunds", "invoices"],
-      ["statements", "claims", "contracts", "notifications"],
+      "operations",
+      ["problems", "parcels", "places"],
+      ["approvals", "sellers", "devices", "dashboard", "settings", "notifications"],
     ],
-    ["system_admin", ["users", "compliance", "audit"], ["settings", "notifications"]],
+    ["support", ["problems", "parcels", "approvals"], ["devices", "notifications"]],
+    ["maintenance", ["places", "notifications"], []],
+    ["system_admin", ["places", "settings", "notifications"], []],
+    ["finance", ["notifications"], []],
   ] as const)("%s", (role, tabs, more) => {
     expect(menuOf(role)).toEqual({ all: [...tabs, ...more], tabs, more });
   });
@@ -38,16 +43,14 @@ describe("menu by role, in the order the boards draw it", () => {
 
 describe("menu rules", () => {
   test("two roles give the union, each page once", () => {
-    const { all } = menuOf("support", "finance");
+    const { all } = menuOf("support", "system_admin");
     expect(all).toEqual([
-      "cases",
+      "problems",
       "parcels",
-      "payments",
-      "refunds",
-      "invoices",
-      "statements",
-      "claims",
-      "contracts",
+      "places",
+      "approvals",
+      "devices",
+      "settings",
       "notifications",
     ]);
   });
@@ -56,6 +59,16 @@ describe("menu rules", () => {
     const { all } = menuOf("carrier_dispatcher", "operations");
     expect(all.filter((page) => page === "manifests")).toHaveLength(1);
     expect(all.indexOf("manifests")).toBeLessThan(all.indexOf("parcels"));
+  });
+
+  test("our own staff see no page that the server cannot fill, and the devices of everyone", () => {
+    for (const role of ["operations", "support", "finance", "system_admin"] as const) {
+      expect(menuOf(role).all.filter((page) => closedPages.includes(page))).toEqual([]);
+      expect(menuOf(role).all, role).not.toContain("manifests");
+      expect(menuOf(role).all, role).not.toContain("riders");
+    }
+    expect(canOpen("devices", ["devices.read"])).toBe(false);
+    expect(canOpen("devices", ["devices.read", "approvals.decide"])).toBe(true);
   });
 
   test("a page without its permission is neither shown nor openable", () => {

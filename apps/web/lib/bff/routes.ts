@@ -5,7 +5,7 @@ export type SessionEffect = "uses" | "starts" | "ends" | "none";
 
 export interface UpstreamRoute {
   method: Method;
-  /** Segments of the API path. `:id` stands for one UUID. */
+  /** Segments of the API path. `:id` stands for one UUID and `:setting` for one setting. */
   path: string;
   query: readonly string[];
   session: SessionEffect;
@@ -66,9 +66,60 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   write("PATCH", "/recipients/:id"),
   write("POST", "/addresses"),
   read("/destinations", [...paging, "kind", "area", "open_now", ...measures]),
+  read("/parcels/:id/access-grants", paging),
+  write("POST", "/access-grants/:id/resend"),
+  write("POST", "/access-grants/:id/replace"),
+  read("/custody-exceptions", [...paging, "status", "kind", "device_id", "parcel_id"]),
+  read("/custody-exceptions/:id"),
+  write("POST", "/custody-exceptions/:id/review"),
+  write("POST", "/custody-exceptions/:id/escalate"),
+  write("POST", "/custody-exceptions/:id/resolve"),
+  read("/approvals", [...paging, "status", "kind"]),
+  write("POST", "/approvals"),
+  read("/approvals/:id"),
+  write("POST", "/approvals/:id/approve"),
+  write("POST", "/approvals/:id/decline"),
+  read("/activation-requests", [...paging, "status", "location_id"]),
+  read("/activation-requests/:id"),
+  write("POST", "/activation-requests/:id/approve"),
+  write("POST", "/activation-requests/:id/decline"),
+  read("/sellers", [...paging, "status"]),
+  read("/sellers/:id"),
+  write("POST", "/sellers/:id/approve"),
+  write("POST", "/sellers/:id/reject"),
+  write("POST", "/sellers/:id/suspend"),
+  write("POST", "/sellers/:id/reinstate"),
+  write("POST", "/sellers/:id/documents/:id/accept"),
+  write("POST", "/sellers/:id/documents/:id/reject"),
+  read("/seller-limits/:id"),
+  read("/locations", [...paging, "kind", "status", "area", "open_now"]),
+  write("POST", "/locations"),
+  read("/locations/:id"),
+  read("/locations/:id/occupancy"),
+  read("/locations/:id/opening-hours"),
+  write("PUT", "/locations/:id/opening-hours"),
+  read("/locations/:id/terms"),
+  write("PUT", "/locations/:id/terms"),
+  write("POST", "/locations/:id/activate"),
+  write("POST", "/locations/:id/activation-requests"),
+  write("POST", "/locations/:id/drain"),
+  write("POST", "/locations/:id/report-fault"),
+  write("POST", "/locations/:id/clear-fault"),
+  read("/devices", [...paging, "kind", "status", "flagged", "silent_hours"]),
+  read("/devices/:id"),
+  write("POST", "/devices/:id/approve"),
+  write("POST", "/devices/:id/suspend"),
+  write("POST", "/devices/:id/reactivate"),
+  write("POST", "/devices/:id/revoke"),
+  write("POST", "/devices/:id/close-gap"),
+  read("/settings", ["location_id"]),
+  read("/settings/:setting", ["location_id"]),
+  read("/settings/:setting/history", [...paging, "location_id"]),
+  write("PUT", "/settings/:setting"),
   read("/quotes", ["from_area", "to_area", "location_id", ...measures]),
 ];
 
+const SETTING = /^[a-z_]{1,40}\.[a-z_]{1,40}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function matches(pattern: string, path: string): boolean {
@@ -78,6 +129,7 @@ function matches(pattern: string, path: string): boolean {
     wanted.length === given.length &&
     wanted.every((part, index) => {
       const value = given[index] ?? "";
+      if (part === ":setting") return SETTING.test(value);
       return part === ":id" ? UUID.test(value) : part === value;
     })
   );

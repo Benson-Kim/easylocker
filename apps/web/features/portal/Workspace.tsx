@@ -5,7 +5,7 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import type { ApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
-import { type PageId, pages, TILL_PATH } from "../../lib/navigation/entries";
+import { closedPages, type PageId, pages, TILL_PATH } from "../../lib/navigation/entries";
 import { canOpen } from "../../lib/navigation/menu";
 import { useOnline } from "../../lib/useOnline";
 import { bookingAdapter } from "../booking/adapter";
@@ -95,6 +95,8 @@ export function Workspace(props: WorkspaceProps) {
   const { drafts, sending, sent, elsewhere } = outbox;
   const sync = syncState({ online, drafts, sending, sent, elsewhere, lastSyncedAt });
   const value: WorkspaceValue = {
+    api,
+    personId,
     organisation,
     parcelList,
     parcelDetail,
@@ -131,6 +133,7 @@ export function Workspace(props: WorkspaceProps) {
         sync={sync}
         holdings={outbox.holdings}
         currentPage={pageOf(pathname)}
+        closedPages={closedPages}
         onOpenRefused={() => {
           const refused = firstRefused(drafts);
           if (refused) router.push(draftHref(refused.id));
