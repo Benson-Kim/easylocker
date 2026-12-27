@@ -44,6 +44,7 @@ import {
   StoreLocked,
 } from "../screens/start";
 import { ApiClient } from "../server/apiClient";
+import { handInLeft } from "../server/handInLeft";
 import { fetchCodes } from "../server/fetchCodes";
 import { pairPhone } from "../server/pairPhone";
 import { type Rider, Session } from "../server/session";
@@ -113,18 +114,19 @@ export function Root(props: { readonly environment: Environment }) {
     [environment, address],
   );
 
+  const knowsOfLoss = useRef(false);
   const begin = useCallback(async () => {
     if (services === null) return setGate({ at: "NO_SERVER" });
     try {
       const { start, records } = await services.startField();
       const rider = await services.session.rider();
       if (start.state === "STORE_LOCKED") return setGate({ at: "NOT_READY", start });
+      if (start.state === "PAIR_AGAIN" && !knowsOfLoss.current) {
+        return setGate({ at: "NOT_READY", start });
+      }
       if (rider === null) return setGate({ at: "SIGN_IN" });
       if (start.state !== "READY") {
         const isSignedIn = (await Session.tokenIn(keys, clock)) !== null;
-        if (start.state === "PAIR_AGAIN" && start.unsentEvents !== 0) {
-          return setGate({ at: "NOT_READY", start });
-        }
         return setGate(isSignedIn ? { at: "PAIR", start, rider } : { at: "SIGN_IN" });
       }
       const owner = await keys.read(OWNER);
@@ -195,7 +197,15 @@ export function Root(props: { readonly environment: Environment }) {
           />
         );
       case "NOT_READY":
-        return <NotReady start={gate.start} onChanged={begin} />;
+        return (
+          <NotReady
+            start={gate.start}
+            onPair={() => {
+              knowsOfLoss.current = true;
+              return begin();
+            }}
+          />
+        );
       case "PAIR":
         return (
           <PairFlow
@@ -294,8 +304,10 @@ function wire(environment: Environment, address: string) {
       const { deviceId } = owner;
       const codes = () =>
         fetchCodes({ api, deviceId, signer: signerFrom(key), grants: core.grants, records: kept });
+      const handIn = () =>
+        handInLeft({ api, deviceId, signer: signerFrom(key), left: core.left, clock, random });
       const options = { core, deviceId, rider, records: kept, server, phone, clock };
-      return new RiderDesk({ ...options, fetchCodes: codes });
+      return new RiderDesk({ ...options, fetchCodes: codes, handInLeft: handIn });
     },
   };
 }
@@ -392,26 +404,12 @@ function PairFlow(props: {
 
 function NotReady(props: {
   readonly start: Exclude<FieldStart, { readonly state: "READY" }>;
-  readonly onChanged: () => Promise<void>;
+  readonly onPair: () => Promise<void>;
 }) {
-  const { start, onChanged } = props;
-  const [sending, setSending] = useState<"NO" | "TRIED" | "NO_NETWORK">("NO");
-  const notice = startNotice(start);
+  const notice = startNotice(props.start);
   if (notice.page === "STORE_LOCKED") return <StoreLocked deviceId={notice.deviceId} />;
-  return (
-    <KeyLost
-      unsent={notice.page === "KEY_LOST" ? notice.unsent : 0}
-      sending={sending}
-      onPair={onChanged}
-      onSend={async () => {
-        const outbox = start.state === "PAIR_AGAIN" ? start.outbox : null;
-        const report = await outbox?.send();
-        if (report?.outcome === "IN_SYNC") return onChanged();
-        const isNetwork = report?.outcome === "NO_ANSWER" || report?.outcome === "BUSY";
-        setSending(isNetwork ? "NO_NETWORK" : "TRIED");
-      }}
-    />
-  );
+  const unsent = notice.page === "KEY_LOST" ? notice.unsent : 0;
+  return <KeyLost unsent={unsent} onPair={props.onPair} />;
 }
 
 const LOW_PERCENT = 10;
@@ -537,7 +535,12 @@ function Working(props: {
       );
     }
     if (notice?.page === "WAITS_FOR_APPROVAL") {
-      return <PairWaits onAskAgain={() => desk.heartbeat(desk.newKey()).then(() => desk.wake())} />;
+      return (
+        <PairWaits
+          left={status.leftCount}
+          onAskAgain={() => desk.heartbeat(desk.newKey()).then(() => desk.wake())}
+        />
+      );
     }
     const isBusy =
       route.name === "deliver" || route.name === "collect" || route.name === "couldNot";

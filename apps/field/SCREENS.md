@@ -23,15 +23,17 @@ One line per case that is not the normal path. The last column names the test or
 
 ## Sign in, pair, start
 
-| Case                                       | What the person sees                                              | Proof                                |
-| ------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------ |
-| Wrong, old, unknown or blocked: one answer | "This code does not work". Nothing says whether a number is known | `server/server.test.ts`              |
-| Phone and SIM were taken                   | Call from any phone. No sign-in is needed                         | `s1-taken`                           |
-| The answer to pairing is lost              | "We do not know yet". Trying again cannot pair twice              | `server/server.test.ts`              |
-| A second phone                             | Someone has to approve it                                         | `startNotice.test.ts`, `s2-waits`    |
-| Someone else signs in on this phone        | It is another person's work phone                                 | a second person cannot work          |
-| The key is lost                            | How many records are here, and that support has to help           | `startNotice.test.ts`, `s2-key-lost` |
-| Secure storage does not answer             | Try again. Never "pair"                                           | secure storage that does not answer  |
+| Case                                       | What the person sees                                                                  | Proof                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------ |
+| Wrong, old, unknown or blocked: one answer | "This code does not work". Nothing says whether a number is known                     | `server/server.test.ts`              |
+| Phone and SIM were taken                   | Call from any phone. No sign-in is needed                                             | `s1-taken`                           |
+| The answer to pairing is lost              | "We do not know yet". Trying again cannot pair twice                                  | `server/server.test.ts`              |
+| A second phone                             | Someone has to approve it                                                             | `startNotice.test.ts`, `s2-waits`    |
+| Someone else signs in on this phone        | It is another person's work phone                                                     | a second person cannot work          |
+| The key is lost                            | How many records are here and safe. Pair again and go on working; the bag stays known | a phone that lost its key            |
+| The server cannot take the old records yet | "12 older records are still here" on every page, and never "All sent"                 | a phone that lost its key, `s3-left` |
+| Someone else pairs a phone after a loss    | They see nothing of what the person before them held                                  | `work/parcelBook.test.ts`            |
+| Secure storage does not answer             | Try again. Never "pair"                                                               | secure storage that does not answer  |
 
 ## Hand over
 

@@ -1,9 +1,11 @@
-import { sequenceKey } from "../offline/records";
+import { eventsLeftBy, readLeftLogs } from "../offline/leftBehind";
+import { emptyOut, sequenceKey } from "../offline/records";
+import { readStanding } from "../offline/standing";
 import type { EventLog, KeptEvent } from "../offline/eventLog";
 import type { RecordTransaction } from "../offline/ports";
 import type { DeviceEvent } from "../offline/wire/deviceEvent";
 import type { HolderRef } from "../offline/wire/holder";
-import { allIn, type AppRecords, readIn } from "./appRecords";
+import { allIn, APP_COLLECTIONS, type AppRecords, readIn } from "./appRecords";
 import type { Outcome } from "./outcomes";
 import { type RecordState, recordState } from "./recordState";
 
@@ -14,6 +16,8 @@ export interface Custody {
   readonly takenFrom: HolderRef | null;
   readonly release: {
     readonly sequence: number;
+    /** The device that signed it, when that is one whose key was lost here. */
+    readonly log?: string;
     readonly atMs: number;
     readonly to: HolderRef;
     readonly kind: string;
@@ -27,6 +31,7 @@ export interface Custody {
   } | null;
   readonly takeState: RecordState;
   readonly takeSequence: number;
+  readonly takeLog?: string;
   readonly lastTry: { readonly atMs: number; readonly reason: string } | null;
 }
 
@@ -45,6 +50,8 @@ export interface Book {
 
 interface Cursor {
   readonly sequence: number;
+  readonly deviceId: string;
+  readonly holder: HolderRef;
 }
 
 const PAGE = 100;
@@ -57,9 +64,9 @@ const idOf = (payload: DeviceEvent["payload"]) => String(payload["parcel_id"]);
 export class ParcelBook {
   constructor(
     private readonly records: AppRecords,
-    private readonly log: Pick<EventLog, "after">,
-    /** The rider this phone speaks for. Another rider can be on the other side of a hand-off. */
-    private readonly riderId: string,
+    private readonly log: Pick<EventLog, "after" | "deviceId">,
+    /** Who this phone speaks for. Another rider or shop can be on the other side of a hand-off. */
+    private readonly me: HolderRef,
   ) {}
 
   async read(): Promise<Book> {
@@ -126,21 +133,42 @@ export class ParcelBook {
   }
 
   private isMe(holder: HolderRef | undefined): boolean {
-    return holder?.kind === "RIDER" && holder.id === this.riderId;
+    return isSameHolder(holder, this.me);
   }
 
   private async catchUp(): Promise<void> {
     for (;;) {
-      const from = (await this.records.read<Cursor>("app_state", CURSOR))?.sequence ?? 0;
+      const from = await this.records.within((tx) => this.position(tx));
       const page = await this.log.after(from, PAGE);
       if (page.length === 0) return;
       await this.records.within(async (tx) => {
-        const now = (await readIn<Cursor>(tx, "app_state", CURSOR))?.sequence ?? 0;
+        const now = await this.position(tx);
         for (const { event } of page) if (event.sequence > now) await this.follow(tx, event);
         const sequence = Math.max(now, page.at(-1)?.event.sequence ?? now);
-        await tx.put("app_state", CURSOR, JSON.stringify({ sequence }));
+        await this.keepPosition(tx, sequence);
       });
     }
+  }
+
+  private keepPosition(tx: RecordTransaction, sequence: number): Promise<void> {
+    const cursor: Cursor = { sequence, deviceId: this.log.deviceId, holder: this.me };
+    return tx.put("app_state", CURSOR, JSON.stringify(cursor));
+  }
+
+  /** How far this book has read. A phone that was paired again starts a new log at one. */
+  private async position(tx: RecordTransaction): Promise<number> {
+    const cursor = await readIn<Cursor>(tx, "app_state", CURSOR);
+    const lost = cursor?.deviceId ?? (await readLeftLogs(tx)).at(-1)?.deviceId;
+    if (lost === undefined) return 0;
+    const isMine = cursor === null || isSameHolder(cursor.holder, this.me);
+    if (isMine && lost === this.log.deviceId) return cursor?.sequence ?? 0;
+    if (isMine) {
+      const unread = await eventsLeftBy(tx, lost, cursor?.sequence ?? 0);
+      for (const event of unread) await this.follow(tx, event);
+      await turnPage(tx, lost);
+    } else await forgetSomeoneElse(tx);
+    await this.keepPosition(tx, 0);
+    return 0;
   }
 
   private async follow(tx: RecordTransaction, event: DeviceEvent): Promise<void> {
@@ -187,24 +215,60 @@ export class ParcelBook {
   }
 
   private async judged(tx: RecordTransaction, custody: Custody): Promise<Custody> {
-    const { acknowledgedThrough } = JSON.parse(
-      (await tx.get("state", "standing")) ?? '{"acknowledgedThrough":0}',
-    ) as { acknowledgedThrough: number };
-    const stateOf = async (sequence: number, kind: string, isProven: boolean) => {
-      const outcome = await readIn<Outcome>(tx, "app_outcomes", sequenceKey(sequence));
+    const { acknowledgedThrough } = await readStanding(tx);
+    const left = await readLeftLogs(tx);
+    const stateOf = async (
+      sequence: number,
+      log: string | undefined,
+      kind: string,
+      isProven: boolean,
+    ) => {
+      const outcome = await readIn<Outcome>(tx, "app_outcomes", outcomeKey(sequence, log));
       const event = { kind, payload: { grant_id: isProven ? "proven" : null } };
-      return recordState(event as unknown as DeviceEvent, sequence <= acknowledgedThrough, outcome);
+      const old = left.find(({ deviceId }) => deviceId === log);
+      const through = log === undefined ? acknowledgedThrough : (old?.acknowledgedThrough ?? 0);
+      return recordState(event as unknown as DeviceEvent, sequence <= through, outcome);
     };
-    const takeState = await stateOf(custody.takeSequence, "COLLECT", true);
+    const takeState = await stateOf(custody.takeSequence, custody.takeLog, "COLLECT", true);
     const { release } = custody;
     if (release === null) return { ...custody, takeState };
-    const { sequence, kind, isProven } = release;
+    const { sequence, log, kind, isProven } = release;
     return {
       ...custody,
       takeState,
-      release: { ...release, recordState: await stateOf(sequence, kind, isProven) },
+      release: { ...release, recordState: await stateOf(sequence, log, kind, isProven) },
     };
   }
+}
+
+const isSameHolder = (one: HolderRef | undefined, other: HolderRef) =>
+  one?.kind === other.kind && one.id === other.id;
+
+const outcomeKey = (sequence: number, log: string | undefined) =>
+  log === undefined ? sequenceKey(sequence) : `${log}/${sequenceKey(sequence)}`;
+
+/** The same person is still holding the same parcels. Only the numbers belong to the old log. */
+async function turnPage(tx: RecordTransaction, log: string): Promise<void> {
+  for (const custody of await allIn<Custody>(tx, "app_custody")) {
+    const { release } = custody;
+    const next: Custody = {
+      ...custody,
+      takeLog: custody.takeLog ?? log,
+      release: release && { ...release, log: release.log ?? log },
+    };
+    await tx.put("app_custody", custody.parcelId, JSON.stringify(next));
+  }
+  for (const outcome of await allIn<Outcome>(tx, "app_outcomes")) {
+    if (outcome.log !== undefined) continue;
+    const kept: Outcome = { ...outcome, log };
+    await tx.delete("app_outcomes", sequenceKey(outcome.sequence));
+    await tx.put("app_outcomes", outcomeKey(outcome.sequence, log), JSON.stringify(kept));
+  }
+}
+
+/** Nobody sees what the person before them carried, or to whom. */
+async function forgetSomeoneElse(tx: RecordTransaction): Promise<void> {
+  for (const collection of APP_COLLECTIONS) await emptyOut(tx, collection);
 }
 
 export interface RecordLine {

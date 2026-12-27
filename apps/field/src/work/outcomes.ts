@@ -7,6 +7,8 @@ export interface Outcome {
   readonly sequence: number;
   readonly outcome: string;
   readonly reason: string | null;
+  /** The device that signed the record, when its key was lost here. */
+  readonly log?: string;
 }
 
 function outcomesIn(body: unknown): readonly Outcome[] {

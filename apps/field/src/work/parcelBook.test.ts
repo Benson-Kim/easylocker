@@ -2,7 +2,15 @@ import { expect, test, vi } from "vitest";
 
 import { TransportError } from "../offline/errors";
 import type { FieldRecord } from "../offline/recorder";
-import { GRANT_ID, movement, RIGHT_CODE, TestPhone, WRONG_CODE } from "../offline/testing/phone";
+import {
+  GRANT_ID,
+  movement,
+  REGISTRATION,
+  RIGHT_CODE,
+  TestPhone,
+  WRONG_CODE,
+} from "../offline/testing/phone";
+import { beginPairing, completePairing } from "../offline/pairing";
 import { FakeServer } from "../offline/testing/server";
 import { AppRecords } from "./appRecords";
 import { keepingOutcomes } from "./outcomes";
@@ -13,6 +21,8 @@ vi.mock("@noble/curves/ed25519.js", () => import("../offline/testing/nativeEd255
 const ME = { kind: "RIDER", id: "rider-1" } as const;
 const OTHER_RIDER = { kind: "RIDER", id: "rider-2" } as const;
 const SHOP = { kind: "LOCATION", id: "shop-1" } as const;
+
+const NEW_DEVICE = { ...REGISTRATION, deviceId: "22222222-2222-4222-8222-222222222222" };
 
 type Transfer = FieldRecord<"TRANSFER">;
 const take = (parcelId: string): Transfer => ({
@@ -46,7 +56,7 @@ async function riderPhone() {
   const records = new AppRecords(phone.store);
   phone.transport = keepingOutcomes(server, () => records);
   const core = await phone.open();
-  return { phone, server, core, records, book: new ParcelBook(records, core.log, ME.id) };
+  return { phone, server, core, records, book: new ParcelBook(records, core.log, ME) };
 }
 
 const ids = (items: readonly { readonly parcelId: string }[]) => items.map((i) => i.parcelId);
@@ -108,7 +118,7 @@ test("a right code leaves one thing to do, giving the parcel, and that survives 
   const { check, book, phone, parcelId, records } = await withCode();
   await check(RIGHT_CODE, "code");
   expect(ids((await book.read()).toGive)).toEqual([parcelId]);
-  const again = new ParcelBook(records, (await phone.restart()).log, ME.id);
+  const again = new ParcelBook(records, (await phone.restart()).log, ME);
   expect(ids((await again.read()).toGive)).toEqual([parcelId]);
   await again.gave(parcelId, 5);
   await again.gave(parcelId, 9);
@@ -149,6 +159,44 @@ test("a sync that fails keeps every record as waiting", async () => {
   await offline.sync();
   expect((await book.read()).held[0]?.takeState).toBe("WAITING");
   expect((await recordLines(core.log, records, 9)).lines).toMatchObject([{ state: "WAITING" }]);
+});
+
+test("a phone that is paired again still knows what its rider holds, and what became of each record", async () => {
+  const { phone, core, server, records, book: before } = await riderPhone();
+  server.says.set(2, ["conflict", "NOT_HOLDER"]);
+  await core.record(take("a"));
+  await core.record(give("a"));
+  await core.sync();
+  await before.read();
+  phone.clock.now += 1;
+  await core.record(take("b"));
+  await phone.disk.idle();
+  phone.keys.values.clear();
+  await beginPairing(phone.parts);
+  await completePairing(phone.parts, NEW_DEVICE);
+  const again = await phone.open();
+  const book = new ParcelBook(records, again.log, ME);
+  const after = await book.read();
+  expect([ids(after.held), ids(after.refused)]).toEqual([["a", "b"], ["a"]]);
+  expect(after.held[1]?.takeState).toBe("WAITING");
+  const part = await again.left.next(9);
+  if (part) await again.left.accepted(part, 3);
+  expect((await book.read()).held[1]?.takeState).toBe("SENT");
+  await again.record(give("b"));
+  expect(ids((await book.read()).held)).toEqual(["a"]);
+});
+
+test("someone else who pairs the phone sees nothing of what the person before them held", async () => {
+  const { core, phone, records, book } = await riderPhone();
+  await core.record(take("a"));
+  await book.read();
+  await phone.disk.idle();
+  phone.keys.values.clear();
+  await beginPairing(phone.parts);
+  await completePairing(phone.parts, NEW_DEVICE);
+  const again = await phone.open();
+  expect(ids((await new ParcelBook(records, again.log, OTHER_RIDER).read()).held)).toEqual([]);
+  expect((await again.left.next(9))?.events).toHaveLength(1);
 });
 
 test("the server's words are kept only when they are about a numbered record", async () => {

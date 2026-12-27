@@ -146,25 +146,19 @@ export const start = {
   "keyLost.unsent.one": m("{n} record is not sent yet", "Rekodi {n} haijatumwa bado"),
   "keyLost.unsent.other": m("{n} records are not sent yet", "Rekodi {n} hazijatumwa bado"),
   "keyLost.unsent.line": m(
-    "They are still on this phone. Do not delete the app.",
-    "Bado ziko kwenye simu hii. Usifute programu.",
+    "They stay on this phone and go to our office later, from the new pairing. Do not delete the app.",
+    "Zinabaki kwenye simu hii na zitatumwa ofisini kwetu baadaye, baada ya kuunganisha tena. Usifute programu.",
   ),
   "keyLost.gone": m("The records on this phone are gone", "Rekodi kwenye simu hii zimepotea"),
   "keyLost.gone.line": m(
-    "Call support. They ask what you did since the last sync.",
-    "Piga simu ya huduma. Watauliza ulichofanya tangu usawazishaji wa mwisho.",
+    "Call support too. They ask what you did since the last sync.",
+    "Piga simu ya huduma pia. Watauliza ulichofanya tangu usawazishaji wa mwisho.",
   ),
-  "keyLost.send": m("Try to send them", "Jaribu kuzituma"),
+  "keyLost.approve": m(
+    "Our office has to say yes to this phone again. Until then you cannot check codes.",
+    "Ofisi yetu lazima iikubali simu hii tena. Hadi wakati huo huwezi kuhakiki misimbo.",
+  ),
   "keyLost.pair": m("Pair this phone", "Unganisha simu hii"),
-  "keyLost.refused": m("Our system did not take them", "Mfumo wetu haukuzipokea"),
-  "keyLost.refused.line": m(
-    "Support has to help. The records stay on this phone until then.",
-    "Huduma lazima isaidie. Rekodi zinabaki kwenye simu hii hadi wakati huo.",
-  ),
-  "keyLost.noNetwork": m(
-    "Go to a place with network, then try again.",
-    "Nenda mahali penye mtandao, kisha jaribu tena.",
-  ),
   "locked.title": m("Contact support", "Wasiliana na huduma"),
   "locked.what": m("The app cannot open its records", "Programu haiwezi kufungua rekodi zake"),
   "locked.line": m(

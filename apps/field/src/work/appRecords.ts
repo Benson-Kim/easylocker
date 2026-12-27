@@ -1,11 +1,17 @@
 import type { DurableStore, RecordTransaction } from "../offline/ports";
 
 /**
- * What the screens keep beside the log, in the same encrypted store. Pairing again clears it with
- * the log. None of it is ever sent as if it were a signed record.
+ * What the screens keep beside the log, in the same encrypted store. It outlives a lost key, and is
+ * cleared when someone else pairs the phone. None of it is ever sent as if it were a signed record.
  */
-export type AppCollection =
-  "app_parcels" | "app_custody" | "app_outcomes" | "app_visits" | "app_state";
+export const APP_COLLECTIONS = [
+  "app_parcels",
+  "app_custody",
+  "app_outcomes",
+  "app_visits",
+  "app_state",
+] as const;
+export type AppCollection = (typeof APP_COLLECTIONS)[number];
 
 export class AppRecords {
   constructor(private readonly store: DurableStore) {}

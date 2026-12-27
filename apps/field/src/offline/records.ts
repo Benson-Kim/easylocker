@@ -4,10 +4,12 @@ import type { RecordTransaction } from "./ports";
 export const EVENTS = "events";
 export const EVENT_KEYS = "event_keys";
 export const GRANTS = "grants";
+/** What a device with a lost key signed and the server has not got yet. */
+export const LEFT_EVENTS = "left_events";
 const STATE = "state";
 
 export type StateName =
-  "log" | "head" | "anchor" | "standing" | "codes" | "grant_feed" | "last_sync";
+  "log" | "head" | "anchor" | "standing" | "codes" | "grant_feed" | "last_sync" | "left_logs";
 
 const PAGE = 200;
 
@@ -21,6 +23,16 @@ export async function readState<Value>(
 
 export function writeState(tx: RecordTransaction, name: StateName, value: object): Promise<void> {
   return tx.put(STATE, name, JSON.stringify(value));
+}
+
+export async function emptyOut(tx: RecordTransaction, collection: string): Promise<void> {
+  const keys: string[] = [];
+  for await (const { key } of everyRecord(tx, collection)) keys.push(key);
+  for (const key of keys) await tx.delete(collection, key);
+}
+
+export function removeState(tx: RecordTransaction, name: StateName): Promise<void> {
+  return tx.delete(STATE, name);
 }
 
 /** Pads so that text order is number order for every safe integer. */

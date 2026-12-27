@@ -15,6 +15,26 @@ export const records = {
     "Unaweza kuendelea na kazi. Usizime simu.",
   ),
   "records.all": m("All sent", "Zote zimetumwa"),
+  "records.left.one": m(
+    "{n} record from before this phone was paired again",
+    "Rekodi {n} ya kabla ya kuunganisha simu hii tena",
+  ),
+  "records.left.other": m(
+    "{n} records from before this phone was paired again",
+    "Rekodi {n} za kabla ya kuunganisha simu hii tena",
+  ),
+  "records.left.waits": m(
+    "They are safe here and go to our office after it has said yes to this phone. Do not delete the app.",
+    "Ziko salama hapa na zitatumwa ofisini kwetu baada ya kuikubali simu hii. Usifute programu.",
+  ),
+  "records.left.notYet": m(
+    "Our system cannot take them yet. They stay safe here. Do not delete the app, and tell support about them.",
+    "Mfumo wetu bado hauwezi kuzipokea. Zinabaki salama hapa. Usifute programu, na uwaambie huduma kuzihusu.",
+  ),
+  "records.left.refused": m(
+    "Our system did not take them. They stay safe here. Support has to look at them.",
+    "Mfumo wetu haukuzipokea. Zinabaki salama hapa. Huduma lazima izitazame.",
+  ),
   "records.mine": m("See my record", "Ona rekodi yangu"),
   "records.old.one": m("{n} record waits for {age}", "Rekodi {n} inasubiri kwa {age}"),
   "records.old.other": m(

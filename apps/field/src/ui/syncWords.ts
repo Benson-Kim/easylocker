@@ -21,7 +21,7 @@ export function syncWords(
   nowMs: number,
   { t, count, times }: Pick<ReturnType<typeof useText>, "t" | "count" | "times">,
 ): SyncWords {
-  const { pendingCount: n, lastSync, stopped, log } = status;
+  const { pendingCount: n, leftCount: left, lastSync, stopped, log } = status;
   if (stopped !== null || log.state === "DAMAGED") {
     return { tone: "failed", icon: "stop", words: t("sync.stopped") };
   }
@@ -40,6 +40,7 @@ export function syncWords(
     const words = `${count("sync.waiting", n)} ${since}`;
     return { tone: "attention", icon: isOld ? "clock" : "upload", words };
   }
+  if (left > 0) return { tone: "attention", icon: "document", words: count("sync.left", left) };
   if (at === null) return { tone: null, icon: "dash", words: t("sync.nothing") };
   return { tone: null, icon: "tick", words: t("sync.sent", { time: at }) };
 }

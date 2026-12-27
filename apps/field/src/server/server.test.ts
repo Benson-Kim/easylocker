@@ -1,17 +1,20 @@
 import { expect, test } from "vitest";
 
 import { signerFrom, verifierOf } from "../offline/crypto";
+import { beginPairing, completePairing } from "../offline/pairing";
 import { FakeClock, InstantTimer, MemoryKeyStore } from "../offline/testing/fakes";
-import { DEVICE_ID, REGISTRATION, TestPhone } from "../offline/testing/phone";
+import { DEVICE_ID, REGISTRATION, TestPhone, transfer } from "../offline/testing/phone";
 import { isRequestSignedBy } from "../offline/wire/deviceRequest";
 import { AppRecords } from "../work/appRecords";
 import { serverAddress } from "./address";
 import { ApiClient } from "./apiClient";
 import { fetchCodes } from "./fetchCodes";
+import { handInLeft } from "./handInLeft";
 import { pairPhone } from "./pairPhone";
 import { Session } from "./session";
 
 const PATIENCE = 20_000;
+const NEW_DEVICE = { ...REGISTRATION, deviceId: "22222222-2222-4222-8222-222222222222" };
 
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response>;
 
@@ -192,4 +195,54 @@ test("a server that sends the same message for ever is asked once more and then 
   batches.push(await phone.grantBatch([]));
   expect(await fetch()).toBe("REFUSED");
   expect(asked).toEqual([0, 1]);
+});
+
+async function handedIn(answer: (sent: Record<string, unknown>) => Response) {
+  const phone = await TestPhone.paired();
+  const core = await phone.open();
+  for (const name of ["a", "b"]) await core.record(transfer(name));
+  await phone.disk.idle();
+  phone.keys.values.clear();
+  await beginPairing(phone.parts);
+  await completePairing(phone.parts, NEW_DEVICE);
+  const { left } = await phone.open();
+  const key = await phone.signingKeys.find();
+  if (key === null) throw new Error("the new key is there");
+  const { api, calls } = setUp((_, { body }) =>
+    answer(JSON.parse(new TextDecoder().decode(body as Uint8Array)) as Record<string, unknown>),
+  );
+  const { deviceId } = NEW_DEVICE;
+  const signer = signerFrom(key);
+  const { clock, random } = phone;
+  const said = await handInLeft({ api, deviceId, signer, left, clock, random });
+  return { said, calls, left, signer };
+}
+
+test("what a lost key left goes to the server as it is, signed by the key that took its place", async () => {
+  const { said, calls, left, signer } = await handedIn((sent) =>
+    Response.json({ ...sent, acknowledged_through: 2 }),
+  );
+  expect([said, calls.length, await left.next(9)]).toEqual(["NOTHING_LEFT", 1, null]);
+  const { url, init } = calls[0] ?? { url: "", init: {} };
+  expect(url).toBe("https://api.test/device-events/left-behind");
+  const body = init.body as Uint8Array;
+  const sent = JSON.parse(new TextDecoder().decode(body)) as Record<string, unknown>;
+  expect(sent).toMatchObject({ device_id: NEW_DEVICE.deviceId, left_by: DEVICE_ID });
+  const signature = new Headers(init.headers).get("Device-Signature") ?? "";
+  expect(isRequestSignedBy("left-behind", body, signature, signer)).toBe(true);
+  expect(isRequestSignedBy("sync", body, signature, signer)).toBe(false);
+});
+
+test.each([
+  ["NOT_AVAILABLE", () => new Response("{}", { status: 404 })],
+  ["REFUSED", () => problem(409, "old_device_retired")],
+  ["REFUSED", (sent: object) => Response.json({ ...sent, acknowledged_through: 0 })],
+  [
+    "NO_NETWORK",
+    () => Response.json({ batch_id: "another", left_by: "x", acknowledged_through: 2 }),
+  ],
+] as const)("%s keeps every record and asks once", async (expected, answer) => {
+  const { said, calls, left } = await handedIn(answer);
+  expect([said, calls.length]).toEqual([expected, 1]);
+  expect((await left.next(9))?.events).toHaveLength(2);
 });

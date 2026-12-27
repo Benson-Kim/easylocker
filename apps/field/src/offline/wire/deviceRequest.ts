@@ -2,7 +2,7 @@ import type { SignatureVerifier, Signer } from "../ports";
 import { signedProperly } from "../signing";
 
 /** Keeps a request made for one thing from being used for another. */
-export type RequestPurpose = "pair" | "sync" | "grants";
+export type RequestPurpose = "pair" | "sync" | "grants" | "left-behind";
 
 export const SIGNATURE_HEADER = "Device-Signature";
 const REQUEST_DOMAIN = "easylocker/device-request/v1";

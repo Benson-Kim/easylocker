@@ -23,6 +23,7 @@ const HOUR = 60 * MINUTE;
 
 export const WELL: FieldStatus = {
   pendingCount: 0,
+  leftCount: 0,
   oldestUnsyncedAgeMs: null,
   queueAlert: null,
   syncing: false,
@@ -345,17 +346,12 @@ export const states: Readonly<Record<string, State>> = {
   "s2-broken": s("S2-RiderStates", () => (
     <start.PairPhone {...pairing} state={{ kind: "BROKEN", reference: null }} />
   )),
-  "s2-waits": s("S2-RiderStates", () => <start.PairWaits onAskAgain={no} />),
+  "s2-waits": s("S2-RiderStates", () => <start.PairWaits left={0} onAskAgain={no} />),
+  "s2-waits-left": s("new", () => <start.PairWaits left={12} onAskAgain={no} />),
   "s2-another": s("new", () => <start.PhoneOfAnother onOther={no} />),
-  "s2-key-lost": s("new", () => (
-    <start.KeyLost unsent={2} sending="TRIED" onSend={no} onPair={no} />
-  )),
-  "s2-key-lost-clear": s("new", () => (
-    <start.KeyLost unsent={0} sending="NO" onSend={no} onPair={no} />
-  )),
-  "s2-key-lost-gone": s("new", () => (
-    <start.KeyLost unsent={null} sending="NO" onSend={no} onPair={no} />
-  )),
+  "s2-key-lost": s("new", () => <start.KeyLost unsent={2} onPair={no} />),
+  "s2-key-lost-clear": s("new", () => <start.KeyLost unsent={0} onPair={no} />),
+  "s2-key-lost-gone": s("new", () => <start.KeyLost unsent={null} onPair={no} />),
   "s2-locked": s("new", () => (
     <start.StoreLocked deviceId="583f4714-2324-44b1-94ae-7e53d383d769" />
   )),
@@ -1018,6 +1014,19 @@ export const states: Readonly<Record<string, State>> = {
     "S3-More",
     () => <records.WrongClock offsetMs={-26 * HOUR} onSettings={no} onGoOn={no} onBack={no} />,
     { status: { ...waiting(1), clockOffsetMs: -26 * HOUR } },
+  ),
+  "s3-left": s(
+    "new",
+    () => (
+      <records.Records
+        {...list}
+        status={{ ...WELL, leftCount: 12 }}
+        isOnline
+        waiting={[]}
+        handIn="NOT_AVAILABLE"
+      />
+    ),
+    { status: { ...WELL, leftCount: 12 } },
   ),
   "s3-stop": s(
     "S3-Stop",

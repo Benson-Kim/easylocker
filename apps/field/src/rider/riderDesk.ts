@@ -13,6 +13,7 @@ import type { Held } from "../screens/home";
 import type { WorkTime } from "../screens/me";
 import type { ShownRecord } from "../screens/records";
 import type { CodesAnswer, KnownParcel } from "../server/fetchCodes";
+import type { HandInAnswer } from "../server/handInLeft";
 import type { Rider } from "../server/session";
 import { type Answer, answered } from "../work/answer";
 import type { AppRecords } from "../work/appRecords";
@@ -39,6 +40,7 @@ export interface DeskView {
   readonly shift: Answer<Shift> | null;
   readonly time: WorkTime;
   readonly codes: CodesAnswer | null;
+  readonly handIn: HandInAnswer | null;
   readonly notSent: number;
 }
 
@@ -58,6 +60,7 @@ const NOTHING_YET: DeskView = {
   shift: null,
   time: { startedAtMs: null, breakSinceMs: null },
   codes: null,
+  handIn: null,
   notSent: 0,
 };
 
@@ -70,6 +73,7 @@ export interface RiderDeskOptions {
   readonly phone: Pick<Phone, "battery" | "isOnline" | "onNetwork" | "onFront">;
   readonly clock: Clock;
   readonly fetchCodes: () => Promise<CodesAnswer>;
+  readonly handInLeft: () => Promise<HandInAnswer>;
 }
 
 const TIME = "work_time";
@@ -99,7 +103,7 @@ export class RiderDesk {
     this.rider = rider;
     this.server = options.server;
     this.visits = new Visits(records);
-    this.book = new ParcelBook(records, core.log, rider.id);
+    this.book = new ParcelBook(records, core.log, { kind: "RIDER", id: rider.id });
   }
 
   readonly getView = (): DeskView => this.view;
@@ -143,6 +147,9 @@ export class RiderDesk {
       await this.core.sync().catch(() => undefined);
       const codes = await this.options.fetchCodes().catch(() => "REFUSED" as const);
       this.update({ codes });
+      const handIn = await this.options.handInLeft().catch(() => "NO_NETWORK" as const);
+      if (handIn !== this.view.handIn) this.update({ handIn });
+      await this.core.status.refresh();
     }
     await Promise.all([this.loadWork(), this.loadShift()]);
     await this.refresh();

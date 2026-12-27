@@ -21,6 +21,7 @@ import { CountCard, Field, Result, Screen } from "../ui/field";
 import type { IconName } from "../ui/icons";
 import { AsOfTime, CallSupport, useWhen } from "../ui/parts";
 import { Shell } from "../ui/shell";
+import type { HandInAnswer } from "../server/handInLeft";
 import type { RecordLine } from "../work/parcelBook";
 import type { Told } from "../work/ports";
 import type { RecordState } from "../work/recordState";
@@ -63,6 +64,8 @@ export function Records(props: {
   readonly status: FieldStatus;
   readonly isOnline: boolean;
   readonly waiting: readonly ShownRecord[];
+  /** What the server said when it was asked to take what a lost key left behind. */
+  readonly handIn?: HandInAnswer | null;
   readonly onSend: () => unknown;
   readonly onRecord: () => void;
   readonly onClock: () => void;
@@ -80,6 +83,20 @@ export function Records(props: {
   const isOld = age !== null && age > OLD_MS;
   const clock = status.clockOffsetMs !== null && (
     <Row icon="clock" title={t("clock.title")} line={t("clock.fixFirst")} onPress={props.onClock} />
+  );
+  const left = status.leftCount > 0 && (
+    <>
+      <Notice tone="attention" icon="document" title={count("records.left", status.leftCount)}>
+        {t(
+          props.handIn === "NOT_AVAILABLE"
+            ? "records.left.notYet"
+            : props.handIn === "REFUSED"
+              ? "records.left.refused"
+              : "records.left.waits",
+        )}
+      </Notice>
+      {(props.handIn === "NOT_AVAILABLE" || props.handIn === "REFUSED") && <CallSupport />}
+    </>
   );
   if (n === 0) {
     const isKnown = outcome === "IN_SYNC";
@@ -102,6 +119,7 @@ export function Records(props: {
           title={t(isKnown ? "records.all" : "sync.nothing")}
           line={since}
         />
+        {left}
         {clock}
       </Screen>
     );
@@ -165,6 +183,7 @@ export function Records(props: {
           {t("records.storage")}
         </Notice>
       )}
+      {left}
       {clock}
       <Card title={t("records.order")}>
         {props.waiting.map((line) => (

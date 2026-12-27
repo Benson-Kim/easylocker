@@ -84,7 +84,7 @@ Try these by hand:
 | -------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
 | `READY`        | Paired, keys and log present                               | Everything                                             |
 | `NOT_PAIRED`   | Nothing shows that this phone was ever paired              | Pair                                                   |
-| `PAIR_AGAIN`   | Paired once, and a secret is gone. The log opens           | Send what is signed, then pair as a new device         |
+| `PAIR_AGAIN`   | Paired once, and a secret is gone. The log opens           | Pair as a new device. What was not sent is set aside   |
 | `STORE_LOCKED` | The database is on the phone and its key is gone or wrong  | Nothing. The file stays as it is. Support has to help  |
 
 It rejects when the phone cannot tell, for example when secure storage refuses to answer. Show "try again", never a pairing screen.
@@ -107,12 +107,31 @@ const start = await startField({
 
 ## When the signing key or the pairing is lost
 
-1. `startField` returns `PAIR_AGAIN` with the old device, the number of unsent events and an `outbox`.
-2. `outbox.send()` sends them. The events were signed before the loss. The request around them has to be signed too, so today the server refuses it: see Signing requests.
-3. `beginPairing(start.pairing)` makes a new key, proves that it signs correctly, and returns the request for the server. `replaces` names the old device, its key and its last number. It refuses while events are unsent.
-4. `completePairing(start.pairing, registration)` needs a new device id and starts a new log at number 1.
+Every event was signed when it was written. The request around a batch is signed as well, and without its key the phone cannot do that for the old device any more. The records are as good as before; only the envelope is missing. So the new key may bring them.
 
-Each step can be repeated after an interruption. If the server will not take some events, a person has to look at them first. Only then may the caller pass `{ unsentEvents: n }` with the exact number to give up. **That deletes them.** The app has no way yet to set them aside.
+1. `startField` returns `PAIR_AGAIN` with the old device and the number of unsent events. The page says that they are safe and that the office has to say yes to this phone again.
+2. `beginPairing(start.pairing)` makes a new key, proves that it signs correctly, and returns the request for the server. `replaces` names the old device, its key and its last number.
+3. `completePairing(start.pairing, registration)` needs a new device id. In one transaction it sets the unsent events aside, exactly as they were signed, and starts a new log at number 1. Which codes were used on this phone stays known, and so does what the same person holds. If someone else pairs the phone, that list is erased.
+4. `server/handInLeft.ts` offers the old events to the server each time the phone sends, once per time. They are deleted only after the server says that it holds them. Until then every page says "12 older records are still here".
+
+Each step can be repeated after an interruption. Nothing is given up on the way, so a phone that lost its key works again within minutes, with or without the operation below. `unpair` still refuses to drop unsent events, those set aside included, unless it is told their exact number.
+
+### What the server has to accept
+
+`POST /device-events/left-behind`. It does not exist yet, so today the phone hears 404 and keeps the records.
+
+```json
+{ "batch_id": "…", "device_id": "the new device", "left_by": "the old device", "sent_at_ms": 0, "events": [] }
+```
+
+- `Device-Signature` is made as for a sync, with the key of `device_id` and the purpose `left-behind`. No session.
+- Accept it only when `device_id` was registered with `replaces.deviceId` equal to `left_by`, for the same owner. `device_id` may still be `REGISTERED`. An unknown or revoked one gets the same 401 as a wrong signature.
+- Check every event against the **old** device's key and chain, as in a sync. Refuse the whole batch when one is not genuine or has a number above `replaces.lastSequence`, and let it take no number. The sender has not proved the old key, so it must not be able to put anything on that device's record.
+- Judge them as events of the old device from before the loss. For that, set the revocation point at the approval to `replaces.lastSequence` and not to the highest number held. Today everything that arrives after the approval is a conflict, `REVOKED_DEVICE`.
+- Answer with `batch_id`, `left_by`, `acknowledged_through` for the old device, and `results`. A repeat changes nothing.
+- Show the approver how many events are still missing, and open the exception about lost events only when they have not come after `custody.gap_alert_hours`.
+
+A wrong implementation is easy to make: the present `POST /device-events` ignores fields that it does not know, and would store the old events as unreadable ones of the new device. That is why this has its own address.
 
 If the database key is lost as well, the state is `STORE_LOCKED` and nothing can be sent. With `expo-secure-store` this is likely, because one fault can take all its values together. There is no way out of this state in the app: clearing the app's data makes the phone usable and destroys the events. Support should decide that, never the rider.
 
@@ -166,7 +185,7 @@ Now, with the present key store:
 | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | Fill the storage, then pair                                                                | An error, never success. Pairing works once there is room                  |
 | Pair, record, kill the app, delete only `field-offline-core-database_key` (rooted)         | `STORE_LOCKED`, file unchanged. Putting the value back opens it            |
-| Pair, record 20 events offline, delete the signing seed (rooted)                           | `PAIR_AGAIN`, 20 sent, paired as a new device in under 10 minutes          |
+| Pair, record 20 events offline, delete the signing seed (rooted)                           | `PAIR_AGAIN`, paired as a new device in under 10 minutes, 20 older records kept |
 | Restart the Keystore process on Android 11 while the app is open                           | Never `NOT_PAIRED`, never a new database key                               |
 | Open the database with a wrong key in the SQLCipher build                                  | Result code 26, so `STORE_LOCKED` and not a general error                  |
 | First start on a new phone, twice                                                          | One key, one database, and the folder check gives no error                 |
@@ -190,8 +209,6 @@ With the Keystore module as well:
 ## Signing requests
 
 The server takes pairing and sync requests only when the device has signed them. `src/offline/wire/deviceRequest.ts` signs them and `adapters/httpSyncTransport.ts` sends the same bytes. `deviceRequest.test.ts` proves it against every `request_signature` in `fixtures/`.
-
-A phone that lost its key cannot sign, so it cannot send what is left in its old log either. The `outbox` then ends as `REFUSED`, the log stays, and a person at support has to help.
 
 | Request               | Purpose | Key                                            | Also needed                                  |
 | --------------------- | ------- | ---------------------------------------------- | -------------------------------------------- |
@@ -233,8 +250,8 @@ Built in `apps/api/app/features/devices`. When it pairs, the app may also send `
 1. **Register a key.** Take `key`, `claimedProtection` and `replaces`. Store the claim apart from anything an attestation proves. Return a device id, the platform's key and a verifier key. The same public key sent again returns the same device, because the answer can be lost.
 2. **Never put a new key on an old device id.** A new key is a new device record with its own log from number 1. The app refuses a registration that reuses the old id.
 3. **Prove who is asking before accepting `replaces`.** The request is not signed by the old key, which is gone. Ask for a signed-in person and a second proof, such as a supervisor. The old device must belong to the same person or shop.
-4. **Retire the old record in the same transaction**, with the reason `KEY_LOST`, the time and who approved it. Revoke its access grants. Use the highest number the server holds as the revocation point.
-5. **Compare `lastSequence` with that number.** A higher one means events were given up on the phone: open one custody exception that names the first and the last missing number. Null means the old log is gone: open one for the device.
-6. **Keep taking the old device's events after the loss**, up to the moment it is retired. The signed-in person sends them, and the signature proves the device. Later ones are kept and go to review.
+4. **Retire the old record in the same transaction**, with the reason `KEY_LOST`, the time and who approved it. Revoke its access grants. Use `replaces.lastSequence` as the revocation point, or the highest number held when that is null.
+5. **Compare `lastSequence` with what is held.** A higher one means that the phone still has events to hand in: see "What the server has to accept". Null means the old log is gone: open one custody exception for the device.
+6. **Keep taking the old device's events after the loss**, up to `lastSequence`, from the phone that took its place. The signature on each event proves the device. Later ones are kept and go to review.
 7. **Do not treat a loss as fraud.** Count losses by phone model and app version.
 8. **Give support a view** of phones that stopped sending. A phone in `STORE_LOCKED` cannot report it.

@@ -55,6 +55,8 @@ export const common = {
   "sync.sending.other": m("Sending {n}", "Inatuma {n}"),
   "sync.clock.one": m("Clock is wrong. {n} waiting", "Saa si sahihi. {n} inasubiri"),
   "sync.clock.other": m("Clock is wrong. {n} waiting", "Saa si sahihi. {n} zinasubiri"),
+  "sync.left.one": m("{n} older record is still here", "Rekodi {n} ya zamani bado iko hapa"),
+  "sync.left.other": m("{n} older records are still here", "Rekodi {n} za zamani bado ziko hapa"),
   "sync.stopped": m("Recording has stopped. Call support", "Kurekodi kumesimama. Piga huduma"),
   "sync.unread": m("Cannot read this phone’s records", "Rekodi za simu hii hazisomeki"),
   "record.sent": m("Sent", "Imetumwa"),

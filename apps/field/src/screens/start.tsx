@@ -257,8 +257,8 @@ export function PairPhone(props: {
 }
 
 /** A second phone, or one in place of a lost one, works once someone else has agreed. */
-export function PairWaits(props: { readonly onAskAgain: () => unknown }) {
-  const { t } = useText();
+export function PairWaits(props: { readonly left: number; readonly onAskAgain: () => unknown }) {
+  const { t, count } = useText();
   return (
     <Screen
       title={t("app.name")}
@@ -278,59 +278,48 @@ export function PairWaits(props: { readonly onAskAgain: () => unknown }) {
       <Notice tone="neutral" icon="info" title={t("pairWait.old")}>
         {t("pairWait.old.line")}
       </Notice>
+      {props.left > 0 && (
+        <Notice tone="attention" icon="document" title={count("records.left", props.left)}>
+          {t("records.left.waits")}
+        </Notice>
+      )}
     </Screen>
   );
 }
 
 export function KeyLost(props: {
+  /** Null when the log is gone as well, so nobody can tell. */
   readonly unsent: number | null;
-  readonly sending: "NO" | "TRIED" | "NO_NETWORK";
-  readonly onSend: () => unknown;
   readonly onPair: () => unknown;
 }) {
   const { t, count } = useText();
-  const isClear = props.unsent === 0;
+  const { unsent } = props;
   return (
     <Screen
       title={t("keyLost.title")}
       hasSync={false}
       footer={
-        isClear ? (
+        <>
           <Button icon="device" label={t("keyLost.pair")} onPress={props.onPair} />
-        ) : (
-          <>
-            {props.unsent !== null && (
-              <Button icon="sync" label={t("keyLost.send")} onPress={props.onSend} />
-            )}
-            <CallSupport />
-          </>
-        )
+          {unsent !== 0 && <CallSupport />}
+        </>
       }
     >
       <Notice tone="attention" icon="lock" title={t("keyLost.what")}>
         {t("keyLost.notYou")}
       </Notice>
-      {isClear && <Words>{t("keyLost.nothing")}</Words>}
-      {props.unsent === null && (
+      {unsent === 0 && <Words>{t("keyLost.nothing")}</Words>}
+      {unsent === null && (
         <Notice tone="failed" icon="wrong" title={t("keyLost.gone")}>
           {t("keyLost.gone.line")}
         </Notice>
       )}
-      {props.unsent !== null && !isClear && (
-        <Notice tone="attention" icon="upload" title={count("keyLost.unsent", props.unsent)}>
+      {unsent !== null && unsent > 0 && (
+        <Notice tone="attention" icon="document" title={count("keyLost.unsent", unsent)}>
           {t("keyLost.unsent.line")}
         </Notice>
       )}
-      {props.sending === "TRIED" && (
-        <Notice tone="failed" icon="wrong" title={t("keyLost.refused")} isAnnounced>
-          {t("keyLost.refused.line")}
-        </Notice>
-      )}
-      {props.sending === "NO_NETWORK" && (
-        <Notice tone="attention" icon="offline" title={t("fetch.noNetwork")} isAnnounced>
-          {t("keyLost.noNetwork")}
-        </Notice>
-      )}
+      <Words>{t("keyLost.approve")}</Words>
       <Words>{t("start.paper")}</Words>
     </Screen>
   );

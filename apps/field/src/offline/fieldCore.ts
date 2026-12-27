@@ -2,6 +2,7 @@ import { type CodeCheck, CodeDesk, type CodeResult } from "./codeDesk";
 import { newId } from "./crypto";
 import { EventLog } from "./eventLog";
 import { GrantVault } from "./grantVault";
+import { LeftBehind } from "./leftBehind";
 import type { Pairing } from "./pairing";
 import type { Clock, DurableStore, RandomSource, SyncTransport, Timer } from "./ports";
 import { type FieldRecord, type RecordableKind, Recorder } from "./recorder";
@@ -30,6 +31,7 @@ export class FieldCore {
     readonly log: EventLog,
     readonly grants: GrantVault,
     readonly status: StatusFeed,
+    readonly left: LeftBehind,
   ) {}
 
   static async open(options: FieldCoreOptions): Promise<FieldCore> {
@@ -57,6 +59,7 @@ export class FieldCore {
       log,
       grants,
       status,
+      new LeftBehind(store),
     );
   }
 

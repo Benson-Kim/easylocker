@@ -18,7 +18,7 @@ One rule shapes the rest: **a promise that resolves means the record is on disk.
 | `statusFeed.ts`                  | Subscribable snapshot for screens (fits `useSyncExternalStore`)                                                       |
 | `startField.ts`                  | The way in: ready, not paired, pair again, or store locked                                                            |
 | `pairing.ts`, `pairingMarker.ts` | Creates the keys and the empty log, tells a lost pairing from none, names the old device when a phone is paired again |
-| `retiredOutbox.ts`               | Sends what a lost key signed                                                                                          |
+| `leftBehind.ts`                  | What a lost key signed and the server lacks: kept as it is, handed in part by part                                    |
 | `signing.ts`                     | Checks every signature and tries again a fixed number of times                                                        |
 | `checkedKeyStore.ts`             | Turns a secret that was not kept into an error                                                                        |
 | `softwareSigningKeys.ts`         | The present signing key, in app memory                                                                                |
@@ -44,7 +44,7 @@ Android backup is off, and explicit rules exclude everything from cloud backup a
 
 ### Records in the store
 
-`collection`, `key`, `value` (JSON). Collections: `events` (zero-padded sequence), `event_keys` (idempotency key to sequence), `grants` (grant id), `state` (named values: `log`, `head`, `anchor`, `standing`, `codes`, `grant_feed`, `last_sync`).
+`collection`, `key`, `value` (JSON). Collections: `events` (zero-padded sequence), `event_keys` (idempotency key to sequence), `grants` (grant id), `left_events` (old device and sequence, what a lost key left), `state` (named values: `log`, `head`, `anchor`, `standing`, `codes`, `grant_feed`, `last_sync`, `left_logs`).
 
 ## How an event is written
 
@@ -54,17 +54,18 @@ A code check adds two things to the same transaction: the attempt or the used ma
 
 ## Invariants
 
-| Invariant                                                                        | Enforced by                                                                          |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| A reported event is on disk                                                      | Resolve only after commit; `synchronous=FULL`, read back when the store opens        |
-| A number is used once                                                            | Primary key on the sequence, exclusive transaction, head read from disk              |
-| The chain verifies                                                               | Signature checked before commit; hash chain and record checksum walked at start      |
-| Same key, one event                                                              | Primary key on the idempotency key; a different record under the same key is refused |
-| Unacknowledged events are never deleted                                          | Retention stops at the acknowledged number                                           |
-| A code works once on this device; attempts survive restart                       | Shared rule, its state saved in the same transaction                                 |
-| A database is never given a new key                                              | `openStore` makes one only when no part of a database exists                         |
-| One device id, one key                                                           | Pairing after a loss makes a new key and refuses the old device id                   |
-| Only a checked code can produce `HANDOVER` or `RETURN_HANDOVER`, or name a grant | The recorder refuses both                                                            |
+| Invariant                                                                        | Enforced by                                                                                      |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| A reported event is on disk                                                      | Resolve only after commit; `synchronous=FULL`, read back when the store opens                    |
+| A number is used once                                                            | Primary key on the sequence, exclusive transaction, head read from disk                          |
+| The chain verifies                                                               | Signature checked before commit; hash chain and record checksum walked at start                  |
+| Same key, one event                                                              | Primary key on the idempotency key; a different record under the same key is refused             |
+| Unacknowledged events are never deleted                                          | Retention stops at the acknowledged number                                                       |
+| A code works once on this device; attempts survive restart                       | Shared rule, its state saved in the same transaction                                             |
+| A database is never given a new key                                              | `openStore` makes one only when no part of a database exists                                     |
+| What a lost key signed is never deleted before the server has it                 | Set aside in the transaction that starts the new log; deleted only up to the number acknowledged |
+| One device id, one key                                                           | Pairing after a loss makes a new key and refuses the old device id                               |
+| Only a checked code can produce `HANDOVER` or `RETURN_HANDOVER`, or name a grant | The recorder refuses both                                                                        |
 
 ## Failure modes
 
@@ -73,7 +74,7 @@ A code check adds two things to the same transaction: the attempt or the used ma
 | Power or storage fails before the commit                                                                      | Rejects. Nothing is stored. Same key again writes it                                                                                                                                      |
 | Power fails during or after the commit                                                                        | The caller sees an error or nothing. Same key again returns the stored event                                                                                                              |
 | Storage full                                                                                                  | `STORAGE_FULL`. Nothing is stored and no code outcome is shown. Unsent events are untouched                                                                                               |
-| Signing key or pairing gone                                                                                   | `PAIR_AGAIN`. No recording. Signed events can still be sent, then the phone pairs as a new device                                                                                         |
+| Signing key or pairing gone                                                                                   | `PAIR_AGAIN`. No recording until the phone is paired as a new device. Unsent events are set aside in the same transaction and handed in by the new key                                    |
 | Database key gone or wrong while the database exists                                                          | `STORE_LOCKED`. No recording, no new key, the file stays as it is                                                                                                                         |
 | A secret is not saved                                                                                         | `KEY_NOT_SAVED` or `STORAGE_FAILED`. The step fails and can be repeated                                                                                                                   |
 | The key signs wrongly three times                                                                             | `SIGNING_FAILED`. Nothing is stored. During pairing, the key is not registered                                                                                                            |

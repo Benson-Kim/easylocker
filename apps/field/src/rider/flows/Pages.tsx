@@ -477,6 +477,7 @@ function useLines(limit: number) {
 
 function RecordsPage() {
   const { desk, go } = useApp();
+  const { handIn } = useDesk();
   const status = useStatus();
   const isOnline = useOnline();
   const found = useLines(PAGE);
@@ -486,6 +487,7 @@ function RecordsPage() {
       status={status}
       isOnline={isOnline}
       waiting={waiting}
+      handIn={handIn}
       onSend={() => desk.wake()}
       onRecord={() => go.open({ name: "myRecord" })}
       onClock={() => go.open({ name: "clock" })}

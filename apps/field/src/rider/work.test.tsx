@@ -403,6 +403,42 @@ test("a new phone: sign in, pair, read what is recorded, and work", async () => 
   await again.see("You are holding nothing");
 });
 
+test("a phone that lost its key says so, pairs again, and keeps both the bag and the old records", async () => {
+  const world = await sampleWorld();
+  const { device } = world;
+  world.phone.setOnline(false);
+  const before = onScreen(world);
+  await before.pressTab("Holding");
+  await before.press(/4820 5528 31074/);
+  await before.press("I am at the door");
+  await before.press("Start the hand-over");
+  await before.press("Not safe");
+  await before.see("It is saved: “not safe”");
+  await before.settle();
+  const waiting = (await device.provenEvents()).filter(({ kind }) => kind === "ATTEMPT_FAILED");
+  expect(waiting).toHaveLength(1);
+  cleanup();
+  device.keys.values.delete("signing_seed");
+  world.phone.setOnline(true);
+  const environment = {
+    ...world.restarted(),
+    fetch: async (url: RequestInfo | URL) =>
+      new URL(String(url)).pathname === "/devices"
+        ? Response.json({ ...REGISTRATION, deviceId: "22222222-2222-4222-8222-222222222222" })
+        : new Response("{}", { status: 404 }),
+  };
+  world.sync.events.clear();
+  const app = onScreen(world, environment);
+  await app.see("This phone lost its security key");
+  await app.see("1 record is not sent yet");
+  await app.press("Pair this phone");
+  await app.press(/Use this phone|Pair/);
+  await app.see("2parcels with you");
+  await app.see("1 older record is still here");
+  await app.press(/1 older record is still here/);
+  await app.see("Our system cannot take them yet. They stay safe here.");
+});
+
 test("a second person cannot work on a phone that signs for someone else", async () => {
   const world = await sampleWorld();
   const other = { id: "rider-2", name: "Someone Else", worksFor: null };
