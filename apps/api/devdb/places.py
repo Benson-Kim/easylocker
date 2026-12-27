@@ -1,5 +1,5 @@
 from collections.abc import Callable, Collection, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from typing import Any, TypeVar
 from uuid import UUID, uuid4
@@ -70,9 +70,8 @@ class Places:
         user, organisation = UUID(caller.user_id), UUID(caller.organisation_id)
         self._enrol(user, organisation, known=organisation_id is not None)
         access = Access(own=frozenset(own), everywhere=frozenset(everywhere))
-        self.directory.people[user] = Actor.person(
-            user, organisation, access=access, signed_in_at=ALWAYS_FRESH
-        )
+        person = Actor.person(user, organisation, access=access)
+        self.directory.people[user] = replace(person, signed_in_at=ALWAYS_FRESH)
         return caller
 
     def _enrol(self, user: UUID, organisation: UUID, *, known: bool) -> None:
