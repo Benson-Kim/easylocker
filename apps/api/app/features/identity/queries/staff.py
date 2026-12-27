@@ -21,6 +21,7 @@ from app.features.identity.tables import (
     MemberRow,
     OrganisationRow,
     RoleRow,
+    StaffNoticeRow,
     StaffRequestRow,
     UserRow,
 )
@@ -35,6 +36,7 @@ ACTIVE = MemberStatus.ACTIVE.value
 INVITED = MemberStatus.INVITED.value
 REMOVED = MemberStatus.REMOVED.value
 DIGITS_OF_A_PHONE = 4
+MOST_COUNTED = 100
 DIGITS_OF_A_WHOLE_NUMBER = 9
 """Written at home it starts with a 0 that the stored number does not have."""
 
@@ -140,6 +142,31 @@ class StaffConflict:
     full_name: str
     staff_roles: list[StaffRole]
     organisations: list[OrganisationBesides]
+
+
+@dataclass(frozen=True)
+class StaffNoticeCard:
+    """request_id leads to who was given which role, and why."""
+
+    id: UUID
+    version: int
+    kind: str
+    person_id: UUID
+    person_name: str
+    request_id: UUID | None
+    created_at: datetime
+    seen_by: UUID | None
+    seen_by_name: str | None
+    seen_at: datetime | None
+
+
+@dataclass(frozen=True)
+class StaffNoticePage:
+    """waiting counts what nobody has seen yet, up to MOST_COUNTED."""
+
+    waiting: int
+    items: list[StaffNoticeCard]
+    next_cursor: str | None
 
 
 def _memberships(*conditions: ColumnElement[bool]) -> Select[tuple[UUID]]:
@@ -276,6 +303,53 @@ class StaffQueries:
             shown = _person(person, held[person.id]) if person and held[person.id] else None
             cards.append(_card(row, shown, names, now))
         return cards
+
+    def notices(self, actor: Actor, seen: bool | None, request: PageRequest) -> StaffNoticePage:
+        """Newest first. Nobody is shown what is about themselves."""
+        self._policy.approve_staff(actor)
+        row, others = StaffNoticeRow, StaffNoticeRow.person_id != actor.id
+        statement = select(row)
+        if seen is not None:
+            statement = statement.where(row.seen_at.is_not(None) if seen else row.seen_at.is_(None))
+        found = fetch_page(
+            self._database,
+            within(statement, row, others),
+            request,
+            created_at=row.created_at,
+            row_id=row.id,
+        )
+        unseen = select(row.id).where(row.seen_at.is_(None)).limit(MOST_COUNTED)
+        waiting = len(self._database.scalars(within(unseen, row, others)).all())
+        return StaffNoticePage(waiting, self._notice_cards(found.items), found.next_cursor)
+
+    def notice(self, actor: Actor, notice_id: UUID) -> StaffNoticeCard:
+        self._policy.approve_staff(actor)
+        mine = and_(StaffNoticeRow.id == notice_id, StaffNoticeRow.person_id != actor.id)
+        statement = within(select(StaffNoticeRow), StaffNoticeRow, mine)
+        row = self._database.scalars(
+            statement.execution_options(populate_existing=True)
+        ).one_or_none()
+        if row is None:
+            raise NotFound("Notice not found.")
+        return self._notice_cards([row])[0]
+
+    def _notice_cards(self, rows: Sequence[StaffNoticeRow]) -> list[StaffNoticeCard]:
+        names = self._names({row.person_id for row in rows} | {row.seen_by for row in rows})
+        return [
+            StaffNoticeCard(
+                id=row.id,
+                version=row.version,
+                kind=row.kind,
+                person_id=row.person_id,
+                person_name=names[row.person_id],
+                request_id=row.request_id,
+                created_at=row.created_at,
+                seen_by=row.seen_by,
+                seen_by_name=names.get(row.seen_by) if row.seen_by else None,
+                seen_at=row.seen_at,
+            )
+            for row in rows
+        ]
 
     def conflicts(self, actor: Actor, request: PageRequest) -> Listing[StaffConflict]:
         """Neither can begin any more. Those who had both before keep them until somebody ends

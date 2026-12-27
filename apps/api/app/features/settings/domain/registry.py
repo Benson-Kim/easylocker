@@ -352,6 +352,22 @@ STAFF_IDLE_MINUTES = SettingKey(
     60,
     in_use=True,
 )
+STAFF_LOOKS_TOLD_AFTER = SettingKey(
+    "staff.looks_told_after",
+    "How many parcels and searches one person of the staff opens in an hour before their"
+    " colleagues are told.",
+    WholeNumber(20, 5000),
+    200,
+    in_use=True,
+)
+STAFF_LOOKS_AT_MOST = SettingKey(
+    "staff.looks_at_most",
+    "The most parcels and searches one person of the staff may open in an hour. A parcel they"
+    " have open already goes on.",
+    WholeNumber(50, 10_000),
+    400,
+    in_use=True,
+)
 SELLERS_MAX_DECLARED_VALUE = SettingKey(
     "sellers.max_declared_value",
     "The most a seller may declare one parcel to be worth, in the quote currency.",
@@ -504,6 +520,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     SELLERS_STAFFED_FIRST_PARCELS,
     STAFF_FRESH_MINUTES,
     STAFF_IDLE_MINUTES,
+    STAFF_LOOKS_AT_MOST,
+    STAFF_LOOKS_TOLD_AFTER,
     PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS,
     PAY_ON_DELIVERY_GIVE_UP_AFTER_DAYS,
     PAY_ON_DELIVERY_MAX_CLAIMS,

@@ -24,6 +24,7 @@ from app.features.identity.adapters.secrets import (
     RandomTokens,
 )
 from app.features.identity.adapters.sign_in_log import LoggedRefusals
+from app.features.identity.adapters.staff_notices import SqlStaffNotices
 from app.features.identity.adapters.staff_requests import (
     SqlStaffRequests,
     StaffRulesFromSettings,
@@ -34,25 +35,34 @@ from app.features.identity.commands.documents import DocumentCommands
 from app.features.identity.commands.emergency import NamingSomebody
 from app.features.identity.commands.emergency_admin import EmergencyAdminCommands
 from app.features.identity.commands.first_admin import FirstAdminCommands
+from app.features.identity.commands.looks import LookRules, Looks, ManyLooks
 from app.features.identity.commands.members import MemberCommands
 from app.features.identity.commands.organisations import OrganisationCommands
 from app.features.identity.commands.review import SellerReviews
 from app.features.identity.commands.sign_in import PasswordCheck, SignInCommands
+from app.features.identity.commands.staff_notices import StaffNoticeCommands
 from app.features.identity.commands.staff_requests import StaffRequestCommands
 from app.features.identity.commands.throttle import Quota, SignInThrottle
 from app.features.identity.domain.emergency import NamedPerson
 from app.features.identity.domain.notices import Notice
 from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind, Role
+from app.features.identity.domain.staff import APPROVERS
 from app.features.identity.events import NOTICE_DUE
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
-from app.features.identity.queries import IdentityQueries, staff_hold
+from app.features.identity.queries import IdentityQueries, holders_of_staff_role, staff_hold
 from app.features.identity.queries.staff import StaffQueries
-from app.features.settings.queries import STAFF_IDLE_MINUTES, SqlSettingValues
+from app.features.settings.queries import (
+    STAFF_IDLE_MINUTES,
+    STAFF_LOOKS_AT_MOST,
+    STAFF_LOOKS_TOLD_AFTER,
+    SqlSettingValues,
+)
 from app.shared.access import Permission
 from app.shared.clock import Clock
 from app.shared.limits import RateLimiter
 from app.shared.ports import Subject
+from app.shared.request_context import RequestContext
 from app.shared.secret import Secret
 from app.shared.settings import Settings
 from app.shared.uow import Transactions, UnitOfWork
@@ -179,6 +189,7 @@ class Identity:
             self.policy,
             self.quota,
             SqlStaffRequests(uow.session),
+            SqlStaffNotices(uow.session),
             _staff_rules(uow),
         )
 
@@ -192,6 +203,30 @@ class Identity:
             self.policy,
         )
 
+    def looks(self, transactions: Transactions, limiter: RateLimiter) -> Looks:
+        def rules(now: datetime) -> LookRules:
+            with transactions.sessions() as session:
+                keys = (STAFF_LOOKS_TOLD_AFTER, STAFF_LOOKS_AT_MOST)
+                found = SqlSettingValues(session).values(keys, now)
+            return LookRules(*(found[key.name] for key in keys))
+
+        def tell_others(context: RequestContext, person_id: UUID, looks: int) -> None:
+            with transactions.begin(context) as uow:
+                ManyLooks(
+                    uow.context,
+                    SqlUsers(uow.session),
+                    SqlStaffNotices(uow.session),
+                    uow.audit,
+                    lambda about: _tell_approvers(uow, about, Notice.MANY_PARCELS),
+                ).notice(person_id, looks)
+
+        return Looks(limiter, rules, tell_others)
+
+    def staff_notices(self, uow: UnitOfWork) -> StaffNoticeCommands:
+        return StaffNoticeCommands(
+            uow.context, SqlStaffNotices(uow.session), uow.audit, self.policy
+        )
+
     def emergency_admin(self, uow: UnitOfWork) -> EmergencyAdminCommands:
         return EmergencyAdminCommands(
             uow.context,
@@ -200,6 +235,7 @@ class Identity:
             SqlOrganisations(uow.session),
             SqlMemberships(uow.session),
             SqlStaffRequests(uow.session),
+            SqlStaffNotices(uow.session),
             self.passwords,
             uow.audit,
             uow.outbox,
@@ -241,6 +277,14 @@ def signed_in_recently(uow: UnitOfWork, token: Secret) -> bool:
     """For a change that a stolen or forgotten sign-in must not be enough for."""
     session = SqlSessions(uow.session).by_token_locked(RandomTokens().hash(token))
     return session is not None and session.is_fresh(uow.context.now())
+
+
+def _tell_approvers(uow: UnitOfWork, about: UUID, notice: Notice) -> None:
+    """Everyone who can approve a colleague, but not the person it is about."""
+    for person_id in holders_of_staff_role(uow.session, APPROVERS):
+        if person_id != about:
+            payload = {"notice": notice.value}
+            uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
 
 
 def tell_till_changed(uow: UnitOfWork, seller_id: UUID) -> int:
