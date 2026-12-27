@@ -1,4 +1,5 @@
 import { accountScreen } from "./account";
+import { balanceScreen } from "./balance";
 import { bookingScreen } from "./booking";
 import { casesScreen } from "./cases";
 import { draftsScreen } from "./drafts";
@@ -10,12 +11,14 @@ import { notificationsScreen } from "./notifications";
 import { organisationScreen } from "./organisation";
 import { parcelDetailScreen } from "./parcelDetail";
 import { parcelListScreen } from "./parcelList";
+import { payFeeScreen } from "./payFee";
 import { payOnDeliveryScreen } from "./payOnDelivery";
 import { recipientsScreen } from "./recipients";
 import { registrationScreen } from "./registration";
 import { registrationStatusScreen } from "./registrationStatus";
 import { returnsScreen } from "./returns";
 import { signInScreen } from "./signIn";
+import { statementsScreen } from "./statements";
 import { teamScreen } from "./team";
 import type { DemoScreen, DemoState } from "./types";
 
@@ -34,7 +37,10 @@ export const demoScreens = {
   C5: returnsScreen,
   C6: casesScreen,
   C7: notificationsScreen,
+  D1: payFeeScreen,
+  D2: balanceScreen,
   D3: payOnDeliveryScreen,
+  D4: statementsScreen,
   E1: organisationScreen,
   E2: teamScreen,
   E3: notificationChoicesScreen,
@@ -78,6 +84,9 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/organisation$/, { isSellersOnly: true, id: "E1" }],
   [/^\/organisation\/till$/, { isSellersOnly: true, id: "E1", state: "changeTill" }],
   [/^\/organisation\/edit$/, { isSellersOnly: true, id: "E1", state: "editDetails" }],
+  [/^\/money$/, { isSellersOnly: true, id: "D2" }],
+  [/^\/money\/pay$/, { isSellersOnly: true, id: "D1" }],
+  [/^\/money\/statements$/, { isSellersOnly: true, id: "D4" }],
   [/^\/team$/, { isSellersOnly: true, id: "E2" }],
   [/^\/account$/, { id: "E4" }],
   [/^\/account\/password$/, { id: "E4", state: "password" }],

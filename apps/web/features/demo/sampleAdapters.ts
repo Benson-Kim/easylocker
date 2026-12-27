@@ -1,7 +1,6 @@
 import type { ParcelListPort, ParcelPage } from "../parcels/port";
-import type { PaymentStatusPort } from "../payment/port";
 import { never, refusal } from "./outcomes";
-import { DEMO_NOW, samplePages, samplePayment } from "./sampleData";
+import { samplePages } from "./sampleData";
 
 export type ListOutcome = "fresh" | "lastSync" | "stale" | "empty" | "loading" | "failed";
 
@@ -28,7 +27,3 @@ export function sampleParcelList(outcome: ListOutcome): ParcelListPort {
     },
   };
 }
-
-export const samplePaymentStatus: PaymentStatusPort = {
-  check: () => Promise.resolve({ ...samplePayment, asOf: DEMO_NOW }),
-};

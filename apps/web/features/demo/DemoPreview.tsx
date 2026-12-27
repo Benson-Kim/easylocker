@@ -11,18 +11,18 @@ import { canOpen, menuFor } from "../../lib/navigation/menu";
 import { BookingConflict } from "../booking-edit/BookingConflict";
 import { noFilters } from "../parcels/model";
 import { ParcelList } from "../parcels/ParcelList";
-import { PaymentStatus } from "../payment/PaymentStatus";
+import { PayFee } from "../fee-payment/PayFee";
 import { AppShell } from "../shell/AppShell";
 import { currentOrganisation } from "../shell/model";
 import { NoPermission } from "../shell/NoPermission";
 import { DemoSignedOut } from "./DemoSignedOut";
 import { NotBuilt } from "./NotBuilt";
-import { sampleParcelList, samplePaymentStatus } from "./sampleAdapters";
+import { sampleParcelList } from "./sampleAdapters";
+import { checkingPayment, feesDue } from "./sampleFees";
 import {
   demoClock,
   sampleEdit,
   sampleEditedParcel,
-  samplePayment,
   sampleSession,
   sampleSync,
   sampleUnsent,
@@ -72,7 +72,7 @@ function DemoPage({ selection }: { selection: DemoSelection }) {
   if (place === null) {
     if (scenario.content === "crash") return <Crash />;
     if (scenario.content === "payment") {
-      return <PaymentStatus port={samplePaymentStatus} initial={samplePayment} />;
+      return <PayFee port={checkingPayment} purpose={feesDue} online />;
     }
     if (scenario.content === "bookingConflict") {
       return <BookingConflict {...sampleEditedParcel} edit={sampleEdit} />;

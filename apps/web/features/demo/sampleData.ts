@@ -4,7 +4,6 @@ import type { Money } from "../../lib/format/values";
 import type { RoleKey } from "../../lib/navigation/roles";
 import type { BookingEdit } from "../booking-edit/model";
 import type { ParcelPage, UnsentBooking } from "../parcels/port";
-import type { PaymentSnapshot } from "../payment/port";
 import type { Session, SessionOrganisation } from "../shell/model";
 import { samplePermissions } from "./samplePermissions";
 
@@ -17,7 +16,7 @@ const openedAt = systemClock();
 /** Starts at the sample time and then runs, because some of what pages do depends on time passing. */
 export const demoClock: Clock = () => DEMO_NOW + systemClock() - openedAt;
 
-const kes = (shillings: number): Money => ({ minor: shillings * 100, currency: "KES" });
+export const kes = (shillings: number): Money => ({ minor: shillings * 100, currency: "KES" });
 
 function organisation(id: string, name: string, roles: readonly RoleKey[]): SessionOrganisation {
   return {
@@ -231,15 +230,6 @@ export const sampleEdit: BookingEdit = {
 export const sampleEditedParcel = {
   trackingNumber: "4821664020874",
   recipientName: "Brian Mutua",
-};
-
-export const samplePayment: PaymentSnapshot = {
-  status: "UNKNOWN",
-  asOf: at("14:11"),
-  amount: kes(380),
-  recipientName: "Brian Mutua",
-  promptSentAt: at("14:02"),
-  reference: "P3HX8RTC",
 };
 
 export const SAMPLE_ERROR_REFERENCE = "E7K4MQ29";

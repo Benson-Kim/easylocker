@@ -6,13 +6,7 @@ import { formatReference } from "../../lib/format/reference";
 import { createTimeFormat } from "../../lib/format/values";
 import { parcelRow } from "../parcels/model";
 import { createTranslator } from "../../lib/i18n/translate";
-import {
-  DEMO_TIME_ZONE,
-  samplePages,
-  samplePayment,
-  sampleSession,
-  sampleSync,
-} from "./sampleData";
+import { DEMO_TIME_ZONE, samplePages, sampleSession, sampleSync } from "./sampleData";
 import { DEMO_SCREEN_IDS, demoScreens } from "./screens";
 import { parseSelection, previewHref, resolveInPreview } from "./selection";
 
@@ -77,9 +71,7 @@ describe("sample data follows the real rules", () => {
     for (const { trackingNumber } of samplePages.fresh.parcels) {
       expect(parseTrackingNumber(trackingNumber)).toBe(trackingNumber);
     }
-    for (const reference of [samplePayment.reference, sampleSync.refused.refused.reference]) {
-      expect(formatReference(reference)).toHaveLength(9);
-    }
+    expect(formatReference(sampleSync.refused.refused.reference)).toHaveLength(9);
   });
 
   test("an unconfirmed hand-off shows Unknown, not the last known place", () => {
