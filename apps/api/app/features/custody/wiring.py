@@ -21,6 +21,7 @@ from app.features.custody.commands.applier import Applier, Tools
 from app.features.custody.commands.correcting import Correcting
 from app.features.custody.commands.intake import Placed, ReceiveBatch
 from app.features.custody.commands.movements import Movements
+from app.features.custody.commands.reviewers import ReviewersWhoLeft
 from app.features.custody.commands.support import SupportCommands
 from app.features.custody.domain.exception import ExceptionKind
 from app.features.custody.domain.log import Entry
@@ -194,6 +195,10 @@ def correcting(uow: UnitOfWork, partners: CustodyPartners) -> Correcting:
         uow.audit,
         CustodyPolicy(),
     )
+
+
+def reviewers_who_left(uow: UnitOfWork) -> ReviewersWhoLeft:
+    return ReviewersWhoLeft(uow.context, SqlExceptions(uow.session), uow.audit)
 
 
 def alerts(uow: UnitOfWork, partners: CustodyPartners) -> Alerts:

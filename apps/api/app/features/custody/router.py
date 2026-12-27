@@ -11,7 +11,7 @@ from app.features.custody.commands.correcting import ApplyCorrection, WriteCorre
 from app.features.custody.commands.support import CloseGap, ResolveException, SupportCommands
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
 from app.features.custody.domain.log import Ambiguous, Entry, to_ms
-from app.features.custody.queries import ExceptionFilter
+from app.features.custody.queries import ExceptionFilter, ExceptionOrder
 from app.features.custody.wiring import (
     CustodyPartners,
     correcting,
@@ -298,9 +298,12 @@ def list_exceptions(
     kind: ExceptionKind | None = None,
     device_id: UUID | None = None,
     parcel_id: UUID | None = None,
+    sort: ExceptionOrder = ExceptionOrder.NEWEST,
 ) -> Any:
+    """`sort=oldest` starts with what waits longest. A `next_cursor` belongs to the order it was
+    given in."""
     actor = reads.context.actor
-    wanted = ExceptionFilter(status, kind, device_id, parcel_id)
+    wanted = ExceptionFilter(status, kind, device_id, parcel_id, sort)
     return reads.run(
         lambda db: exception_queries(db).page(actor, wanted, paging), view=ExceptionPageView
     )

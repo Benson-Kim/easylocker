@@ -9,7 +9,9 @@ from devdb.buyers import Browser
 from devdb.identity import done, refusal
 from fastapi.testclient import TestClient
 
+from app.features.buyers.router import ROUTERS
 from app.features.buyers.wiring import FORGET_VISITS
+from app.shared.http.looks import look_at_list, look_at_parcel
 from app.shared.rate_limits import LocalRateLimiter
 from easylocker_rules import generate_tracking_number
 
@@ -374,3 +376,10 @@ def test_old_visits_and_links_are_deleted(browser, market, query, seller, parcel
     assert query(
         "SELECT (SELECT count(*) FROM buyer_visit), (SELECT count(*) FROM buyer_link)"
     ) == [(0, 0)]
+
+
+def test_buyers_do_not_use_up_what_staff_may_look_at() -> None:
+    counted = {look_at_list, look_at_parcel}
+    for router in ROUTERS:
+        for route in router.routes:
+            assert not counted & {needed.call for needed in route.dependant.dependencies}

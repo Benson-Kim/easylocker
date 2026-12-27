@@ -7,6 +7,7 @@ from app.features.identity.domain.notices import Notice
 from app.features.identity.domain.organisation import Organisation
 from app.features.identity.domain.roles import Role
 from app.features.identity.domain.staff import APPROVERS
+from app.features.identity.domain.staff_notice import StaffNotice, StaffNoticeKind
 from app.features.identity.domain.staff_request import StaffRequest, StaffRequestStatus
 from app.features.identity.domain.user import User, check_new_password
 from app.features.identity.events import NOTICE_DUE
@@ -16,6 +17,7 @@ from app.features.identity.ports import (
     Organisations,
     Passwords,
     Sessions,
+    StaffNotices,
     StaffRequests,
     Users,
 )
@@ -49,6 +51,7 @@ class EmergencyAdminCommands:
         organisations: Organisations,
         memberships: Memberships,
         requests: StaffRequests,
+        notices: StaffNotices,
         passwords: Passwords,
         audit: AuditTrail,
         outbox: Outbox,
@@ -60,6 +63,7 @@ class EmergencyAdminCommands:
         self._organisations = organisations
         self._memberships = memberships
         self._requests = requests
+        self._notices = notices
         self._passwords = passwords
         self._audit = audit
         self._outbox = outbox
@@ -97,6 +101,11 @@ class EmergencyAdminCommands:
             self._context.now(),
         )
         self._requests.add(request)
+        self._notices.add(
+            StaffNotice.about(
+                StaffNoticeKind.EMERGENCY_ADMIN, user.id, self._context.now(), request.id
+            )
+        )
         self._audit.record(
             AuditRecord(
                 "staff.emergency_admin",

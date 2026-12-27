@@ -394,6 +394,17 @@ def staff_hold(database: Database, people: Collection[UUID], permission: Permiss
     return held == len(set(people))
 
 
+def holders_of_staff_role(database: Database, roles: Collection[Role]) -> list[UUID]:
+    statement = (
+        select(MemberRow.user_id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .where(RoleRow.key.in_([role.value for role in roles]))
+        .distinct()
+    )
+    active = MemberRow.status == MemberStatus.ACTIVE.value
+    return list(database.scalars(within(statement, MemberRow, active)))
+
+
 def holders_of(database: Database, organisation_id: UUID, permission: Permission) -> list[UUID]:
     """The people who have the permission through a role in this organisation now, the longest
     membership first."""

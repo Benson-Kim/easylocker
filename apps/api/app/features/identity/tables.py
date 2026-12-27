@@ -21,6 +21,7 @@ from app.features.identity.domain.membership import MemberStatus
 from app.features.identity.domain.organisation import Decision, LegalType, OrganisationStatus
 from app.features.identity.domain.roles import OrganisationKind, Role
 from app.features.identity.domain.session import Method
+from app.features.identity.domain.staff_notice import StaffNoticeKind
 from app.features.identity.domain.staff_request import StaffRequestStatus
 from app.features.identity.domain.user import UserStatus
 from app.shared.database import APPEND_ONLY, REFERENCE, Base, Created, Identified, Updated, one_of
@@ -258,6 +259,28 @@ class StaffRequestRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     expires_at: Mapped[datetime]
     decided_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
     decided_at: Mapped[datetime | None]
+
+
+class StaffNoticeRow(Identified, Versioned, Guarded, Updated, Base):
+    __tablename__ = "staff_notice"
+    __table_args__ = (
+        one_of("kind", *(kind.value for kind in StaffNoticeKind), name="kind"),
+        CheckConstraint("(seen_by IS NULL) = (seen_at IS NULL)", name="seen"),
+        CheckConstraint("seen_by <> person_id", name="somebody_else"),
+        Index(None, "created_at", "id"),
+        Index(
+            "ix_staff_notice_waiting",
+            "created_at",
+            "id",
+            postgresql_where=text("seen_at IS NULL"),
+        ),
+    )
+
+    kind: Mapped[str] = mapped_column(Text)
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("user.id"))
+    request_id: Mapped[UUID | None] = mapped_column(ForeignKey("staff_request.id"))
+    seen_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    seen_at: Mapped[datetime | None]
 
 
 class SessionRow(Identified, Guarded, Updated, Base):

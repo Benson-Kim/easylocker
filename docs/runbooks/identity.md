@@ -38,6 +38,7 @@ Keep all of them apart from database backups. A lost `TAX_ID_KEYS` version means
 | Everyone else | Password, or code | |
 | Session length | Staff 12 hours. Sellers and dispatchers 7 days. Riders and point staff 30 days. Never extended by use. With several roles the shortest counts | `domain/session_length.py` |
 | Rest of staff | A staff session also ends after `staff.idle_minutes` (60) without use. The last use is written once a minute, so it can end a minute early. Others keep theirs | `SessionAuthenticator` |
+| Parcels and searches one person of the staff opens | Colleagues are told after `staff.looks_told_after` (200) in an hour, and `staff.looks_at_most` (400) are the most (`too_many_parcels`). A parcel that is open goes on, 30 times | `commands/looks.py` |
 | Fresh sign-in of staff | `staff.fresh_minutes` (15) for giving or changing a staff role, and for settings that take two people. Taking a role away does not need it. Else `proof_needed` | `shared/fresh.py` |
 | Code | 6 digits, 10 minutes, 5 tries, one at a time | `domain/login_code.py` |
 | Wrong codes for one account | 30 in 24 hours, and 10 more for someone who gave the password or signed in from that address before | `domain/login_code.py` |
@@ -102,11 +103,13 @@ EMERGENCY_ADMIN_PASSWORD=... python -m app.emergency_admin EMAIL "FULL NAME" PHO
 
 It needs access to the server and the database. It makes that person a system administrator, or gives an administrator a new password and ends their sessions. It is recorded as `emergency` in `GET /staff-requests` and as `staff.emergency_admin` in the audit trail, and everyone who can approve a colleague is told on their phone. Unset the variable afterwards. Whoever can run it can do anything, so keep that access with as few people as possible and look at the list each month.
 
+**Notices.** `GET /staff-notices` shows what somebody else has to know: an emergency administrator, a first colleague who came in alone, and somebody who opened very many parcels. Whoever it is about does not see it. It waits until another person marks it as seen, and `waiting` is the number for a home page. For very many parcels, ask the person which callers they helped, and compare with `parcels.disclosed` and `parcels.searched` in the audit trail.
+
 **When somebody leaves.** Taking away the role stops their session at once. What they had open:
 
 | What | Becomes |
 |---|---|
-| Tasks and exceptions | Nothing to do. They belong to everybody who may resolve them, not to a person |
+| Tasks and exceptions they had taken up | Open again for the others, unless they still have a role that resolves them. The others were never theirs |
 | Approvals they asked for or gave, not used yet | Count for nothing (`approval_needed`). Decline what is open, and ask again |
 | Requests for settings, staff, places and terms that they asked for | Cannot be approved (`asker_left`). Decline and ask again |
 | What was approved already, also a setting or terms for a later day | Stays |

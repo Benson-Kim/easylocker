@@ -44,6 +44,15 @@ export type StaffRequestStatus =
   | "emergency";
 
 /**
+ * StaffNoticeKind
+ * What somebody else of the platform has to know, because nobody else took part in it.
+ */
+export type StaffNoticeKind =
+  | "emergency_admin"
+  | "first_colleague"
+  | "many_parcels";
+
+/**
  * Settlement
  * How support found the money of a parcel that ended without a delivery.
  */
@@ -274,6 +283,9 @@ export type GrantPurpose =
 
 /** ExceptionStatus */
 export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
+
+/** ExceptionOrder */
+export type ExceptionOrder = "newest" | "oldest";
 
 /** ExceptionKind */
 export type ExceptionKind =
@@ -5116,6 +5128,101 @@ export interface StaffHistoryView {
   next_cursor: string | null;
 }
 
+/** StaffNoticeItem */
+export interface StaffNoticeItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs. */
+  kind: StaffNoticeKind;
+  /**
+   * Person Id
+   * @format uuid
+   */
+  person_id: string;
+  /** Person Name */
+  person_name: string;
+  /**
+   * Request Id
+   * In `GET /staff-requests/{id}`: who, and why.
+   */
+  request_id: string | null;
+  /** Seen At */
+  seen_at: string | null;
+  /** Seen By */
+  seen_by: string | null;
+  /** Seen By Name */
+  seen_by_name: string | null;
+  /** Version */
+  version: number;
+}
+
+/** StaffNoticePageView */
+export interface StaffNoticePageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StaffNoticeItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+  /**
+   * Waiting
+   * How many nobody has seen yet, up to 100, for a home page.
+   */
+  waiting: number;
+}
+
+/** StaffNoticeView */
+export interface StaffNoticeView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs. */
+  kind: StaffNoticeKind;
+  /**
+   * Person Id
+   * @format uuid
+   */
+  person_id: string;
+  /** Person Name */
+  person_name: string;
+  /**
+   * Request Id
+   * In `GET /staff-requests/{id}`: who, and why.
+   */
+  request_id: string | null;
+  /** Seen At */
+  seen_at: string | null;
+  /** Seen By */
+  seen_by: string | null;
+  /** Seen By Name */
+  seen_by_name: string | null;
+  /** Version */
+  version: number;
+}
+
 /** StaffPageView */
 export interface StaffPageView {
   /**
@@ -6278,7 +6385,7 @@ export namespace CustodyCorrections {
 
 export namespace CustodyExceptions {
   /**
-   * No description
+   * @description `sort=oldest` starts with what waits longest. A `next_cursor` belongs to the order it was given in.
    * @tags custody
    * @name ListExceptionsCustodyExceptionsGet
    * @summary List Exceptions
@@ -6296,6 +6403,8 @@ export namespace CustodyExceptions {
       device_id?: string | null;
       /** Parcel Id */
       parcel_id?: string | null;
+      /** @default "newest" */
+      sort?: ExceptionOrder;
       /**
        * Limit
        * @min 1
@@ -10197,6 +10306,77 @@ export namespace StaffConflicts {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = StaffConflictPageView;
+  }
+}
+
+export namespace StaffNotices {
+  /**
+   * @description What somebody else has to know, newest first. Nobody is shown what is about themselves.
+   * @tags members
+   * @name ListStaffNoticesStaffNoticesGet
+   * @summary List Staff Notices
+   * @request GET:/staff-notices
+   * @secure
+   */
+  export namespace ListStaffNoticesStaffNoticesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Seen */
+      seen?: boolean | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffNoticePageView;
+  }
+
+  /**
+   * @description Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first, `about_yourself` for the person it is about.
+   * @tags members
+   * @name SeeStaffNoticeStaffNoticesNoticeIdSeenPost
+   * @summary See Staff Notice
+   * @request POST:/staff-notices/{notice_id}/seen
+   * @secure
+   */
+  export namespace SeeStaffNoticeStaffNoticesNoticeIdSeenPost {
+    export type RequestParams = {
+      /**
+       * Notice Id
+       * @format uuid
+       */
+      noticeId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = StaffDecisionBody;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffNoticeView;
   }
 }
 

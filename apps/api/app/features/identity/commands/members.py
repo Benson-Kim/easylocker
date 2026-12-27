@@ -12,6 +12,7 @@ from app.features.identity.domain.membership import Invitee, Membership, MemberS
 from app.features.identity.domain.organisation import Organisation, OrganisationStatus
 from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind, Role
 from app.features.identity.domain.staff import APPROVERS, makes_staff
+from app.features.identity.domain.staff_notice import StaffNotice, StaffNoticeKind
 from app.features.identity.domain.staff_request import StaffRequest, StaffRequestStatus
 from app.features.identity.domain.user import User
 from app.features.identity.events import ROLE_ENDED
@@ -19,6 +20,7 @@ from app.features.identity.policy import ChangeFromOutside, IdentityPolicy
 from app.features.identity.ports import (
     Memberships,
     Organisations,
+    StaffNotices,
     StaffRequests,
     StaffRules,
     Users,
@@ -74,6 +76,7 @@ class MemberCommands:
         policy: IdentityPolicy,
         quota: Quota,
         staff_requests: StaffRequests,
+        staff_notices: StaffNotices,
         staff_rules: StaffRules,
     ) -> None:
         self._context = context
@@ -85,6 +88,7 @@ class MemberCommands:
         self._policy = policy
         self._quota = quota
         self._staff_requests = staff_requests
+        self._staff_notices = staff_notices
         self._staff_rules = staff_rules
 
     def permit(self, organisation_id: UUID) -> None:
@@ -305,17 +309,21 @@ class MemberCommands:
             )
 
     def _given_alone(self, member: Membership, reason: str | None) -> Membership:
-        self._staff_requests.add(
-            StaffRequest.without_a_second(
-                member.organisation_id,
-                member.id,
-                member.role,
-                reason or "The first colleague of the first administrator",
-                self._context.actor.id,
-                StaffRequestStatus.ALONE,
-                self._context.now(),
-            )
+        me, now = self._context.actor.id, self._context.now()
+        if me is None:
+            raise Unauthenticated
+        request = StaffRequest.without_a_second(
+            member.organisation_id,
+            member.id,
+            member.role,
+            reason or "The first colleague of the first administrator",
+            me,
+            StaffRequestStatus.ALONE,
+            now,
         )
+        self._staff_requests.add(request)
+        first = StaffNoticeKind.FIRST_COLLEAGUE
+        self._staff_notices.add(StaffNotice.about(first, me, now, request.id))
         return member
 
     def _require_agreed(self, member: Membership) -> None:

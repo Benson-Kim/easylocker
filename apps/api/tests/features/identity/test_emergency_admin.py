@@ -47,6 +47,17 @@ def test_it_makes_an_administrator_and_leaves_a_mark(service, admin, query, caps
     assert operator["roles"] == ["system_admin"]
     marks = [row for row in register(query) if row[0] == "emergency"]
     assert marks == [("emergency", "system_admin", WHY, None)]
+    [notice] = [
+        item
+        for item in done(second.get("/staff-notices?seen=false"))["items"]
+        if item["kind"] == "emergency_admin"
+    ]
+    assert notice["person_name"] == "Second Start"
+    about_me = done(made.get("/staff-notices"))["items"]
+    assert notice["id"] not in {item["id"] for item in about_me}
+    refused = made.send("POST", f"/staff-notices/{notice['id']}/seen", {"version": 1})
+    assert refusal(refused) == (403, "about_yourself")
+    done(second.send("POST", f"/staff-notices/{notice['id']}/seen", {"version": 1}))
     [seen] = done(second.get("/staff-requests?status=emergency"))["items"]
     assert (seen["reason"], seen["requested_by_name"]) == (WHY, None)
     audited = query("SELECT actor_kind FROM audit_entry WHERE action = 'staff.emergency_admin'")
