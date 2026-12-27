@@ -189,6 +189,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "parcel.delivered.title": "Kifurushi chako kilikabidhiwa",
   "parcel.delivered.lead": "{place}, {when}, kwa msimbo wako.",
   "parcel.delivered.leadDoor": "{when}, kwa msimbo wako.",
+  "code.meaning":
+    "Msimbo unaonyesha kwamba kifurushi kilikabidhiwa. Hausemi kwamba bidhaa ziko sawa.",
   "parcel.delivered.notMe": "Sikupokea kifurushi hiki",
   "parcel.delivered.wrong": "Kina tatizo",
   "parcel.disputed.title": "Ulituambia kuna tatizo",

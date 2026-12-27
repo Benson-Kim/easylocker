@@ -253,10 +253,13 @@ function handedOver(parcel: Parcel, { words, href }: View): Told {
     title: t("parcel.delivered.title"),
     ...(lead ? { lead } : {}),
     next: (
-      <Actions>
-        <Go to={href("report", { step: "not-me" })}>{t("parcel.delivered.notMe")}</Go>
-        <Go to={href("report")}>{t("parcel.delivered.wrong")}</Go>
-      </Actions>
+      <>
+        <p>{t("code.meaning")}</p>
+        <Actions>
+          <Go to={href("report", { step: "not-me" })}>{t("parcel.delivered.notMe")}</Go>
+          <Go to={href("report")}>{t("parcel.delivered.wrong")}</Go>
+        </Actions>
+      </>
     ),
   };
 }

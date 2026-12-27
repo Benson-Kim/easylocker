@@ -181,6 +181,8 @@ export const messagesEn = {
   "parcel.delivered.title": "Your parcel was handed over",
   "parcel.delivered.lead": "At {place}, {when}, with your code.",
   "parcel.delivered.leadDoor": "{when}, with your code.",
+  "code.meaning":
+    "The code shows that the parcel was handed over. It does not say that the goods are right.",
   "parcel.delivered.notMe": "I did not get this parcel",
   "parcel.delivered.wrong": "Something is wrong with it",
   "parcel.disputed.title": "You told us something is wrong",

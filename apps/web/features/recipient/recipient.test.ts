@@ -13,6 +13,7 @@ import { messagesSw } from "./messages.sw";
 import { notBuiltPort } from "./notBuilt";
 import { LARGEST_PHOTO_BYTES } from "./photos";
 import { type Parcel, RecipientFailure, type RecipientPort, type SellerPayment } from "./port";
+import { respondWithSample } from "../demo/recipient/respond";
 import { respond } from "./respond";
 import { parcelLooks } from "./statusTag";
 import { PAGE_IDS, type PageId } from "./view";
@@ -416,6 +417,19 @@ test("words that are too long come back whole, with how many are too many", asyn
   expect(html).toContain(`${said}</textarea>`);
   expect(html).not.toContain("maxLength");
   expect(words(html)).toContain("Keep this to 1000 characters. It has 10 too many");
+});
+
+test.each([
+  ["en", "It does not say that the goods are right."],
+  ["sw", "Hausemi kwamba bidhaa ziko sawa."],
+])("in %s the code is said to show a hand-over and no more", async (language, sentence) => {
+  const headers = { cookie: `language=${language}` };
+  const page = async (id: "parcel" | "code", state: string) => {
+    const url = `https://example.test/demo/my-parcel${id === "code" ? "/code" : "/parcel"}?state=${state}`;
+    return words(await (await respondWithSample(new Request(url, { headers }), id)).text());
+  };
+  expect(await page("parcel", "delivered")).toContain(sentence);
+  expect(await page("code", "sent")).toContain(sentence);
 });
 
 describe("every answer", () => {

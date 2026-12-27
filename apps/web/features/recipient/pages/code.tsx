@@ -73,6 +73,7 @@ function sentPage(
         </p>
         <Box title={t("code.who")}>
           <p>{t("code.who.body")}</p>
+          <p>{t("code.meaning")}</p>
         </Box>
         <Go to={href(isForShop ? "collect" : "rider")} look="main">
           {t(isForShop ? "parcel.howToCollect" : "parcel.out.see")}
