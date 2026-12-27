@@ -23,7 +23,7 @@ import { respondWithSample } from "../demo/recipient/respond";
 import { respond } from "./respond";
 import { parcelLooks } from "./statusTag";
 import { PAGE_IDS, type PageId } from "./view";
-import { wordsIn } from "./words";
+import { createWords, wordsIn } from "./words";
 
 const at = (time: string) => Date.parse(`${time}:00+03:00`);
 const NOW = at("2025-12-31T14:06");
@@ -195,7 +195,7 @@ describe("finding a parcel", () => {
     });
     const { answer, html } = await open("find", { port, fields: LOOKING });
     expect(answer.status).toBe(429);
-    expect(words(html)).toContain("You can try again at 14:35");
+    expect(words(html)).toContain("Try again after 14:35");
     expect(html).not.toContain("<form");
   });
 
@@ -609,6 +609,19 @@ describe("the words", () => {
 
   test("both languages put the same things in the same messages", () => {
     for (const key of keys) expect(marks(messagesSw[key]), key).toEqual(marks(messagesEn[key]));
+  });
+
+  test("speak of the menu once there is one, and of something that works until then", () => {
+    for (const language of ["en", "sw"] as const) {
+      for (const key of Object.keys(messagesEn) as RecipientKey[]) {
+        if (!key.endsWith(".noMenu")) continue;
+        const usual = key.replace(/\.noMenu$/, "") as RecipientKey;
+        const said = (menu: string | null) => createWords(language, menu).t(usual);
+        expect(said(null)).not.toMatch(/\*\d*#|\{menu\}/);
+        expect(said("*384#")).not.toBe(said(null));
+      }
+      expect(createWords(language, "*384#").t("locked.dial")).toContain("*384#");
+    }
   });
 
   test("no page asks for money in our name or names this person as a recipient", () => {

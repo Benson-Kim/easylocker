@@ -41,6 +41,8 @@ describe.each(["en", "sw"])("in %s", (language) => {
     expect(text).not.toMatch(/\*\*|undefined|NaN|Invalid|\[object/);
     // Only what the script fills in may still have a gap, and it stays hidden until then.
     expect(text.replace(/\{(?:name|metres)\}/g, "")).not.toMatch(/\{\w+\}/);
+    // There is no menu to dial yet, so no page may send anybody there.
+    expect(text).not.toMatch(/\*\d+#|\bdial\b|\bmenu\b|\bmenyu\b|bonyeze/i);
     expect(text.replace(KNOWN_PHONES, "")).not.toMatch(/\b0[17]\d{2} ?\d{3} ?\d{3}\b/);
     expect(html).not.toMatch(/(?:href|action|src)="https?:/);
   });

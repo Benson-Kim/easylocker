@@ -42,6 +42,7 @@ export const messagesEn = {
   "notAvailable.title": "This page does not work yet",
   "notAvailable.body":
     "Nothing about your parcel has changed. Dial **{menu}** from the phone the parcel was sent to, or call us.",
+  "notAvailable.body.noMenu": "Nothing about your parcel has changed. We can help you by phone.",
   "notOurs.title": "Please open this page again",
   "notOurs.body": "We could not tell that this came from our own page, so nothing was changed.",
   "tooLarge.title": "That was too large to send",
@@ -72,6 +73,8 @@ export const messagesEn = {
   "find.short.title": "Do you have only the last 5 digits?",
   "find.short.dial":
     "Dial **{menu}** from the phone the parcel was sent to. It is a menu on any phone.",
+  "find.short.dial.noMenu":
+    "This page needs all 13. They are in our first SMS about this parcel, and the seller has them too.",
   "find.short.call": "Or call us. A person can find it with you.",
   "find.noMatch.title": "We could not match these. Check the SMS.",
   "find.noMatch.body.one": "Look at both numbers. You can try once more.",
@@ -83,6 +86,7 @@ export const messagesEn = {
   "find.oldLink.body":
     "Links stop working some time after a parcel ends. You can still find it here.",
   "find.offline": "You need a network to look for a parcel. **{menu}** works without data.",
+  "find.offline.noMenu": "You need a network to look for a parcel.",
   "find.failed.title": "We could not look for your parcel",
   "find.failed.body": "Something on our side did not work. Nothing about your parcel has changed.",
   "link.title": "You have a parcel link",
@@ -91,11 +95,13 @@ export const messagesEn = {
   "link.never": "We never ask for money here, and never for your code.",
   "link.failed.title": "We could not open this link",
   "link.failed.body": "Something on our side did not work. Try again in a moment.",
-  "locked.title": "Too many tries. You can try again at {time}",
+  "locked.title": "Too many tries. Try again after {time}",
   "locked.body":
     "This keeps other people from guessing. Your parcel is safe and nothing has changed.",
   "locked.now": "Do you need it now?",
   "locked.dial": "Dial **{menu}** from the phone the parcel was sent to, or call us.",
+  "locked.dial.noMenu":
+    "You can collect your parcel without this page. The code in our SMS works at the counter. If your parcel is still open on another phone, this page works there.",
   "other.moving": "A parcel is on its way",
   "other.waiting": "A parcel is waiting to be collected",
   "other.ended": "This parcel is no longer moving",
@@ -323,6 +329,7 @@ export const messagesEn = {
   "code.never.body":
     "Anyone could be looking at it. It comes only by SMS to the phone on this parcel.",
   "code.notWithYou": "Is that phone not with you? Dial **{menu}** from it later, or call us.",
+  "code.notWithYou.noMenu": "Is that phone not with you? Call us.",
   "code.sent": "Sent at {time}",
   "code.sentNew": "New code sent at {time}",
   "code.look": "Look for an SMS from **{one}** or **{two}**. It can take 2 minutes.",
@@ -335,9 +342,12 @@ export const messagesEn = {
   "code.notCome.title": "Your code has not come?",
   "code.notCome.body": "We sent it at {time}. The network has not told us that it arrived.",
   "code.now": "Get it now without waiting",
+  "code.now.noMenu": "Do you need it now?",
   "code.now.noData":
     "Dial **{menu}** from the phone on this parcel and press 1. It works with no data.",
+  "code.now.noData.noMenu": "Call us. We never read a code out, but we can help you to collect.",
   "code.now.dial": "Dial **{menu}** from the phone on this parcel and press 1.",
+  "code.now.dial.noMenu": "Call us. We never read a code out, but we can help you to collect.",
   "code.once": "Send it once more",
   "code.often": "You can ask again at {time}",
   "code.often.body.one":
@@ -357,9 +367,12 @@ export const messagesEn = {
   "code.cannot.body": "Both of our SMS services are not working. Your code has not changed.",
   "code.cannot.other": "Get it another way",
   "code.cannot.dial": "Dial **{menu}** from the phone on this parcel and press 1. Or call us.",
+  "code.cannot.dial.noMenu": "Call us. We never read a code out, but we can help you to collect.",
   "code.cannot.again": "Try the SMS again",
   "code.offline":
     "We cannot send your request now. Nothing was sent. **{menu}** works without data.",
+  "code.offline.noMenu":
+    "We cannot send your request now. Nothing was sent. Try again when you have a network.",
   "refuse.title": "You did not order this?",
   "refuse.warning": "The parcel will be cancelled and will not be sent",
   "refuse.warning.body": "This cannot be undone. You owe nothing.",
@@ -390,6 +403,7 @@ export const messagesEn = {
   "refuse.unknown.sms":
     "We will SMS you when it is cancelled. If no SMS comes today, look again or call us.",
   "refuse.offline": "Nothing was cancelled. Try again when you have a network, or dial **{menu}**.",
+  "refuse.offline.noMenu": "Nothing was cancelled. Try again when you have a network.",
   "messages.language": "Language of this page and of every SMS",
   "messages.en": "English",
   "messages.sw": "Kiswahili",
@@ -438,7 +452,9 @@ export const messagesEn = {
   "real.know.code": "We never ask for your code or your PIN",
   "real.know.code.body": "Not by SMS and not on a call.",
   "real.know.dial": "You can always dial {menu}",
+  "real.know.dial.noMenu": "You can always call us",
   "real.know.dial.body": "It shows your parcels. A false SMS cannot change what you see there.",
+  "real.know.dial.body.noMenu": "Use the number on this page, never one from the SMS.",
   "real.general": "Find your parcel first. Then we show every SMS we sent about it.",
   "real.names.body": "**{one}** and **{two}**. A thief can copy a name, so check the list too.",
   "real.back": "Back",
@@ -457,7 +473,10 @@ export const messagesEn = {
   "real.failed.title": "We cannot show our list right now",
   "real.failed.body":
     "Do not act on the SMS until you have checked it. Dial **{menu}** or call us.",
+  "real.failed.body.noMenu": "Do not act on the SMS until you have checked it. Call us.",
   "real.offline": "Do not act on the SMS until you have checked it. **{menu}** works without data.",
+  "real.offline.noMenu":
+    "Do not act on the SMS until you have checked it. Try again when you have a network.",
   "door.title": "Where should we bring your parcel?",
   "door.given": "{seller} gave us this",
   "door.area": "Area",
@@ -507,6 +526,8 @@ export const messagesEn = {
   "door.failed.body": "We still have the place from before.",
   "door.offline":
     "Nothing was sent. What you typed is still here. Try again when you have a network, or dial **{menu}**.",
+  "door.offline.noMenu":
+    "Nothing was sent. What you typed is still here. Try again when you have a network.",
   sendNow: "Send it now",
   "rider.title": "{rider} is bringing your parcel",
   "rider.lead": "It comes to: {near}.",
@@ -618,6 +639,7 @@ export const messagesEn = {
   "missed.failed.body": "Your parcel is safe with us. Please answer again.",
   "missed.offline":
     "Your answer was not sent. Try again when you have a network, or dial **{menu}**.",
+  "missed.offline.noMenu": "Your answer was not sent. Try again when you have a network.",
   "place.ask": "May we take your parcel to {shop}?",
   "place.askSend": "Send it to {shop}?",
   "place.full": "{shop} is full",
@@ -697,6 +719,8 @@ export const messagesEn = {
   "time.failed.title": "We could not give you more time yet",
   "time.failed.body": "Your last day has not changed.",
   "time.offline": "Nothing was changed. Your last day is still the same. You can dial **{menu}**.",
+  "time.offline.noMenu":
+    "Nothing was changed. Your last day is still the same. Try again when you have a network.",
   "someone.title": "Who will collect it for you?",
   "someone.name": "Their full name, as on their ID",
   "someone.nameShort": "Write at least two names, as on the ID. The staff compare them.",

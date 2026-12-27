@@ -34,10 +34,10 @@ export function matched(match: Match, go: PageId): Outcome {
   }
 }
 
-export function lockedPage(until: number, { words }: View): Shown {
+export function lockedPage(until: number, { words, now }: View): Shown {
   const { t } = words;
   return {
-    title: t("locked.title", { time: words.recent(until, until) }),
+    title: t("locked.title", { time: words.recent(until, now) }),
     mark: <Mark icon="lock" tone="neutral" />,
     back: null,
     body: (

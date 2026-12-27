@@ -1,4 +1,3 @@
-import { contact } from "../contact";
 import { type Asked, definePage, type Outcome, type Shown, wrong } from "../page";
 import {
   Actions,
@@ -211,7 +210,7 @@ export const doorPage = definePage<DoorPlace>({
   id: "door",
   needs: "owner",
   load: (port) => port.doorPlace(),
-  offline: (_, { words }) => words.runs("door.offline", { menu: contact.menu }),
+  offline: (_, { words }) => words.runs("door.offline"),
   failed: { save: ["door.failed.title", "door.failed.body"] },
   acts: {
     confirm: async ({ port, key }) => {

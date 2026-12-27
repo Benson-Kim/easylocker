@@ -118,7 +118,18 @@ describe("finding a parcel on the server", () => {
       { fields: looking },
     );
     expect(answer.status).toBe(429);
-    expect(html).toContain("You can try again at 14:21");
+    expect(html).toContain("Try again after 14:21");
+  });
+
+  test("names the day when it stays locked until tomorrow", async () => {
+    const { html } = await visit(
+      "find",
+      { "POST /my-parcel/open": () => refused(429, "too_many_tries", { "Retry-After": "86000" }) },
+      { fields: looking },
+    );
+    expect(html.replaceAll("\u00a0", " ")).toMatch(
+      /ry again after Thursday 1 January,? (?:at )?13:59/,
+    );
   });
 
   test.each([

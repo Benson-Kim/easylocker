@@ -44,6 +44,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "notAvailable.title": "Ukurasa huu bado haufanyi kazi",
   "notAvailable.body":
     "Hakuna kilichobadilika kuhusu kifurushi chako. Piga **{menu}** kutoka kwenye simu iliyotumiwa kifurushi, au tupigie simu.",
+  "notAvailable.body.noMenu":
+    "Hakuna kilichobadilika kuhusu kifurushi chako. Tunaweza kukusaidia kwa simu.",
   "notOurs.title": "Tafadhali fungua ukurasa huu tena",
   "notOurs.body":
     "Hatukuweza kujua kama hili limetoka kwenye ukurasa wetu, kwa hivyo hakuna kilichobadilika.",
@@ -75,6 +77,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "find.short.title": "Una tarakimu 5 za mwisho tu?",
   "find.short.dial":
     "Piga **{menu}** kutoka kwenye simu iliyotumiwa kifurushi. Ni menyu inayofanya kazi kwenye simu yoyote.",
+  "find.short.dial.noMenu":
+    "Ukurasa huu unahitaji zote 13. Ziko kwenye SMS yetu ya kwanza kuhusu kifurushi hiki, na muuzaji pia anazo.",
   "find.short.call": "Au tupigie simu. Mtu atakusaidia kukitafuta.",
   "find.noMatch.title": "Hazilingani. Angalia SMS.",
   "find.noMatch.body.one": "Angalia nambari zote mbili. Unaweza kujaribu mara moja zaidi.",
@@ -86,6 +90,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "find.oldLink.body":
     "Viungo huacha kufanya kazi muda fulani baada ya kifurushi kumalizika. Bado unaweza kukitafuta hapa.",
   "find.offline": "Unahitaji mtandao kutafuta kifurushi. **{menu}** inafanya kazi bila data.",
+  "find.offline.noMenu": "Unahitaji mtandao kutafuta kifurushi.",
   "find.failed.title": "Hatukuweza kutafuta kifurushi chako",
   "find.failed.body":
     "Kuna kitu kwetu hakikufanya kazi. Hakuna kilichobadilika kuhusu kifurushi chako.",
@@ -95,11 +100,13 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "link.never": "Hatuombi pesa hapa, wala msimbo wako.",
   "link.failed.title": "Hatukuweza kufungua kiungo hiki",
   "link.failed.body": "Kuna kitu kwetu hakikufanya kazi. Jaribu tena baada ya muda mfupi.",
-  "locked.title": "Umejaribu mara nyingi. Unaweza kujaribu tena saa {time}",
+  "locked.title": "Umejaribu mara nyingi. Jaribu tena baada ya {time}",
   "locked.body":
     "Hii inazuia watu wengine kubahatisha. Kifurushi chako kiko salama na hakuna kilichobadilika.",
   "locked.now": "Unakihitaji sasa?",
   "locked.dial": "Piga **{menu}** kutoka kwenye simu iliyotumiwa kifurushi, au tupigie simu.",
+  "locked.dial.noMenu":
+    "Unaweza kuchukua kifurushi chako bila ukurasa huu. Msimbo ulio kwenye SMS yetu unafanya kazi kaunta. Kama kifurushi chako bado kimefunguliwa kwenye simu nyingine, ukurasa huu unafanya kazi hapo.",
   "other.moving": "Kuna kifurushi kiko njiani",
   "other.waiting": "Kuna kifurushi kinasubiri kuchukuliwa",
   "other.ended": "Kifurushi hiki hakisafiri tena",
@@ -329,6 +336,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
     "Mtu yeyote anaweza kuwa anatazama. Unakuja kwa SMS tu kwenye simu ya kifurushi hiki.",
   "code.notWithYou":
     "Huna simu hiyo sasa? Piga **{menu}** kutoka simu hiyo baadaye, au tupigie simu.",
+  "code.notWithYou.noMenu": "Huna simu hiyo sasa? Tupigie simu.",
   "code.sent": "Umetumwa saa {time}",
   "code.sentNew": "Msimbo mpya umetumwa saa {time}",
   "code.look": "Tafuta SMS kutoka **{one}** au **{two}**. Inaweza kuchukua dakika 2.",
@@ -341,9 +349,14 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "code.notCome.title": "Msimbo wako haujafika?",
   "code.notCome.body": "Tuliutuma saa {time}. Mtandao haujatuambia kuwa umefika.",
   "code.now": "Upate sasa bila kusubiri",
+  "code.now.noMenu": "Unauhitaji sasa?",
   "code.now.noData":
     "Piga **{menu}** kutoka simu ya kifurushi hiki kisha ubonyeze 1. Inafanya kazi bila data.",
+  "code.now.noData.noMenu":
+    "Tupigie simu. Hatusomi msimbo kwa sauti kamwe, lakini tunaweza kukusaidia kuchukua.",
   "code.now.dial": "Piga **{menu}** kutoka simu ya kifurushi hiki kisha ubonyeze 1.",
+  "code.now.dial.noMenu":
+    "Tupigie simu. Hatusomi msimbo kwa sauti kamwe, lakini tunaweza kukusaidia kuchukua.",
   "code.once": "Tuma mara nyingine",
   "code.often": "Unaweza kuomba tena saa {time}",
   "code.often.body.one":
@@ -364,9 +377,13 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "code.cannot.other": "Upate kwa njia nyingine",
   "code.cannot.dial":
     "Piga **{menu}** kutoka simu ya kifurushi hiki kisha ubonyeze 1. Au tupigie simu.",
+  "code.cannot.dial.noMenu":
+    "Tupigie simu. Hatusomi msimbo kwa sauti kamwe, lakini tunaweza kukusaidia kuchukua.",
   "code.cannot.again": "Jaribu SMS tena",
   "code.offline":
     "Hatuwezi kutuma ombi lako sasa. Hakuna kilichotumwa. **{menu}** inafanya kazi bila data.",
+  "code.offline.noMenu":
+    "Hatuwezi kutuma ombi lako sasa. Hakuna kilichotumwa. Jaribu tena ukipata mtandao.",
   "refuse.title": "Hukuagiza hiki?",
   "refuse.warning": "Kifurushi kitaghairiwa na hakitatumwa",
   "refuse.warning.body": "Hili haliwezi kubatilishwa. Hudaiwi chochote.",
@@ -396,6 +413,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "refuse.unknown.sms":
     "Tutakutumia SMS kikighairiwa. SMS isipofika leo, angalia tena au tupigie simu.",
   "refuse.offline": "Hakuna kilichoghairiwa. Jaribu tena ukipata mtandao, au piga **{menu}**.",
+  "refuse.offline.noMenu": "Hakuna kilichoghairiwa. Jaribu tena ukipata mtandao.",
   "messages.language": "Lugha ya ukurasa huu na ya kila SMS",
   "messages.en": "English",
   "messages.sw": "Kiswahili",
@@ -443,8 +461,11 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "real.know.code": "Hatuulizi msimbo wako wala PIN yako kamwe",
   "real.know.code.body": "Si kwa SMS wala kwa simu.",
   "real.know.dial": "Unaweza kupiga {menu} wakati wowote",
+  "real.know.dial.noMenu": "Unaweza kutupigia simu wakati wowote",
   "real.know.dial.body":
     "Inaonyesha vifurushi vyako. SMS ya uongo haiwezi kubadilisha unachoona hapo.",
+  "real.know.dial.body.noMenu":
+    "Tumia nambari iliyo kwenye ukurasa huu, kamwe si ile ya kwenye SMS.",
   "real.general": "Tafuta kifurushi chako kwanza. Kisha tutaonyesha kila SMS tuliyotuma kukihusu.",
   "real.names.body":
     "**{one}** na **{two}**. Mwizi anaweza kuiga jina, kwa hivyo angalia orodha pia.",
@@ -463,7 +484,9 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "real.not.paid": "Tayari umelipa au umetoa PIN? Pigia kampuni yako ya pesa kwa simu kwanza.",
   "real.failed.title": "Hatuwezi kuonyesha orodha yetu kwa sasa",
   "real.failed.body": "Usifuate SMS hiyo hadi uihakikishe. Piga **{menu}** au tupigie simu.",
+  "real.failed.body.noMenu": "Usifuate SMS hiyo hadi uihakikishe. Tupigie simu.",
   "real.offline": "Usifuate SMS hiyo hadi uihakikishe. **{menu}** inafanya kazi bila data.",
+  "real.offline.noMenu": "Usifuate SMS hiyo hadi uihakikishe. Jaribu tena ukipata mtandao.",
   "door.title": "Tulete wapi kifurushi chako?",
   "door.given": "{seller} alitupa hii",
   "door.area": "Eneo",
@@ -513,6 +536,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "door.failed.body": "Bado tuna mahali pa awali.",
   "door.offline":
     "Hakuna kilichotumwa. Ulichoandika bado kiko hapa. Jaribu tena ukipata mtandao, au piga **{menu}**.",
+  "door.offline.noMenu":
+    "Hakuna kilichotumwa. Ulichoandika bado kiko hapa. Jaribu tena ukipata mtandao.",
   sendNow: "Tuma sasa",
   "rider.title": "{rider} anakuletea kifurushi chako",
   "rider.lead": "Kinakuja hapa: {near}.",
@@ -625,6 +650,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
     "Bado unakitaka? Tupigie simu kabla hakijaondoka {town}, au mwombe {seller} akitume tena.",
   "missed.failed.body": "Kifurushi chako kiko salama kwetu. Tafadhali jibu tena.",
   "missed.offline": "Jibu lako halikutumwa. Jaribu tena ukipata mtandao, au piga **{menu}**.",
+  "missed.offline.noMenu": "Jibu lako halikutumwa. Jaribu tena ukipata mtandao.",
   "place.ask": "Tupeleke kifurushi chako {shop}?",
   "place.askSend": "Kipelekwe {shop}?",
   "place.full": "{shop} imejaa",
@@ -707,6 +733,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "time.failed.body": "Siku yako ya mwisho haijabadilika.",
   "time.offline":
     "Hakuna kilichobadilika. Siku yako ya mwisho ni ile ile. Unaweza kupiga **{menu}**.",
+  "time.offline.noMenu":
+    "Hakuna kilichobadilika. Siku yako ya mwisho ni ile ile. Jaribu tena ukipata mtandao.",
   "someone.title": "Nani atakuchukulia?",
   "someone.name": "Jina lake kamili, kama kwenye kitambulisho",
   "someone.nameShort":

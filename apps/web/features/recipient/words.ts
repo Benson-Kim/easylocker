@@ -57,16 +57,19 @@ const spoken = (hour: number) =>
         ? "dayPart.afternoon"
         : "dayPart.evening";
 
-/** The menu is dialled from these words, so a line never breaks inside it. */
-const always: MessageParams = { menu: contact.menu };
-
-function createWords(language: Language): Words {
+export function createWords(language: Language, menu = contact.menu): Words {
   const messages = catalogues[language];
+  /** Said on every page that would send people to the menu, while there is none. */
+  const saying = (key: RecipientKey): string => {
+    const instead = `${key}.noMenu`;
+    return menu === null && instead in messages ? messages[instead as RecipientKey] : messages[key];
+  };
+  const always: MessageParams = menu === null ? {} : { menu };
   const timeZone = DEFAULT_TIME_ZONE;
   const format = createTimeFormat(language, timeZone);
   const plurals = new Intl.PluralRules(language);
   const weekdays = new Intl.DateTimeFormat(locales[language], { timeZone, weekday: "long" });
-  const t: Words["t"] = (key, params) => fill(messages[key], { ...always, ...params });
+  const t: Words["t"] = (key, params) => fill(saying(key), { ...always, ...params });
   const inWords = (clock: string) =>
     t(spoken(Number(clock.slice(0, 2))), { time: clock }).replace(" ", NO_BREAK_SPACE);
   const time = (at: number) => inWords(format.time(at));
@@ -82,7 +85,7 @@ function createWords(language: Language): Words {
     count: (key, count, params) =>
       t(`${key}.${plurals.select(count) === "one" ? "one" : "other"}`, { count, ...params }),
     runs: (key, params) =>
-      messages[key]
+      saying(key)
         .split("**")
         .map((part, index) => ({
           text: fill(part, { ...always, ...params }),
