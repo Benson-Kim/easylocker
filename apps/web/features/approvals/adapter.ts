@@ -2,6 +2,7 @@ import { parseTrackingNumber } from "@easylocker/rules";
 
 import type { ApiClient } from "../../lib/api/client";
 import { type PageQuery, type StaffApi, staffApi } from "../../lib/api/staffApi";
+import { manyParcels } from "../../lib/api/failure";
 import type { ProblemsPort } from "../problems/port";
 import { parcelStory, type StoryReader } from "../staff-parcel/adapter";
 import type {
@@ -106,8 +107,9 @@ export function approvalsAdapter(
 ): ApprovalsPort {
   const staff = staffApi(api);
   const orNull = <Value>(asked: Promise<Value>, signal: AbortSignal) =>
-    asked.catch(() => {
+    asked.catch((error: unknown) => {
       signal.throwIfAborted();
+      if (manyParcels(error)) throw error;
       return null;
     });
 
@@ -131,6 +133,7 @@ export function approvalsAdapter(
   async function problemOfRequest({ subjectId }: Request, signal: AbortSignal): Promise<Evidence> {
     const problem = await orNull(problems.load(subjectId, signal), signal);
     if (!problem) return { kind: "unread" };
+    if (problem.wait) return { kind: "manyParcels", ...problem.wait };
     const story = problem.parcelId
       ? await orNull(parcelStory(api, reader, problem.parcelId, signal), signal)
       : null;
@@ -201,6 +204,13 @@ export function approvalsAdapter(
     return story ? { kind: "parcel", story } : { kind: "unread" };
   }
 
+  const shownEvidence = (request: Request, signal: AbortSignal) =>
+    evidenceFor(request, signal).catch((error: unknown): Evidence => {
+      const wait = manyParcels(error);
+      if (wait) return { kind: "manyParcels", ...wait };
+      throw error;
+    });
+
   const calls = {
     parcels: {
       list: (query: RequestQuery, signal: AbortSignal) =>
@@ -233,7 +243,7 @@ export function approvalsAdapter(
         group === "places"
           ? await staff.opening(id, signal).then((one) => [fromOpening(one), one.as_of] as const)
           : await staff.approval(id, signal).then((one) => [fromApproval(one), one.as_of] as const);
-      return { ...request, asOf: Date.parse(asOf), evidence: await evidenceFor(request, signal) };
+      return { ...request, asOf: Date.parse(asOf), evidence: await shownEvidence(request, signal) };
     },
     approve: (group, { id, version }, key) => calls[group].approve(id, { version }, key),
     decline: (group, { id, version }, key) => calls[group].decline(id, { version }, key),

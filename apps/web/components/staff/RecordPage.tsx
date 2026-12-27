@@ -1,7 +1,7 @@
 "use client";
 
-import { DisconnectOutlined, FileUnknownOutlined } from "@ant-design/icons";
-import { Button, Skeleton } from "antd";
+import { FileUnknownOutlined } from "@ant-design/icons";
+import { Skeleton } from "antd";
 import type { ReactNode, Ref } from "react";
 
 import { useNow } from "../../lib/clock/ClockProvider";
@@ -11,9 +11,9 @@ import { AsOf } from "../AsOf";
 import { ButtonLink } from "../ButtonLink";
 import { FailureState } from "../FailureState";
 import { freshness } from "../freshness";
-import { Notice } from "../Notice";
 import { OfflineNote } from "../OfflineNote";
 import { BackLink, PageHeader } from "../PageHeader";
+import { RefreshFailed } from "../RefreshFailed";
 import { StateMessage } from "../StateMessage";
 import { SignedInAgain } from "./SignedInAgain";
 import styles from "./Staff.module.css";
@@ -108,12 +108,11 @@ export function RecordPage<Value extends { asOf: number; version?: number }>(
       {isStale ? asOf : null}
       {online ? null : <OfflineNote>{t("staff.offline")}</OfflineNote>}
       {state.isRefreshFailed ? (
-        <Notice
-          tone="attention"
-          Icon={DisconnectOutlined}
+        <RefreshFailed
           title={t("staff.refreshFailed.title")}
           body={t("staff.refreshFailed.body")}
-          action={<Button onClick={reload}>{t("action.tryAgain")}</Button>}
+          wait={state.wait}
+          onRetry={reload}
         />
       ) : null}
       <SignedInAgain version={value.version ?? null} />

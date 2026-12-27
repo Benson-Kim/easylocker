@@ -328,6 +328,13 @@ export const en = {
 
   "error.unreachable.title": "We could not reach our system",
   "error.unreachable.body": "Check your network, then try again. Nothing has changed.",
+  "error.manyParcels.title": "You have opened as many parcels as one person may in an hour",
+  "error.manyParcels.body":
+    "Your colleagues can see this. If somebody is waiting, ask a colleague to look for you. What you already have open still works.",
+  "error.tooMany.title": "Too many requests in a short time",
+  "error.tooMany.body": "Nothing is lost.",
+  "error.wait.until": "You can go on at {time}.",
+  "error.wait.over": "You can go on now.",
   "error.noPermission.title": "You cannot see this",
   "error.noPermission.body":
     "Your account does not include this. Ask an administrator of your organisation to add it for you.",

@@ -1,3 +1,4 @@
+import type { Wait } from "../../lib/api/failure";
 import type { ProblemDetails } from "../problems/port";
 import type { SettingValue } from "../settings/port";
 import type { ParcelStory } from "../staff-parcel/port";
@@ -76,7 +77,9 @@ export type Evidence =
   | { kind: "notShown" }
   | { kind: "notNamed" }
   | { kind: "otherParcel" }
-  | { kind: "unread" };
+  | { kind: "unread" }
+  /** The one who looks has opened as many parcels as one person may for now. */
+  | ({ kind: "manyParcels" } & Wait);
 
 export interface RequestDetails extends Request {
   asOf: number;

@@ -317,6 +317,42 @@ test("the list keeps those that are over for last, and its filter is in the addr
   expect(requestFilterFrom(query, ["parcels"]).group).toBe("parcels");
 });
 
+describe("when the one who looks has opened too many parcels", () => {
+  const until = Date.now() + 1_800_000;
+  const tooMany = () => refused(429, "too_many_parcels", { retryAt: until });
+
+  test("the evidence says so and until when, and offers no other try before then", async () => {
+    await open({ ...request, evidence: { kind: "manyParcels", until } });
+    expect(screen.getByText(/^You have opened as many parcels as one person may/)).toBeTruthy();
+    expect(screen.getByText(/You can go on at \d\d:\d\d\./)).toBeTruthy();
+    expect(screen.getByText(/^You cannot judge this without the parcel/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(approveButton()).toBeNull();
+    expect(button("Decline")).toBeTruthy();
+  });
+
+  test("the reading is told apart from evidence that could not be read", async () => {
+    const asked = {
+      ...{ id: "r", version: 1, kind: "take_custody", subject_id: "p", reason: "Why" },
+      ...{ status: "open", requested_by: COLLEAGUE, created_at: "2026-12-24T08:00:00Z" },
+      ...{ expires_at: "2026-12-27T08:00:00Z", decided_by: null, decided_at: null, used_at: null },
+      as_of: "2026-12-24T09:00:00Z",
+    };
+    const loadWith = (failure: Error) => {
+      const api = {
+        read: () => Promise.resolve(asked),
+        parcel: () => Promise.reject(failure),
+      } as unknown as ApiClient;
+      const reader = { seesCodes: false, seesProblems: false };
+      return approvalsAdapter(api, reader, { load: () => Promise.reject(lost()) }).load(
+        ...(["parcels", "r", new AbortController().signal] as const),
+      );
+    };
+    expect((await loadWith(tooMany())).evidence).toEqual({ kind: "manyParcels", until });
+    expect((await loadWith(lost())).evidence).toEqual({ kind: "unread" });
+  });
+});
+
 describe("a change of a setting", () => {
   const NAME = "grants.second_person_above_value";
   const facts: SettingFacts = {

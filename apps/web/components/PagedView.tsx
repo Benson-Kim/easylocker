@@ -1,7 +1,6 @@
 "use client";
 
-import { DisconnectOutlined } from "@ant-design/icons";
-import { Button, Skeleton } from "antd";
+import { Skeleton } from "antd";
 import { type ComponentType, Fragment, type ReactNode, type Ref } from "react";
 
 import { useNow } from "../lib/clock/ClockProvider";
@@ -11,11 +10,11 @@ import { Announcement } from "./Announcement";
 import { AsOf } from "./AsOf";
 import { FailureState } from "./FailureState";
 import { freshness } from "./freshness";
-import { Notice } from "./Notice";
 import { OfflineNote } from "./OfflineNote";
 import { PageHeader } from "./PageHeader";
 import { Pager } from "./Pager";
 import styles from "./PagedView.module.css";
+import { RefreshFailed } from "./RefreshFailed";
 import { RecordCardLoading } from "./RecordCard";
 import { StateMessage } from "./StateMessage";
 
@@ -103,7 +102,7 @@ function Content<Page extends PageOf>(props: PagedViewProps<Page>) {
     );
   }
   if (state.kind === "failed") {
-    const canBeAskedOtherwise = state.failure.kind === "refused";
+    const canBeAskedOtherwise = state.failure.kind === "refused" || state.failure.wait !== null;
     return (
       <>
         {canBeAskedOtherwise ? controls : null}
@@ -143,12 +142,11 @@ function Content<Page extends PageOf>(props: PagedViewProps<Page>) {
       {isStale ? asOf : null}
       {note}
       {state.isRefreshFailed ? (
-        <Notice
-          tone="attention"
-          Icon={DisconnectOutlined}
+        <RefreshFailed
           title={t("parcels.refreshFailed.title")}
           body={t("parcels.refreshFailed.body")}
-          action={<Button onClick={reload}>{t("action.tryAgain")}</Button>}
+          wait={state.wait}
+          onRetry={reload}
         />
       ) : null}
       {controls}

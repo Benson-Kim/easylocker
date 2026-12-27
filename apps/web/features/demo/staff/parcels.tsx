@@ -34,6 +34,7 @@ const findStates = {
   manyPages: { label: "demo.state.manyPages" },
   loading: { label: "demo.state.loading" },
   error: { label: "demo.state.error" },
+  manyParcels: { label: "demo.staff.manyParcels" },
   unreachable: { label: "demo.state.unreachable" },
   offline: { label: "demo.state.offline", sync: "offlineEmpty" },
 } as const;
@@ -128,6 +129,7 @@ const parcelStates = {
   notThere: { label: "demo.staff.notThere" },
   loading: { label: "demo.state.loading" },
   error: { label: "demo.state.error" },
+  manyParcels: { label: "demo.staff.manyParcels" },
   offline: { label: "demo.state.offline", sync: "offlineEmpty" },
   stale: { label: "demo.state.stale" },
 } as const;

@@ -166,6 +166,7 @@ const oneStates = {
   otherParcel: { label: "demo.staff.otherParcel" },
   notNamed: { label: "demo.staff.notNamed" },
   unread: { label: "demo.staff.partUnread" },
+  evidenceKeptBack: { label: "demo.staff.manyParcels" },
   ranOut: { label: "demo.staff.ranOut" },
   ranOutReading: { label: "demo.staff.ranOutReading" },
   placeChanged: { label: "demo.staff.placeChanged" },
@@ -241,6 +242,11 @@ function shown(state: OneState): RequestDetails {
     case "notNamed":
     case "unread":
       return { ...parcelOne, evidence: { kind: state } };
+    case "evidenceKeptBack":
+      return {
+        ...parcelOne,
+        evidence: { kind: "manyParcels", until: DEMO_NOW + 25 * MINUTE },
+      };
     case "ranOut":
       return { ...parcelOne, status: "lapsed", endsAt: DEMO_NOW - HOUR };
     case "ranOutReading":

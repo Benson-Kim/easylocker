@@ -1426,4 +1426,8 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.refused.asker_left.title": "Aliyeomba hafanyi kazi hapa tena",
   "staff.refused.asker_left.body":
     "Ombi lake haliwezi kuhesabiwa. Likatae, na mtu mwingine anaweza kuomba tena.",
+  "approval.off.manyParcels":
+    "Huwezi kuamua hili bila kifurushi. Subiri, au mwache mwenzako ajibu.",
+  "problem.parcel.wait":
+    "Umefungua vifurushi vingi kadiri mtu mmoja anavyoruhusiwa kwa saa moja, kwa hiyo hiki hakionyeshwi.",
 };

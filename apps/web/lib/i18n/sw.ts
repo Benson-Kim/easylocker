@@ -333,6 +333,14 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
 
   "error.unreachable.title": "Hatukuweza kufikia mfumo wetu",
   "error.unreachable.body": "Angalia mtandao wako, kisha jaribu tena. Hakuna kilichobadilika.",
+  "error.manyParcels.title":
+    "Umefungua vifurushi vingi kadiri mtu mmoja anavyoruhusiwa kwa saa moja",
+  "error.manyParcels.body":
+    "Wenzako wanaweza kuona hili. Kama kuna mtu anayesubiri, mwombe mwenzako akuangalilie. Ulivyofungua tayari bado vinafanya kazi.",
+  "error.tooMany.title": "Maombi mengi kwa muda mfupi",
+  "error.tooMany.body": "Hakuna kilichopotea.",
+  "error.wait.until": "Unaweza kuendelea saa {time}.",
+  "error.wait.over": "Unaweza kuendelea sasa.",
   "error.noPermission.title": "Huwezi kuona hii",
   "error.noPermission.body":
     "Akaunti yako haijumuishi hii. Mwombe msimamizi wa shirika lako akuongezee.",

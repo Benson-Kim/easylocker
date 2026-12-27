@@ -1,3 +1,4 @@
+import type { Wait } from "../../lib/api/failure";
 import type { ExceptionStatus } from "@easylocker/contracts";
 
 import type { Handoff } from "../parcel-detail/port";
@@ -95,6 +96,8 @@ export interface ProblemDetails extends Problem {
   asOf: number;
   records: readonly DeviceRecord[];
   /** Null when there is none, or this person may not see it. */
+  /** Set when the parcel was kept back, because the one who looks opened too many for now. */
+  wait?: Wait | null;
   parcel: {
     id: string;
     trackingNumber: string;

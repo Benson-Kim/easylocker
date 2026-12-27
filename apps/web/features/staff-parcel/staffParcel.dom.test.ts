@@ -10,7 +10,9 @@ import { createTranslator } from "../../lib/i18n/translate";
 import { button, lost, press, refused, setScreen, type } from "../../lib/testing/page";
 import { staffElement, type StaffTesting } from "../../lib/testing/staff";
 import { code, disagreeing, parcel, story } from "../demo/staff/story";
+import { Find } from "../find/Find";
 import { whatWasTyped } from "../find/model";
+import type { ParcelListPort } from "../parcels/port";
 import { codeRecords, staffParcelAdapter } from "./adapter";
 import { storyEvents } from "./model";
 import type { ParcelStory, StaffParcelPort } from "./port";
@@ -47,6 +49,54 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 afterEach(cleanup);
+
+describe("after opening too many parcels", () => {
+  const tooMany = (wait: number) =>
+    refused(429, "too_many_parcels", { retryAt: Date.now() + wait });
+  const expectNoMoreReads = async (load: { mock: { calls: unknown[] } }) => {
+    const before = load.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(load.mock.calls.length).toBe(before);
+  };
+  const TITLE = /^You have opened as many parcels as one person may/;
+
+  test("a new parcel says when to go on, and asks again only when somebody does", async () => {
+    port.load.mockRejectedValue(tooMany(1_800_000));
+    render(staffElement(createElement(StaffParcel, { port, parcelId: "p", approvalId: null })));
+    expect(await screen.findByText(TITLE)).toBeTruthy();
+    expect(screen.getByText(/^You can go on at \d\d:\d\d\.$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    await expectNoMoreReads(port.load);
+    cleanup();
+    port.load.mockRejectedValue(tooMany(-1));
+    render(staffElement(createElement(StaffParcel, { port, parcelId: "p", approvalId: null })));
+    expect(await screen.findByText("You can go on now.")).toBeTruthy();
+    port.load.mockResolvedValue(story);
+    await press(button("Try again"));
+    expect(await screen.findByText("Its story, newest first")).toBeTruthy();
+  });
+
+  test("the parcel that is open stays on the page when it cannot be read again", async () => {
+    await open({ ...story, asOf: Date.now() - 3_600_000 });
+    port.load.mockRejectedValue(tooMany(1_800_000));
+    await press(button("Refresh"));
+    expect(await screen.findByText(TITLE)).toBeTruthy();
+    expect(screen.getByText("Its story, newest first")).toBeTruthy();
+    expect(screen.queryByText(/Check your network/)).toBeNull();
+  });
+
+  test("a search keeps what was typed", async () => {
+    const load = vi.fn<ParcelListPort["load"]>().mockRejectedValue(tooMany(1_800_000));
+    render(staffElement(createElement(Find, { port: { load } as unknown as ParcelListPort })));
+    type("Parcel number, phone number or name", "Wanjala");
+    await press(button("Find"));
+    expect(await screen.findByText(TITLE)).toBeTruthy();
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Parcel number, phone number or name").value,
+    ).toBe("Wanjala");
+    await expectNoMoreReads(load);
+  });
+});
 
 describe("reading a parcel", () => {
   test("a phone number is hidden until it is asked for", async () => {

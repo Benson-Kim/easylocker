@@ -33,6 +33,7 @@ import { StatusTag } from "../../components/StatusTag";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatTrackingNumber } from "../../lib/format/values";
+import { useWaitWords } from "../../components/useWaitWords";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { approvalHref, deviceHref } from "../../lib/navigation/staffPaths";
 import { DeviceTag } from "../devices/DeviceTag";
@@ -115,6 +116,7 @@ function About({ problem }: PartProps) {
   const { may } = useStaff();
   const now = useNow();
   const { parcel, parcelId, device, deviceId } = problem;
+  const { when } = useWaitWords(problem.wait);
   return (
     <>
       <Section title={t("problem.parcel")}>
@@ -129,7 +131,16 @@ function About({ problem }: PartProps) {
             </ButtonLink>
           </>
         ) : (
-          <p>{t(parcelId ? "problem.parcel.hidden" : "problem.parcel.none")}</p>
+          <p>
+            {t(
+              problem.wait
+                ? "problem.parcel.wait"
+                : parcelId
+                  ? "problem.parcel.hidden"
+                  : "problem.parcel.none",
+            )}{" "}
+            {problem.wait ? when : null}
+          </p>
         )}
       </Section>
       {deviceId ? (

@@ -7,6 +7,7 @@ import { useCallback, useMemo } from "react";
 import { ButtonLink } from "../../components/ButtonLink";
 import { DetailList } from "../../components/DetailList";
 import { Notice } from "../../components/Notice";
+import { ManyParcels } from "../../components/RefreshFailed";
 import { Section } from "../../components/Section";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
@@ -259,6 +260,9 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
               evidence.kind === "notShown" ||
               evidence.kind === "unread" ? (
                 <OffWhy>{t(`approval.off.${evidence.kind}`)}</OffWhy>
+              ) : null}
+              {evidence.kind === "manyParcels" ? (
+                <ManyParcels wait={evidence} onRetry={record.reload} />
               ) : null}
             </Section>
             <Section title={t("approval.why")}>

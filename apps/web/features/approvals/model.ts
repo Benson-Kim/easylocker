@@ -80,7 +80,15 @@ export function hasMovedSince({ askedAt }: Request, evidence: Evidence): boolean
 }
 
 export type CannotAnswer =
-  "answered" | "over" | "changed" | "own" | "otherParcel" | "notNamed" | "notShown" | "unread";
+  | "answered"
+  | "over"
+  | "changed"
+  | "own"
+  | "otherParcel"
+  | "notNamed"
+  | "notShown"
+  | "unread"
+  | "manyParcels";
 
 /** Why this person cannot say yes to this request now. Null when they can. */
 export function whyNotApprove(

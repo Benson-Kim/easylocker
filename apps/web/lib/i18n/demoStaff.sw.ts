@@ -188,4 +188,5 @@ export const demoStaffSw: Record<keyof typeof demoStaffEn, string> = {
   "demo.staff.takeRoleAsk": "Kuondoa jukumu moja kati ya mawili",
   "demo.screen.people": "Watu na majukumu",
   "demo.screen.person": "Mtu mmoja",
+  "demo.staff.manyParcels": "Vifurushi vingi mno vimefunguliwa",
 };

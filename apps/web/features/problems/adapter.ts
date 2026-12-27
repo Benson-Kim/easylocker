@@ -1,3 +1,4 @@
+import { manyParcels, type Wait } from "../../lib/api/failure";
 import type { ApiClient } from "../../lib/api/client";
 import { type StaffApi, staffApi } from "../../lib/api/staffApi";
 import { parcelDetails } from "../parcel-detail/adapter";
@@ -139,11 +140,16 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
           .map((holder) => holder.id),
       );
       const problem = problemOf(found);
+      let wait: Wait | null = null;
       const [second, parcel, device, ...places] = await Promise.all([
         beside(true, () => secondFor({ ...problem, records }, signal), signal),
         beside(
           reader.seesParcels && parcelId !== null,
-          () => api.parcel(parcelId ?? "", signal),
+          () =>
+            api.parcel(parcelId ?? "", signal).catch((error: unknown) => {
+              wait = manyParcels(error);
+              throw error;
+            }),
           signal,
         ),
         beside(
@@ -160,6 +166,7 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
         second,
         asOf: Date.parse(found.as_of),
         records,
+        wait,
         parcel: parcel && {
           id: parcel.id,
           trackingNumber: parcel.tracking_number,

@@ -1403,4 +1403,8 @@ export const staffEn = {
   "staff.refused.asker_left.title": "Whoever asked does not work here any more",
   "staff.refused.asker_left.body":
     "Their request cannot count. Decline it, and someone else can ask again.",
+  "approval.off.manyParcels":
+    "You cannot judge this without the parcel. Wait, or let a colleague answer.",
+  "problem.parcel.wait":
+    "You have opened as many parcels as one person may in an hour, so this one is not shown.",
 } as const;

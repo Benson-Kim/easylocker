@@ -22,13 +22,29 @@ export class ApiFailure extends Error {
 }
 
 export type FailureKind =
-  "signedOut" | "noPermission" | "notFound" | "unreachable" | "refused" | "broken";
+  "signedOut" | "noPermission" | "notFound" | "unreachable" | "tooMany" | "refused" | "broken";
+
+/** How long somebody has to wait. Null when the server did not say. */
+export interface Wait {
+  until: number | null;
+}
 
 export interface LoadFailure {
   kind: FailureKind;
   reference: string | null;
   at: number;
   givenByRole: string | null;
+  /** Set when one person asked for more than they may in some time. */
+  wait: (Wait & { isAboutParcels: boolean }) | null;
+}
+
+const MANY_PARCELS = "too_many_parcels";
+
+/** Said once somebody opened as many parcels as one person may. Null for any other failure. */
+export function manyParcels(error: unknown): Wait | null {
+  return error instanceof ApiFailure && error.problem.code === MANY_PARCELS
+    ? { until: error.problem.retryAt }
+    : null;
 }
 
 function kindOf({ problem, isRefusal }: ApiFailure): FailureKind {
@@ -37,18 +53,24 @@ function kindOf({ problem, isRefusal }: ApiFailure): FailureKind {
   if (problem.status === 401) return "signedOut";
   if (problem.status === 403) return "noPermission";
   if (problem.status === 404) return "notFound";
+  if (problem.status === 429) return "tooMany";
   return "refused";
 }
 
 export function describeFailure(error: unknown, now: number): LoadFailure {
   if (!(error instanceof ApiFailure)) {
-    return { kind: "broken", reference: null, at: now, givenByRole: null };
+    return { kind: "broken", reference: null, at: now, givenByRole: null, wait: null };
   }
   const { problem, at } = error;
+  const kind = kindOf(error);
   return {
-    kind: kindOf(error),
+    kind,
     reference: problem.reference,
     at,
     givenByRole: problem.givenByRole,
+    wait:
+      kind === "tooMany"
+        ? { until: problem.retryAt, isAboutParcels: problem.code === MANY_PARCELS }
+        : null,
   };
 }

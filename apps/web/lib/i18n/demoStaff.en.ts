@@ -187,4 +187,5 @@ export const demoStaffEn = {
   "demo.staff.takeRoleAsk": "Taking one of two roles",
   "demo.screen.people": "People and roles",
   "demo.screen.person": "One person",
+  "demo.staff.manyParcels": "Too many parcels opened",
 } as const;
