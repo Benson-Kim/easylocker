@@ -21,6 +21,18 @@ export interface ResponsiveDialogProps {
   children: ReactNode;
 }
 
+/**
+ * Where the sheets go. Ant locks the page behind anything it puts into the body with a style
+ * element, and offers no way to give that one a nonce. The lock is in our own styles instead.
+ */
+function sheets(): HTMLElement {
+  const known = document.getElementById("sheets");
+  if (known) return known;
+  const made = document.createElement("div");
+  made.id = "sheets";
+  return document.body.appendChild(made);
+}
+
 /** A dialog on wide screens and a sheet from the bottom on phones. */
 export function ResponsiveDialog(props: ResponsiveDialogProps) {
   const { open, title, safeAction, onClose, onClosed, showCloseButton = false, children } = props;
@@ -32,14 +44,18 @@ export function ResponsiveDialog(props: ResponsiveDialogProps) {
     if (isOpen) safeAction.current?.focus();
     else onClosed();
   };
-  /** Ant names the frame around a modal and leaves the dialog itself without a name. */
-  const nameDialog = useCallback(
-    (inside: HTMLDivElement | null) =>
-      inside?.closest("[role=dialog]")?.setAttribute("aria-labelledby", titleId),
+  const arrive = useCallback(
+    (inside: HTMLDivElement) => {
+      // Ant names the frame around a modal and leaves the dialog itself without a name.
+      inside.closest("[role=dialog]")?.setAttribute("aria-labelledby", titleId);
+      const page = document.documentElement;
+      page.toggleAttribute("data-long", page.scrollHeight > window.innerHeight);
+      return () => page.removeAttribute("data-long");
+    },
     [titleId],
   );
   const content = (
-    <div ref={nameDialog} className={styles.content}>
+    <div ref={arrive} className={styles.content}>
       <div className={styles.header}>
         <h2 id={titleId} className={styles.title}>
           {title}
@@ -70,6 +86,7 @@ export function ResponsiveDialog(props: ResponsiveDialogProps) {
         footer={null}
         closable={false}
         destroyOnHidden
+        scrollLock={false}
         focusable={focusable}
         onCancel={onClose}
         afterOpenChange={afterOpenChange}
@@ -85,6 +102,7 @@ export function ResponsiveDialog(props: ResponsiveDialogProps) {
       size="auto"
       closable={false}
       destroyOnHidden
+      getContainer={sheets}
       focusable={focusable}
       onClose={onClose}
       afterOpenChange={afterOpenChange}

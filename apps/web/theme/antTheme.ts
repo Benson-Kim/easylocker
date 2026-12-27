@@ -134,16 +134,6 @@ const componentTokens = {
     withDescriptionPadding: `${px(space.sm)} ${px(space.md)}`,
     withDescriptionIconSize: measure.iconNotice,
   },
-  Table: {
-    headerBg: color.surfaceSunk,
-    headerColor: color.text,
-    headerSplitColor: "transparent",
-    borderColor: color.divider,
-    rowHoverBg: color.page,
-    cellPaddingBlock: space.sm,
-    cellPaddingInline: space.md,
-    headerBorderRadius: radius.card,
-  },
   Skeleton: {
     gradientFromColor: color.divider,
     gradientToColor: color.divider,
