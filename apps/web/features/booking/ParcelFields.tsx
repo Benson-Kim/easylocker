@@ -251,7 +251,7 @@ export function ParcelFields({ workflow }: { workflow: BookingWorkflow }) {
           <Input
             {...control}
             inputMode="decimal"
-            maxLength={16}
+            maxLength={24}
             value={form.declaredValue}
             onChange={(event) => change({ declaredValue: event.target.value })}
           />

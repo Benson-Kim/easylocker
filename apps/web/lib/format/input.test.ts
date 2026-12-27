@@ -19,6 +19,20 @@ describe("amounts", () => {
     ["abc", null],
     ["1.234", null],
     ["", null],
+    ["KSh 1500/=", "1500"],
+    ["Kshs. 1,500/-", "1500"],
+    ["KES\u00a01,500.50", "1500.50"],
+    ["1,500,000 ksh", "1500000"],
+    ["1500/", "1500"],
+    ["1500,50", null],
+    ["1,50", null],
+    ["12,00", null],
+    ["1,500,00", null],
+    ["1.500", null],
+    ["1500/50", null],
+    ["KSh", null],
+    ["1500 1600/=", null],
+    ["1, 500", "1500"],
   ])("typed %j becomes %j", (text, amount) => {
     expect(typedAmount(text)).toBe(amount);
   });

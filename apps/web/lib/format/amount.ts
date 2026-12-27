@@ -15,10 +15,20 @@ export function moneyFromApi(amount: string, currency: string): Money {
   return { minor, currency };
 }
 
-/** What a person types, such as `1,500` or `1500.50`, as the API's decimal. Null when unreadable. */
+const CURRENCY = /^(?:kes|k?shs?)\.?\s*|\s*(?:kes|k?shs?)\.?$/gi;
+/** `/=` and `/-` after an amount say that there are no cents. */
+const NO_CENTS = /\s*\/[=-]?$/;
+const GROUPED = /^\d{1,3}(?:[,\s]\s?\d{3})+(?:\.\d+)?$/;
+
+/**
+ * What a person types, such as `1,500`, `1500.50` or `KSh 1,500/=`, as the API's decimal. Null when
+ * unreadable. A comma or a space only ever stands before three digits: `1500,50` is asked again,
+ * because without its comma it would be a hundred times as much.
+ */
 export function typedAmount(text: string): string | null {
-  const compact = text.replace(/[\s,]/g, "");
-  return minorOf(compact) === null ? null : compact;
+  const bare = text.trim().replace(CURRENCY, "").replace(NO_CENTS, "");
+  const amount = GROUPED.test(bare) ? bare.replace(/[,\s]/g, "") : bare;
+  return minorOf(amount) === null ? null : amount;
 }
 
 const THOUSANDS = /^[1-9]\d{0,2},\d{3}$/;
