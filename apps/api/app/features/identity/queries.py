@@ -16,7 +16,7 @@ from app.features.identity.domain.organisation import (
 from app.features.identity.domain.roles import RULES, OrganisationKind, Role, access_of, in_order
 from app.features.identity.domain.session import Method
 from app.features.identity.domain.session_length import length_for
-from app.features.identity.domain.staff import roles_in_force
+from app.features.identity.domain.staff import STAFF_ROLES, roles_in_force
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Organisations, TaxIds, Tokens
 from app.features.identity.tables import (
@@ -115,6 +115,22 @@ class MemberDetails:
     status: str
     version: int
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class StaffConflict:
+    """Somebody who is staff and also belongs to an organisation that staff decide about."""
+
+    id: UUID
+    full_name: str
+    roles: list[str]
+    organisations: list[OrganisationHeld]
+
+
+@dataclass(frozen=True)
+class StaffConflictPage:
+    items: list[StaffConflict]
+    next_cursor: str | None
 
 
 @dataclass(frozen=True)
@@ -316,6 +332,45 @@ class IdentityQueries:
             row_id=MemberRow.id,
         )
         return MemberPage(self._described_members(page.items), page.next_cursor)
+
+    def staff_conflicts(self, actor: Actor, request: PageRequest) -> StaffConflictPage:
+        """Both cannot begin any more. Those who had both before keep them until an administrator
+        ends one."""
+        scope = self._policy.review_staff(actor)
+        everyone = select(MemberRow.user_id).where(MemberRow.status == MemberStatus.ACTIVE.value)
+        staff = everyone.join(RoleRow, RoleRow.id == MemberRow.role_id).where(
+            RoleRow.key.in_(role.value for role in STAFF_ROLES)
+        )
+        elsewhere = everyone.join(
+            OrganisationRow, OrganisationRow.id == MemberRow.organisation_id
+        ).where(
+            OrganisationRow.kind != OrganisationKind.OPERATOR.value,
+            OrganisationRow.status != OrganisationStatus.CLOSED.value,
+        )
+        both = select(UserRow).where(UserRow.id.in_(staff), UserRow.id.in_(elsewhere))
+        for table in (UserRow, MemberRow, OrganisationRow):
+            both = within(both, table, scope)
+        page = fetch_page(
+            self._database,
+            both,
+            request,
+            created_at=UserRow.created_at,
+            row_id=UserRow.id,
+            oldest_first=True,
+        )
+        return StaffConflictPage(
+            [self._staff_conflict(person) for person in page.items], page.next_cursor
+        )
+
+    def _staff_conflict(self, person: UserRow) -> StaffConflict:
+        held, _ = self._belongings(person.id)
+        operator = OrganisationKind.OPERATOR.value
+        return StaffConflict(
+            person.id,
+            person.full_name,
+            [role for item in held if item.kind == operator for role in item.roles],
+            [item for item in held if item.kind != operator],
+        )
 
     def member(self, actor: Actor, organisation_id: UUID, member_id: UUID) -> MemberDetails:
         return self._one_member(self._policy.read_members(actor), organisation_id, member_id)

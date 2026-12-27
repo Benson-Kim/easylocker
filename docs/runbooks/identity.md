@@ -81,6 +81,15 @@ Setting an email and password always gives the same answer and ends every sessio
 
 Staff never join a seller, carrier or host. They cannot invite themselves or other staff, accept an invitation to one, or register a business of their own.
 
+Nobody in a seller, carrier or host becomes staff either. Accepting, a new role, a second role and joining again are all refused with 409 `leave_other_organisations_first`, and the message names the organisations. The person must be removed from each of them first. If they are the only administrator of a seller, somebody else needs that role before. Staff who want to join an organisation get 403 `staff_stay_outside`, and a system administrator must take away the staff role first. A rider of the operator is not staff, and may have a business.
+
+People who were both before this rule keep both. `GET /staff-conflicts` lists them for system administrators. Look at it after the release that brings the rule, and end one of the two for each person:
+
+- Take away the staff role, or change it to `rider`. A change to another staff role is refused.
+- Or ask the organisation's administrator to remove them.
+
+The list is empty when this is done, and it stays empty.
+
 | The organisation | Staff who hold `users.manage` |
 |---|---|
 | Has an administrator | Cannot add, change or remove anyone |

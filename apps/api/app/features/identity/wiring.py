@@ -103,6 +103,7 @@ class Identity:
     def organisations(self, uow: UnitOfWork) -> OrganisationCommands:
         return OrganisationCommands(
             uow.context,
+            SqlUsers(uow.session),
             SqlOrganisations(uow.session),
             SqlMemberships(uow.session),
             self.tax_ids,

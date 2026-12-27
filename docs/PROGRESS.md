@@ -46,3 +46,4 @@ One line per finished prompt.
 - A rider can give parcels to a colleague with one code for all of them, also without network (2026-12-27). Still open: one collect code for everything a rider fetches at one seller.
 - The most we pay for a lost parcel is in the quote, and a booking keeps it (2026-12-27). Revision 0028.
 - Two windows, two businesses (2026-12-27): a write may name the organisation its page shows (`X-Expected-Organisation`), and is refused with `organisation_changed`, leaving no trace, when the person works for another one by now. No migration.
+- Staff or seller, never both (2026-12-27): every way to become the second is refused, also at the same moment, and says what to end first. Whoever is both already keeps both and is listed for system administrators at `GET /staff-conflicts`. No migration.
