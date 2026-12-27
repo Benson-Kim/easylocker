@@ -51,6 +51,7 @@ const phoneShell = [
   `${PREFIX}-shell-header-align:stretch`,
   `${PREFIX}-shell-action-align:stretch`,
   `${PREFIX}-shell-aside-basis:auto`,
+  `${PREFIX}-shell-main-basis:auto`,
   `${PREFIX}-shell-controls-width:100%`,
 ];
 
@@ -76,6 +77,7 @@ const wideShell = [
   `${PREFIX}-shell-header-align:center`,
   `${PREFIX}-shell-action-align:flex-start`,
   `${PREFIX}-shell-aside-basis:${measure.asideWidth}px`,
+  `${PREFIX}-shell-main-basis:${measure.mainWidth}px`,
   `${PREFIX}-shell-controls-width:${measure.controlsWidth}px`,
 ];
 

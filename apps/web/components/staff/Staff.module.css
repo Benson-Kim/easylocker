@@ -19,17 +19,17 @@
 
 .columns {
   display: flex;
-  flex-direction: var(--el-shell-row);
+  flex-flow: var(--el-shell-row) wrap;
   align-items: stretch;
   gap: var(--el-shell-page-gap);
 }
 
 .main {
-  flex: 1 1 var(--el-shell-option-basis);
+  flex: 999 1 var(--el-shell-main-basis);
 }
 
 .aside {
-  flex: 0 0 var(--el-shell-aside-basis);
+  flex: 1 1 var(--el-shell-aside-basis);
 }
 
 .quiet {
@@ -152,7 +152,7 @@
 .versus td {
   padding: var(--el-space-sm);
   border-bottom: var(--el-measure-edge) solid var(--el-color-divider);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-align: left;
   vertical-align: top;
 }
