@@ -324,7 +324,12 @@ describe("forwarding", () => {
     const { answer } = open(async () =>
       Response.json(body, {
         status: 409,
-        headers: { "x-request-id": "api-id", "retry-after": "30", server: "secret" },
+        headers: {
+          "x-request-id": "api-id",
+          "retry-after": "30",
+          date: "Thu, 24 Dec 2026 11:12:00 GMT",
+          server: "secret",
+        },
       }),
     );
     const response = await answer(write("/parcels"));
@@ -332,6 +337,7 @@ describe("forwarding", () => {
     expect(await response.json()).toEqual(body);
     expect(response.headers.get("x-request-id")).toBe("api-id");
     expect(response.headers.get("retry-after")).toBe("30");
+    expect(response.headers.get("date")).toBe("Thu, 24 Dec 2026 11:12:00 GMT");
     expect(response.headers.get("server")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("no-store");
   });

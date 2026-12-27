@@ -45,6 +45,7 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
   async function call<Answer>(path: string, init: RequestInit): Promise<Answer> {
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
     const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+    const answered = clock.asking?.();
     let response: Response;
     let bodyText: string;
     try {
@@ -54,6 +55,7 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
         credentials: "same-origin",
         cache: "no-store",
       });
+      answered?.(response.headers);
       bodyText = await response.text();
     } catch {
       init.signal?.throwIfAborted();

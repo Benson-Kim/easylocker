@@ -26,7 +26,8 @@ export interface ProxyTools {
 
 const PREFIX = "/api";
 const MAX_BODY_BYTES = 64 * 1024;
-const REPLY_HEADERS = ["x-request-id", "retry-after", "idempotency-replayed"];
+/** `date` goes with them because the page measures every age by the API's time. */
+const REPLY_HEADERS = ["x-request-id", "retry-after", "idempotency-replayed", "date"];
 
 class Refused extends Error {
   constructor(readonly code: ProxyRefusal) {

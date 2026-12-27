@@ -6,6 +6,8 @@ import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 
+import { ServerClock } from "../lib/clock/ClockProvider";
+import { systemClock } from "../lib/clock/system";
 import { DEFAULT_TIME_ZONE } from "../lib/format/defaults";
 import { TimeZoneProvider } from "../lib/format/TimeZoneProvider";
 import { LanguageProvider } from "../lib/i18n/LanguageProvider";
@@ -34,7 +36,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <LanguageProvider initial={language}>
           <ThemeProvider nonce={nonce}>
-            <TimeZoneProvider timeZone={DEFAULT_TIME_ZONE}>{children}</TimeZoneProvider>
+            <TimeZoneProvider timeZone={DEFAULT_TIME_ZONE}>
+              <ServerClock drawnAt={systemClock()}>{children}</ServerClock>
+            </TimeZoneProvider>
           </ThemeProvider>
         </LanguageProvider>
       </body>
