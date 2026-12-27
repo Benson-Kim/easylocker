@@ -69,6 +69,17 @@ test("a parcel from the first trip that rides along does not start the second", 
   expect([day.current?.number, day.leftOver]).toEqual([2, ["b"]]);
 });
 
+test("a parcel that the buyer gave back is left over, and not a stop to ride to", () => {
+  const back: Custody = {
+    ...custody("a"),
+    takenAtMs: AT,
+    takenFrom: { kind: "RECIPIENT", id: "a" },
+  };
+  const day = dayOf([trip(1, ["a"])], phone({ held: [back] }));
+  expect(day.trips[0]?.stops[0]?.tried).toEqual({ atMs: AT, reason: "CAME_BACK" });
+  expect([day.current, day.leftOver]).toEqual([null, ["a"]]);
+});
+
 test("a trip is under way until the code is right and the parcel is given", () => {
   expect(states([trip(1, ["a"])], phone({ toGive: [custody("a")] }))).toEqual(["UNDER_WAY"]);
   expect(states([trip(1, ["a"])], phone({ gone: [custody("a")] }))).toEqual(["DONE"]);

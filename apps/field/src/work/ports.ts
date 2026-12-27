@@ -160,6 +160,8 @@ export interface CallsPort {
 }
 
 export interface ServerWork {
+  /** Whether a rider may record that a parcel came back into their hand at a door. */
+  readonly canTakeBackAtDoor: boolean;
   readonly jobs: JobsPort;
   readonly shift: ShiftPort;
   readonly notices: NoticesPort;

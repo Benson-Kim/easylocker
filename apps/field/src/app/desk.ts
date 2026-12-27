@@ -236,6 +236,24 @@ export abstract class WorkDesk<View extends WorkView = WorkView> {
     });
   }
 
+  /** Only on this phone, which recorded the hand-over, and only shortly after it. */
+  async putBack(parcelId: string, idempotencyKey: string): Promise<void> {
+    await this.record({
+      kind: "PUT_BACK",
+      idempotencyKey,
+      payload: {
+        ...NO_CIRCUMSTANCES,
+        parcel_id: parcelId,
+        leg_id: null,
+        from_holder: { kind: "RECIPIENT", id: parcelId },
+        to_holder: this.me,
+        handover_id: this.newKey(),
+        grant_id: null,
+        item_inside: true,
+      },
+    });
+  }
+
   async gave(parcelId: string): Promise<void> {
     await this.book.gave(parcelId, this.options.clock.nowMs());
     await this.refresh();

@@ -37,6 +37,7 @@ export const trips = {
   "trip.stop.TO_LOAD": m("At the hub", "Kiko kituoni"),
   "trip.stop.DONE": m("Done", "Imekamilika"),
   "trip.stop.CLOSED": m("Closed at {time}", "Ilikuwa imefungwa {time}"),
+  "trip.stop.BACK": m("Came back at {time}", "Kilirudi {time}"),
   "trip.stop.TRIED": m("Tried at {time}", "Ulijaribu {time}"),
   "trip.list": m("Your trips today", "Safari zako za leo"),
   "trip.gone": m("This trip is no longer on your list", "Safari hii haipo tena kwenye orodha yako"),

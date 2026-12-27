@@ -121,4 +121,5 @@ export const home = {
   "battery.send.one": m("Send the {n} now", "Tuma hiyo {n} sasa"),
   "battery.send.other": m("Send the {n} now", "Tuma hizo {n} sasa"),
   "battery.written": m("I have written them down", "Nimeziandika"),
+  "hold.back": m("Came back. Do not deliver it", "Kilirudi. Usikipeleke"),
 } as const;

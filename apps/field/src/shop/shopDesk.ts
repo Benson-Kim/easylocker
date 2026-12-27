@@ -1,7 +1,7 @@
 import { type DeskOptions, NOTHING_READ, type Other, WorkDesk, type WorkView } from "../app/desk";
 import type { CodeEntry } from "@easylocker/rules";
 import type { HolderRef } from "../offline/wire/holder";
-import { type Circumstances, NO_CIRCUMSTANCES } from "../offline/wire/payloads";
+import type { Circumstances } from "../offline/wire/payloads";
 import type { FieldRecord, RecordableKind } from "../offline/recorder";
 import type { DeviceEvent } from "../offline/wire/deviceEvent";
 import type { ShownRecord } from "../screens/records";
@@ -10,7 +10,7 @@ import type { KnownParcel } from "../server/fetchCodes";
 import { type Place, type PlaceState, readPlace, worksAt } from "../server/places";
 import type { Person, Session } from "../server/session";
 import { type Answer, answered } from "../work/answer";
-import type { Book, Custody } from "../work/parcelBook";
+import { type Book, type Custody, isBack } from "../work/parcelBook";
 import type { Leaving, ParcelDetail } from "../work/shopPorts";
 import { isFullCountDue, isSameDay, type ShelfToday } from "./closing";
 import { type Hold, type HoldReason, Holds } from "./holds";
@@ -27,6 +27,8 @@ export interface ShopParcel {
   readonly detail: ParcelDetail | null;
   /** Whether a buyer's code can be checked here. */
   readonly canHandOver: boolean;
+  /** Someone has a question about it. It goes to nobody until that is decided. */
+  readonly isKept: boolean;
   /** The seller may fetch it with the return code. */
   readonly goesBack: boolean;
 }
@@ -236,22 +238,8 @@ export class ShopDesk extends WorkDesk<ShopView> {
     await this.holds.end(parcelId);
   }
 
-  /** Only on this phone, which recorded the hand-over, and only shortly after it. */
-  async putBack(parcelId: string, key: string): Promise<void> {
-    await this.record({
-      kind: "PUT_BACK",
-      idempotencyKey: key,
-      payload: {
-        ...NO_CIRCUMSTANCES,
-        parcel_id: parcelId,
-        leg_id: null,
-        from_holder: { kind: "RECIPIENT", id: parcelId },
-        to_holder: this.me,
-        handover_id: this.newKey(),
-        grant_id: null,
-        item_inside: true,
-      },
-    });
+  override async putBack(parcelId: string, key: string): Promise<void> {
+    await super.putBack(parcelId, key);
     await this.shelve([parcelId], EVIDENCE);
   }
 
@@ -466,6 +454,7 @@ export class ShopDesk extends WorkDesk<ShopView> {
       number: this.numberOf(parcelId),
       shelf: this.shelfOf(parcelId),
       detail: this.detailOf(parcelId),
+      isKept: isBack(custody) || (this.detailOf(parcelId)?.isKeptAsEvidence ?? false),
       canHandOver: grantOf("HANDOVER"),
       goesBack: grantOf("RETURN"),
     };

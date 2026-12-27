@@ -7,6 +7,8 @@ import * as door from "../src/screens/handover";
 import * as home from "../src/screens/home";
 import * as jobs from "../src/screens/jobs";
 import * as me from "../src/screens/me";
+import * as out from "../src/screens/shop/handOut";
+import * as paper from "../src/screens/paper";
 import * as pay from "../src/screens/payment";
 import * as records from "../src/screens/records";
 import * as hand from "../src/screens/handOff";
@@ -1442,6 +1444,26 @@ export const states: Readonly<Record<string, State>> = {
   "e1-trip-nobody": s("new", () => (
     <me.EndDay {...ending} trips={<trip.TripsNotStarted trips={1} state="NOBODY" onGive={no} />} />
   )),
+  "after-door": s("D2-What", () => (
+    <out.WhatIsWrong
+      number={toPeter.number}
+      isTooLate={false}
+      onTakeBack={null}
+      onTheyKeep={no}
+      onBack={no}
+    />
+  )),
+  "known-back": s("new", () => (
+    <scan.KnownParcel
+      delivery={toPeter}
+      state="CAME_BACK"
+      since="14:12"
+      onMain={no}
+      onCouldNot={no}
+      onBack={no}
+    />
+  )),
+  "dead-rider": s("PC3-Dead", () => <paper.DeadPhone side="RIDER" onCopy={no} onBack={no} />),
   ...forShop(shopStates),
 };
 

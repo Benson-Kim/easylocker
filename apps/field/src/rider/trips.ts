@@ -1,4 +1,4 @@
-import type { Custody } from "../work/parcelBook";
+import { type Custody, isBack } from "../work/parcelBook";
 import type { Trip, TripStop } from "../work/ports";
 
 /** Where one parcel of a trip is, as the phone's own records say. */
@@ -37,14 +37,19 @@ export interface OnPhone {
   readonly gone: readonly Custody[];
 }
 
+/** The buyer had it and gave it back. */
+export const CAME_BACK = "CAME_BACK";
+
 const HUB: Where = { at: "HUB" };
 
 export function dayOf(trips: readonly Trip[], phone: OnPhone): Day {
   const where = new Map<string, Where>();
   for (const { parcelId } of phone.gone) where.set(parcelId, { at: "GONE" });
   for (const { parcelId } of phone.toGive) where.set(parcelId, { at: "WITH_ME" });
-  for (const { parcelId, lastTry } of phone.held) {
-    where.set(parcelId, lastTry === null ? { at: "WITH_ME" } : { at: "TRIED", ...lastTry });
+  for (const custody of phone.held) {
+    const { lastTry, takenAtMs } = custody;
+    const tried = isBack(custody) ? { atMs: takenAtMs, reason: CAME_BACK } : lastTry;
+    where.set(custody.parcelId, tried === null ? { at: "WITH_ME" } : { at: "TRIED", ...tried });
   }
   const now = [...trips]
     .sort((a, b) => a.number - b.number)

@@ -140,6 +140,7 @@ An event already on a phone must be sent as it was signed. After the first real 
 - A success is shown after `record` or `checkCode` has resolved. After an error the app reads the log again before it says anything, because the phone can fail just after the commit.
 - `RiderDesk` and `ShopDesk` are both a `WorkDesk`: they join the log, the store and the server for one rider or for one shop. `src/work/ticket.ts` writes and reads the square that a rider and a shop show each other.
 - A shop's phone has one session for each person who signed in on it. Whose press made a record is written first, under the idempotency key of the record (`app_by`), and stays on the phone.
-- `WorkDesk.wake()` sends and then fetches codes: when the app opens or comes to the front, when the network returns and after each record. There is no background task yet, so a phone in a pocket sends when it is next opened.
+- `WorkDesk.wake()` sends and then fetches codes: when the app opens or comes to the front, when the network returns and after each record.
 - What the server says about each record (`results` in its answer) is kept beside the log by `src/work/outcomes.ts`. A record that becomes confirmed later is not heard of: that needs an operation on the server.
+- There is no background task. Android runs one at most every quarter of an hour, some phones stop it when the app is swiped away, and it would open the log a second time beside the screens. Two writers would fork the chain of records, and the server then stops the phone as a copy. It waits until one writer is proven on a real phone. Until then no page promises that a phone in a pocket sends.
 - Left for later: photos, the ID check of a proxy, and paper.

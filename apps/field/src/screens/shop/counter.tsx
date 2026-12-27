@@ -276,12 +276,12 @@ const PAGE = 20;
 export function ParcelTags(props: { readonly parcel: ShopParcel; readonly isLost: boolean }) {
   const { t } = useText();
   const { now } = Shell.use();
-  const { detail, goesBack, custody } = props.parcel;
+  const { detail, goesBack, custody, isKept } = props.parcel;
   const stage = stageOf(props.parcel, now());
   return (
     <>
       {props.isLost && <Tag tone="attention" icon="search" label={t("list.lost")} />}
-      {detail?.isKeptAsEvidence && <Tag tone="attention" icon="lock" label={t("list.evidence")} />}
+      {isKept && <Tag tone="attention" icon="lock" label={t("list.evidence")} />}
       {stage !== null && (
         <Tag
           tone="attention"
@@ -522,7 +522,7 @@ export function OneParcel(props: OneParcelProps) {
       </Screen>
     );
   }
-  if (detail?.isKeptAsEvidence) {
+  if (parcel.isKept) {
     return frame(
       <CallSupport kind="main" />,
       <Notice tone="attention" icon="lock" title={t("list.evidence")}>

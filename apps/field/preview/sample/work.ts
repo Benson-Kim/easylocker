@@ -195,6 +195,7 @@ export const notices: readonly Notice[] = [
 export function sampleServer(nowMs: () => number): ServerWork {
   const jobs = [peter, brian, njeri];
   return {
+    canTakeBackAtDoor: true,
     jobs: {
       work: async () => answered({ jobs, offers: [offer], blocked: null }, nowMs()),
       accept: async () => answered("YOURS", nowMs()),

@@ -41,20 +41,28 @@ export const handOut = {
   "after.EMPTY": m("It is empty, or something is missing", "Ni tupu, au kuna kinachokosekana"),
   "after.DAMAGED": m("It is damaged", "Kimeharibika"),
   "after.say": m(
-    "I am sorry. You can leave it here, exactly as it is, and our support looks at it with you.",
-    "Pole sana. Unaweza kukiacha hapa, kilivyo, na huduma yetu itakiangalia pamoja nawe.",
+    "I am sorry. You can give it back to me, exactly as it is, and our support looks at it with you.",
+    "Pole sana. Unaweza kunirudishia, kilivyo, na huduma yetu itakiangalia pamoja nawe.",
   ),
-  "after.takeBack": m("They leave it here", "Wanakiacha hapa"),
+  "after.cannot": m(
+    "This app cannot take it back on record at a door yet",
+    "Programu hii bado haiwezi kurekodi kukirudisha mlangoni",
+  ),
+  "after.cannot.line": m(
+    "Leave it with them and call support together. Without a record you would carry it with no proof.",
+    "Kiache kwao na mpigie huduma pamoja. Bila rekodi utakibeba bila ushahidi.",
+  ),
+  "after.takeBack": m("They give it back to me", "Wananirudishia"),
   "after.theyKeep": m("They keep it", "Wanabaki nacho"),
   "after.scan": m("Scan it back in", "Kiskani tena"),
   "after.asItIs": m(
     "Close it as it is. Do not repair or tidy it.",
     "Kifunge kilivyo. Usikitengeneze wala kukipanga.",
   ),
-  "after.back": m("It is back in the shop", "Kimerudi dukani"),
+  "after.back": m("You have it again", "Unacho tena"),
   "after.back.line": m(
-    "Put it on the shelf “Kept apart”. Nobody may have it or open it until support has decided.",
-    "Kiweke kwenye rafu “Kando”. Mtu yeyote asikichukue wala kukifungua hadi huduma iamue.",
+    "Do not deliver it again. Hand it in at the hub today, apart from the others.",
+    "Usikipeleke tena. Kikabidhi kituoni leo, kando na vingine.",
   ),
   "after.call": m("Call support now, while they are here", "Piga simu ya huduma sasa, wakiwa hapa"),
   "after.call.line": m(

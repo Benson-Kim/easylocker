@@ -36,6 +36,7 @@ import {
   stageOf,
   UnknownHere,
 } from "../../screens/shop/counter";
+import { DeadPhone, ListToCopy } from "../../screens/paper";
 import { OnHold } from "../../screens/shop/handOut";
 import { LeavePhone } from "../../screens/shop/people";
 import { RidersToday } from "../../screens/shop/riders";
@@ -54,7 +55,6 @@ const STALE_MS = 12 * 3_600_000;
 export function ShopPage(props: { readonly route: ShopRoute }) {
   const { route } = props;
   const { go } = useShop();
-  const { t } = useText();
   switch (route.name) {
     case "today":
       return <TodayPage />;
@@ -111,7 +111,11 @@ export function ShopPage(props: { readonly route: ShopRoute }) {
     case "help":
       return <HelpPage kind={route.kind} />;
     case "paper":
-      return <NotAvailable title={t("more.paper")} line={t("more.missing")} onBack={go.back} />;
+      return (
+        <DeadPhone side="SHOP" onCopy={() => go.open({ name: "copyList" })} onBack={go.back} />
+      );
+    case "copyList":
+      return <CopyPage />;
     case "duty":
       return null;
   }
@@ -409,7 +413,7 @@ function ToRiderPage(props: { readonly parcelIds?: readonly string[] }) {
   const leaving = view.leaving?.state === "OK" ? view.leaving.value : null;
   const leaves = new Set(leaving?.flatMap(({ parcelIds }) => parcelIds));
   const parcels = view.here
-    .filter(({ number, detail }) => number !== null && !detail?.isKeptAsEvidence)
+    .filter(({ number, isKept }) => number !== null && !isKept)
     .map(({ parcelId, number, shelf }) => ({
       parcelId,
       trackingNumber: number ?? "",
@@ -423,6 +427,23 @@ function ToRiderPage(props: { readonly parcelIds?: readonly string[] }) {
       parcels={parcels}
       {...(props.parcelIds === undefined ? {} : { start: props.parcelIds })}
       isAwaited={(parcelId) => !leaves.has(parcelId) && desk.isAwaited(parcelId)}
+    />
+  );
+}
+
+/** By shelf, as someone walks along them with a pen. */
+function CopyPage() {
+  const { go } = useShop();
+  const { t } = useText();
+  const { here } = useCounter();
+  const names = [...new Set(here.map(({ shelf }) => shelf))].sort();
+  return (
+    <ListToCopy
+      groups={names.map((name) => ({
+        name: shelfWords(name, t),
+        numbers: here.flatMap(({ shelf, number }) => (shelf === name && number ? [number] : [])),
+      }))}
+      onBack={go.back}
     />
   );
 }

@@ -35,6 +35,10 @@ export interface Custody {
   readonly lastTry: { readonly atMs: number; readonly reason: string } | null;
 }
 
+/** The buyer gave it back after the hand-over. It is not delivered a second time. */
+export const isBack = (custody: Custody | null) =>
+  custody !== null && custody.release === null && custody.takenFrom?.kind === "RECIPIENT";
+
 export interface Book {
   /** Everything the rider still answers for, oldest first. */
   readonly held: readonly Custody[];

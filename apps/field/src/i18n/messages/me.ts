@@ -8,7 +8,7 @@ export const me = {
   "more.earnings": m("Earnings", "Mapato"),
   "more.vehicle": m("My vehicle", "Chombo changu"),
   "more.papers": m("My papers", "Hati zangu"),
-  "more.paper": m("Type in from paper", "Andika kutoka karatasi"),
+  "more.paper": m("If a phone is dead", "Simu ikizima"),
   "more.missing": m(
     "This part is not in the app yet. Ask support or your carrier.",
     "Sehemu hii haipo kwenye programu bado. Uliza huduma au kampuni yako.",

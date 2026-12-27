@@ -39,12 +39,14 @@ import { Scan } from "../../app/flows/Scan";
 import { PassOn } from "../../app/flows/PassOn";
 import { Loading } from "../../app/flows/Small";
 import { offerIn, TakeOver } from "../../app/flows/TakeOver";
+import { DeadPhone, ListToCopy } from "../../screens/paper";
 import { Button } from "../../ui/basics";
 import { Collect } from "./Collect";
 import { CouldNot } from "./CouldNot";
 import { Deliver } from "./Deliver";
 import { AllTrips, HubPage, LoadTripPage, NotStarted, TodaysTrips, TripPage } from "./Trips";
 import type { Day } from "../trips";
+import { isBack } from "../../work/parcelBook";
 
 const HOUR = 3_600_000;
 const STALE_MS = 12 * HOUR;
@@ -110,6 +112,12 @@ export function Page(props: { readonly route: Route }) {
       return <TakePage {...route} />;
     case "help":
       return <HelpPage kind={route.kind} />;
+    case "paper":
+      return (
+        <DeadPhone side="RIDER" onCopy={() => go.open({ name: "copyList" })} onBack={go.back} />
+      );
+    case "copyList":
+      return <CopyPage />;
     case "soon":
       return <SoonPage title={route.title} />;
   }
@@ -348,7 +356,7 @@ function MorePage() {
           earnings: { name: "soon", title: "more.earnings" },
           vehicle: { name: "soon", title: "more.vehicle" },
           papers: { name: "soon", title: "more.papers" },
-          paper: { name: "soon", title: "more.paper" },
+          paper: { name: "paper" },
         } as const satisfies Record<typeof item, Route>;
         go.open(routes[item]);
       }}
@@ -360,6 +368,19 @@ function SoonPage(props: { readonly title: Extract<Route, { name: "soon" }>["tit
   const { go } = useApp();
   const { t } = useText();
   return <NotAvailable title={t(props.title)} line={t("more.missing")} onBack={go.back} />;
+}
+
+function CopyPage() {
+  const { go } = useApp();
+  const { t } = useText();
+  const { held } = useDesk();
+  const numbers = held.flatMap(({ delivery }) => (delivery.number ? [delivery.number] : []));
+  return (
+    <ListToCopy
+      groups={numbers.length === 0 ? [] : [{ name: t("today.withYou"), numbers }]}
+      onBack={go.back}
+    />
+  );
 }
 
 /** Gives what the rider holds to a shop or a hub. */
@@ -446,9 +467,11 @@ function ParcelPage(props: { readonly parcelId: string; readonly scannedAt?: num
   const returns = desk.grantFor(parcelId, "RETURN") !== null;
   const state =
     held !== undefined
-      ? returns
-        ? "TO_RETURN"
-        : "WITH_ME"
+      ? isBack(held.custody)
+        ? "CAME_BACK"
+        : returns
+          ? "TO_RETURN"
+          : "WITH_ME"
       : desk.grantFor(parcelId, "COLLECT") !== null
         ? "TO_COLLECT"
         : [...view.toGive, ...view.unconfirmed].some(({ custody }) => custody.parcelId === parcelId)
@@ -479,6 +502,7 @@ function ParcelPage(props: { readonly parcelId: string; readonly scannedAt?: num
             ...(scannedAt === undefined ? {} : { scannedAt }),
           });
         }
+        if (state === "CAME_BACK") return go.swap({ name: "handIn", parcelIds: [parcelId] });
         const purpose = state === "TO_RETURN" ? "RETURN" : "COLLECT";
         return go.swap({ name: "collect", jobId: null, parcelId, purpose });
       }}

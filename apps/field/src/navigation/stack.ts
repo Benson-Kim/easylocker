@@ -28,7 +28,7 @@ export type Route =
     }
   | { readonly name: "job"; readonly jobId: string }
   | { readonly name: "offer"; readonly offerId: string }
-  | { readonly name: "shift" | "endDay" | "missing" | "hub" }
+  | { readonly name: "shift" | "endDay" | "missing" | "hub" | "paper" | "copyList" }
   | { readonly name: "handIn"; readonly parcelIds?: readonly string[] }
   | { readonly name: "trip"; readonly tripId: string }
   /** `round` counts the squares of a load that is too large for one. */
@@ -38,7 +38,7 @@ export type Route =
   | { readonly name: "help"; readonly kind: HelpKind | null }
   | {
       readonly name: "soon";
-      readonly title: "more.earnings" | "more.vehicle" | "more.papers" | "more.paper";
+      readonly title: "more.earnings" | "more.vehicle" | "more.papers";
     };
 
 interface Named {

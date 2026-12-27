@@ -308,7 +308,7 @@ export function NotMine(props: {
 /** What a scan found, when the parcel is one this phone knows. */
 export function KnownParcel(props: {
   readonly delivery: Delivery;
-  readonly state: "WITH_ME" | "TO_COLLECT" | "TO_RETURN" | "GIVEN";
+  readonly state: "WITH_ME" | "TO_COLLECT" | "TO_RETURN" | "GIVEN" | "CAME_BACK";
   readonly since: string | null;
   readonly onMain: () => unknown;
   readonly onCouldNot: () => void;
@@ -321,6 +321,7 @@ export function KnownParcel(props: {
     TO_COLLECT: { icon: "scan", label: t("known.collect") },
     TO_RETURN: { icon: "turnBack", label: t("known.return") },
     GIVEN: null,
+    CAME_BACK: { icon: "shop", label: t("pass.title.RIDER") },
   } as const;
   const action = main[state];
   return (
@@ -333,7 +334,7 @@ export function KnownParcel(props: {
         ) : (
           <>
             <Button label={action.label} onPress={props.onMain} />
-            {state !== "TO_COLLECT" && (
+            {state !== "TO_COLLECT" && state !== "CAME_BACK" && (
               <Button kind="second" label={t("not.title")} onPress={props.onCouldNot} />
             )}
           </>

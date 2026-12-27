@@ -38,7 +38,7 @@ import { Words } from "../../ui/basics";
 import type { ShopProblem } from "../../work/shopPorts";
 import type { HoldReason } from "../holds";
 import { OUT } from "../shelves";
-import { mayTakeBack } from "../takeBack";
+import { mayTakeBack } from "../../work/takeBack";
 import { useCounter, useShop } from "../useShop";
 
 type Step =

@@ -1,5 +1,5 @@
 import { useText } from "../i18n/translate";
-import type { TripNews, TripNow, StopNow } from "../rider/trips";
+import { CAME_BACK, type StopNow, type TripNews, type TripNow } from "../rider/trips";
 import type { KnownParcel } from "../server/fetchCodes";
 import type { Tone } from "../theme/tokens";
 import { Button, Card, Facts, Notice, Points, Row, Tag, Words } from "../ui/basics";
@@ -188,6 +188,7 @@ export function OneTrip(props: {
   const stateOf = ({ state, tried }: StopNow) => {
     if (state !== "TRIED") return t(`trip.stop.${state}`);
     const time = when(tried?.atMs ?? 0);
+    if (tried?.reason === CAME_BACK) return t("trip.stop.BACK", { time });
     return t(tried?.reason === "CLOSED" ? "trip.stop.CLOSED" : "trip.stop.TRIED", { time });
   };
   return (

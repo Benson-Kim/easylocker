@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { useText } from "../../i18n/translate";
 import type { Hold } from "../../shop/holds";
-import { TAKE_BACK_MS } from "../../shop/takeBack";
+import { TAKE_BACK_MS } from "../../work/takeBack";
 import { Button, Card, Choice, Notice, Row, Words } from "../../ui/basics";
 import { BigFact, Result, Say, sayIn, Screen } from "../../ui/field";
 import { CallSupport, inGroups, Quote, useWhen } from "../../ui/parts";
@@ -97,12 +97,14 @@ const problems = ["NOT_ORDERED", "EMPTY", "DAMAGED"] as const;
 export function WhatIsWrong(props: {
   readonly number: string | null;
   readonly isTooLate: boolean;
-  readonly onTakeBack: (what: ShopProblem) => void;
+  /** Null where the server cannot take such a record yet. */
+  readonly onTakeBack: ((what: ShopProblem) => void) | null;
   readonly onTheyKeep: (what: ShopProblem) => unknown;
   readonly onBack: () => void;
 }) {
   const { t } = useText();
   const [what, setWhat] = useState<ShopProblem | null>(null);
+  const { onTakeBack } = props;
   if (props.isTooLate) {
     return (
       <Screen title={t("after.wrong")} onBack={props.onBack} footer={<CallSupport kind="main" />}>
@@ -119,12 +121,14 @@ export function WhatIsWrong(props: {
       onBack={props.onBack}
       footer={
         <>
-          <Button
-            icon="box"
-            label={t("after.takeBack")}
-            isDisabled={what === null}
-            onPress={() => what && props.onTakeBack(what)}
-          />
+          {onTakeBack && (
+            <Button
+              icon="box"
+              label={t("after.takeBack")}
+              isDisabled={what === null}
+              onPress={() => what && onTakeBack(what)}
+            />
+          )}
           <Button
             kind="second"
             label={t("after.theyKeep")}
@@ -142,7 +146,13 @@ export function WhatIsWrong(props: {
         onChange={setWhat}
         options={problems.map((value) => ({ value, label: t(`after.${value}`) }))}
       />
-      <Say to="customer" words={sayIn("after.say")} />
+      {onTakeBack === null ? (
+        <Notice tone="attention" icon="phone" title={t("after.cannot")}>
+          {t("after.cannot.line")}
+        </Notice>
+      ) : (
+        <Say to="customer" words={sayIn("after.say")} />
+      )}
     </Screen>
   );
 }

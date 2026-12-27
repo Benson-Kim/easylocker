@@ -5,6 +5,7 @@ import * as counter from "../src/screens/shop/counter";
 import * as out from "../src/screens/shop/handOut";
 import * as people from "../src/screens/shop/people";
 import { RidersToday } from "../src/screens/shop/riders";
+import * as paper from "../src/screens/paper";
 import * as hand from "../src/screens/handOff";
 import type { NotFound, ShopParcel } from "../src/shop/shopDesk";
 import { EVIDENCE } from "../src/shop/shelves";
@@ -47,6 +48,7 @@ const peters: ShopParcel = {
   custody: custody("p-peter"),
   detail: PETERS,
   canHandOver: true,
+  isKept: false,
   goesBack: false,
 };
 const brians: ShopParcel = {
@@ -64,6 +66,7 @@ const evidence: ShopParcel = {
   parcelId: "p-kept",
   number: "4818207193600",
   shelf: EVIDENCE,
+  isKept: true,
   detail: { ...PETERS, isKeptAsEvidence: true, lastDayMs: null },
 };
 const late: ShopParcel = {
@@ -444,6 +447,13 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
   )),
   "pb10-back": s("PB10-Saved", () => (
     <out.GoesBack number={peters.number} isSent={false} onNext={no} />
+  )),
+  "dead-shop": s("PC3-Dead", () => <paper.DeadPhone side="SHOP" onCopy={no} onBack={no} />),
+  "dead-copy": s("PC3-States", () => (
+    <paper.ListToCopy
+      groups={[{ name: "B3", numbers: ["4820552831074", "4821664055237"] }]}
+      onBack={no}
+    />
   )),
   pe: s("PE-Start", () => <CloseStart />),
   "pe-full": s("new", () => <CloseStart isFull shelves={6} />),

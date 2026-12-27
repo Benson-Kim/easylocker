@@ -246,6 +246,19 @@ test("something is wrong after the hand-over: it comes back on record, apart fro
   await app.press("Next customer");
   await app.pressTab("Parcels");
   await app.see("Shelf Kept apart");
+  await app.press(/4820 5528 31074/);
+  await app.see("Nobody may have it or open it");
+  expect(app.text()).not.toContain("Hand it to the customer");
+});
+
+test("before the phone dies: what to do, and a list to copy that names nobody", async () => {
+  const app = onScreen(await shopWorld());
+  await app.pressTab("More");
+  await app.press(/^If a phone is dead/);
+  await app.see("When the shop’s phone does not work");
+  await app.press("Show the list to copy by hand");
+  await app.see("31074");
+  expect(app.text()).not.toMatch(/Peter|Brian|4820 5528/);
 });
 
 test("half an hour later this phone cannot take it back, and says who can help", async () => {

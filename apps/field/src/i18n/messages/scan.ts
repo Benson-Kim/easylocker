@@ -118,4 +118,8 @@ export const scan = {
     "Kinarudi kwa muuzaji. Unahitaji msimbo wake wa kurudishiwa.",
   ),
   "known.GIVEN": m("This phone recorded that you gave it.", "Simu hii ilirekodi kwamba ulikitoa."),
+  "known.CAME_BACK": m(
+    "The buyer gave this back to you. Hand it in at the hub today, apart from the others.",
+    "Mnunuzi alikurudishia hiki. Kikabidhi kituoni leo, kando na vingine.",
+  ),
 } as const;

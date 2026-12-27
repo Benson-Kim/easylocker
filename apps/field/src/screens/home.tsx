@@ -6,7 +6,7 @@ import { AsOf, CountCard, Field, Screen } from "../ui/field";
 import { AsOfTime, CallSupport, Fetched, inGroups, Quote, useWhen } from "../ui/parts";
 import { Shell } from "../ui/shell";
 import type { Answer } from "../work/answer";
-import type { Custody } from "../work/parcelBook";
+import { type Custody, isBack } from "../work/parcelBook";
 import type { EarlyReason } from "../work/visits";
 import { earlyWords } from "./waiting";
 import type { Job, Shift, Work } from "../work/ports";
@@ -289,6 +289,7 @@ function HeldRow(props: {
       <Words>
         {[size, t("hold.withYou", { time: when(custody.takenAtMs) })].filter(Boolean).join(". ")}
       </Words>
+      {isBack(custody) && <Tag tone="attention" icon="turnBack" label={t("hold.back")} />}
       {isRefused && <Tag tone="failed" icon="wrong" label={t("record.refused")} />}
       {isStillHere && <Tag tone="attention" icon="box" label={t("hold.codeUsed")} />}
       {custody.takeState === "WAITING" && (

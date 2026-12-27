@@ -160,4 +160,14 @@ export const shopWords: Partial<Readonly<Record<MessageKey, Message>>> = {
   ),
   "pay.left": m("The parcel stays in the shop", "Kifurushi kinabaki dukani"),
   "willNot.noMoney.line": m("It stays here. They can come back", "Kinabaki hapa. Wanaweza kurudi"),
+  "after.say": m(
+    "I am sorry. You can leave it here, exactly as it is, and our support looks at it with you.",
+    "Pole sana. Unaweza kukiacha hapa, kilivyo, na huduma yetu itakiangalia pamoja nawe.",
+  ),
+  "after.takeBack": m("They leave it here", "Wanakiacha hapa"),
+  "after.back": m("It is back in the shop", "Kimerudi dukani"),
+  "after.back.line": m(
+    "Put it on the shelf “Kept apart”. Nobody may have it or open it until support has decided.",
+    "Kiweke kwenye rafu “Kando”. Mtu yeyote asikichukue wala kukifungua hadi huduma iamue.",
+  ),
 };

@@ -6,6 +6,7 @@ import { handOut } from "./handOut";
 import { home } from "./home";
 import { jobs } from "./jobs";
 import { me } from "./me";
+import { paper } from "./paper";
 import { payment } from "./payment";
 import { records } from "./records";
 import { scan } from "./scan";
@@ -32,6 +33,7 @@ export const messages = {
   ...handOut,
   ...closing,
   ...trips,
+  ...paper,
   ...shopHandOffs,
 } as const;
 

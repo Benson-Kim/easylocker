@@ -344,3 +344,54 @@ test("an arrival that the full phone cannot keep is said, and the same press wor
   await app.press("Try again");
   await app.see("Ask for Peter Kiprono");
 });
+
+async function gaveIt(app: ReturnType<typeof onScreen>) {
+  await typeProof(app);
+  await app.press("Peter has it");
+  await app.press("They say something is wrong");
+}
+
+test("the buyer gives it back at the door: on record with the rider again, and never delivered twice", async () => {
+  const world = await sampleWorld();
+  const app = await withParcelInHand(world);
+  await gaveIt(app);
+  await app.choose("It is damaged");
+  await app.press("They give it back to me");
+  await app.show(BRIAN);
+  await app.see("What do they say?");
+  expect(await count(world, "PUT_BACK")).toBe(0);
+  await app.choose("It is damaged");
+  await app.press("They give it back to me");
+  await app.show(PETER);
+  await app.see("You have it again");
+  expect((await world.device.provenEvents()).at(-1)).toMatchObject({
+    kind: "PUT_BACK",
+    payload: { from_holder: { kind: "RECIPIENT" }, to_holder: { kind: "RIDER", id: "rider-1" } },
+  });
+  await app.press("Next job");
+  await app.pressTab("Holding");
+  await app.see("Came back. Do not deliver it");
+  await app.press(/4820 5528 31074/);
+  await app.see("Hand it in at the hub today");
+  expect(app.text()).not.toContain("I am at the door");
+  await app.press("Hand in at a shop");
+  await app.see("Show the square for 1 parcel");
+});
+
+test("where the server cannot take that record, the app does not offer it", async () => {
+  const server = { ...sampleServer(() => NOW), canTakeBackAtDoor: false };
+  const app = await withParcelInHand(await sampleWorld({ server }));
+  await gaveIt(app);
+  await app.see("This app cannot take it back on record at a door yet");
+  expect(app.text()).not.toContain("They give it back to me");
+});
+
+test("half an hour after the hand-over the door is no longer the place for it", async () => {
+  const world = await sampleWorld();
+  const app = await withParcelInHand(world);
+  await typeProof(app);
+  await app.press("Peter has it");
+  world.device.clock.now += 31 * 60_000;
+  await app.press("They say something is wrong");
+  await app.see("This phone cannot take it back now");
+});

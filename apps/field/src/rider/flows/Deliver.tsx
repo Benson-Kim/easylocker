@@ -26,7 +26,9 @@ import {
 } from "../../screens/payment";
 import { RightParcel, WrongParcel } from "../../screens/scan";
 import { Shell } from "../../ui/shell";
+import { isBack } from "../../work/parcelBook";
 import { metresBetween } from "../../work/visits";
+import { AfterGiven } from "./AfterGiven";
 import { arrive, callOnRecord } from "../actions";
 import {
   positionNow,
@@ -45,7 +47,10 @@ import { Scan } from "../../app/flows/Scan";
 import { SellerClock } from "../../app/flows/SellerClock";
 
 type Step =
-  | { readonly at: "HERE" | "DOOR" | "SCAN" | "RIGHT" | "PROOF" | "GIVE" | "ELSE" | "DIED" }
+  | {
+      readonly at:
+        "HERE" | "DOOR" | "SCAN" | "RIGHT" | "PROOF" | "GIVE" | "ELSE" | "DIED" | "WRONG_AFTER";
+    }
   | { readonly at: "WRONG"; readonly scanned: string }
   | { readonly at: "NO_CODE"; readonly state: ResendState }
   | { readonly at: "TILL" | "NOT_SAME" | "WILL_NOT" | "WAIT_SELLER" | "ANSWERED" | "LEFT" };
@@ -81,6 +86,7 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
     readonly error: unknown;
     readonly again: () => void;
   } | null>(null);
+  const [givenAtMs, setGivenAt] = useState<number | null>(null);
   const [answeredAtMs, setAnsweredAt] = useState<number | null>(null);
 
   const visit = view.visits.find((one) => one.parcelId === parcelId) ?? null;
@@ -112,7 +118,13 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
   const hasLeftHand = typeof known?.custody.release?.gaveAtMs === "number";
   useStop(!hasLeftHand && (visit !== null || known?.custody.release === null));
 
-  const needsArrival = view.isRead && visit === null && known?.custody.release === null;
+  const hasComeBack = isBack(known?.custody ?? null);
+  useEffect(() => {
+    if (hasComeBack && step.at !== "WRONG_AFTER") go.swap({ name: "parcel", parcelId });
+  }, [hasComeBack, step.at, go, parcelId]);
+
+  const needsArrival =
+    view.isRead && visit === null && known?.custody.release === null && !hasComeBack;
   const hasBegun = useRef(false);
   useEffect(() => {
     if (!needsArrival || hasBegun.current) return;
@@ -150,6 +162,15 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
 
   const release = (known ?? last)?.custody.release ?? null;
   const waiting = release === null || release.recordState === "WAITING";
+  if (step.at === "WRONG_AFTER" && givenAtMs !== null) {
+    return (
+      <AfterGiven
+        parcelId={parcelId}
+        givenAtMs={givenAtMs}
+        onBack={() => setStep({ at: "GIVE" })}
+      />
+    );
+  }
   if (release?.isProven) {
     const gave = () =>
       keep(
@@ -169,6 +190,10 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
           gaveAtMs={release.gaveAtMs}
           isSent={!waiting}
           onNext={go.home}
+          onProblem={() => {
+            setGivenAt(release.atMs);
+            setStep({ at: "WRONG_AFTER" });
+          }}
         />
       );
     }

@@ -56,6 +56,17 @@ One line per case that is not the normal path. The last column names the test or
 | Position refused, or not found                     | "Position not recorded". Nothing stops                                                                                                            | a refused position does not stop                                               |
 | Someone else is there, or the person has died      | Call from this app only. For a death no code is asked for                                                                                         | `a5-else`, `a5-died`                                                           |
 
+## After the hand-over
+
+| Case                                          | What the person sees                                                                                          | Proof                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| The buyer says at the door that it is wrong   | Within half an hour it is scanned back and is on record with the rider again                                  | the buyer gives it back at the door      |
+| The server cannot take that record yet        | The app does not offer it. Leave it with the buyer, and call support together                                 | where the server cannot take that record |
+| Another parcel is held in front of the camera | Nothing is recorded, and the question is asked again                                                          | the buyer gives it back at the door      |
+| A parcel that came back                       | "Came back. Do not deliver it". It can only be handed in, and on a trip it is left over                       | the same test, `known-back`              |
+| Later than half an hour                       | This phone cannot do it. Support can                                                                          | half an hour after the hand-over         |
+| A phone dies                                  | Before it happens: what to do, and a list to copy with the last five digits only. A door never works on paper | `dead-rider`, before the phone dies      |
+
 ## Collect
 
 | Case                                                  | What the person sees                                        | Proof                                  |

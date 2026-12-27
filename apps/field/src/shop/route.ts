@@ -18,7 +18,7 @@ export type ShopRoute =
   | { readonly name: "handOut"; readonly parcelId: string; readonly scannedAt?: number }
   | { readonly name: "sellerBack"; readonly parcelId: string; readonly scannedAt?: number }
   | { readonly name: "help"; readonly kind: HelpKind | null }
-  | { readonly name: "paper" };
+  | { readonly name: "paper" | "copyList" };
 
 /** Each of these makes a record, so somebody has to be on duty. */
 const RECORDS: ReadonlySet<ShopRoute["name"]> = new Set([
