@@ -63,6 +63,18 @@ test("without a network nothing is sent, nothing is left, and the page says why"
   expect(fireEvent.click(one("a[href^='tel']"))).toBe(true);
 });
 
+test("a sending that was stopped lets the person send again, under the same key", () => {
+  vi.useFakeTimers();
+  expect(submit()).toBe(true);
+  vi.advanceTimersByTime(19_000);
+  expect(submit()).toBe(false);
+  expect(one("[data-busy]").textContent).toBe("Loading…");
+  vi.advanceTimersByTime(1_000);
+  expect(one("[data-busy]").textContent).toBe("");
+  expect(submit()).toBe(true);
+  vi.useRealTimers();
+});
+
 test("a second press does not send twice", () => {
   expect(submit()).toBe(true);
   expect(submit()).toBe(false);

@@ -5,6 +5,9 @@
  */
 export function enhance(): void {
   const SLOW_MS = 400;
+  // Longer than an answer takes. After it the sending was stopped, and no browser tells the page so.
+  const GIVE_UP_MS = 20_000;
+  const GIVE_UP_WITH_PHOTOS_MS = 120_000;
   const one = (selector: string, inside: ParentNode = document) =>
     inside.querySelector<HTMLElement>(selector);
   const isAway = () => navigator.onLine === false;
@@ -27,6 +30,11 @@ export function enhance(): void {
       if (busy) busy.textContent = busy.getAttribute("data-busy");
     }, SLOW_MS);
   };
+  const settle = () => {
+    window.clearTimeout(slow);
+    if (busy) busy.textContent = "";
+    document.querySelectorAll("form").forEach((form) => form.removeAttribute("aria-busy"));
+  };
   document.addEventListener("submit", (event) => {
     const form = event.target as HTMLFormElement;
     if (isAway() || form.getAttribute("aria-busy") === "true") {
@@ -36,6 +44,8 @@ export function enhance(): void {
     }
     form.setAttribute("aria-busy", "true");
     wait();
+    const hasPhotos = form.enctype === "multipart/form-data";
+    window.setTimeout(settle, hasPhotos ? GIVE_UP_WITH_PHOTOS_MS : GIVE_UP_MS);
   });
   // Following a link without a network would lose the page that is still worth reading.
   document.addEventListener("click", (event) => {
@@ -47,11 +57,7 @@ export function enhance(): void {
       showBar(true);
     } else wait();
   });
-  window.addEventListener("pageshow", () => {
-    window.clearTimeout(slow);
-    if (busy) busy.textContent = "";
-    document.querySelectorAll("form").forEach((form) => form.removeAttribute("aria-busy"));
-  });
+  window.addEventListener("pageshow", settle);
 
   const arrived = one("[data-arrive]");
   if (arrived && !one("[autofocus]")) arrived.focus();
