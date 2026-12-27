@@ -88,6 +88,7 @@ export const shopHandOffs = {
     "On record they are with you now. Something wrong with one? Call support.",
     "Kwenye rekodi sasa viko nawe. Kuna tatizo na kimoja? Piga simu ya huduma.",
   ),
+  "square.large": m("Show it on the whole screen", "Uonyeshe kwenye skrini nzima"),
   "take.show": m("Show them this square", "Waonyeshe mraba huu"),
   "take.show.line": m(
     "They scan it, and both records say the same. Their phone is off? Your record is enough.",

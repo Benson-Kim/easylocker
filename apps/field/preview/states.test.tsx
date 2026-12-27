@@ -68,7 +68,7 @@ function draw(state: State, language: Language): HTMLElement {
 }
 
 const PRESSED = "[role=button],[role=radio],[role=checkbox],[role=tab]";
-const RESULT_ONLY = /^(s1|s2|r0)/;
+const RESULT_ONLY = /^(s1|s2|r0|pb3-square-large)/;
 
 test.each(Object.keys(states))("%s says what it is, in both languages", (id) => {
   const state = states[id];

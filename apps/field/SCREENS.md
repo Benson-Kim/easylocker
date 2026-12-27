@@ -156,22 +156,23 @@ One phone, several people. The name decides whose press a record was. It stays o
 
 A rider and a shop show each other a square code. It holds who they are, a number for the hand-off and the parcels. It proves nothing: it saves typing, and gives both records the same number, so that the server can put the two halves together.
 
-| Case                                                   | What the person sees                                                                      | Proof                              |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------- |
-| The rider offers three and brings two                  | Only what was scanned is on record. The third stays with the rider                        | only what was scanned              |
-| A parcel for another shop                              | "Do not take it", and where it goes                                                       | the same test                      |
-| One is damaged                                         | It is taken off before the press. The app cannot record damage: call support first        | one parcel is taken off            |
-| Scanned twice, or already here                         | "You have this one already". Nothing changes                                              | only what was scanned              |
-| The rider's phone is off                               | Someone met before is chosen by name. A stranger cannot be named: paper and support       | without the rider's phone          |
-| Killed after the record and before the shelf           | The parcel is here, with "No shelf yet"                                                   | closed between the record          |
-| The phone is full in the middle                        | "The phone is full". The same press goes on where it stopped, and writes each parcel once | a full phone takes nothing in      |
-| The shop shows its square and the rider walks away     | Nothing is on record, and the page says so                                                | a rider takes a parcel             |
-| The rider took fewer than were offered                 | Their square says which. The rest stays here                                              | `pb3-given`                        |
-| Given while the rider's phone is off                   | "Given, not confirmed". Until their record comes the parcels are on record with the shop  | with the rider's phone off         |
-| A parcel that a customer waits for is given to a rider | It is asked about first                                                                   | a parcel that a customer waits for |
-| Two riders want to pass a parcel on                    | Not possible yet, and where it can be done                                                | two riders are told                |
-| A label on the shelf that is on no list                | Keep it apart and call, never "receive it now"                                            | a label that is on no list         |
-| Two phones at one shop                                 | "Parcels taken in on another phone can be missing here"                                   | `pa5-own`                          |
+| Case                                                   | What the person sees                                                                      | Proof                                                    |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Large letters leave no room for the whole square       | "Show it on the whole screen" stands in its place, because no camera reads half a square  | the square can have the whole screen, `pb3-square-large` |
+| The rider offers three and brings two                  | Only what was scanned is on record. The third stays with the rider                        | only what was scanned                                    |
+| A parcel for another shop                              | "Do not take it", and where it goes                                                       | the same test                                            |
+| One is damaged                                         | It is taken off before the press. The app cannot record damage: call support first        | one parcel is taken off                                  |
+| Scanned twice, or already here                         | "You have this one already". Nothing changes                                              | only what was scanned                                    |
+| The rider's phone is off                               | Someone met before is chosen by name. A stranger cannot be named: paper and support       | without the rider's phone                                |
+| Killed after the record and before the shelf           | The parcel is here, with "No shelf yet"                                                   | closed between the record                                |
+| The phone is full in the middle                        | "The phone is full". The same press goes on where it stopped, and writes each parcel once | a full phone takes nothing in                            |
+| The shop shows its square and the rider walks away     | Nothing is on record, and the page says so                                                | a rider takes a parcel                                   |
+| The rider took fewer than were offered                 | Their square says which. The rest stays here                                              | `pb3-given`                                              |
+| Given while the rider's phone is off                   | "Given, not confirmed". Until their record comes the parcels are on record with the shop  | with the rider's phone off                               |
+| A parcel that a customer waits for is given to a rider | It is asked about first                                                                   | a parcel that a customer waits for                       |
+| Two riders want to pass a parcel on                    | Not possible yet, and where it can be done                                                | two riders are told                                      |
+| A label on the shelf that is on no list                | Keep it apart and call, never "receive it now"                                            | a label that is on no list                               |
+| Two phones at one shop                                 | "Parcels taken in on another phone can be missing here"                                   | `pa5-own`                                                |
 
 ## At a shop: customers
 

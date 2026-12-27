@@ -214,6 +214,18 @@ test("a rider takes a parcel: the shop's half is written when their phone says w
   await app.see("1 given to a rider, not confirmed");
 });
 
+test("the square can have the whole screen, and is the same one there", async () => {
+  const app = onScreen(await shopWorld());
+  await toRider(app);
+  const small = squareOn("They scan this square");
+  await app.press("Show it on the whole screen");
+  await app.see("Close");
+  const drawn = document.querySelectorAll('[aria-label="They scan this square"]');
+  expect(drawn).toHaveLength(2);
+  drawn[0]?.remove();
+  expect(squareOn("They scan this square")).toBe(small);
+});
+
 test("with the rider's phone off the parcel stays on the shop's record, and the page says so", async () => {
   const world = await shopWorld();
   await world.records.write("app_state", "met", { met: [KEVIN] });

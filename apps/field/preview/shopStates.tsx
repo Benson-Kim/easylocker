@@ -11,6 +11,7 @@ import type { NotFound, ShopParcel } from "../src/shop/shopDesk";
 import { EVIDENCE } from "../src/shop/shelves";
 import type { Translate } from "../src/i18n/translate";
 import { Button } from "../src/ui/basics";
+import { Square } from "../src/ui/square";
 import { SHOP_TABS } from "../src/ui/field";
 import { answered, NOT_AVAILABLE } from "../src/work/answer";
 import type { Custody } from "../src/work/parcelBook";
@@ -382,6 +383,9 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
       onPhoneOff={no}
       onBack={no}
     />
+  )),
+  "pb3-square-large": s("new", () => (
+    <Square text={squareOf()} label="They scan this square" startsLarge />
   )),
   "pb3-given": s("PB3-Given", () => (
     <hand.PassedOn

@@ -76,6 +76,11 @@ function problemsOf(page: Page): Promise<readonly string[]> {
         found.push(`out of reach: ${words(item)}`);
       }
     }
+    for (const picture of document.querySelectorAll("[role=img]")) {
+      const { top, bottom, left, right } = picture.getBoundingClientRect();
+      const isWhole = top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth;
+      if (!isScrolled(picture) && !isWhole) found.push(`not whole: ${words(picture)}`);
+    }
     for (const tab of document.querySelectorAll("[role=tab]")) {
       const name = document.createRange();
       name.selectNodeContents(tab);
@@ -102,7 +107,7 @@ function problemsOf(page: Page): Promise<readonly string[]> {
       /auto|scroll/.test(getComputedStyle(item).overflowY),
     );
     const room = Math.max(...areas.map((item) => item.clientHeight));
-    if (room < 100) found.push(`only ${room} left to read in`);
+    if (areas.length > 0 && room < 100) found.push(`only ${room} left to read in`);
     return found;
   }, TOUCH);
 }
