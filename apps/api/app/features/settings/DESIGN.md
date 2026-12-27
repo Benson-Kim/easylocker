@@ -42,7 +42,7 @@ Add a `SettingKey` to the registry. Leave `in_use` False until code reads it. Cl
 | `pricing.currency`, `pricing.quote_valid_minutes` | KES, 30 | platform |
 | `locations.interim_activation` | on | platform |
 | `approvals.valid_hours` | 72 | platform |
-| `staff.fresh_minutes` | 15 | platform |
+| `staff.fresh_minutes`, `staff.idle_minutes` | 15, 60 | platform |
 | `pay_on_delivery.remind_seller_minutes` | 5 | platform |
 | `pay_on_delivery.wait_or_leave_minutes` | 15 | platform |
 | `pay_on_delivery.support_after_hours` | 24 | platform |

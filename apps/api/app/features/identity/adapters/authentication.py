@@ -1,5 +1,6 @@
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import and_, select, update
@@ -10,7 +11,7 @@ from app.features.identity.domain.organisation import OrganisationStatus
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
 from app.features.identity.domain.session import Method
 from app.features.identity.domain.session_length import length_for
-from app.features.identity.domain.staff import roles_in_force
+from app.features.identity.domain.staff import STAFF_ROLES, roles_in_force
 from app.features.identity.domain.user import UserStatus
 from app.features.identity.ports import Tokens
 from app.features.identity.tables import MemberRow, OrganisationRow, RoleRow, SessionRow, UserRow
@@ -21,6 +22,9 @@ from app.shared.secret import Secret
 from app.shared.tenancy import within
 from app.shared.uow import Transactions
 
+SEEN_EVERY = timedelta(minutes=1)
+"""How often the last use is written down. A session may end this much early, and never late."""
+
 
 @dataclass(frozen=True)
 class _Found:
@@ -29,18 +33,29 @@ class _Found:
     organisation_id: UUID | None
     kind: str | None
     unused: bool
+    to_mark: bool
     roles: frozenset[Role]
     signed_in_at: datetime
 
 
 class SessionAuthenticator:
     """Reads the session, the person and their roles on every request, so a revoked session or a
-    removed role stops working at once. A role given since the sign-in can end it earlier."""
+    removed role stops working at once. A role given since the sign-in can end it earlier.
 
-    def __init__(self, transactions: Transactions, clock: Clock, tokens: Tokens) -> None:
+    A session with a staff role also ends when nobody used it for a while. Riders and shops work
+    without network for days, and sellers keep theirs."""
+
+    def __init__(
+        self,
+        transactions: Transactions,
+        clock: Clock,
+        tokens: Tokens,
+        rest: Callable[[Database, datetime], timedelta],
+    ) -> None:
         self._transactions = transactions
         self._clock = clock
         self._tokens = tokens
+        self._rest = rest
 
     def __call__(self, token: Secret | None) -> Actor:
         if token is None:
@@ -50,8 +65,8 @@ class SessionAuthenticator:
             found = self._find(database, token_hash)
         if found is None:
             raise Unauthenticated
-        if found.unused:
-            self._mark_used(found.session_id, token_hash)
+        if found.to_mark:
+            self._mark_used(found, token_hash)
         return _actor(found)
 
     def _find(self, database: Database, token_hash: bytes) -> _Found | None:
@@ -75,6 +90,7 @@ class SessionAuthenticator:
                 RoleRow.key,
                 SessionRow.method,
                 SessionRow.created_at,
+                SessionRow.last_used_at,
             )
             .join(UserRow, UserRow.id == SessionRow.user_id)
             .outerjoin(MemberRow, held)
@@ -92,24 +108,40 @@ class SessionAuthenticator:
         rows = database.execute(statement).all()
         if not rows:
             return None
-        session_id, user_id, first_used_at, organisation_id, kind, _, method, opened_at = rows[0]
+        (
+            session_id,
+            user_id,
+            first_used_at,
+            organisation_id,
+            kind,
+            _,
+            method,
+            opened_at,
+            last_used_at,
+        ) = rows[0]
         given = [Role(row[5]) for row in rows if row[3] is not None]
         roles = roles_in_force(given, Method(method))
-        if self._clock.now() >= opened_at + length_for(roles):
+        now, unused = self._clock.now(), first_used_at is None
+        if now >= opened_at + length_for(roles):
             return None
-        return _Found(
-            session_id, user_id, organisation_id, kind, first_used_at is None, roles, opened_at
-        )
+        to_mark = unused
+        if roles & STAFF_ROLES:
+            seen = opened_at if unused else last_used_at
+            if seen is not None and now >= seen + self._rest(database, now):
+                return None
+            to_mark = unused or seen is None or now >= seen + SEEN_EVERY
+        return _Found(session_id, user_id, organisation_id, kind, unused, to_mark, roles, opened_at)
 
-    def _mark_used(self, session_id: UUID, token_hash: bytes) -> None:
+    def _mark_used(self, found: _Found, token_hash: bytes) -> None:
         """A used token is never replaced by a repeated sign-in. If a repeat replaced it since we
         read it, this token no longer works."""
         now = self._clock.now()
         with self._transactions.sessions.begin() as database:
-            mine = and_(SessionRow.id == session_id, SessionRow.token_hash == token_hash)
+            mine = and_(SessionRow.id == found.session_id, SessionRow.token_hash == token_hash)
+            first = {"first_used_at": now} if found.unused else {}
             marked = database.scalars(
                 within(update(SessionRow), SessionRow, mine)
-                .values(first_used_at=now, updated_at=now)
+                .values(**first, last_used_at=now, updated_at=now)
                 .returning(SessionRow.id)
                 .execution_options(synchronize_session=False)
             ).one_or_none()

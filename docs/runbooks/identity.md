@@ -37,6 +37,8 @@ Keep all of them apart from database backups. A lost `TAX_ID_KEYS` version means
 | Staff (operations, support, finance, maintenance, system administrator) | Password and code together | `domain/staff.py` |
 | Everyone else | Password, or code | |
 | Session length | Staff 12 hours. Sellers and dispatchers 7 days. Riders and point staff 30 days. Never extended by use. With several roles the shortest counts | `domain/session_length.py` |
+| Rest of staff | A staff session also ends after `staff.idle_minutes` (60) without use. The last use is written once a minute, so it can end a minute early. Others keep theirs | `SessionAuthenticator` |
+| Fresh sign-in of staff | `staff.fresh_minutes` (15) for settings that take two people. Else `proof_needed` | `shared/fresh.py` |
 | Code | 6 digits, 10 minutes, 5 tries, one at a time | `domain/login_code.py` |
 | Wrong codes for one account | 30 in 24 hours, and 10 more for someone who gave the password or signed in from that address before | `domain/login_code.py` |
 | Password | 12 to 128 characters | `domain/user.py` |

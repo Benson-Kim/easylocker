@@ -49,3 +49,4 @@ One line per finished prompt.
 - Staff or seller, never both (2026-12-27): every way to become the second is refused, also at the same moment, and says what to end first. Whoever is both already keeps both and is listed for system administrators at `GET /staff-conflicts`. No migration.
 - An approval counts only while both people still work here (2026-12-27), for every kind of approval, for opening a place and for new terms of a shop. No migration.
 - Two people change the settings that say when two people are needed (2026-12-27): `/setting-requests`, with a reason and a fresh sign-in. Every change of a setting can keep a reason. Revision 0029.
+- A staff session ends after an hour without use (2026-12-27), as a setting. Sellers, riders and shops keep theirs. Revision 0030.

@@ -345,6 +345,13 @@ STAFF_FRESH_MINUTES = SettingKey(
     15,
     in_use=True,
 )
+STAFF_IDLE_MINUTES = SettingKey(
+    "staff.idle_minutes",
+    "How long staff stay signed in without doing anything.",
+    WholeNumber(5, 12 * 60),
+    60,
+    in_use=True,
+)
 SELLERS_MAX_DECLARED_VALUE = SettingKey(
     "sellers.max_declared_value",
     "The most a seller may declare one parcel to be worth, in the quote currency.",
@@ -496,6 +503,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     SELLERS_PARCELS_PER_DAY,
     SELLERS_STAFFED_FIRST_PARCELS,
     STAFF_FRESH_MINUTES,
+    STAFF_IDLE_MINUTES,
     PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS,
     PAY_ON_DELIVERY_GIVE_UP_AFTER_DAYS,
     PAY_ON_DELIVERY_MAX_CLAIMS,
