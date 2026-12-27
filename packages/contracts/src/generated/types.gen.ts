@@ -5,11 +5,66 @@ export type WaiveReason =
   | "WRONG_AMOUNT"
   | "OTHER";
 
+/**
+ * SuspensionReason
+ * Why a device is on hold. LEFT is what the server writes when its person's work ended.
+ */
+export type SuspensionReason =
+  | "LOST"
+  | "STOLEN"
+  | "THEFT"
+  | "WRONG_RECORDS"
+  | "COMPLAINT"
+  | "SAFETY"
+  | "OTHER"
+  | "LEFT";
+
+/** StaffState */
+export type StaffState = "active" | "invited" | "left";
+
+/**
+ * StaffRequestStatus
+ * ALONE and EMERGENCY are records of a role that nobody else agreed to: the first colleague of
+ * the first administrator, and the way in from the server itself.
+ */
+export type StaffRequestStatus =
+  | "open"
+  | "approved"
+  | "declined"
+  | "lapsed"
+  | "alone"
+  | "emergency";
+
+/**
+ * StaffNoticeKind
+ * What somebody else of the platform has to know, because nobody else took part in it.
+ */
+export type StaffNoticeKind =
+  | "emergency_admin"
+  | "first_colleague"
+  | "many_parcels";
+
+/**
+ * Settlement
+ * How support found the money of a parcel that ended without a delivery.
+ */
+export type Settlement =
+  | "PAID_BACK"
+  | "NOTHING_WAS_PAID"
+  | "AGREED_BETWEEN_THEM"
+  | "NOT_RECOVERED";
+
 /** Service */
 export type Service = "same_day" | "next_day" | "standard";
 
 /** Ruling */
-export type Ruling = "accepted" | "rejected" | "noted";
+export type Ruling =
+  | "accepted"
+  | "rejected"
+  | "noted"
+  | "resumed"
+  | "sent_back"
+  | "settled";
 
 /**
  * Role
@@ -89,9 +144,12 @@ export type Permission =
   | "organisations.update"
   | "parcels.book"
   | "parcels.cancel"
+  | "parcels.dispatch"
   | "parcels.read"
+  | "parcels.redirect"
   | "parcels.return"
   | "pay_on_delivery.answer"
+  | "pay_on_delivery.settle"
   | "payments.read"
   | "recipients.manage"
   | "platform_rates.manage"
@@ -105,11 +163,19 @@ export type Permission =
   | "seller_money.read"
   | "settings.manage"
   | "settings.read"
+  | "staff.approve"
   | "staff.manage"
   | "statements.read"
   | "users.manage"
   | "users.read"
   | "vehicles.read";
+
+/**
+ * PayeeKind
+ * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+ * chooses in a menu of its own.
+ */
+export type PayeeKind = "TILL" | "POCHI";
 
 /** OrganisationStatus */
 export type OrganisationStatus = "pending" | "active" | "suspended" | "closed";
@@ -127,7 +193,8 @@ export type NotOffered =
   | "no_rate"
   | "no_route"
   | "location_unavailable"
-  | "parcel_too_big";
+  | "parcel_too_big"
+  | "no_way_back";
 
 /** MemberStatus */
 export type MemberStatus = "invited" | "active" | "removed";
@@ -209,6 +276,9 @@ export type GrantPurpose =
 /** ExceptionStatus */
 export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
 
+/** ExceptionOrder */
+export type ExceptionOrder = "newest" | "oldest";
+
 /** ExceptionKind */
 export type ExceptionKind =
   | "not_holder"
@@ -224,7 +294,15 @@ export type ExceptionKind =
   | "unconfirmed"
   | "contents_unknown"
   | "sequence_gap"
-  | "missing_events";
+  | "missing_events"
+  | "put_back"
+  | "collected_after_cancel"
+  | "code_locked"
+  | "standing_still"
+  | "phone_on_hold"
+  | "left_with_parcels"
+  | "rider_silent"
+  | "released_in_fault";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -265,6 +343,12 @@ export type CodStatus =
   | "DISPUTED"
   | "WAIVED";
 
+/**
+ * Channel
+ * How a message left us. A line in a log is none.
+ */
+export type Channel = "sms" | "whatsapp" | "push";
+
 /** CardStatus */
 export type CardStatus = "draft" | "published" | "retired";
 
@@ -283,7 +367,11 @@ export type ApprovalStatus =
  * ApprovalKind
  * What two people agree to. subject_id names the one record it is about.
  */
-export type ApprovalKind = "extra_code" | "take_custody";
+export type ApprovalKind =
+  | "extra_code"
+  | "take_custody"
+  | "accept_hand_over"
+  | "correct_holder";
 
 /** ActorKind */
 export type ActorKind =
@@ -621,6 +709,22 @@ export interface AreaList {
   items: AreaItem[];
 }
 
+/** ArmedParcel */
+export interface ArmedParcel {
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /**
+   * Sealed Goods
+   * Null: the recipient may look inside before they give their code. Else why they may not.
+   */
+  sealed_goods: string | null;
+  /** Tracking Number */
+  tracking_number: string;
+}
+
 /** BatchAnswer */
 export interface BatchAnswer {
   /**
@@ -671,6 +775,8 @@ export interface BookingReceipt {
    * @format date-time
    */
   created_at: string;
+  /** Declared Value */
+  declared_value: string | null;
   /** Destination Kind */
   destination_kind: "DOOR" | "POINT" | "LOCKER";
   /** Drop Off Location Id */
@@ -680,6 +786,7 @@ export interface BookingReceipt {
    * @format uuid
    */
   id: string;
+  liability_cap: AppFeaturesParcelsRouterViewsLiabilityCap | null;
   /** Pay On Delivery */
   pay_on_delivery: string;
   /**
@@ -728,6 +835,30 @@ export interface BookingReceipt {
   version: number;
 }
 
+/** CallView */
+export interface CallView {
+  /** Name */
+  name: string | null;
+  /**
+   * Phone
+   * Null when nobody gave one. Go on to the next.
+   */
+  phone: string | null;
+  /** Who */
+  who: "RIDER" | "NAMED_PERSON" | "CARRIER" | "EMERGENCY";
+}
+
+/** CallsView */
+export interface CallsView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Calls */
+  calls: CallView[];
+}
+
 /** Cancellation */
 export interface Cancellation {
   /**
@@ -749,6 +880,12 @@ export interface Cancellation {
    * @max 2147483646
    */
   version: number;
+  /**
+   * Will Pay Back
+   * The seller promises to send the recipient's money back. Needed when they have it: the platform never does, so it cannot pay it back.
+   * @default false
+   */
+  will_pay_back?: boolean;
 }
 
 /** CapabilitiesModel */
@@ -765,7 +902,8 @@ export interface CapabilitiesModel {
   has_printer?: boolean;
   /**
    * Inspection Allowed
-   * @default false
+   * Always true. What is sent is not used.
+   * @default true
    */
   inspection_allowed?: boolean;
   /**
@@ -824,6 +962,48 @@ export interface CodeRequestView {
   valid_for_seconds: number;
 }
 
+/** CodesForDevice */
+export interface CodesForDevice {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Batches
+   * Signed messages, oldest first, as easylocker/grant-batch/v1 fixes them. Apply them in order, then ask again with the number of the last one, until none comes.
+   */
+  batches: Record<string, any>[];
+  /**
+   * Device Id
+   * @format uuid
+   */
+  device_id: string;
+  /**
+   * Device Status
+   * Only an ACTIVE device is given codes.
+   */
+  device_status: string;
+  /**
+   * Parcels
+   * What is written on the parcels that these messages arm a code for.
+   */
+  parcels: ArmedParcel[];
+}
+
+/** ColleagueAsked */
+export interface ColleagueAsked {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Colleague Name */
+  colleague_name: string;
+  /** Parcels */
+  parcels: number;
+}
+
 /** CollectionAddressView */
 export interface CollectionAddressView {
   address: AddressItem;
@@ -839,6 +1019,96 @@ export interface CollectionAddressView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/** CollectionHere */
+export interface CollectionHere {
+  /**
+   * Recipient Agreed
+   * You asked the recipient on the number we have, and they said yes.
+   */
+  recipient_agreed: true;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** CorrectionApplied */
+export interface CorrectionApplied {
+  /**
+   * Approval Id
+   * @format uuid
+   */
+  approval_id: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** CorrectionView */
+export interface CorrectionView {
+  /** Applied At */
+  applied_at: string | null;
+  /** Applied By */
+  applied_by: string | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Evidence */
+  evidence: string;
+  /**
+   * From Id
+   * @format uuid
+   */
+  from_id: string;
+  /** From Kind */
+  from_kind: string;
+  /**
+   * Happened At
+   * @format date-time
+   */
+  happened_at: string;
+  /** Holders */
+  holders: NamedHolderView[];
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Recipient Agrees */
+  recipient_agrees: boolean;
+  /**
+   * To Id
+   * @format uuid
+   */
+  to_id: string;
+  /** To Kind */
+  to_kind: string;
+  /** Version */
+  version: number;
+  /**
+   * Written By
+   * @format uuid
+   */
+  written_by: string;
 }
 
 /** DayExceptionItem */
@@ -1083,6 +1353,16 @@ export interface DeviceItem {
   /** Revoked At Sequence */
   revoked_at_sequence: number | null;
   status: DeviceStatus;
+  /** Suspended At */
+  suspended_at: string | null;
+  /**
+   * Suspended By
+   * Null when the server did it.
+   */
+  suspended_by: string | null;
+  /** Suspension Note */
+  suspension_note: string | null;
+  suspension_reason: SuspensionReason | null;
   /** User Id */
   user_id: string | null;
   verified_protection: KeyProtection | null;
@@ -1172,6 +1452,16 @@ export interface DeviceView {
   /** Revoked At Sequence */
   revoked_at_sequence: number | null;
   status: DeviceStatus;
+  /** Suspended At */
+  suspended_at: string | null;
+  /**
+   * Suspended By
+   * Null when the server did it.
+   */
+  suspended_by: string | null;
+  /** Suspension Note */
+  suspension_note: string | null;
+  suspension_reason: SuspensionReason | null;
   /** User Id */
   user_id: string | null;
   verified_protection: KeyProtection | null;
@@ -1246,6 +1536,44 @@ export interface DocumentView {
   version: number;
 }
 
+/** EmergencyContact */
+export interface EmergencyContact {
+  /**
+   * Name
+   * @minLength 1
+   * @maxLength 120
+   */
+  name: string;
+  /**
+   * Phone
+   * @minLength 1
+   * @maxLength 30
+   */
+  phone: string;
+}
+
+/** EmergencyContactChange */
+export interface EmergencyContactChange {
+  /** Null takes it back. */
+  contact: EmergencyContact | null;
+}
+
+/**
+ * EmergencyContactView
+ * What the person typed about somebody else. Nobody but them sees it here.
+ */
+export interface EmergencyContactView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Name */
+  name: string | null;
+  /** Phone */
+  phone: string | null;
+}
+
 /** ErrorBody */
 export interface ErrorBody {
   error: ErrorDetail;
@@ -1295,6 +1623,11 @@ export interface ExceptionItem {
   detail: string | null;
   /** Device Id */
   device_id: string | null;
+  /**
+   * Due At
+   * By when somebody has to decide.
+   */
+  due_at: string | null;
   /** First Missing */
   first_missing: number | null;
   /**
@@ -1307,6 +1640,11 @@ export interface ExceptionItem {
   last_missing: number | null;
   /** Parcel Id */
   parcel_id: string | null;
+  /**
+   * Person Id
+   * Whom it is about: hear them, fetch what they have, or find them. What they have by the record is in `GET /parcels?held_by_rider=`.
+   */
+  person_id: string | null;
   /** Resolution */
   resolution: string | null;
   /** Resolved At */
@@ -1363,10 +1701,20 @@ export interface ExceptionView {
   detail: string | null;
   /** Device Id */
   device_id: string | null;
+  /**
+   * Due At
+   * By when somebody has to decide.
+   */
+  due_at: string | null;
   /** Events */
   events: ReportedEventView[];
   /** First Missing */
   first_missing: number | null;
+  /**
+   * Holders
+   * Everyone the events name as giver or taker, once each, to show by name.
+   */
+  holders: NamedHolderView[];
   /**
    * Id
    * @format uuid
@@ -1377,6 +1725,11 @@ export interface ExceptionView {
   last_missing: number | null;
   /** Parcel Id */
   parcel_id: string | null;
+  /**
+   * Person Id
+   * Whom it is about: hear them, fetch what they have, or find them. What they have by the record is in `GET /parcels?held_by_rider=`.
+   */
+  person_id: string | null;
   /** Resolution */
   resolution: string | null;
   /** Resolved At */
@@ -1484,6 +1837,11 @@ export interface GrantPage {
  * `unconfirmed` means only one side has reported it so far.
  */
 export interface HandoffView {
+  /**
+   * Correction Id
+   * Set when no device reported this: two people of support wrote it down later.
+   */
+  correction_id: string | null;
   /** `person` is set only for someone of your own organisation. */
   from_party: PartyView;
   /** Movement */
@@ -1558,6 +1916,18 @@ export interface HoldPage {
   items: HoldItem[];
   /** Next Cursor */
   next_cursor: string | null;
+}
+
+/** HolderSent */
+export interface HolderSent {
+  /**
+   * Id
+   * The parcel's own id for a recipient.
+   * @format uuid
+   */
+  id: string;
+  /** Kind */
+  kind: "SELLER" | "RIDER" | "LOCATION" | "RECIPIENT";
 }
 
 /** HoursItem */
@@ -1823,6 +2193,24 @@ export interface MoneyItem {
   currency: string;
 }
 
+/** NamedHolderView */
+export interface NamedHolderView {
+  /** Area */
+  area: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Kind */
+  kind: string;
+  /**
+   * Name
+   * Null for a recipient and for a rider.
+   */
+  name: string | null;
+}
+
 /** NewAddress */
 export interface NewAddress {
   /**
@@ -1853,7 +2241,7 @@ export interface NewApproval {
   reason: string;
   /**
    * Subject Id
-   * The code that is replaced, for `extra_code`. The parcel, for `take_custody`.
+   * The code that is replaced, for `extra_code`. The parcel, for `take_custody`. The custody exception, for `accept_hand_over`. The correction, for `correct_holder`.
    * @format uuid
    */
   subject_id: string;
@@ -1898,6 +2286,16 @@ export interface NewBooking {
    * holds none of it.
    */
   refused_goods: RefusedGoodsRequest;
+  /**
+   * Sealed Goods
+   * Only for goods that nobody can use once they were opened. The recipient is told now that they cannot look inside before they pay. Everybody else can.
+   */
+  sealed_goods?:
+    | "COSMETICS"
+    | "UNDERWEAR"
+    | "FOOD_SUPPLEMENTS"
+    | "HYGIENE"
+    | null;
   size: SizeRequest;
 }
 
@@ -1919,6 +2317,36 @@ export interface NewCollectionAddress {
   version: number;
 }
 
+/** NewCorrection */
+export interface NewCorrection {
+  /**
+   * Evidence
+   * What you saw or heard, and from whom. No codes.
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  evidence: string;
+  /**
+   * Happened At
+   * @format date-time
+   */
+  happened_at: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /**
+   * Recipient Agrees
+   * Needed when the recipient has it: you asked them, and they said yes.
+   * @default false
+   */
+  recipient_agrees?: boolean;
+  /** Who really has the parcel now. */
+  to_holder: HolderSent;
+}
+
 /**
  * NewLocation
  * host_organisation_id is for staff who register a location for its host.
@@ -1936,7 +2364,7 @@ export interface NewLocation {
    * @maxLength 200
    */
   area: string;
-  /** @default {"checks_id":false,"has_printer":false,"inspection_allowed":false,"takes_counter_payment":false} */
+  /** @default {"checks_id":false,"has_printer":false,"inspection_allowed":true,"takes_counter_payment":false} */
   capabilities?: CapabilitiesModel;
   /** Host Organisation Id */
   host_organisation_id?: string | null;
@@ -2121,12 +2549,91 @@ export interface NewSeller {
 }
 
 /**
+ * NewSettingRequest
+ * version is the setting's, as it was read for the same scope. The request holds only while
+ * the setting stays as it is.
+ */
+export interface NewSettingRequest {
+  /** Effective From */
+  effective_from?: string | null;
+  /** Location Id */
+  location_id?: string | null;
+  /**
+   * Name
+   * @maxLength 80
+   * @pattern ^[a-z_]+\.[a-z_]+$
+   */
+  name: string;
+  /** Organisation Id */
+  organisation_id?: string | null;
+  /**
+   * Reason
+   * @minLength 3
+   * @maxLength 500
+   */
+  reason: string;
+  /** Value */
+  value: boolean | number | string;
+  /**
+   * Version
+   * @min 0
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/**
+ * NewStaffRequest
+ * Either `full_name` and `phone`, for somebody who gets a role, or `member`, for one whose
+ * role changes.
+ */
+export interface NewStaffRequest {
+  /** Full Name */
+  full_name?: string | null;
+  member?: PresentMember | null;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Phone */
+  phone?: string | null;
+  /**
+   * Reason
+   * Needed when platform staff change the people of another organisation. It is kept for good, so leave out names, numbers and other personal details.
+   * @minLength 5
+   * @maxLength 300
+   */
+  reason: string;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+}
+
+/**
  * NewTill
  * version is 0 when there is none yet.
  */
 export interface NewTill {
   /**
+   * Is Pochi
+   * The seller says that this phone number receives payments with Pochi la Biashara. Nobody can look that up.
+   * @default false
+   */
+  is_pochi?: boolean;
+  /**
+   * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+   * chooses in a menu of its own.
+   * @default "TILL"
+   */
+  kind?: PayeeKind;
+  /**
+   * Registered Name
+   * The name M-Pesa shows to who pays. The buyer compares it. Needed for a Pochi number, and asked for with a till.
+   */
+  registered_name?: string | null;
+  /**
    * Till
+   * The till number, or the phone number of the Pochi la Biashara.
    * @minLength 1
    * @maxLength 20
    */
@@ -2137,6 +2644,18 @@ export interface NewTill {
    * @max 2147483646
    */
   version: number;
+}
+
+/** NextTermsItem */
+export interface NextTermsItem {
+  agreed: AgreedTermsItem;
+  /** Approved By */
+  approved_by: string | null;
+  /**
+   * Proposed By
+   * @format uuid
+   */
+  proposed_by: string;
 }
 
 /** OccupancyView */
@@ -2196,6 +2715,31 @@ export interface OpeningHoursView {
   opens: string;
   /** Weekday */
   weekday: number;
+}
+
+/** OrganisationBesides */
+export interface OrganisationBesides {
+  /**
+   * Has Administrator
+   * When not, staff remove its people, with a reason. Else its administrator does.
+   */
+  has_administrator: boolean;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: OrganisationKind;
+  /** Name */
+  name: string;
+  /**
+   * Only Administrator
+   * This person is. Somebody else needs that role before they can leave.
+   */
+  only_administrator: boolean;
+  /** Roles */
+  roles: Role[];
+  status: OrganisationStatus;
 }
 
 /**
@@ -2480,6 +3024,8 @@ export interface ParcelView {
    * @format uuid
    */
   id: string;
+  /** As the quote said. Null on a parcel booked before this was kept. */
+  liability_cap: AppFeaturesParcelsRouterViewsLiabilityCap | null;
   /** Pay On Delivery */
   pay_on_delivery: string;
   /**
@@ -2507,10 +3053,27 @@ export interface ParcelView {
   pickup_deadline: string | null;
   price: PriceView;
   recipient: RecipientOnParcel;
+  /** Refusal Reason */
+  refusal_reason: "NOT_ORDERED" | "DAMAGED" | "CHANGED_MIND" | null;
+  /**
+   * Refused At
+   * The recipient did not take it. With a reason, it goes back by itself.
+   */
+  refused_at: string | null;
   /** Refused Goods Version */
   refused_goods_version: number | null;
   /** Returned At */
   returned_at: string | null;
+  /**
+   * Sealed Goods
+   * Why the recipient may not look inside before they pay. Null: they may.
+   */
+  sealed_goods:
+    | "COSMETICS"
+    | "UNDERWEAR"
+    | "FOOD_SUPPLEMENTS"
+    | "HYGIENE"
+    | null;
   /** Service */
   service: "SAME_DAY" | "NEXT_DAY" | "STANDARD";
   size: SizeView;
@@ -2535,6 +3098,11 @@ export interface ParcelView {
     | "DISPOSED";
   /** Tracking Number */
   tracking_number: string;
+  /**
+   * Uncounted Visits
+   * Visits to the door that failed and were not the recipient's doing: it was not safe, or they had paid and the seller did not answer. They use up no try.
+   */
+  uncounted_visits: number;
   /** Version */
   version: number;
 }
@@ -2560,6 +3128,52 @@ export interface PartyView {
   place: string | null;
 }
 
+/** PayeeInFull */
+export interface PayeeInFull {
+  /**
+   * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+   * chooses in a menu of its own.
+   */
+  kind: PayeeKind;
+  /**
+   * Number
+   * Show it to who pays. Do not keep it on the device.
+   */
+  number: string;
+  /**
+   * Registered Name
+   * Ask the buyer to compare it with the name M-Pesa shows. Nobody checked it.
+   */
+  registered_name: string | null;
+}
+
+/**
+ * PayeeShown
+ * Where recipients pay the seller. The seller typed it, and nobody has checked it.
+ */
+export interface PayeeShown {
+  /**
+   * Ends In
+   * The last two digits, to tell two apart.
+   */
+  ends_in: string;
+  /**
+   * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+   * chooses in a menu of its own.
+   */
+  kind: PayeeKind;
+  /**
+   * Public Number
+   * The till. Null for a Pochi number, which is somebody's phone number.
+   */
+  public_number: string | null;
+  /**
+   * Registered Name
+   * As the seller typed it. Null on a till that was set without one.
+   */
+  registered_name: string | null;
+}
+
 /**
  * PaymentAnswered
  * Kept whole for a repeat, so it has nothing personal in it.
@@ -2579,6 +3193,11 @@ export interface PaymentAnswered {
    * @format uuid
    */
   parcel_id: string;
+  /** Repaid At */
+  repaid_at: string | null;
+  /** Settled At */
+  settled_at: string | null;
+  settlement: Settlement | null;
   status: CodStatus;
   /** Version */
   version: number;
@@ -2587,19 +3206,54 @@ export interface PaymentAnswered {
   waived_at: string | null;
 }
 
+/** PaymentHere */
+export interface PaymentHere {
+  /** Amount */
+  amount: string;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Currency */
+  currency: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Null once somebody said that it was paid, so that nobody pays twice, and on a parcel that was booked before payees were kept. */
+  payee: PayeeInFull | null;
+  /**
+   * Sealed Goods
+   * Null: let the buyer look inside before they pay. Else say why they cannot, and that they may refuse it unopened.
+   */
+  sealed_goods: string | null;
+  status: CodStatus;
+}
+
 /**
  * PaymentItem
- * A recipient pays `payee_till`, which is the seller's own till as it was at booking. Nobody
- * has checked whose till it is.
+ * A recipient pays `payee`, which is the seller's own as it was at booking.
  */
 export interface PaymentItem {
   /** Amount */
   amount: string;
   /**
+   * Claim Made At
+   * When the recipient said it, by the clock of the phone that wrote it down. It is earlier than `claimed_at` when that phone was offline. No time is counted from it.
+   */
+  claim_made_at: string | null;
+  /**
    * Claimed At
    * When we heard that the recipient says they paid. It proves nothing.
    */
   claimed_at: string | null;
+  /**
+   * Claims
+   * How often the recipient said that they paid.
+   */
+  claims: number;
   /** Confirmed At */
   confirmed_at: string | null;
   /** Confirmed By */
@@ -2623,9 +3277,11 @@ export interface PaymentItem {
   parcel_id: string;
   /** Parcel Status */
   parcel_status: string;
+  /** Null on a parcel that was booked before payees were kept. */
+  payee: PayeeShown | null;
   /**
    * Payee Till
-   * None on a parcel that was booked before tills were kept.
+   * The older form of `payee`: null for a Pochi number too.
    */
   payee_till: string | null;
   /** Pickup Deadline */
@@ -2638,15 +3294,52 @@ export interface PaymentItem {
    */
   recipient_told_at: string | null;
   /**
+   * Repaid At
+   * When the seller said that they paid it back. The recipient may not agree.
+   */
+  repaid_at: string | null;
+  /** Repaid By */
+  repaid_by: string | null;
+  /**
+   * Seller Ask Failed At
+   * Nobody at the seller could be told so far. Null again once somebody was.
+   */
+  seller_ask_failed_at: string | null;
+  /**
+   * Seller Asked At
+   * When a message about this claim was handed to a provider for somebody who can answer. Null until then: do not say that the seller was asked.
+   */
+  seller_asked_at: string | null;
+  seller_asked_by: Channel | null;
+  /**
    * Seller Id
    * @format uuid
    */
   seller_id: string;
+  /** Settled At */
+  settled_at: string | null;
+  /** Settled By */
+  settled_by: string | null;
+  settlement: Settlement | null;
+  /** Settlement Note */
+  settlement_note: string | null;
+  /** Settlement With Support Since */
+  settlement_with_support_since: string | null;
   status: CodStatus;
+  /**
+   * To Settle Since
+   * The parcel ended without a delivery, and somebody said that it was paid. It stays in the list until `settled_at`.
+   */
+  to_settle_since: string | null;
   /** Tracking Number */
   tracking_number: string;
   /** Version */
   version: number;
+  /**
+   * Wait Ended At
+   * When we gave up waiting for the seller. The time to collect goes on since.
+   */
+  wait_ended_at: string | null;
   /** Waive Note */
   waive_note: string | null;
   waive_reason: WaiveReason | null;
@@ -2681,10 +3374,20 @@ export interface PaymentView {
    */
   as_of: string;
   /**
+   * Claim Made At
+   * When the recipient said it, by the clock of the phone that wrote it down. It is earlier than `claimed_at` when that phone was offline. No time is counted from it.
+   */
+  claim_made_at: string | null;
+  /**
    * Claimed At
    * When we heard that the recipient says they paid. It proves nothing.
    */
   claimed_at: string | null;
+  /**
+   * Claims
+   * How often the recipient said that they paid.
+   */
+  claims: number;
   /** Confirmed At */
   confirmed_at: string | null;
   /** Confirmed By */
@@ -2708,9 +3411,11 @@ export interface PaymentView {
   parcel_id: string;
   /** Parcel Status */
   parcel_status: string;
+  /** Null on a parcel that was booked before payees were kept. */
+  payee: PayeeShown | null;
   /**
    * Payee Till
-   * None on a parcel that was booked before tills were kept.
+   * The older form of `payee`: null for a Pochi number too.
    */
   payee_till: string | null;
   /** Pickup Deadline */
@@ -2723,15 +3428,52 @@ export interface PaymentView {
    */
   recipient_told_at: string | null;
   /**
+   * Repaid At
+   * When the seller said that they paid it back. The recipient may not agree.
+   */
+  repaid_at: string | null;
+  /** Repaid By */
+  repaid_by: string | null;
+  /**
+   * Seller Ask Failed At
+   * Nobody at the seller could be told so far. Null again once somebody was.
+   */
+  seller_ask_failed_at: string | null;
+  /**
+   * Seller Asked At
+   * When a message about this claim was handed to a provider for somebody who can answer. Null until then: do not say that the seller was asked.
+   */
+  seller_asked_at: string | null;
+  seller_asked_by: Channel | null;
+  /**
    * Seller Id
    * @format uuid
    */
   seller_id: string;
+  /** Settled At */
+  settled_at: string | null;
+  /** Settled By */
+  settled_by: string | null;
+  settlement: Settlement | null;
+  /** Settlement Note */
+  settlement_note: string | null;
+  /** Settlement With Support Since */
+  settlement_with_support_since: string | null;
   status: CodStatus;
+  /**
+   * To Settle Since
+   * The parcel ended without a delivery, and somebody said that it was paid. It stays in the list until `settled_at`.
+   */
+  to_settle_since: string | null;
   /** Tracking Number */
   tracking_number: string;
   /** Version */
   version: number;
+  /**
+   * Wait Ended At
+   * When we gave up waiting for the seller. The time to collect goes on since.
+   */
+  wait_ended_at: string | null;
   /** Waive Note */
   waive_note: string | null;
   waive_reason: WaiveReason | null;
@@ -2845,6 +3587,8 @@ export interface PointTermsView {
    * @format uuid
    */
   location_id: string;
+  /** What was proposed. It starts on its day once a second person approved it. */
+  next: NextTermsItem | null;
   /** Version */
   version: number;
 }
@@ -2863,6 +3607,21 @@ export interface PositionModel {
    * @max 180
    */
   longitude: number;
+}
+
+/** PresentMember */
+export interface PresentMember {
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
 }
 
 /** PriceItem */
@@ -3011,6 +3770,8 @@ export interface QuoteView {
    * @format date-time
    */
   as_of: string;
+  /** The most we pay for one lost or damaged parcel. A booking made with this quote keeps it. */
+  liability_cap: AppFeaturesPricingRouterLiabilityCap;
   /** Missing */
   missing: MissingOptionItem[];
   /** Options */
@@ -3404,6 +4165,16 @@ export interface ReportedEventView {
   state: string;
 }
 
+/** RequestVersion */
+export interface RequestVersion {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** ResendRequest */
 export interface ResendRequest {
   reason: ResendReason;
@@ -3412,13 +4183,18 @@ export interface ResendRequest {
 /** Resolution */
 export interface Resolution {
   /**
+   * Approval Id
+   * For a hand-over without a code that was checked: the approval of this exception.
+   */
+  approval_id?: string | null;
+  /**
    * Resolution
    * @minLength 3
    * @maxLength 1000
    * @pattern \S
    */
   resolution: string;
-  /** accepted applies the refused event now, rejected leaves the chain as it is, and noted ends anything else, such as a quarantined event. */
+  /** accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide. */
   ruling: Ruling;
   /**
    * Version
@@ -3431,11 +4207,27 @@ export interface Resolution {
 /** ReturnRequest */
 export interface ReturnRequest {
   /**
+   * Staff Reason
+   * Why our own staff send it back. They have to give one.
+   */
+  staff_reason?:
+    | "SELLER_ASKED"
+    | "SELLER_NOT_REACHED"
+    | "PLACE_CLOSES"
+    | "NOT_DELIVERABLE"
+    | null;
+  /**
    * Version
    * @min 1
    * @max 2147483646
    */
   version: number;
+  /**
+   * Will Pay Back
+   * The seller promises to send the recipient's money back. Needed when they have it: the platform never does, so it cannot pay it back.
+   * @default false
+   */
+  will_pay_back?: boolean;
 }
 
 /** RevokeDevice */
@@ -3447,6 +4239,22 @@ export interface RevokeDevice {
   after_sequence?: number | null;
   /** Reason */
   reason: "REPORTED_LOST" | "RETIRED" | "COMPROMISED";
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** RiderChoice */
+export interface RiderChoice {
+  /**
+   * Rider Id
+   * The person's id. They must ride for an active carrier.
+   * @format uuid
+   */
+  rider_id: string;
   /**
    * Version
    * @min 1
@@ -3808,6 +4616,8 @@ export interface SessionView {
 
 /** SettingChangeItem */
 export interface SettingChangeItem {
+  /** Approved By */
+  approved_by: string | null;
   /**
    * Changed By
    * @format uuid
@@ -3871,6 +4681,11 @@ export interface SettingItem {
   /** Name */
   name: string;
   /**
+   * Needs Two People
+   * A change is asked for at `/setting-requests`, and a colleague approves it.
+   */
+  needs_two_people: boolean;
+  /**
    * Source
    * default, platform, organisation or location.
    */
@@ -3893,6 +4708,123 @@ export interface SettingList {
 }
 
 /**
+ * SettingRequestItem
+ * Two people agreed once `status` is `approved`: `requested_by` and `decided_by`.
+ */
+export interface SettingRequestItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /**
+   * Effective From
+   * Null for at once.
+   */
+  effective_from: string | null;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Location Id */
+  location_id: string | null;
+  /** Name */
+  name: string;
+  /** Organisation Id */
+  organisation_id: string | null;
+  /** Reason */
+  reason: string;
+  /**
+   * Requested By
+   * @format uuid
+   */
+  requested_by: string;
+  /** Setting Version */
+  setting_version: number;
+  status: RequestStatus;
+  /** Value */
+  value: boolean | number | string;
+  /** Version */
+  version: number;
+}
+
+/** SettingRequestPage */
+export interface SettingRequestPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: SettingRequestItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** SettingRequestView */
+export interface SettingRequestView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /**
+   * Effective From
+   * Null for at once.
+   */
+  effective_from: string | null;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Location Id */
+  location_id: string | null;
+  /** Name */
+  name: string;
+  /** Organisation Id */
+  organisation_id: string | null;
+  /** Reason */
+  reason: string;
+  /**
+   * Requested By
+   * @format uuid
+   */
+  requested_by: string;
+  /** Setting Version */
+  setting_version: number;
+  status: RequestStatus;
+  /** Value */
+  value: boolean | number | string;
+  /** Version */
+  version: number;
+}
+
+/**
  * SettingUpdate
  * version is the one read for the same scope, 0 when nothing was ever set there. Name the
  * organisation or the location to change the value only for it.
@@ -3904,6 +4836,11 @@ export interface SettingUpdate {
   location_id?: string | null;
   /** Organisation Id */
   organisation_id?: string | null;
+  /**
+   * Reason
+   * Kept with the change for good.
+   */
+  reason?: string | null;
   /** Value */
   value: boolean | number | string;
   /**
@@ -3941,6 +4878,11 @@ export interface SettingView {
   /** Name */
   name: string;
   /**
+   * Needs Two People
+   * A change is asked for at `/setting-requests`, and a colleague approves it.
+   */
+  needs_two_people: boolean;
+  /**
    * Source
    * default, platform, organisation or location.
    */
@@ -3948,6 +4890,25 @@ export interface SettingView {
   /** Value */
   value: boolean | number | string;
   /** Version */
+  version: number;
+}
+
+/** SettlementRequest */
+export interface SettlementRequest {
+  /**
+   * Note
+   * Who told you, and when.
+   * @minLength 1
+   * @maxLength 500
+   */
+  note: string;
+  /** How support found the money of a parcel that ended without a delivery. */
+  settlement: Settlement;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
   version: number;
 }
 
@@ -4044,6 +5005,412 @@ export interface SizeView {
   width_mm: number;
 }
 
+/** StaffConflictItem */
+export interface StaffConflictItem {
+  /** Full Name */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Organisations */
+  organisations: OrganisationBesides[];
+  /** Staff Roles */
+  staff_roles: StaffRoleItem[];
+}
+
+/** StaffConflictPageView */
+export interface StaffConflictPageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StaffConflictItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** StaffDecisionBody */
+export interface StaffDecisionBody {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** StaffHistoryView */
+export interface StaffHistoryView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StaffStepItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** StaffNoticeItem */
+export interface StaffNoticeItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs. */
+  kind: StaffNoticeKind;
+  /**
+   * Person Id
+   * @format uuid
+   */
+  person_id: string;
+  /** Person Name */
+  person_name: string;
+  /**
+   * Request Id
+   * In `GET /staff-requests/{id}`: who, and why.
+   */
+  request_id: string | null;
+  /** Seen At */
+  seen_at: string | null;
+  /** Seen By */
+  seen_by: string | null;
+  /** Seen By Name */
+  seen_by_name: string | null;
+  /** Version */
+  version: number;
+}
+
+/** StaffNoticePageView */
+export interface StaffNoticePageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StaffNoticeItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+  /**
+   * Waiting
+   * How many nobody has seen yet, up to 100, for a home page.
+   */
+  waiting: number;
+}
+
+/** StaffNoticeView */
+export interface StaffNoticeView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs. */
+  kind: StaffNoticeKind;
+  /**
+   * Person Id
+   * @format uuid
+   */
+  person_id: string;
+  /** Person Name */
+  person_name: string;
+  /**
+   * Request Id
+   * In `GET /staff-requests/{id}`: who, and why.
+   */
+  request_id: string | null;
+  /** Seen At */
+  seen_at: string | null;
+  /** Seen By */
+  seen_by: string | null;
+  /** Seen By Name */
+  seen_by_name: string | null;
+  /** Version */
+  version: number;
+}
+
+/** StaffPageView */
+export interface StaffPageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StaffPersonItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** StaffPersonItem */
+export interface StaffPersonItem {
+  /**
+   * Full Name
+   * For an invited person, the name the inviter typed.
+   */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Last Sign In At
+   * Null for an invited person.
+   */
+  last_sign_in_at: string | null;
+  /** Phone */
+  phone: string | null;
+  /**
+   * Roles
+   * Those that ended too.
+   */
+  roles: StaffRoleItem[];
+  state: StaffState;
+}
+
+/** StaffPersonView */
+export interface StaffPersonView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Full Name
+   * For an invited person, the name the inviter typed.
+   */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Last Sign In At
+   * Null for an invited person.
+   */
+  last_sign_in_at: string | null;
+  /** Phone */
+  phone: string | null;
+  /**
+   * Roles
+   * Those that ended too.
+   */
+  roles: StaffRoleItem[];
+  state: StaffState;
+}
+
+/** StaffRequestItem */
+export interface StaffRequestItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /** Full Name */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Member Id */
+  member_id: string | null;
+  /** Phone */
+  phone: string | null;
+  /**
+   * Present Roles
+   * What the person has with the platform now.
+   */
+  present_roles: Role[];
+  /** Reason */
+  reason: string;
+  /** Requested By */
+  requested_by: string | null;
+  /** Requested By Name */
+  requested_by_name: string | null;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+  /** `alone` and `emergency` are records of a role that nobody else agreed to. */
+  status: StaffRequestStatus;
+  /** Version */
+  version: number;
+}
+
+/** StaffRequestPageView */
+export interface StaffRequestPageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StaffRequestItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** StaffRequestView */
+export interface StaffRequestView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /** Full Name */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Member Id */
+  member_id: string | null;
+  /** Phone */
+  phone: string | null;
+  /**
+   * Present Roles
+   * What the person has with the platform now.
+   */
+  present_roles: Role[];
+  /** Reason */
+  reason: string;
+  /** Requested By */
+  requested_by: string | null;
+  /** Requested By Name */
+  requested_by_name: string | null;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+  /** `alone` and `emergency` are records of a role that nobody else agreed to. */
+  status: StaffRequestStatus;
+  /** Version */
+  version: number;
+}
+
+/** StaffRoleItem */
+export interface StaffRoleItem {
+  /**
+   * Member Id
+   * @format uuid
+   */
+  member_id: string;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+  /**
+   * Since
+   * When it got this status.
+   * @format date-time
+   */
+  since: string;
+  status: MemberStatus;
+  /** Version */
+  version: number;
+}
+
+/** StaffStepItem */
+export interface StaffStepItem {
+  /** Action */
+  action: string;
+  /**
+   * By Id
+   * Null when it was done on the server itself.
+   */
+  by_id: string | null;
+  /** By Name */
+  by_name: string | null;
+  by_role: Role | null;
+  /**
+   * Happened At
+   * @format date-time
+   */
+  happened_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Reason */
+  reason: string | null;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+}
+
+/** SuspendDevice */
+export interface SuspendDevice {
+  /**
+   * Note
+   * What happened. The person can ask.
+   * @minLength 1
+   * @maxLength 500
+   */
+  note: string;
+  /** Reason */
+  reason:
+    | "LOST"
+    | "STOLEN"
+    | "THEFT"
+    | "WRONG_RECORDS"
+    | "COMPLAINT"
+    | "SAFETY"
+    | "OTHER";
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** TaxNumber */
 export interface TaxNumber {
   /** Kind */
@@ -4094,6 +5461,16 @@ export interface TermsReplacement {
   version: number;
 }
 
+/** TermsVersion */
+export interface TermsVersion {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** TillView */
 export interface TillView {
   /**
@@ -4108,9 +5485,10 @@ export interface TillView {
    * Whether your organisation can book with pay on delivery now.
    */
   pay_on_delivery_available: boolean;
+  payee: PayeeShown | null;
   /**
    * Till
-   * As it was typed. Nobody has checked whose it is.
+   * As it was typed. Null for a Pochi number: `payee` says how it ends.
    */
   till: string | null;
   /**
@@ -4222,6 +5600,17 @@ export interface AppFeaturesLocationsRouterLocationView {
   version: number;
 }
 
+/**
+ * LiabilityCap
+ * The most we pay when the parcel is lost or damaged, also when a higher value was declared.
+ */
+export interface AppFeaturesParcelsRouterViewsLiabilityCap {
+  /** Amount */
+  amount: string;
+  /** Currency */
+  currency: string;
+}
+
 /** LocationView */
 export interface AppFeaturesParcelsRouterViewsLocationView {
   /** Accepts Parcels */
@@ -4241,6 +5630,14 @@ export interface AppFeaturesParcelsRouterViewsLocationView {
   opening_hours: OpeningHoursView[];
   /** Status */
   status: string;
+}
+
+/** LiabilityCap */
+export interface AppFeaturesPricingRouterLiabilityCap {
+  /** Amount */
+  amount: string;
+  /** Currency */
+  currency: string;
 }
 
 export namespace AccessGrants {
@@ -4270,6 +5667,11 @@ export namespace AccessGrants {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = GrantItem;
   }
@@ -4300,12 +5702,68 @@ export namespace AccessGrants {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = GrantItem;
   }
 }
 
 export namespace Account {
+  /**
+   * No description
+   * @tags account
+   * @name ReadEmergencyContactAccountEmergencyContactGet
+   * @summary Read Emergency Contact
+   * @request GET:/account/emergency-contact
+   * @secure
+   */
+  export namespace ReadEmergencyContactAccountEmergencyContactGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = EmergencyContactView;
+  }
+
+  /**
+   * @description Whom we call when you fall silent at work and do not answer. It is used for nothing else, and only shown to who looks for you then. Tell them that you named them.
+   * @tags account
+   * @name SetEmergencyContactAccountEmergencyContactPut
+   * @summary Set Emergency Contact
+   * @request PUT:/account/emergency-contact
+   * @secure
+   */
+  export namespace SetEmergencyContactAccountEmergencyContactPut {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = EmergencyContactChange;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = EmergencyContactView;
+  }
+
   /**
    * @description Every sign-in ends, this one included. Sign in again with the new password. The answer is the same when the email belongs to another account: a message to the person's phone tells.
    * @tags account
@@ -4326,6 +5784,11 @@ export namespace Account {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SignInsEnded;
   }
@@ -4358,7 +5821,13 @@ export namespace ActivationRequests {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ActivationRequestPage;
   }
 
@@ -4380,12 +5849,18 @@ export namespace ActivationRequests {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ActivationRequestView;
   }
 
   /**
-   * No description
+   * @description Refused for whoever asked (`second_person_needed`), and once that person has left (`asker_left`).
    * @tags locations
    * @name ApproveActivationActivationRequestsRequestIdApprovePost
    * @summary Approve Activation
@@ -4410,6 +5885,11 @@ export namespace ActivationRequests {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ActivationRequestView;
   }
@@ -4440,6 +5920,11 @@ export namespace ActivationRequests {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ActivationRequestView;
   }
@@ -4466,6 +5951,11 @@ export namespace Addresses {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AddressView;
   }
@@ -4498,7 +5988,13 @@ export namespace Approvals {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ApprovalPage;
   }
 
@@ -4522,6 +6018,11 @@ export namespace Approvals {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ApprovalView;
   }
@@ -4544,7 +6045,13 @@ export namespace Approvals {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ApprovalView;
   }
 
@@ -4574,6 +6081,11 @@ export namespace Approvals {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ApprovalView;
   }
@@ -4604,6 +6116,11 @@ export namespace Approvals {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ApprovalView;
   }
@@ -4622,7 +6139,13 @@ export namespace Areas {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = AreaList;
   }
 }
@@ -4640,7 +6163,13 @@ export namespace CollectionAddress {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = CollectionAddressView;
   }
 
@@ -4664,14 +6193,113 @@ export namespace CollectionAddress {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = CollectionAddressView;
   }
 }
 
+export namespace CustodyCorrections {
+  /**
+   * @description Writes down who really has a parcel, when its record is lost or was refused for good. It changes nothing until a second person approved it (`correct_holder`, with its id) and it is applied.
+   * @tags custody
+   * @name WriteCorrectionCustodyCorrectionsPost
+   * @summary Write Correction
+   * @request POST:/custody-corrections
+   * @secure
+   */
+  export namespace WriteCorrectionCustodyCorrectionsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewCorrection;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CorrectionView;
+  }
+
+  /**
+   * @description Read it before you approve it.
+   * @tags custody
+   * @name ReadCorrectionCustodyCorrectionsCorrectionIdGet
+   * @summary Read Correction
+   * @request GET:/custody-corrections/{correction_id}
+   * @secure
+   */
+  export namespace ReadCorrectionCustodyCorrectionsCorrectionIdGet {
+    export type RequestParams = {
+      /**
+       * Correction Id
+       * @format uuid
+       */
+      correctionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CorrectionView;
+  }
+
+  /**
+   * @description Moves the parcel by a new entry in its chain. Refused with `holder_moved_on` when the parcel went elsewhere since, and with `movement_refused` when a payment is still open.
+   * @tags custody
+   * @name ApplyCorrectionCustodyCorrectionsCorrectionIdApplyPost
+   * @summary Apply Correction
+   * @request POST:/custody-corrections/{correction_id}/apply
+   * @secure
+   */
+  export namespace ApplyCorrectionCustodyCorrectionsCorrectionIdApplyPost {
+    export type RequestParams = {
+      /**
+       * Correction Id
+       * @format uuid
+       */
+      correctionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = CorrectionApplied;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CorrectionView;
+  }
+}
+
 export namespace CustodyExceptions {
   /**
-   * No description
+   * @description `sort=oldest` starts with what waits longest. A `next_cursor` belongs to the order it was given in.
    * @tags custody
    * @name ListExceptionsCustodyExceptionsGet
    * @summary List Exceptions
@@ -4689,6 +6317,8 @@ export namespace CustodyExceptions {
       device_id?: string | null;
       /** Parcel Id */
       parcel_id?: string | null;
+      /** @default "newest" */
+      sort?: ExceptionOrder;
       /**
        * Limit
        * @min 1
@@ -4700,7 +6330,13 @@ export namespace CustodyExceptions {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ExceptionPageView;
   }
 
@@ -4722,8 +6358,42 @@ export namespace CustodyExceptions {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ExceptionView;
+  }
+
+  /**
+   * @description For a rider who fell silent: whom to call, in this order, until somebody has heard of them. The person they named is for this and nothing else. Who read it is written down.
+   * @tags custody
+   * @name ReadWhomToCallCustodyExceptionsExceptionIdCallsGet
+   * @summary Read Whom To Call
+   * @request GET:/custody-exceptions/{exception_id}/calls
+   * @secure
+   */
+  export namespace ReadWhomToCallCustodyExceptionsExceptionIdCallsGet {
+    export type RequestParams = {
+      /**
+       * Exception Id
+       * @format uuid
+       */
+      exceptionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CallsView;
   }
 
   /**
@@ -4752,12 +6422,17 @@ export namespace CustodyExceptions {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ExceptionView;
   }
 
   /**
-   * @description Final. The decision is added to the parcel's chain, and no earlier entry changes.
+   * @description Final. The decision is added to the parcel's chain, and no earlier entry changes. To accept a hand-over without a code that was checked, a second person approves this exception first (`accept_hand_over`), else `approval_needed`. Goods that were put back are `resumed` or `sent_back`.
    * @tags custody
    * @name ResolveExceptionCustodyExceptionsExceptionIdResolvePost
    * @summary Resolve Exception
@@ -4782,6 +6457,11 @@ export namespace CustodyExceptions {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ExceptionView;
   }
@@ -4812,6 +6492,11 @@ export namespace CustodyExceptions {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ExceptionView;
   }
@@ -4868,7 +6553,13 @@ export namespace Destinations {
       radius_m?: number;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = DestinationList;
   }
 }
@@ -4921,6 +6612,82 @@ export namespace DeviceEvents {
   }
 }
 
+export namespace DeviceGrants {
+  /**
+   * @description What a phone or a desk needs to check codes without network: the codes of parcels on their way to it, or that its rider has or fetches next, and which ones to forget. Asking again changes nothing. A recipient's code comes only once a payment on delivery was confirmed or waived. `unknown_batch` means that the device names a message it was never sent.
+   * @tags access grants
+   * @name SendCodesToDeviceDeviceGrantsPost
+   * @summary Send Codes To Device
+   * @request POST:/device-grants
+   */
+  export namespace SendCodesToDeviceDeviceGrantsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      device_id: string;
+      /**
+       * Held Through
+       * @min 0
+       * @max 9007199254740991
+       */
+      held_through: number;
+    };
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * Over 'easylocker/device-request/v1', a new line, 'grants', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.
+       */
+      "device-signature"?: string | null;
+    };
+    export type ResponseBody = CodesForDevice;
+  }
+}
+
+export namespace DeviceHandOns {
+  /**
+   * @description A rider gives parcels to a colleague of the same organisation. The colleague is sent one code, and how many parcels it is for. They count them and say the code. The giver's phone gets what it checks the code with from `/device-grants`, and records a hand-off for each parcel. Asking again ends the code from before. `not_a_colleague` for every other number.
+   * @tags access grants
+   * @name AskColleagueDeviceHandOnsPost
+   * @summary Ask Colleague
+   * @request POST:/device-hand-ons
+   */
+  export namespace AskColleagueDeviceHandOnsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = {
+      /**
+       * Colleague Phone
+       * @minLength 1
+       * @maxLength 30
+       */
+      colleague_phone: string;
+      /**
+       * Device Id
+       * @format uuid
+       */
+      device_id: string;
+      /**
+       * Parcel Ids
+       * @maxItems 50
+       * @minItems 1
+       */
+      parcel_ids: string[];
+    };
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * Over 'easylocker/device-request/v1', a new line, 'hand-on', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.
+       */
+      "device-signature"?: string | null;
+    };
+    export type ResponseBody = ColleagueAsked;
+  }
+}
+
 export namespace Devices {
   /**
    * No description
@@ -4958,7 +6725,13 @@ export namespace Devices {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = DevicePageView;
   }
 
@@ -4987,6 +6760,11 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = Registration;
   }
@@ -5009,7 +6787,13 @@ export namespace Devices {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = DeviceView;
   }
 
@@ -5039,6 +6823,11 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DeviceView;
   }
@@ -5069,12 +6858,17 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = GapClosed;
   }
 
   /**
-   * No description
+   * @description By one person, who is recorded, and never by whoever uses the phone. After `STOLEN` and `THEFT` it takes somebody else than who put it on hold (`second_person_needed`). Refused with `work_ended` when the person has no role there any more.
    * @tags devices
    * @name ReactivateDeviceDevicesDeviceIdReactivatePost
    * @summary Reactivate Device
@@ -5099,6 +6893,11 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DeviceView;
   }
@@ -5129,12 +6928,17 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DeviceView;
   }
 
   /**
-   * No description
+   * @description One person can do it. The person who uses it is told, and has to be heard within a day. A phone in the wrong hands also loses its codes. What it recorded and sends later is kept for support to look at.
    * @tags devices
    * @name SuspendDeviceDevicesDeviceIdSuspendPost
    * @summary Suspend Device
@@ -5150,7 +6954,7 @@ export namespace Devices {
       deviceId: string;
     };
     export type RequestQuery = {};
-    export type RequestBody = DeviceStep;
+    export type RequestBody = SuspendDevice;
     export type RequestHeaders = {
       /**
        * Idempotency-Key
@@ -5159,6 +6963,11 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DeviceView;
   }
@@ -5223,6 +7032,11 @@ export namespace Invitations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
   }
@@ -5253,6 +7067,11 @@ export namespace Invitations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
   }
@@ -5300,7 +7119,13 @@ export namespace Locations {
       weight_g?: number | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = LocationPage;
   }
 
@@ -5324,6 +7149,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
@@ -5346,7 +7176,13 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
 
@@ -5376,6 +7212,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
@@ -5406,6 +7247,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
@@ -5436,6 +7282,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ActivationRequestView;
   }
@@ -5466,6 +7317,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
@@ -5496,6 +7352,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = OccupancyView;
   }
@@ -5528,7 +7389,13 @@ export namespace Locations {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = HoldPage;
   }
 
@@ -5550,7 +7417,13 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = OccupancyView;
   }
 
@@ -5572,7 +7445,13 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ScheduleView;
   }
 
@@ -5602,6 +7481,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ScheduleView;
   }
@@ -5632,6 +7516,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
@@ -5654,12 +7543,18 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = PointTermsView;
   }
 
   /**
-   * No description
+   * @description Before a location opens, these are its terms at once. Later they are only proposed, as `next`, until somebody else approves them. Terms that are worse for the shop start `points.terms_notice_days` after that at the earliest, else `terms_notice_too_short`. A new proposal takes the place of the one before.
    * @tags locations
    * @name ReplaceTermsLocationsLocationIdTermsPut
    * @summary Replace Terms
@@ -5684,6 +7579,81 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PointTermsView;
+  }
+
+  /**
+   * @description Never by whoever proposed them (`second_person_needed`), and not once that person has left (`asker_left`). The people of the shop are told.
+   * @tags locations
+   * @name ApproveTermsLocationsLocationIdTermsApprovePost
+   * @summary Approve Terms
+   * @request POST:/locations/{location_id}/terms/approve
+   * @secure
+   */
+  export namespace ApproveTermsLocationsLocationIdTermsApprovePost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = TermsVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PointTermsView;
+  }
+
+  /**
+   * @description The terms in force stay as they are.
+   * @tags locations
+   * @name WithdrawTermsLocationsLocationIdTermsWithdrawPost
+   * @summary Withdraw Terms
+   * @request POST:/locations/{location_id}/terms/withdraw
+   * @secure
+   */
+  export namespace WithdrawTermsLocationsLocationIdTermsWithdrawPost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = TermsVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PointTermsView;
   }
@@ -5710,6 +7680,11 @@ export namespace Organisations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = OrganisationView;
   }
@@ -5732,7 +7707,13 @@ export namespace Organisations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = OrganisationView;
   }
 
@@ -5762,6 +7743,11 @@ export namespace Organisations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = OrganisationView;
   }
@@ -5794,7 +7780,13 @@ export namespace Organisations {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = MemberPageView;
   }
 
@@ -5824,6 +7816,11 @@ export namespace Organisations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
   }
@@ -5859,6 +7856,11 @@ export namespace Organisations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
   }
@@ -5894,6 +7896,11 @@ export namespace Organisations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
   }
@@ -5961,14 +7968,25 @@ export namespace Parcels {
        * @default false
        */
       needs_attention?: boolean;
+      /**
+       * Held By Rider
+       * What this rider has now, by the record.
+       */
+      held_by_rider?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ParcelPage;
   }
 
   /**
-   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often. Refused with `till_needed` when the seller has no till on file yet. A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the categories, and `pickup_area_mismatch` the two areas.
+   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often. Refused with `till_needed` when the seller has no till or Pochi number on file yet. A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the categories, and `pickup_area_mismatch` the two areas.
    * @tags parcels
    * @name BookParcelsPost
    * @summary Book
@@ -5987,6 +8005,11 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = BookingReceipt;
   }
@@ -6009,7 +8032,13 @@ export namespace Parcels {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ParcelView;
   }
 
@@ -6041,12 +8070,18 @@ export namespace Parcels {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = GrantPage;
   }
 
   /**
-   * @description Only before collection.
+   * @description Only before collection. Refused with `pay_back_first` when the recipient has paid already and `will_pay_back` is not set. `details.owed` then holds the amount.
    * @tags parcels
    * @name CancelParcelsParcelIdCancelPost
    * @summary Cancel
@@ -6071,6 +8106,11 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ParcelStanding;
   }
@@ -6101,8 +8141,48 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SentToSeller;
+  }
+
+  /**
+   * @description For support. The parcel is at a shop that is not its destination, for example because nobody was at the door. The recipient agreed to collect it there, and gets a new code. Refused with `not_at_a_point` when nobody can collect where it is.
+   * @tags parcels
+   * @name LetRecipientCollectHereParcelsParcelIdCollectHerePost
+   * @summary Let Recipient Collect Here
+   * @request POST:/parcels/{parcel_id}/collect-here
+   * @secure
+   */
+  export namespace LetRecipientCollectHereParcelsParcelIdCollectHerePost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = CollectionHere;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ParcelStanding;
   }
 
   /**
@@ -6131,12 +8211,17 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PlaceView;
   }
 
   /**
-   * @description The server decides from its own facts whether a return is possible, and why.
+   * @description The server decides from its own facts whether a return is possible, and why. A seller hears `answer_payment_first` while the recipient says that they paid and nobody answered, and `pay_back_first` when the money came and `will_pay_back` is not set. Our own staff give `staff_reason`, and hear `answer_awaited` while the seller is still being asked.
    * @tags parcels
    * @name AskForReturnParcelsParcelIdReturnPost
    * @summary Ask For Return
@@ -6161,6 +8246,46 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ParcelStanding;
+  }
+
+  /**
+   * @description Says who fetches or carries the parcel on the next part of its way. Their phone then gets the code they have to check there. Refused with `no_leg_to_give` when a rider is already on the last part, or none is left.
+   * @tags parcels
+   * @name GiveToRiderParcelsParcelIdRiderPost
+   * @summary Give To Rider
+   * @request POST:/parcels/{parcel_id}/rider
+   * @secure
+   */
+  export namespace GiveToRiderParcelsParcelIdRiderPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RiderChoice;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ParcelStanding;
   }
@@ -6168,7 +8293,7 @@ export namespace Parcels {
 
 export namespace PayOnDelivery {
   /**
-   * @description Payments that are not settled, oldest booking first. `status=CLAIMED_PAID` are the ones a recipient waits for. `with_support` leaves those the seller has not answered in a day.
+   * @description Payments that are not settled, oldest booking first. `status=CLAIMED_PAID` are the ones a recipient waits for. `with_support` leaves those that support has taken over.
    * @tags pay on delivery
    * @name ListPaymentsPayOnDeliveryGet
    * @summary List Payments
@@ -6190,6 +8315,11 @@ export namespace PayOnDelivery {
        */
       with_support?: boolean;
       /**
+       * To Settle
+       * True leaves only parcels that ended without a delivery whose payment is still open. False leaves only parcels on their way.
+       */
+      to_settle?: boolean | null;
+      /**
        * Limit
        * @min 1
        * @max 100
@@ -6200,8 +8330,46 @@ export namespace PayOnDelivery {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = PaymentPage;
+  }
+
+  /**
+   * @description What a phone at a counter or a door shows a buyer who has to pay: how much, to whom, and under which name. Only for the parcel's holder, while it waits for its recipient. It changes nothing and needs the network, as the seller's answer does.
+   * @tags pay on delivery
+   * @name ShowWhereToPayPayOnDeliveryPayToPost
+   * @summary Show Where To Pay
+   * @request POST:/pay-on-delivery/pay-to
+   */
+  export namespace ShowWhereToPayPayOnDeliveryPayToPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      device_id: string;
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcel_id: string;
+    };
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * Over 'easylocker/device-request/v1', a new line, 'pay-to', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.
+       */
+      "device-signature"?: string | null;
+    };
+    export type ResponseBody = PaymentHere;
   }
 
   /**
@@ -6216,12 +8384,18 @@ export namespace PayOnDelivery {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = TillView;
   }
 
   /**
-   * @description Where buyers pay for later bookings. Booked parcels keep the till they were booked with. Refused with `proof_needed` unless you signed in within the last 15 minutes, and with `invalid_till` when it does not look like a till number. Every administrator is told.
+   * @description Where buyers pay for later bookings. Booked parcels keep the payee they were booked with. Refused with `proof_needed` unless you signed in within the last 15 minutes, and with `invalid_till`, `invalid_pochi` or `invalid_payee_name` when it does not look like one. A phone number is accepted only as a Pochi la Biashara, and only when `is_pochi` says so, else `pochi_not_declared`. Every administrator is told.
    * @tags pay on delivery
    * @name SetTillPayOnDeliveryTillPut
    * @summary Set Till
@@ -6240,6 +8414,11 @@ export namespace PayOnDelivery {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = TillView;
   }
@@ -6262,7 +8441,13 @@ export namespace PayOnDelivery {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = PaymentView;
   }
 
@@ -6292,12 +8477,17 @@ export namespace PayOnDelivery {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PaymentAnswered;
   }
 
   /**
-   * @description The recipient says they paid, and you did not receive it. The parcel stays where it is. After this it can only be waived.
+   * @description The recipient says they paid, and you did not receive it. The parcel stays where it is. You can still confirm it when the money comes, or waive it.
    * @tags pay on delivery
    * @name DisputePayOnDeliveryParcelIdDisputePost
    * @summary Dispute
@@ -6322,6 +8512,81 @@ export namespace PayOnDelivery {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PaymentAnswered;
+  }
+
+  /**
+   * @description You sent the recipient their money back, from your own till or phone. We ask them. Refused with `nothing_to_settle` unless the parcel ended without a delivery.
+   * @tags pay on delivery
+   * @name SayRepaidPayOnDeliveryParcelIdRepaidPost
+   * @summary Say Repaid
+   * @request POST:/pay-on-delivery/{parcel_id}/repaid
+   * @secure
+   */
+  export namespace SayRepaidPayOnDeliveryParcelIdRepaidPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = AnswerRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PaymentAnswered;
+  }
+
+  /**
+   * @description For support, after asking both sides how the money of a parcel that ended without a delivery was settled. It leaves the list, and this cannot be taken back.
+   * @tags pay on delivery
+   * @name SettlePayOnDeliveryParcelIdSettlePost
+   * @summary Settle
+   * @request POST:/pay-on-delivery/{parcel_id}/settle
+   * @secure
+   */
+  export namespace SettlePayOnDeliveryParcelIdSettlePost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = SettlementRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PaymentAnswered;
   }
@@ -6352,6 +8617,11 @@ export namespace PayOnDelivery {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PaymentAnswered;
   }
@@ -6389,7 +8659,13 @@ export namespace Quotes {
       weight_g?: number | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = QuoteView;
   }
 }
@@ -6421,7 +8697,13 @@ export namespace RateCards {
       kind?: CardKind | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = RateCardPage;
   }
 
@@ -6445,6 +8727,11 @@ export namespace RateCards {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
   }
@@ -6471,7 +8758,13 @@ export namespace RateCards {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = PublishedRateCardPage;
   }
 
@@ -6493,7 +8786,13 @@ export namespace RateCards {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = PublishedRateCardView;
   }
 
@@ -6515,7 +8814,13 @@ export namespace RateCards {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = RateCardView;
   }
 
@@ -6545,6 +8850,11 @@ export namespace RateCards {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
   }
@@ -6575,6 +8885,11 @@ export namespace RateCards {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
   }
@@ -6605,6 +8920,11 @@ export namespace RateCards {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
   }
@@ -6635,7 +8955,13 @@ export namespace Recipients {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = RecipientPage;
   }
 
@@ -6659,6 +8985,11 @@ export namespace Recipients {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RecipientView;
   }
@@ -6681,7 +9012,13 @@ export namespace Recipients {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = RecipientView;
   }
 
@@ -6711,6 +9048,11 @@ export namespace Recipients {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RecipientView;
   }
@@ -6729,7 +9071,13 @@ export namespace RefusedGoods {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = RefusedGoodsView;
   }
 }
@@ -6753,7 +9101,13 @@ export namespace SellerLimits {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SellerLimitsView;
   }
 
@@ -6783,6 +9137,11 @@ export namespace SellerLimits {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SellerLimitsView;
   }
@@ -6813,7 +9172,13 @@ export namespace Sellers {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SellerPage;
   }
 
@@ -6835,7 +9200,13 @@ export namespace Sellers {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SellerView;
   }
 
@@ -6865,6 +9236,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SellerView;
   }
@@ -6900,6 +9276,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DocumentView;
   }
@@ -6935,6 +9316,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DocumentView;
   }
@@ -6965,6 +9351,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SellerView;
   }
@@ -6995,6 +9386,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SellerView;
   }
@@ -7025,6 +9421,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SellerView;
   }
@@ -7043,7 +9444,13 @@ export namespace Session {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SessionView;
   }
 
@@ -7067,6 +9474,11 @@ export namespace Session {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SessionView;
   }
@@ -7091,6 +9503,11 @@ export namespace Session {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SignInsEnded;
   }
@@ -7115,8 +9532,176 @@ export namespace Session {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SignInsEnded;
+  }
+}
+
+export namespace SettingRequests {
+  /**
+   * No description
+   * @tags settings
+   * @name ListSettingRequestsSettingRequestsGet
+   * @summary List Setting Requests
+   * @request GET:/setting-requests
+   * @secure
+   */
+  export namespace ListSettingRequestsSettingRequestsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: RequestStatus | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SettingRequestPage;
+  }
+
+  /**
+   * @description For a setting with `needs_two_people`. Needs a sign-in of the last minutes, else `proof_needed`. One request for a setting can wait at a time.
+   * @tags settings
+   * @name AskForSettingSettingRequestsPost
+   * @summary Ask For Setting
+   * @request POST:/setting-requests
+   * @secure
+   */
+  export namespace AskForSettingSettingRequestsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewSettingRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SettingRequestView;
+  }
+
+  /**
+   * No description
+   * @tags settings
+   * @name ReadSettingRequestSettingRequestsRequestIdGet
+   * @summary Read Setting Request
+   * @request GET:/setting-requests/{request_id}
+   * @secure
+   */
+  export namespace ReadSettingRequestSettingRequestsRequestIdGet {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SettingRequestView;
+  }
+
+  /**
+   * @description Sets the value at once, or plans it. Refused for whoever asked (`second_person_needed`), once that person has left (`asker_left`), and without a sign-in of the last minutes (`proof_needed`).
+   * @tags settings
+   * @name ApproveSettingSettingRequestsRequestIdApprovePost
+   * @summary Approve Setting
+   * @request POST:/setting-requests/{request_id}/approve
+   * @secure
+   */
+  export namespace ApproveSettingSettingRequestsRequestIdApprovePost {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RequestVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SettingRequestView;
+  }
+
+  /**
+   * @description Whoever asked may take it back this way.
+   * @tags settings
+   * @name DeclineSettingSettingRequestsRequestIdDeclinePost
+   * @summary Decline Setting
+   * @request POST:/setting-requests/{request_id}/decline
+   * @secure
+   */
+  export namespace DeclineSettingSettingRequestsRequestIdDeclinePost {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RequestVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SettingRequestView;
   }
 }
 
@@ -7138,7 +9723,13 @@ export namespace Settings {
       location_id?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SettingList;
   }
 
@@ -7166,12 +9757,18 @@ export namespace Settings {
       location_id?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SettingView;
   }
 
   /**
-   * No description
+   * @description Refused with `second_person_needed` for a setting with `needs_two_people`.
    * @tags settings
    * @name ChangeSettingSettingsNamePut
    * @summary Change Setting
@@ -7197,6 +9794,11 @@ export namespace Settings {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SettingView;
   }
@@ -7234,7 +9836,13 @@ export namespace Settings {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SettingChangePage;
   }
 }
@@ -7307,5 +9915,379 @@ export namespace SignIn {
       "idempotency-key": string;
     };
     export type ResponseBody = SignInView;
+  }
+}
+
+export namespace Staff {
+  /**
+   * @description Everyone who works for the platform or is invited to, one item for each person. `search` looks at the name, and at the phone from four digits on. `state=left` lists those who have no staff role any more.
+   * @tags members
+   * @name ListStaffStaffGet
+   * @summary List Staff
+   * @request GET:/staff
+   * @secure
+   */
+  export namespace ListStaffStaffGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Search */
+      search?: string | null;
+      /** Role */
+      role?: Role | null;
+      /** State */
+      state?: StaffState | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffPageView;
+  }
+
+  /**
+   * No description
+   * @tags members
+   * @name ReadStaffStaffPersonIdGet
+   * @summary Read Staff
+   * @request GET:/staff/{person_id}
+   * @secure
+   */
+  export namespace ReadStaffStaffPersonIdGet {
+    export type RequestParams = {
+      /**
+       * Person Id
+       * @format uuid
+       */
+      personId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffPersonView;
+  }
+
+  /**
+   * @description Who gave, changed or took away their roles, newest first. Who asked is in `GET /staff-requests`.
+   * @tags members
+   * @name ReadStaffHistoryStaffPersonIdHistoryGet
+   * @summary Read Staff History
+   * @request GET:/staff/{person_id}/history
+   * @secure
+   */
+  export namespace ReadStaffHistoryStaffPersonIdHistoryGet {
+    export type RequestParams = {
+      /**
+       * Person Id
+       * @format uuid
+       */
+      personId: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffHistoryView;
+  }
+}
+
+export namespace StaffConflicts {
+  /**
+   * @description Staff who also belong to a seller, carrier or host, listed in `organisations`, and those who are both administrator and operations. Neither can begin any more, and nobody loses a role by themselves. End one of the two: take away a staff role, or have the organisation's administrator remove them.
+   * @tags members
+   * @name ListStaffConflictsStaffConflictsGet
+   * @summary List Staff Conflicts
+   * @request GET:/staff-conflicts
+   * @secure
+   */
+  export namespace ListStaffConflictsStaffConflictsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffConflictPageView;
+  }
+}
+
+export namespace StaffNotices {
+  /**
+   * @description What somebody else has to know, newest first. Nobody is shown what is about themselves.
+   * @tags members
+   * @name ListStaffNoticesStaffNoticesGet
+   * @summary List Staff Notices
+   * @request GET:/staff-notices
+   * @secure
+   */
+  export namespace ListStaffNoticesStaffNoticesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Seen */
+      seen?: boolean | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffNoticePageView;
+  }
+
+  /**
+   * @description Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first, `about_yourself` for the person it is about.
+   * @tags members
+   * @name SeeStaffNoticeStaffNoticesNoticeIdSeenPost
+   * @summary See Staff Notice
+   * @request POST:/staff-notices/{notice_id}/seen
+   * @secure
+   */
+  export namespace SeeStaffNoticeStaffNoticesNoticeIdSeenPost {
+    export type RequestParams = {
+      /**
+       * Notice Id
+       * @format uuid
+       */
+      noticeId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = StaffDecisionBody;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffNoticeView;
+  }
+}
+
+export namespace StaffRequests {
+  /**
+   * @description How every staff role came about, newest first.
+   * @tags members
+   * @name ListStaffRequestsStaffRequestsGet
+   * @summary List Staff Requests
+   * @request GET:/staff-requests
+   * @secure
+   */
+  export namespace ListStaffRequestsStaffRequestsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: StaffRequestStatus | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffRequestPageView;
+  }
+
+  /**
+   * @description Asks for a staff role. Somebody else has to agree, who may be of operations or another administrator. Needs a sign-in of the last minutes, else `proof_needed`. Nobody asks for themselves (`not_for_yourself`).
+   * @tags members
+   * @name AskForStaffStaffRequestsPost
+   * @summary Ask For Staff
+   * @request POST:/staff-requests
+   * @secure
+   */
+  export namespace AskForStaffStaffRequestsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewStaffRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffRequestView;
+  }
+
+  /**
+   * No description
+   * @tags members
+   * @name ReadStaffRequestStaffRequestsRequestIdGet
+   * @summary Read Staff Request
+   * @request GET:/staff-requests/{request_id}
+   * @secure
+   */
+  export namespace ReadStaffRequestStaffRequestsRequestIdGet {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffRequestView;
+  }
+
+  /**
+   * @description Gives the role at once to somebody who works here, and invites anybody else. Refused for whoever asked (`second_person_needed`) or is to get the role (`not_for_yourself`), and once the first person has left (`asker_left`).
+   * @tags members
+   * @name ApproveStaffStaffRequestsRequestIdApprovePost
+   * @summary Approve Staff
+   * @request POST:/staff-requests/{request_id}/approve
+   * @secure
+   */
+  export namespace ApproveStaffStaffRequestsRequestIdApprovePost {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = StaffDecisionBody;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffRequestView;
+  }
+
+  /**
+   * @description Whoever asked may take it back this way.
+   * @tags members
+   * @name DeclineStaffStaffRequestsRequestIdDeclinePost
+   * @summary Decline Staff
+   * @request POST:/staff-requests/{request_id}/decline
+   * @secure
+   */
+  export namespace DeclineStaffStaffRequestsRequestIdDeclinePost {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = StaffDecisionBody;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffRequestView;
   }
 }
