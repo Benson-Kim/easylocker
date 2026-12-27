@@ -13,8 +13,10 @@ export interface Place {
 /** Where the recipient pays. The money never passes through the rider or the platform. */
 export interface PayToSeller {
   readonly amount: string;
-  readonly till: string;
-  readonly tillName: string;
+  /** A till, or the seller's Pochi la Biashara, which looks like a phone number. */
+  readonly kind: "TILL" | "POCHI";
+  readonly number: string;
+  readonly name: string;
 }
 
 export interface JobParcel {
@@ -23,6 +25,8 @@ export interface JobParcel {
   readonly contents: string | null;
   readonly booked: { readonly name: string; readonly size: ParcelSize } | null;
   readonly blockedBy: "FEE" | "FIRST_PARCEL" | null;
+  /** The seller marked it at booking: nobody opens it before the hand-over. */
+  readonly isSealed: boolean;
 }
 
 export interface Job {

@@ -20,8 +20,6 @@ async function atPetersDoor(world: World) {
   await app.pressTab("Holding");
   await app.press(/4820 5528 31074/);
   await app.press("I am at the door");
-  await app.see("You are here");
-  await app.press("Start the hand-over");
   await app.see("Ask for Peter Kiprono");
   return app;
 }
@@ -113,7 +111,6 @@ test("the fifth wrong code locks it, also after a restart, and the right one doe
   }
   const again = onScreen(world, world.restarted());
   await again.press(/You are at a stop/);
-  await again.press("Start the hand-over");
   await again.press("Scan the parcel");
   await again.show(PETER);
   await again.press("Peter types the digits");
@@ -211,7 +208,7 @@ test("two quick presses on arrival write one arrival", async () => {
   const door = await app.button("I am at the door");
   door.click();
   door.click();
-  await app.see("You are here");
+  await app.see("Ask for Peter Kiprono");
   const visits = [...world.device.disk.records.keys()].filter((key) =>
     key.startsWith("app_visits"),
   );
@@ -222,9 +219,7 @@ test("a refused position does not stop a hand-over, and the record says so", asy
   const world = await sampleWorld();
   world.phone.positionPermission = "BLOCKED";
   const app = await atPetersDoor(world);
-  expect(await app.back()).toBe(true);
   await app.see("The record says “position not recorded”.");
-  await app.press("Start the hand-over");
   await app.press("Scan the parcel");
   await app.show(PETER);
   await app.press("Peter types the digits");
@@ -239,8 +234,10 @@ async function atBriansDoor(world: World) {
   await app.pressTab("Holding");
   await app.press(/4821 6640 55237/);
   await app.press("I am at the door");
-  await app.press("Start the hand-over");
-  await app.see("The buyer pays the seller first");
+  await app.see("The buyer pays the seller before the code");
+  await app.press("Scan the parcel");
+  await app.show(BRIAN);
+  await app.see("They may open it and look first");
   return app;
 }
 
@@ -248,28 +245,55 @@ test("with no network the buyer is asked not to pay, and no till is shown", asyn
   const world = await sampleWorld();
   world.phone.setOnline(false);
   const app = await atBriansDoor(world);
-  await app.press("Show the till");
+  await app.press("Next: they pay the seller");
   await app.see("Do not let them pay yet");
   expect(app.text()).not.toContain("000 000");
   world.phone.setOnline(true);
   await app.see("000 000");
 });
 
-test("a claim is recorded once as said, and only the seller's answer opens the code", async () => {
+test("the buyer looks, then says they paid, and only the seller's answer opens the code", async () => {
   const world = await sampleWorld();
   const app = await atBriansDoor(world);
-  expect(app.text()).not.toContain("Scan the parcel");
-  await app.press("Show the till");
+  expect(app.text()).not.toContain("types the digits");
+  await app.press("Next: they pay the seller");
   await app.press("The buyer says they have paid");
   await app.see("The seller has not confirmed yet");
-  expect(app.text()).not.toMatch(/Mark|Paid by|Scan the parcel/);
+  expect(app.text()).not.toMatch(/Mark|Paid by|types the digits/);
   expect(await count(world, "PAYMENT_CLAIMED")).toBe(1);
   await world.arm("HANDOVER", "p-brian");
   await app.press("Look for the answer again");
   await app.see("The seller says you may hand over");
-  await app.press("Scan the parcel");
-  await app.show(BRIAN);
-  await app.see("It is the right parcel");
+  await app.press(/Next|Scan/);
+  await app.see("The last 4 digits of your phone number");
+});
+
+test("after a long wait the parcel is scanned once more before the code", async () => {
+  const world = await sampleWorld();
+  const app = await atBriansDoor(world);
+  await app.press("Next: they pay the seller");
+  await app.press("The buyer says they have paid");
+  world.phone.elapsed += 10 * 60_000;
+  await world.arm("HANDOVER", "p-brian");
+  await app.press("Look for the answer again");
+  await app.press(/Next|Scan/);
+  await app.see("Point at the label");
+});
+
+test("not what they ordered: the record says that they refused, and the words stay on this phone", async () => {
+  const world = await sampleWorld();
+  const app = await atBriansDoor(world);
+  await app.press("Not what they ordered");
+  await app.see("It is not what I ordered");
+  await app.press("Save it");
+  await app.see("You still have it");
+  const refused = (await world.device.provenEvents()).find(({ kind }) => kind === "ATTEMPT_FAILED");
+  expect(refused?.payload).toEqual({
+    parcel_id: "p-brian",
+    leg_id: null,
+    reason: "REFUSED",
+  });
+  expect(await count(world, "HANDOVER")).toBe(0);
 });
 
 test("no check on this phone: nothing is asked of a walk, and the parcel stays", async () => {
@@ -278,7 +302,6 @@ test("no check on this phone: nothing is asked of a walk, and the parcel stays",
   await app.pressTab("Holding");
   await app.press(/4821 7093 64412/);
   await app.press("I am at the door");
-  await app.press("Start the hand-over");
   await app.press("Scan the parcel");
   await app.show("4821709364412");
   await app.press(/types the digits/);
@@ -319,5 +342,5 @@ test("an arrival that the full phone cannot keep is said, and the same press wor
   await app.see("Nothing was saved.");
   world.device.disk.capacity = capacity;
   await app.press("Try again");
-  await app.see("You are here");
+  await app.see("Ask for Peter Kiprono");
 });

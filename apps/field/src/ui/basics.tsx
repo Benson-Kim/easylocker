@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useRef, useState } from "react";
+import { Children, createContext, type ReactNode, useContext, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -210,7 +210,7 @@ export function Pair(props: { readonly children: ReactNode }) {
   const isLarge = useTextScale() > 1.3;
   return (
     <View style={{ flexDirection: isLarge ? "column" : "row", gap: space.xs }}>
-      {[props.children].flat().map((child, index) => (
+      {Children.toArray(props.children).map((child, index) => (
         <View key={index} style={isLarge ? undefined : { flex: 1 }}>
           {child}
         </View>
@@ -456,6 +456,52 @@ export function Choice<Value extends string>(props: ChoiceProps<Value>) {
               <Words kind={isChosen ? "strong" : "body"}>{label}</Words>
               {line !== undefined && <Words tint={color.textSecondary}>{line}</Words>}
             </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** One answer out of a few pictures, two in a row. */
+export function PictureChoice<Value extends string>(props: {
+  readonly options: readonly {
+    readonly value: Value;
+    readonly label: string;
+    readonly picture: ReactNode;
+  }[];
+  readonly value: Value | null;
+  readonly onChange: (value: Value) => void;
+}) {
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}
+    >
+      {props.options.map(({ value, label, picture }) => {
+        const isChosen = props.value === value;
+        return (
+          <Pressable
+            key={value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: isChosen, selected: isChosen }}
+            onPress={() => props.onChange(value)}
+            style={{
+              flexBasis: "47%",
+              flexGrow: 1,
+              alignItems: "center",
+              gap: space.xxs,
+              padding: space.xs,
+              borderRadius: radius.control,
+              borderWidth: isChosen ? 3 : 1,
+              borderColor: isChosen ? color.ink : color.controlBorder,
+              backgroundColor: isChosen ? color.surfaceSunk : color.surface,
+            }}
+          >
+            {picture}
+            <Words kind={isChosen ? "strong" : "body"} isCentred most={1.6}>
+              {label}
+            </Words>
           </Pressable>
         );
       })}

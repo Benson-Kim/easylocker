@@ -15,10 +15,14 @@ export const handover = {
     "This phone does not know. If the seller still waits for money, the code will not work here. You never take money.",
     "Simu hii haijui. Kama muuzaji bado anasubiri pesa, msimbo hautafanya kazi hapa. Usichukue pesa kamwe.",
   ),
-  "door.payFirst": m("The buyer pays the seller first", "Mnunuzi amlipe muuzaji kwanza"),
+  "door.isHere": m("{name} is here", "{name} yuko hapa"),
+  "door.payFirst": m(
+    "The buyer pays the seller before the code",
+    "Mnunuzi amlipe muuzaji kabla ya msimbo",
+  ),
   "door.payFirst.line": m(
-    "{amount}, to the seller’s till. You never touch the money.",
-    "{amount}, kwa till ya muuzaji. Usiguse pesa kamwe.",
+    "{amount}, to the seller. You never touch the money.",
+    "{amount}, kwa muuzaji. Usiguse pesa kamwe.",
   ),
   "door.say": m(
     "Hello, I have a parcel for {name}. You type the code yourself. Do not tell it to me.",
@@ -29,8 +33,8 @@ export const handover = {
     "Habari, nina kifurushi chako. Utaandika msimbo mwenyewe. Usiniambie.",
   ),
   "door.say.pay": m(
-    "Hello, I have a parcel for {name}. First you pay the seller, then you type your code.",
-    "Habari, nina kifurushi cha {name}. Kwanza unamlipa muuzaji, kisha unaandika msimbo wako.",
+    "Hello, I have a parcel for {name}. You may look at it first. Then you pay the seller, and then you type your code.",
+    "Habari, nina kifurushi cha {name}. Unaweza kukiangalia kwanza. Kisha unamlipa muuzaji, halafu unaandika msimbo wako.",
   ),
   "door.scan": m("Scan the parcel", "Skani kifurushi"),
   "door.showTill": m("Show the till", "Onyesha till"),
@@ -220,14 +224,22 @@ export const handover = {
   "else.sent.line": m("Fine. They type it", "Sawa. Aandike mwenyewe"),
   "else.noCode": m("Someone with no code", "Mtu asiye na msimbo"),
   "else.noCode.line": m("You call {name} from this app", "Mpigie {name} kutoka programu hii"),
+  "else.noCode.support": m(
+    "Call support. They call {name} on the number we have",
+    "Piga simu ya huduma. Watampigia {name} kwa namba tuliyo nayo",
+  ),
+  "else.say.support": m(
+    "Please wait. Our support calls {name}.",
+    "Tafadhali subiri. Huduma yetu itampigia {name}.",
+  ),
   "else.notHere": m("{name} does not live here", "{name} haishi hapa"),
   "else.notHere.line": m("Record: not found", "Rekodi: hakupatikana"),
   "else.died": m("The person has died", "Mtu huyo amefariki"),
   "else.died.line": m("No code is asked for", "Hakuna msimbo unaoulizwa"),
-  "else.appOnly": m("Call from this app only", "Piga kutoka programu hii tu"),
+  "else.appOnly": m("Do not call a number they give you", "Usipige namba wanayokupa"),
   "else.appOnly.line": m(
-    "A stranger can call a friend and say it is {name}. This app calls the number on the parcel.",
-    "Mgeni anaweza kumpigia rafiki na kusema ni {name}. Programu hii inapiga namba iliyo kwenye kifurushi.",
+    "A stranger can call a friend and say it is {name}. Only the number that the seller gave us counts.",
+    "Mgeni anaweza kumpigia rafiki na kusema ni {name}. Namba tuliyopewa na muuzaji pekee ndiyo inayohesabika.",
   ),
   "else.say": m(
     "Please wait. I call {name} myself.",

@@ -4,7 +4,7 @@ import { useText } from "../../i18n/translate";
 import {
   Collected,
   DamagedBefore,
-  LookAtOutside,
+  LookItOver,
   MayNotTake,
   Measure,
   type Measured,
@@ -23,7 +23,7 @@ type Step =
   | { readonly at: "NOT_MINE"; readonly number: string }
   | { readonly at: "BLOCKED"; readonly parcelId: string; readonly why: "FEE" | "FIRST_PARCEL" }
   | {
-      readonly at: "MEASURE" | "OUTSIDE" | "DAMAGED" | "PROOF" | "NO_CODE";
+      readonly at: "LOOK" | "MEASURE" | "DAMAGED" | "PROOF" | "NO_CODE";
       readonly parcelId: string;
     }
   | { readonly at: "MEASURED"; readonly parcelId: string; readonly measured: Measured }
@@ -52,7 +52,7 @@ export function Collect(props: CollectProps) {
     if (isReturn) return { at: "PROOF", parcelId };
     const parcel = desk.jobOf(parcelId)?.parcels.find((one) => one.parcelId === parcelId);
     if (parcel?.blockedBy) return { at: "BLOCKED", parcelId, why: parcel.blockedBy };
-    return { at: parcel?.booked ? "MEASURE" : "OUTSIDE", parcelId };
+    return { at: "LOOK", parcelId };
   };
   const [step, setStep] = useState<Step>(
     props.parcelId === null ? { at: "SCAN" } : firstStep(props.parcelId),
@@ -122,7 +122,7 @@ export function Collect(props: CollectProps) {
           booked={booked}
           onMeasured={(measured) => setStep({ at: "MEASURED", parcelId: step.parcelId, measured })}
           onDamaged={() => setStep({ at: "DAMAGED", parcelId: step.parcelId })}
-          onBack={toScan}
+          onBack={() => setStep({ at: "LOOK", parcelId: step.parcelId })}
         />
       );
     case "MEASURED":
@@ -136,10 +136,14 @@ export function Collect(props: CollectProps) {
           onLeave={toScan}
         />
       );
-    case "OUTSIDE":
+    case "LOOK":
       return (
-        <LookAtOutside
+        <LookItOver
           number={desk.numberOf(step.parcelId)}
+          booked={booked}
+          onMeasure={
+            booked === null ? null : () => setStep({ at: "MEASURE", parcelId: step.parcelId })
+          }
           onNext={() => setStep({ at: "PROOF", parcelId: step.parcelId })}
           onDamaged={() => setStep({ at: "DAMAGED", parcelId: step.parcelId })}
           onBack={go.back}

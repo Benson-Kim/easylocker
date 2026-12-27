@@ -14,16 +14,17 @@ export async function arrive({ desk, phone, clock }: Needs, parcelId: string, ke
   await desk.refresh();
 }
 
-/**
- * Opens the dialler with a number that hides both sides, or with support's, who then call the
- * number on the parcel. The rider is never shown whose number it is.
- */
-export async function callFor(app: Needs & Pick<AppValue, "supportNumber">, parcelId: string) {
-  const { desk, phone, clock, supportNumber } = app;
+/** A number that hides both sides, or null when the server gives none for this job. */
+export async function numberToCall({ desk }: Pick<AppValue, "desk">, parcelId: string) {
   const job = desk.jobOf(parcelId);
-  const answer = job === null ? null : await desk.server.calls.numberFor(job.id);
-  const number = answer?.state === "OK" ? answer.value : supportNumber;
-  if (number === null) return;
+  if (job === null) return null;
+  const answer = await desk.server.calls.numberFor(job.id).catch(() => null);
+  return answer?.state === "OK" ? answer.value : null;
+}
+
+/** Opens the dialler, and keeps that it was opened. Whether anyone answered, no app can see. */
+export async function callOnRecord(app: Needs, parcelId: string, number: string) {
+  const { desk, phone, clock } = app;
   await desk.visits.called(parcelId, { atMs: clock.nowMs(), result: "DIALLER" });
   await desk.refresh();
   await phone.open.dialler(number);

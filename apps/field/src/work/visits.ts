@@ -21,10 +21,16 @@ export interface Visit {
   readonly distanceM: number | null;
   readonly calls: readonly Call[];
   readonly claimedPaidAtMs: number | null;
+  /** Why the rider left before the wait was over. No record says it yet, so none is written. */
+  readonly leftEarly?: EarlyReason;
+  /** What the buyer said when they did not want it. The record itself only says that they refused. */
+  readonly refusedBecause?: string;
   /** Kept until the record of this step is on disk, so that a repeat cannot write it twice. */
   readonly recordKey: string;
   readonly leftAtMs: number | null;
 }
+
+export type EarlyReason = "RAIN" | "LATE" | "OTHER";
 
 /** Until the server sends its own numbers. They are evidence for a person, never a verdict. */
 export const VISIT_RULES = { waitMs: 8 * 60_000, calls: 3, sellerAnswerMs: 15 * 60_000 } as const;
@@ -78,8 +84,18 @@ export class Visits {
   }
 
   /** `undo` takes back an arrival at the wrong place. */
-  leave(parcelId: string, atMs: number): Promise<Visit | null> {
-    return this.change(parcelId, (visit) => ({ ...visit, leftAtMs: atMs }));
+  leave(
+    parcelId: string,
+    atMs: number,
+    why: Pick<Visit, "leftEarly" | "refusedBecause"> = {},
+  ): Promise<Visit | null> {
+    return this.change(parcelId, (visit) => ({ ...visit, ...why, leftAtMs: atMs }));
+  }
+
+  /** Visits that ended without any record of the parcel, so that the list can still say why. */
+  async leftEarly(): Promise<readonly Visit[]> {
+    const visits = await this.records.within((tx) => allIn<Visit>(tx, "app_visits"));
+    return visits.filter(({ leftAtMs, leftEarly }) => leftAtMs !== null && leftEarly !== undefined);
   }
 
   private change(parcelId: string, how: (visit: Visit) => Visit): Promise<Visit | null> {
@@ -114,8 +130,13 @@ export class WaitMeter {
   }
 }
 
-export function mayRecordNobodyAnswered(waitedMs: number, calls: readonly Call[]): boolean {
-  return waitedMs >= VISIT_RULES.waitMs && calls.length >= VISIT_RULES.calls;
+/** Calls count only for a rider who was given a number to call. The wait counts for everyone. */
+export function mayRecordNobodyAnswered(
+  waitedMs: number,
+  calls: readonly Call[],
+  canCall: boolean,
+): boolean {
+  return waitedMs >= VISIT_RULES.waitMs && (!canCall || calls.length >= VISIT_RULES.calls);
 }
 
 const EARTH_M = 6_371_000;

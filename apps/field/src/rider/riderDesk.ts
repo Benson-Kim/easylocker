@@ -19,7 +19,7 @@ import { type Answer, answered } from "../work/answer";
 import type { AppRecords } from "../work/appRecords";
 import { type Book, type Custody, ParcelBook, recordLines } from "../work/parcelBook";
 import type { Job, JobParcel, ServerWork, Shift, Work } from "../work/ports";
-import { type Visit, Visits } from "../work/visits";
+import { type EarlyReason, type Visit, Visits } from "../work/visits";
 
 export type Grant = Omit<GrantRecord, "verifier">;
 
@@ -95,6 +95,7 @@ export class RiderDesk {
   private waking: Promise<void> | null = null;
   /** Jobs that left the list while the parcel is still in this person's hand. */
   private ownJobs: readonly Job[] = [];
+  private leftEarly: ReadonlyMap<string, EarlyReason | undefined> = new Map();
 
   constructor(private readonly options: RiderDeskOptions) {
     const { core, records, rider } = options;
@@ -248,6 +249,9 @@ export class RiderDesk {
       const { records } = this.options;
       const book = await this.book.read();
       const parcels = await records.all<KnownParcel>("app_parcels");
+      this.leftEarly = new Map(
+        (await this.visits.leftEarly()).map(({ parcelId, leftEarly }) => [parcelId, leftEarly]),
+      );
       this.view = { ...this.view, parcels };
       const time = await records.read<WorkTime>("app_state", TIME);
       this.update({
@@ -342,7 +346,9 @@ export class RiderDesk {
       null;
     const isDelivery = job?.kind === "DELIVER";
     const parcel = job?.parcels.find((one) => one.parcelId === parcelId);
+    const leftEarly = this.leftEarly.get(parcelId);
     return {
+      ...(leftEarly === undefined ? {} : { leftEarly }),
       custody,
       delivery: {
         person: isDelivery ? job.person : null,

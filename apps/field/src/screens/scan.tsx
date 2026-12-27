@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { useText } from "../i18n/translate";
 import { color, radius, space } from "../theme/tokens";
 import { Button, Card, Facts, Notice, Pair, Points, useIsTight, Words } from "../ui/basics";
-import { BigFact, DigitPad, Result, Screen } from "../ui/field";
+import { BigFact, DigitPad, Result, Say, sayIn, Screen } from "../ui/field";
 import { CallSupport, inGroups } from "../ui/parts";
 import { type Delivery, ending, firstName } from "./handover";
 
@@ -167,7 +167,11 @@ export function TypeNumber(props: {
 
 export function RightParcel(props: {
   readonly delivery: Delivery;
+  /** Null when this phone was not told whether the seller sealed it. */
+  readonly isSealed: boolean | null;
+  readonly mustPay: boolean;
   readonly onNext: () => void;
+  readonly onNotOrdered: () => void;
   readonly onDamaged: () => void;
   readonly onBack: () => void;
 }) {
@@ -180,18 +184,34 @@ export function RightParcel(props: {
       onBack={props.onBack}
       footer={
         <>
-          <Button label={t("right.next", { name })} onPress={props.onNext} />
           <Button
-            kind="second"
-            icon="danger"
-            label={t("right.damaged")}
-            onPress={props.onDamaged}
+            {...(props.mustPay ? { icon: "wallet" as const } : {})}
+            label={props.mustPay ? t("right.pay") : t("right.next", { name })}
+            onPress={props.onNext}
           />
+          <Pair>
+            <Button kind="second" label={t("right.notOrdered")} onPress={props.onNotOrdered} />
+            <Button kind="second" label={t("right.damaged")} onPress={props.onDamaged} />
+          </Pair>
         </>
       }
     >
       <Notice tone="done" icon="right" title={t("right.title")} isAnnounced />
       <BigFact label={t("scan.ending")} value={ending(props.delivery.number)} />
+      <Notice
+        tone={props.isSealed ? "attention" : "neutral"}
+        icon={props.isSealed ? "lock" : "eye"}
+        title={t(props.isSealed ? "right.sealed" : "right.look")}
+      >
+        {t(
+          props.isSealed
+            ? "right.sealed.line"
+            : props.isSealed === null
+              ? "right.look.unknown"
+              : "right.look.line",
+        )}
+      </Notice>
+      <Say to="customer" words={sayIn(props.isSealed ? "right.sealed.say" : "right.look.say")} />
       <Words>{t("right.keep", { name })}</Words>
     </Screen>
   );

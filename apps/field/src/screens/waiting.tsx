@@ -6,7 +6,13 @@ import { color, size, space } from "../theme/tokens";
 import { Button, Card, Choice, Facts, Icon, Notice, Pair, Points, Row, Words } from "../ui/basics";
 import { Field, Result, Screen } from "../ui/field";
 import { CallSupport, useWhen } from "../ui/parts";
-import { type CallResult, mayRecordNobodyAnswered, type Visit, VISIT_RULES } from "../work/visits";
+import {
+  type CallResult,
+  type EarlyReason,
+  mayRecordNobodyAnswered,
+  type Visit,
+  VISIT_RULES,
+} from "../work/visits";
 import { type Delivery, ending, firstName } from "./handover";
 
 /** Counts up. The time it started stands beside it, so it means something after a restart. */
@@ -99,6 +105,8 @@ export function NobodyAnswers(props: {
   readonly delivery: Delivery;
   readonly visit: Visit;
   readonly waitedMs: number;
+  /** False while the server gives no number that hides both sides. Then no call is asked for. */
+  readonly canCall: boolean;
   readonly onCall: () => unknown;
   readonly onRecord: () => void;
   readonly onLeave: () => void;
@@ -106,10 +114,10 @@ export function NobodyAnswers(props: {
   readonly onNotSafe: () => unknown;
 }) {
   const { t, times } = useText();
-  const { visit, waitedMs } = props;
-  const isReady = mayRecordNobodyAnswered(waitedMs, visit.calls);
+  const { visit, waitedMs, canCall } = props;
+  const isReady = mayRecordNobodyAnswered(waitedMs, visit.calls, canCall);
   const opensAt = times.clock(visit.arrivedAtMs + VISIT_RULES.waitMs);
-  const missing = Math.max(0, VISIT_RULES.calls - visit.calls.length);
+  const missing = canCall ? Math.max(0, VISIT_RULES.calls - visit.calls.length) : 0;
   const name = firstName(props.delivery.person) ?? t("door.theBuyer");
   const isOnlyDialler = visit.calls.some(({ result }) => result === "DIALLER");
   return (
@@ -134,15 +142,17 @@ export function NobodyAnswers(props: {
           time: times.clock(visit.arrivedAtMs),
         })}
       />
-      <Card title={t("wait.calls", { n: visit.calls.length, of: VISIT_RULES.calls })}>
-        <Calls visit={visit} />
-        <Button
-          kind="second"
-          icon="phone"
-          label={t("call.name", { name })}
-          onPress={props.onCall}
-        />
-      </Card>
+      {canCall && (
+        <Card title={t("wait.calls", { n: visit.calls.length, of: VISIT_RULES.calls })}>
+          <Calls visit={visit} />
+          <Button
+            kind="second"
+            icon="phone"
+            label={t("call.name", { name })}
+            onPress={props.onCall}
+          />
+        </Card>
+      )}
       {!isReady && (
         <Words>
           {missing > 0
@@ -155,22 +165,37 @@ export function NobodyAnswers(props: {
           {t("wait.dialler.line")}
         </Notice>
       )}
-      <Words>{t("wait.protects")}</Words>
+      <Words>
+        {t(
+          canCall
+            ? "wait.protects"
+            : visit.position === null
+              ? "wait.protects.waitOnly"
+              : "wait.protects.noCalls",
+        )}
+      </Words>
+      {!canCall && (
+        <>
+          <Words>{t("wait.noNumber", { name })}</Words>
+          <CallSupport kind="link" />
+        </>
+      )}
     </Screen>
   );
 }
 
-export type EarlyReason = "NOT_SAFE" | "RAIN" | "LATE" | "OTHER";
+type Leaving = "NOT_SAFE" | EarlyReason;
 
 export function LeaveEarly(props: {
   readonly visit: Visit;
   readonly waitedMs: number;
-  readonly start?: EarlyReason;
-  readonly onLeave: (reason: EarlyReason) => unknown;
+  readonly start?: Leaving;
+  readonly problem?: boolean;
+  readonly onLeave: (reason: Leaving) => unknown;
   readonly onStay: () => void;
 }) {
   const { t, times } = useText();
-  const [reason, setReason] = useState<EarlyReason | null>(props.start ?? null);
+  const [reason, setReason] = useState<Leaving | null>(props.start ?? null);
   const { visit } = props;
   return (
     <Screen
@@ -207,16 +232,26 @@ export function LeaveEarly(props: {
           items={[
             t("arrivedAt", { time: times.clock(visit.arrivedAtMs) }),
             t("early.waited", { n: Math.floor(props.waitedMs / 60_000) }),
-            t("wait.calls", { n: visit.calls.length, of: VISIT_RULES.calls }),
           ]}
         />
       </Card>
-      <Notice tone="attention" icon="info" title={t("early.recorded")}>
+      {props.problem && (
+        <Notice tone="failed" icon="wrong" title={t("store.failed")} isAnnounced>
+          {t("store.failed.line")}
+        </Notice>
+      )}
+      <Notice tone="attention" icon="device" title={t("early.recorded")}>
         {t("early.recorded.line")}
       </Notice>
     </Screen>
   );
 }
+
+export const earlyWords = {
+  RAIN: "early.rain",
+  LATE: "early.late",
+  OTHER: "early.other",
+} as const satisfies Record<EarlyReason, string>;
 
 const reasonWords = {
   NOT_ANSWERING: "reason.nobody",
@@ -231,6 +266,7 @@ export { reasonWords };
 /** Only what is really recorded stands above the line; what stays on the phone stands below it. */
 export function CheckAttempt(props: {
   readonly reason: AttemptReason;
+  readonly said?: RefusalWords | undefined;
   readonly visit: Visit | null;
   readonly waitedMs: number;
   readonly problem: "NOT_SAVED" | "FULL" | "STOPPED" | null;
@@ -273,9 +309,10 @@ export function CheckAttempt(props: {
         <Card title={t("check.onPhone")}>
           <Facts
             rows={[
+              props.said === undefined ? null : [t("refuse.what"), t(`refuse.${props.said}`)],
               [t("check.arrived"), times.clock(visit.arrivedAtMs)],
               [t("check.waited"), times.length(props.waitedMs)],
-              [t("check.calls"), String(visit.calls.length)],
+              visit.calls.length === 0 ? null : [t("check.calls"), String(visit.calls.length)],
               [
                 t("check.position"),
                 visit.position === null
@@ -297,6 +334,8 @@ export function CheckAttempt(props: {
 
 export function StillHaveIt(props: {
   readonly delivery: Delivery;
+  /** The rider left before the wait was over, and only this phone knows it. */
+  readonly leftEarly?: EarlyReason | undefined;
   readonly isSent: boolean;
   readonly takeTo: { readonly name: string; readonly by: string | null } | null;
   readonly onNext: () => void;
@@ -310,8 +349,13 @@ export function StillHaveIt(props: {
         icon="box"
         title={t("still.title")}
         line={t("door.parcelEnding", { ending: ending(props.delivery.number) })}
-        isSaved={props.isSent ? "SENT" : "WAITING"}
+        {...(props.leftEarly === undefined ? { isSaved: props.isSent ? "SENT" : "WAITING" } : {})}
       />
+      {props.leftEarly !== undefined && (
+        <Notice tone="attention" icon="device" title={t("early.kept")}>
+          {t("early.kept.line", { why: t(earlyWords[props.leftEarly]) })}
+        </Notice>
+      )}
       {takeTo === null ? (
         <Notice tone="neutral" icon="info" title={t("takeTo.unknown")}>
           {t("takeTo.unknown.line")}

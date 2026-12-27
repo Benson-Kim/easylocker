@@ -68,9 +68,9 @@ export function Page(props: { readonly route: Route }) {
     case "scan":
       return <ScanPage />;
     case "parcel":
-      return <ParcelPage parcelId={route.parcelId} />;
+      return <ParcelPage {...route} />;
     case "deliver":
-      return <Deliver parcelId={route.parcelId} />;
+      return <Deliver {...route} />;
     case "collect":
       return <Collect {...route} />;
     case "couldNot":
@@ -352,11 +352,15 @@ function SoonPage(props: { readonly title: Extract<Route, { name: "soon" }>["tit
 
 /** A scan from Today: the parcel decides what comes next. */
 function ScanPage() {
-  const { desk, go } = useApp();
+  const { desk, phone, go } = useApp();
   const { t } = useText();
   const feel = useFeel();
   const [unknown, setUnknown] = useState<string | null>(null);
   const [isInHand, setInHand] = useState<boolean | null>(null);
+  const { held } = useDesk();
+  const isAtSeller = (parcelId: string) =>
+    desk.grantFor(parcelId, "COLLECT") !== null &&
+    !held.some(({ custody }) => custody.parcelId === parcelId);
   if (unknown !== null) {
     return (
       <NotMine
@@ -376,14 +380,16 @@ function ScanPage() {
         const parcelId = desk.parcelIdOf(number);
         feel(parcelId === null ? "WRONG" : "RIGHT");
         if (parcelId === null) setUnknown(number);
-        else go.swap({ name: "parcel", parcelId });
+        else if (isAtSeller(parcelId)) {
+          go.swap({ name: "collect", jobId: null, parcelId, purpose: "COLLECT" });
+        } else go.swap({ name: "parcel", parcelId, scannedAt: phone.elapsedMs() });
       }}
     />
   );
 }
 
-function ParcelPage(props: { readonly parcelId: string }) {
-  const { parcelId } = props;
+function ParcelPage(props: { readonly parcelId: string; readonly scannedAt?: number }) {
+  const { parcelId, scannedAt } = props;
   const { desk, go } = useApp();
   const when = useWhenOf();
   const view = useDesk();
@@ -416,7 +422,13 @@ function ParcelPage(props: { readonly parcelId: string }) {
       state={state}
       since={held === undefined ? null : when(held.custody.takenAtMs)}
       onMain={() => {
-        if (state === "WITH_ME") return go.swap({ name: "deliver", parcelId });
+        if (state === "WITH_ME") {
+          return go.swap({
+            name: "deliver",
+            parcelId,
+            ...(scannedAt === undefined ? {} : { scannedAt }),
+          });
+        }
         const purpose = state === "TO_RETURN" ? "RETURN" : "COLLECT";
         return go.swap({ name: "collect", jobId: null, parcelId, purpose });
       }}

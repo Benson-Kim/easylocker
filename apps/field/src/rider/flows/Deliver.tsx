@@ -14,7 +14,7 @@ import {
   StillWithMe,
   WasItGiven,
 } from "../../screens/handover";
-import { Here } from "../../screens/jobs";
+import { FAR_M, Here, useWhere } from "../../screens/jobs";
 import {
   DoNotPayYet,
   LeftUnpaid,
@@ -26,9 +26,10 @@ import {
 } from "../../screens/payment";
 import { RightParcel, WrongParcel } from "../../screens/scan";
 import { useTick } from "../../ui/field";
+import { Shell } from "../../ui/shell";
 import { type Visit, WaitMeter } from "../../work/visits";
-import { arrive, callFor } from "../actions";
-import { useApp, useDesk, useFeel, useKey, useOnline, useStatus } from "../useApp";
+import { arrive, callOnRecord } from "../actions";
+import { useApp, useDesk, useFeel, useKey, useNumberToCall, useOnline, useStatus } from "../useApp";
 import { Loading, NotSaved } from "./Small";
 import { Proof } from "./Proof";
 import { Scan } from "./Scan";
@@ -40,17 +41,25 @@ type Step =
   | { readonly at: "TILL" | "NOT_SAME" | "WILL_NOT" | "WAIT_SELLER" | "ANSWERED" | "LEFT" };
 
 const ANSWER_POLL_MS = 30_000;
+/** After this long the parcel in the hand may be another one, and it is scanned again. */
+const SCAN_COUNTS_MS = 3 * 60_000;
 const NOBODY: Delivery = { person: null, place: null, directions: null, number: null };
 
 /** One parcel at one door, from arrival to the hand. Every step it can resume at is on the disk. */
-export function Deliver(props: { readonly parcelId: string }) {
+export function Deliver(props: { readonly parcelId: string; readonly scannedAt?: number }) {
   const { parcelId } = props;
   const app = useApp();
+  const shell = Shell.use();
   const { desk, clock, go } = app;
   const { t } = useText();
   const feel = useFeel();
+  const whereIs = useWhere();
   const view = useDesk();
   const isOnline = useOnline();
+  const number = useNumberToCall(parcelId);
+  const scannedAt = useRef(props.scannedAt ?? null);
+  const isInHand = () =>
+    scannedAt.current !== null && app.phone.elapsedMs() - scannedAt.current < SCAN_COUNTS_MS;
   const { pendingCount } = useStatus();
   const arrival = useKey();
   const claim = useKey();
@@ -120,7 +129,7 @@ export function Deliver(props: { readonly parcelId: string }) {
     }
   };
   const leave = () => keep(() => desk.visits.leave(parcelId, clock.nowMs()), go.home);
-  const couldNot = (start: "ASK" | "NOBODY" | "UNSAFE" = "ASK") =>
+  const couldNot = (start: "ASK" | "NOBODY" | "UNSAFE" | "NOT_ORDERED" = "ASK") =>
     go.swap({ name: "couldNot", parcelId, start });
 
   if (error !== null)
@@ -192,32 +201,33 @@ export function Deliver(props: { readonly parcelId: string }) {
   if (visit === null || step.at === "GIVE") return <Loading title={t("door.title")} />;
   const stepWords = t("door.step", { n: 2, of: 5 });
 
+  const { distanceM } = visit;
+  const opensAtMs = job?.place.opensAtMs ?? null;
+  const isOddPlace =
+    (distanceM !== null && distanceM > FAR_M) || (opensAtMs !== null && opensAtMs > clock.nowMs());
+  const isPayingStill = pay !== null && !isPaid;
+  const afterLook = (): Step =>
+    !isPayingStill
+      ? { at: "PROOF" }
+      : { at: visit.claimedPaidAtMs === null ? "TILL" : "WAIT_SELLER" };
+  const afterMoney = (): Step => (isInHand() ? { at: "PROOF" } : { at: "SCAN" });
+  const notThere = () => keep(() => desk.visits.leave(parcelId, clock.nowMs()), go.back);
+
   switch (step.at) {
     case "HERE":
-      return (
+      return !isOddPlace ? (
+        door()
+      ) : (
         <Here
           job={job}
           visit={visit}
-          opensAtMs={job?.place.opensAtMs ?? null}
+          opensAtMs={opensAtMs}
           onStart={() => setStep({ at: "DOOR" })}
-          onUndo={() => keep(() => desk.visits.leave(parcelId, clock.nowMs()), go.back)}
+          onUndo={notThere}
         />
       );
     case "DOOR":
-      return (
-        <AtDoor
-          delivery={delivery}
-          arrivedAtMs={visit.arrivedAtMs}
-          pay={pay}
-          isPaid={isPaid}
-          onScan={() => setStep({ at: "SCAN" })}
-          onPay={() => setStep({ at: visit.claimedPaidAtMs === null ? "TILL" : "WAIT_SELLER" })}
-          onSomeoneElse={() => setStep({ at: "ELSE" })}
-          onNobody={() => couldNot("NOBODY")}
-          onNotSafe={() => couldNot("UNSAFE")}
-          onBack={() => setStep({ at: "HERE" })}
-        />
-      );
+      return door();
     case "SCAN":
       return (
         <Scan
@@ -226,6 +236,7 @@ export function Deliver(props: { readonly parcelId: string }) {
           onNumber={(number) => {
             const isRight = number === delivery.number;
             feel(isRight ? "RIGHT" : "WRONG");
+            if (isRight) scannedAt.current = app.phone.elapsedMs();
             setStep(isRight ? { at: "RIGHT" } : { at: "WRONG", scanned: number });
           }}
           onBack={() => setStep({ at: "DOOR" })}
@@ -244,7 +255,10 @@ export function Deliver(props: { readonly parcelId: string }) {
       return (
         <RightParcel
           delivery={delivery}
-          onNext={() => setStep({ at: "PROOF" })}
+          isSealed={job?.parcels.find((one) => one.parcelId === parcelId)?.isSealed ?? null}
+          mustPay={isPayingStill}
+          onNext={() => setStep(afterLook())}
+          onNotOrdered={() => couldNot("NOT_ORDERED")}
           onDamaged={() => couldNot()}
           onBack={() => setStep({ at: "DOOR" })}
         />
@@ -289,7 +303,8 @@ export function Deliver(props: { readonly parcelId: string }) {
         <SomeoneElse
           delivery={delivery}
           onHasCode={() => setStep({ at: "SCAN" })}
-          onCall={() => callFor(app, parcelId)}
+          onCall={number === null ? null : () => callOnRecord(app, parcelId, number)}
+          onCallSupport={shell.callSupport}
           onNotHere={() => couldNot()}
           onDied={() => setStep({ at: "DIED" })}
           onKeep={leave}
@@ -302,8 +317,9 @@ export function Deliver(props: { readonly parcelId: string }) {
       return pay === null || isPaid ? (
         <SellerAnswered
           how="ANSWERED"
+          isInHand={isInHand()}
           atMs={clock.nowMs()}
-          onNext={() => setStep({ at: "SCAN" })}
+          onNext={() => setStep(afterMoney())}
         />
       ) : isOnline ? (
         <ShowTill
@@ -312,7 +328,7 @@ export function Deliver(props: { readonly parcelId: string }) {
           onSaysPaid={saysPaid}
           onNotSame={() => setStep({ at: "NOT_SAME" })}
           onWillNot={() => setStep({ at: "WILL_NOT" })}
-          onBack={() => setStep({ at: "DOOR" })}
+          onBack={() => setStep({ at: "RIGHT" })}
         />
       ) : (
         <DoNotPayYet
@@ -320,7 +336,7 @@ export function Deliver(props: { readonly parcelId: string }) {
           onLook={() => desk.wake()}
           onKeep={leave}
           onPaidAlready={saysPaid}
-          onBack={() => setStep({ at: "DOOR" })}
+          onBack={() => setStep({ at: "RIGHT" })}
         />
       );
     case "NOT_SAME":
@@ -358,10 +374,30 @@ export function Deliver(props: { readonly parcelId: string }) {
       return (
         <SellerAnswered
           how="ANSWERED"
+          isInHand={isInHand()}
           atMs={answeredAtMs ?? clock.nowMs()}
-          onNext={() => setStep({ at: "SCAN" })}
+          onNext={() => setStep(afterMoney())}
         />
       );
+  }
+
+  function door() {
+    return (
+      <AtDoor
+        delivery={delivery}
+        arrivedAtMs={visit?.arrivedAtMs ?? clock.nowMs()}
+        where={whereIs(visit)}
+        pay={pay}
+        isPaid={isPaid}
+        isScanned={isInHand()}
+        onScan={() => setStep({ at: isInHand() ? "RIGHT" : "SCAN" })}
+        onNotThere={notThere}
+        onSomeoneElse={() => setStep({ at: "ELSE" })}
+        onNobody={() => couldNot("NOBODY")}
+        onNotSafe={() => couldNot("UNSAFE")}
+        onBack={go.back}
+      />
+    );
   }
 
   function saysPaid() {

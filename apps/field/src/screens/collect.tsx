@@ -3,11 +3,23 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { useText } from "../i18n/translate";
-import { Button, Card, Check, Choice, Facts, Notice, Points, Words } from "../ui/basics";
+import {
+  Button,
+  Card,
+  Choice,
+  Facts,
+  Notice,
+  Pair,
+  PictureChoice,
+  Points,
+  Words,
+} from "../ui/basics";
 import { Field, Result, Say, sayIn, Screen } from "../ui/field";
 import { CallSupport, inGroups, Quote } from "../ui/parts";
 import { space } from "../theme/tokens";
+import { ThingPicture } from "../ui/things";
 import type { JobParcel } from "../work/ports";
+import { inBagsOfFlour, mustMeasure, type Thing, THINGS } from "../work/sizes";
 
 export function ToCollect(props: {
   readonly parcels: readonly JobParcel[];
@@ -149,8 +161,6 @@ export function MeasureResult(props: {
   readonly onLeave: () => void;
 }) {
   const { t } = useText();
-  const [isClosed, setClosed] = useState(false);
-  const [isReadable, setReadable] = useState(false);
   const { measured, booked } = props;
   const problems = measuredProblems(measured, booked.size);
   const fits = problems.length === 0;
@@ -165,11 +175,7 @@ export function MeasureResult(props: {
       footer={
         fits ? (
           <>
-            <Button
-              label={t("collect.nextCode")}
-              isDisabled={!isClosed || !isReadable}
-              onPress={props.onNext}
-            />
+            <Button label={t("look.allRight")} onPress={props.onNext} />
             <Button
               kind="second"
               icon="danger"
@@ -211,9 +217,8 @@ export function MeasureResult(props: {
         />
       </Card>
       {fits ? (
-        <Card title={t("outside.title")}>
-          <Check label={t("outside.closed")} isOn={isClosed} onChange={setClosed} />
-          <Check label={t("outside.label")} isOn={isReadable} onChange={setReadable} />
+        <Card title={t("look.is")}>
+          <Points icon="dash" items={[t("outside.closed"), t("outside.label")]} />
         </Card>
       ) : (
         <Say to="seller" words={sayIn("measure.say", { name: booked.name, kg: weightG / 1_000 })} />
@@ -222,16 +227,26 @@ export function MeasureResult(props: {
   );
 }
 
-/** Before the code, when this phone was never told what was booked. */
-export function LookAtOutside(props: {
+/** Before the code: one look at the size and the outside. A tape is needed only when in doubt. */
+export function LookItOver(props: {
   readonly number: string | null;
+  /** Null when this phone was never told what was booked. */
+  readonly booked: { readonly name: string; readonly size: ParcelSize } | null;
+  readonly start?: Thing;
   readonly onNext: () => void;
+  readonly onMeasure: (() => void) | null;
   readonly onDamaged: () => void;
   readonly onBack: () => void;
 }) {
   const { t } = useText();
-  const [isClosed, setClosed] = useState(false);
-  const [isReadable, setReadable] = useState(false);
+  const { booked, onMeasure } = props;
+  const [seen, setSeen] = useState<Thing | null>(props.start ?? null);
+  const isDoubtful = seen !== null && booked !== null && mustMeasure(seen, booked.size);
+  const kg = booked === null ? 0 : booked.size.weightG / 1_000;
+  const checks = [t("outside.closed"), t("outside.label")];
+  if (booked !== null) {
+    checks.push(t("look.weight", { kg, n: inBagsOfFlour(booked.size.weightG) }));
+  }
   return (
     <Screen
       title={t("collect.title")}
@@ -239,27 +254,53 @@ export function LookAtOutside(props: {
       onBack={props.onBack}
       footer={
         <>
-          <Button
-            label={t("collect.nextCode")}
-            isDisabled={!isClosed || !isReadable}
-            onPress={props.onNext}
-          />
-          <Button
-            kind="second"
-            icon="danger"
-            label={t("measure.wrong")}
-            onPress={props.onDamaged}
-          />
+          {isDoubtful && onMeasure !== null ? (
+            <Button label={t("look.measure")} onPress={onMeasure} />
+          ) : (
+            <Button
+              label={t("look.allRight")}
+              isDisabled={booked !== null && seen === null}
+              onPress={props.onNext}
+            />
+          )}
+          <Pair>
+            {!isDoubtful && onMeasure !== null && (
+              <Button kind="second" label={t("look.notSure")} onPress={onMeasure} />
+            )}
+            <Button kind="second" label={t("measure.wrong")} onPress={props.onDamaged} />
+          </Pair>
         </>
       }
     >
-      <Notice tone="neutral" icon="info" title={t("measure.unknown")}>
-        {t("measure.unknown.line")}
-      </Notice>
-      <Card title={t("outside.title")}>
-        <Check label={t("outside.closed")} isOn={isClosed} onChange={setClosed} />
-        <Check label={t("outside.label")} isOn={isReadable} onChange={setReadable} />
-      </Card>
+      {booked === null ? (
+        <Notice tone="neutral" icon="info" title={t("measure.unknown")}>
+          {t("measure.unknown.line")}
+        </Notice>
+      ) : (
+        <>
+          <Words kind="heading" isHeading>
+            {t("look.size")}
+          </Words>
+          <PictureChoice
+            value={seen}
+            onChange={setSeen}
+            options={THINGS.map(({ name }) => ({
+              value: name,
+              label: t(`thing.${name}`),
+              picture: <ThingPicture thing={name} />,
+            }))}
+          />
+        </>
+      )}
+      {isDoubtful ? (
+        <Notice tone="attention" icon="attention" title={t("look.bigger")} isAnnounced>
+          {t("look.bigger.line", { size: booked.name })}
+        </Notice>
+      ) : (
+        <Card title={t("look.is")}>
+          <Points icon="dash" items={checks} />
+        </Card>
+      )}
     </Screen>
   );
 }

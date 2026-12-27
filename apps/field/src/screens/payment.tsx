@@ -61,10 +61,13 @@ export function ShowTill(props: {
         </>
       }
     >
-      <BigFact label={t("pay.till")} value={pay.till} />
+      <BigFact label={t(pay.kind === "TILL" ? "pay.till" : "pay.pochi")} value={pay.number} />
       <BigFact label={t("pay.amount")} value={pay.amount} />
-      <BigFact label={t("pay.name")} value={pay.tillName} />
-      <Say to="customer" words={sayIn("pay.say", { amount: pay.amount })} />
+      <BigFact label={t("pay.name")} value={pay.name} />
+      <Say
+        to="customer"
+        words={sayIn(pay.kind === "TILL" ? "pay.say" : "pay.say.pochi", { amount: pay.amount })}
+      />
       <Notice tone="attention" icon="attention" title={t("pay.noCash")}>
         {t("pay.noCash.line")}
       </Notice>
@@ -153,6 +156,8 @@ export function WaitForSeller(props: {
 export function SellerAnswered(props: {
   readonly atMs: number;
   readonly how: "CONFIRMED" | "LET_GO" | "ANSWERED";
+  /** The parcel was scanned a moment ago and has stayed in the hand. */
+  readonly isInHand?: boolean;
   readonly onNext: () => void;
 }) {
   const { t } = useText();
@@ -165,10 +170,16 @@ export function SellerAnswered(props: {
   return (
     <Screen
       title={t("pay.title")}
-      footer={<Button icon="scan" label={t("door.scan")} onPress={props.onNext} />}
+      footer={
+        props.isInHand ? (
+          <Button label={t("pay.toDigits")} onPress={props.onNext} />
+        ) : (
+          <Button icon="scan" label={t("door.scan")} onPress={props.onNext} />
+        )
+      }
     >
       <Result tone="done" icon="right" title={title} line={when(props.atMs)} />
-      <Words>{t("pay.nowCode")}</Words>
+      <Words>{t(props.isInHand ? "pay.nowDigits" : "pay.nowCode")}</Words>
     </Screen>
   );
 }

@@ -77,8 +77,11 @@ export function onScreen(world: World, environment: Environment = world.environm
       if (!isThere) throw new Error(`not on the screen: ${String(words)}\n${text().slice(0, 600)}`);
     });
   const button = (name: string | RegExp) => until(() => named("button", name));
+  const effort = { presses: 0, digits: 0, scans: 0 };
   const press = async (name: string | RegExp) => {
     const target = await button(name);
+    const isDigit = typeof name === "string" && /^\d$/.test(name);
+    effort[isDigit ? "digits" : "presses"] += 1;
     await click(target);
   };
   const click = (target: HTMLElement) => act(async () => void fireEvent.click(target));
@@ -86,6 +89,8 @@ export function onScreen(world: World, environment: Environment = world.environm
     for (const digit of digits) await press(digit);
   };
   return {
+    /** What the person had to do so far. */
+    effort,
     see,
     text,
     press,
@@ -93,22 +98,29 @@ export function onScreen(world: World, environment: Environment = world.environm
     button,
     type,
     pressTab: async (name: string | RegExp) => {
+      effort.presses += 1;
       const tab = await until(() => named("tab", name));
       await act(async () => fireEvent.click(tab));
     },
     choose: async (name: string | RegExp) => {
+      effort.presses += 1;
       const option = await until(() => named("radio", name));
       await act(async () => fireEvent.click(option));
     },
     check: async (name: string | RegExp) => {
+      effort.presses += 1;
       const box = await until(() => named("checkbox", name));
       await act(async () => fireEvent.click(box));
     },
     write: async (label: string, value: string) => {
+      effort.digits += value.replace(/\D/g, "").length;
       const field = await until(() => screen.getByLabelText(label));
       await act(async () => fireEvent.change(field, { target: { value } }));
     },
-    show: (label: string) => act(async () => world.phone.show(label)),
+    show: (label: string) => {
+      effort.scans += 1;
+      return act(async () => world.phone.show(label));
+    },
     /** The phone's own back button. False means that the app would close. */
     back: async () => {
       let isTaken = false;

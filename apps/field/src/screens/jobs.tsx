@@ -471,7 +471,18 @@ export function CallHidden(props: {
   );
 }
 
-const FAR_M = 500;
+export const FAR_M = 500;
+
+/** Where the phone thinks it is, in words that the record can keep. */
+export function useWhere() {
+  const { t } = useText();
+  return (visit: Pick<Visit, "position" | "distanceM"> | null) =>
+    visit === null || visit.position === null
+      ? t("here.noPosition.line")
+      : visit.distanceM === null
+        ? t("here.noPin")
+        : t("here.metres", { n: visit.distanceM });
+}
 
 export function Here(props: {
   readonly job: Pick<Job, "kind" | "person"> | null;

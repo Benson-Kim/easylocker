@@ -77,19 +77,8 @@ async function showLabel(app: ReturnType<typeof onScreen>, index: number) {
 async function collect(app: ReturnType<typeof onScreen>, index: number) {
   await app.press("Scan a parcel");
   await showLabel(app, index);
-  await app.press("Collect it now");
-  for (const [name, value] of [
-    ["Long", "30"],
-    ["Wide", "25"],
-    ["High", "10"],
-    ["Weight in kg", "2"],
-  ] as const) {
-    await app.write(name, value);
-  }
-  await app.press("Check it");
-  await app.check("Closed well, no holes or wet marks");
-  await app.check("The label is on it and can be read");
-  await app.press("Next: the seller’s code");
+  await app.choose("A shoe box");
+  await app.press("Yes: the seller’s code");
   await app.type(CODE);
   await app.press("Check");
   await app.see("From now on you answer for this parcel.");
@@ -100,7 +89,6 @@ async function atTheDoor(app: ReturnType<typeof onScreen>, ending: RegExp) {
   await app.pressTab("Holding");
   await app.press(ending);
   await app.press("I am at the door");
-  await app.press("Start the hand-over");
 }
 
 async function handOver(app: ReturnType<typeof onScreen>, index: number, name: string) {
@@ -132,7 +120,9 @@ test("the seller of the demo answers a little later, also when the app was close
   const app = await started(run);
   await collect(app, 1);
   await atTheDoor(app, /4821 6640 55237/);
-  await app.press("Show the till");
+  await app.press("Scan the parcel");
+  await showLabel(app, 1);
+  await app.press("Next: they pay the seller");
   await app.press("The buyer says they have paid");
   await app.press("Look for the answer again");
   await app.see("The seller has not confirmed yet");
@@ -140,7 +130,6 @@ test("the seller of the demo answers a little later, also when the app was close
   device.clock.now += SELLER_ANSWERS_AFTER_MS;
   const again = run();
   await again.press(/You are at a stop/);
-  await again.press("Start the hand-over");
   await handOver(again, 1, "Brian");
 });
 

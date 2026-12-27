@@ -4,8 +4,9 @@ import type { Tab } from "../ui/field";
 export type Route =
   | { readonly name: Tab }
   | { readonly name: "scan" }
-  | { readonly name: "parcel"; readonly parcelId: string }
-  | { readonly name: "deliver"; readonly parcelId: string }
+  | { readonly name: "parcel"; readonly parcelId: string; readonly scannedAt?: number }
+  /** `scannedAt` is the phone's elapsed time when this parcel was last in front of the camera. */
+  | { readonly name: "deliver"; readonly parcelId: string; readonly scannedAt?: number }
   | {
       readonly name: "collect";
       readonly jobId: string | null;
@@ -15,7 +16,7 @@ export type Route =
   | {
       readonly name: "couldNot";
       readonly parcelId: string;
-      readonly start: "ASK" | "NOBODY" | "UNSAFE";
+      readonly start: "ASK" | "NOBODY" | "UNSAFE" | "NOT_ORDERED";
     }
   | { readonly name: "job"; readonly jobId: string }
   | { readonly name: "offer"; readonly offerId: string }

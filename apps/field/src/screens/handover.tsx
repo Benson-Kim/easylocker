@@ -4,6 +4,7 @@ import { useText } from "../i18n/translate";
 import { Button, Card, Facts, Notice, Pair, Points, Row, useIsTight, Words } from "../ui/basics";
 import { BigFact, DigitPad, Result, Say, sayIn, Screen } from "../ui/field";
 import { CallSupport, Quote, useWhen } from "../ui/parts";
+import { color } from "../theme/tokens";
 import type { PayToSeller } from "../work/ports";
 
 /** The parcel and its person, as far as this phone knows them. */
@@ -29,10 +30,14 @@ function useNames(delivery: Delivery) {
 export function AtDoor(props: {
   readonly delivery: Delivery;
   readonly arrivedAtMs: number;
+  /** What the record can say about where this is. */
+  readonly where: string;
   readonly pay: PayToSeller | null;
   readonly isPaid: boolean;
+  /** This very parcel was in front of the camera a moment ago. */
+  readonly isScanned: boolean;
   readonly onScan: () => void;
-  readonly onPay: () => void;
+  readonly onNotThere: () => unknown;
   readonly onSomeoneElse: () => void;
   readonly onNobody: () => void;
   readonly onNotSafe: () => unknown;
@@ -50,8 +55,8 @@ export function AtDoor(props: {
       onBack={props.onBack}
       footer={
         <>
-          {mustPay ? (
-            <Button icon="wallet" label={t("door.showTill")} onPress={props.onPay} />
+          {props.isScanned ? (
+            <Button icon="right" label={t("door.isHere", { name: first })} onPress={props.onScan} />
           ) : (
             <Button icon="scan" label={t("door.scan")} onPress={props.onScan} />
           )}
@@ -74,6 +79,7 @@ export function AtDoor(props: {
         {delivery.place !== null && <Words kind="strong">{delivery.place}</Words>}
         {delivery.directions !== null && <Words>{delivery.directions}</Words>}
         <Words>{t("door.parcelEnding", { ending: ending(delivery.number) })}</Words>
+        <Words tint={color.textSecondary}>{props.where}</Words>
       </Card>
       {pay === null && delivery.person !== null && (
         <Notice tone="done" icon="right" title={t("door.nothingToPay")} />
@@ -104,6 +110,7 @@ export function AtDoor(props: {
         label={t("door.someoneElse", { name: first })}
         onPress={props.onSomeoneElse}
       />
+      <Button kind="link" label={t("here.undo")} onPress={props.onNotThere} />
     </Screen>
   );
 }
@@ -604,7 +611,9 @@ export function Given(props: {
 export function SomeoneElse(props: {
   readonly delivery: Delivery;
   readonly onHasCode: () => void;
-  readonly onCall: () => unknown;
+  /** Null while the server gives no number that hides both sides. Support calls instead. */
+  readonly onCall: (() => unknown) | null;
+  readonly onCallSupport: () => unknown;
   readonly onNotHere: () => void;
   readonly onDied: () => void;
   readonly onKeep: () => void;
@@ -618,7 +627,11 @@ export function SomeoneElse(props: {
       onBack={props.onBack}
       footer={
         <>
-          <Button icon="phone" label={t("call.name", { name: first })} onPress={props.onCall} />
+          {props.onCall === null ? (
+            <CallSupport kind="main" />
+          ) : (
+            <Button icon="phone" label={t("call.name", { name: first })} onPress={props.onCall} />
+          )}
           <Button kind="second" label={t("else.keep")} onPress={props.onKeep} />
         </>
       }
@@ -633,8 +646,10 @@ export function SomeoneElse(props: {
       />
       <Row
         title={t("else.noCode")}
-        line={t("else.noCode.line", { name: first })}
-        onPress={props.onCall}
+        line={t(props.onCall === null ? "else.noCode.support" : "else.noCode.line", {
+          name: first,
+        })}
+        onPress={props.onCall ?? props.onCallSupport}
       />
       <Row
         title={t("else.notHere", { name: first })}
@@ -645,7 +660,10 @@ export function SomeoneElse(props: {
       <Notice tone="attention" icon="danger" title={t("else.appOnly")}>
         {t("else.appOnly.line", { name: first })}
       </Notice>
-      <Say to="customer" words={sayIn("else.say", { name: first })} />
+      <Say
+        to="customer"
+        words={sayIn(props.onCall === null ? "else.say.support" : "else.say", { name: first })}
+      />
     </Screen>
   );
 }

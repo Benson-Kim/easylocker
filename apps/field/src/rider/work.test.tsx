@@ -16,29 +16,30 @@ const MINUTE = 60_000;
 const eventsOf = async ({ device }: World, kind: string) =>
   (await device.provenEvents()).filter((event) => event.kind === kind);
 
-async function collecting(world: World) {
+async function atTheSeller(world: World) {
   const app = onScreen(world);
   await app.press("Scan a parcel");
   await app.show("4821709364412");
-  await app.see("The seller still has it.");
-  await app.press("Collect it now");
-  await app.see("Measure it first");
+  await app.see("About as big as what?");
+  return app;
+}
+
+async function measuring(world: World) {
+  const app = await atTheSeller(world);
+  await app.press("Not sure: measure");
   await app.write("Long", "31");
   await app.write("Wide", "24");
   await app.write("High", "9");
   return app;
 }
 
-test("a parcel is measured, looked at and taken with the seller's code", async () => {
+test("a glance at the size, one yes and the seller's code are enough", async () => {
   const world = await sampleWorld();
-  const app = await collecting(world);
-  await app.write("Weight in kg", "2.4");
-  await app.press("Check it");
-  await app.see("It matches");
-  expect((await app.button("Next: the seller’s code")).getAttribute("aria-disabled")).toBe("true");
-  await app.check("Closed well, no holes or wet marks");
-  await app.check("The label is on it and can be read");
-  await app.press("Next: the seller’s code");
+  const app = await atTheSeller(world);
+  const yes = "Yes: the seller’s code";
+  expect((await app.button(yes)).getAttribute("aria-disabled")).toBe("true");
+  await app.choose("A shoe box");
+  await app.press(yes);
   await app.see("Turn the phone to the seller");
   await app.type("000000");
   await app.press("Check");
@@ -52,19 +53,28 @@ test("a parcel is measured, looked at and taken with the seller's code", async (
   await app.see("3 parcels with you");
 });
 
+test("a parcel that looks bigger than booked is measured before anything else", async () => {
+  const app = await atTheSeller(await sampleWorld());
+  await app.choose("A soda crate");
+  await app.see("It looks bigger than booked");
+  expect(app.text()).not.toContain("Yes: the seller’s code");
+  await app.press("Measure it");
+  await app.see("Measure it first");
+});
+
 test("a parcel that is too heavy stays with the seller, and nothing is recorded", async () => {
   const world = await sampleWorld();
-  const app = await collecting(world);
+  const app = await measuring(world);
   await app.write("Weight in kg", "7,2");
   await app.press("Check it");
   await app.see("Do not take it yet");
-  expect(app.text()).not.toContain("Next: the seller’s code");
+  expect(app.text()).not.toContain("Yes: the seller’s code");
   await app.press("Leave it with the seller");
   expect(await eventsOf(world, "COLLECT")).toHaveLength(0);
 });
 
 test("without a scale the weight is left empty, never guessed", async () => {
-  const app = await collecting(await sampleWorld());
+  const app = await measuring(await sampleWorld());
   await app.press("I have no scale");
   await app.press("Check it");
   await app.see("Not weighed");
@@ -107,7 +117,7 @@ test("a camera that is refused, and refused for good, leaves typing the number",
   await app.press("Clear");
   await app.type("4821709364412");
   await app.press("Find it");
-  await app.see("The seller still has it.");
+  await app.see("About as big as what?");
 });
 
 test("the camera is allowed in the settings and the rider comes back", async () => {
@@ -126,20 +136,17 @@ async function nobodyAt(world: World) {
   await app.pressTab("Holding");
   await app.press(/4820 5528 31074/);
   await app.press("I am at the door");
-  await app.press("Start the hand-over");
   await app.press("Nobody here");
   await app.see("of 8 minutes");
   return app;
 }
 
-test("nobody answered opens after the wait and three calls, and is written once", async () => {
+test("nobody answered opens after the wait alone, asks for no call, and is written once", async () => {
   const world = await sampleWorld();
   const app = await nobodyAt(world);
-  expect(app.text()).not.toContain("Record: nobody answered");
+  await app.see("This app cannot give you a number for Peter yet.");
+  expect(app.text()).not.toMatch(/Record: nobody answered|Calls:|Call Peter/);
   world.phone.elapsed = 9 * MINUTE;
-  for (let n = 0; n < 3; n += 1) await app.press("Call Peter");
-  expect(world.phone.opened).toEqual(Array(3).fill("dial 0700 000 000"));
-  await app.see("The app sees that you opened the dialler.");
   await app.press("Record: nobody answered");
   await app.see("It counts as one try.");
   expect(app.text()).not.toMatch(/does not count/i);
@@ -148,6 +155,21 @@ test("nobody answered opens after the wait and three calls, and is written once"
   const [event] = await eventsOf(world, "ATTEMPT_FAILED");
   expect(event?.payload).toMatchObject({ parcel_id: "p-peter", reason: "NOT_ANSWERING" });
   expect(await eventsOf(world, "ATTEMPT_FAILED")).toHaveLength(1);
+  expect(world.phone.opened).toEqual([]);
+});
+
+test("a rider who is given a number to call is asked for three calls, and it is dialled as it is", async () => {
+  const server = sampleServer(() => NOW);
+  const numberFor = async () => answered("0800 000 111", NOW);
+  const world = await sampleWorld({ server: { ...server, calls: { numberFor } } });
+  const app = await nobodyAt(world);
+  world.phone.elapsed = 9 * MINUTE;
+  await app.see("Calls: 0 of 3");
+  expect(app.text()).not.toContain("Record: nobody answered");
+  for (let n = 0; n < 3; n += 1) await app.press("Call Peter");
+  expect(world.phone.opened).toEqual(Array(3).fill("dial 0800 000 111"));
+  await app.see("The app sees that you opened the dialler.");
+  await app.press("Record: nobody answered");
 });
 
 test("the wait goes on after the app was killed, from the time of arrival", async () => {
@@ -156,7 +178,6 @@ test("the wait goes on after the app was killed, from the time of arrival", asyn
   world.device.clock.now = NOW + 6 * MINUTE;
   const again = onScreen(world, world.restarted());
   await again.press(/You are at a stop/);
-  await again.press("Start the hand-over");
   await again.press("Nobody here");
   await again.see("6 min 00 s");
 });
@@ -183,15 +204,31 @@ test("not safe on a full phone still says leave now, and does not claim to be sa
   expect(app.text()).not.toContain("It is saved");
 });
 
-test("leaving early says that it counts as a try and that the reason stays here", async () => {
+test("leaving early because of rain writes nothing untrue, and stays on this phone with its reason", async () => {
   const world = await sampleWorld();
   const app = await nobodyAt(world);
   await app.press("I must leave");
-  await app.see("it counts as one try");
+  await app.see("nothing is sent and it is not a try");
   await app.choose("It is raining hard");
   await app.press("Save and leave");
-  await app.see("You still have it");
-  expect(await eventsOf(world, "ATTEMPT_FAILED")).toHaveLength(1);
+  await app.see("You left early. It is kept on this phone");
+  expect(app.text()).not.toMatch(/nobody answered/i);
+  await app.press("Next job");
+  await app.pressTab("Holding");
+  await app.see("Left early: It is raining hard");
+  expect(await eventsOf(world, "ATTEMPT_FAILED")).toHaveLength(0);
+});
+
+test("leaving early on a full phone says that it is not saved, and nothing pretends", async () => {
+  const world = await sampleWorld();
+  const app = await nobodyAt(world);
+  await app.press("I must leave");
+  await app.choose("Something else");
+  await app.settle();
+  world.device.disk.capacity = 1;
+  await app.press("Save and leave");
+  await app.see("Not saved");
+  expect(app.text()).not.toContain("You left early");
 });
 
 test("a shift starts and ends by the rider's own press, and so does the use of the position", async () => {
@@ -411,7 +448,6 @@ test("a phone that lost its key says so, pairs again, and keeps both the bag and
   await before.pressTab("Holding");
   await before.press(/4820 5528 31074/);
   await before.press("I am at the door");
-  await before.press("Start the hand-over");
   await before.press("Not safe");
   await before.see("It is saved: “not safe”");
   await before.settle();

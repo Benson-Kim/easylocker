@@ -54,8 +54,32 @@ export const scan = {
     "{name} may look at the outside. Keep it in your hand until the code is right.",
     "{name} anaweza kukiangalia nje. Kishike mkononi hadi msimbo uwe sahihi.",
   ),
+  "right.look": m("They may open it and look first", "Wanaweza kukifungua na kukiangalia kwanza"),
+  "right.look.line": m(
+    "Before they pay and before they type. Stay with them, and keep the parcel in sight.",
+    "Kabla ya kulipa na kabla ya kuandika. Baki nao, na uone kifurushi wakati wote.",
+  ),
+  "right.look.unknown": m(
+    "Before they pay and before they type, unless the label says “sealed”. Stay with them.",
+    "Kabla ya kulipa na kabla ya kuandika, isipokuwa lebo inasema “sealed”. Baki nao.",
+  ),
+  "right.look.say": m(
+    "You may open it now and look. If it is right, you go on. If it is not what you ordered, you give it back and pay nothing.",
+    "Unaweza kukifungua sasa na kukiangalia. Kama ni sahihi, unaendelea. Kama si ulichoagiza, unakirudisha na hulipi chochote.",
+  ),
+  "right.sealed": m("The seller sealed this one", "Muuzaji amekifunga hiki"),
+  "right.sealed.line": m(
+    "It stays closed until the code is right. They may look at the outside.",
+    "Kinabaki kimefungwa hadi msimbo uwe sahihi. Wanaweza kuangalia nje.",
+  ),
+  "right.sealed.say": m(
+    "The seller sealed this parcel, so it stays closed until you have it. You may look at the outside.",
+    "Muuzaji amekifunga kifurushi hiki, kwa hiyo kinabaki kimefungwa hadi ukipokee. Unaweza kuangalia nje.",
+  ),
+  "right.pay": m("Next: they pay the seller", "Kisha: wamlipe muuzaji"),
+  "right.notOrdered": m("Not what they ordered", "Si walichoagiza"),
   "right.next": m("{name} types the digits", "{name} aandike tarakimu"),
-  "right.damaged": m("The outside is damaged", "Nje kimeharibika"),
+  "right.damaged": m("It is damaged", "Kimeharibika"),
   "wrong.title": m("This is another customer’s parcel", "Hiki ni kifurushi cha mteja mwingine"),
   "wrong.line": m("You scanned the one ending {ending}.", "Umeskani kinachoishia {ending}."),
   "wrong.lookFor": m("Look for the one ending", "Tafuta kinachoishia"),

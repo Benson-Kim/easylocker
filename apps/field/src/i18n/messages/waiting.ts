@@ -22,6 +22,18 @@ export const waiting = {
     "The wait and the calls show that you were here.",
     "Kusubiri na simu huonyesha kwamba ulikuwa hapa.",
   ),
+  "wait.protects.noCalls": m(
+    "The wait and your position show that you were here.",
+    "Kusubiri na mahali ulipo huonyesha kwamba ulikuwa hapa.",
+  ),
+  "wait.protects.waitOnly": m(
+    "The wait shows that you were here. You need not call anyone.",
+    "Kusubiri huonyesha kwamba ulikuwa hapa. Huhitaji kumpigia mtu yeyote.",
+  ),
+  "wait.noNumber": m(
+    "This app cannot give you a number for {name} yet. You do not have to call. Support can help if something is wrong.",
+    "Programu hii bado haiwezi kukupa namba ya {name}. Si lazima upige simu. Huduma inaweza kusaidia ikiwa kuna tatizo.",
+  ),
   "wait.dialler": m("What we can say about a call", "Tunachoweza kusema kuhusu simu"),
   "wait.dialler.line": m(
     "The app sees that you opened the dialler. It cannot see if anyone answered.",
@@ -44,7 +56,7 @@ export const waiting = {
     "Ondoka kwanza. Hakuna kingine kinachohitajika",
   ),
   "not.nobody": m("Nobody answers", "Hakuna anayejibu"),
-  "not.nobody.line": m("Needs a wait and calls", "Inahitaji kusubiri na kupiga simu"),
+  "not.nobody.line": m("You wait a few minutes first", "Unasubiri dakika chache kwanza"),
   "not.found": m("I cannot find the place or the person", "Sipati mahali au mtu"),
   "not.refused": m("They do not want it", "Hawakitaki"),
   "not.closed": m("The place is closed", "Mahali pamefungwa"),
@@ -58,9 +70,18 @@ export const waiting = {
   "early.waited": m("Waited {n} minutes", "Umesubiri dakika {n}"),
   "early.recorded": m("How this is recorded", "Jinsi hii inavyorekodiwa"),
   "early.recorded.line": m(
-    "As “nobody answered”, and it counts as one try. Our system cannot take your reason yet. It stays on this phone.",
-    "Kama “hakuna aliyejibu”, na inahesabiwa kama jaribio moja. Mfumo wetu hauwezi kupokea sababu yako bado. Inabaki kwenye simu hii.",
+    "Only on this phone: when you came, how long you waited and why you left. Our system cannot take “left early” yet, so nothing is sent and it is not a try.",
+    "Kwenye simu hii tu: ulifika lini, ulisubiri muda gani na kwa nini uliondoka. Mfumo wetu bado hauwezi kupokea “aliondoka mapema”, kwa hiyo hakuna kinachotumwa na si jaribio.",
   ),
+  "early.kept": m(
+    "You left early. It is kept on this phone",
+    "Uliondoka mapema. Imehifadhiwa kwenye simu hii",
+  ),
+  "early.kept.line": m(
+    "{why}. Our office does not know it yet. If someone asks, show them this phone.",
+    "{why}. Ofisi yetu haijui bado. Mtu akiuliza, mwonyeshe simu hii.",
+  ),
+  "early.onList": m("Left early: {why}", "Uliondoka mapema: {why}"),
   "early.save": m("Save and leave", "Hifadhi na uondoke"),
   "early.stay": m("Stay and wait", "Baki na usubiri"),
   "reason.nobody": m("Nobody answered", "Hakuna aliyejibu"),

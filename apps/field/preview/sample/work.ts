@@ -18,7 +18,15 @@ const parcel = (
   trackingNumber: string,
   contents: string,
   more: Partial<JobParcel> = {},
-): JobParcel => ({ parcelId, trackingNumber, contents, booked: small, blockedBy: null, ...more });
+): JobParcel => ({
+  parcelId,
+  trackingNumber,
+  contents,
+  booked: small,
+  blockedBy: null,
+  isSealed: false,
+  ...more,
+});
 
 const PIN: Position = { lat_e7: -10_333_000, lon_e7: 370_693_000, accuracy_m: 10 };
 
@@ -34,7 +42,7 @@ export const brian: Job = {
   },
   parcels: [parcel("p-brian", "4821664055237", "2 cotton dresses")],
   byMs: at(16),
-  payToSeller: { amount: "KES 1,500", till: "000 000", tillName: "Njeri Fabrics" },
+  payToSeller: { amount: "KES 1,500", kind: "TILL", number: "000 000", name: "Njeri Fabrics" },
   change: null,
 };
 

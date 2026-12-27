@@ -52,11 +52,13 @@ test("the wait goes on by elapsed time when the clock is changed or midnight pas
   expect(new WaitMeter(9_000_000, 1_000, () => elapsed).read()).toBe(0);
 });
 
-test("nobody answered needs the whole wait and all the calls", () => {
+test("nobody answered needs the whole wait, and calls only from a rider who has a number to call", () => {
   const calls = [1, 2, 3].map((atMs) => ({ atMs, result: "NO_ANSWER" as const }));
-  expect(mayRecordNobodyAnswered(8 * MINUTE, calls)).toBe(true);
-  expect(mayRecordNobodyAnswered(8 * MINUTE - 1, calls)).toBe(false);
-  expect(mayRecordNobodyAnswered(9 * MINUTE, calls.slice(1))).toBe(false);
+  expect(mayRecordNobodyAnswered(8 * MINUTE, calls, true)).toBe(true);
+  expect(mayRecordNobodyAnswered(8 * MINUTE - 1, calls, true)).toBe(false);
+  expect(mayRecordNobodyAnswered(9 * MINUTE, calls.slice(1), true)).toBe(false);
+  expect(mayRecordNobodyAnswered(8 * MINUTE, [], false)).toBe(true);
+  expect(mayRecordNobodyAnswered(8 * MINUTE - 1, [], false)).toBe(false);
 });
 
 test("the distance to a pin is right to a few metres", () => {

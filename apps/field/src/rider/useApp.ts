@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import type { Clock } from "../offline/ports";
 import type { FieldStatus } from "../offline/statusFeed";
@@ -6,6 +14,7 @@ import type { Position } from "../offline/wire/payloads";
 import type { Route } from "../navigation/stack";
 import type { Feeling, Phone } from "../phone/ports";
 import type { Preferences } from "../screens/me";
+import { numberToCall } from "./actions";
 import type { DeskView, RiderDesk } from "./riderDesk";
 
 export interface Go {
@@ -66,6 +75,20 @@ export function useKey(): { readonly key: () => string; readonly renew: () => vo
       current.current = null;
     },
   };
+}
+
+/** Null while nobody can say, and when there is none. Then no screen offers to call the person. */
+export function useNumberToCall(parcelId: string): string | null {
+  const { desk } = useApp();
+  const [number, setNumber] = useState<string | null>(null);
+  useEffect(() => {
+    let isHere = true;
+    void numberToCall({ desk }, parcelId).then((found) => isHere && setNumber(found));
+    return () => {
+      isHere = false;
+    };
+  }, [desk, parcelId]);
+  return number;
 }
 
 const PATIENCE_MS = 5_000;

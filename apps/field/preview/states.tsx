@@ -126,6 +126,7 @@ const visit: Visit = {
   recordKey: "k",
   leftAtMs: null,
 };
+const quiet: Visit = { ...visit, calls: [] };
 const waited: Visit = {
   ...visit,
   calls: [...visit.calls, { atMs: at(14, 10), result: "DIALLER" }],
@@ -202,13 +203,22 @@ const doorway = {
   arrivedAtMs: at(13, 2),
   pay: null,
   isPaid: true,
+  where: "40 m from the pin",
+  isScanned: false,
   onScan: no,
-  onPay: no,
+  onNotThere: no,
   onSomeoneElse: no,
   onNobody: no,
   onNotSafe: no,
   onBack: no,
 };
+const POCHI = {
+  amount: "KES 1,500",
+  kind: "POCHI",
+  number: "0700 000 000",
+  name: "Njeri",
+} as const;
+const TILL = { ...POCHI, kind: "TILL", number: "000 000", name: "Njeri Fabrics" } as const;
 const proof = {
   step: "DIGITS",
   purpose: "DELIVER",
@@ -222,6 +232,15 @@ const keep = (obstacle: door.Obstacle, purpose: "DELIVER" | "COLLECT" = "DELIVER
   <door.Keep obstacle={obstacle} purpose={purpose} onAgain={no} onGoOn={no} onResend={no} />
 );
 const booked = njeri.parcels[0]?.booked ?? null;
+const inHand = {
+  delivery: toPeter,
+  isSealed: false,
+  mustPay: false,
+  onNext: no,
+  onNotOrdered: no,
+  onDamaged: no,
+  onBack: no,
+};
 const measured = { sidesMm: [310, 240, 90], weightG: 2_400 } as const;
 const measure = {
   measured,
@@ -230,6 +249,14 @@ const measure = {
   onMeasureAgain: no,
   onDamaged: no,
   onLeave: no,
+};
+const looking = {
+  number: "4821709364412",
+  booked: measure.booked,
+  onNext: no,
+  onMeasure: no,
+  onDamaged: no,
+  onBack: no,
 };
 const detail = {
   job: brian,
@@ -261,6 +288,7 @@ const camera = {
   onBack: no,
 };
 const nobodyHome = {
+  canCall: true,
   delivery: toBrian,
   onCall: no,
   onRecord: no,
@@ -530,9 +558,10 @@ export const states: Readonly<Record<string, State>> = {
   "a4-no-scale": s("A4-More", () => (
     <collect.MeasureResult {...measure} measured={{ ...measured, weightG: null }} />
   )),
-  "a4-outside": s("new", () => (
-    <collect.LookAtOutside number="4821709364412" onNext={no} onDamaged={no} onBack={no} />
-  )),
+  "a4-outside": s("new", () => <collect.LookItOver {...looking} booked={null} onMeasure={null} />),
+  "a4-look": s("new", () => <collect.LookItOver {...looking} />),
+  "a4-look-picked": s("new", () => <collect.LookItOver {...looking} start="SHOEBOX" />),
+  "a4-look-bigger": s("new", () => <collect.LookItOver {...looking} start="CRATE" />),
   "a4-damaged": s("D1-States", () => <collect.DamagedBefore onPacked={no} onLeave={no} />),
   "a4-code": s("A4-Code", () => (
     <door.TypeProof {...proof} step="CODE" purpose="COLLECT" start="48" />
@@ -618,10 +647,12 @@ export const states: Readonly<Record<string, State>> = {
   "a5-door-pay": s("A5-ArrivePay", () => (
     <door.AtDoor {...doorway} delivery={toBrian} pay={brian.payToSeller} isPaid={false} />
   )),
+  "a5-door-scanned": s("new", () => <door.AtDoor {...doorway} isScanned />),
   "a5-door-unknown": s("new", () => <door.AtDoor {...doorway} delivery={nobody} />),
-  "a5-scan-right": s("FIX-A5-Scan-Match", () => (
-    <scan.RightParcel delivery={toPeter} onNext={no} onDamaged={no} onBack={no} />
-  )),
+  "a5-scan-right": s("FIX-A5-Scan-Match", () => <scan.RightParcel {...inHand} />),
+  "a5-look-pay": s("PB7-Look", () => <scan.RightParcel {...inHand} delivery={toBrian} mustPay />),
+  "a5-look-sealed": s("new", () => <scan.RightParcel {...inHand} isSealed />),
+  "a5-look-unknown": s("new", () => <scan.RightParcel {...inHand} isSealed={null} />),
   "a5-scan-wrong": s("FIX-A5-Scan-WrongParcel", () => (
     <scan.WrongParcel scanned="4821664055237" wanted="4820552831074" onAgain={no} onNotInBag={no} />
   )),
@@ -701,10 +732,23 @@ export const states: Readonly<Record<string, State>> = {
     ),
     OFFLINE,
   ),
+  "a5-else-no-number": s("new", () => (
+    <door.SomeoneElse
+      delivery={toBrian}
+      onHasCode={no}
+      onCall={null}
+      onCallSupport={no}
+      onNotHere={no}
+      onDied={no}
+      onKeep={no}
+      onBack={no}
+    />
+  )),
   "a5-else": s("FIX-A5-NotThem-CallFromApp", () => (
     <door.SomeoneElse
       delivery={toBrian}
       onHasCode={no}
+      onCallSupport={no}
       onCall={no}
       onNotHere={no}
       onDied={no}
@@ -736,10 +780,20 @@ export const states: Readonly<Record<string, State>> = {
     ),
     OFFLINE,
   ),
+  "a5b-pochi": s("new", () => (
+    <pay.ShowTill
+      person="Brian Mutua"
+      pay={POCHI}
+      onSaysPaid={no}
+      onNotSame={no}
+      onWillNot={no}
+      onBack={no}
+    />
+  )),
   "a5b-till": s("FIX-A5B-Tell-SameAsSms", () => (
     <pay.ShowTill
       person="Brian Mutua"
-      pay={brian.payToSeller ?? { amount: "", till: "", tillName: "" }}
+      pay={TILL}
       onSaysPaid={no}
       onNotSame={no}
       onWillNot={no}
@@ -766,6 +820,9 @@ export const states: Readonly<Record<string, State>> = {
   "a5b-answered": s("new", () => (
     <pay.SellerAnswered how="ANSWERED" atMs={at(14, 11)} onNext={no} />
   )),
+  "a5b-answered-in-hand": s("new", () => (
+    <pay.SellerAnswered how="ANSWERED" isInHand atMs={at(14, 11)} onNext={no} />
+  )),
   "a5b-left": s(
     "A5B-Left",
     () => <pay.LeftUnpaid delivery={toBrian} isSent={false} onNext={no} />,
@@ -780,6 +837,23 @@ export const states: Readonly<Record<string, State>> = {
   )),
   "a6-wait": s("FIX-A6-Wait-NotSafe", () => (
     <not.NobodyAnswers {...nobodyHome} visit={visit} waitedMs={320_000} />
+  )),
+  "a6-wait-no-number": s("new", () => (
+    <not.NobodyAnswers {...nobodyHome} canCall={false} visit={quiet} waitedMs={320_000} />
+  )),
+  "a6-ready-no-number": s("new", () => (
+    <not.NobodyAnswers
+      {...nobodyHome}
+      canCall={false}
+      visit={{ ...quiet, position: null }}
+      waitedMs={544_000}
+    />
+  )),
+  "a6-left-early": s("new", () => (
+    <not.StillHaveIt delivery={toBrian} leftEarly="RAIN" isSent={false} takeTo={null} onNext={no} />
+  )),
+  "a6-check-ordered": s("new", () => (
+    <not.CheckAttempt {...attempt} reason="REFUSED" said="ordered" visit={quiet} />
   )),
   "a6-ready": s("A6-Ready", () => (
     <not.NobodyAnswers {...nobodyHome} visit={waited} waitedMs={544_000} />

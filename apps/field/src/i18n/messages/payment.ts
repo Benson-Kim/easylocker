@@ -22,6 +22,11 @@ export const payment = {
   "pay.goKeep": m("Go, and keep the parcel", "Ondoka, baki na kifurushi"),
   "pay.already": m("They have paid already", "Wameshalipa"),
   "pay.till": m("Pay to the seller’s till", "Lipa kwa till ya muuzaji"),
+  "pay.pochi": m("Pay to the seller’s Pochi la Biashara", "Lipa kwa Pochi la Biashara ya muuzaji"),
+  "pay.say.pochi": m(
+    "Please open our SMS. The Pochi number in the SMS and the number here must be the same. Then pay {amount}.",
+    "Tafadhali fungua SMS yetu. Namba ya Pochi iliyo kwenye SMS na iliyo hapa lazima zifanane. Kisha lipa {amount}.",
+  ),
   "pay.amount": m("Amount", "Kiasi"),
   "pay.name": m("Name shown", "Jina linaloonekana"),
   "pay.say": m(
@@ -92,6 +97,11 @@ export const payment = {
   "pay.confirmed": m("The seller has the money", "Muuzaji amepata pesa"),
   "pay.letGo": m("Give it without payment", "Kitoe bila malipo"),
   "pay.answered": m("The seller says you may hand over", "Muuzaji anasema unaweza kukabidhi"),
+  "pay.toDigits": m("Next: they type the digits", "Kisha: waandike tarakimu"),
+  "pay.nowDigits": m(
+    "Now the buyer types the last 4 digits and the code, as always.",
+    "Sasa mnunuzi aandike tarakimu 4 za mwisho na msimbo, kama kawaida.",
+  ),
   "pay.nowCode": m(
     "Now scan the parcel. Then the buyer types the last 4 digits and the code, as always.",
     "Sasa skani kifurushi. Kisha mnunuzi aandike tarakimu 4 za mwisho na msimbo, kama kawaida.",

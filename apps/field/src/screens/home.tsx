@@ -7,6 +7,8 @@ import { AsOfTime, CallSupport, Fetched, inGroups, Quote, useWhen } from "../ui/
 import { Shell } from "../ui/shell";
 import type { Answer } from "../work/answer";
 import type { Custody } from "../work/parcelBook";
+import type { EarlyReason } from "../work/visits";
+import { earlyWords } from "./waiting";
 import type { Job, Shift, Work } from "../work/ports";
 import { type Delivery, ending } from "./handover";
 import { Blocked } from "./jobs";
@@ -18,6 +20,8 @@ export interface Held {
   readonly size: string | null;
   readonly dueAtMs: number | null;
   readonly paysSeller: boolean;
+  /** Kept on this phone only: the rider went before the wait was over. */
+  readonly leftEarly?: EarlyReason;
 }
 
 export interface TodayProps {
@@ -284,6 +288,13 @@ function HeldRow(props: {
       )}
       {custody.lastTry !== null && (
         <Words>{t("hold.tried", { time: when(custody.lastTry.atMs) })}</Words>
+      )}
+      {item.leftEarly && (
+        <Tag
+          tone="attention"
+          icon="device"
+          label={t("early.onList", { why: t(earlyWords[item.leftEarly]) })}
+        />
       )}
     </Row>
   );
