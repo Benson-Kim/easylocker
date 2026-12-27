@@ -34,7 +34,7 @@ No screen uses this yet. `App.tsx` is still a placeholder.
 ## When the signing key or the pairing is lost
 
 1. `startField` returns `PAIR_AGAIN` with the old device, the number of unsent events and an `outbox`.
-2. `outbox.send()` sends them. They were signed before the loss, so they need no key.
+2. `outbox.send()` sends them. The events were signed before the loss. The request around them has to be signed too, so today the server refuses it: see Signing requests.
 3. `beginPairing(start.pairing)` makes a new key, proves that it signs correctly, and returns the request for the server. `replaces` names the old device, its key and its last number. It refuses while events are unsent.
 4. `completePairing(start.pairing, registration)` needs a new device id and starts a new log at number 1.
 
@@ -113,9 +113,11 @@ With the Keystore module as well:
 | Create with a challenge, online and offline                                | A chain that the server accepts, or a key without one                 |
 | Copy all app data to another rooted phone                                  | The copy cannot sign                                                  |
 
-## Signing requests (to be built in the app)
+## Signing requests
 
-The server takes pairing and sync requests only when the device has signed them. The app does not do this yet, so today they are refused.
+The server takes pairing and sync requests only when the device has signed them. `src/offline/wire/deviceRequest.ts` signs them and `adapters/httpSyncTransport.ts` sends the same bytes. `deviceRequest.test.ts` proves it against every `request_signature` in `fixtures/`.
+
+A phone that lost its key cannot sign, so it cannot send what is left in its old log either. The `outbox` then ends as `REFUSED`, the log stays, and a person at support has to help.
 
 | Request               | Purpose | Key                                            | Also needed                                  |
 | --------------------- | ------- | ---------------------------------------------- | -------------------------------------------- |

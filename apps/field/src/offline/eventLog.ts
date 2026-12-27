@@ -157,6 +157,11 @@ export async function readQueue(tx: RecordTransaction): Promise<QueueState> {
   };
 }
 
+export interface KeptEvent {
+  readonly event: DeviceEvent;
+  readonly isSent: boolean;
+}
+
 /** One device's signed chain. An event exists once `append` resolves. */
 export class EventLog {
   private constructor(
@@ -225,6 +230,20 @@ export class EventLog {
       sequence += 1;
     }
     return events;
+  }
+
+  /** Events after the given number, oldest first, with whether the server holds each one. */
+  after(sequence: number, limit: number): Promise<readonly KeptEvent[]> {
+    return this.options.store.transaction(async (tx) => {
+      const { acknowledgedThrough } = await readStanding(tx);
+      const kept: KeptEvent[] = [];
+      for (const record of await tx.list(EVENTS, { after: sequenceKey(sequence), limit })) {
+        const event = readStored(record.value);
+        if (event === null) break;
+        kept.push({ event, isSent: event.sequence <= acknowledgedThrough });
+      }
+      return kept;
+    });
   }
 
   /**

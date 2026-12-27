@@ -64,6 +64,8 @@ export interface Payloads {
     readonly leg_id: string | null;
     readonly reason: "NOT_FOUND" | "NOT_ANSWERING" | "REFUSED" | "UNSAFE" | "CLOSED";
   };
+  /** What the recipient said, as evidence. Only the seller can confirm a payment. */
+  PAYMENT_CLAIMED: { readonly parcel_id: string };
   CODE_REJECTED: {
     readonly reason: Exclude<VerifyOutcome, "ACCEPTED">;
     readonly grant_id: string | null;
@@ -124,6 +126,7 @@ const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
     leg_id: orNull(isText),
     reason: isOneOf("NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED"),
   }),
+  PAYMENT_CLAIMED: hasExactly({ parcel_id: isText }),
   CODE_REJECTED: hasExactly({
     reason: isOneOf("WRONG_CODE", "ALREADY_USED", "LOCKED", "NOT_YET_VALID", "EXPIRED"),
     grant_id: orNull(isText),

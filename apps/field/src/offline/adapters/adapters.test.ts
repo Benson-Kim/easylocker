@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import type { EventBatch } from "../wire/batch";
 import { httpSyncTransport } from "./httpSyncTransport";
@@ -12,7 +12,7 @@ function transportFor(respond: () => Response | Promise<Response>) {
   const calls: [unknown, RequestInit | undefined][] = [];
   const transport = httpSyncTransport({
     url,
-    headers: async () => ({ Authorization: "test" }),
+    sign: async (body) => `signed ${body.length}`,
     fetch: async (input, init) => {
       calls.push([input, init]);
       return respond();
@@ -20,6 +20,8 @@ function transportFor(respond: () => Response | Promise<Response>) {
   });
   return { transport, calls };
 }
+
+const bytes = new TextEncoder().encode(JSON.stringify(batch));
 
 test("an answer comes back with the server's time", async () => {
   const date = "Mon, 04 Jan 2027 04:00:00 GMT";
@@ -32,9 +34,10 @@ test("an answer comes back with the server's time", async () => {
   expect(calls[0]?.[1]).toMatchObject({
     method: "POST",
     redirect: "error",
-    body: JSON.stringify(batch),
-    headers: { Authorization: "test", "Idempotency-Key": "b-1" },
+    body: bytes,
+    headers: { "Device-Signature": `signed ${bytes.length}` },
   });
+  expect(calls[0]?.[1]?.headers).not.toHaveProperty("Authorization");
 });
 
 test("no usable date means no server time", async () => {
@@ -67,9 +70,42 @@ test("a broken connection and a body that is not JSON count as no answer", async
   }
 });
 
-test("plain HTTP is refused", () => {
-  const options = { headers: async () => ({}), fetch };
-  expect(() => httpSyncTransport({ url: "http://sync.test", ...options })).toThrow("HTTPS");
+test("the bytes that were signed are the bytes that are sent", async () => {
+  let signed: Uint8Array | null = null;
+  const sent: unknown[] = [];
+  const transport = httpSyncTransport({
+    url,
+    sign: async (body) => {
+      signed = body;
+      return "s";
+    },
+    fetch: async (_, init) => {
+      sent.push(init?.body);
+      return Response.json({});
+    },
+  });
+  await transport.exchange({ ...batch, batch_id: "é" }, signal);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toBe(signed);
+});
+
+test("a phone without its key sends nothing and is not tried again", async () => {
+  const send = vi.fn<typeof fetch>();
+  const transport = httpSyncTransport({ url, sign: async () => null, fetch: send });
+  await expect(transport.exchange(batch, signal)).rejects.toMatchObject({ failure: "REFUSED" });
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("plain HTTP is refused, except on this computer", () => {
+  const options = { sign: async () => "s", fetch };
+  for (const bad of [
+    "http://sync.test/",
+    "http://localhost.evil.test/",
+    "http://localhost@evil/",
+  ]) {
+    expect(() => httpSyncTransport({ url: bad, ...options })).toThrow("HTTPS");
+  }
+  expect(() => httpSyncTransport({ url: "http://localhost:8000/x", ...options })).not.toThrow();
 });
 
 test("the timer ends early when it is aborted", async () => {
