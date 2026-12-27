@@ -131,6 +131,8 @@ test("the camera is allowed in the settings and the rider comes back", async () 
   await app.see("Point at the label");
 });
 
+const NEWER = { accepts: ["ATTEMPT_FAILED.visit"] };
+
 async function nobodyAt(world: World) {
   const app = onScreen(world);
   await app.pressTab("Holding");
@@ -217,6 +219,59 @@ test("leaving early because of rain writes nothing untrue, and stays on this pho
   await app.pressTab("Holding");
   await app.see("Left early: It is raining hard");
   expect(await eventsOf(world, "ATTEMPT_FAILED")).toHaveLength(0);
+});
+
+test("a server that can read whole stops hears why the rider left early, and the rider is told so", async () => {
+  const world = await sampleWorld(NEWER);
+  const app = await nobodyAt(world);
+  world.phone.elapsed = 3 * MINUTE + 0.4;
+  await app.press("I must leave");
+  await app.see("It is not a try for the buyer");
+  await app.choose("It is raining hard");
+  await app.press("Save and leave");
+  await app.see("It is on record as you said it.");
+  expect(app.text()).not.toMatch(/kept on this phone|office does not know/i);
+  const [event] = await eventsOf(world, "ATTEMPT_FAILED");
+  expect(event?.payload).toMatchObject({
+    parcel_id: "p-peter",
+    reason: "LEFT_EARLY",
+    visit: { waited_ms: 3 * MINUTE, has_number: false, calls: [], left_because: "RAIN" },
+  });
+});
+
+test("nobody answered carries the whole stop to a server that can read it", async () => {
+  const server = sampleServer(() => NOW);
+  const numberFor = async () => answered("0800 000 111", NOW);
+  const world = await sampleWorld({ ...NEWER, server: { ...server, calls: { numberFor } } });
+  const app = await nobodyAt(world);
+  world.phone.elapsed = 9 * MINUTE;
+  for (let n = 0; n < 3; n += 1) await app.press("Call Peter");
+  await app.press("Record: nobody answered");
+  await app.press("Save it");
+  await app.see("You still have it");
+  const [event] = await eventsOf(world, "ATTEMPT_FAILED");
+  expect(event?.payload).toMatchObject({
+    reason: "NOT_ANSWERING",
+    visit: { arrived_at_ms: NOW, waited_ms: 9 * MINUTE, has_number: true, left_because: null },
+  });
+  const { calls } = event?.payload["visit"] as unknown as { calls: readonly object[] };
+  expect(calls).toHaveLength(3);
+});
+
+test("a phone that was told nothing, or nonsense, writes the older form", async () => {
+  for (const accepts of [undefined, "ATTEMPT_FAILED.visit", [7], ["SOMETHING.else"]]) {
+    const world = await sampleWorld({ accepts });
+    const app = await nobodyAt(world);
+    await app.press("Not safe: leave now");
+    await app.see("It is saved: “not safe”");
+    const [event] = await eventsOf(world, "ATTEMPT_FAILED");
+    expect(event?.payload).toEqual({
+      parcel_id: "p-peter",
+      leg_id: expect.anything(),
+      reason: "UNSAFE",
+    });
+    cleanup();
+  }
 });
 
 test("leaving early on a full phone says that it is not saved, and nothing pretends", async () => {

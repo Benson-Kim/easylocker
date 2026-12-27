@@ -260,6 +260,16 @@ A revoked or suspended device goes on signing. It gets 200 with its `device_stat
 
 To test it, `request_signature` in each `batch` line of `fixtures/*.jsonl` is the signature over that batch written as JSON with sorted names, no spaces and everything outside ASCII escaped. The simulator's `requests.py` has the same rule in Python.
 
+## Newer records and older servers
+
+A server sets aside for good what it cannot read. So its answer to every batch lists `accepts`, the newer forms it can read, and the phone keeps the last answer. Without a word about a form the phone writes the older one, and where there is none it keeps the matter to itself and says so on the screen.
+
+| Form | With it | Without it |
+|---|---|---|
+| `ATTEMPT_FAILED.visit` | The whole stop: arrival, wait, calls, why the rider left early. Also a silent seller | The reason alone. Leaving early stays on this phone |
+
+`src/realServer.test.tsx` runs this app, screens and all, against a server that really runs. It is skipped unless `FIELD_REAL_SERVER` names one and `FIELD_REAL_STEPS` names who moves its clock and plays the hub.
+
 ## What the server does
 
 Built in `apps/api/app/features/devices`. When it pairs, the app may also send `kind`, `locationId`, `appVersion` and `model`.

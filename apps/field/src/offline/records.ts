@@ -9,7 +9,15 @@ export const LEFT_EVENTS = "left_events";
 const STATE = "state";
 
 export type StateName =
-  "log" | "head" | "anchor" | "standing" | "codes" | "grant_feed" | "last_sync" | "left_logs";
+  | "log"
+  | "head"
+  | "anchor"
+  | "standing"
+  | "codes"
+  | "grant_feed"
+  | "last_sync"
+  | "left_logs"
+  | "server_reads";
 
 const PAGE = 200;
 

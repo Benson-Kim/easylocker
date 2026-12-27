@@ -112,6 +112,8 @@ export async function sampleWorld(
   options: {
     readonly server?: ServerWork;
     readonly hasRead?: boolean;
+    /** What the server says it can read. An earlier release says nothing. */
+    readonly accepts?: unknown;
     readonly holds?: readonly string[];
     /** A shop's phone instead of a rider's, with these people known to it. The first one serves. */
     readonly shop?: readonly Person[];
@@ -126,6 +128,7 @@ export async function sampleWorld(
   const device = await TestPhone.paired();
   const phone = new SamplePhone();
   const sync = new FakeServer();
+  sync.accepts = options.accepts;
   device.transport = sync;
   device.clock.now = NOW;
   let grants = 0;

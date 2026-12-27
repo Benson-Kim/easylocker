@@ -268,6 +268,34 @@ test("the buyer looks, then says they paid, and only the seller's answer opens t
   await app.see("The last 4 digits of your phone number");
 });
 
+test("a rider who waited for a silent seller says so to a server that can read it", async () => {
+  const world = await sampleWorld({ accepts: ["ATTEMPT_FAILED.visit"] });
+  const app = await atBriansDoor(world);
+  world.device.clock.now += 2 * 60_000;
+  await app.press("Next: they pay the seller");
+  await app.press("The buyer says they have paid");
+  world.phone.elapsed += 16 * 60_000;
+  await app.press("Go, and keep the parcel");
+  await app.press("Next job");
+  const events = await world.device.provenEvents();
+  expect(events.at(-1)?.payload).toMatchObject({
+    parcel_id: "p-brian",
+    reason: "PAYMENT_NOT_ANSWERED",
+    visit: { waited_ms: 18 * 60_000, left_because: null },
+  });
+});
+
+test("an older server hears nothing it cannot read about a silent seller", async () => {
+  const world = await sampleWorld();
+  const app = await atBriansDoor(world);
+  await app.press("Next: they pay the seller");
+  await app.press("The buyer says they have paid");
+  world.phone.elapsed += 16 * 60_000;
+  await app.press("Go, and keep the parcel");
+  await app.press("Next job");
+  expect(await count(world, "ATTEMPT_FAILED")).toBe(0);
+});
+
 test("after a long wait the parcel is scanned once more before the code", async () => {
   const world = await sampleWorld();
   const app = await atBriansDoor(world);

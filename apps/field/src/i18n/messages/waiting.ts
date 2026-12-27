@@ -73,6 +73,15 @@ export const waiting = {
     "Only on this phone: when you came, how long you waited and why you left. Our system cannot take “left early” yet, so nothing is sent and it is not a try.",
     "Kwenye simu hii tu: ulifika lini, ulisubiri muda gani na kwa nini uliondoka. Mfumo wetu bado hauwezi kupokea “aliondoka mapema”, kwa hiyo hakuna kinachotumwa na si jaribio.",
   ),
+  "early.recorded.told": m(
+    "When you came, how long you waited and why you left. It is not a try for the buyer, and it is not paid like a full visit. A person can look at it if you ask.",
+    "Ulifika lini, ulisubiri muda gani na kwa nini uliondoka. Si jaribio kwa mnunuzi, na hailipwi kama ziara kamili. Mtu anaweza kuiangalia ukiomba.",
+  ),
+  "early.told": m("You left early", "Uliondoka mapema"),
+  "early.told.line": m(
+    "{why}. It is on record as you said it. If you come back and wait, that visit counts for you.",
+    "{why}. Imerekodiwa kama ulivyosema. Ukirudi na kusubiri, ziara hiyo itahesabiwa kwako.",
+  ),
   "early.kept": m(
     "You left early. It is kept on this phone",
     "Uliondoka mapema. Imehifadhiwa kwenye simu hii",

@@ -18,6 +18,8 @@ export interface BatchAnswer {
   /** The lowest sequence in this batch under which the server holds a different event. */
   readonly conflict_at: number | null;
   readonly device_status: DeviceStatus;
+  /** The newer forms this server can read. An earlier server does not say. */
+  readonly accepts?: unknown;
 }
 
 const isAnswer = hasAtLeast({
@@ -27,6 +29,11 @@ const isAnswer = hasAtLeast({
   conflict_at: orNull(isWhole(1)),
   device_status: isOneOf("REGISTERED", "ACTIVE", "SUSPENDED", "REVOKED"),
 });
+
+/** Whatever is no list of names is nothing: this must never stop a phone from sending. */
+export function formsIn({ accepts }: BatchAnswer): readonly string[] {
+  return Array.isArray(accepts) ? accepts.filter((name) => typeof name === "string") : [];
+}
 
 /** Null when the answer is malformed or belongs to another batch or device. */
 export function parseAnswer(value: unknown, batch: EventBatch): BatchAnswer | null {

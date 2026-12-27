@@ -192,6 +192,8 @@ export function LeaveEarly(props: {
   readonly waitedMs: number;
   readonly start?: Leaving;
   readonly problem?: boolean;
+  /** The server hears of it. Without this, only the phone knows. */
+  readonly isTold?: boolean;
   readonly onLeave: (reason: Leaving) => unknown;
   readonly onStay: () => void;
 }) {
@@ -242,7 +244,7 @@ export function LeaveEarly(props: {
         </Notice>
       )}
       <Notice tone="attention" icon="device" title={t("early.recorded")}>
-        {t("early.recorded.line")}
+        {t(props.isTold ? "early.recorded.told" : "early.recorded.line")}
       </Notice>
     </Screen>
   );
@@ -335,14 +337,15 @@ export function CheckAttempt(props: {
 
 export function StillHaveIt(props: {
   readonly delivery: Delivery;
-  /** The rider left before the wait was over, and only this phone knows it. */
+  /** The rider left before the wait was over. Unless `isTold`, only this phone knows it. */
   readonly leftEarly?: EarlyReason | undefined;
+  readonly isTold?: boolean;
   readonly isSent: boolean;
   readonly takeTo: { readonly name: string; readonly by: string | null } | null;
   readonly onNext: () => void;
 }) {
   const { t } = useText();
-  const { takeTo } = props;
+  const { takeTo, isTold = false } = props;
   return (
     <Screen title={t("not.title")} footer={<Button label={t("nextJob")} onPress={props.onNext} />}>
       <Result
@@ -350,9 +353,16 @@ export function StillHaveIt(props: {
         icon="box"
         title={t("still.title")}
         line={t("door.parcelEnding", { ending: ending(props.delivery.number) })}
-        {...(props.leftEarly === undefined ? { isSaved: props.isSent ? "SENT" : "WAITING" } : {})}
+        {...(props.leftEarly === undefined || isTold
+          ? { isSaved: props.isSent ? "SENT" : "WAITING" }
+          : {})}
       />
-      {props.leftEarly !== undefined && (
+      {props.leftEarly !== undefined && isTold && (
+        <Notice tone="attention" icon="info" title={t("early.told")}>
+          {t("early.told.line", { why: t(earlyWords[props.leftEarly]) })}
+        </Notice>
+      )}
+      {props.leftEarly !== undefined && !isTold && (
         <Notice tone="attention" icon="device" title={t("early.kept")}>
           {t("early.kept.line", { why: t(earlyWords[props.leftEarly]) })}
         </Notice>

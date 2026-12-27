@@ -78,6 +78,7 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
   const { pendingCount } = useStatus();
   const arrival = useKey();
   const claim = useKey();
+  const unanswered = useKey();
   const [step, setStep] = useState<Step>({ at: "HERE" });
   const [wasHere] = useState(() =>
     view.toGive.some(({ custody }) => custody.parcelId === parcelId),
@@ -154,6 +155,19 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
     }
   };
   const leave = () => keep(() => desk.visits.leave(parcelId, clock.nowMs()), go.home);
+  const leaveUnanswered = async (sinceClaimMs: number) => {
+    if (visit === null) return;
+    const beforeClaimMs = (visit.claimedPaidAtMs ?? visit.arrivedAtMs) - visit.arrivedAtMs;
+    await desk.couldNot({
+      parcelId,
+      reason: "PAYMENT_NOT_ANSWERED",
+      visit,
+      waitedMs: Math.max(0, beforeClaimMs) + sinceClaimMs,
+      hasNumber: number !== null,
+      idempotencyKey: unanswered.key(),
+    });
+    await desk.visits.leave(parcelId, clock.nowMs());
+  };
   const couldNot = (start: "ASK" | "NOBODY" | "UNSAFE" | "NOT_ORDERED" = "ASK") =>
     go.swap({ name: "couldNot", parcelId, start });
 
@@ -401,7 +415,7 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
               onCheck={() => desk.wake()}
               onLeave={() =>
                 keep(
-                  () => desk.visits.leave(parcelId, clock.nowMs()),
+                  () => leaveUnanswered(waitedMs),
                   () => setStep({ at: "LEFT" }),
                 )
               }

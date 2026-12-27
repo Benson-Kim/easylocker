@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useText } from "../../i18n/translate";
 import { OfflineError } from "../../offline/errors";
+import type { StopReason } from "../../offline/wire/payloads";
 import type { AttemptReason, RefusalWords } from "../../screens/waiting";
 import {
   CheckAttempt,
@@ -21,7 +22,7 @@ import { Loading } from "../../app/flows/Small";
 
 type Step =
   | { readonly at: "WHY" | "NOBODY" | "EARLY" | "REFUSED" | "SAVED" | "UNSAFE" }
-  | { readonly at: "LEFT_EARLY"; readonly why: EarlyReason }
+  | { readonly at: "LEFT_EARLY"; readonly why: EarlyReason; readonly isTold: boolean }
   | {
       readonly at: "CHECK";
       readonly reason: AttemptReason;
@@ -81,12 +82,8 @@ export function CouldNot(props: CouldNotProps) {
 
   const save = async (reason: AttemptReason, said?: RefusalWords): Promise<boolean> => {
     try {
-      const event = await desk.record({
-        kind: "ATTEMPT_FAILED",
-        payload: { parcel_id: parcelId, leg_id: legOf(), reason },
-        idempotencyKey: key(),
-      });
-      setSavedAt(event.occurred_at_ms);
+      const event = await tell(reason);
+      setSavedAt(event?.occurred_at_ms ?? null);
       setProblem(null);
       const why = said === undefined ? {} : { refusedBecause: said };
       await desk.visits.leave(parcelId, clock.nowMs(), why).catch(() => undefined);
@@ -100,7 +97,16 @@ export function CouldNot(props: CouldNotProps) {
       return false;
     }
   };
-  const legOf = () => desk.grantFor(parcelId, "HANDOVER")?.leg_id ?? null;
+  const tell = (reason: StopReason, because?: EarlyReason) =>
+    desk.couldNot({
+      parcelId,
+      reason,
+      visit,
+      waitedMs: visit === null ? 0 : read(),
+      hasNumber: number !== null,
+      ...(because === undefined ? {} : { because }),
+      idempotencyKey: key(),
+    });
   const unsafe = async () => {
     setStep({ at: "UNSAFE" });
     await save("UNSAFE");
@@ -137,7 +143,8 @@ export function CouldNot(props: CouldNotProps) {
       <StillHaveIt
         delivery={delivery}
         leftEarly={step.why}
-        isSent={false}
+        isTold={step.isTold}
+        isSent={step.isTold && pendingCount === 0}
         takeTo={null}
         onNext={go.home}
       />
@@ -188,12 +195,15 @@ export function CouldNot(props: CouldNotProps) {
         waitedMs={waitedMs}
         onStay={() => setStep({ at: "NOBODY" })}
         problem={problem !== null}
+        isTold={view.tellsStops}
         onLeave={async (reason) => {
           if (reason === "NOT_SAFE") return unsafe();
           try {
-            await desk.visits.leave(parcelId, clock.nowMs(), { leftEarly: reason });
+            const isTold = (await tell("LEFT_EARLY", reason)) !== null;
+            const left = desk.visits.leave(parcelId, clock.nowMs(), { leftEarly: reason });
+            await (isTold ? left.catch(() => undefined) : left);
             setProblem(null);
-            setStep({ at: "LEFT_EARLY", why: reason });
+            setStep({ at: "LEFT_EARLY", why: reason, isTold });
             await desk.refresh();
           } catch {
             setProblem("NOT_SAVED");

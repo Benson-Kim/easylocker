@@ -7,7 +7,9 @@ import { type Answer, answered } from "../work/answer";
 import type { Book, Custody } from "../work/parcelBook";
 import type { Job, JobParcel, Shift, Trip, Work } from "../work/ports";
 import { type Day, dayOf, type SeenTrip, seenNow, tripNews, type TripNews } from "./trips";
-import { type EarlyReason, type Visit, Visits } from "../work/visits";
+import type { DeviceEvent } from "../offline/wire/deviceEvent";
+import { type StopReason, WHOLE_STOP } from "../offline/wire/payloads";
+import { type EarlyReason, toldStop, type Visit, Visits } from "../work/visits";
 
 export interface RiderView extends WorkView {
   readonly held: readonly Held[];
@@ -17,6 +19,8 @@ export interface RiderView extends WorkView {
   readonly stillHere: readonly Held[];
   readonly given: readonly Held[];
   readonly visits: readonly Visit[];
+  /** The server can read a whole stop, also one that the rider broke off. */
+  readonly tellsStops: boolean;
   readonly work: Answer<Work> | null;
   readonly shift: Answer<Shift> | null;
   readonly time: WorkTime;
@@ -34,6 +38,7 @@ const NOTHING_YET: RiderView = {
   stillHere: [],
   given: [],
   visits: [],
+  tellsStops: false,
   work: null,
   shift: null,
   time: { startedAtMs: null, breakSinceMs: null },
@@ -59,6 +64,47 @@ export class RiderDesk extends WorkDesk<RiderView> {
     super(options, { kind: "RIDER", id: options.rider.id }, NOTHING_YET);
     this.rider = options.rider;
     this.visits = new Visits(options.records);
+  }
+
+  /**
+   * Why the parcel stays with the rider, on the record. An earlier server hears the reason alone,
+   * and nothing at all when it does not know the reason: then this says null.
+   */
+  async couldNot(stop: {
+    readonly parcelId: string;
+    readonly reason: StopReason;
+    readonly visit: Visit | null;
+    readonly waitedMs: number;
+    readonly hasNumber: boolean;
+    readonly because?: EarlyReason;
+    readonly idempotencyKey: string;
+  }): Promise<DeviceEvent | null> {
+    const { parcelId, reason, idempotencyKey, because = null } = stop;
+    const about = {
+      parcel_id: parcelId,
+      leg_id: this.grantFor(parcelId, "HANDOVER")?.leg_id ?? null,
+      reason,
+    };
+    const visit = stop.visit ?? this.passingBy(parcelId, idempotencyKey);
+    const isWhole = await this.core.serverReads(WHOLE_STOP);
+    if (!isWhole && (reason === "LEFT_EARLY" || reason === "PAYMENT_NOT_ANSWERED")) return null;
+    const told = isWhole ? { visit: toldStop(visit, stop.waitedMs, stop.hasNumber, because) } : {};
+    return this.record({ kind: "ATTEMPT_FAILED", payload: { ...about, ...told }, idempotencyKey });
+  }
+
+  /** Danger before the rider ever pressed that they were there. */
+  private passingBy(parcelId: string, key: string): Visit {
+    return {
+      id: key,
+      parcelId,
+      arrivedAtMs: this.options.clock.nowMs(),
+      position: null,
+      distanceM: null,
+      calls: [],
+      claimedPaidAtMs: null,
+      recordKey: key,
+      leftAtMs: null,
+    };
   }
 
   async keepTime(time: WorkTime): Promise<void> {
@@ -89,6 +135,7 @@ export class RiderDesk extends WorkDesk<RiderView> {
       ...(await this.trips(book)),
       ...this.placed(book),
       visits: await this.visits.allOpen(),
+      tellsStops: await this.core.serverReads(WHOLE_STOP),
       time: time ?? NOTHING_YET.time,
     };
   }

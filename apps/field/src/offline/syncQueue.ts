@@ -20,7 +20,7 @@ import {
   type StopReason,
   writeStanding,
 } from "./standing";
-import { type BatchAnswer, type EventBatch, parseAnswer } from "./wire/batch";
+import { type BatchAnswer, type EventBatch, formsIn, parseAnswer } from "./wire/batch";
 
 export type SyncOutcome =
   | "IN_SYNC"
@@ -211,6 +211,7 @@ export class SyncQueue {
         clockOffsetMs: serverTimeMs === null ? standing.clockOffsetMs : isOff ? offsetMs : null,
       };
       const isTrusted = mayStillSend(next);
+      await writeState(tx, "server_reads", { forms: formsIn(answer) });
       await writeStanding(tx, isTrusted ? { ...next, acknowledgedThrough: through } : next);
       if (stopped !== null && standing.stopped === null) await disarmAll(tx);
       if (serverTimeMs !== null) {

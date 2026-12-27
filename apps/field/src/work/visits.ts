@@ -1,8 +1,6 @@
-import type { Position } from "../offline/wire/payloads";
+export type { CallResult } from "../offline/wire/payloads";
+import type { CallResult, LeftBecause, Position, ToldStop } from "../offline/wire/payloads";
 import { type AppRecords, allIn, readIn } from "./appRecords";
-
-/** What the phone can honestly say about a call. */
-export type CallResult = "CONNECTED" | "NO_ANSWER" | "OFF" | "DIALLER";
 
 export interface Call {
   readonly atMs: number;
@@ -11,7 +9,7 @@ export interface Call {
 
 /**
  * One stop at one place, kept from arrival to leaving. It survives the app being killed at any
- * step. The server cannot take a visit yet, so no screen may call it sent.
+ * step. It goes to the server inside the record that ends it, when the server can read that.
  */
 export interface Visit {
   readonly id: string;
@@ -21,7 +19,7 @@ export interface Visit {
   readonly distanceM: number | null;
   readonly calls: readonly Call[];
   readonly claimedPaidAtMs: number | null;
-  /** Why the rider left before the wait was over. No record says it yet, so none is written. */
+  /** Why the rider left before the wait was over, while no record could say it. */
   readonly leftEarly?: EarlyReason;
   /** What the buyer said when they did not want it. The record itself only says that they refused. */
   readonly refusedBecause?: string;
@@ -30,7 +28,7 @@ export interface Visit {
   readonly leftAtMs: number | null;
 }
 
-export type EarlyReason = "RAIN" | "LATE" | "OTHER";
+export type EarlyReason = LeftBecause;
 
 /** Until the server sends its own numbers. They are evidence for a person, never a verdict. */
 export const VISIT_RULES = { waitMs: 8 * 60_000, calls: 3, sellerAnswerMs: 15 * 60_000 } as const;
@@ -107,6 +105,25 @@ export class Visits {
       return next;
     });
   }
+}
+
+export function toldStop(
+  visit: Visit,
+  waitedMs: number,
+  hasNumber: boolean,
+  because: EarlyReason | null,
+): ToldStop {
+  return {
+    id: visit.id,
+    arrived_at_ms: visit.arrivedAtMs,
+    waited_ms: Math.round(waitedMs),
+    has_number: hasNumber,
+    calls: visit.calls.map(({ atMs, result }) => ({ at_ms: atMs, result })),
+    left_because: because,
+    position: visit.position,
+    distance_to_place_m: visit.distanceM,
+    evidence_refs: [],
+  };
 }
 
 /**
