@@ -1,0 +1,69 @@
+# Visits in vain: design
+
+A rider was at a door and nobody took the parcel. This feature keeps what their phone told of that stop, and whether they are owed for it. It never says how much, and it never decides about the parcel.
+
+## What the phone sends
+
+`ATTEMPT_FAILED` with a `visit`: its id, when the rider arrived, how long they waited, whether the app had a number to call, each call and what the rider said about it, why they left early, the position, the distance and references to photos. The event is complete in itself, so nothing that arrives before or after it, or never, changes what it says.
+
+- The wait is measured by the phone's running time, not its clock. A changed clock changes nothing.
+- The app only opens the dialler, so the result of a call is what the rider said. It is never shown as measured.
+- A stop for several parcels sends one event for each, with the same visit id.
+- An app of the last release sends the reason alone. That is still read, and a person looks at it, because nobody can tell whether the rider waited.
+- An earlier server would set the longer form aside for good. So the answer to every batch lists `accepts`, and an app sends the longer form only after it was told `ATTEMPT_FAILED.visit`.
+
+## When it arrives
+
+| What happens | What becomes of it |
+|---|---|
+| Before the hand-off that gave the rider the parcel | It waits, as a hand-off would |
+| After the shop or a colleague took the parcel, because their phone had network first | It counts. Custody asks whether this rider ever had the parcel |
+| For a time after the rider had handed the parcel on, by more than `custody.clock_skew_minutes` | It is kept, uses up nothing and a person looks at it (`HANDED_ON`), because one of the two clocks may be wrong |
+| Days late, after the visit of the next day | Both count. Two visits are one only when less than `delivery.hours_between_attempts` lies between them, whichever came first |
+| After the delivery, the way back or another end | It is kept and can be paid. It uses up nothing |
+| Twice | One record, by the device event |
+| From somebody who never had the parcel | Nothing is kept here |
+
+## Tries of the recipient
+
+The parcel decides (`Parcel.record_failed_attempt`, `record_late_visit`). Here is only what came of it: `USED`, `KEPT`, `SAME_VISIT`, `NOT_COUNTED`, `GIVEN_BACK`.
+
+## Is it paid
+
+`judge_visit` in `packages/rules` says it, the same on the phone before the rider leaves and here afterwards.
+
+| Reason | The rider did their part when |
+|---|---|
+| `UNSAFE` | Always |
+| `NOT_ANSWERING` | They waited `visits.wait_minutes` (8), called `visits.calls` (3) times if they had a number, and were near |
+| `NOT_FOUND` | They called as often, if they had a number. Far from the map pin is no fault: that is what not found means |
+| `CLOSED` | They called once, if they had a number, and were near |
+| `REFUSED` | They were near |
+| `PAYMENT_NOT_ANSWERED` | The buyer had said that they paid, and the rider waited `pay_on_delivery.wait_or_leave_minutes` (15) |
+| `LEFT_EARLY` | Never |
+
+Whatever is missing makes it `LOOK`: a person asks. It is never a no by itself. No position is not far, and the phone's own doubt about its position counts for the rider. Near is `visits.near_metres` (300). When the place is on the map and the phone sent a position, the distance is measured here.
+
+One evening is paid once: a second record of the same rider and parcel within the same hours is `WITH_ANOTHER`. A rider who left in the rain and came back is paid for coming back.
+
+## A person decides
+
+Support reads `GET /visits?pay=LOOK` and sends `POST /visits/{id}/decide` with a reason. `was_there: false` says that nobody was at the door: it is not paid and the recipient gets the try back, once. Nobody decides about their own visit. The parcel is locked first, as when a visit is recorded, so one evening is not paid twice by two decisions either. What was typed stays on the record and out of the audit trail.
+
+## Who sees what
+
+| Who | Which | Not shown |
+|---|---|---|
+| A rider | Their own | |
+| A carrier's dispatcher | Those of its riders | |
+| A seller | Those to its buyers | Who the rider is, whether they are paid, what was missing |
+| Support, operations, finance | All | |
+
+The exact position is in the device's own event and nowhere else.
+
+## Left for later
+
+- Exact positions are to be kept for 90 days. They are part of signed events that are never changed, here and for every hand-off, so that needs a decision of its own.
+- Whether a stop with several parcels is paid once or for each parcel. Every record names its stop, so both can be worked out.
+- A seller or a buyer who says that nobody came cannot say so here. They call support, who decide.
+- Photos: only their hashes are kept until there is a place to send them.

@@ -189,6 +189,13 @@ class DeliveryAttemptFailed(ParcelEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class TryGivenBack(ParcelEvent):
+    """A visit that used up a try never happened."""
+
+    attempts: int
+
+
+@dataclass(frozen=True, kw_only=True)
 class RedeliveryAccepted(ParcelEvent):
     """The recipient refused at the door and has now agreed to another attempt."""
 

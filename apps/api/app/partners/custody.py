@@ -2,13 +2,18 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import NoReturn, Protocol, get_args
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
-from app.features.custody.ports import ApplyFaultError, Evidence, MovementRefusedError
+from app.features.custody.ports import (
+    ApplyFaultError,
+    Evidence,
+    MovementRefusedError,
+    ToldVisit,
+)
 from app.features.parcels.domain.custody_failures import StoreConflict, after_failure
 from app.features.parcels.domain.errors import ParcelError, RefusedError
 from app.features.parcels.domain.facts import (
@@ -82,6 +87,17 @@ class PaymentClaims(Protocol):
         """What the recipient told the holder. The parcel is locked. It never releases it."""
 
 
+class RiderVisits(Protocol):
+    """The parcel is locked, so what counts is decided once."""
+
+    def is_with_another(self, parcel_id: UUID, visit: ToldVisit, between: timedelta) -> bool: ...
+
+    def keep(
+        self, visit: ToldVisit, before: ParcelRecord, after: ParcelRecord | None, *, said_paid: bool
+    ) -> None:
+        """after is None when the visit counts for nothing."""
+
+
 class CompartmentSites(Protocol):
     def location_of(self, compartment_id: str) -> str | None: ...
 
@@ -104,6 +120,7 @@ class ParcelFacts:
     sites: Callable[[Session], CompartmentSites]
     approvals: Callable[[UnitOfWork], Approvals]
     visits: Callable[[Session, datetime], VisitRulesInForce]
+    kept_visits: Callable[[UnitOfWork], RiderVisits]
     return_legs: Callable[[Session, datetime], ReturnLegs]
 
 
@@ -258,15 +275,30 @@ class ParcelInHand:
         self._record("parcel.refused", event_id)
         return True
 
-    def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
+    def visit_failed(self, visit: ToldVisit) -> bool:
         now, said_paid = self._uow.context.now(), self._payments.claimed_before
         rules = self._facts.visits(self._uow.session, now).visits()
-        try:
-            visit = FailedVisit(reason, at, said_paid)  # type: ignore[arg-type]
-            self._parcel.record_failed_attempt(visit, rules, now)
-        except RefusedError:
+        kept, before = self._facts.kept_visits(self._uow), self._parcel.record
+        if visit.after_hand_on:
+            kept.keep(visit, before, None, said_paid=said_paid)
             return False
-        self._record("parcel.visit_failed", event_id)
+        has_it = before.holder == Holder("RIDER", str(visit.rider_id))
+        failed = FailedVisit(
+            visit.reason,  # type: ignore[arg-type]
+            visit.ended_at,
+            said_paid,
+            kept.is_with_another(UUID(before.id), visit, rules.between),
+        )
+        try:
+            if has_it:
+                self._parcel.record_failed_attempt(failed, rules, now)
+            else:
+                self._parcel.record_late_visit(failed, rules, now)
+        except RefusedError:
+            kept.keep(visit, before, None, said_paid=said_paid)
+            return False
+        self._record("parcel.visit_failed", visit.event_id)
+        kept.keep(visit, before, self._parcel.record, said_paid=said_paid)
         return True
 
     def _record(self, action: str, cause_id: UUID) -> None:

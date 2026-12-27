@@ -787,6 +787,14 @@
       },
       "BatchAnswer": {
         "properties": {
+          "accepts": {
+            "description": "Newer forms this server can read. A device sends one only after it was told so here, and until then the older form.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Accepts",
+            "type": "array"
+          },
           "acknowledged_through": {
             "description": "Every number up to it is held. Only these may be deleted from the device.",
             "title": "Acknowledged Through",
@@ -842,7 +850,8 @@
           "conflict_at",
           "device_status",
           "server_time_ms",
-          "results"
+          "results",
+          "accepts"
         ],
         "title": "BatchAnswer",
         "type": "object"
@@ -2968,6 +2977,28 @@
           "reference"
         ],
         "title": "ErrorDetail",
+        "type": "object"
+      },
+      "Evidence": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "PHOTO",
+              "SIGNATURE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "sha256"
+        ],
+        "title": "Evidence",
         "type": "object"
       },
       "ExceptionItem": {
@@ -6564,6 +6595,17 @@
         "title": "PartyView",
         "type": "object"
       },
+      "Pay": {
+        "description": "Whether the rider is owed for it. How much is never said here.",
+        "enum": [
+          "DUE",
+          "NOT_DUE",
+          "LOOK",
+          "WITH_ANOTHER"
+        ],
+        "title": "Pay",
+        "type": "string"
+      },
       "PayeeInFull": {
         "properties": {
           "kind": {
@@ -7778,7 +7820,9 @@
           "statements.read",
           "users.manage",
           "users.read",
-          "vehicles.read"
+          "vehicles.read",
+          "visits.decide",
+          "visits.read"
         ],
         "title": "Permission",
         "type": "string"
@@ -11437,6 +11481,647 @@
         "title": "TillView",
         "type": "object"
       },
+      "Tries": {
+        "description": "What the visit did to the recipient's tries. The parcel decides it, never this feature.",
+        "enum": [
+          "USED",
+          "KEPT",
+          "SAME_VISIT",
+          "NOT_COUNTED",
+          "GIVEN_BACK"
+        ],
+        "title": "Tries",
+        "type": "string"
+      },
+      "VisitDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "pay": {
+            "enum": [
+              "DUE",
+              "NOT_DUE"
+            ],
+            "title": "Pay",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "was_there": {
+            "default": true,
+            "description": "False gives the recipient the try back. It is then not paid.",
+            "title": "Was There",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "pay",
+          "reason"
+        ],
+        "title": "VisitDecision",
+        "type": "object"
+      },
+      "VisitItem": {
+        "description": "What a rider's phone told of a stop where nobody took the parcel. Times, wait, calls and\ndistance are as the phone said, unless the server could measure the distance itself.",
+        "properties": {
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy M"
+          },
+          "arrived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the phone's clock said something that cannot be true.",
+            "title": "Arrived At"
+          },
+          "call_results": {
+            "description": "What the rider said about each call. The app only opens the dialler.",
+            "items": {
+              "enum": [
+                "CONNECTED",
+                "NO_ANSWER",
+                "OFF",
+                "DIALLER"
+              ],
+              "type": "string"
+            },
+            "title": "Call Results",
+            "type": "array"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
+          },
+          "created_at": {
+            "description": "When the server heard of it.",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided Because"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the place on the map. Null when not known.",
+            "title": "Distance M"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left_because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RAIN",
+                  "LATE",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Because"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "LEFT_EARLY",
+                        "NO_CLAIM",
+                        "NOT_SAID",
+                        "WAIT",
+                        "CALLS",
+                        "FAR"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "const": "HANDED_ON",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then.",
+            "title": "Missing"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`LOOK` waits for a person, `WITH_ANOTHER` is paid with a visit just before or after it. Not shown to the seller. Never an amount."
+          },
+          "reason": {
+            "enum": [
+              "NOT_FOUND",
+              "NOT_ANSWERING",
+              "REFUSED",
+              "UNSAFE",
+              "CLOSED",
+              "PAYMENT_NOT_ANSWERED",
+              "LEFT_EARLY"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "rider_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not shown to the seller.",
+            "title": "Rider Id"
+          },
+          "tries": {
+            "$ref": "#/components/schemas/Tries",
+            "description": "`USED` and `KEPT` count for themselves. `SAME_VISIT` came right after another. `NOT_COUNTED` was no visit to a door, or came after the end."
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for every parcel of one stop. Null from an earlier app.",
+            "title": "Visit Id"
+          },
+          "waited_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waited Ms"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "parcel_id",
+          "visit_id",
+          "reason",
+          "left_because",
+          "arrived_at",
+          "ended_at",
+          "created_at",
+          "waited_ms",
+          "calls",
+          "call_results",
+          "distance_m",
+          "accuracy_m",
+          "evidence",
+          "tries",
+          "rider_id",
+          "pay",
+          "missing",
+          "decided_at",
+          "decided_because"
+        ],
+        "title": "VisitItem",
+        "type": "object"
+      },
+      "VisitPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VisitItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "VisitPage",
+        "type": "object"
+      },
+      "VisitTermsView": {
+        "description": "What a rider does before they leave, so that nobody has to ask afterwards.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "near_m": {
+            "title": "Near M",
+            "type": "integer"
+          },
+          "seller_answer_ms": {
+            "title": "Seller Answer Ms",
+            "type": "integer"
+          },
+          "wait_ms": {
+            "title": "Wait Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "wait_ms",
+          "calls",
+          "seller_answer_ms",
+          "near_m"
+        ],
+        "title": "VisitTermsView",
+        "type": "object"
+      },
+      "VisitView": {
+        "properties": {
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy M"
+          },
+          "arrived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the phone's clock said something that cannot be true.",
+            "title": "Arrived At"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "call_results": {
+            "description": "What the rider said about each call. The app only opens the dialler.",
+            "items": {
+              "enum": [
+                "CONNECTED",
+                "NO_ANSWER",
+                "OFF",
+                "DIALLER"
+              ],
+              "type": "string"
+            },
+            "title": "Call Results",
+            "type": "array"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
+          },
+          "created_at": {
+            "description": "When the server heard of it.",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided Because"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the place on the map. Null when not known.",
+            "title": "Distance M"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left_because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RAIN",
+                  "LATE",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Because"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "LEFT_EARLY",
+                        "NO_CLAIM",
+                        "NOT_SAID",
+                        "WAIT",
+                        "CALLS",
+                        "FAR"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "const": "HANDED_ON",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then.",
+            "title": "Missing"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`LOOK` waits for a person, `WITH_ANOTHER` is paid with a visit just before or after it. Not shown to the seller. Never an amount."
+          },
+          "reason": {
+            "enum": [
+              "NOT_FOUND",
+              "NOT_ANSWERING",
+              "REFUSED",
+              "UNSAFE",
+              "CLOSED",
+              "PAYMENT_NOT_ANSWERED",
+              "LEFT_EARLY"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "rider_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not shown to the seller.",
+            "title": "Rider Id"
+          },
+          "tries": {
+            "$ref": "#/components/schemas/Tries",
+            "description": "`USED` and `KEPT` count for themselves. `SAME_VISIT` came right after another. `NOT_COUNTED` was no visit to a door, or came after the end."
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for every parcel of one stop. Null from an earlier app.",
+            "title": "Visit Id"
+          },
+          "waited_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waited Ms"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "version",
+          "parcel_id",
+          "visit_id",
+          "reason",
+          "left_because",
+          "arrived_at",
+          "ended_at",
+          "created_at",
+          "waited_ms",
+          "calls",
+          "call_results",
+          "distance_m",
+          "accuracy_m",
+          "evidence",
+          "tries",
+          "rider_id",
+          "pay",
+          "missing",
+          "decided_at",
+          "decided_because"
+        ],
+        "title": "VisitView",
+        "type": "object"
+      },
       "WaiveReason": {
         "enum": [
           "PAID_ANOTHER_WAY",
@@ -11861,7 +12546,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -11971,7 +12656,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -12027,7 +12712,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -12125,7 +12810,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -12225,7 +12910,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -12345,7 +13030,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -12413,7 +13098,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -12523,7 +13208,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -12632,7 +13317,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -12732,7 +13417,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -12851,7 +13536,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -12949,7 +13634,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13017,7 +13702,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13127,7 +13812,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13236,7 +13921,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13293,7 +13978,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13349,7 +14034,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13447,7 +14132,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13547,7 +14232,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13616,7 +14301,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13726,7 +14411,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13879,7 +14564,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -13947,7 +14632,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -14016,7 +14701,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -14125,7 +14810,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -14235,7 +14920,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -14344,7 +15029,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -14595,7 +15280,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -14717,7 +15402,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -14819,7 +15504,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -14931,7 +15616,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -15075,7 +15760,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -15183,7 +15868,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -15251,7 +15936,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -15361,7 +16046,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -15471,7 +16156,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -15581,7 +16266,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -15691,7 +16376,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -15801,7 +16486,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -15861,7 +16546,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -15916,7 +16601,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -16010,7 +16695,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -16109,7 +16794,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -16328,7 +17013,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -16425,7 +17110,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -16493,7 +17178,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -16600,7 +17285,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -16709,7 +17394,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -16819,7 +17504,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -16928,7 +17613,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17037,7 +17722,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17134,7 +17819,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17202,7 +17887,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17270,7 +17955,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17377,7 +18062,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17486,7 +18171,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17554,7 +18239,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17662,7 +18347,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17772,7 +18457,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17882,7 +18567,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -17982,7 +18667,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -18050,7 +18735,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -18157,7 +18842,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -18255,7 +18940,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -18363,7 +19048,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -18482,7 +19167,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -18602,7 +19287,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -18822,7 +19507,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -18920,7 +19605,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -18988,7 +19673,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -19086,7 +19771,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -19196,7 +19881,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -19296,7 +19981,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -19406,7 +20091,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -19506,7 +20191,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -19616,7 +20301,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -19726,7 +20411,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -19856,7 +20541,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -19961,7 +20646,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -20013,7 +20698,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -20111,7 +20796,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -20179,7 +20864,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -20289,7 +20974,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -20399,7 +21084,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -20509,7 +21194,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -20619,7 +21304,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -20729,7 +21414,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -20905,7 +21590,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21024,7 +21709,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21121,7 +21806,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21208,7 +21893,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21276,7 +21961,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21344,7 +22029,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21451,7 +22136,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21560,7 +22245,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21669,7 +22354,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21773,7 +22458,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21870,7 +22555,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -21938,7 +22623,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -22045,7 +22730,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -22101,7 +22786,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -22169,7 +22854,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -22277,7 +22962,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -22374,7 +23059,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -22442,7 +23127,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -22552,7 +23237,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -22671,7 +23356,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -22790,7 +23475,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -22899,7 +23584,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23009,7 +23694,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23119,7 +23804,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23175,7 +23860,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23274,7 +23959,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23363,7 +24048,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23452,7 +24137,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23555,7 +24240,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23653,7 +24338,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23721,7 +24406,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23831,7 +24516,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -23941,7 +24626,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -24033,7 +24718,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -24136,7 +24821,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -24245,7 +24930,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -24377,7 +25062,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -24458,7 +25143,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -24534,7 +25219,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -24609,7 +25294,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -24692,7 +25377,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "default": {
             "content": {
@@ -24713,6 +25398,361 @@
         "summary": "List Staff Conflicts",
         "tags": [
           "members"
+        ]
+      }
+    },
+    "/visit-terms": {
+      "get": {
+        "operationId": "read_visit_terms_visit_terms_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitTermsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Visit Terms",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/visits": {
+      "get": {
+        "description": "A rider's own, those of a carrier's riders, those to a seller's buyers, or all.",
+        "operationId": "list_visits_visits_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "parcel_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parcel Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pay",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Pay"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pay"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Visits",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/visits/{visit_id}": {
+      "get": {
+        "operationId": "read_visit_visits__visit_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Visit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Visit",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/visits/{visit_id}/decide": {
+      "post": {
+        "description": "For a visit that the phone could not settle, or one that somebody says never happened. It\ncan be decided again, until a try was given back.",
+        "operationId": "decide_visit_visits__visit_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Visit Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Decide Visit",
+        "tags": [
+          "visits"
         ]
       }
     }

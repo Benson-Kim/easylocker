@@ -178,7 +178,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **job** **v** — `parcel_leg_id → U`, `kind text` (collect, deliver, return), `status text`, `offered_pay num?`, `currency`, `rider_profile_id →?`, `accepted_at ts?`, `arrived_at ts?`, `completed_at ts?`, `fault_attribution text?` (rider, recipient, seller, platform, location).
 
-**delivery_attempt** **A** — `job_id →`, `reason text` (not_found, not_answering, refused, unsafe, closed, payment_not_answered), `position geo?`, `occurred_at ts`, `calls_made int`.
+**door_visit** **v** — `device_event_id → U`, `parcel_id → I`, `seller_organisation_id →`, `rider_id →`, `carrier_organisation_id →`, `visit_id uuid?` (the same for every parcel of one stop), `reason text` (NOT_FOUND, NOT_ANSWERING, REFUSED, UNSAFE, CLOSED, PAYMENT_NOT_ANSWERED, LEFT_EARLY), `left_because text?`, `arrived_at ts?`, `ended_at ts`, `waited_ms int?`, `has_number bool?`, `calls json`, `distance_m int?`, `accuracy_m int?`, `evidence json`, `tries text` (USED, KEPT, SAME_VISIT, NOT_COUNTED, GIVEN_BACK), `pay text` (DUE, NOT_DUE, LOOK, WITH_ANOTHER; never an amount), `missing text[]`, `decided_by →?`, `decided_at ts?`, `decided_because text?`. The exact position stays in the device event. Nobody decides about their own (CHECK).
 
 **manifest** **v** — `number text U`, `from_kind`, `from_id`, `to_kind`, `to_id`, `status text`, `closed_count int?`, `received_count int?`. **manifest_line** — `manifest_id →`, `parcel_id →` (**U** together), `paper_code_hmac bytes`, `received_state text?` (ok, missing, extra, damaged).
 

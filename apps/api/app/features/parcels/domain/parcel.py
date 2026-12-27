@@ -372,21 +372,52 @@ class Parcel:
             raise GuardRefusedError("no rider is taking the parcel to a door")
         if record.route.open_return_leg is not None:
             raise GuardRefusedError("the parcel is already going back to the seller")
-        same_visit = (
-            record.last_visit_at is not None and visit.at < record.last_visit_at + rules.between
+        refusal = DoorRefusal(now) if visit.reason == "REFUSED" else record.door_refusal
+        self._count_visit(
+            visit, rules, now, replace(record, status="IN_TRANSIT", door_refusal=refusal)
         )
+
+    def record_late_visit(self, visit: FailedVisit, rules: VisitRules, now: datetime) -> None:
+        """A rider who has handed the parcel on by now was at the door before that, and their phone
+        only says so today. It counts, and moves nothing."""
+        self._require("record_late_visit", now)
+        record = self._record
+        if record.destination.kind != "DOOR":
+            raise GuardRefusedError("no rider was taking the parcel to a door")
+        if record.route.open_return_leg is not None:
+            raise GuardRefusedError("the parcel is already going back to the seller")
+        self._count_visit(visit, rules, now, record)
+
+    def give_a_try_back(self, now: datetime) -> None:
+        """A person found out that nobody was at the door."""
+        self._require("give_a_try_back", now)
+        record = self._record
+        if record.failed_attempts == 0:
+            raise GuardRefusedError("no try was used up")
+        attempts = record.failed_attempts - 1
+        self._commit(
+            now,
+            replace(record, failed_attempts=attempts),
+            partial(events.TryGivenBack, attempts=attempts),
+        )
+
+    def _count_visit(
+        self, visit: FailedVisit, rules: VisitRules, now: datetime, after: ParcelRecord
+    ) -> None:
+        last = self._record.last_visit_at
+        near_the_last = last is not None and abs(visit.at - last) < rules.between
+        same_visit = near_the_last or visit.with_another
         uses_up = visit.uses_up_a_try(left_early_counts=rules.left_early_counts)
         counts, excused = uses_up and not same_visit, not uses_up and not same_visit
-        attempts = record.failed_attempts + counts
+        attempts = self._record.failed_attempts + counts
+        latest = visit.at if last is None else max(last, visit.at)
         self._commit(
             now,
             replace(
-                record,
-                status="IN_TRANSIT",
+                after,
                 failed_attempts=attempts,
-                uncounted_visits=record.uncounted_visits + excused,
-                last_visit_at=record.last_visit_at if same_visit else visit.at,
-                door_refusal=DoorRefusal(now) if visit.reason == "REFUSED" else record.door_refusal,
+                uncounted_visits=self._record.uncounted_visits + excused,
+                last_visit_at=last if same_visit else latest,
             ),
             partial(
                 events.DeliveryAttemptFailed,

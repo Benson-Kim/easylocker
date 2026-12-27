@@ -441,6 +441,28 @@ DEVICES_HEAR_WITHIN_HOURS = SettingKey(
     24,
     in_use=True,
 )
+VISITS_WAIT_MINUTES = SettingKey(
+    "visits.wait_minutes",
+    "How long a rider waits at a door before nobody was there. A shorter wait is looked at by a"
+    " person before it is paid.",
+    WholeNumber(0, 60),
+    8,
+    in_use=True,
+)
+VISITS_CALLS = SettingKey(
+    "visits.calls",
+    "How often a rider who was given a number calls before nobody was there.",
+    WholeNumber(0, 10),
+    3,
+    in_use=True,
+)
+VISITS_NEAR_METRES = SettingKey(
+    "visits.near_metres",
+    "How far from the place on the map a rider can be and still have been there.",
+    WholeNumber(50, 10_000),
+    300,
+    in_use=True,
+)
 WATCH_LATE_HOURS = SettingKey(
     "watch.late_hours",
     "How long after the expected hand-off a parcel with a rider becomes a task.",
@@ -538,6 +560,9 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     RIDERS_CALL_WITHIN_MINUTES,
     RIDERS_EMERGENCY_NUMBER,
     RIDERS_EXPECTED_HAND_OFF_HOURS,
+    VISITS_WAIT_MINUTES,
+    VISITS_CALLS,
+    VISITS_NEAR_METRES,
     WATCH_LATE_HOURS,
     WATCH_AT_HUB_HOURS,
     WATCH_EXPIRED_HOURS,

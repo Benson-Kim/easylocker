@@ -11,6 +11,7 @@ from app.features.custody.commands.correcting import ApplyCorrection, WriteCorre
 from app.features.custody.commands.support import CloseGap, ResolveException, SupportCommands
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
 from app.features.custody.domain.log import Ambiguous, Entry, to_ms
+from app.features.custody.domain.payloads import ACCEPTS
 from app.features.custody.queries import ExceptionFilter
 from app.features.custody.wiring import (
     CustodyPartners,
@@ -158,6 +159,10 @@ class BatchAnswer(ReadView):
     device_status: str
     server_time_ms: int
     results: list[SentEventResult]
+    accepts: list[str] = Field(
+        description="Newer forms this server can read. A device sends one only after it was told"
+        " so here, and until then the older form."
+    )
 
 
 @router.post(
@@ -190,6 +195,7 @@ def receive_device_events(
             "device_status": answer.device_status,
             "server_time_ms": to_ms(intake.context.now()),
             "results": answer.results,
+            "accepts": ACCEPTS,
         },
         view=BatchAnswer,
     )

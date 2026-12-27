@@ -118,7 +118,7 @@ Two devices can be offline for different lengths of time, so a later hand-off ca
 - A pending event still unresolved after `custody.pending_window_hours` (default 48) becomes `CONFLICT: NOT_HOLDER` and opens a custody exception.
 - While nobody has decided about it, such a conflict is judged again each time the parcel moves. If the hand-off it waited for has come, it applies, and its exception ends by itself (`settled`). So a flood that keeps phones offline for a week leaves no work behind.
 
-What a recipient told the holder (`PAYMENT_CLAIMED`), a visit to a door in vain (`ATTEMPT_FAILED`) and a refusal (`RECIPIENT_REFUSED`) count only from a device of the parcel's holder. They wait in the same way for the hand-off that made it the holder. After the window they are kept, flagged as not counted, and need nobody.
+What a recipient told the holder (`PAYMENT_CLAIMED`), a visit to a door in vain (`ATTEMPT_FAILED`) and a refusal (`RECIPIENT_REFUSED`) count only from a device of the parcel's holder. A visit counts also from a rider who had the parcel and has handed it on, because the next phone may have network first. `ATTEMPT_FAILED` carries the whole stop (`visit`: arrival, wait, calls, position, why the rider left early), or the reason alone from an earlier app. What is kept of it, and whether the rider is owed for it, is in `apps/api/app/features/visits/DESIGN.md`. They wait in the same way for the hand-off that made it the holder. After the window they are kept, flagged as not counted, and need nobody.
 
 ## 7. Conflicts
 

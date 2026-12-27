@@ -386,6 +386,10 @@ ATTEMPTS = {
     "record_failed_attempt": lambda w, p: p.record_failed_attempt(
         FailedVisit("NOT_FOUND", w.now), VisitRules(3, HOUR), w.now
     ),
+    "record_late_visit": lambda w, p: p.record_late_visit(
+        FailedVisit("NOT_FOUND", w.now), VisitRules(3, HOUR), w.now
+    ),
+    "give_a_try_back": lambda w, p: p.give_a_try_back(w.now),
     "refuse": lambda w, p: p.refuse("NOT_ORDERED", w.now),
     "redirect": lambda w, p: p.redirect(
         w.redirect_offer(start=w.next_start(p)),

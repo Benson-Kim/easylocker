@@ -13,10 +13,12 @@ from app.features.parcels.domain.facts import (
     DisposalRule,
     DualApproval,
     ExpiryCheck,
+    FailedVisit,
     FeeSettlement,
     PaymentFacts,
     RecipientConsent,
     Resumption,
+    VisitRules,
 )
 from app.features.parcels.domain.legs import Carrier
 from app.features.parcels.domain.parcel import Parcel
@@ -491,6 +493,27 @@ def test_one_doorstep_is_one_visit_however_often_it_is_recorded(world):
     assert parcel.record.failed_attempts == 2
 
 
+def test_a_visit_told_late_counts_and_moves_nothing(world):
+    parcel = Parcel(world.record("AT_HUB", world.door_destination))
+    rules = VisitRules(3, 4 * HOUR)
+    late = FailedVisit("REFUSED", world.now - 20 * HOUR)
+    parcel.record_late_visit(FailedVisit("NOT_ANSWERING", world.now), rules, world.now)
+    parcel.record_late_visit(late, rules, world.now)
+    parcel.record_late_visit(replace(late, with_another=True), rules, world.now)
+
+    record = parcel.record
+    assert (record.status, record.failed_attempts, record.door_refusal) == ("AT_HUB", 2, None)
+    assert record.last_visit_at == world.now
+
+
+def test_a_try_is_given_back_once_for_each_that_was_used(world):
+    parcel = Parcel(world.record("AT_HUB", world.door_destination, failed_attempts=1))
+    parcel.give_a_try_back(world.now)
+    assert parcel.record.failed_attempts == 0
+    assert [event.attempts for event in made(parcel, events.TryGivenBack)] == [0]
+    refuses(parcel, errors.GuardRefusedError, lambda: parcel.give_a_try_back(world.now))
+
+
 def test_nobody_visits_a_door_with_a_parcel_that_goes_elsewhere(world):
     for parcel in (
         Parcel(world.record("IN_TRANSIT", world.point_destination, "assigned")),
@@ -784,6 +807,8 @@ STATE_FOR = {
     "accept_redelivery": "IN_TRANSIT",
     "redirect": "IN_TRANSIT",
     "record_failed_attempt": "OUT_FOR_DELIVERY",
+    "record_late_visit": "AT_HUB",
+    "give_a_try_back": "AT_HUB",
     "refuse": "AT_POINT",
     "open_dispute": "AT_POINT",
     "extend_deadline": "AT_POINT",
@@ -854,6 +879,8 @@ def walk_of_every_command(world, attempts):
     }
     special = {
         "start_final_leg": {"destination": world.door_destination, "route": "assigned"},
+        "record_late_visit": {"destination": world.door_destination},
+        "give_a_try_back": {"failed_attempts": 1},
         "reassign_leg": {"route": "assigned"},
         "attach_case": {"dispute": Dispute("PUT_BACK", None, world.now, "AT_POINT")},
     }

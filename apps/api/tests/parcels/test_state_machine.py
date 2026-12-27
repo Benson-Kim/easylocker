@@ -30,6 +30,16 @@ COMMANDS = {
     "fail_leg": same(*LEGS_CHANGE),
     "start_final_leg": {"IN_TRANSIT": "OUT_FOR_DELIVERY"},
     "record_failed_attempt": {"OUT_FOR_DELIVERY": "IN_TRANSIT", "IN_TRANSIT": "IN_TRANSIT"},
+    "record_late_visit": {
+        "OUT_FOR_DELIVERY": "OUT_FOR_DELIVERY",
+        "IN_TRANSIT": "IN_TRANSIT",
+        "AT_HUB": "AT_HUB",
+    },
+    "give_a_try_back": {
+        "OUT_FOR_DELIVERY": "OUT_FOR_DELIVERY",
+        "IN_TRANSIT": "IN_TRANSIT",
+        "AT_HUB": "AT_HUB",
+    },
     "accept_redelivery": same("IN_TRANSIT", "AT_HUB"),
     "refuse": {
         "AT_POINT": "EXPIRED",
@@ -106,6 +116,7 @@ def test_every_state_and_command(world, attempts, state, command):
         destination = {
             "start_final_leg": world.door_destination,
             "record_failed_attempt": world.door_destination,
+            "record_late_visit": world.door_destination,
             "refuse": world.door_destination
             if state in ("OUT_FOR_DELIVERY", "IN_TRANSIT")
             else None,

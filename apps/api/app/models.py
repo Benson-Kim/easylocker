@@ -9,6 +9,7 @@ from app.features.parcels import tables as parcels
 from app.features.pay_on_delivery import tables as pay_on_delivery
 from app.features.pricing import tables as pricing
 from app.features.settings import tables as settings
+from app.features.visits import tables as visits
 from app.shared import audit, idempotency, outbox
 from app.shared.database import Base
 
@@ -28,6 +29,7 @@ __all__ = [
     "pay_on_delivery",
     "pricing",
     "settings",
+    "visits",
 ]
 
 metadata = Base.metadata

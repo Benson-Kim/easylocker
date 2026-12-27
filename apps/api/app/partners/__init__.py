@@ -18,6 +18,7 @@ from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
+from app.features.visits.wiring import VisitPartners
 from app.partners.booking import BookableQuotes
 from app.partners.custody import ParcelFacts, ParcelsForCustody
 from app.partners.devices import (
@@ -49,6 +50,7 @@ from app.partners.payments import (
 from app.partners.places import DirectoryOfPlaces, HeldPlaces, OccupiedPlaces, OutagesOfPlaces
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
+from app.partners.visits import KeptVisits, TriesOfParcels
 from app.partners.watching import LockedCodes, WatchedParcels, WatchedRiders
 from app.shared.settings import CodeSettings
 
@@ -82,8 +84,10 @@ PARCEL_FACTS = ParcelFacts(
     sites=lambda session: NoCompartments(),
     approvals=ApprovedCustody,
     visits=VisitsFromSettings,
+    kept_visits=KeptVisits,
     return_legs=PricedReturns,
 )
+VISIT_PARTNERS = VisitPartners(parcels=TriesOfParcels)
 
 
 def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:

@@ -50,3 +50,4 @@ One line per finished prompt.
 - An approval counts only while both people still work here (2026-12-27), for every kind of approval, for opening a place and for new terms of a shop. No migration.
 - Two people change the settings that say when two people are needed (2026-12-27): `/setting-requests`, with a reason and a fresh sign-in. Every change of a setting can keep a reason. Revision 0029.
 - A staff session ends after an hour without use (2026-12-27), as a setting. Sellers, riders and shops keep theirs. Revision 0030.
+- A visit in vain is told whole (2026-12-27): arrival, wait, calls and why the rider left early. It counts and can be paid also when it arrives late, twice or in the wrong order. What the phone could not show goes to support (`/visits`). Apps are told in `accepts` what this server can read. Revision 0031.

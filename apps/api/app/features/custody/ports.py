@@ -1,7 +1,7 @@
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from app.features.custody.domain.chain import AccessRecord, ChainLink
@@ -61,6 +61,21 @@ class Evidence:
     """Support accepts an event that was refused before."""
 
 
+@dataclass(frozen=True)
+class ToldVisit:
+    """What a rider's phone said about one stop, and whom it speaks for. told is None from an app
+    that says only why."""
+
+    event_id: UUID
+    rider_id: UUID | None
+    organisation_id: UUID
+    reason: str
+    ended_at: datetime
+    told: Mapping[str, Any] | None = field(repr=False)
+    after_hand_on: bool = False
+    """The rider had handed the parcel on by then, as far as two clocks can say."""
+
+
 class LockedParcel(Protocol):
     """One parcel, held until the transaction ends. Each command saves and records itself."""
 
@@ -105,9 +120,10 @@ class LockedParcel(Protocol):
     def refused(self, reason: str, event_id: UUID) -> bool:
         """The recipient does not want it. False when nobody was offering it to them."""
 
-    def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
-        """The rider who has the parcel was at the door in vain. False when the parcel was not on
-        its way to a door with them."""
+    def visit_failed(self, visit: ToldVisit) -> bool:
+        """A rider who has the parcel, or had it, was at the door in vain. It is written down in
+        any case. False when it counts for nothing: the parcel was not going to a door, or its end
+        came first."""
 
 
 class Parcels(Protocol):
@@ -252,6 +268,12 @@ class Outcomes(Protocol):
 
 class Chain(Protocol):
     def add(self, link: ChainLink) -> None: ...
+
+    def has_ridden(self, parcel_id: UUID, rider_id: UUID) -> bool:
+        """Whether this rider ever had the parcel, by what was applied."""
+
+    def handed_on_at(self, parcel_id: UUID, rider_id: UUID) -> datetime | None:
+        """When they last gave it away."""
 
     def log_access(self, record: AccessRecord) -> None: ...
 

@@ -419,6 +419,14 @@ class DirectoryEntry:
     schedule: Schedule
 
 
+def map_place_of(session: Session, location_id: UUID) -> tuple[float, float] | None:
+    """Latitude and longitude."""
+    row = LocationRow
+    statement = select(row.latitude, row.longitude).where(row.id == location_id)
+    found = session.execute(within(statement, row, Scope.all_organisations())).first()
+    return (found.latitude, found.longitude) if found else None
+
+
 def directory(session: Session, locations: Collection[UUID], at: datetime) -> list[DirectoryEntry]:
     """Three queries, however many locations are asked for. Unknown ids are left out. Free space
     is not looked at."""

@@ -465,6 +465,16 @@ def _address_cards(
     }
 
 
+def pin_of(session: Session, address_id: UUID) -> tuple[float, float] | None:
+    """Latitude and longitude, when the seller put the address on the map."""
+    row = AddressRow
+    statement = select(row.pin_latitude, row.pin_longitude).where(row.id == address_id)
+    found = session.execute(within(statement, row, Scope.all_organisations())).first()
+    if found is None or found.pin_latitude is None or found.pin_longitude is None:
+        return None
+    return found.pin_latitude, found.pin_longitude
+
+
 EVERY_PARCEL = Scope.all_organisations()
 
 

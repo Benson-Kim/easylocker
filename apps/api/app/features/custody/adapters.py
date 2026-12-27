@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Delete, Select, Update
@@ -350,6 +350,21 @@ class SqlChain:
             )
         )
         self._session.flush()
+
+    def has_ridden(self, parcel_id: UUID, rider_id: UUID) -> bool:
+        row = CustodyEventRow
+        took = exists().where(
+            row.parcel_id == parcel_id, row.to_kind == "RIDER", row.to_id == rider_id
+        )
+        return bool(self._session.scalar(within(select(took), row, EVERYWHERE)))
+
+    def handed_on_at(self, parcel_id: UUID, rider_id: UUID) -> datetime | None:
+        row = CustodyEventRow
+        statement = select(func.max(row.occurred_at)).where(
+            row.parcel_id == parcel_id, row.from_kind == "RIDER", row.from_id == rider_id
+        )
+        found: datetime | None = self._session.scalar(within(statement, row, EVERYWHERE))
+        return found
 
     def log_access(self, record: AccessRecord) -> None:
         self._session.add(

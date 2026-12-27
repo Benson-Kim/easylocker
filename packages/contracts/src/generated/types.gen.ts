@@ -6,6 +6,17 @@ export type WaiveReason =
   | "OTHER";
 
 /**
+ * Tries
+ * What the visit did to the recipient's tries. The parcel decides it, never this feature.
+ */
+export type Tries =
+  | "USED"
+  | "KEPT"
+  | "SAME_VISIT"
+  | "NOT_COUNTED"
+  | "GIVEN_BACK";
+
+/**
  * SuspensionReason
  * Why a device is on hold. LEFT is what the server writes when its person's work ended.
  */
@@ -142,7 +153,9 @@ export type Permission =
   | "statements.read"
   | "users.manage"
   | "users.read"
-  | "vehicles.read";
+  | "vehicles.read"
+  | "visits.decide"
+  | "visits.read";
 
 /**
  * PayeeKind
@@ -150,6 +163,12 @@ export type Permission =
  * chooses in a menu of its own.
  */
 export type PayeeKind = "TILL" | "POCHI";
+
+/**
+ * Pay
+ * Whether the rider is owed for it. How much is never said here.
+ */
+export type Pay = "DUE" | "NOT_DUE" | "LOOK" | "WITH_ANOTHER";
 
 /** OrganisationStatus */
 export type OrganisationStatus = "pending" | "active" | "suspended" | "closed";
@@ -697,6 +716,11 @@ export interface ArmedParcel {
 
 /** BatchAnswer */
 export interface BatchAnswer {
+  /**
+   * Accepts
+   * Newer forms this server can read. A device sends one only after it was told so here, and until then the older form.
+   */
+  accepts: string[];
   /**
    * Acknowledged Through
    * Every number up to it is held. Only these may be deleted from the device.
@@ -1575,6 +1599,14 @@ export interface ErrorDetail {
    * What to quote to support: two groups of four, such as E9TR 4K7M.
    */
   reference: string;
+}
+
+/** Evidence */
+export interface Evidence {
+  /** Kind */
+  kind: "PHOTO" | "SIGNATURE";
+  /** Sha256 */
+  sha256: string;
 }
 
 /** ExceptionItem */
@@ -5032,6 +5064,261 @@ export interface TillView {
    * 0 while there is no till.
    */
   version: number;
+}
+
+/** VisitDecision */
+export interface VisitDecision {
+  /** Pay */
+  pay: "DUE" | "NOT_DUE";
+  /**
+   * Reason
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  reason: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+  /**
+   * Was There
+   * False gives the recipient the try back. It is then not paid.
+   * @default true
+   */
+  was_there?: boolean;
+}
+
+/**
+ * VisitItem
+ * What a rider's phone told of a stop where nobody took the parcel. Times, wait, calls and
+ * distance are as the phone said, unless the server could measure the distance itself.
+ */
+export interface VisitItem {
+  /** Accuracy M */
+  accuracy_m: number | null;
+  /**
+   * Arrived At
+   * Null when the phone's clock said something that cannot be true.
+   */
+  arrived_at: string | null;
+  /**
+   * Call Results
+   * What the rider said about each call. The app only opens the dialler.
+   */
+  call_results: ("CONNECTED" | "NO_ANSWER" | "OFF" | "DIALLER")[];
+  /** Calls */
+  calls: number | null;
+  /**
+   * Created At
+   * When the server heard of it.
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided Because */
+  decided_because: string | null;
+  /**
+   * Distance M
+   * From the place on the map. Null when not known.
+   */
+  distance_m: number | null;
+  /**
+   * Ended At
+   * @format date-time
+   */
+  ended_at: string;
+  /** Evidence */
+  evidence: Evidence[];
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Left Because */
+  left_because: "RAIN" | "LATE" | "OTHER" | null;
+  /**
+   * Missing
+   * Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then.
+   */
+  missing:
+    | (
+        | "LEFT_EARLY"
+        | "NO_CLAIM"
+        | "NOT_SAID"
+        | "WAIT"
+        | "CALLS"
+        | "FAR"
+        | "HANDED_ON"
+      )[]
+    | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** `LOOK` waits for a person, `WITH_ANOTHER` is paid with a visit just before or after it. Not shown to the seller. Never an amount. */
+  pay: Pay | null;
+  /** Reason */
+  reason:
+    | "NOT_FOUND"
+    | "NOT_ANSWERING"
+    | "REFUSED"
+    | "UNSAFE"
+    | "CLOSED"
+    | "PAYMENT_NOT_ANSWERED"
+    | "LEFT_EARLY";
+  /**
+   * Rider Id
+   * Not shown to the seller.
+   */
+  rider_id: string | null;
+  /** `USED` and `KEPT` count for themselves. `SAME_VISIT` came right after another. `NOT_COUNTED` was no visit to a door, or came after the end. */
+  tries: Tries;
+  /** Version */
+  version: number;
+  /**
+   * Visit Id
+   * The same for every parcel of one stop. Null from an earlier app.
+   */
+  visit_id: string | null;
+  /** Waited Ms */
+  waited_ms: number | null;
+}
+
+/** VisitPage */
+export interface VisitPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: VisitItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/**
+ * VisitTermsView
+ * What a rider does before they leave, so that nobody has to ask afterwards.
+ */
+export interface VisitTermsView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Calls */
+  calls: number;
+  /** Near M */
+  near_m: number;
+  /** Seller Answer Ms */
+  seller_answer_ms: number;
+  /** Wait Ms */
+  wait_ms: number;
+}
+
+/** VisitView */
+export interface VisitView {
+  /** Accuracy M */
+  accuracy_m: number | null;
+  /**
+   * Arrived At
+   * Null when the phone's clock said something that cannot be true.
+   */
+  arrived_at: string | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Call Results
+   * What the rider said about each call. The app only opens the dialler.
+   */
+  call_results: ("CONNECTED" | "NO_ANSWER" | "OFF" | "DIALLER")[];
+  /** Calls */
+  calls: number | null;
+  /**
+   * Created At
+   * When the server heard of it.
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided Because */
+  decided_because: string | null;
+  /**
+   * Distance M
+   * From the place on the map. Null when not known.
+   */
+  distance_m: number | null;
+  /**
+   * Ended At
+   * @format date-time
+   */
+  ended_at: string;
+  /** Evidence */
+  evidence: Evidence[];
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Left Because */
+  left_because: "RAIN" | "LATE" | "OTHER" | null;
+  /**
+   * Missing
+   * Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then.
+   */
+  missing:
+    | (
+        | "LEFT_EARLY"
+        | "NO_CLAIM"
+        | "NOT_SAID"
+        | "WAIT"
+        | "CALLS"
+        | "FAR"
+        | "HANDED_ON"
+      )[]
+    | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** `LOOK` waits for a person, `WITH_ANOTHER` is paid with a visit just before or after it. Not shown to the seller. Never an amount. */
+  pay: Pay | null;
+  /** Reason */
+  reason:
+    | "NOT_FOUND"
+    | "NOT_ANSWERING"
+    | "REFUSED"
+    | "UNSAFE"
+    | "CLOSED"
+    | "PAYMENT_NOT_ANSWERED"
+    | "LEFT_EARLY";
+  /**
+   * Rider Id
+   * Not shown to the seller.
+   */
+  rider_id: string | null;
+  /** `USED` and `KEPT` count for themselves. `SAME_VISIT` came right after another. `NOT_COUNTED` was no visit to a door, or came after the end. */
+  tries: Tries;
+  /** Version */
+  version: number;
+  /**
+   * Visit Id
+   * The same for every parcel of one stop. Null from an earlier app.
+   */
+  visit_id: string | null;
+  /** Waited Ms */
+  waited_ms: number | null;
 }
 
 /** WaiverRequest */
@@ -9207,5 +9494,112 @@ export namespace StaffConflicts {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = StaffConflictPageView;
+  }
+}
+
+export namespace VisitTerms {
+  /**
+   * No description
+   * @tags visits
+   * @name ReadVisitTermsVisitTermsGet
+   * @summary Read Visit Terms
+   * @request GET:/visit-terms
+   * @secure
+   */
+  export namespace ReadVisitTermsVisitTermsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = VisitTermsView;
+  }
+}
+
+export namespace Visits {
+  /**
+   * @description A rider's own, those of a carrier's riders, those to a seller's buyers, or all.
+   * @tags visits
+   * @name ListVisitsVisitsGet
+   * @summary List Visits
+   * @request GET:/visits
+   * @secure
+   */
+  export namespace ListVisitsVisitsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Parcel Id */
+      parcel_id?: string | null;
+      /** Pay */
+      pay?: Pay | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = VisitPage;
+  }
+
+  /**
+   * No description
+   * @tags visits
+   * @name ReadVisitVisitsVisitIdGet
+   * @summary Read Visit
+   * @request GET:/visits/{visit_id}
+   * @secure
+   */
+  export namespace ReadVisitVisitsVisitIdGet {
+    export type RequestParams = {
+      /**
+       * Visit Id
+       * @format uuid
+       */
+      visitId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = VisitView;
+  }
+
+  /**
+   * @description For a visit that the phone could not settle, or one that somebody says never happened. It can be decided again, until a try was given back.
+   * @tags visits
+   * @name DecideVisitVisitsVisitIdDecidePost
+   * @summary Decide Visit
+   * @request POST:/visits/{visit_id}/decide
+   * @secure
+   */
+  export namespace DecideVisitVisitsVisitIdDecidePost {
+    export type RequestParams = {
+      /**
+       * Visit Id
+       * @format uuid
+       */
+      visitId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = VisitDecision;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = VisitView;
   }
 }

@@ -23,10 +23,12 @@ from app.features.pay_on_delivery.router import router as pay_on_delivery_router
 from app.features.pay_on_delivery.wiring import PayeePartners
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import ROUTERS as SETTING_ROUTERS
+from app.features.visits.router import router as visits_router
 from app.partners import (
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
     PAYEE_PARTNERS,
+    VISIT_PARTNERS,
     custody_partners,
     supply_partners,
 )
@@ -59,6 +61,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     custody_router,
     access_grants_router,
     approvals_router,
+    visits_router,
 )
 
 
@@ -104,6 +107,7 @@ def create_app(
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
+        app.state.visit_partners = VISIT_PARTNERS
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

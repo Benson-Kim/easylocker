@@ -23,6 +23,8 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `IN_TRANSIT` | apply `TRANSFER` to destination point | Capacity hold exists at that location | `AT_POINT`; `RETURNING` when a return leg is open, with no `pickup_deadline` | Custody applier | `ParcelAtPoint`, sets `pickup_deadline`; `ParcelReturning` |
 | `IN_TRANSIT` | apply `DEPOSIT` | Reserved compartment; door events present | `IN_LOCKER` | Custody applier | `ParcelInLocker`, sets `pickup_deadline` |
 | `OUT_FOR_DELIVERY`, `IN_TRANSIT` | `record_failed_attempt` | The destination is a door, a rider has the parcel, no return leg is open. Reason from the closed list below | `IN_TRANSIT` | Rider, through their device (`ATTEMPT_FAILED`) | `DeliveryAttemptFailed` |
+| `OUT_FOR_DELIVERY`, `IN_TRANSIT`, `AT_HUB` | `record_late_visit` | A rider who had the parcel and has handed it on tells of a visit before that. The destination is a door, no return leg is open | same | The same, later than the next hand-off | `DeliveryAttemptFailed` |
+| `OUT_FOR_DELIVERY`, `IN_TRANSIT`, `AT_HUB` | `give_a_try_back` | A failed visit used up a try, and support found out that nobody was at the door | same | Support (`POST /visits/{id}/decide`) | `TryGivenBack` |
 | `IN_TRANSIT`, `AT_HUB` | `accept_redelivery` | The last attempt was refused; recipient consent recorded at or after the refusal | same | Recipient, support with consent | `RedeliveryAccepted` |
 | `IN_TRANSIT` | `redirect` | Recipient consent recorded; new destination has capacity; no return leg open; a first parcel nobody has seen goes to a point | `IN_TRANSIT` (final leg replaced), or `AT_POINT` at once if that point already holds the parcel | Recipient, support with consent | `ParcelRedirected`; `ParcelAtPoint` on arrival |
 | `AT_HUB` | `redirect` to the place that has the parcel | The same. That place is a point or a desk and is open for parcels | `AT_POINT` | Support, who asked the recipient (`POST /parcels/{id}/collect-here`) | `ParcelRedirected`, `ParcelAtPoint` |
@@ -60,7 +62,7 @@ A failed visit has a reason:
 - `PAYMENT_NOT_ANSWERED` does not, when the recipient said before that they paid. Else it does.
 - `LEFT_EARLY` is a rider who broke the visit off: rain, the next parcel, no time. It uses up a try only while `delivery.left_early_counts` is on (off).
 
-`delivery.attempt_limit` (3) tries are all. Visits less than `delivery.hours_between_attempts` (4) apart are one visit. Visits that used up no try are counted apart (`uncounted_visits`). After as many of them our staff may send the parcel back; the seller cannot, because nothing says that the recipient failed.
+`delivery.attempt_limit` (3) tries are all. Visits less than `delivery.hours_between_attempts` (4) apart are one visit, in whatever order the server hears of them. Visits that used up no try are counted apart (`uncounted_visits`). After as many of them our staff may send the parcel back; the seller cannot, because nothing says that the recipient failed.
 
 Our own staff give a reason when they send a parcel back. The grounds still come from the parcel. A route is not sold when nobody has a price for the way back from each of its two areas.
 

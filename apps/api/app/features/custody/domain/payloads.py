@@ -129,6 +129,28 @@ EARLIER_FIELDS: Mapping[str, Fields] = MappingProxyType(
 must have approved in their own sessions all the same. For PUT_BACK it says no reason, which is
 enough from a counter or a locker, where the parcel stays in one place."""
 
+WHY_LEFT_EARLY = ("RAIN", "LATE", "OTHER")
+_VISIT = _record(
+    {
+        "id": _id,
+        "arrived_at_ms": _whole(0),
+        "waited_ms": _whole(0),
+        "has_number": _flag,
+        "calls": _list_of(
+            _record(
+                {
+                    "at_ms": _whole(0),
+                    "result": _among("CONNECTED", "NO_ANSWER", "OFF", "DIALLER"),
+                }
+            )
+        ),
+        "left_because": _maybe(_among(*WHY_LEFT_EARLY)),
+        **{name: _MOVEMENT[name] for name in ("position", "distance_to_place_m", "evidence_refs")},
+    }
+)
+"""One stop of a rider. It is complete in itself, so nothing that arrives before or after it, or
+never, changes what it says."""
+
 PAYMENT_CLAIMED = "PAYMENT_CLAIMED"
 """A recipient told whoever holds the parcel that they paid the seller. It is what they said, not
 a payment."""
@@ -158,6 +180,7 @@ OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
                 "PAYMENT_NOT_ANSWERED",
                 "LEFT_EARLY",
             ),
+            "visit": _VISIT,
         },
         RECIPIENT_REFUSED: {
             "parcel_id": _id,
@@ -203,6 +226,22 @@ OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
         },
     }
 )
+
+
+EARLIER_OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
+    {
+        ATTEMPT_FAILED: {
+            name: check
+            for name, check in OBSERVATION_FIELDS[ATTEMPT_FAILED].items()
+            if name != "visit"
+        }
+    }
+)
+"""An earlier app says only why, so nobody can tell from it whether the rider waited."""
+
+ACCEPTS = ("ATTEMPT_FAILED.visit",)
+"""What a device may send although an earlier release of this server would set it aside. A device
+that was never told so keeps to the older form."""
 
 
 @dataclass(frozen=True)
@@ -284,6 +323,17 @@ def read_payload(
             occurred_at_ms=occurred_at_ms,
         )
         return CustodyReport(event, payload)
-    if kind in OBSERVATION_FIELDS and _record(OBSERVATION_FIELDS[kind])(payload):
-        return Observation(kind, payload)
-    return None
+    known = (OBSERVATION_FIELDS.get(kind), EARLIER_OBSERVATION_FIELDS.get(kind))
+    if not any(_record(form)(payload) for form in known if form is not None):
+        return None
+    if kind == ATTEMPT_FAILED and not _says_why_left(payload):
+        return None
+    return Observation(kind, payload)
+
+
+def _says_why_left(payload: Mapping[str, Any]) -> bool:
+    visit = payload.get("visit")
+    if visit is None:
+        return True
+    left_early = payload["reason"] == "LEFT_EARLY"
+    return left_early is (visit["left_because"] is not None)
