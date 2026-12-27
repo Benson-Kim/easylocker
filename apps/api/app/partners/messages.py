@@ -2,9 +2,10 @@
 sending, and which code goes into a text."""
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from types import MappingProxyType
 from typing import Any
 from uuid import UUID
 
@@ -37,7 +38,13 @@ from app.features.messages.wiring import (
     safe_name,
     telling,
 )
-from app.features.parcels.ports import PlaceLost
+from app.features.parcels.ports import (
+    PlaceLost,
+    PlaceNews,
+    PutBackParcel,
+    RefusedParcel,
+    SealedParcel,
+)
 from app.features.parcels.queries import (
     ParcelToTellAbout,
     parcels_on_their_way,
@@ -67,8 +74,11 @@ logger = logging.getLogger(__name__)
 LONGEST_PLACE = 24
 DIGITS_SHOWN = 5
 NUMBERS_LISTED = 3
+OUT_OF_ORDER = ("OFFLINE", "FAULT", "SUSPENDED")
+"""No time runs out at a place in one of these states."""
 LAST_DAY_IS_NEAR = timedelta(hours=36)
 SOMEBODY = {"en": "your seller", "sw": "muuzaji wako"}
+NOTHING: Mapping[str, Any] = MappingProxyType({})
 A_SHOP = {"en": "the pickup shop", "sw": "duka la kuchukua"}
 
 
@@ -147,19 +157,25 @@ class WhatIsTrue:
         if kind is Kind.PAY_SELLER:
             is_open = paid is not None and paid.status is CodStatus.EXPECTED
             amount = _money(parcel.pay_on_delivery, parcel.currency)
-            return {"amount": amount} if parcel.is_there and is_open else None
+            if not parcel.is_there or not is_open:
+                return None
+            return {"amount": amount, "sealed": "sealed" if parcel.is_sealed else None}
         if kind is Kind.LAST_DAY:
             return self._last_day(parcel)
         if kind in {Kind.LATE, Kind.LATE_TO_BUYERS}:
             return self._late(message)
         if kind is Kind.GOING_BACK:
-            return {} if parcel.goes_back else None
+            return {} if parcel.goes_back and not parcel.was_refused else None
         if kind is Kind.CODE_LOCKED:
             return {} if locked_since(self._session, parcel.id) else None
         if kind in {Kind.PAYMENT_ASKED, Kind.PAYMENT_REMINDER, Kind.PAYMENT_WAITS}:
             return {} if paid is not None and paid.waits_for_answer else None
         if kind is Kind.PLACE_LOST:
             return {} if parcel.is_with_the_seller else None
+        if kind is Kind.SEALED:
+            return {} if parcel.is_with_the_seller or parcel.is_on_its_way else None
+        if kind in {Kind.PLACE_OUT, Kind.PLACE_BACK}:
+            return self._place(parcel) if parcel.is_there else None
         return {}
 
     def _code(self, message: Any, parcel: ParcelToTellAbout) -> dict[str, Any] | None:
@@ -179,7 +195,12 @@ class WhatIsTrue:
         until = parcel.pickup_deadline
         if not parcel.is_there or parcel.time_stands_still or until is None:
             return None
+        if parcel.destination_location_id is None:
+            return None
         if not self._now < until <= self._now + LAST_DAY_IS_NEAR:
+            return None
+        place = directory(self._session, [parcel.destination_location_id], self._now)
+        if any(entry.status in OUT_OF_ORDER for entry in place):
             return None
         return {**self._place(parcel), "until": until}
 
@@ -349,14 +370,62 @@ class QueuedSignInMessages:
         )
 
 
-class QueuedSellerNotices:
+GOODS = {
+    "COSMETICS": {"en": "cosmetics", "sw": "vipodozi"},
+    "UNDERWEAR": {"en": "underwear", "sw": "nguo za ndani"},
+    "FOOD_SUPPLEMENTS": {"en": "food supplements", "sw": "virutubisho"},
+    "HYGIENE": {"en": "hygiene goods", "sw": "bidhaa za usafi"},
+}
+REFUSED_BECAUSE = {
+    "NOT_ORDERED": {"en": "not what they ordered", "sw": "si alichoagiza"},
+    "DAMAGED": {"en": "it is damaged", "sw": "kimeharibika"},
+    "CHANGED_MIND": {"en": "they do not want it now", "sw": "hakitaki tena"},
+}
+
+
+class QueuedParcelNotices:
     def __init__(self, uow: UnitOfWork) -> None:
         self._uow = uow
 
     def place_lost(self, notice: PlaceLost, *, event_id: UUID) -> None:
-        for person_id in _people_of(self._uow, notice.seller_id):
-            about = About(notice.parcel_id, (), notice.seller_id, person_id)
-            draft = Draft(f"place_lost:{event_id}:{person_id}", Kind.PLACE_LOST, about)
+        self._to_seller(notice.seller_id, notice.parcel_id, Kind.PLACE_LOST, event_id)
+
+    def refused(self, notice: RefusedParcel, *, event_id: UUID) -> None:
+        reason = {"reason": REFUSED_BECAUSE[notice.reason]}
+        self._to_recipient(notice.parcel_id, Kind.REFUSED, event_id)
+        self._to_seller(notice.seller_id, notice.parcel_id, Kind.REFUSED_BY_BUYER, event_id, reason)
+
+    def put_back(self, notice: PutBackParcel, *, event_id: UUID) -> None:
+        self._to_recipient(notice.parcel_id, Kind.PUT_BACK, event_id)
+
+    def sealed(self, notice: SealedParcel, *, event_id: UUID) -> None:
+        fields = {"goods": GOODS[notice.goods]}
+        self._to_recipient(notice.parcel_id, Kind.SEALED, event_id, fields)
+
+    def place_news(self, news: PlaceNews, *, event_id: UUID) -> None:
+        if news.collect_by is None:
+            self._to_recipient(news.parcel_id, Kind.PLACE_OUT, event_id)
+        else:
+            until = {"until": news.collect_by}
+            self._to_recipient(news.parcel_id, Kind.PLACE_BACK, event_id, until)
+
+    def _to_recipient(
+        self, parcel_id: UUID, kind: Kind, event_id: UUID, fields: Mapping[str, Any] = NOTHING
+    ) -> None:
+        draft = Draft(f"{kind.value}:{event_id}", kind, About(parcel_id=parcel_id), fields)
+        telling(self._uow).tell(draft)
+
+    def _to_seller(
+        self,
+        seller_id: UUID,
+        parcel_id: UUID,
+        kind: Kind,
+        event_id: UUID,
+        fields: Mapping[str, Any] = NOTHING,
+    ) -> None:
+        for person_id in _people_of(self._uow, seller_id):
+            about = About(parcel_id, (), seller_id, person_id)
+            draft = Draft(f"{kind.value}:{event_id}:{person_id}", kind, about, fields)
             telling(self._uow).tell(draft)
 
 
@@ -388,7 +457,7 @@ class PaymentMessages:
         about = About(notice.parcel_id, (), notice.seller_id, notice.person_id)
         fields = {
             "amount": _money(notice.expected.amount, notice.expected.currency),
-            "till": notice.till_ends_in,
+            "till": notice.paid_to[-2:] if notice.paid_to else None,
             "said_at": notice.made_at if notice.was_heard_late else None,
         }
         draft = Draft(f"payment_asked:{message_id}", Kind.PAYMENT_ASKED, about, fields)

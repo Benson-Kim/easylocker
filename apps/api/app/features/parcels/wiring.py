@@ -1,7 +1,8 @@
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+from functools import partial
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -24,9 +25,20 @@ from app.features.parcels.commands.disclosure import DisclosureLog, Shown
 from app.features.parcels.commands.dispatching import DispatchHandler
 from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.commands.new_sellers import NewSellerLimits
+from app.features.parcels.commands.outages import (
+    PlaceOutages,
+    WaitingThere,
+    news_for_recipient,
+)
 from app.features.parcels.commands.places import PlaceKeeper, SecurePlaceHandler
 from app.features.parcels.commands.recipients import AddAddressHandler, RecipientHandler
 from app.features.parcels.commands.redirecting import CollectHereHandler
+from app.features.parcels.commands.refused import (
+    SendingRefusedBack,
+    put_back_notice,
+    refused_notice,
+    sealed_notice,
+)
 from app.features.parcels.commands.seller_limits import SellerLimitsHandler
 from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.policy import ParcelPolicy
@@ -36,15 +48,20 @@ from app.features.parcels.ports import (
     CodeStandings,
     LimitChanges,
     Locations,
+    Outages,
     Parties,
     PaymentStandings,
     PayOnDelivery,
     PlaceLost,
+    PlaceNews,
+    PutBackParcel,
     Quotes,
     RecipientStandings,
+    RefusedParcel,
     ReturnLegs,
     Riders,
     RulesOfSellers,
+    SealedParcel,
     Sellers,
     TrackingNumbers,
     VisitRulesInForce,
@@ -59,7 +76,10 @@ from app.features.parcels.queries import (
     RecipientQueries,
     SellerLimitQueries,
     overdue_for_collection,
+    refused_since,
+    waiting_at,
 )
+from app.features.settings.queries import DELIVERY_REFUSED_GOES_BACK_MINUTES, SqlSettingValues
 from app.shared.clock import Clock
 from app.shared.jobs import Job, job_context
 from app.shared.limits import RateLimiter
@@ -91,6 +111,7 @@ class ParcelPartners:
     codes: Callable[[Session, datetime], CodeStandings]
     visit_rules: Callable[[Session, datetime], VisitRulesInForce]
     arrivals: Callable[[UnitOfWork], Arrivals]
+    outages: Callable[[Session], Outages]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -161,6 +182,36 @@ def lost_place(uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID) -> Pl
         return None
     record = parcel.record
     return PlaceLost(UUID(record.seller_organisation_id), parcel_id, record.tracking_number.value)
+
+
+def place_outages(uow: UnitOfWork, partners: ParcelPartners) -> PlaceOutages:
+    return PlaceOutages(
+        uow.context,
+        parcels(uow),
+        WaitingThere(partial(waiting_at, uow.session)),
+        partners.outages(uow.session),
+        journal(uow),
+        uow.outbox,
+    )
+
+
+def refused_parcel(uow: UnitOfWork, parcel_id: UUID) -> RefusedParcel | None:
+    return refused_notice(parcels(uow), parcel_id)
+
+
+def put_back_parcel(uow: UnitOfWork, parcel_id: UUID) -> PutBackParcel | None:
+    return put_back_notice(parcels(uow), parcel_id)
+
+
+def sealed_parcel(uow: UnitOfWork, parcel_id: UUID) -> SealedParcel | None:
+    return sealed_notice(parcels(uow), parcel_id)
+
+
+def place_news(
+    uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID, *, is_back: bool
+) -> PlaceNews | None:
+    locations = partners.locations(uow.session, uow.context.now())
+    return news_for_recipient(parcels(uow), locations, parcel_id, is_back=is_back)
 
 
 def was_taken_in_after_all(uow: UnitOfWork, parcel_id: UUID) -> bool:
@@ -322,7 +373,27 @@ def parcel_jobs(partners: ParcelPartners) -> list[Job]:
                 expired += expiring(uow, partners).expire(parcel_id)
         return expired
 
-    return [Job("parcels.expire_overdue", expire_overdue)]
+    def send_refused_back(transactions: Transactions, clock: Clock) -> int:
+        with transactions.sessions() as session:
+            now = clock.now()
+            stays = SqlSettingValues(session).value(DELIVERY_REFUSED_GOES_BACK_MINUTES, now)
+            due = list(refused_since(session, now - timedelta(minutes=stays)))
+        sent = 0
+        for parcel_id in due:
+            with transactions.begin(job_context(clock)) as uow:
+                sent += SendingRefusedBack(
+                    uow.context,
+                    parcels(uow),
+                    partners.payment_standings(uow.session),
+                    partners.return_legs(uow.session, uow.context.now()),
+                    journal(uow),
+                ).send_back(parcel_id)
+        return sent
+
+    return [
+        Job("parcels.expire_overdue", expire_overdue),
+        Job("parcels.send_refused_back", send_refused_back),
+    ]
 
 
 def expiring(uow: UnitOfWork, partners: ParcelPartners) -> Expiring:
@@ -332,5 +403,6 @@ def expiring(uow: UnitOfWork, partners: ParcelPartners) -> Expiring:
         partners.locations(uow.session, uow.context.now()),
         partners.payment_standings(uow.session),
         partners.codes(uow.session, uow.context.now()),
+        partners.outages(uow.session),
         journal(uow),
     )

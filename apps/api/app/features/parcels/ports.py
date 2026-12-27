@@ -13,6 +13,7 @@ from app.features.parcels.domain.facts import (
     CustodyFacts,
     PaymentFacts,
     PayOnDeliveryStatus,
+    RefusalReason,
     VisitRules,
 )
 from app.features.parcels.domain.money import Money
@@ -20,9 +21,11 @@ from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.saved_recipient import SavedRecipient
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.seller_limits import SellerRecord
 from app.features.parcels.domain.values import Destination, DestinationKind, TrackingNumber
 from app.shared.scope import Scope
+from app.shared.secret import Secret
 from easylocker_rules import CustodyEvent, Holder, ParcelSize
 
 
@@ -266,13 +269,83 @@ class SellerNotices(Protocol):
     def place_lost(self, notice: PlaceLost, *, event_id: UUID) -> None: ...
 
 
+@dataclass(frozen=True)
+class PlaceNews:
+    """For the recipient of a parcel that waits at a place. collect_by is None while nobody can
+    rely on the place."""
+
+    parcel_id: UUID
+    tracking_number: str
+    phone: Secret = field(repr=False)
+    place: str
+    collect_by: datetime | None
+
+
+@dataclass(frozen=True)
+class RefusedParcel:
+    """For the seller and for the recipient. Both hear it, because one person wrote it down."""
+
+    parcel_id: UUID
+    seller_id: UUID
+    tracking_number: str
+    recipient_phone: Secret = field(repr=False)
+    reason: RefusalReason
+
+
+@dataclass(frozen=True)
+class SealedParcel:
+    parcel_id: UUID
+    tracking_number: str
+    phone: Secret = field(repr=False)
+    goods: SealedGoods
+
+
+@dataclass(frozen=True)
+class PutBackParcel:
+    """Whoever delivered it says that the recipient gave it back. Only the recipient knows."""
+
+    parcel_id: UUID
+    tracking_number: str
+    phone: Secret = field(repr=False)
+
+
+class RecipientNotices(Protocol):
+    """Joins a transaction and sends after it."""
+
+    def put_back(self, notice: PutBackParcel, *, event_id: UUID) -> None: ...
+
+    def refused(self, notice: RefusedParcel, *, event_id: UUID) -> None:
+        """To both of them."""
+
+    def sealed(self, notice: SealedParcel, *, event_id: UUID) -> None: ...
+
+    def place_news(self, news: PlaceNews, *, event_id: UUID) -> None: ...
+
+
+@dataclass(frozen=True)
+class PlaceOutage:
+    since: datetime
+    until: datetime
+    people_were_told: bool
+
+
+class Outages(Protocol):
+    def is_owed(self, location_id: UUID) -> bool:
+        """An outage goes on there, or is over and nobody was given the time back yet."""
+
+    def take(self, outage_id: UUID) -> PlaceOutage | None:
+        """Holds it. None when it goes on, or when the time was given back."""
+
+    def settle(self, outage_id: UUID, now: datetime) -> None: ...
+
+
 class PayOnDelivery(Protocol):
     """In the booking's own transaction."""
 
-    def payee_of(self, seller_id: UUID) -> str | None:
-        """The till that the seller's recipients pay to. None when none is on file."""
+    def has_payee(self, seller_id: UUID) -> bool:
+        """Whether it is on file where the seller's recipients pay. It is never taken away."""
 
-    def expect(self, record: ParcelRecord, payee: str) -> None:
+    def expect(self, record: ParcelRecord) -> None:
         """Writes down what is owed for a parcel that was just stored, and to whom."""
 
 

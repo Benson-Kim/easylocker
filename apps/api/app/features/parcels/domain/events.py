@@ -9,6 +9,7 @@ from app.features.parcels.domain.facts import (
     AttemptFailure,
     CancelReason,
     DisputeReason,
+    RefusalReason,
     ReturnReason,
 )
 from app.features.parcels.domain.legs import LegClosure, LegFailure, LegStatus
@@ -170,6 +171,11 @@ class ParcelInLocker(ParcelEvent):
     location_id: str
     compartment_id: str
     pickup_deadline: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
+class RecipientRefusedParcel(ParcelEvent):
+    reason: RefusalReason
 
 
 @dataclass(frozen=True, kw_only=True)

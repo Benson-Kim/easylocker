@@ -20,6 +20,9 @@ ALLOWED_FROM: Mapping[LocationStatus, frozenset[LocationStatus]] = MappingProxyT
     }
 )
 ACTIVATED_FROM = frozenset({_S.PLANNED, _S.INACTIVE, _S.SUSPENDED})
+STANDS_STILL = frozenset({_S.OFFLINE, _S.FAULT, _S.SUSPENDED})
+"""Nobody loses time to collect a parcel from a location in one of these."""
+PEOPLE_ARE_TOLD = frozenset({_S.FAULT, _S.SUSPENDED})
 INTERIM_FROM = frozenset({_S.PLANNED, _S.INACTIVE})
 """A suspended location had a record that lapsed. Only a new record opens it again."""
 
@@ -68,6 +71,15 @@ class Location:
     @property
     def accepts_new_parcels(self) -> bool:
         return self.status is _S.ACTIVE
+
+    @property
+    def time_stands_still(self) -> bool:
+        return self.status in STANDS_STILL
+
+    @property
+    def people_are_told(self) -> bool:
+        """A location out of contact is often back in minutes, and may still hand parcels over."""
+        return self.status in PEOPLE_ARE_TOLD
 
     @property
     def closes_when_empty(self) -> bool:

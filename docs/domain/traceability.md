@@ -89,7 +89,7 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 | README work item | Status | Entity | Command | Prompt |
 |---|---|---|---|---|
 | Payment gateway for contactless and card | Changed: M-Pesa first (ADR 0001, 0013); card behind the same port, **deferred** | `payment`, `payment_event` | `PaymentGateway` port | P28 |
-| `refundable_value` handling | Changed (ADR 0003): paid to the seller's own till, recorded, never held | `cod_record`, `seller_profile` | `Expecting`, `Claiming`, `Answering`, `Chasing`, `TillCommands` | P29 |
+| `refundable_value` handling | Changed (ADR 0003): paid to the seller's own till or Pochi number, recorded, never held | `cod_record`, `seller_profile` | `Expecting`, `Claiming`, `Answering`, `Chasing`, `PayeeCommands` | P29 |
 | Payment status reconciliation job | Kept: status query for `UNKNOWN` | `payment` | `ResolveUnknownPayments` | P28 |
 | Monthly lease invoices | Kept | `invoice`, `invoice_line` | `RunInvoices` | P38 |
 | Late penalties and reminders | Kept; formulas are settings | `setting` | `ApplyPenalties` | P38 |

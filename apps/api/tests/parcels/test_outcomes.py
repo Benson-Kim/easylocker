@@ -784,6 +784,7 @@ STATE_FOR = {
     "accept_redelivery": "IN_TRANSIT",
     "redirect": "IN_TRANSIT",
     "record_failed_attempt": "OUT_FOR_DELIVERY",
+    "refuse": "AT_POINT",
     "open_dispute": "AT_POINT",
     "extend_deadline": "AT_POINT",
     "expire": "AT_POINT",

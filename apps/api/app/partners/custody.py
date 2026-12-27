@@ -23,7 +23,9 @@ from app.features.parcels.domain.facts import (
     PaymentFacts,
     Resumption,
 )
+from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
+from app.features.parcels.domain.quote import LegPlan
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.ports import (
     ParcelRepository,
@@ -32,6 +34,7 @@ from app.features.parcels.ports import (
     VisitRulesInForce,
 )
 from app.features.parcels.wiring import journal, parcels
+from app.partners.returns import where_it_is
 from app.shared.uow import UnitOfWork
 from easylocker_rules import CustodyEvent, Decision, Holder, ParcelSize
 from easylocker_rules import Parcel as RuleParcel
@@ -206,10 +209,19 @@ class ParcelInHand:
         now = self._uow.context.now()
         try:
             self._parcel.attach_case(str(case_id), now)
-            self._parcel.resolve_dispute_and_resume(str(case_id), Resumption(), now)
+            again = self._leg_to_go_on()
+            self._parcel.resolve_dispute_and_resume(str(case_id), Resumption(final_leg=again), now)
         except ParcelError as error:
             _give_up(error)
         self._record("parcel.dispute_resolved", case_id)
+
+    def _leg_to_go_on(self) -> LegPlan | None:
+        """A rider who took it back at the door goes there again, at no cost to the seller."""
+        record = self._parcel.record
+        if record.holder.kind != "RIDER" or record.route.open_legs:
+            return None
+        free = Money.zero(record.price.total.currency)
+        return LegPlan(str(uuid4()), "FINAL", where_it_is(record), record.destination.place, free)
 
     def go_back(self, case_id: UUID) -> None:
         """Nothing is left to do when it is on its way back already."""
@@ -237,6 +249,14 @@ class ParcelInHand:
 
     def payment_claimed(self, event_id: UUID, made_at: datetime) -> None:
         self._facts.claims(self._uow).paid(UUID(self._parcel.id), event_id, made_at)
+
+    def refused(self, reason: str, event_id: UUID) -> bool:
+        try:
+            self._parcel.refuse(reason, self._uow.context.now())  # type: ignore[arg-type]
+        except RefusedError:
+            return False
+        self._record("parcel.refused", event_id)
+        return True
 
     def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
         now, said_paid = self._uow.context.now(), self._payments.claimed_before

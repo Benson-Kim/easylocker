@@ -254,7 +254,7 @@ const ROUTES: readonly Route[] = [
     required: true,
     reporters: ["RELEASING"],
   }),
-  route("PUT_BACK", ["RECIPIENT"], ["LOCATION", "COMPARTMENT"], {
+  route("PUT_BACK", ["RECIPIENT"], ["RIDER", "LOCATION", "COMPARTMENT"], {
     purpose: null,
     required: false,
     reporters: ["RECEIVING"],

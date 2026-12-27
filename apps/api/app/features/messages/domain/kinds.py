@@ -26,6 +26,11 @@ class Kind(str, Enum):
     PAYMENT_WAIVED = "payment_waived"
     MONEY_TO_COME_BACK = "money_to_come_back"
     MONEY_SAID_REPAID = "money_said_repaid"
+    SEALED = "sealed"
+    REFUSED = "refused"
+    PUT_BACK = "put_back"
+    PLACE_OUT = "place_out"
+    PLACE_BACK = "place_back"
 
     CODE_FOR_PICK_UP = "code_for_pick_up"
     CODE_FOR_RETURN = "code_for_return"
@@ -34,6 +39,7 @@ class Kind(str, Enum):
     PAYMENT_REMINDER = "payment_reminder"
     MONEY_TO_PAY_BACK = "money_to_pay_back"
     PLACE_LOST = "place_lost"
+    REFUSED_BY_BUYER = "refused_by_buyer"
 
     SIGN_IN_CODE = "sign_in_code"
     PASSWORD_CHANGED = "password_changed"  # noqa: S105
@@ -64,6 +70,10 @@ CAN_WAIT = frozenset(
         Kind.MONEY_SAID_REPAID,
         Kind.MONEY_TO_PAY_BACK,
         Kind.PLACE_LOST,
+        Kind.PLACE_OUT,
+        Kind.PLACE_BACK,
+        Kind.SEALED,
+        Kind.REFUSED_BY_BUYER,
     }
 )
 """Nobody stands at a counter for these, so they do not wake anybody."""

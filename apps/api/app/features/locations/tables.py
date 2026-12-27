@@ -134,6 +134,34 @@ class ActivationRequestRow(Identified, Versioned, OrganisationOwned, Updated, Ba
     decided_at: Mapped[datetime | None]
 
 
+class OutageRow(Identified, Guarded, Base):
+    """A time when nobody could rely on collecting there. time_returned_at is set once the parcels
+    that waited there had it added to theirs."""
+
+    __tablename__ = "location_outage"
+    __table_args__ = (
+        CheckConstraint("ended_at >= started_at", name="ended"),
+        CheckConstraint("time_returned_at IS NULL OR ended_at IS NOT NULL", name="returned"),
+        Index(
+            "uq_location_outage_open",
+            "location_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        Index(
+            "ix_location_outage_owed",
+            "location_id",
+            postgresql_where=text("time_returned_at IS NULL"),
+        ),
+    )
+
+    location_id: Mapped[UUID] = mapped_column(ForeignKey("location.id"))
+    started_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    people_told: Mapped[bool]
+    time_returned_at: Mapped[datetime | None]
+
+
 class OpeningHoursRow(Identified, Created, Base):
     """One schedule_version of a location is its whole week. Only the location's current version
     counts."""

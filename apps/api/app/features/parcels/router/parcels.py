@@ -12,6 +12,7 @@ from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.domain.facts import CancelReason, StaffReason
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.refused_goods import RefusedGoods, RefusedGoodsAnswer
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.values import Destination, DestinationKind
 from app.features.parcels.queries import ParcelFilter
 from app.features.parcels.router.fields import (
@@ -127,6 +128,11 @@ class NewBooking(RequestModel):
     )
     accepts_prohibited_items_rule: Annotated[bool, Field(strict=True)]
     pay_on_delivery: Amount
+    sealed_goods: SealedGoods | None = Field(
+        default=None,
+        description="Only for goods that nobody can use once they were opened. The recipient is"
+        " told now that they cannot look inside before they pay. Everybody else can.",
+    )
 
     def command(self) -> BookParcel:
         return BookParcel(
@@ -147,6 +153,7 @@ class NewBooking(RequestModel):
                 self.refused_goods.list_version, self.refused_goods.contains
             ),
             drop_off_location_id=self.drop_off_location_id,
+            sealed_goods=self.sealed_goods,
         )
 
 
@@ -255,7 +262,8 @@ def book(
     """Refused with `price_changed` when the price moved: `details` then holds the new quote_id
     and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when
     the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was
-    told that too often. Refused with `till_needed` when the seller has no till on file yet.
+    told that too often. Refused with `till_needed` when the seller has no
+    till or Pochi number on file yet.
 
     A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and
     `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the

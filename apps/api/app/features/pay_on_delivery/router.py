@@ -3,12 +3,13 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, Header, Query, Request
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.features.pay_on_delivery.commands.answering import Answer, Waiver
+from app.features.pay_on_delivery.commands.payee import SetPayee
 from app.features.pay_on_delivery.commands.settling import Settle
-from app.features.pay_on_delivery.commands.till import SetTill
+from app.features.pay_on_delivery.domain.payee import PayeeKind
 from app.features.pay_on_delivery.domain.record import (
     Channel,
     CodStatus,
@@ -17,23 +18,34 @@ from app.features.pay_on_delivery.domain.record import (
     WaiveReason,
 )
 from app.features.pay_on_delivery.wiring import (
-    TillPartners,
+    CounterPartners,
+    PayeePartners,
     answering,
     pay_on_delivery_queries,
+    payee_commands,
+    payment_at_the_counter,
     settling,
     show_payment,
     show_payments,
-    till_commands,
 )
 from app.shared.access import Permission
-from app.shared.http.access import requires
+from app.shared.errors import Unauthenticated
+from app.shared.http.access import requires, signed_by_a_device
 from app.shared.http.actor import PresentedToken
-from app.shared.http.dependencies import Paging, RequestModel
+from app.shared.http.dependencies import CurrentKernel, Paging, RawBody, RequestModel
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
-from app.shared.http.writes import Latest, Replay, SignedInWrites, Writes, replays
+from app.shared.http.writes import (
+    EventIntake,
+    Latest,
+    Replay,
+    SignedInWrites,
+    Writes,
+    event_intake_from,
+    replays,
+)
 from app.shared.ports import Subject
-from app.shared.request_context import RequestContext
+from app.shared.request_context import Actor, RequestContext
 from app.shared.uow import UnitOfWork
 
 router = APIRouter(prefix="/pay-on-delivery", tags=["pay on delivery"])
@@ -41,17 +53,31 @@ router = APIRouter(prefix="/pay-on-delivery", tags=["pay on delivery"])
 Version = Annotated[int, Field(ge=1, le=2_147_483_646, strict=True)]
 
 
-def connected_partners(request: Request) -> TillPartners:
-    partners: TillPartners = request.app.state.till_partners
+def connected_partners(request: Request) -> PayeePartners:
+    partners: PayeePartners = request.app.state.payee_partners
     return partners
 
 
-Partners = Annotated[TillPartners, Depends(connected_partners)]
+Partners = Annotated[PayeePartners, Depends(connected_partners)]
+
+
+class PayeeShown(BaseModel):
+    """Where recipients pay the seller. The seller typed it, and nobody has checked it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: PayeeKind
+    public_number: str | None = Field(
+        description="The till. Null for a Pochi number, which is somebody's phone number."
+    )
+    ends_in: str = Field(description="The last two digits, to tell two apart.")
+    registered_name: str | None = Field(
+        description="As the seller typed it. Null on a till that was set without one."
+    )
 
 
 class PaymentItem(BaseModel):
-    """A recipient pays `payee_till`, which is the seller's own till as it was at booking. Nobody
-    has checked whose till it is."""
+    """A recipient pays `payee`, which is the seller's own as it was at booking."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -66,7 +92,10 @@ class PaymentItem(BaseModel):
     amount: Decimal
     currency: str
     payee_till: str | None = Field(
-        description="None on a parcel that was booked before tills were kept."
+        description="The older form of `payee`: null for a Pochi number too."
+    )
+    payee: PayeeShown | None = Field(
+        description="Null on a parcel that was booked before payees were kept."
     )
     created_at: datetime
     claimed_at: datetime | None = Field(
@@ -167,14 +196,39 @@ class NewTill(RequestModel):
     """version is 0 when there is none yet."""
 
     version: Annotated[int, Field(ge=0, le=2_147_483_646, strict=True)]
-    till: Annotated[str, Field(min_length=1, max_length=20, examples=["55 501"])]
+    kind: PayeeKind = PayeeKind.TILL
+    till: Annotated[
+        str,
+        Field(
+            min_length=1,
+            max_length=20,
+            examples=["55 501"],
+            description="The till number, or the phone number of the Pochi la Biashara.",
+        ),
+    ]
+    registered_name: Annotated[
+        str | None,
+        Field(
+            max_length=80,
+            description="The name M-Pesa shows to who pays. The buyer compares it. Needed for a"
+            " Pochi number, and asked for with a till.",
+        ),
+    ] = None
+    is_pochi: bool = Field(
+        default=False,
+        description="The seller says that this phone number receives payments with Pochi la"
+        " Biashara. Nobody can look that up.",
+    )
 
 
 class TillView(ReadView):
     model_config = ConfigDict(from_attributes=True)
 
     version: int = Field(description="0 while there is no till.")
-    till: str | None = Field(description="As it was typed. Nobody has checked whose it is.")
+    till: str | None = Field(
+        description="As it was typed. Null for a Pochi number: `payee` says how it ends."
+    )
+    payee: PayeeShown | None
     pay_on_delivery_available: bool = Field(
         description="Whether your organisation can book with pay on delivery now."
     )
@@ -182,14 +236,14 @@ class TillView(ReadView):
 
 
 def _own_till(uow: UnitOfWork) -> Any:
-    return pay_on_delivery_queries(uow.session).till(uow.context.actor)
+    return pay_on_delivery_queries(uow.session).payee(uow.context.actor)
 
 
 @router.get("/till", response_model=TillView, dependencies=[requires(Permission.PARCELS_BOOK)])
 def read_till(reads: SignedInReads) -> Any:
     """Ask this before you offer pay on delivery."""
     actor = reads.context.actor
-    return reads.run(lambda session: pay_on_delivery_queries(session).till(actor), view=TillView)
+    return reads.run(lambda session: pay_on_delivery_queries(session).payee(actor), view=TillView)
 
 
 @router.put(
@@ -203,23 +257,25 @@ def read_till(reads: SignedInReads) -> Any:
 def set_till(
     sent: NewTill, writes: SignedInWrites, partners: Partners, token: PresentedToken
 ) -> Any:
-    """Where buyers pay for later bookings. Booked parcels keep the till they were booked with.
+    """Where buyers pay for later bookings. Booked parcels keep the payee they were booked with.
     Refused with `proof_needed` unless you signed in within the last 15 minutes, and with
-    `invalid_till` when it does not look like a till number. Every administrator is told."""
+    `invalid_till`, `invalid_pochi` or `invalid_payee_name` when it does not look like one. A
+    phone number is accepted only as a Pochi la Biashara, and only when `is_pochi` says so, else
+    `pochi_not_declared`. Every administrator is told."""
     actor = writes.context.actor
-    command = SetTill(sent.till, sent.version)
+    command = SetPayee(sent.kind, sent.till, sent.registered_name, sent.is_pochi, sent.version)
 
     def change(uow: UnitOfWork) -> Any:
-        till_commands(uow, partners).set(command, token)
+        payee_commands(uow, partners).set(command, token)
         return _own_till(uow)
 
     return writes.run(
         change,
-        permit=lambda uow: till_commands(uow, partners).permit(),
+        permit=lambda uow: payee_commands(uow, partners).permit(),
         view=TillView,
         latest=Latest(
             Subject("seller_till", actor.organisation_id or UUID(int=0)),
-            lambda session: pay_on_delivery_queries(session).till(actor),
+            lambda session: pay_on_delivery_queries(session).payee(actor),
         ),
     )
 
@@ -347,3 +403,96 @@ def settle(parcel_id: UUID, sent: SettlementRequest, writes: SignedInWrites) -> 
         view=PaymentAnswered,
         latest=_latest(writes.context, parcel_id),
     )
+
+
+class PaymentAsked(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: UUID
+    parcel_id: UUID
+
+
+class PayeeInFull(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: PayeeKind
+    number: str = Field(description="Show it to who pays. Do not keep it on the device.")
+    registered_name: str | None = Field(
+        description="Ask the buyer to compare it with the name M-Pesa shows. Nobody checked it."
+    )
+
+
+class PaymentHere(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    parcel_id: UUID
+    status: CodStatus
+    amount: Decimal
+    currency: str
+    payee: PayeeInFull | None = Field(
+        description="Null once somebody said that it was paid, so that nobody pays twice, and on"
+        " a parcel that was booked before payees were kept."
+    )
+    sealed_goods: str | None = Field(
+        description="Null: let the buyer look inside before they pay. Else say why they cannot, and"
+        " that they may refuse it unopened."
+    )
+
+
+def current_counters(request: Request) -> CounterPartners:
+    partners: CounterPartners = request.app.state.counter_partners
+    return partners
+
+
+Counters = Annotated[CounterPartners, Depends(current_counters)]
+
+
+def paying_device(
+    kernel: CurrentKernel,
+    body: RawBody,
+    partners: Counters,
+    device_signature: Annotated[
+        str | None,
+        Header(
+            description="Over 'easylocker/device-request/v1', a new line, 'pay-to', a new line "
+            "and the body as it is sent, with the device's key, in lower-case hexadecimal."
+        ),
+    ] = None,
+) -> Actor:
+    """An unknown device, a wrong signature and an unreadable request get the same answer."""
+    signature = device_signature
+    try:
+        asked = PaymentAsked.model_validate_json(body)
+    except ValidationError:
+        asked = None
+    if asked is not None and signature is not None:
+        sender = kernel.read(lambda db: partners.sender(db, asked.device_id, body, signature))
+        if sender is not None:
+            return sender
+    raise Unauthenticated("This request is not signed by a known device.")
+
+
+@router.post(
+    "/pay-to",
+    response_model=PaymentHere,
+    dependencies=[signed_by_a_device()],
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": PaymentAsked.model_json_schema()}},
+        }
+    },
+)
+def show_where_to_pay(
+    intake: Annotated[EventIntake, Depends(event_intake_from(paying_device))],
+    body: RawBody,
+    partners: Counters,
+) -> Any:
+    """What a phone at a counter or a door shows a buyer who has to pay: how much, to whom, and
+    under which name. Only for the parcel's holder, while it waits for its recipient. It changes
+    nothing and needs the network, as the seller's answer does."""
+    asked = PaymentAsked.model_validate_json(body)
+    found = intake.apply(
+        lambda uow: payment_at_the_counter(uow.session, partners, asked.device_id, asked.parcel_id)
+    )
+    return intake.answer(found, view=PaymentHere)

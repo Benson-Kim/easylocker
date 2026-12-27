@@ -1,5 +1,5 @@
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 from zoneinfo import available_timezones
 
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
@@ -16,6 +16,7 @@ from app.features.locations.tables import (
     LocationRow,
     OpeningExceptionRow,
     OpeningHoursRow,
+    OutageRow,
     PointTermsRow,
     details_columns,
     terms_columns,
@@ -29,6 +30,57 @@ from app.shared.errors import Conflict, NotFound, StaleVersion
 from app.shared.scope import Scope
 from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
+
+EVERY_LOCATION = Scope.all_organisations()
+
+
+class SqlOutages:
+    """An outage ends once, and the time it took is given back once."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def keep_open(self, location_id: UUID, now: datetime, *, told: bool) -> UUID | None:
+        row = self._open(location_id)
+        if row is None:
+            row = OutageRow(id=uuid4(), location_id=location_id, started_at=now, people_told=False)
+            self._session.add(row)
+        is_news = told and not row.people_told
+        row.people_told = row.people_told or told
+        self._session.flush()
+        return row.id if is_news else None
+
+    def close(self, location_id: UUID, now: datetime) -> UUID | None:
+        row = self._open(location_id)
+        if row is None:
+            return None
+        row.ended_at = now
+        self._session.flush()
+        return row.id
+
+    def is_owed(self, location_id: UUID) -> bool:
+        """An outage goes on, or is over and nobody was given the time back yet."""
+        owed = and_(OutageRow.location_id == location_id, OutageRow.time_returned_at.is_(None))
+        found = select(OutageRow.id).where(owed).limit(1)
+        return self._session.scalar(within(found, OutageRow, EVERY_LOCATION)) is not None
+
+    def take(self, outage_id: UUID) -> OutageRow | None:
+        """Holds it. None when it goes on, or when the time was given back."""
+        row = OutageRow
+        over = and_(row.id == outage_id, row.ended_at.is_not(None), row.time_returned_at.is_(None))
+        found = within(select(row).where(over), row, EVERY_LOCATION).with_for_update()
+        return self._session.scalars(found).one_or_none()
+
+    def settle(self, outage_id: UUID, now: datetime) -> None:
+        row = self.take(outage_id)
+        if row is not None:
+            row.time_returned_at = now
+            self._session.flush()
+
+    def _open(self, location_id: UUID) -> OutageRow | None:
+        goes_on = and_(OutageRow.location_id == location_id, OutageRow.ended_at.is_(None))
+        found = within(select(OutageRow).where(goes_on), OutageRow, EVERY_LOCATION)
+        return self._session.scalars(found.with_for_update()).one_or_none()
 
 
 class SqlLocations:

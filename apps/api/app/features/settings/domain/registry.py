@@ -140,6 +140,14 @@ DELIVERY_HOURS_BETWEEN_ATTEMPTS = SettingKey(
     4,
     in_use=True,
 )
+DELIVERY_REFUSED_GOES_BACK_MINUTES = SettingKey(
+    "delivery.refused_goes_back_minutes",
+    "How long a refused parcel stays where it is, in case the recipient changes their mind or"
+    " never refused it. Then its way back is planned.",
+    WholeNumber(0, 1440),
+    60,
+    in_use=True,
+)
 LOCATIONS_INTERIM_ACTIVATION = SettingKey(
     "locations.interim_activation",
     "Whether two people may open a location before its contract and compliance are on record.",
@@ -506,6 +514,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     BOOKINGS_PREPAY_REFUSALS_PER_DAY,
     CAPACITY_RESERVATION_HOURS,
     DELIVERY_ATTEMPT_LIMIT,
+    DELIVERY_REFUSED_GOES_BACK_MINUTES,
     DELIVERY_HOURS_BETWEEN_ATTEMPTS,
     LOCATIONS_INTERIM_ACTIVATION,
     SELLERS_MAX_DECLARED_VALUE,

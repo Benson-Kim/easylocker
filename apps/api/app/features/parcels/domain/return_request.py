@@ -26,7 +26,7 @@ class ReturnGrounds:
         if self.status == "IN_CUSTODY":
             return "RECLAIMED_BY_SELLER"
         if self.status == "EXPIRED":
-            return "UNCLAIMED"
+            return "REFUSED_BY_RECIPIENT" if self.refused_at_door else "UNCLAIMED"
         if self.status == "RETURNING":
             return None
         if self.refused_at_door:

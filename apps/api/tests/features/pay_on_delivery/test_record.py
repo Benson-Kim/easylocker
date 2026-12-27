@@ -7,6 +7,13 @@ from uuid import uuid4
 
 import pytest
 
+from app.features.pay_on_delivery.domain.payee import (
+    Payee,
+    PayeeKind,
+    payee_name,
+    pochi_number,
+    till_number,
+)
 from app.features.pay_on_delivery.domain.record import (
     AnswerTimes,
     Channel,
@@ -17,7 +24,6 @@ from app.features.pay_on_delivery.domain.record import (
     Step,
     WaiveReason,
 )
-from app.features.pay_on_delivery.domain.till import till_number
 from app.shared.errors import Conflict, StaleVersion, ValidationFailed
 from app.shared.money import Money
 
@@ -55,7 +61,9 @@ WAY_TO = {
 
 
 def record(status: str = "EXPECTED") -> CodRecord:
-    made = CodRecord.expect(uuid4(), uuid4(), Money(Decimal(500), "KES"), "55501", NOW)
+    made = CodRecord.expect(
+        uuid4(), uuid4(), Money(Decimal(500), "KES"), Payee(PayeeKind.TILL, "55501", None), NOW
+    )
     for command in WAY_TO[status]:
         COMMANDS[command](made)
     assert made.status.value == status
@@ -265,3 +273,53 @@ def test_what_is_no_till_is_refused(typed) -> None:
     with pytest.raises(ValidationFailed) as refused:
         till_number(typed)
     assert refused.value.code == "invalid_till"
+
+
+@pytest.mark.parametrize(
+    "typed", ["0712 000 999", "+254712000999", "254 712-000-999", "0112000999"]
+)
+def test_a_pochi_number_is_a_kenyan_mobile_number(typed) -> None:
+    assert re.fullmatch(r"\+254[17][0-9]{8}", pochi_number(typed))
+
+
+@pytest.mark.parametrize(
+    "typed", ["", "55501", "071200099", "0202000999", "+40712000999", "400200"]
+)
+def test_what_is_no_mobile_number_is_no_pochi(typed) -> None:
+    with pytest.raises(ValidationFailed) as refused:
+        pochi_number(typed)
+    assert refused.value.code == "invalid_pochi"
+
+
+@pytest.mark.parametrize(
+    "typed", ["Mama Njeri  Shoes", "J.K. Stores 254", "A/C Repairs", "Ng'ang'a"]
+)
+def test_a_payees_name_is_kept_as_typed(typed) -> None:
+    assert payee_name(typed) == " ".join(typed.split())
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "N",
+        "12",
+        "Pay 0712 000 999",
+        "Pay 0 7 1 2 0 0 0 9 9 9",
+        "duka.co.ke",
+        "www.duka",
+        "https://x.y",
+        "me@duka",
+        "Mama\u202eNjeri",
+        "N" * 81,
+    ],
+)
+def test_a_name_that_leads_a_buyer_elsewhere_is_refused(typed) -> None:
+    with pytest.raises(ValidationFailed) as refused:
+        payee_name(typed)
+    assert refused.value.code == "invalid_payee_name"
+
+
+def test_a_payee_never_prints_its_number_or_name() -> None:
+    printed = repr(Payee.pochi("0712000999", "Mama Njeri", declared=True))
+    assert "712000999" not in printed
+    assert "Njeri" not in printed

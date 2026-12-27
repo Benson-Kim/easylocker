@@ -199,6 +199,10 @@ class CodesAsked(BaseModel):
 class ArmedParcel(BaseModel):
     parcel_id: UUID
     tracking_number: str
+    sealed_goods: str | None = Field(
+        description="Null: the recipient may look inside before they give their code. Else why"
+        " they may not."
+    )
 
 
 class CodesForDevice(ReadView):
@@ -275,7 +279,11 @@ def send_codes_to_device(
             "device_status": sent.device_status.upper(),
             "batches": [batch.to_wire() for batch in sent.batches],
             "parcels": [
-                {"parcel_id": parcel_id, "tracking_number": number}
+                {
+                    "parcel_id": parcel_id,
+                    "tracking_number": number,
+                    "sealed_goods": sent.sealed_goods.get(parcel_id),
+                }
                 for parcel_id, number in sorted(sent.tracking_numbers.items())
             ],
         },

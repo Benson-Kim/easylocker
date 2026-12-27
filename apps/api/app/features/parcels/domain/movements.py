@@ -209,7 +209,9 @@ def _put_back(move: Movement) -> Change:
         if move.facts.door is None:
             raise DoorEvidenceError("no door events were reported for the return of the item")
         move.facts.door.require_put_back_into(move.to.id)
-    dispute = Dispute("PUT_BACK", None, move.now, delivery.status_before)
+    at_a_door = move.to.kind == "RIDER"
+    resumes_as = "IN_TRANSIT" if at_a_door else delivery.status_before
+    dispute = Dispute("PUT_BACK", None, move.now, resumes_as)
     return Change(
         replace(move.moved, status="DISPUTED", delivery=None, dispute=dispute),
         (partial(events.ParcelDisputed, reason="PUT_BACK", case_id=None),),

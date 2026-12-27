@@ -1,7 +1,7 @@
 """Every message is a row before it is sent, with each try and what became of it
 
-Revision ID: 0023
-Revises: 0022
+Revision ID: 0026
+Revises: 0025
 """
 
 import sqlalchemy as sa
@@ -10,8 +10,8 @@ from sqlalchemy.dialects import postgresql
 
 from app.shared.table_access import allow_delete, allow_insert_update
 
-revision = "0023"
-down_revision = "0022"
+revision = "0026"
+down_revision = "0025"
 branch_labels = None
 depends_on = None
 
@@ -21,9 +21,10 @@ KINDS = (
     "'coming', 'code_at_shop', 'code_for_door', 'code_replaced', 'pay_seller', "
     "'last_day', 'late', 'going_back', 'fee_returned', 'code_locked', "
     "'payment_waits', 'payment_wait_ended', 'payment_came', 'payment_not_found', "
-    "'payment_waived', 'money_to_come_back', 'money_said_repaid', "
-    "'code_for_pick_up', 'code_for_return', 'late_to_buyers', 'payment_asked', "
-    "'payment_reminder', 'money_to_pay_back', 'place_lost', 'sign_in_code', "
+    "'payment_waived', 'money_to_come_back', 'money_said_repaid', 'sealed', "
+    "'refused', 'put_back', 'place_out', 'place_back', 'code_for_pick_up', "
+    "'code_for_return', 'late_to_buyers', 'payment_asked', 'payment_reminder', "
+    "'money_to_pay_back', 'place_lost', 'refused_by_buyer', 'sign_in_code', "
     "'password_changed', 'email_not_accepted', 'till_changed'"
     ")"
 )

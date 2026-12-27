@@ -8,10 +8,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.features.parcels.domain.facts import CancelReason, PayOnDeliveryStatus
+from app.features.parcels.domain.facts import CancelReason, PayOnDeliveryStatus, RefusalReason
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import Service
 from app.features.parcels.domain.record import BookedVia
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.values import DestinationKind
 from app.features.parcels.queries import ParcelDetail
 from app.features.parcels.router.addresses import AddressItem
@@ -151,6 +152,13 @@ class ParcelView(ReadView):
         description="Whoever accepts the parcel must see the contents before it is sealed."
     )
     refused_goods_version: int | None
+    sealed_goods: SealedGoods | None = Field(
+        description="Why the recipient may not look inside before they pay. Null: they may."
+    )
+    refused_at: datetime | None = Field(
+        description="The recipient did not take it. With a reason, it goes back by itself."
+    )
+    refusal_reason: RefusalReason | None
     failed_attempts: int
     uncounted_visits: int = Field(
         description="Visits to the door that failed and were not the recipient's doing: it was not"
@@ -219,10 +227,12 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
         " failed_attempts uncounted_visits pickup_deadline deadline_paused_since delivered_at"
         " returned_at"
         " cancel_reason cancel_note pickup_area drop_off_location_id"
-        " contents_check_required refused_goods_version"
+        " contents_check_required refused_goods_version sealed_goods"
     )
     return {
         **{name: getattr(row, name) for name in same.split()},
+        "refused_at": row.door_refused_at,
+        "refusal_reason": row.refusal_reason if row.door_refused_at else None,
         "recipient": {
             "name": row.recipient_name,
             "phone": row.recipient_phone,

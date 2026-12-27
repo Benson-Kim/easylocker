@@ -220,6 +220,80 @@ def test_goods_put_back_by_mistake_can_be_handed_over_again_with_a_new_code(trip
     assert trip.road.status(parcel) == "DELIVERED"
 
 
+def taken_back_at_a_door(trip, report="WRONG_PARCEL", after=timedelta(minutes=10)):
+    parcel, desk = trip.at_hub(trip.book_to_door()), trip.road.desk(trip.last_hub)
+    trip.rider.take(parcel, trip.hub_desk.holder)
+    trip.rider.sync()
+    desk.take(parcel, trip.rider.holder)
+    desk.sync()
+    trip.road.work()
+    trip.road.assign(parcel, trip.rider)
+    trip.rider.fetch()
+    trip.rider.take(parcel, desk.holder)
+    assert trip.rider.sync() == [APPLIED]
+    trip.rider.enter(parcel, trip.road.code(parcel, "handover"))
+    assert trip.rider.sync() == [APPLIED]
+    trip.clock.advance(after)
+    said = {"report": report} if report else {}
+    trip.rider.device.record_unchecked(
+        "PUT_BACK",
+        {
+            "parcel_id": parcel,
+            "leg_id": None,
+            "from_holder": {"kind": "RECIPIENT", "id": parcel},
+            "to_holder": trip.rider.holder.to_wire(),
+            "handover_id": str(uuid4()),
+            "grant_id": None,
+            "position": None,
+            "distance_to_place_m": None,
+            "evidence_refs": [],
+            "item_inside": True,
+            **said,
+        },
+    )
+    return parcel, trip.rider.sync()
+
+
+def test_a_rider_can_take_back_a_wrong_parcel_at_a_door_and_deliver_the_right_one(
+    trip, desk
+) -> None:
+    parcel, answers = taken_back_at_a_door(trip)
+    assert answers == [APPLIED]
+    task = desk.found(parcel, "put_back")
+    path = f"/custody-exceptions/{task['id']}"
+    assert done(desk.person().get(path))["events"][0]["facts"]["report"] == "WRONG_PARCEL"
+
+    done(desk.resolve(desk.person(), task, "resumed"))
+    assert trip.road.status(parcel) == "IN_TRANSIT"
+    trip.road.work()
+    trip.rider.fetch()
+    trip.rider.enter(parcel, trip.road.inbox.codes(parcel, "handover")[-1])
+    assert trip.rider.sync() == [APPLIED]
+    assert trip.road.status(parcel) == "DELIVERED"
+
+
+def test_what_a_rider_took_back_can_go_home(trip, desk) -> None:
+    parcel, _ = taken_back_at_a_door(trip, "DAMAGED")
+    done(desk.resolve(desk.person(), desk.found(parcel, "put_back"), "sent_back"))
+    trip.road.work()
+    trip.rider.fetch()
+    trip.rider.enter(parcel, trip.road.code(parcel, "return"))
+    assert trip.rider.sync() == [APPLIED]
+    assert trip.road.status(parcel) == "RETURNED"
+
+
+def test_a_rider_cannot_take_it_back_after_half_an_hour(trip) -> None:
+    parcel, answers = taken_back_at_a_door(trip, after=timedelta(minutes=30))
+    assert answers == [("CONFLICT", "AFTER_TERMINAL")]
+    assert trip.road.status(parcel) == "DELIVERED"
+
+
+def test_a_rider_who_takes_it_back_says_why(trip) -> None:
+    silent, answers = taken_back_at_a_door(trip, report=None)
+    assert answers[0][0] == "QUARANTINED"
+    assert trip.road.status(silent) == "DELIVERED"
+
+
 def test_a_box_taken_in_while_its_seller_cancelled_is_counted_and_comes_home_free(
     trip, desk
 ) -> None:

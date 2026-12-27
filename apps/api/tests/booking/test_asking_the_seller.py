@@ -40,7 +40,7 @@ def test_everyone_who_can_answer_is_asked_at_once_with_what_they_need(counter) -
     assert asked(counter, parcel) == (clock_of(counter), "sms", None)
     question = counter.asked[0]
     tracking = done(counter.seller.get(f"/parcels/{parcel}"))["tracking_number"]
-    assert (question.tracking_number, question.till_ends_in) == (tracking, "01")
+    assert (question.tracking_number, question.paid_to) == (tracking, "till ending 01")
     assert (question.expected.amount, question.expected.currency) == (Decimal("500.00"), "KES")
     assert not question.was_heard_late
 

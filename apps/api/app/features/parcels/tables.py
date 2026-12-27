@@ -20,10 +20,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.features.parcels.domain.facts import CancelReason, DisputeReason
+from app.features.parcels.domain.facts import CancelReason, DisputeReason, RefusalReason
 from app.features.parcels.domain.legs import OPEN_LEG_STATUSES, LegStatus
 from app.features.parcels.domain.quote import Service
 from app.features.parcels.domain.record import BookedVia
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.values import DestinationKind, PlaceKind
 from app.shared.database import APPEND_ONLY, Base, Created, Identified, Updated, one_of
 from app.shared.request_context import ActorKind
@@ -162,6 +163,8 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         CheckConstraint(
             "status <> 'IN_CUSTODY' OR in_custody_since IS NOT NULL", name="custody_has_start"
         ),
+        one_of("sealed_goods", *get_args(SealedGoods), name="sealed_goods"),
+        one_of("refusal_reason", *get_args(RefusalReason), name="refusal_reason"),
         CheckConstraint("jsonb_typeof(unconfirmed_handoffs) = 'array'", name="unconfirmed"),
         CheckConstraint(
             "NOT contents_check_required OR destination_kind = 'POINT'"
@@ -225,6 +228,7 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     declared_value: Mapped[Decimal | None] = mapped_column(AMOUNT)
     prohibited_ack_at: Mapped[datetime]
     refused_goods_version: Mapped[int | None]
+    sealed_goods: Mapped[str | None] = mapped_column(Text)
     pickup_area: Mapped[str | None] = mapped_column(Text)
     drop_off_location_id: Mapped[UUID | None]
     contents_check_required: Mapped[bool] = mapped_column(server_default=text("false"))
@@ -246,6 +250,7 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     uncounted_visits: Mapped[int] = mapped_column(server_default=text("0"))
     last_visit_at: Mapped[datetime | None]
     door_refused_at: Mapped[datetime | None]
+    refusal_reason: Mapped[str | None] = mapped_column(Text)
     redirect_consent_at: Mapped[datetime | None]
     cancel_reason: Mapped[str | None] = mapped_column(Text)
     cancel_note: Mapped[str | None] = mapped_column(Text)

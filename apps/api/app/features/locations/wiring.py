@@ -5,6 +5,7 @@ from app.features.locations.adapters import (
     NothingOnRecord,
     SqlActivationRequests,
     SqlLocations,
+    SqlOutages,
     SqlSchedules,
     SqlTermsOfLocations,
 )
@@ -39,9 +40,16 @@ def location_commands(
         SqlSchedules(uow.session),
         SqlTermsOfLocations(uow.session),
         _readiness(uow, requirements),
+        SqlOutages(uow.session),
         uow.audit,
+        uow.outbox,
         LocationPolicy(),
     )
+
+
+def outages(session: Session) -> SqlOutages:
+    """For the feature that gives the time back."""
+    return SqlOutages(session)
 
 
 def interim_activation(

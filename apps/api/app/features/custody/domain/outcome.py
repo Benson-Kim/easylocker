@@ -11,7 +11,12 @@ from easylocker_rules.custody import Flag, MovementKind, Reason, Side
 ServerFlag = (
     Flag
     | Literal[
-        "AFTER_GAP", "STATED_TIME_SUSPECT", "CLAIM_NOT_COUNTED", "VISIT_NOT_COUNTED", "AFTER_CANCEL"
+        "AFTER_GAP",
+        "STATED_TIME_SUSPECT",
+        "CLAIM_NOT_COUNTED",
+        "VISIT_NOT_COUNTED",
+        "REFUSAL_NOT_COUNTED",
+        "AFTER_CANCEL",
     ]
 )
 UNKNOWN_PARCEL = "UNKNOWN_PARCEL"

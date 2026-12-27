@@ -14,6 +14,7 @@ from app.features.parcels.queries import (
     select_paid_on_delivery,
 )
 from app.features.parcels.wiring import hold_parcel
+from app.features.pay_on_delivery.domain.payee import SellerPayee, payee_from, stored_payee
 from app.features.pay_on_delivery.domain.record import (
     AnswerTimes,
     Channel,
@@ -23,7 +24,6 @@ from app.features.pay_on_delivery.domain.record import (
     Settlement,
     WaiveReason,
 )
-from app.features.pay_on_delivery.domain.till import SellerTill
 from app.features.pay_on_delivery.ports import (
     ClaimRules,
     PaidParcel,
@@ -128,6 +128,7 @@ class SqlCodRecords:
         return self._session.scalars(within(statement, row, EVERYONE)).all()
 
     def add(self, record: CodRecord) -> None:
+        till, pochi, name = stored_payee(record.payee)
         self._session.add(
             CodRecordRow(
                 id=record.id,
@@ -135,7 +136,9 @@ class SqlCodRecords:
                 parcel_id=record.parcel_id,
                 expected=record.expected.amount,
                 currency=record.expected.currency,
-                payee_till=record.payee_till,
+                payee_till=till,
+                payee_pochi=pochi,
+                payee_name=name,
                 version=record.version,
                 created_at=record.created_at,
                 **_changing(record),
@@ -231,7 +234,7 @@ def _to_record(row: CodRecordRow) -> CodRecord:
         parcel_id=row.parcel_id,
         seller_id=row.organisation_id,
         expected=Money(row.expected, row.currency),
-        payee_till=row.payee_till,
+        payee=payee_from(row.payee_till, row.payee_pochi, row.payee_name),
         status=CodStatus(row.status),
         version=row.version,
         created_at=row.created_at,
@@ -267,34 +270,40 @@ def _to_record(row: CodRecordRow) -> CodRecord:
     )
 
 
-class SqlTills:
+class SqlPayees:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def of(self, seller_id: UUID) -> SellerTill | None:
+    def of(self, seller_id: UUID) -> SellerPayee | None:
         own = within(select(SellerProfileRow), SellerProfileRow, Scope.organisation(seller_id))
         row = self._session.scalars(
             own.with_for_update().execution_options(populate_existing=True)
         ).one_or_none()
         if row is None:
             return None
-        return SellerTill(
+        payee = payee_from(row.default_till, row.pochi_number, row.payee_name)
+        if payee is None:
+            return None
+        return SellerPayee(
             row.id,
             row.organisation_id,
-            row.default_till,
+            payee,
             row.version,
             row.created_at,
             row.updated_at,
         )
 
-    def add(self, till: SellerTill) -> None:
+    def add(self, chosen: SellerPayee) -> None:
+        till, pochi, name = stored_payee(chosen.payee)
         row = SellerProfileRow(
-            id=till.id,
-            organisation_id=till.seller_id,
-            default_till=till.number,
-            version=till.version,
-            created_at=till.created_at,
-            updated_at=till.updated_at,
+            id=chosen.id,
+            organisation_id=chosen.seller_id,
+            default_till=till,
+            pochi_number=pochi,
+            payee_name=name,
+            version=chosen.version,
+            created_at=chosen.created_at,
+            updated_at=chosen.updated_at,
         )
         try:
             with self._session.begin_nested():
@@ -302,15 +311,21 @@ class SqlTills:
         except IntegrityError:
             raise StaleVersion from None
 
-    def save(self, till: SellerTill, expected_version: int) -> None:
+    def save(self, chosen: SellerPayee, expected_version: int) -> None:
+        till, pochi, name = stored_payee(chosen.payee)
         update_versioned(
             self._session,
             SellerProfileRow,
-            till.id,
-            reach=Scope.organisation(till.seller_id),
+            chosen.id,
+            reach=Scope.organisation(chosen.seller_id),
             expected_version=expected_version,
-            new_version=till.version,
-            values={"default_till": till.number, "updated_at": till.updated_at},
+            new_version=chosen.version,
+            values={
+                "default_till": till,
+                "pochi_number": pochi,
+                "payee_name": name,
+                "updated_at": chosen.updated_at,
+            },
         )
 
 

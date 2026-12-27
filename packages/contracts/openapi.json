@@ -760,6 +760,18 @@
             "title": "Parcel Id",
             "type": "string"
           },
+          "sealed_goods": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the recipient may look inside before they give their code. Else why they may not.",
+            "title": "Sealed Goods"
+          },
           "tracking_number": {
             "title": "Tracking Number",
             "type": "string"
@@ -767,10 +779,109 @@
         },
         "required": [
           "parcel_id",
-          "tracking_number"
+          "tracking_number",
+          "sealed_goods"
         ],
         "title": "ArmedParcel",
         "type": "object"
+      },
+      "AttemptItem": {
+        "properties": {
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "number_ends_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last two digits of the number it went to.",
+            "title": "Number Ends In"
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "reported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported At"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttemptStatus"
+          }
+        },
+        "required": [
+          "provider",
+          "status",
+          "because",
+          "number_ends_in",
+          "parts",
+          "started_at",
+          "answered_at",
+          "reported_at"
+        ],
+        "title": "AttemptItem",
+        "type": "object"
+      },
+      "AttemptStatus": {
+        "description": "REFUSED never left the provider. FAILED did, and somebody says that it did not arrive.\nUNKNOWN may have arrived.",
+        "enum": [
+          "sending",
+          "accepted",
+          "refused",
+          "delivered",
+          "failed",
+          "unknown"
+        ],
+        "title": "AttemptStatus",
+        "type": "string"
       },
       "BatchAnswer": {
         "properties": {
@@ -1034,7 +1145,8 @@
             "type": "boolean"
           },
           "inspection_allowed": {
-            "default": false,
+            "default": true,
+            "description": "Always true. What is sent is not used.",
             "title": "Inspection Allowed",
             "type": "boolean"
           },
@@ -1281,6 +1393,52 @@
         ],
         "title": "ConfirmedBy",
         "type": "string"
+      },
+      "ContactView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "closes_hour": {
+            "title": "Closes Hour",
+            "type": "integer"
+          },
+          "opens_hour": {
+            "title": "Opens Hour",
+            "type": "integer"
+          },
+          "sender_names": {
+            "description": "The names our messages come from.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sender Names",
+            "type": "array"
+          },
+          "support_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty until a number has been chosen.",
+            "title": "Support Phone"
+          }
+        },
+        "required": [
+          "as_of",
+          "support_phone",
+          "opens_hour",
+          "closes_hour",
+          "sender_names"
+        ],
+        "title": "ContactView",
+        "type": "object"
       },
       "CorrectionApplied": {
         "additionalProperties": false,
@@ -2851,7 +3009,8 @@
           "put_back",
           "collected_after_cancel",
           "code_locked",
-          "standing_still"
+          "standing_still",
+          "message_not_delivered"
         ],
         "title": "ExceptionKind",
         "type": "string"
@@ -3101,6 +3260,24 @@
         ],
         "title": "ExceptionView",
         "type": "object"
+      },
+      "Failure": {
+        "description": "Why a message did not get there, as far as anybody told us.",
+        "enum": [
+          "phone_off",
+          "wrong_number",
+          "blocked",
+          "no_route",
+          "not_said",
+          "no_answer",
+          "no_report",
+          "no_credit",
+          "not_allowed",
+          "unreachable",
+          "provider_fault"
+        ],
+        "title": "Failure",
+        "type": "string"
       },
       "FieldProblem": {
         "properties": {
@@ -3614,6 +3791,54 @@
           "APP_MEMORY"
         ],
         "title": "KeyProtection",
+        "type": "string"
+      },
+      "Kind": {
+        "enum": [
+          "coming",
+          "code_at_shop",
+          "code_for_door",
+          "code_replaced",
+          "pay_seller",
+          "last_day",
+          "late",
+          "going_back",
+          "fee_returned",
+          "code_locked",
+          "payment_waits",
+          "payment_wait_ended",
+          "payment_came",
+          "payment_not_found",
+          "payment_waived",
+          "money_to_come_back",
+          "money_said_repaid",
+          "sealed",
+          "refused",
+          "put_back",
+          "place_out",
+          "place_back",
+          "code_for_pick_up",
+          "code_for_return",
+          "late_to_buyers",
+          "payment_asked",
+          "payment_reminder",
+          "money_to_pay_back",
+          "place_lost",
+          "refused_by_buyer",
+          "sign_in_code",
+          "password_changed",
+          "email_not_accepted",
+          "till_changed"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
+      "Language": {
+        "enum": [
+          "en",
+          "sw"
+        ],
+        "title": "Language",
         "type": "string"
       },
       "LegKind": {
@@ -4167,6 +4392,167 @@
         "title": "MemberView",
         "type": "object"
       },
+      "MessageItem": {
+        "description": "`text` is empty when the message holds a code: nobody is shown one here.",
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptItem"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "audience": {
+            "description": "recipient, or person for somebody with an account.",
+            "title": "Audience",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "not_before": {
+            "format": "date-time",
+            "title": "Not Before",
+            "type": "string"
+          },
+          "parcel_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parcel Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MessageStatus"
+          },
+          "template_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Version"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "unsent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unsent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing was sent, or nothing more."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "parcel_id",
+          "audience",
+          "language",
+          "template_version",
+          "status",
+          "unsent",
+          "text",
+          "created_at",
+          "not_before",
+          "delivered_at",
+          "attempts"
+        ],
+        "title": "MessageItem",
+        "type": "object"
+      },
+      "MessagePage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MessageItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "MessagePage",
+        "type": "object"
+      },
+      "MessageStatus": {
+        "enum": [
+          "waiting",
+          "accepted",
+          "delivered",
+          "not_delivered",
+          "unknown",
+          "withdrawn"
+        ],
+        "title": "MessageStatus",
+        "type": "string"
+      },
       "MissingOptionItem": {
         "properties": {
           "destination_kind": {
@@ -4386,6 +4772,24 @@
           "refused_goods": {
             "$ref": "#/components/schemas/RefusedGoodsRequest"
           },
+          "sealed_goods": {
+            "anyOf": [
+              {
+                "enum": [
+                  "COSMETICS",
+                  "UNDERWEAR",
+                  "FOOD_SUPPLEMENTS",
+                  "HYGIENE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for goods that nobody can use once they were opened. The recipient is told now that they cannot look inside before they pay. Everybody else can.",
+            "title": "Sealed Goods"
+          },
           "size": {
             "$ref": "#/components/schemas/SizeRequest"
           }
@@ -4489,7 +4893,7 @@
             "default": {
               "checks_id": false,
               "has_printer": false,
-              "inspection_allowed": false,
+              "inspection_allowed": true,
               "takes_counter_payment": false
             }
           },
@@ -4922,7 +5326,31 @@
         "additionalProperties": false,
         "description": "version is 0 when there is none yet.",
         "properties": {
+          "is_pochi": {
+            "default": false,
+            "description": "The seller says that this phone number receives payments with Pochi la Biashara. Nobody can look that up.",
+            "title": "Is Pochi",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PayeeKind",
+            "default": "TILL"
+          },
+          "registered_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name M-Pesa shows to who pays. The buyer compares it. Needed for a Pochi number, and asked for with a till.",
+            "title": "Registered Name"
+          },
           "till": {
+            "description": "The till number, or the phone number of the Pochi la Biashara.",
             "examples": [
               "55 501"
             ],
@@ -5314,6 +5742,29 @@
           "updated_at"
         ],
         "title": "OrganisationView",
+        "type": "object"
+      },
+      "OwnParcel": {
+        "additionalProperties": false,
+        "description": "What a recipient without an account knows: the number in our message and the end of the\nphone number it came to.",
+        "properties": {
+          "phone_ends_in": {
+            "pattern": "^[0-9]{4}$",
+            "title": "Phone Ends In",
+            "type": "string"
+          },
+          "tracking_number": {
+            "maxLength": 20,
+            "minLength": 13,
+            "title": "Tracking Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tracking_number",
+          "phone_ends_in"
+        ],
+        "title": "OwnParcel",
         "type": "object"
       },
       "Pairing": {
@@ -5802,6 +6253,35 @@
           "recipient": {
             "$ref": "#/components/schemas/RecipientOnParcel"
           },
+          "refusal_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "NOT_ORDERED",
+                  "DAMAGED",
+                  "CHANGED_MIND"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal Reason"
+          },
+          "refused_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The recipient did not take it. With a reason, it goes back by itself.",
+            "title": "Refused At"
+          },
           "refused_goods_version": {
             "anyOf": [
               {
@@ -5824,6 +6304,24 @@
               }
             ],
             "title": "Returned At"
+          },
+          "sealed_goods": {
+            "anyOf": [
+              {
+                "enum": [
+                  "COSMETICS",
+                  "UNDERWEAR",
+                  "FOOD_SUPPLEMENTS",
+                  "HYGIENE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the recipient may not look inside before they pay. Null: they may.",
+            "title": "Sealed Goods"
           },
           "service": {
             "enum": [
@@ -5896,6 +6394,9 @@
           "drop_off_location_id",
           "contents_check_required",
           "refused_goods_version",
+          "sealed_goods",
+          "refused_at",
+          "refusal_reason",
           "failed_attempts",
           "uncounted_visits",
           "pickup_deadline",
@@ -5968,6 +6469,91 @@
           "person"
         ],
         "title": "PartyView",
+        "type": "object"
+      },
+      "PayeeInFull": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PayeeKind"
+          },
+          "number": {
+            "description": "Show it to who pays. Do not keep it on the device.",
+            "title": "Number",
+            "type": "string"
+          },
+          "registered_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ask the buyer to compare it with the name M-Pesa shows. Nobody checked it.",
+            "title": "Registered Name"
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "registered_name"
+        ],
+        "title": "PayeeInFull",
+        "type": "object"
+      },
+      "PayeeKind": {
+        "description": "POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer\nchooses in a menu of its own.",
+        "enum": [
+          "TILL",
+          "POCHI"
+        ],
+        "title": "PayeeKind",
+        "type": "string"
+      },
+      "PayeeShown": {
+        "description": "Where recipients pay the seller. The seller typed it, and nobody has checked it.",
+        "properties": {
+          "ends_in": {
+            "description": "The last two digits, to tell two apart.",
+            "title": "Ends In",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PayeeKind"
+          },
+          "public_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The till. Null for a Pochi number, which is somebody's phone number.",
+            "title": "Public Number"
+          },
+          "registered_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As the seller typed it. Null on a till that was set without one.",
+            "title": "Registered Name"
+          }
+        },
+        "required": [
+          "kind",
+          "public_number",
+          "ends_in",
+          "registered_name"
+        ],
+        "title": "PayeeShown",
         "type": "object"
       },
       "PaymentAnswered": {
@@ -6087,8 +6673,67 @@
         "title": "PaymentAnswered",
         "type": "object"
       },
+      "PaymentHere": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeInFull"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null once somebody said that it was paid, so that nobody pays twice, and on a parcel that was booked before payees were kept."
+          },
+          "sealed_goods": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: let the buyer look inside before they pay. Else say why they cannot, and that they may refuse it unopened.",
+            "title": "Sealed Goods"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CodStatus"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "status",
+          "amount",
+          "currency",
+          "payee",
+          "sealed_goods"
+        ],
+        "title": "PaymentHere",
+        "type": "object"
+      },
       "PaymentItem": {
-        "description": "A recipient pays `payee_till`, which is the seller's own till as it was at booking. Nobody\nhas checked whose till it is.",
+        "description": "A recipient pays `payee`, which is the seller's own as it was at booking.",
         "properties": {
           "amount": {
             "title": "Amount",
@@ -6201,6 +6846,17 @@
             "title": "Parcel Status",
             "type": "string"
           },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null on a parcel that was booked before payees were kept."
+          },
           "payee_till": {
             "anyOf": [
               {
@@ -6210,7 +6866,7 @@
                 "type": "null"
               }
             ],
-            "description": "None on a parcel that was booked before tills were kept.",
+            "description": "The older form of `payee`: null for a Pochi number too.",
             "title": "Payee Till"
           },
           "pickup_deadline": {
@@ -6472,6 +7128,7 @@
           "amount",
           "currency",
           "payee_till",
+          "payee",
           "created_at",
           "claimed_at",
           "recipient_told_at",
@@ -6655,6 +7312,17 @@
             "title": "Parcel Status",
             "type": "string"
           },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null on a parcel that was booked before payees were kept."
+          },
           "payee_till": {
             "anyOf": [
               {
@@ -6664,7 +7332,7 @@
                 "type": "null"
               }
             ],
-            "description": "None on a parcel that was booked before tills were kept.",
+            "description": "The older form of `payee`: null for a Pochi number too.",
             "title": "Payee Till"
           },
           "pickup_deadline": {
@@ -6927,6 +7595,7 @@
           "amount",
           "currency",
           "payee_till",
+          "payee",
           "created_at",
           "claimed_at",
           "recipient_told_at",
@@ -6985,6 +7654,7 @@
           "locations.read",
           "manifests.dispatch",
           "manifests.read",
+          "messages.read",
           "notifications.read",
           "organisations.read",
           "organisations.register",
@@ -7226,6 +7896,61 @@
           "longitude"
         ],
         "title": "PositionModel",
+        "type": "object"
+      },
+      "PreferenceChosen": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "stopped": {
+            "items": {
+              "$ref": "#/components/schemas/Kind"
+            },
+            "title": "Stopped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "language",
+          "stopped"
+        ],
+        "title": "PreferenceChosen",
+        "type": "object"
+      },
+      "PreferenceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "phone_ends_in": {
+            "pattern": "^[0-9]{4}$",
+            "title": "Phone Ends In",
+            "type": "string"
+          },
+          "stopped": {
+            "description": "coming, last_day and late can be stopped. What is needed to get the parcel is sent all the same.",
+            "items": {
+              "$ref": "#/components/schemas/Kind"
+            },
+            "maxItems": 10,
+            "title": "Stopped",
+            "type": "array"
+          },
+          "tracking_number": {
+            "maxLength": 20,
+            "minLength": 13,
+            "title": "Tracking Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tracking_number",
+          "phone_ends_in",
+          "language"
+        ],
+        "title": "PreferenceRequest",
         "type": "object"
       },
       "PriceItem": {
@@ -8689,6 +9414,66 @@
         "title": "RoleChange",
         "type": "object"
       },
+      "RouteItem": {
+        "properties": {
+          "because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "handed_over": {
+            "title": "Handed Over",
+            "type": "integer"
+          },
+          "is_distrusted": {
+            "description": "Few of its messages arrive, so it goes last.",
+            "title": "Is Distrusted",
+            "type": "boolean"
+          },
+          "is_resting": {
+            "title": "Is Resting",
+            "type": "boolean"
+          },
+          "no_report": {
+            "title": "No Report",
+            "type": "integer"
+          },
+          "not_delivered": {
+            "title": "Not Delivered",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "refused": {
+            "title": "Refused",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "provider",
+          "handed_over",
+          "delivered",
+          "not_delivered",
+          "no_report",
+          "refused",
+          "is_resting",
+          "is_distrusted",
+          "because"
+        ],
+        "title": "RouteItem",
+        "type": "object"
+      },
       "RuleItem": {
         "properties": {
           "id": {
@@ -9272,6 +10057,40 @@
         "title": "SentEventResult",
         "type": "object"
       },
+      "SentItem": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "sent_at"
+        ],
+        "title": "SentItem",
+        "type": "object"
+      },
+      "SentMessages": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SentItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SentMessages",
+        "type": "object"
+      },
       "SentPassword": {
         "additionalProperties": false,
         "properties": {
@@ -9694,7 +10513,7 @@
                 "type": "integer"
               },
               {
-                "maxLength": 20,
+                "maxLength": 400,
                 "type": "string"
               }
             ],
@@ -10002,6 +10821,88 @@
         "title": "SizeView",
         "type": "object"
       },
+      "SummaryView": {
+        "description": "For the morning page. `slow` counts the messages that were not there within ten minutes,\nout of the `judged` ones that are older than that.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "asked_for": {
+            "title": "Asked For",
+            "type": "integer"
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "judged": {
+            "title": "Judged",
+            "type": "integer"
+          },
+          "not_delivered": {
+            "title": "Not Delivered",
+            "type": "integer"
+          },
+          "nothing_gets_out_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nothing Gets Out Since"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteItem"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "slow": {
+            "title": "Slow",
+            "type": "integer"
+          },
+          "support_phone_is_set": {
+            "title": "Support Phone Is Set",
+            "type": "boolean"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "since",
+          "asked_for",
+          "delivered",
+          "not_delivered",
+          "unknown",
+          "waiting",
+          "judged",
+          "slow",
+          "nothing_gets_out_since",
+          "support_phone_is_set",
+          "routes"
+        ],
+        "title": "SummaryView",
+        "type": "object"
+      },
       "TaxNumber": {
         "additionalProperties": false,
         "properties": {
@@ -10111,6 +11012,16 @@
             "title": "Pay On Delivery Available",
             "type": "boolean"
           },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeShown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "till": {
             "anyOf": [
               {
@@ -10120,7 +11031,7 @@
                 "type": "null"
               }
             ],
-            "description": "As it was typed. Nobody has checked whose it is.",
+            "description": "As it was typed. Null for a Pochi number: `payee` says how it ends.",
             "title": "Till"
           },
           "version": {
@@ -10133,11 +11044,22 @@
           "as_of",
           "version",
           "till",
+          "payee",
           "pay_on_delivery_available",
           "changed_at"
         ],
         "title": "TillView",
         "type": "object"
+      },
+      "Unsent": {
+        "description": "Why nothing was sent, or nothing more.",
+        "enum": [
+          "not_needed",
+          "stopped",
+          "nobody_to_tell"
+        ],
+        "title": "Unsent",
+        "type": "string"
       },
       "WaiveReason": {
         "enum": [
@@ -15404,6 +16326,195 @@
         ]
       }
     },
+    "/messages": {
+      "get": {
+        "operationId": "list_messages_messages_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MessageStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Kind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Messages",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/messages/summary": {
+      "get": {
+        "operationId": "summarise_messages_messages_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 744,
+              "minimum": 1,
+              "title": "Hours",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Summarise Messages",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
     "/organisations": {
       "post": {
         "description": "Whoever registers their own business becomes its administrator. It starts as pending.",
@@ -16230,7 +17341,7 @@
         ]
       },
       "post": {
-        "description": "Refused with `price_changed` when the price moved: `details` then holds the new quote_id\nand option_id, and the amounts before and after. Refused with `recipient_must_prepay` when\nthe recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was\ntold that too often. Refused with `till_needed` when the seller has no till on file yet.\n\nA new seller also hears `daily_parcel_limit`, `declared_value_too_high` and\n`staffed_point_needed`. `details` then holds the limit. `contents_refused` names the\ncategories, and `pickup_area_mismatch` the two areas.",
+        "description": "Refused with `price_changed` when the price moved: `details` then holds the new quote_id\nand option_id, and the amounts before and after. Refused with `recipient_must_prepay` when\nthe recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was\ntold that too often. Refused with `till_needed` when the seller has no\ntill or Pochi number on file yet.\n\nA new seller also hears `daily_parcel_limit`, `declared_value_too_high` and\n`staffed_point_needed`. `details` then holds the limit. `contents_refused` names the\ncategories, and `pickup_area_mismatch` the two areas.",
         "operationId": "book_parcels_post",
         "parameters": [
           {
@@ -16738,6 +17849,104 @@
         ]
       }
     },
+    "/parcels/{parcel_id}/messages": {
+      "get": {
+        "description": "What was sent about a parcel, the newest first.",
+        "operationId": "list_messages_of_parcel_parcels__parcel_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Messages Of Parcel",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
     "/parcels/{parcel_id}/place": {
       "post": {
         "description": "Takes the place at the pickup point or locker again after its reservation ran out.\nHarmless while it is still kept. Refused with `no_capacity` when the place is full.",
@@ -17131,6 +18340,106 @@
         ]
       }
     },
+    "/pay-on-delivery/pay-to": {
+      "post": {
+        "description": "What a phone at a counter or a door shows a buyer who has to pay: how much, to whom, and\nunder which name. Only for the parcel's holder, while it waits for its recipient. It changes\nnothing and needs the network, as the seller's answer does.",
+        "operationId": "show_where_to_pay_pay_on_delivery_pay_to_post",
+        "parameters": [
+          {
+            "description": "Over 'easylocker/device-request/v1', a new line, 'pay-to', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+            "in": "header",
+            "name": "device-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Over 'easylocker/device-request/v1', a new line, 'pay-to', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+              "title": "Device-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "device_id": {
+                    "format": "uuid",
+                    "title": "Device Id",
+                    "type": "string"
+                  },
+                  "parcel_id": {
+                    "format": "uuid",
+                    "title": "Parcel Id",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "device_id",
+                  "parcel_id"
+                ],
+                "title": "PaymentAsked",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentHere"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Show Where To Pay",
+        "tags": [
+          "pay on delivery"
+        ]
+      }
+    },
     "/pay-on-delivery/till": {
       "get": {
         "description": "Ask this before you offer pay on delivery.",
@@ -17188,7 +18497,7 @@
         ]
       },
       "put": {
-        "description": "Where buyers pay for later bookings. Booked parcels keep the till they were booked with.\nRefused with `proof_needed` unless you signed in within the last 15 minutes, and with\n`invalid_till` when it does not look like a till number. Every administrator is told.",
+        "description": "Where buyers pay for later bookings. Booked parcels keep the payee they were booked with.\nRefused with `proof_needed` unless you signed in within the last 15 minutes, and with\n`invalid_till`, `invalid_pochi` or `invalid_payee_name` when it does not look like one. A\nphone number is accepted only as a Pochi la Biashara, and only when `is_pochi` says so, else\n`pochi_not_declared`. Every administrator is told.",
         "operationId": "set_till_pay_on_delivery_till_put",
         "parameters": [
           {
@@ -18651,6 +19960,210 @@
         "summary": "Retire Rate Card",
         "tags": [
           "pricing"
+        ]
+      }
+    },
+    "/recipient/contact": {
+      "get": {
+        "description": "How to reach us, for every page a recipient sees.",
+        "operationId": "show_contact_recipient_contact_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Show Contact",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/recipient/message-preferences": {
+      "put": {
+        "description": "For every later message to the number of this parcel.",
+        "operationId": "choose_messages_recipient_message_preferences_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceChosen"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Choose Messages",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/recipient/sent-messages": {
+      "post": {
+        "description": "For \"is this SMS real?\": when we wrote about this parcel and what kind of message it was.\nNever what it said. At most the last twenty.",
+        "operationId": "list_sent_to_me_recipient_sent_messages_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnParcel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentMessages"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "List Sent To Me",
+        "tags": [
+          "messages"
         ]
       }
     },

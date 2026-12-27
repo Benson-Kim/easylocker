@@ -319,6 +319,76 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 Piece(" Hazipo? Piga {help}", 1),
             ],
         ),
+        Kind.SEALED: _t(
+            [
+                "{shop}: parcel {parcel} is booked for you: {goods}.",
+                " It stays sealed until you have paid. You can refuse it unopened.",
+                Piece(" Not what you ordered? Tell the seller now.", 1),
+                Piece(" Help {help}", 2),
+            ],
+            [
+                "{shop}: kifurushi {parcel} kimeandikwa kwako: {goods}.",
+                " Kitabaki kimefungwa hadi ulipe. Unaweza kukikataa bila kukifungua.",
+                Piece(" Si ulichoagiza? Mwambie muuzaji sasa.", 1),
+                Piece(" Msaada {help}", 2),
+            ],
+        ),
+        Kind.REFUSED: _t(
+            [
+                "{shop}: we were told that you refused parcel {parcel}, so it goes back.",
+                Piece(" You owe us nothing.", 1),
+                Piece(" You did not refuse it? Call {help} now.", 2),
+            ],
+            [
+                "{shop}: tumeambiwa umekataa kifurushi {parcel}, kwa hivyo kinarudi.",
+                Piece(" Hudaiwi chochote na sisi.", 1),
+                Piece(" Hukukikataa? Piga {help} sasa.", 2),
+            ],
+        ),
+        Kind.PUT_BACK: _t(
+            [
+                "{shop}: we were told that you gave parcel {parcel} back. We look into it.",
+                Piece(" You did not, or you still have it? Call {help} now.", 1),
+            ],
+            [
+                "{shop}: tumeambiwa umerudisha kifurushi {parcel}. Tunachunguza.",
+                Piece(" Hukukirudisha, au bado unacho? Piga {help} sasa.", 1),
+            ],
+        ),
+        Kind.PLACE_OUT: _t(
+            [
+                "{shop}: {place} may not be able to give you parcel {parcel} now.",
+                " Ask there before you go. Your days stand still until we write.",
+                Piece(" Help {help}", 1),
+            ],
+            [
+                "{shop}: huenda {place} haliwezi kukupa kifurushi {parcel} sasa.",
+                " Uliza kabla ya kwenda. Siku zako zimesimama hadi tukuandikie.",
+                Piece(" Msaada {help}", 1),
+            ],
+        ),
+        Kind.PLACE_BACK: _t(
+            [
+                "{shop}: you can collect parcel {parcel} at {place} again. Collect by {until}.",
+                Piece(" Help {help}", 1),
+            ],
+            [
+                "{shop}: unaweza kuchukua kifurushi {parcel} tena {place}. Kabla ya {until}.",
+                Piece(" Msaada {help}", 1),
+            ],
+        ),
+        Kind.REFUSED_BY_BUYER: _t(
+            [
+                "EasyLocker: the buyer did not take parcel {parcel}: {reason}.",
+                " It comes back to you.",
+                Piece(" We write when you need a code.", 1),
+            ],
+            [
+                "EasyLocker: mnunuzi hakuchukua kifurushi {parcel}: {reason}.",
+                " Kinarudi kwako.",
+                Piece(" Tutakuandikia ukihitaji msimbo.", 1),
+            ],
+        ),
         Kind.CODE_FOR_PICK_UP: _t(
             [
                 "EasyLocker: code {code} for the pick-up of parcel {parcel}.",

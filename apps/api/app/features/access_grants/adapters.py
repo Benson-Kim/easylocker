@@ -43,7 +43,7 @@ from app.features.access_grants.tables import (
     GrantRejectionRow,
 )
 from app.features.approvals.commands import ApprovalKind, ApprovalsInUse
-from app.features.parcels.queries import parcel_labels
+from app.features.parcels.queries import parcel_labels, sealed_goods_of
 from app.features.parcels.wiring import hold_parcel, parcels
 from app.features.settings.queries import (
     CUSTODY_CLOCK_SKEW_MINUTES,
@@ -637,6 +637,9 @@ class ParcelsOfHolder:
     def tracking_numbers(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, str]:
         labels = parcel_labels(self._session, Scope.all_organisations(), parcel_ids)
         return {parcel_id: label.tracking_number for parcel_id, label in labels.items()}
+
+    def sealed_goods(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, str]:
+        return dict(sealed_goods_of(self._session, parcel_ids))
 
 
 def _facts(record: Any) -> ParcelFacts:

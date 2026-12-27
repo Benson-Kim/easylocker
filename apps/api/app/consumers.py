@@ -9,7 +9,7 @@ from app.features.messages.consumers import message_consumers
 from app.features.messages.events import NOT_TOLD
 from app.features.messages.ports import SmsProvider
 from app.features.messages.wiring import providers_from
-from app.features.parcels.consumers import parcel_consumers
+from app.features.parcels.consumers import parcel_consumers, recipient_consumers
 from app.features.parcels.events import PARCEL_CHANGED
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
 from app.partners import (
@@ -21,7 +21,7 @@ from app.partners import (
 from app.partners.messages import (
     PaymentMessages,
     QueuedCodes,
-    QueuedSellerNotices,
+    QueuedParcelNotices,
     QueuedSignInMessages,
     heard_late,
 )
@@ -40,7 +40,8 @@ CONSUMERS = Consumers(
     [
         sign_in_code_consumer(QueuedSignInMessages),
         notice_consumer(QueuedSignInMessages),
-        *parcel_consumers(PARCEL_PARTNERS, QueuedSellerNotices),
+        *parcel_consumers(PARCEL_PARTNERS, QueuedParcelNotices),
+        *recipient_consumers(PARCEL_PARTNERS, QueuedParcelNotices),
         *custody_consumers(CUSTODY_PARTNERS, code_locked=CODE_LOCKED, not_told=NOT_TOLD),
         *access_grant_consumers(lambda: GrantDelivery(grant_tools_from_settings(), QueuedCodes)),
         *pay_on_delivery_consumers(

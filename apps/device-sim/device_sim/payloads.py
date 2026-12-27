@@ -84,6 +84,10 @@ class PutBack(Movement):
     item_inside: Literal[True]
 
 
+class PutBackAtADoor(PutBack):
+    report: Literal["WRONG_PARCEL", "DAMAGED", "OTHER"]
+
+
 class TakeCustody(Movement):
     """`approval_id` names what two people approved in their own sessions. The device never says
     who they are."""
@@ -106,6 +110,11 @@ class AttemptFailed(Payload):
     reason: Literal[
         "NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED", "PAYMENT_NOT_ANSWERED"
     ]
+
+
+class RecipientRefused(Payload):
+    parcel_id: Text
+    reason: Literal["NOT_ORDERED", "DAMAGED", "CHANGED_MIND"]
 
 
 class PaymentClaimed(Payload):
@@ -192,6 +201,7 @@ OBSERVATION_PAYLOADS: Mapping[str, type[Payload]] = MappingProxyType(
     {
         "ATTEMPT_FAILED": AttemptFailed,
         "PAYMENT_CLAIMED": PaymentClaimed,
+        "RECIPIENT_REFUSED": RecipientRefused,
         "DOOR_OPENED": DoorOpened,
         "DOOR_CLOSED": DoorClosed,
         "CODE_ACCEPTED": CodeAccepted,

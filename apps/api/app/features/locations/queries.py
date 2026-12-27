@@ -457,6 +457,12 @@ def directory(session: Session, locations: Collection[UUID], at: datetime) -> li
     ]
 
 
+def is_in_fault(session: Session, location_id: UUID) -> bool:
+    row = LocationRow
+    found = select(row.id).where(row.id == location_id, row.status == LocationStatus.FAULT.value)
+    return session.scalar(within(found, row, Scope.all_organisations())) is not None
+
+
 def hubs_for(session: Session, areas: Collection[str]) -> dict[str, UUID]:
     """The hub that serves each area, by area key: the oldest active one in the area, or else the
     oldest active one in the same town. An area without either is left out. The routing unit

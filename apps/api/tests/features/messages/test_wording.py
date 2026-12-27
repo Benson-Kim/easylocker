@@ -37,6 +37,8 @@ LONGEST = {
     "count": 12,
     "parcels": "44156, 90215, 77340 +9",
     "sealed": None,
+    "goods": {"en": "food supplements", "sw": "bidhaa za usafi"},
+    "reason": {"en": "they do not want it now", "sw": "hakitaki tena"},
 }
 EVERY = [(kind, language) for kind in Kind for language in Language]
 

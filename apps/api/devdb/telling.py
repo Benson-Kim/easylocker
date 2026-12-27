@@ -11,7 +11,6 @@ from app.features.access_grants.wiring import AccessGrantTools, delivering
 from app.features.identity.domain.notices import Notice
 from app.features.identity.ports import Codes
 from app.features.identity.wiring import code_commands, phone_of
-from app.features.parcels.ports import PlaceLost
 from app.shared.uow import UnitOfWork
 
 
@@ -60,7 +59,9 @@ class OpenedSignIn:
 
 
 class NobodyIsTold:
-    """Of a place that was given up."""
+    """Of a place that was given up, a refusal, and whatever else is news about a parcel."""
 
-    def place_lost(self, notice: PlaceLost, *, event_id: UUID) -> None:
+    def place_lost(self, notice: Any, *, event_id: UUID) -> None:
         return None
+
+    refused = put_back = sealed = place_news = place_lost

@@ -44,6 +44,7 @@ from app.features.parcels.domain.facts import (
     PaymentFacts,
     RecipientConsent,
     RedirectOffer,
+    RefusalReason,
     ReportedProblem,
     Resumption,
     ReturnReason,
@@ -68,7 +69,7 @@ from app.features.parcels.domain.record import (
     ParcelRecord,
     UnconfirmedHandoff,
 )
-from app.features.parcels.domain.transitions import CommandName, require_allowed
+from app.features.parcels.domain.transitions import ALLOWED_STATES, CommandName, require_allowed
 from app.features.parcels.domain.values import (
     ConfirmedPhone,
     DeclaredContents,
@@ -94,7 +95,7 @@ RETURN_REASONS: Mapping[ReturnReason, frozenset[ParcelState]] = MappingProxyType
     {
         "ATTEMPTS_EXHAUSTED": _ON_THE_WAY,
         "DESTINATION_UNAVAILABLE": _ON_THE_WAY,
-        "REFUSED_BY_RECIPIENT": _ON_THE_WAY,
+        "REFUSED_BY_RECIPIENT": _ON_THE_WAY | {"EXPIRED"},
         "UNCLAIMED": frozenset({"EXPIRED"}),
         "REPLANNED": frozenset({"RETURNING"}),
         "RECLAIMED_BY_SELLER": frozenset({"IN_CUSTODY"}),
@@ -395,6 +396,29 @@ class Parcel:
             ),
         )
 
+    def refuse(self, reason: RefusalReason, now: datetime) -> None:
+        """The recipient saw it and does not want it. Whoever has it keeps it until it goes back.
+        Nobody waits any longer, and it is no failed visit. While it is still there the recipient
+        can change their mind: their code goes on working."""
+        self._require("refuse", now)
+        require_member(reason, RefusalReason, "a reason to refuse")
+        record = self._record
+        if record.route.open_return_leg is not None:
+            raise GuardRefusedError("the parcel is already going back to the seller")
+        waited = record.status in ALLOWED_STATES["expire"]
+        if not waited and (record.destination.kind != "DOOR" or record.holder.kind != "RIDER"):
+            raise GuardRefusedError("nobody was offering the parcel to its recipient")
+        self._commit(
+            now,
+            replace(
+                record,
+                status="EXPIRED" if waited else "IN_TRANSIT",
+                deadline_paused_since=None,
+                door_refusal=DoorRefusal(now, reason),
+            ),
+            partial(events.RecipientRefusedParcel, reason=reason),
+        )
+
     def accept_redelivery(self, consent: RecipientConsent, now: datetime) -> None:
         self._require("accept_redelivery", now)
         if self._record.door_refusal is None:
@@ -505,14 +529,16 @@ class Parcel:
             dispute=None,
             pickup_deadline=deadline,
             deadline_paused_since=now if paused_since else None,
-            route=self._route_to_resume(dispute.resume_status, resumption.final_leg),
+            route=self._route_to_resume(dispute.resume_status, resumption.final_leg, now),
         )
         makers: tuple[EventMaker, ...] = (partial(events.DisputeResolved, case_id=case_id),)
         if dispute.arrival is not None and deadline is not None:
             makers += (point_event(after.holder.id, deadline, dispute.arrival.over_capacity),)
         self._commit(now, after, *makers)
 
-    def _route_to_resume(self, status: ParcelState, final_leg: LegPlan | None) -> Route:
+    def _route_to_resume(
+        self, status: ParcelState, final_leg: LegPlan | None, now: datetime
+    ) -> Route:
         route = self._record.route
         needs_leg = status in _ON_THE_WAY and not route.open_legs
         if final_leg is None:
@@ -525,7 +551,10 @@ class Parcel:
             raise InvalidParcelDataError("the new final leg does not end at the destination")
         self._require_own_currency(final_leg)
         route.require_final_leg_from(final_leg, self._held_at)
-        return route.with_final_leg(final_leg)
+        renewed, holder = route.with_final_leg(final_leg), self._record.holder
+        if holder.kind == "RIDER" and not route.open_legs:
+            return renewed.picked_up(holder.id, final_leg.id, now)
+        return renewed
 
     def resolve_dispute_with_return(self, case_id: str, return_leg: LegPlan, now: datetime) -> None:
         self._disputed_in(case_id, now)
@@ -620,6 +649,18 @@ class Parcel:
             replace(self._record, pickup_deadline=deadline, deadline_paused_since=None),
             partial(events.DeadlineResumed, pickup_deadline=deadline),
         )
+
+    def give_back_time(self, since: datetime, until: datetime, now: datetime) -> bool:
+        """The place could not be relied on between these two moments. False when that cost the
+        recipient nothing, because their time stood still anyway."""
+        self._require("extend_deadline", now)
+        until = min(until, self._record.deadline_paused_since or until)
+        if until <= since:
+            return False
+        deadline = self._pickup_deadline() + (until - since)
+        after = replace(self._record, pickup_deadline=deadline)
+        self._commit(now, after, partial(events.DeadlineExtended, pickup_deadline=deadline))
+        return True
 
     def leave_time_to_collect(self, until: datetime, now: datetime) -> None:
         """The recipient has just heard that they can come. It never shortens their time, and does

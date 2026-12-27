@@ -6,6 +6,12 @@ export type WaiveReason =
   | "OTHER";
 
 /**
+ * Unsent
+ * Why nothing was sent, or nothing more.
+ */
+export type Unsent = "not_needed" | "stopped" | "nobody_to_tell";
+
+/**
  * Settlement
  * How support found the money of a parcel that ended without a delivery.
  */
@@ -97,6 +103,7 @@ export type Permission =
   | "locations.read"
   | "manifests.dispatch"
   | "manifests.read"
+  | "messages.read"
   | "notifications.read"
   | "organisations.read"
   | "organisations.register"
@@ -130,6 +137,13 @@ export type Permission =
   | "users.read"
   | "vehicles.read";
 
+/**
+ * PayeeKind
+ * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+ * chooses in a menu of its own.
+ */
+export type PayeeKind = "TILL" | "POCHI";
+
 /** OrganisationStatus */
 export type OrganisationStatus = "pending" | "active" | "suspended" | "closed";
 
@@ -148,6 +162,15 @@ export type NotOffered =
   | "location_unavailable"
   | "parcel_too_big"
   | "no_way_back";
+
+/** MessageStatus */
+export type MessageStatus =
+  | "waiting"
+  | "accepted"
+  | "delivered"
+  | "not_delivered"
+  | "unknown"
+  | "withdrawn";
 
 /** MemberStatus */
 export type MemberStatus = "invited" | "active" | "removed";
@@ -180,6 +203,46 @@ export type LegKind =
   | "locker_handling"
   | "return"
   | "platform_fee";
+
+/** Language */
+export type Language = "en" | "sw";
+
+/** Kind */
+export type Kind =
+  | "coming"
+  | "code_at_shop"
+  | "code_for_door"
+  | "code_replaced"
+  | "pay_seller"
+  | "last_day"
+  | "late"
+  | "going_back"
+  | "fee_returned"
+  | "code_locked"
+  | "payment_waits"
+  | "payment_wait_ended"
+  | "payment_came"
+  | "payment_not_found"
+  | "payment_waived"
+  | "money_to_come_back"
+  | "money_said_repaid"
+  | "sealed"
+  | "refused"
+  | "put_back"
+  | "place_out"
+  | "place_back"
+  | "code_for_pick_up"
+  | "code_for_return"
+  | "late_to_buyers"
+  | "payment_asked"
+  | "payment_reminder"
+  | "money_to_pay_back"
+  | "place_lost"
+  | "refused_by_buyer"
+  | "sign_in_code"
+  | "password_changed"
+  | "email_not_accepted"
+  | "till_changed";
 
 /**
  * KeyProtection
@@ -226,6 +289,23 @@ export type GrantPurpose =
   | "return"
   | "service";
 
+/**
+ * Failure
+ * Why a message did not get there, as far as anybody told us.
+ */
+export type Failure =
+  | "phone_off"
+  | "wrong_number"
+  | "blocked"
+  | "no_route"
+  | "not_said"
+  | "no_answer"
+  | "no_report"
+  | "no_credit"
+  | "not_allowed"
+  | "unreachable"
+  | "provider_fault";
+
 /** ExceptionStatus */
 export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
 
@@ -248,7 +328,8 @@ export type ExceptionKind =
   | "put_back"
   | "collected_after_cancel"
   | "code_locked"
-  | "standing_still";
+  | "standing_still"
+  | "message_not_delivered";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -300,6 +381,19 @@ export type CardStatus = "draft" | "published" | "retired";
 
 /** CardKind */
 export type CardKind = "party" | "platform";
+
+/**
+ * AttemptStatus
+ * REFUSED never left the provider. FAILED did, and somebody says that it did not arrive.
+ * UNKNOWN may have arrived.
+ */
+export type AttemptStatus =
+  | "sending"
+  | "accepted"
+  | "refused"
+  | "delivered"
+  | "failed"
+  | "unknown";
 
 /** ApprovalStatus */
 export type ApprovalStatus =
@@ -662,8 +756,41 @@ export interface ArmedParcel {
    * @format uuid
    */
   parcel_id: string;
+  /**
+   * Sealed Goods
+   * Null: the recipient may look inside before they give their code. Else why they may not.
+   */
+  sealed_goods: string | null;
   /** Tracking Number */
   tracking_number: string;
+}
+
+/** AttemptItem */
+export interface AttemptItem {
+  /** Answered At */
+  answered_at: string | null;
+  because: Failure | null;
+  /**
+   * Number Ends In
+   * The last two digits of the number it went to.
+   */
+  number_ends_in: string | null;
+  /** Parts */
+  parts: number | null;
+  /** Provider */
+  provider: string;
+  /** Reported At */
+  reported_at: string | null;
+  /**
+   * Started At
+   * @format date-time
+   */
+  started_at: string;
+  /**
+   * REFUSED never left the provider. FAILED did, and somebody says that it did not arrive.
+   * UNKNOWN may have arrived.
+   */
+  status: AttemptStatus;
 }
 
 /** BatchAnswer */
@@ -816,7 +943,8 @@ export interface CapabilitiesModel {
   has_printer?: boolean;
   /**
    * Inspection Allowed
-   * @default false
+   * Always true. What is sent is not used.
+   * @default true
    */
   inspection_allowed?: boolean;
   /**
@@ -934,6 +1062,29 @@ export interface CollectionHere {
    * @max 2147483646
    */
   version: number;
+}
+
+/** ContactView */
+export interface ContactView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Closes Hour */
+  closes_hour: number;
+  /** Opens Hour */
+  opens_hour: number;
+  /**
+   * Sender Names
+   * The names our messages come from.
+   */
+  sender_names: string[];
+  /**
+   * Support Phone
+   * Empty until a number has been chosen.
+   */
+  support_phone: string | null;
 }
 
 /** CorrectionApplied */
@@ -1996,6 +2147,61 @@ export interface MemberView {
   version: number;
 }
 
+/**
+ * MessageItem
+ * `text` is empty when the message holds a code: nobody is shown one here.
+ */
+export interface MessageItem {
+  /** Attempts */
+  attempts: AttemptItem[];
+  /**
+   * Audience
+   * recipient, or person for somebody with an account.
+   */
+  audience: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Delivered At */
+  delivered_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: Kind;
+  language: Language;
+  /**
+   * Not Before
+   * @format date-time
+   */
+  not_before: string;
+  /** Parcel Id */
+  parcel_id: string | null;
+  status: MessageStatus;
+  /** Template Version */
+  template_version: number | null;
+  /** Text */
+  text: string | null;
+  /** Why nothing was sent, or nothing more. */
+  unsent: Unsent | null;
+}
+
+/** MessagePage */
+export interface MessagePage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: MessageItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
 /** MissingOptionItem */
 export interface MissingOptionItem {
   destination_kind: DestinationKind | null;
@@ -2088,6 +2294,16 @@ export interface NewBooking {
    * holds none of it.
    */
   refused_goods: RefusedGoodsRequest;
+  /**
+   * Sealed Goods
+   * Only for goods that nobody can use once they were opened. The recipient is told now that they cannot look inside before they pay. Everybody else can.
+   */
+  sealed_goods?:
+    | "COSMETICS"
+    | "UNDERWEAR"
+    | "FOOD_SUPPLEMENTS"
+    | "HYGIENE"
+    | null;
   size: SizeRequest;
 }
 
@@ -2156,7 +2372,7 @@ export interface NewLocation {
    * @maxLength 200
    */
   area: string;
-  /** @default {"checks_id":false,"has_printer":false,"inspection_allowed":false,"takes_counter_payment":false} */
+  /** @default {"checks_id":false,"has_printer":false,"inspection_allowed":true,"takes_counter_payment":false} */
   capabilities?: CapabilitiesModel;
   /** Host Organisation Id */
   host_organisation_id?: string | null;
@@ -2346,7 +2562,25 @@ export interface NewSeller {
  */
 export interface NewTill {
   /**
+   * Is Pochi
+   * The seller says that this phone number receives payments with Pochi la Biashara. Nobody can look that up.
+   * @default false
+   */
+  is_pochi?: boolean;
+  /**
+   * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+   * chooses in a menu of its own.
+   * @default "TILL"
+   */
+  kind?: PayeeKind;
+  /**
+   * Registered Name
+   * The name M-Pesa shows to who pays. The buyer compares it. Needed for a Pochi number, and asked for with a till.
+   */
+  registered_name?: string | null;
+  /**
    * Till
+   * The till number, or the phone number of the Pochi la Biashara.
    * @minLength 1
    * @maxLength 20
    */
@@ -2495,6 +2729,25 @@ export interface OrganisationView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/**
+ * OwnParcel
+ * What a recipient without an account knows: the number in our message and the end of the
+ * phone number it came to.
+ */
+export interface OwnParcel {
+  /**
+   * Phone Ends In
+   * @pattern ^[0-9]{4}$
+   */
+  phone_ends_in: string;
+  /**
+   * Tracking Number
+   * @minLength 13
+   * @maxLength 20
+   */
+  tracking_number: string;
 }
 
 /** Pairing */
@@ -2727,10 +2980,27 @@ export interface ParcelView {
   pickup_deadline: string | null;
   price: PriceView;
   recipient: RecipientOnParcel;
+  /** Refusal Reason */
+  refusal_reason: "NOT_ORDERED" | "DAMAGED" | "CHANGED_MIND" | null;
+  /**
+   * Refused At
+   * The recipient did not take it. With a reason, it goes back by itself.
+   */
+  refused_at: string | null;
   /** Refused Goods Version */
   refused_goods_version: number | null;
   /** Returned At */
   returned_at: string | null;
+  /**
+   * Sealed Goods
+   * Why the recipient may not look inside before they pay. Null: they may.
+   */
+  sealed_goods:
+    | "COSMETICS"
+    | "UNDERWEAR"
+    | "FOOD_SUPPLEMENTS"
+    | "HYGIENE"
+    | null;
   /** Service */
   service: "SAME_DAY" | "NEXT_DAY" | "STANDARD";
   size: SizeView;
@@ -2785,6 +3055,52 @@ export interface PartyView {
   place: string | null;
 }
 
+/** PayeeInFull */
+export interface PayeeInFull {
+  /**
+   * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+   * chooses in a menu of its own.
+   */
+  kind: PayeeKind;
+  /**
+   * Number
+   * Show it to who pays. Do not keep it on the device.
+   */
+  number: string;
+  /**
+   * Registered Name
+   * Ask the buyer to compare it with the name M-Pesa shows. Nobody checked it.
+   */
+  registered_name: string | null;
+}
+
+/**
+ * PayeeShown
+ * Where recipients pay the seller. The seller typed it, and nobody has checked it.
+ */
+export interface PayeeShown {
+  /**
+   * Ends In
+   * The last two digits, to tell two apart.
+   */
+  ends_in: string;
+  /**
+   * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+   * chooses in a menu of its own.
+   */
+  kind: PayeeKind;
+  /**
+   * Public Number
+   * The till. Null for a Pochi number, which is somebody's phone number.
+   */
+  public_number: string | null;
+  /**
+   * Registered Name
+   * As the seller typed it. Null on a till that was set without one.
+   */
+  registered_name: string | null;
+}
+
 /**
  * PaymentAnswered
  * Kept whole for a repeat, so it has nothing personal in it.
@@ -2817,10 +3133,35 @@ export interface PaymentAnswered {
   waived_at: string | null;
 }
 
+/** PaymentHere */
+export interface PaymentHere {
+  /** Amount */
+  amount: string;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Currency */
+  currency: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Null once somebody said that it was paid, so that nobody pays twice, and on a parcel that was booked before payees were kept. */
+  payee: PayeeInFull | null;
+  /**
+   * Sealed Goods
+   * Null: let the buyer look inside before they pay. Else say why they cannot, and that they may refuse it unopened.
+   */
+  sealed_goods: string | null;
+  status: CodStatus;
+}
+
 /**
  * PaymentItem
- * A recipient pays `payee_till`, which is the seller's own till as it was at booking. Nobody
- * has checked whose till it is.
+ * A recipient pays `payee`, which is the seller's own as it was at booking.
  */
 export interface PaymentItem {
   /** Amount */
@@ -2863,9 +3204,11 @@ export interface PaymentItem {
   parcel_id: string;
   /** Parcel Status */
   parcel_status: string;
+  /** Null on a parcel that was booked before payees were kept. */
+  payee: PayeeShown | null;
   /**
    * Payee Till
-   * None on a parcel that was booked before tills were kept.
+   * The older form of `payee`: null for a Pochi number too.
    */
   payee_till: string | null;
   /** Pickup Deadline */
@@ -2995,9 +3338,11 @@ export interface PaymentView {
   parcel_id: string;
   /** Parcel Status */
   parcel_status: string;
+  /** Null on a parcel that was booked before payees were kept. */
+  payee: PayeeShown | null;
   /**
    * Payee Till
-   * None on a parcel that was booked before tills were kept.
+   * The older form of `payee`: null for a Pochi number too.
    */
   payee_till: string | null;
   /** Pickup Deadline */
@@ -3187,6 +3532,35 @@ export interface PositionModel {
    * @max 180
    */
   longitude: number;
+}
+
+/** PreferenceChosen */
+export interface PreferenceChosen {
+  language: Language;
+  /** Stopped */
+  stopped: Kind[];
+}
+
+/** PreferenceRequest */
+export interface PreferenceRequest {
+  language: Language;
+  /**
+   * Phone Ends In
+   * @pattern ^[0-9]{4}$
+   */
+  phone_ends_in: string;
+  /**
+   * Stopped
+   * coming, last_day and late can be stopped. What is needed to get the parcel is sent all the same.
+   * @maxItems 10
+   */
+  stopped?: Kind[];
+  /**
+   * Tracking Number
+   * @minLength 13
+   * @maxLength 20
+   */
+  tracking_number: string;
 }
 
 /** PriceItem */
@@ -3833,6 +4207,30 @@ export interface RoleChange {
   version: number;
 }
 
+/** RouteItem */
+export interface RouteItem {
+  because: Failure | null;
+  /** Delivered */
+  delivered: number;
+  /** Handed Over */
+  handed_over: number;
+  /**
+   * Is Distrusted
+   * Few of its messages arrive, so it goes last.
+   */
+  is_distrusted: boolean;
+  /** Is Resting */
+  is_resting: boolean;
+  /** No Report */
+  no_report: number;
+  /** Not Delivered */
+  not_delivered: number;
+  /** Provider */
+  provider: string;
+  /** Refused */
+  refused: number;
+}
+
 /** RuleItem */
 export interface RuleItem {
   /**
@@ -4093,6 +4491,22 @@ export interface SentEventResult {
   reason: string | null;
   /** Sequence */
   sequence: number | null;
+}
+
+/** SentItem */
+export interface SentItem {
+  kind: Kind;
+  /**
+   * Sent At
+   * @format date-time
+   */
+  sent_at: string;
+}
+
+/** SentMessages */
+export interface SentMessages {
+  /** Items */
+  items: SentItem[];
 }
 
 /** SentPassword */
@@ -4424,6 +4838,44 @@ export interface SizeView {
   width_mm: number;
 }
 
+/**
+ * SummaryView
+ * For the morning page. `slow` counts the messages that were not there within ten minutes,
+ * out of the `judged` ones that are older than that.
+ */
+export interface SummaryView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Asked For */
+  asked_for: number;
+  /** Delivered */
+  delivered: number;
+  /** Judged */
+  judged: number;
+  /** Not Delivered */
+  not_delivered: number;
+  /** Nothing Gets Out Since */
+  nothing_gets_out_since: string | null;
+  /** Routes */
+  routes: RouteItem[];
+  /**
+   * Since
+   * @format date-time
+   */
+  since: string;
+  /** Slow */
+  slow: number;
+  /** Support Phone Is Set */
+  support_phone_is_set: boolean;
+  /** Unknown */
+  unknown: number;
+  /** Waiting */
+  waiting: number;
+}
+
 /** TaxNumber */
 export interface TaxNumber {
   /** Kind */
@@ -4488,9 +4940,10 @@ export interface TillView {
    * Whether your organisation can book with pay on delivery now.
    */
   pay_on_delivery_available: boolean;
+  payee: PayeeShown | null;
   /**
    * Till
-   * As it was typed. Nobody has checked whose it is.
+   * As it was typed. Null for a Pochi number: `payee` says how it ends.
    */
   till: string | null;
   /**
@@ -6182,6 +6635,62 @@ export namespace Locations {
   }
 }
 
+export namespace Messages {
+  /**
+   * No description
+   * @tags messages
+   * @name ListMessagesMessagesGet
+   * @summary List Messages
+   * @request GET:/messages
+   * @secure
+   */
+  export namespace ListMessagesMessagesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: MessageStatus | null;
+      /** Kind */
+      kind?: Kind | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = MessagePage;
+  }
+
+  /**
+   * No description
+   * @tags messages
+   * @name SummariseMessagesMessagesSummaryGet
+   * @summary Summarise Messages
+   * @request GET:/messages/summary
+   * @secure
+   */
+  export namespace SummariseMessagesMessagesSummaryGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Hours
+       * @min 1
+       * @max 744
+       * @default 24
+       */
+      hours?: number;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = SummaryView;
+  }
+}
+
 export namespace Organisations {
   /**
    * @description Whoever registers their own business becomes its administrator. It starts as pending.
@@ -6461,7 +6970,7 @@ export namespace Parcels {
   }
 
   /**
-   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often. Refused with `till_needed` when the seller has no till on file yet. A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the categories, and `pickup_area_mismatch` the two areas.
+   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often. Refused with `till_needed` when the seller has no till or Pochi number on file yet. A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the categories, and `pickup_area_mismatch` the two areas.
    * @tags parcels
    * @name BookParcelsPost
    * @summary Book
@@ -6629,6 +7138,38 @@ export namespace Parcels {
   }
 
   /**
+   * @description What was sent about a parcel, the newest first.
+   * @tags messages
+   * @name ListMessagesOfParcelParcelsParcelIdMessagesGet
+   * @summary List Messages Of Parcel
+   * @request GET:/parcels/{parcel_id}/messages
+   * @secure
+   */
+  export namespace ListMessagesOfParcelParcelsParcelIdMessagesGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = MessagePage;
+  }
+
+  /**
    * @description Takes the place at the pickup point or locker again after its reservation ran out. Harmless while it is still kept. Refused with `no_capacity` when the place is full.
    * @tags parcels
    * @name KeepPlaceParcelsParcelIdPlacePost
@@ -6763,6 +7304,38 @@ export namespace PayOnDelivery {
   }
 
   /**
+   * @description What a phone at a counter or a door shows a buyer who has to pay: how much, to whom, and under which name. Only for the parcel's holder, while it waits for its recipient. It changes nothing and needs the network, as the seller's answer does.
+   * @tags pay on delivery
+   * @name ShowWhereToPayPayOnDeliveryPayToPost
+   * @summary Show Where To Pay
+   * @request POST:/pay-on-delivery/pay-to
+   */
+  export namespace ShowWhereToPayPayOnDeliveryPayToPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      device_id: string;
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcel_id: string;
+    };
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * Over 'easylocker/device-request/v1', a new line, 'pay-to', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.
+       */
+      "device-signature"?: string | null;
+    };
+    export type ResponseBody = PaymentHere;
+  }
+
+  /**
    * @description Ask this before you offer pay on delivery.
    * @tags pay on delivery
    * @name ReadTillPayOnDeliveryTillGet
@@ -6779,7 +7352,7 @@ export namespace PayOnDelivery {
   }
 
   /**
-   * @description Where buyers pay for later bookings. Booked parcels keep the till they were booked with. Refused with `proof_needed` unless you signed in within the last 15 minutes, and with `invalid_till` when it does not look like a till number. Every administrator is told.
+   * @description Where buyers pay for later bookings. Booked parcels keep the payee they were booked with. Refused with `proof_needed` unless you signed in within the last 15 minutes, and with `invalid_till`, `invalid_pochi` or `invalid_payee_name` when it does not look like one. A phone number is accepted only as a Pochi la Biashara, and only when `is_pochi` says so, else `pochi_not_declared`. Every administrator is told.
    * @tags pay on delivery
    * @name SetTillPayOnDeliveryTillPut
    * @summary Set Till
@@ -7225,6 +7798,69 @@ export namespace RateCards {
       "idempotency-key": string;
     };
     export type ResponseBody = RateCardView;
+  }
+}
+
+export namespace Recipient {
+  /**
+   * @description How to reach us, for every page a recipient sees.
+   * @tags messages
+   * @name ShowContactRecipientContactGet
+   * @summary Show Contact
+   * @request GET:/recipient/contact
+   */
+  export namespace ShowContactRecipientContactGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ContactView;
+  }
+
+  /**
+   * @description For every later message to the number of this parcel.
+   * @tags messages
+   * @name ChooseMessagesRecipientMessagePreferencesPut
+   * @summary Choose Messages
+   * @request PUT:/recipient/message-preferences
+   */
+  export namespace ChooseMessagesRecipientMessagePreferencesPut {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = PreferenceRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = PreferenceChosen;
+  }
+
+  /**
+   * @description For "is this SMS real?": when we wrote about this parcel and what kind of message it was. Never what it said. At most the last twenty.
+   * @tags messages
+   * @name ListSentToMeRecipientSentMessagesPost
+   * @summary List Sent To Me
+   * @request POST:/recipient/sent-messages
+   */
+  export namespace ListSentToMeRecipientSentMessagesPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = OwnParcel;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = SentMessages;
   }
 }
 

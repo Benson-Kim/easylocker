@@ -25,7 +25,7 @@ class PricedReturns:
         self._now = now
 
     def plan(self, record: ParcelRecord) -> LegPlan:
-        start = _where(record)
+        start = where_it_is(record)
         line = parcel_quotes(self._session, self._now).way_back(
             self._area(start, record),
             record.acceptance.pickup_area or "",
@@ -54,7 +54,7 @@ class PricedReturns:
         return found[0].area if found else ""
 
 
-def _where(record: ParcelRecord) -> Place:
+def where_it_is(record: ParcelRecord) -> Place:
     """A rider is on the way from the place where they took it."""
     if record.holder.kind == "LOCATION":
         return Place("LOCATION", record.holder.id)

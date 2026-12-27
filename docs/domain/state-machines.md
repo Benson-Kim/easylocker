@@ -27,17 +27,19 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `IN_TRANSIT` | `redirect` | Recipient consent recorded; new destination has capacity; no return leg open; a first parcel nobody has seen goes to a point | `IN_TRANSIT` (final leg replaced), or `AT_POINT` at once if that point already holds the parcel | Recipient, support with consent | `ParcelRedirected`; `ParcelAtPoint` on arrival |
 | `AT_HUB` | `redirect` to the place that has the parcel | The same. That place is a point or a desk and is open for parcels | `AT_POINT` | Support, who asked the recipient (`POST /parcels/{id}/collect-here`) | `ParcelRedirected`, `ParcelAtPoint` |
 | `OUT_FOR_DELIVERY`, `AT_POINT`, `IN_LOCKER`; `IN_TRANSIT`, `AT_HUB`, `EXPIRED` when the server lags behind an offline handover | apply `HANDOVER` | Custody checks; the recipient is this parcel's; if a fee or pay-on-delivery is due, it is confirmed; one of a seller's first parcels passed its staffed point | `DELIVERED` | Custody applier | `ParcelDelivered` |
-| `DELIVERED` | apply `PUT_BACK` | Inside dispute window; same device | `DISPUTED` | Custody applier | `ParcelDisputed` |
+| `DELIVERED` | apply `PUT_BACK` | Inside dispute window; same device; back to whoever handed it over, at a counter, a locker or a door | `DISPUTED` | Custody applier | `ParcelDisputed` |
 | `AT_POINT`, `IN_LOCKER`, `OUT_FOR_DELIVERY` | `open_dispute` | Case opened at handover ("wrong, empty, damaged") | `DISPUTED` | Recipient via device, support | `ParcelDisputed` |
 | `DISPUTED` | `attach_case` | The dispute has no case yet (it began with a `PUT_BACK`) | `DISPUTED` | Support | `DisputeCaseAttached` |
 | `DISPUTED` | `resolve_dispute` | The attached case is decided. Resuming on the way needs an open leg or a new final leg | the state that matches where the parcel now is, or `RETURNING` with a new return leg | Support | `DisputeResolved`; `ParcelAtPoint` if it arrived during the dispute |
-| `AT_POINT`, `IN_LOCKER` | `expire` | `pickup_deadline` passed, net of paused time; no handover attempt in its grace period; no claim of the recipient that they paid waits for its first answer (section 9); their code was not locked in the last `grants.locked_holds_hours` (72); the location is not `OFFLINE` or in `FAULT` | `EXPIRED` | Expiry job | `ParcelExpired` |
+| `AT_POINT`, `IN_LOCKER` | `expire` | `pickup_deadline` passed, net of paused time; no handover attempt in its grace period; no claim of the recipient that they paid waits for its first answer (section 9); their code was not locked in the last `grants.locked_holds_hours` (72); the location is not `OFFLINE`, in `FAULT` or `SUSPENDED`, and its parcels were given back the time it was | `EXPIRED` | Expiry job | `ParcelExpired` |
+| `AT_POINT`, `IN_LOCKER` | `refuse` | The recipient saw it, before they gave their code, and does not want it: `NOT_ORDERED`, `DAMAGED` or `CHANGED_MIND` | `EXPIRED` | Whoever holds it, from their device | `RecipientRefusedParcel` |
+| `OUT_FOR_DELIVERY`, `IN_TRANSIT` to a door, with a rider | `refuse` | The same; no return leg is open | `IN_TRANSIT` | The rider's device | `RecipientRefusedParcel` |
 | `AT_POINT`, `IN_LOCKER` | `extend_deadline` | Location has space; within the extension limit | same | Recipient (USSD), support | `DeadlineExtended` |
 | `AT_POINT`, `IN_LOCKER` | `leave_time_to_collect` | The seller confirmed or waived the payment, and less than `pay_on_delivery.collect_after_answer_hours` is left. It never shortens the time and is no extension | same | The seller's answer | `DeadlineExtended` |
 | `AT_POINT`, `IN_LOCKER`, `DISPUTED` | `pause_deadline` | The recipient waits for the seller's answer about a payment; not paused yet | same; `expire` is refused | Worker | `DeadlinePaused` |
 | any with a paused deadline | `resume_deadline` | — | same; `pickup_deadline` moves by the time it was paused | The seller's answer; the worker when the seller was not reached in time (section 9) | `DeadlineResumed` |
 | `IN_TRANSIT`, `AT_HUB` | `plan_return` | Attempts exhausted, the destination point or locker is unavailable, or the recipient refuses. Our staff also when the door could not be tried `delivery.attempt_limit` times, and not while the seller is still asked about a claim (section 9) | same (return leg added) | Seller, support, operations | `ReturnPlanned` |
-| `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `plan_return` | Unclaimed; replanned; reclaimed by the seller (one reason per state) | same (return leg added) | Seller, support, operations | `ReturnPlanned` |
+| `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `plan_return` | Unclaimed, or refused; replanned; reclaimed by the seller (one reason per state) | same (return leg added) | Seller, support, operations | `ReturnPlanned` |
 | any non-terminal state after collection | apply `RETURN` | A return leg is open. The event may name an earlier return leg that was replaced while the rider was offline; the open one moves | `RETURNING` | Custody applier | `ParcelReturning`; `DisputeOvertakenByReturn` from `DISPUTED` |
 | `RETURNING`; `IN_TRANSIT`, `AT_HUB`, `AT_POINT`, `EXPIRED` | apply `RETURN_HANDOVER` | Custody checks; a return leg is open; the parcel's own seller | `RETURNED` | Custody applier | `ParcelReturned` |
 | `RETURNING`, `EXPIRED` | apply `TAKE_CUSTODY` | Return failed or seller unreachable; an approval of two people (section 19), used once | `IN_CUSTODY` | Operations | `ParcelInCustody` |
@@ -46,6 +48,10 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `EXPIRED`, `DISPUTED`, `RETURNING` | apply `TRANSFER` | Custody checks | same; only the holder moves | Custody applier | `CustodyChanged` |
 | `READY`, `IN_TRANSIT`, `AT_HUB`, `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `assign_leg`, `reassign_leg`, `fail_leg` | See section 2 | same | Job handler, dispatcher | `LegAssigned`, `LegReplaced` |
 | any non-terminal | `decide_claim` | Claim approved as lost or damaged | `LOST` or `DAMAGED` | Claim approvers | `ParcelLost`, `ParcelDamaged` |
+
+A refusal is no failed visit. The parcel stays with whoever has it, and the wait ends at once. The seller is told, and so is the recipient, because one person wrote it down. For `delivery.refused_goes_back_minutes` (60) nothing else happens: the recipient's code goes on working, so they can change their mind, and a shop that made the refusal up stops nobody. Then the worker plans the way back (`parcels.send_refused_back`). It waits while the seller still has to say whether a payment came. The seller can plan the way back sooner. A parcel nobody has a price for stands still and becomes a task.
+
+Every recipient may open the parcel in front of whoever holds it, before they pay and before they give the code. No place can switch that off. The exception is goods that nobody else can use once they were opened, from a closed list: cosmetics, underwear, food supplements, hygiene goods. The seller says so at booking (`sealed_goods`), and the recipient is told then, with the kind of goods, so that a false label is seen before the parcel is sent. They can still refuse it unopened.
 
 A failed visit has a reason:
 
@@ -59,7 +65,7 @@ Our own staff give a reason when they send a parcel back. The grounds still come
 
 Notes:
 - A reservation runs out only while the seller still has the parcel. It changes nothing on the parcel, and the seller is told. The seller can take a place again, or hears `no_capacity` or `location_unavailable`. A drop-off or a collection takes one again as well; without room the parcel goes on and the seller is told. From then on the place is kept until the parcel arrives.
-- `pickup_deadline` is set from the location kind's window in settings, in the location's time zone, and leaves the recipient at least `pickup.minimum_notice_hours` (24) of opening time from the moment the server hears of the arrival. A device clock can never shorten that. Time while the location is closed, `OFFLINE` or in `FAULT` does not count.
+- `pickup_deadline` is set from the location kind's window in settings, in the location's time zone, and leaves the recipient at least `pickup.minimum_notice_hours` (24) of opening time from the moment the server hears of the arrival. A device clock can never shorten that. Time while the location is closed, `OFFLINE`, in `FAULT` or `SUSPENDED` does not count (section 10).
 - A handover attempt that has started (code accepted) holds off `expire` for the grace period (C15).
 - Nothing sets `DELIVERED` except an applied `HANDOVER` custody event. Resolving a dispute never does.
 - Resolving a dispute moves the pickup deadline by the time the parcel waited there in dispute: from the later of the dispute opening and its arrival, less any pause that already counts.
@@ -199,7 +205,7 @@ The pause has an end. `pay_on_delivery.give_up_after_days` (7) after support too
 
 A seller who cancels a parcel or asks for it back first answers an open claim (`answer_payment_first`), and says that they will pay back money they have (`pay_back_first`).
 
-Changing the seller's till needs one of the seller's administrators, signed in within the last 15 minutes. Every administrator is told. Records keep the till they were booked with.
+Changing where buyers pay needs one of the seller's administrators, signed in within the last 15 minutes. Every administrator is told. Records keep the payee they were booked with. It is a till or a Pochi la Biashara number, with the name the payer sees. A PayBill and an ordinary personal number are refused; whether a phone number has Pochi, only the seller can say.
 
 ## 10. Location
 
@@ -218,7 +224,9 @@ Changing the seller's till needs one of the seller's administrators, signed in w
 
 An activation request moves `OPEN → APPROVED`, `DECLINED` or `LAPSED`. It lapses when someone asks again after the location changed. Only operations hold `locations.activate`, so whoever drains a point cannot reopen it.
 
-`ACTIVE` accepts new parcels. `OFFLINE` and `DRAINING` release and return parcels but accept none. `FAULT` does neither and pauses deadlines.
+`ACTIVE` accepts new parcels. `OFFLINE`, `SUSPENDED` and `DRAINING` release and return parcels but accept none. `FAULT` does neither: its phones forget the codes they were given until it is cleared. A hand-over that happened all the same is still written down, because the record says where a parcel is, not where it should be.
+
+Nobody loses time to collect by a location that is `OFFLINE`, in `FAULT` or `SUSPENDED`. The time stands still for every parcel that waits there. When it is over, each gets the whole of it added to its last day, once, and until then none can expire. A second reason for time to stand still, such as a seller who has to answer, is not counted twice while both go on. A parcel that came in during the outage gets the whole of it too: a little too much is better than too little. The recipients are told when a location is in `FAULT` or `SUSPENDED`, and again when it is over, with the new last day. A location that is only out of contact is often back in minutes and may still hand over, so nothing is said.
 
 ## 11. Compartment (physical state only)
 

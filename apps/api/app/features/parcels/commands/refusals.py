@@ -182,7 +182,7 @@ def no_capacity(location_id: str) -> Conflict:
 
 def till_needed() -> Conflict:
     return Conflict(
-        "Add the till number your buyers pay to first, or book without pay on delivery.",
+        "Add the till or Pochi number your buyers pay to first, or book without pay on delivery.",
         code="till_needed",
     )
 

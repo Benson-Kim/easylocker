@@ -8,14 +8,16 @@ from app.features.locations.domain.location import Location
 from app.features.locations.domain.schedule import Schedule
 from app.features.locations.domain.terms import AgreedTerms, PointTerms
 from app.features.locations.domain.values import LocationDetails, LocationKind
+from app.features.locations.events import BACK_IN_SERVICE, OUT_OF_SERVICE
 from app.features.locations.policy import LocationPolicy
 from app.features.locations.ports import (
     Locations,
+    Outages,
     Schedules,
     TermsOfLocations,
 )
 from app.shared.errors import NotFound, ValidationFailed
-from app.shared.ports import AuditRecord, AuditTrail, Subject
+from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
 
@@ -75,7 +77,9 @@ class LocationCommands:
         schedules: Schedules,
         terms: TermsOfLocations,
         readiness: Readiness,
+        outages: Outages,
         audit: AuditTrail,
+        outbox: Outbox,
         policy: LocationPolicy,
     ) -> None:
         self._context = context
@@ -83,7 +87,9 @@ class LocationCommands:
         self._schedules = schedules
         self._terms = terms
         self._readiness = readiness
+        self._outages = outages
         self._audit = audit
+        self._outbox = outbox
         self._policy = policy
 
     def permit_register(self) -> None:
@@ -219,7 +225,17 @@ class LocationCommands:
     def _moved(self, scope: Scope, location: Location, action: str, before: int) -> Location:
         self._locations.save(scope, location, before)
         self._record(action, location)
+        self._follow_outage(location)
         return location
+
+    def _follow_outage(self, location: Location) -> None:
+        now, told = self._context.now(), location.people_are_told
+        if location.time_stands_still:
+            outage_id, topic = self._outages.keep_open(location.id, now, told=told), OUT_OF_SERVICE
+        else:
+            outage_id, topic = self._outages.close(location.id, now), BACK_IN_SERVICE
+        if outage_id is not None:
+            self._outbox.enqueue(topic, {"outage_id": str(outage_id)}, subject=_subject(location))
 
     def _record(self, action: str, location: Location, **facts: Any) -> None:
         snapshot = {**location.snapshot(), **facts}

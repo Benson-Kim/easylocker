@@ -15,13 +15,13 @@ from app.features.messages.domain.message import Report
 from app.features.messages.events import NOT_TOLD
 from app.features.messages.fakes import ScriptedProvider, Taken
 from app.features.messages.wiring import MessageDesk, message_jobs, take_report
-from app.features.parcels.consumers import parcel_consumers
+from app.features.parcels.consumers import parcel_consumers, recipient_consumers
 from app.features.parcels.events import PARCEL_CHANGED
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
 from app.partners.messages import (
     PaymentMessages,
     QueuedCodes,
-    QueuedSellerNotices,
+    QueuedParcelNotices,
     QueuedSignInMessages,
     heard_late,
 )
@@ -69,7 +69,8 @@ class Post:
             [
                 sign_in_code_consumer(QueuedSignInMessages),
                 notice_consumer(QueuedSignInMessages),
-                *parcel_consumers(state.parcel_partners, QueuedSellerNotices),
+                *parcel_consumers(state.parcel_partners, QueuedParcelNotices),
+                *recipient_consumers(state.parcel_partners, QueuedParcelNotices),
                 *custody_consumers(
                     state.custody_partners, code_locked=CODE_LOCKED, not_told=NOT_TOLD
                 ),

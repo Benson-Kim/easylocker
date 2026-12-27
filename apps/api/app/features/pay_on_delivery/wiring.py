@@ -6,11 +6,11 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.features.parcels.commands.disclosure import DisclosureLog, Shown
-from app.features.parcels.queries import recipient_contact
+from app.features.parcels.queries import handing_over_to_recipient, recipient_contact
 from app.features.pay_on_delivery.adapters import (
     LockedParcels,
     SqlCodRecords,
-    SqlTills,
+    SqlPayees,
     TimesFromSettings,
 )
 from app.features.pay_on_delivery.commands.answering import Answering
@@ -18,8 +18,8 @@ from app.features.pay_on_delivery.commands.asking import Asking
 from app.features.pay_on_delivery.commands.chasing import Chasing
 from app.features.pay_on_delivery.commands.claiming import Claiming
 from app.features.pay_on_delivery.commands.expecting import Expecting
+from app.features.pay_on_delivery.commands.payee import PayeeCommands
 from app.features.pay_on_delivery.commands.settling import Settling
-from app.features.pay_on_delivery.commands.till import TillCommands
 from app.features.pay_on_delivery.domain.record import CodStatus
 from app.features.pay_on_delivery.policy import PayOnDeliveryPolicy
 from app.features.pay_on_delivery.ports import (
@@ -30,13 +30,21 @@ from app.features.pay_on_delivery.ports import (
     SellerQuestion,
     SellerReminder,
 )
-from app.features.pay_on_delivery.queries import PaymentCard, PayOnDeliveryQueries
+from app.features.pay_on_delivery.queries import (
+    CounterCard,
+    PaymentCard,
+    PayOnDeliveryQueries,
+    counter_card,
+)
 from app.features.settings.queries import SqlSettingValues
 from app.shared.clock import Clock
+from app.shared.errors import NotFound
 from app.shared.jobs import Job, job_context
 from app.shared.pagination import Page, PageRequest
+from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.uow import Transactions, UnitOfWork
+from easylocker_rules import Holder
 
 DUE_AT_ONCE = 100
 ROLL_OUT = timedelta(days=2)
@@ -44,7 +52,16 @@ ROLL_OUT = timedelta(days=2)
 
 
 @dataclass(frozen=True)
-class TillPartners:
+class CounterPartners:
+    """sender proves which device asks, from the request as it was sent and its signature. holder
+    is whom an active device speaks for."""
+
+    sender: Callable[[Session, UUID, bytes, str], Actor | None]
+    holder: Callable[[Session, UUID], Holder | None]
+
+
+@dataclass(frozen=True)
+class PayeePartners:
     administrators: Callable[[UnitOfWork], SellerAdministrators]
 
 
@@ -96,11 +113,22 @@ def chasing(uow: UnitOfWork) -> Chasing:
     )
 
 
-def till_commands(uow: UnitOfWork, partners: TillPartners) -> TillCommands:
-    return TillCommands(
+def payment_at_the_counter(
+    session: Session, partners: CounterPartners, device_id: UUID, parcel_id: UUID
+) -> CounterCard:
+    """Only for the device of whoever is about to give this parcel to its recipient. Anything else
+    is reported as missing, so nobody can collect the numbers of sellers."""
+    holder = partners.holder(session, device_id)
+    if holder is None or handing_over_to_recipient(session, parcel_id) != holder:
+        raise NotFound("No payment is expected here for this parcel.")
+    return counter_card(session, parcel_id)
+
+
+def payee_commands(uow: UnitOfWork, partners: PayeePartners) -> PayeeCommands:
+    return PayeeCommands(
         uow.context,
         PayOnDeliveryPolicy(),
-        SqlTills(uow.session),
+        SqlPayees(uow.session),
         partners.administrators(uow),
         uow.audit,
     )
@@ -154,7 +182,7 @@ def seller_question(
         person_id,
         contact[0],
         record.expected,
-        record.payee_till[-2:] if record.payee_till else None,
+        record.payee.described if record.payee else None,
         phone,
         record.claim_made_at or record.claimed_at,
         record.claimed_at,

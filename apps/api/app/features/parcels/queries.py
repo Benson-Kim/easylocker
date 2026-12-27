@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.features.parcels.domain.facts import PayOnDeliveryStatus
 from app.features.parcels.domain.legs import OPEN_LEG_STATUSES
 from app.features.parcels.domain.return_request import ReturnGrounds
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.transitions import ALLOWED_STATES
 from app.features.parcels.domain.values import DestinationKind
 from app.features.parcels.policy import ParcelPolicy
@@ -51,7 +52,7 @@ from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.secret import Secret
 from app.shared.tenancy import within
-from easylocker_rules import normalise_phone, parse_tracking_number
+from easylocker_rules import Holder, normalise_phone, parse_tracking_number
 from easylocker_rules.custody import TERMINAL_STATES, ParcelState
 
 Entity = TypeVar("Entity", bound=tuple[Any, ...])
@@ -573,6 +574,51 @@ def parcel_labels(
     return {parcel_id: ParcelLabel(*label) for parcel_id, *label in found}
 
 
+def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:
+    """Refused with a reason, and nobody has planned the way back."""
+    row, leg = ParcelRow, ParcelLegRow
+    going_back = and_(
+        leg.parcel_id == row.id, leg.kind == "RETURN", leg.status.in_(OPEN_LEG_STATUSES)
+    )
+    statement = select(row.id).where(
+        row.refusal_reason.is_not(None),
+        row.door_refused_at <= moment,
+        row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED"]),
+        ~within(select(leg.id), leg, going_back).exists(),
+    )
+    statement = statement.order_by(row.door_refused_at, row.id).limit(DUE_AT_ONCE)
+    return session.scalars(within(statement, row, EVERY_PARCEL)).all()
+
+
+def sealed_goods_of(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, SealedGoods]:
+    """For whoever holds them, who must not let these be opened before they are paid."""
+    row = ParcelRow
+    statement = select(row.id, row.sealed_goods).where(
+        row.id.in_(parcel_ids), row.sealed_goods.is_not(None)
+    )
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return {parcel_id: goods for parcel_id, goods in found}
+
+
+def waiting_at(session: Session, location_id: UUID) -> Sequence[UUID]:
+    """Parcels whose recipients have to collect them there, in the order in which to lock them."""
+    row = ParcelRow
+    statement = select(row.id).where(
+        row.destination_location_id == location_id, row.status.in_(["AT_POINT", "IN_LOCKER"])
+    )
+    return session.scalars(within(statement.order_by(row.id), row, EVERY_PARCEL)).all()
+
+
+def handing_over_to_recipient(session: Session, parcel_id: UUID) -> Holder | None:
+    """Who has the parcel, while they may give it to its recipient."""
+    row = ParcelRow
+    wanted = select(row.holder_kind, row.holder_id).where(
+        row.id == parcel_id, row.status.in_(["AT_POINT", "OUT_FOR_DELIVERY"])
+    )
+    found = session.execute(within(wanted, row, EVERY_PARCEL)).one_or_none()
+    return Holder(found.holder_kind, str(found.holder_id)) if found else None
+
+
 def recipient_contact(session: Session, parcel_id: UUID) -> tuple[str, Secret] | None:
     """The tracking number and the recipient's phone, for a message about this parcel."""
     wanted = select(ParcelRow.tracking_number, ParcelRow.recipient_phone)
@@ -712,6 +758,8 @@ class ParcelToTellAbout:
     time_stands_still: bool
     pay_on_delivery: Decimal
     currency: str
+    is_sealed: bool
+    was_refused: bool
 
     @property
     def is_with_the_seller(self) -> bool:
@@ -758,6 +806,8 @@ def parcels_to_tell_about(
         row.deadline_paused_since,
         row.cod_expected,
         row.currency,
+        row.sealed_goods,
+        row.refusal_reason,
     ).where(row.id.in_(parcel_ids))
     return {
         found.id: ParcelToTellAbout(
@@ -773,6 +823,8 @@ def parcels_to_tell_about(
             time_stands_still=found.deadline_paused_since is not None,
             pay_on_delivery=found.cod_expected,
             currency=found.currency,
+            is_sealed=found.sealed_goods is not None,
+            was_refused=found.refusal_reason is not None,
         )
         for found in session.execute(within(statement, row, EVERY_PARCEL))
     }

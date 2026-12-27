@@ -50,8 +50,20 @@ def test_an_administrator_sets_and_changes_the_till_and_everyone_in_charge_hears
         " WHERE action = 'pay_on_delivery.till_set' ORDER BY subject_version"
     )
     assert [snapshot for _, snapshot in trail] == [
-        {"before_ends_in": None, "after_ends_in": "01"},
-        {"before_ends_in": "01", "after_ends_in": "02"},
+        {
+            "before_kind": None,
+            "before_ends_in": None,
+            "after_kind": "TILL",
+            "after_ends_in": "01",
+            "name_changed": False,
+        },
+        {
+            "before_kind": "TILL",
+            "before_ends_in": "01",
+            "after_kind": "TILL",
+            "after_ends_in": "02",
+            "name_changed": False,
+        },
     ]
     assert trail[1][0] == partner.session()["person"]["id"]
 
