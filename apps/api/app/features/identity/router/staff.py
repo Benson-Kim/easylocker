@@ -10,6 +10,7 @@ from app.features.identity.commands.staff_requests import AskForStaff, StaffDeci
 from app.features.identity.domain.membership import MemberStatus
 from app.features.identity.domain.organisation import OrganisationStatus
 from app.features.identity.domain.roles import OrganisationKind, Role
+from app.features.identity.domain.staff_notice import StaffNoticeKind
 from app.features.identity.domain.staff_request import (
     NewColleague,
     PresentRole,
@@ -349,5 +350,72 @@ def _written(
         view=StaffRequestView,
         status_code=status_code,
         latest=latest,
+        reload=lambda uow, kept: shown(uow, UUID(kept["id"])),
+    )
+
+
+class StaffNoticeItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    version: int
+    kind: StaffNoticeKind = Field(
+        description="`emergency_admin`: somebody on the server made this person an administrator."
+        " `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this"
+        " person opened far more parcels in an hour than the work needs."
+    )
+    person_id: UUID
+    person_name: str
+    request_id: UUID | None = Field(description="In `GET /staff-requests/{id}`: who, and why.")
+    created_at: datetime
+    seen_by: UUID | None
+    seen_by_name: str | None
+    seen_at: datetime | None
+
+
+class StaffNoticeView(StaffNoticeItem, ReadView):
+    pass
+
+
+class StaffNoticePageView(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    waiting: int = Field(description="How many nobody has seen yet, up to 100, for a home page.")
+    items: list[StaffNoticeItem]
+    next_cursor: str | None
+
+
+@router.get("/staff-notices", response_model=StaffNoticePageView, dependencies=AGREES)
+def list_staff_notices(
+    reads: SignedInReads, paging: Paging, identity: CurrentIdentity, seen: bool | None = None
+) -> Any:
+    """What somebody else has to know, newest first. Nobody is shown what is about themselves."""
+    actor = reads.context.actor
+    return reads.run(
+        lambda db: identity.staff_queries(db).notices(actor, seen, paging),
+        view=StaffNoticePageView,
+    )
+
+
+@router.post("/staff-notices/{notice_id}/seen", response_model=StaffNoticeView, dependencies=AGREES)
+@replays(Replay.rebuilt(kept_id))
+def see_staff_notice(
+    notice_id: UUID, sent: StaffDecisionBody, writes: SignedInWrites, identity: CurrentIdentity
+) -> Any:
+    """Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first,
+    `about_yourself` for the person it is about."""
+    actor = writes.context.actor
+
+    def shown(uow: UnitOfWork, changed: UUID) -> Any:
+        return identity.staff_queries(uow.session).notice(actor, changed)
+
+    return writes.run(
+        lambda uow: shown(uow, identity.staff_notices(uow).see(notice_id, sent.version).id),
+        permit=lambda uow: identity.staff_notices(uow).permit(),
+        view=StaffNoticeView,
+        latest=Latest(
+            Subject("staff_notice", notice_id),
+            lambda db: identity.staff_queries(db).notice(actor, notice_id),
+        ),
         reload=lambda uow, kept: shown(uow, UUID(kept["id"])),
     )

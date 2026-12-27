@@ -23,6 +23,7 @@ from app.shared.access import Permission
 from app.shared.errors import Unauthenticated
 from app.shared.http.access import requires, signed_by_a_device
 from app.shared.http.dependencies import CurrentKernel, Paging, RawBody, RequestModel
+from app.shared.http.looks import COUNTED_PARCEL
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
 from app.shared.http.writes import EventIntake, Latest, SignedInWrites, event_intake_from
@@ -103,7 +104,7 @@ class ReplaceRequest(RequestModel):
 @router.get(
     "/parcels/{parcel_id}/access-grants",
     response_model=GrantPage,
-    dependencies=[requires(Permission.ACCESS_GRANTS_MANAGE)],
+    dependencies=[requires(Permission.ACCESS_GRANTS_MANAGE), COUNTED_PARCEL],
 )
 def list_grants(parcel_id: UUID, reads: SignedInReads, paging: Paging) -> Any:
     """Newest first."""

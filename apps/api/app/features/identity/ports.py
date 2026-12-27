@@ -12,6 +12,7 @@ from app.features.identity.domain.notices import Notice
 from app.features.identity.domain.organisation import Decision, Organisation, SealedTaxId
 from app.features.identity.domain.roles import Role
 from app.features.identity.domain.session import Session
+from app.features.identity.domain.staff_notice import StaffNotice, StaffNoticeKind
 from app.features.identity.domain.staff_request import (
     NewColleague,
     PresentRole,
@@ -202,6 +203,17 @@ class StaffRequests(Protocol):
         without a second."""
 
     def save(self, request: StaffRequest, expected_version: int) -> None: ...
+
+
+class StaffNotices(Protocol):
+    def add(self, notice: StaffNotice) -> None: ...
+
+    def find_locked(self, notice_id: UUID) -> StaffNotice | None: ...
+
+    def was_told(self, kind: StaffNoticeKind, person_id: UUID, since: datetime) -> bool:
+        """Whether there was one of this kind about the person after that moment."""
+
+    def save(self, notice: StaffNotice, expected_version: int) -> None: ...
 
 
 class StaffRules(Protocol):
