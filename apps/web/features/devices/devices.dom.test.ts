@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { ApiClient } from "../../lib/api/client";
-import { button, press, refused, setScreen } from "../../lib/testing/page";
+import { button, lost, press, refused, setScreen } from "../../lib/testing/page";
 import { ME, staffElement, type StaffTesting } from "../../lib/testing/staff";
 import { devicesAdapter } from "./adapter";
 import { DevicePage } from "./DevicePage";
@@ -123,6 +123,35 @@ describe("blocking", () => {
     expect(getByText(/^Anything it sends after record 204 does not count/)).toBeTruthy();
     await confirm();
     expect(port.block.mock.calls[0]?.[0]).toMatchObject({ trusted: 204 });
+  });
+
+  test("the news of an earlier step goes when the next one is asked", async () => {
+    await open();
+    port.hold.mockRejectedValue(lost());
+    const first = await asked("Put on hold");
+    await first.confirm();
+    port.load.mockResolvedValue({ ...details, version: 4, status: "suspended" });
+    await press(screen.getByRole("button", { name: "See what happened" }));
+    expect(await screen.findByText("The record changed after you asked")).toBeTruthy();
+    await press(screen.getByRole("button", { name: "Let it work again" }));
+    await screen.findByRole("dialog");
+    expect(screen.queryByText("The record changed after you asked")).toBeNull();
+  });
+
+  test("the question stays open while its answer is on the way", async () => {
+    await open();
+    let answer: (value: unknown) => void = () => undefined;
+    port.hold.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const first = await asked("Put on hold");
+    await first.confirm();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape", code: "Escape", keyCode: 27 });
+    expect(screen.getByRole("dialog").textContent).toContain("What will happen");
+    port.load.mockResolvedValue({ ...details, version: 4, status: "suspended" });
+    await act(async () => {
+      answer(null);
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("It is on hold")).toBeTruthy();
   });
 
   test("a lost answer is never sent again by itself", async () => {

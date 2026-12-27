@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { useMutation } from "../../lib/api/useMutation";
 import { hasMessage } from "../../lib/i18n/translate";
@@ -31,6 +31,8 @@ export type LostOutcome = "moved" | "same" | "notShown" | "stillUnknown";
 export function useDecision<Input, Answer>(options: DecisionOptions<Input, Answer>) {
   const { write, record, onDone } = options;
   const { onRightsLost } = useStaff();
+  const id = useId();
+  const isLatest = !record || record.latest === id;
   const [isOpen, setIsOpen] = useState(false);
   const [isDone, setIsDone] = useState(false);
   const [looked, setLooked] = useState<{ version: number | null } | null>(null);
@@ -83,6 +85,7 @@ export function useDecision<Input, Answer>(options: DecisionOptions<Input, Answe
     const isSettled = lost === "same" || lost === "moved";
     if (!isUnknown || isSettled || subject !== about) sending.reset();
     setAbout(subject);
+    record?.setLatest(id);
     setIsDone(false);
     setLooked(null);
     setIsOpen(true);
@@ -91,17 +94,22 @@ export function useDecision<Input, Answer>(options: DecisionOptions<Input, Answe
   return {
     isOpen: isOpen && !isOver,
     isBusy: sending.state.kind === "running",
-    isDone,
+    isDone: isDone && isLatest,
     /** Shown inside the dialog, beside what the person can change. */
     problem: isOver ? null : trouble,
     /** Shown on the page, because the question itself has gone. */
-    moved: isOver ? trouble : null,
-    lost,
+    moved: isOver && isLatest ? trouble : null,
+    lost: isLatest ? lost : null,
     news,
     open: () => begin(null),
     /** The same, for one of several things that this decision can be about. */
     openAbout: begin,
-    close: () => (isUnknown && lookAgain ? lookAgain() : setIsOpen(false)),
+    /** Not while it is being sent: the question stays until something is known. */
+    close: () => {
+      if (sending.state.kind === "running") return;
+      if (isUnknown && lookAgain) lookAgain();
+      else setIsOpen(false);
+    },
     send: (input: Input) => {
       setAsked({ input });
       void sending.run(input);
