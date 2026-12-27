@@ -109,6 +109,14 @@ class CustodyException:
         self.reviewer_id = reviewer_id
         self._saved(now)
 
+    def put_down(self, now: datetime) -> None:
+        """Whoever looked at it does not work here any more, so somebody else can take it up."""
+        if self.status is not ExceptionStatus.IN_REVIEW:
+            raise Conflict("Nobody is looking at this.", code="exception_status")
+        self.status = ExceptionStatus.OPEN
+        self.reviewer_id = None
+        self._saved(now)
+
     def escalate(self, now: datetime) -> None:
         self._require_unresolved()
         if self.status is ExceptionStatus.ESCALATED:

@@ -106,7 +106,7 @@ It needs access to the server and the database. It makes that person a system ad
 
 | What | Becomes |
 |---|---|
-| Tasks and exceptions | Nothing to do. They belong to everybody who may resolve them, not to a person |
+| Tasks and exceptions they had taken up | Open again for the others, unless they still have a role that resolves them. The others were never theirs |
 | Approvals they asked for or gave, not used yet | Count for nothing (`approval_needed`). Decline what is open, and ask again |
 | Requests for settings, staff, places and terms that they asked for | Cannot be approved (`asker_left`). Decline and ask again |
 | What was approved already, also a setting or terms for a later day | Stays |
