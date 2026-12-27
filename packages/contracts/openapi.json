@@ -1016,6 +1016,26 @@
         "title": "BookingReceipt",
         "type": "object"
       },
+      "BuyerLinkView": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "link_token": {
+            "description": "Goes into the address the buyer gets. Shown only here.",
+            "title": "Link Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link_token",
+          "expires_at"
+        ],
+        "title": "BuyerLinkView",
+        "type": "object"
+      },
       "CallView": {
         "properties": {
           "name": {
@@ -2890,6 +2910,58 @@
         "title": "EmergencyContactView",
         "type": "object"
       },
+      "EnteredView": {
+        "description": "An unknown number and wrong digits are one answer: `no_match`.",
+        "properties": {
+          "result": {
+            "enum": [
+              "matched",
+              "no_match"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "standing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Standing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tries_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `no_match`. The answer to the last one is 429 `too_many_tries`.",
+            "title": "Tries Left"
+          },
+          "visit_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it as a bearer token to these routes. It is shown only here. Empty when the one that was sent goes on.",
+            "title": "Visit Token"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "EnteredView",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "error": {
@@ -3506,6 +3578,30 @@
         "title": "GapClosed",
         "type": "object"
       },
+      "GlimpseView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "progress": {
+            "enum": [
+              "moving",
+              "waiting",
+              "ended"
+            ],
+            "title": "Progress",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "progress"
+        ],
+        "title": "GlimpseView",
+        "type": "object"
+      },
       "GrantItem": {
         "description": "`held_by` says who receives the code. The code itself is never shown to anyone here.",
         "properties": {
@@ -3956,6 +4052,18 @@
         ],
         "title": "KeyProtection",
         "type": "string"
+      },
+      "LeftView": {
+        "properties": {
+          "left": {
+            "const": true,
+            "default": true,
+            "title": "Left",
+            "type": "boolean"
+          }
+        },
+        "title": "LeftView",
+        "type": "object"
       },
       "LegKind": {
         "description": "What a rule prices. Pay at a point is not here: it is the commission in the point's\nterms.",
@@ -5453,6 +5561,33 @@
         "title": "NotOffered",
         "type": "string"
       },
+      "NumberAndDigits": {
+        "additionalProperties": false,
+        "properties": {
+          "digits": {
+            "description": "The last four of the phone the parcel was sent to.",
+            "format": "password",
+            "maxLength": 4,
+            "minLength": 4,
+            "title": "Digits",
+            "type": "string",
+            "writeOnly": true
+          },
+          "number": {
+            "description": "The 13 digits, with or without spaces, or the whole message they came in.",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "digits"
+        ],
+        "title": "NumberAndDigits",
+        "type": "object"
+      },
       "OccupancyView": {
         "properties": {
           "as_of": {
@@ -5559,6 +5694,24 @@
           "lastSequence"
         ],
         "title": "OldDeviceModel",
+        "type": "object"
+      },
+      "OnlyDigits": {
+        "additionalProperties": false,
+        "properties": {
+          "digits": {
+            "format": "password",
+            "maxLength": 4,
+            "minLength": 4,
+            "title": "Digits",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "digits"
+        ],
+        "title": "OnlyDigits",
         "type": "object"
       },
       "OpeningHoursView": {
@@ -10067,6 +10220,24 @@
         "title": "SentEventResult",
         "type": "object"
       },
+      "SentLink": {
+        "additionalProperties": false,
+        "properties": {
+          "link_token": {
+            "format": "password",
+            "maxLength": 100,
+            "minLength": 20,
+            "title": "Link Token",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "link_token"
+        ],
+        "title": "SentLink",
+        "type": "object"
+      },
       "SentPassword": {
         "additionalProperties": false,
         "properties": {
@@ -11220,6 +11391,42 @@
         "title": "StaffConflictPageView",
         "type": "object"
       },
+      "Standing": {
+        "description": "How well a browser has shown whose parcel it is, weakest first. Even `owner` knows only the\nnumber and the digits, which a housemate, a rider or a shop may know too. It never proves that\nsomebody holds the phone.",
+        "enum": [
+          "link",
+          "reader",
+          "owner"
+        ],
+        "title": "Standing",
+        "type": "string"
+      },
+      "StandingView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "standing": {
+            "description": "`link` sees that a parcel exists, `reader` may read, `owner` gave the digits.",
+            "enum": [
+              "nobody",
+              "link",
+              "reader",
+              "owner"
+            ],
+            "title": "Standing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "standing"
+        ],
+        "title": "StandingView",
+        "type": "object"
+      },
       "SuspendDevice": {
         "additionalProperties": false,
         "properties": {
@@ -11763,6 +11970,11 @@
       }
     },
     "securitySchemes": {
+      "ParcelVisit": {
+        "description": "The visit_token of whoever opened one parcel. It is no sign-in.",
+        "scheme": "bearer",
+        "type": "http"
+      },
       "SignIn": {
         "scheme": "bearer",
         "type": "http"
@@ -17906,6 +18118,432 @@
         ]
       }
     },
+    "/my-parcel": {
+      "get": {
+        "operationId": "how_far_this_browser_is_my_parcel_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "How Far This Browser Is",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/digits": {
+      "post": {
+        "description": "Makes the visit that is open one of the owner.",
+        "operationId": "give_the_digits_my_parcel_digits_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlyDigits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnteredView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Give The Digits",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/glimpse": {
+      "get": {
+        "operationId": "glimpse_my_parcel_glimpse_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlimpseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Glimpse",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/leave": {
+      "post": {
+        "description": "Harmless when nothing is open.",
+        "operationId": "leave_my_parcel_my_parcel_leave_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeftView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Leave My Parcel",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/link": {
+      "post": {
+        "description": "Whoever sends it first may read, and everybody after them only sees that a parcel exists.\nSend it when a person pressed a button and never when a page is loaded: message apps load\npages by themselves to show what is behind a link.",
+        "operationId": "open_a_link_my_parcel_link_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnteredView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Open A Link",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/open": {
+      "post": {
+        "description": "429 `too_many_tries` comes after 5 tries on a number in 15 minutes from one place, or 10 in\na day from all places, whether or not the number exists. 422 `invalid_number` costs no try.",
+        "operationId": "open_my_parcel_my_parcel_open_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberAndDigits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnteredView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Open My Parcel",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
     "/organisations": {
       "post": {
         "description": "Whoever registers their own business becomes its administrator. It starts as pending.",
@@ -19107,6 +19745,106 @@
         "summary": "List Grants",
         "tags": [
           "access grants"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/buyer-links": {
+      "post": {
+        "description": "For the seller to pass on. None of our own messages carries a link.",
+        "operationId": "make_a_link_for_the_buyer_parcels__parcel_id__buyer_links_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuyerLinkView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Make A Link For The Buyer",
+        "tags": [
+          "my-parcel"
         ]
       }
     },

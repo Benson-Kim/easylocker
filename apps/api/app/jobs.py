@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 
 from app.features.access_grants.wiring import EXPIRE_OVERDUE
+from app.features.buyers.wiring import FORGET_VISITS
 from app.features.capacity.wiring import RELEASE_EXPIRED
 from app.features.custody.wiring import custody_jobs
 from app.features.locations.wiring import START_NEW_TERMS
@@ -15,6 +16,7 @@ JOBS: Sequence[Job] = (
     EXPIRE_OVERDUE,
     CHASE_ANSWERS,
     RECORD_MISSING,
+    FORGET_VISITS,
     *parcel_jobs(PARCEL_PARTNERS),
     *custody_jobs(CUSTODY_PARTNERS),
 )

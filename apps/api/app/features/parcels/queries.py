@@ -592,6 +592,38 @@ def select_paid_on_delivery(
 
 
 @dataclass(frozen=True)
+class ParcelContact:
+    """Whom a parcel goes to, for the way in of people without an account."""
+
+    id: UUID
+    tracking_number: str = field(repr=False)
+    recipient_phone: str = field(repr=False)
+    status: str
+    changed_at: datetime
+
+
+def _contact(
+    session: Session, condition: ColumnElement[bool], scope: Scope
+) -> ParcelContact | None:
+    row = ParcelRow
+    statement = select(
+        row.id, row.tracking_number, row.recipient_phone, row.status, row.updated_at
+    ).where(condition)
+    found = session.execute(within(statement, row, scope)).one_or_none()
+    return ParcelContact(*found) if found else None
+
+
+def contact_with_number(session: Session, tracking_number: str) -> ParcelContact | None:
+    return _contact(session, ParcelRow.tracking_number == tracking_number, EVERY_PARCEL)
+
+
+def contact_of(
+    session: Session, parcel_id: UUID, scope: Scope | None = None
+) -> ParcelContact | None:
+    return _contact(session, ParcelRow.id == parcel_id, scope or EVERY_PARCEL)
+
+
+@dataclass(frozen=True)
 class ParcelLabel:
     """What a list of another feature shows of a parcel."""
 

@@ -20,6 +20,14 @@ export type SuspensionReason =
   | "LEFT";
 
 /**
+ * Standing
+ * How well a browser has shown whose parcel it is, weakest first. Even `owner` knows only the
+ * number and the digits, which a housemate, a rider or a shop may know too. It never proves that
+ * somebody holds the phone.
+ */
+export type Standing = "link" | "reader" | "owner";
+
+/**
  * Settlement
  * How support found the money of a parcel that ended without a delivery.
  */
@@ -805,6 +813,20 @@ export interface BookingReceipt {
   version: number;
 }
 
+/** BuyerLinkView */
+export interface BuyerLinkView {
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Link Token
+   * Goes into the address the buyer gets. Shown only here.
+   */
+  link_token: string;
+}
+
 /** CallView */
 export interface CallView {
   /** Name */
@@ -1542,6 +1564,26 @@ export interface EmergencyContactView {
   phone: string | null;
 }
 
+/**
+ * EnteredView
+ * An unknown number and wrong digits are one answer: `no_match`.
+ */
+export interface EnteredView {
+  /** Result */
+  result: "matched" | "no_match";
+  standing?: Standing | null;
+  /**
+   * Tries Left
+   * With `no_match`. The answer to the last one is 429 `too_many_tries`.
+   */
+  tries_left?: number | null;
+  /**
+   * Visit Token
+   * Send it as a bearer token to these routes. It is shown only here. Empty when the one that was sent goes on.
+   */
+  visit_token?: string | null;
+}
+
 /** ErrorBody */
 export interface ErrorBody {
   error: ErrorDetail;
@@ -1733,6 +1775,17 @@ export interface GapClosed {
   first_missing: number;
   /** Last Missing */
   last_missing: number;
+}
+
+/** GlimpseView */
+export interface GlimpseView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Progress */
+  progress: "moving" | "waiting" | "ended";
 }
 
 /**
@@ -1946,6 +1999,15 @@ export interface KeyModel {
    * @pattern ^([0-9a-f]{64}|[0-9a-f]{130})$
    */
   publicKey: string;
+}
+
+/** LeftView */
+export interface LeftView {
+  /**
+   * Left
+   * @default true
+   */
+  left?: true;
 }
 
 /**
@@ -2571,6 +2633,25 @@ export interface NextTermsItem {
   proposed_by: string;
 }
 
+/** NumberAndDigits */
+export interface NumberAndDigits {
+  /**
+   * Digits
+   * The last four of the phone the parcel was sent to.
+   * @format password
+   * @minLength 4
+   * @maxLength 4
+   */
+  digits: string;
+  /**
+   * Number
+   * The 13 digits, with or without spaces, or the whole message they came in.
+   * @minLength 1
+   * @maxLength 600
+   */
+  number: string;
+}
+
 /** OccupancyView */
 export interface OccupancyView {
   /**
@@ -2618,6 +2699,17 @@ export interface OldDeviceModel {
   lastSequence: number | null;
   /** Reason */
   reason: "KEY_LOST";
+}
+
+/** OnlyDigits */
+export interface OnlyDigits {
+  /**
+   * Digits
+   * @format password
+   * @minLength 4
+   * @maxLength 4
+   */
+  digits: string;
 }
 
 /** OpeningHoursView */
@@ -4430,6 +4522,17 @@ export interface SentEventResult {
   sequence: number | null;
 }
 
+/** SentLink */
+export interface SentLink {
+  /**
+   * Link Token
+   * @format password
+   * @minLength 20
+   * @maxLength 100
+   */
+  link_token: string;
+}
+
 /** SentPassword */
 export interface SentPassword {
   /**
@@ -4919,6 +5022,20 @@ export interface StaffConflictPageView {
   items: StaffConflictItem[];
   /** Next Cursor */
   next_cursor: string | null;
+}
+
+/** StandingView */
+export interface StandingView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Standing
+   * `link` sees that a parcel exists, `reader` may read, `owner` gave the digits.
+   */
+  standing: "nobody" | "link" | "reader" | "owner";
 }
 
 /** SuspendDevice */
@@ -7073,6 +7190,136 @@ export namespace Locations {
   }
 }
 
+export namespace MyParcel {
+  /**
+   * No description
+   * @tags my-parcel
+   * @name HowFarThisBrowserIsMyParcelGet
+   * @summary How Far This Browser Is
+   * @request GET:/my-parcel
+   * @secure
+   */
+  export namespace HowFarThisBrowserIsMyParcelGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = StandingView;
+  }
+
+  /**
+   * @description Makes the visit that is open one of the owner.
+   * @tags my-parcel
+   * @name GiveTheDigitsMyParcelDigitsPost
+   * @summary Give The Digits
+   * @request POST:/my-parcel/digits
+   * @secure
+   */
+  export namespace GiveTheDigitsMyParcelDigitsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = OnlyDigits;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = EnteredView;
+  }
+
+  /**
+   * No description
+   * @tags my-parcel
+   * @name GlimpseMyParcelGlimpseGet
+   * @summary Glimpse
+   * @request GET:/my-parcel/glimpse
+   * @secure
+   */
+  export namespace GlimpseMyParcelGlimpseGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = GlimpseView;
+  }
+
+  /**
+   * @description Harmless when nothing is open.
+   * @tags my-parcel
+   * @name LeaveMyParcelMyParcelLeavePost
+   * @summary Leave My Parcel
+   * @request POST:/my-parcel/leave
+   * @secure
+   */
+  export namespace LeaveMyParcelMyParcelLeavePost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = LeftView;
+  }
+
+  /**
+   * @description Whoever sends it first may read, and everybody after them only sees that a parcel exists. Send it when a person pressed a button and never when a page is loaded: message apps load pages by themselves to show what is behind a link.
+   * @tags my-parcel
+   * @name OpenALinkMyParcelLinkPost
+   * @summary Open A Link
+   * @request POST:/my-parcel/link
+   * @secure
+   */
+  export namespace OpenALinkMyParcelLinkPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = SentLink;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = EnteredView;
+  }
+
+  /**
+   * @description 429 `too_many_tries` comes after 5 tries on a number in 15 minutes from one place, or 10 in a day from all places, whether or not the number exists. 422 `invalid_number` costs no try.
+   * @tags my-parcel
+   * @name OpenMyParcelMyParcelOpenPost
+   * @summary Open My Parcel
+   * @request POST:/my-parcel/open
+   * @secure
+   */
+  export namespace OpenMyParcelMyParcelOpenPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NumberAndDigits;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = EnteredView;
+  }
+}
+
 export namespace Organisations {
   /**
    * @description Whoever registers their own business becomes its administrator. It starts as pending.
@@ -7462,6 +7709,41 @@ export namespace Parcels {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = GrantPage;
+  }
+
+  /**
+   * @description For the seller to pass on. None of our own messages carries a link.
+   * @tags my-parcel
+   * @name MakeALinkForTheBuyerParcelsParcelIdBuyerLinksPost
+   * @summary Make A Link For The Buyer
+   * @request POST:/parcels/{parcel_id}/buyer-links
+   * @secure
+   */
+  export namespace MakeALinkForTheBuyerParcelsParcelIdBuyerLinksPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = BuyerLinkView;
   }
 
   /**

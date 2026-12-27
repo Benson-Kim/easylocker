@@ -114,6 +114,9 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I100 | A setting that says when two people are needed is changed only by two people, to exactly the value that was asked for | `SettingKey.needs_two`; `SettingRequest.approve`; CHECK `two_people` | `test_nobody_changes_one_alone_and_two_do`, `test_lower_takes_two_as_well`, `test_a_planned_change_is_agreed_to_with_its_day`, `test_two_answers_at_once_make_one_change` | P37 |
 | I101 | A staff session that nobody used for an hour is over, whatever its length | `SessionAuthenticator._find`; `session.last_used_at`; `staff.idle_minutes` | `test_an_hour_without_use_ends_it`, `test_one_that_was_never_used_counts_from_its_start`, `test_sellers_and_riders_keep_theirs` | P07 |
 
+| I102 | Somebody without an account reaches one parcel only, and an unknown number, wrong digits, a parcel that ended 90 days ago and a corrected phone are one answer | `Entering.with_number`; `Doorkeeper`; tries are counted by what was typed before anybody looks | `test_unknown_and_wrong_are_one_answer_from_the_first_try_to_the_lock`, `test_a_number_can_be_guessed_ten_times_a_day_from_all_places_together`, `test_tries_at_the_same_moment_are_counted_one_by_one`, `test_ninety_days_after_it_ended_a_parcel_is_unknown`, `test_a_corrected_phone_ends_every_visit_and_link_of_the_old_one` | P23 |
+| I103 | Only one press makes the first opener of a link, and loading a page never does | `ParcelLink.opened` under the row's lock; the route takes a POST only | `test_two_at_once_make_one_reader`, `test_a_look_at_a_link_opens_nothing` | P23 |
+
 ## Pilot rules
 
 | # | Invariant | Enforced by | Proved by | Prompt |

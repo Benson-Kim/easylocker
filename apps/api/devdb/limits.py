@@ -9,3 +9,6 @@ class NoLimits:
 
     def wait_left(self, limit: Limit, who: str) -> timedelta | None:
         return None
+
+    def left(self, limit: Limit, who: str) -> int:
+        return limit.count

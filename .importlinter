@@ -324,6 +324,26 @@ forbidden_modules =
     app.consumers
     app.main
 
+[importlinter:contract:nobody-builds-on-buyers]
+name = What people without an account can do is built on other features, and none on it
+type = forbidden
+source_modules =
+    app.features.access_grants
+    app.features.approvals
+    app.features.capacity
+    app.features.custody
+    app.features.devices
+    app.features.identity
+    app.features.locations
+    app.features.parcels
+    app.features.pay_on_delivery
+    app.features.payments
+    app.features.pricing
+    app.features.settings
+    app.features.unlock_commands
+forbidden_modules =
+    app.features.buyers
+
 [importlinter:contract:partners-use-public-modules]
 name = What joins features together uses their commands, queries, wiring and ports only
 type = forbidden
