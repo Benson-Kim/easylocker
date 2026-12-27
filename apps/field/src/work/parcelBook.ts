@@ -39,6 +39,8 @@ export interface Book {
   /** The code is used up and the parcel is still here. No record can say this to the server yet. */
   readonly stillHere: readonly Custody[];
   readonly refused: readonly Custody[];
+  /** Given with a code, and the rider said so. */
+  readonly given: readonly Custody[];
 }
 
 interface Cursor {
@@ -46,6 +48,7 @@ interface Cursor {
 }
 
 const PAGE = 100;
+const KEPT_MS = 14 * 86_400_000;
 const CURSOR = "book";
 
 const idOf = (payload: DeviceEvent["payload"]) => String(payload["parcel_id"]);
@@ -65,6 +68,14 @@ export class ParcelBook {
       const all = await Promise.all(
         (await allIn<Custody>(tx, "app_custody")).map((custody) => this.judged(tx, custody)),
       );
+      const newestMs = Math.max(
+        0,
+        ...all.map(({ release, takenAtMs }) => release?.atMs ?? takenAtMs),
+      );
+      for (const { parcelId, release } of all) {
+        const isOver = release?.recordState === "CONFIRMED" && release.atMs < newestMs - KEPT_MS;
+        if (isOver) await tx.delete("app_custody", parcelId);
+      }
       const open = all.filter(({ release }) => release === null);
       const refused = all.filter(({ release }) => release?.recordState === "REFUSED");
       const stillHere = all.filter(
@@ -87,6 +98,7 @@ export class ParcelBook {
         ),
         stillHere,
         refused,
+        given: all.filter(({ release }) => release?.isProven && release.gaveAtMs !== null),
       };
     });
   }

@@ -7,9 +7,14 @@ export function fieldInBrowser(app: string) {
   return {
     alias: [
       { find: /^react-native$/, replacement: join(app, "preview/reactNative.mjs") },
+      { find: /^react-native-web$/, replacement: shared("react-native-web/dist/index.js") },
       {
         find: /^react-native-svg$/,
         replacement: shared("react-native-svg/lib/module/ReactNativeSVG.web.js"),
+      },
+      {
+        find: /^react-native-safe-area-context$/,
+        replacement: shared("react-native-safe-area-context/lib/module/index.js"),
       },
       {
         find: /^@react-native\/assets-registry\/registry$/,

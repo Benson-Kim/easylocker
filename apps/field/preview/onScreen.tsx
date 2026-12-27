@@ -1,0 +1,111 @@
+import { configure, fireEvent, screen } from "@testing-library/dom";
+import { act } from "react";
+import { createRoot, type Root as Drawn } from "react-dom/client";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+
+import { type Environment, Root } from "../src/rider/Root";
+import { BackHandler } from "./reactNative.mjs";
+import type { World } from "./sample/world";
+
+const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
+const AREA = { insets: NONE, frame: { x: 0, y: 0, width: 360, height: 740 } };
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+configure({
+  getElementError: (message) =>
+    new Error(`${message?.split("\n")[0]} | ${document.body.textContent?.slice(0, 700)}`),
+  asyncWrapper: async (wait) => wait(),
+  eventWrapper: (fire) => {
+    let result: unknown;
+    act(() => {
+      result = fire();
+    });
+    return result as never;
+  },
+});
+
+let drawn: Drawn | null = null;
+
+/** What closing the app does to the screen. The disk stays. */
+export function cleanup(): void {
+  const old = drawn;
+  drawn = null;
+  if (old) act(() => old.unmount());
+  document.body.replaceChildren();
+}
+
+async function until<Found>(look: () => Found): Promise<Found> {
+  for (let turn = 0; ; turn += 1) {
+    try {
+      return look();
+    } catch (error) {
+      if (turn > 200) throw error;
+      await soon();
+    }
+  }
+}
+
+const soon = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
+
+/** The whole app on a phone made of switches, as a person would use it. */
+export function onScreen(world: World, environment: Environment = world.environment) {
+  cleanup();
+  const place = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(place);
+  drawn = root;
+  act(() =>
+    root.render(
+      <SafeAreaProvider initialMetrics={AREA}>
+        <Root environment={environment} />
+      </SafeAreaProvider>,
+    ),
+  );
+  const text = () => document.body.textContent ?? "";
+  const see = (words: string | RegExp) =>
+    until(() => {
+      const isThere = typeof words === "string" ? text().includes(words) : words.test(text());
+      if (!isThere) throw new Error(`not on the screen: ${String(words)}\n${text().slice(0, 600)}`);
+    });
+  const button = (name: string | RegExp) =>
+    until(() => screen.getAllByRole("button", { name })[0] as HTMLElement);
+  const press = async (name: string | RegExp) => {
+    const target = await button(name);
+    await act(async () => fireEvent.click(target));
+  };
+  const type = async (digits: string) => {
+    for (const digit of digits) await press(digit);
+  };
+  return {
+    see,
+    text,
+    press,
+    button,
+    type,
+    pressTab: async (name: string) => {
+      const tab = await until(() => screen.getByRole("tab", { name }));
+      await act(async () => fireEvent.click(tab));
+    },
+    choose: async (name: string | RegExp) => {
+      const option = await until(() => screen.getByRole("radio", { name }));
+      await act(async () => fireEvent.click(option));
+    },
+    check: async (name: string | RegExp) => {
+      const box = await until(() => screen.getByRole("checkbox", { name }));
+      await act(async () => fireEvent.click(box));
+    },
+    write: async (label: string, value: string) => {
+      const field = await until(() => screen.getByLabelText(label));
+      await act(async () => fireEvent.change(field, { target: { value } }));
+    },
+    show: (label: string) => act(async () => world.phone.show(label)),
+    /** The phone's own back button. False means that the app would close. */
+    back: async () => {
+      let isTaken = false;
+      await act(async () => {
+        isTaken = BackHandler.press();
+      });
+      return isTaken;
+    },
+    settle: () => act(async () => void (await world.device.disk.idle())),
+  };
+}

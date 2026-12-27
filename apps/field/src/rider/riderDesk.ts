@@ -31,6 +31,7 @@ export interface DeskView {
   readonly refused: readonly Held[];
   readonly toGive: readonly Held[];
   readonly stillHere: readonly Held[];
+  readonly given: readonly Held[];
   readonly visits: readonly Visit[];
   readonly grants: readonly Grant[];
   readonly parcels: readonly KnownParcel[];
@@ -49,6 +50,7 @@ const NOTHING_YET: DeskView = {
   refused: [],
   toGive: [],
   stillHere: [],
+  given: [],
   visits: [],
   grants: [],
   parcels: [],
@@ -296,6 +298,7 @@ export class RiderDesk {
       refused: at(book.refused),
       toGive: at(book.toGive),
       stillHere: at(book.stillHere),
+      given: at(book.given),
     };
   }
 

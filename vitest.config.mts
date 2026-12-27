@@ -27,7 +27,7 @@ export default defineConfig({
           exclude: skipped,
           testTimeout: 30_000,
           server: {
-            deps: { inline: [/@testing-library/, /react-native/, /@expo/] },
+            deps: { inline: [/react-native/] },
           },
         },
       },

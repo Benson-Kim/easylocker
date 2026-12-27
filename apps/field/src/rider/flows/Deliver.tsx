@@ -64,7 +64,7 @@ export function Deliver(props: { readonly parcelId: string }) {
   const [answeredAtMs, setAnsweredAt] = useState<number | null>(null);
 
   const visit = view.visits.find((one) => one.parcelId === parcelId) ?? null;
-  const known = [view.held, view.toGive, view.stillHere, view.unconfirmed]
+  const known = [view.held, view.toGive, view.given, view.unconfirmed]
     .flat()
     .find(({ custody }) => custody.parcelId === parcelId);
   const [last, setLast] = useState(known ?? null);
@@ -72,7 +72,8 @@ export function Deliver(props: { readonly parcelId: string }) {
     if (known !== undefined) setLast(known);
   }, [known]);
   const delivery = (known ?? last)?.delivery ?? { ...NOBODY, number: desk.numberOf(parcelId) };
-  const job = desk.jobOf(parcelId);
+  const found = desk.jobOf(parcelId);
+  const job = found?.kind === "DELIVER" ? found : null;
   const pay = job?.payToSeller ?? null;
   const grant = useCallback(() => desk.grantFor(parcelId, "HANDOVER"), [desk, parcelId]);
   const isPaid =

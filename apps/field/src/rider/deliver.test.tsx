@@ -1,0 +1,274 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, test, vi } from "vitest";
+
+import { cleanup, onScreen } from "../../preview/onScreen";
+import { CODE, DIGITS, sampleWorld, type World } from "../../preview/sample/world";
+import { brian, peter } from "../../preview/sample/work";
+
+vi.mock("@noble/curves/ed25519.js", () => import("../offline/testing/nativeEd25519"));
+afterEach(cleanup);
+
+const PETER = peter.parcels[0]?.trackingNumber ?? "";
+const BRIAN = brian.parcels[0]?.trackingNumber ?? "";
+const kinds = async ({ device }: World) => (await device.provenEvents()).map(({ kind }) => kind);
+const count = async (world: World, kind: string) =>
+  (await kinds(world)).filter((one) => one === kind).length;
+
+async function atPetersDoor(world: World) {
+  const app = onScreen(world);
+  await app.pressTab("Holding");
+  await app.press(/4820 5528 31074/);
+  await app.press("I am at the door");
+  await app.see("You are here");
+  await app.press("Start the hand-over");
+  await app.see("Ask for Peter Kiprono");
+  return app;
+}
+
+async function withParcelInHand(world: World) {
+  const app = await atPetersDoor(world);
+  await app.press("Scan the parcel");
+  await app.show(PETER);
+  await app.see("It is the right parcel");
+  await app.press("Peter types the digits");
+  return app;
+}
+
+async function typeProof(app: ReturnType<typeof onScreen>, digits = DIGITS, code = CODE) {
+  await app.type(digits);
+  await app.press("Next");
+  await app.see("The code from the SMS");
+  await app.type(code);
+  await app.press("Check");
+}
+
+test("arrive, scan, digits, code, give: one record, and only then does the parcel leave the list", async () => {
+  const world = await sampleWorld();
+  const app = await withParcelInHand(world);
+  await typeProof(app);
+  await app.see("Now give it to Peter");
+  expect(app.text()).not.toContain("You no longer answer");
+  await app.press("Peter has it");
+  await app.see("Handed over");
+  await app.press("Next job");
+  await app.pressTab("Holding");
+  await app.see("1 parcel with you");
+  expect(await count(world, "HANDOVER")).toBe(1);
+  expect(world.phone.felt.at(-1)).toBe("RIGHT");
+});
+
+test("another customer's parcel is refused before a code can be typed, and nobody is named", async () => {
+  const world = await sampleWorld();
+  const app = await atPetersDoor(world);
+  await app.press("Scan the parcel");
+  await app.show(BRIAN);
+  await app.see("This is another customer’s parcel");
+  expect(app.text()).toContain("55237");
+  expect(app.text()).not.toContain("Brian");
+  expect(app.text()).not.toContain("digits");
+  await app.press("Scan again");
+  await app.show(PETER);
+  await app.see("It is the right parcel");
+  expect(await count(world, "HANDOVER")).toBe(0);
+});
+
+test("a wrong code says only that they do not match, counts once, and starts again", async () => {
+  const world = await sampleWorld();
+  const app = await withParcelInHand(world);
+  await typeProof(app, "0000");
+  await app.see("These do not match");
+  await app.see("4 tries left");
+  expect(app.text()).not.toMatch(/wrong (code|digits|number)/i);
+  await app.press("Try again");
+  await app.see("The last 4 digits of your phone number");
+  await typeProof(app);
+  await app.see("Now give it to Peter");
+  expect(await count(world, "CODE_REJECTED")).toBe(1);
+});
+
+test("the fifth wrong code locks it, also after a restart, and the right one does not open it", async () => {
+  const world = await sampleWorld();
+  const app = await withParcelInHand(world);
+  for (let n = 0; n < 5; n += 1) {
+    if (n > 0) await app.press("Try again");
+    await typeProof(app, DIGITS, "000000");
+    await app.see(n < 4 ? "These do not match" : "Locked");
+  }
+  const again = onScreen(world, world.restarted());
+  await again.press(/You are at a stop/);
+  await again.press("Start the hand-over");
+  await again.press("Scan the parcel");
+  await again.show(PETER);
+  await again.press("Peter types the digits");
+  await again.see("Locked");
+  expect(await count(world, "HANDOVER")).toBe(0);
+});
+
+test("what was typed is nowhere on the phone, and the screen was guarded meanwhile", async () => {
+  const world = await sampleWorld();
+  const app = await withParcelInHand(world);
+  expect(world.phone.guards.at(-1)).toBe(true);
+  await app.type(DIGITS);
+  expect(app.text()).not.toContain(DIGITS);
+  await app.press("Next");
+  await typeProofCode(app);
+  await app.see("Now give it to Peter");
+  expect(world.phone.guards.at(-1)).toBe(false);
+  const kept = [...world.device.disk.records.values(), ...world.device.keys.values.values()].join(
+    " ",
+  );
+  expect(kept).not.toContain(CODE);
+  expect(kept).not.toMatch(new RegExp(`"${DIGITS}"`));
+});
+
+async function typeProofCode(app: ReturnType<typeof onScreen>) {
+  await app.type(CODE);
+  expect(app.text()).not.toContain(CODE);
+  await app.press("Check");
+}
+
+test("the app dies after the right code: the first thing it asks is who has the parcel", async () => {
+  const world = await sampleWorld();
+  const app = await withParcelInHand(world);
+  await typeProof(app);
+  await app.see("Now give it to Peter");
+  const again = onScreen(world, world.restarted());
+  await again.see("Does Peter have the parcel?");
+  expect(await again.back()).toBe(true);
+  await again.see("Does Peter have the parcel?");
+  await again.press("Yes, Peter has it");
+  await again.see("Handed over");
+  expect(await count(world, "HANDOVER")).toBe(1);
+});
+
+test("the code was used and the parcel is still here: it stays on the list, and the app says who knows", async () => {
+  const world = await sampleWorld();
+  const app = await withParcelInHand(world);
+  await typeProof(app);
+  await app.press("I still have it");
+  await app.see("You still have it");
+  await app.see("Only this phone knows it");
+  const again = onScreen(world, world.restarted());
+  await again.see("parcels with you");
+  await again.pressTab("Holding");
+  await again.see("2 parcels with you");
+  await again.see("Code used, still here");
+  await again.press(/Code used, still here/);
+  await again.press("Peter has it now");
+  await again.see("Handed over");
+});
+
+test("the phone cannot store the right code: nobody is told to give, and trying again gives one record", async () => {
+  const world = await sampleWorld();
+  const app = await withParcelInHand(world);
+  await app.settle();
+  const { capacity } = world.device.disk;
+  world.device.disk.capacity = 1;
+  await typeProof(app);
+  await app.see("Not saved. Do not give it yet");
+  await app.see("The phone is full.");
+  expect(app.text()).not.toContain("Now give it");
+  world.device.disk.capacity = capacity;
+  await app.press("Try again");
+  await typeProof(app);
+  await app.see("Now give it to Peter");
+  expect(await count(world, "HANDOVER")).toBe(1);
+});
+
+test("with no network it works the same and says that it is not sent", async () => {
+  const world = await sampleWorld();
+  world.phone.setOnline(false);
+  const app = await withParcelInHand(world);
+  await typeProof(app);
+  await app.see("Now give it to Peter");
+  await app.see("Saved on this phone, not sent");
+  await app.see("No network. 1 waiting.");
+  expect(world.sync.events.size).toBe(2);
+});
+
+test("two quick presses on arrival write one arrival", async () => {
+  const world = await sampleWorld();
+  const app = onScreen(world);
+  await app.pressTab("Holding");
+  await app.press(/4820 5528 31074/);
+  const door = await app.button("I am at the door");
+  door.click();
+  door.click();
+  await app.see("You are here");
+  const visits = [...world.device.disk.records.keys()].filter((key) =>
+    key.startsWith("app_visits"),
+  );
+  expect(visits).toHaveLength(1);
+});
+
+test("a refused position does not stop a hand-over, and the record says so", async () => {
+  const world = await sampleWorld();
+  world.phone.positionPermission = "BLOCKED";
+  const app = await atPetersDoor(world);
+  expect(await app.back()).toBe(true);
+  await app.see("The record says “position not recorded”.");
+  await app.press("Start the hand-over");
+  await app.press("Scan the parcel");
+  await app.show(PETER);
+  await app.press("Peter types the digits");
+  await typeProof(app);
+  await app.see("Now give it to Peter");
+  const given = (await world.device.provenEvents()).find(({ kind }) => kind === "HANDOVER");
+  expect(given?.payload["position"]).toBeNull();
+});
+
+async function atBriansDoor(world: World) {
+  const app = onScreen(world);
+  await app.pressTab("Holding");
+  await app.press(/4821 6640 55237/);
+  await app.press("I am at the door");
+  await app.press("Start the hand-over");
+  await app.see("The buyer pays the seller first");
+  return app;
+}
+
+test("with no network the buyer is asked not to pay, and no till is shown", async () => {
+  const world = await sampleWorld();
+  world.phone.setOnline(false);
+  const app = await atBriansDoor(world);
+  await app.press("Show the till");
+  await app.see("Do not let them pay yet");
+  expect(app.text()).not.toContain("000 000");
+  world.phone.setOnline(true);
+  await app.see("000 000");
+});
+
+test("a claim is recorded once as said, and only the seller's answer opens the code", async () => {
+  const world = await sampleWorld();
+  const app = await atBriansDoor(world);
+  expect(app.text()).not.toContain("Scan the parcel");
+  await app.press("Show the till");
+  await app.press("The buyer says they have paid");
+  await app.see("The seller has not confirmed yet");
+  expect(app.text()).not.toMatch(/Mark|Paid by|Scan the parcel/);
+  expect(await count(world, "PAYMENT_CLAIMED")).toBe(1);
+  await world.arm("HANDOVER", "p-brian");
+  await app.press("Look for the answer again");
+  await app.see("The seller says you may hand over");
+  await app.press("Scan the parcel");
+  await app.show(BRIAN);
+  await app.see("It is the right parcel");
+});
+
+test("no check on this phone: nothing is asked of a walk, and the parcel stays", async () => {
+  const world = await sampleWorld({ holds: ["p-brian", "p-peter", "p-dress"] });
+  const app = onScreen(world);
+  await app.pressTab("Holding");
+  await app.press(/4821 7093 64412/);
+  await app.press("I am at the door");
+  await app.press("Start the hand-over");
+  await app.press("Scan the parcel");
+  await app.show("4821709364412");
+  await app.press(/types the digits/);
+  await typeProof(app);
+  await app.see("We cannot check this code here");
+  await app.see("Do not walk away with anyone");
+  await app.press("Go on, I keep the parcel");
+  await app.pressTab("Holding");
+  await app.see("3 parcels with you");
+});
