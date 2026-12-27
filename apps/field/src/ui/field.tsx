@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { MessageKey } from "../i18n/messages";
 import { type Language, type PlainKey, translator, useText } from "../i18n/translate";
 import { color, font, radius, size, space, text, type Tone, tone } from "../theme/tokens";
-import { Button, Card, Icon, Tag, useOnePress, useTextScale, Words } from "./basics";
+import { Button, Card, Icon, Tag, useIsTight, useOnePress, useTextScale, Words } from "./basics";
 import type { IconName } from "./icons";
 import { Shell } from "./shell";
 import type { SyncWords } from "./syncWords";
@@ -41,6 +41,7 @@ export function Screen(props: ScreenProps) {
   const { title, step, children, footer, onBack, tab, hasSync = true, isHelp = false } = props;
   const shell = Shell.use();
   const { t } = useText();
+  const isTight = useIsTight();
   const { leaveTab } = shell;
   const hardwareBack = useMemo(() => {
     if (onBack) {
@@ -134,7 +135,11 @@ export function Screen(props: ScreenProps) {
       {hasSync && <SyncLine words={shell.sync} onPress={shell.openRecords} />}
       <ScrollView
         style={{ flex: 1, backgroundColor: color.page }}
-        contentContainerStyle={{ padding: space.md, gap: 14 }}
+        contentContainerStyle={{
+          paddingHorizontal: space.md,
+          paddingVertical: isTight ? space.sm : space.md,
+          gap: isTight ? space.sm : 14,
+        }}
         keyboardShouldPersistTaps="handled"
       >
         {children}
@@ -288,13 +293,15 @@ export function Result(props: {
       }}
     >
       <Icon name={props.icon} tint={look.mark} px={size.iconResult} />
-      <Words kind="result" isCentred isHeading isAnnounced>
+      <Words kind="result" isCentred isHeading isAnnounced most={1.5}>
         {props.title}
       </Words>
       {props.line ? <Words isCentred>{props.line}</Words> : null}
-      {props.isSaved === "SENT" && <Tag tone="sent" icon="tick" label={t("record.sent")} />}
+      {props.isSaved === "SENT" && (
+        <Tag isCentred tone="sent" icon="tick" label={t("record.sent")} />
+      )}
       {props.isSaved === "WAITING" && (
-        <Tag tone="attention" icon="upload" label={t("record.waiting")} />
+        <Tag isCentred tone="attention" icon="upload" label={t("record.waiting")} />
       )}
     </View>
   );
@@ -352,6 +359,8 @@ export interface DigitPadProps {
   readonly isChecking?: boolean;
   /** Dots for anything that proves who someone is. */
   readonly isHidden?: boolean;
+  /** Who holds the phone and who types. */
+  readonly how?: string;
 }
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
@@ -360,13 +369,16 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 export function DigitPad(props: DigitPadProps) {
   const { length, value, onChange, isBad = false, isChecking = false, isHidden = true } = props;
   const { t } = useText();
+  const isTight = useIsTight();
+  const count = t("pad.typed", { n: value.length, of: length });
   const add = (digit: string) => value.length < length && onChange(value + digit);
   return (
-    <View style={{ gap: space.sm }}>
+    <View style={{ gap: isTight ? space.xs : space.sm }}>
       {isHidden && (
         <View
           accessible
-          accessibilityLabel={t("pad.typed", { n: value.length, of: length })}
+          accessibilityLabel={count}
+          accessibilityLiveRegion="polite"
           style={{ flexDirection: "row", justifyContent: "center", gap: 6 }}
         >
           {Array.from({ length }, (_, index) => {
@@ -377,7 +389,7 @@ export function DigitPad(props: DigitPadProps) {
                 key={index}
                 style={{
                   width: 40,
-                  height: 52,
+                  height: isTight ? 44 : 52,
                   borderRadius: radius.control,
                   borderWidth: isNext ? 2 : 1,
                   borderColor: edge,
@@ -396,8 +408,8 @@ export function DigitPad(props: DigitPadProps) {
           })}
         </View>
       )}
-      <Words isCentred isAnnounced tint={color.textSecondary}>
-        {isChecking ? t("pad.checking") : t("pad.typed", { n: value.length, of: length })}
+      <Words kind={props.how ? "strong" : "body"} isCentred isAnnounced={isChecking}>
+        {isChecking ? t("pad.checking") : (props.how ?? count)}
       </Words>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {KEYS.map((digit) => (
@@ -423,6 +435,7 @@ function Key(props: {
   readonly isWord?: boolean;
   readonly isDisabled: boolean;
 }) {
+  const isTight = useIsTight();
   return (
     <Pressable
       accessibilityRole="button"
@@ -433,7 +446,7 @@ function Key(props: {
       style={({ pressed }) => ({
         flexBasis: "31%",
         flexGrow: 1,
-        minHeight: size.key,
+        minHeight: isTight ? size.button : size.key,
         borderRadius: radius.control,
         borderWidth: 1,
         borderColor: color.controlBorder,

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { useText } from "../i18n/translate";
-import { Button, Card, Facts, Notice, Points, Words } from "../ui/basics";
+import { Button, Card, Facts, Notice, Points, useIsTight, Words } from "../ui/basics";
 import { DigitPad, Field, Reference, Screen } from "../ui/field";
 import { CallSupport, Quote, useWhen } from "../ui/parts";
 import { Shell } from "../ui/shell";
@@ -101,6 +101,10 @@ export function SignInCode(props: {
   const { t } = useText();
   const [code, setCode] = useState(props.start ?? "");
   const [isChecking, setChecking] = useState(false);
+  const isTight = useIsTight();
+  const newCode = (
+    <Button kind="link" icon="message" label={t("signIn.newCode")} onPress={props.onNewCode} />
+  );
   const check = async () => {
     setChecking(true);
     await props.onCode(code);
@@ -115,12 +119,7 @@ export function SignInCode(props: {
       footer={
         <>
           <Button label={t("pad.check")} isDisabled={code.length < 6} onPress={check} />
-          <Button
-            kind="second"
-            icon="message"
-            label={t("signIn.newCode")}
-            onPress={props.onNewCode}
-          />
+          {!isTight && newCode}
         </>
       }
     >
@@ -132,7 +131,7 @@ export function SignInCode(props: {
       )}
       {props.state === "NOT_RIGHT" && (
         <Notice tone="failed" icon="wrong" title={t("signIn.notRight")} isAnnounced>
-          {t("signIn.notRight.line")}
+          {isTight ? undefined : t("signIn.notRight.line")}
         </Notice>
       )}
       {props.state === "NO_NETWORK" && (
@@ -147,6 +146,8 @@ export function SignInCode(props: {
         isChecking={isChecking}
         isBad={props.state === "NOT_RIGHT" && code === ""}
       />
+      {isTight && props.state === "NOT_RIGHT" && <Words>{t("signIn.notRight.line")}</Words>}
+      {isTight && newCode}
     </Screen>
   );
 }

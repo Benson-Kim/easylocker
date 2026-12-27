@@ -11,8 +11,8 @@ export const collect = {
     "Hakikisha ni msimbo wa kifurushi kinachoishia {ending}.",
   ),
   "collect.wrong.tries": m(
-    "Tries left: {n}. Check that it is the code for the parcel ending {ending}.",
-    "Majaribio yaliyobaki: {n}. Hakikisha ni msimbo wa kifurushi kinachoishia {ending}.",
+    "That code is not right. Tries left: {n}",
+    "Msimbo huo si sahihi. Majaribio yaliyobaki: {n}",
   ),
   "collect.locked.line": m(
     "Too many tries. Do not take the parcel.",
@@ -73,7 +73,7 @@ export const collect = {
   "return.done": m("The seller has it back", "Muuzaji amekirudishiwa"),
   "measure.title": m("Measure it first", "Kipime kwanza"),
   "measure.booked": m(
-    "{number}. Booked as {size}, up to {kg} kg.",
+    "{number}. Booked as {size}, up to {kg} kg.",
     "{number}. Kimewekwa kama {size}, hadi kilo {kg}.",
   ),
   "measure.leeway": m(
@@ -98,7 +98,7 @@ export const collect = {
   "measure.upTo": m("Booked weight", "Uzito uliowekwa"),
   "measure.found": m("Found", "Kilichopimwa"),
   "measure.cm": m("{sides} cm", "sm {sides}"),
-  "measure.weight": m("{kg} kg", "kilo {kg}"),
+  "measure.weight": m("{kg} kg", "kilo {kg}"),
   "measure.fits": m("Fits", "Inatosha"),
   "measure.over": m("Too much", "Imezidi"),
   "measure.notWeighed": m("Not weighed", "Hakikupimwa uzito"),
@@ -113,7 +113,7 @@ export const collect = {
     "Kinabaki kwa muuzaji. Hakuna kilichorekodiwa kuwa kimechukuliwa.",
   ),
   "measure.say": m(
-    "This parcel is bigger or heavier than you booked. You booked {name}, up to {kg} kg. I have not taken it. You can change the booking or keep it.",
+    "This parcel is bigger or heavier than you booked. You booked {name}, up to {kg} kg. I have not taken it. You can change the booking or keep it.",
     "Kifurushi hiki ni kikubwa au kizito kuliko ulichoweka. Uliweka {name}, hadi kilo {kg}. Sijakichukua. Unaweza kubadilisha oda au kubaki nacho.",
   ),
   "measure.unknown": m("This phone does not know what was booked", "Simu hii haijui kilichowekwa"),

@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 
 import { useText } from "../i18n/translate";
-import { Button, Card, Facts, Notice, Pair, Points, Row, Words } from "../ui/basics";
+import { Button, Card, Facts, Notice, Pair, Points, Row, useIsTight, Words } from "../ui/basics";
 import { BigFact, DigitPad, Result, Say, sayIn, Screen } from "../ui/field";
 import { CallSupport, Quote, useWhen } from "../ui/parts";
 import type { PayToSeller } from "../work/ports";
@@ -131,10 +131,43 @@ export function TypeProof(props: {
   const place = t("door.step", { n, of: isDelivery ? STEPS : 4 });
   const how = isSpoken ? t("pad.theySay") : t(isDelivery ? "pad.holdPhone" : "pad.turnToSeller");
   const isLast = triesLeft === 1;
+  const isTight = useIsTight();
+  const others = (
+    <Pair>
+      <Button
+        kind="link"
+        label={t(isSpoken ? "pad.theyType" : "pad.iType")}
+        onPress={() => setSpoken(!isSpoken)}
+      />
+      <Button
+        kind="link"
+        label={t(isDelivery ? "pad.noCode" : "pad.sellerNoCode")}
+        onPress={props.onNoCode}
+      />
+    </Pair>
+  );
+  const isWrongCode = wasWrong && !isDelivery;
+  const warning = isLast
+    ? { title: t("pad.lastTry"), line: t("pad.lastTry.line") }
+    : isWrongCode
+      ? {
+          title:
+            triesLeft === null ? t("collect.wrong") : t("collect.wrong.tries", { n: triesLeft }),
+          line: t("collect.wrong.line", { ending: ending(props.number) }),
+        }
+      : null;
+  const what =
+    step === "DIGITS"
+      ? "pad.digits"
+      : isDelivery
+        ? "pad.code"
+        : purpose === "COLLECT"
+          ? "pad.collectCode"
+          : "pad.returnCode";
   return (
     <Screen
       title={t(isDelivery ? "door.title" : "collect.title")}
-      step={`${place}. ${how}`}
+      step={place}
       onBack={isChecking ? null : props.onBack}
       footer={
         <>
@@ -146,48 +179,22 @@ export function TypeProof(props: {
               if (step === "CODE") setTyped("");
             }}
           />
-          <Pair>
-            <Button
-              kind="link"
-              label={t(isSpoken ? "pad.theyType" : "pad.iType")}
-              onPress={() => setSpoken(!isSpoken)}
-            />
-            <Button
-              kind="link"
-              label={t(isDelivery ? "pad.noCode" : "pad.sellerNoCode")}
-              onPress={props.onNoCode}
-            />
-          </Pair>
+          {!isTight && others}
         </>
       }
     >
-      {isLast && (
-        <Notice tone="attention" icon="attention" title={t("pad.lastTry")}>
-          {t("pad.lastTry.line")}
+      {warning !== null && (
+        <Notice
+          tone={isLast ? "attention" : "failed"}
+          icon={isLast ? "attention" : "wrong"}
+          title={warning.title}
+          isAnnounced
+        >
+          {isTight ? undefined : warning.line}
         </Notice>
       )}
-      {wasWrong && !isLast && !isDelivery && (
-        <Notice tone="failed" icon="wrong" title={t("collect.wrong")} isAnnounced>
-          {triesLeft === null
-            ? t("collect.wrong.line", { ending: ending(props.number) })
-            : t("collect.wrong.tries", { n: triesLeft, ending: ending(props.number) })}
-        </Notice>
-      )}
-      {isSpoken && (
-        <Notice tone="neutral" icon="info" title={t("pad.quietly")}>
-          {t("pad.quietly.line")}
-        </Notice>
-      )}
-      <Words kind="heading" isHeading isCentred>
-        {t(
-          step === "DIGITS"
-            ? "pad.digits"
-            : isDelivery
-              ? "pad.code"
-              : purpose === "COLLECT"
-                ? "pad.collectCode"
-                : "pad.returnCode",
-        )}
+      <Words kind={isTight ? "title" : "heading"} isHeading isCentred>
+        {t(what)}
       </Words>
       <DigitPad
         length={length}
@@ -195,7 +202,15 @@ export function TypeProof(props: {
         onChange={setTyped}
         isChecking={isChecking}
         isBad={wasWrong && typed === ""}
+        how={how}
       />
+      {isTight && warning !== null && <Words>{warning.line}</Words>}
+      {isTight && others}
+      {isSpoken && (
+        <Notice tone="neutral" icon="info" title={t("pad.quietly")}>
+          {t("pad.quietly.line")}
+        </Notice>
+      )}
     </Screen>
   );
 }

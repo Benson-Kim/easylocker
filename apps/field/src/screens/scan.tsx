@@ -4,7 +4,7 @@ import { View } from "react-native";
 
 import { useText } from "../i18n/translate";
 import { color, radius, space } from "../theme/tokens";
-import { Button, Card, Facts, Notice, Pair, Points, Words } from "../ui/basics";
+import { Button, Card, Facts, Notice, Pair, Points, useIsTight, Words } from "../ui/basics";
 import { BigFact, DigitPad, Result, Screen } from "../ui/field";
 import { CallSupport, inGroups } from "../ui/parts";
 import { type Delivery, ending, firstName } from "./handover";
@@ -122,6 +122,8 @@ export function TypeNumber(props: {
   const isFull = typed.length === LENGTH;
   const number = isFull ? parseTrackingNumber(typed) : null;
   const isWrong = isFull && number === null;
+  const isTight = useIsTight();
+  const again = <Button kind="link" icon="scan" label={t("scan.again")} onPress={props.onScan} />;
   const shown = typed.padEnd(LENGTH, "_");
   return (
     <Screen
@@ -135,16 +137,16 @@ export function TypeNumber(props: {
             isDisabled={number === null}
             onPress={() => number && props.onFound(number)}
           />
-          <Button kind="link" icon="scan" label={t("scan.again")} onPress={props.onScan} />
+          {!isTight && again}
         </>
       }
     >
-      <Words kind="heading" isHeading>
+      <Words kind={isTight ? "title" : "heading"} isHeading>
         {t("type.title")}
       </Words>
       {isWrong && (
         <Notice tone="failed" icon="wrong" title={t("type.wrong")} isAnnounced>
-          {t("type.wrong.line")}
+          {isTight ? undefined : t("type.wrong.line")}
         </Notice>
       )}
       <Card edge={color.ink} isStrong>
@@ -153,6 +155,8 @@ export function TypeNumber(props: {
         </Words>
       </Card>
       <DigitPad length={LENGTH} value={typed} onChange={setTyped} isHidden={false} />
+      {isTight && isWrong && <Words>{t("type.wrong.line")}</Words>}
+      {isTight && again}
       <Words>{t("type.torn")}</Words>
     </Screen>
   );

@@ -34,6 +34,14 @@ export function useTextScale(): number {
   return Math.max(drawn, fontScale);
 }
 
+const LOW_SCREEN = 700;
+
+/** A small phone, or large words: what is pressed most has to stay in view. */
+export function useIsTight(): boolean {
+  const { height } = useWindowDimensions();
+  return useTextScale() > 1.3 || height < LOW_SCREEN;
+}
+
 export interface WordsProps {
   readonly children: ReactNode;
   readonly kind?: TextKind;
@@ -145,7 +153,7 @@ export function Button(props: ButtonProps) {
   const { label, kind = "main", icon, isDisabled = false, hint, style } = props;
   const { isBusy, press } = useOnePress(props.onPress);
   const look = looks[kind];
-  const words = isDisabled ? color.textSecondary : look.words;
+  const words = isDisabled ? color.textDisabled : look.words;
   const rest = isDisabled ? { fill: color.surfaceSunk, edge: color.divider } : look;
   return (
     <Pressable
@@ -262,12 +270,13 @@ export function Tag(props: {
   readonly tone: Tone;
   readonly icon: IconName;
   readonly label: string;
+  readonly isCentred?: boolean;
 }) {
   const look = tone[props.tone];
   return (
     <View
       style={{
-        alignSelf: "flex-start",
+        alignSelf: props.isCentred ? "center" : "flex-start",
         flexDirection: "row",
         alignItems: "center",
         gap: 6,

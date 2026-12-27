@@ -1,0 +1,93 @@
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+
+import { type Language, LanguageContext, useText } from "../src/i18n/translate";
+import { type Environment, Root } from "../src/rider/Root";
+import { DrawnScale } from "../src/ui/basics";
+import { Shell } from "../src/ui/shell";
+import { syncWords } from "../src/ui/syncWords";
+import { type State, states, WELL } from "./states";
+import { CODE, DIGITS, sampleWorld } from "./sample/world";
+import { NOW } from "./sample/work";
+
+const asked = new URLSearchParams(location.search);
+const language: Language = asked.get("lang") === "sw" ? "sw" : "en";
+const scale = Number(asked.get("text") ?? "1");
+const name = asked.get("state");
+const EMPTY = { top: 0, right: 0, bottom: 0, left: 0 };
+const AREA = { insets: EMPTY, frame: { x: 0, y: 0, width: innerWidth, height: innerHeight } };
+const no = () => undefined;
+
+function OneState(props: { readonly state: State }) {
+  const words = useText();
+  const { show, status = WELL, isOffline = false } = props.state;
+  const shell = {
+    now: () => NOW,
+    initials: "KO",
+    sync: syncWords(status, !isOffline, NOW, words),
+    newNotices: 2,
+    openTab: no,
+    leaveTab: () => false,
+    openRecords: no,
+    openNotices: no,
+    openHelp: no,
+    callSupport: no,
+    hasSupport: true,
+    otherLanguage: { name: language === "en" ? "Kiswahili" : "English", choose: no },
+  };
+  return <Shell.Provider value={shell}>{show()}</Shell.Provider>;
+}
+
+function Walk() {
+  const [environment, setEnvironment] = useState<Environment | null>(null);
+  useEffect(() => {
+    void sampleWorld().then(({ environment: made, phone, restarted }) => {
+      Object.assign(window, {
+        field: { phone, restart: () => setEnvironment(restarted()), DIGITS, CODE },
+      });
+      setEnvironment(made);
+    });
+  }, []);
+  return environment && <Root key={environment.openStore.toString()} environment={environment} />;
+}
+
+function List() {
+  return (
+    <div style={{ font: "16px sans-serif", padding: 16, overflow: "auto" }}>
+      <h1>Field app preview</h1>
+      <p>
+        <a href="?state=walk">Walk through the app</a> with sample work. In the console{" "}
+        <code>field.phone.show(&quot;4820552831074&quot;)</code> shows a label to the scanner and{" "}
+        <code>field.phone.setOnline(false)</code> takes the network away. Digits {DIGITS}, code{" "}
+        {CODE}.
+      </p>
+      <ul>
+        {Object.entries(states).map(([id, { frame }]) => (
+          <li key={id}>
+            <a href={`?state=${id}`}>{id}</a> <a href={`?state=${id}&lang=sw`}>sw</a>{" "}
+            <a href={`?state=${id}&text=2`}>200%</a> <small>{frame}</small>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Preview() {
+  if (name === null) return <List />;
+  const state = states[name];
+  return (
+    <SafeAreaProvider initialMetrics={AREA}>
+      <DrawnScale.Provider value={scale}>
+        <LanguageContext.Provider value={language}>
+          <View style={{ flex: 1 }}>{state ? <OneState state={state} /> : <Walk />}</View>
+        </LanguageContext.Provider>
+      </DrawnScale.Provider>
+    </SafeAreaProvider>
+  );
+}
+
+const root = document.getElementById("root");
+if (root) createRoot(root).render(<Preview />);

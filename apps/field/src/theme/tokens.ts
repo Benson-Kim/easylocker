@@ -9,6 +9,7 @@ export const color = {
   link: "#08417B",
   text: "#17203A",
   textSecondary: "#475069",
+  textDisabled: "#3D465C",
   onDark: "#FFFFFF",
   page: "#F3F5F8",
   surface: "#FFFFFF",

@@ -4,7 +4,7 @@ import { color as web } from "../../../web/theme/tokens";
 import { contrast } from "./contrast";
 import { color, size, text, tone } from "./tokens";
 
-const OWN = new Set(["link", "camera"]);
+const OWN = new Set(["link", "camera", "textDisabled"]);
 
 test("the brand colours are the web's", () => {
   const shared = Object.entries(color).filter(([name]) => !OWN.has(name));
@@ -23,6 +23,7 @@ const pairs: [string, string, string][] = [
   ["secondary on the page", color.textSecondary, color.page],
   ["secondary on a card", color.textSecondary, color.surface],
   ["link on the page", color.link, color.page],
+  ["words on a closed button", color.textDisabled, color.surfaceSunk],
   ["words on the bar", color.onDark, color.ink],
   ["words on yellow", color.ink, color.brand],
   ["words to say", color.ink, color.brandSoft],
