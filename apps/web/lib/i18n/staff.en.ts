@@ -947,7 +947,7 @@ export const staffEn = {
   "seller.approve": "Approve",
   "seller.approve.title": "Let {name} send parcels?",
   "seller.approve.change": "They can book from now on, within the limits shown.",
-  "seller.approve.stay": "Their first parcels still go through a staffed shop that looks inside.",
+  "seller.approve.stay": "The rule for a new seller’s first parcels stays as it is set.",
   "seller.approve.done.title": "Approved",
   "seller.approve.done.body": "They can book now. Tell them.",
   "seller.reject": "Do not approve",
@@ -1042,7 +1042,7 @@ export const staffEn = {
     "This person or place has had a device before. Two working devices make it unclear who did what.",
   "device.wait.replaces": "It says that it takes the place of a device that lost its key.",
   "device.wait.who": "Whoever paired it cannot say yes to it. We are not shown here who that was.",
-  "device.wait.own": "This device is yours, so a colleague has to say yes.",
+  "device.wait.own": "This device is yours, or you paired it, so a colleague has to say yes.",
   "device.old": "The old device",
   "device.old.unread": "We could not read the old device. Look again before you say yes.",
   "device.old.wait":

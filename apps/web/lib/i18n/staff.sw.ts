@@ -951,8 +951,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "seller.approve": "Idhinisha",
   "seller.approve.title": "Umruhusu {name} kutuma vifurushi?",
   "seller.approve.change": "Wanaweza kutuma kuanzia sasa, ndani ya mipaka iliyoonyeshwa.",
-  "seller.approve.stay":
-    "Vifurushi vyao vya kwanza bado vinapita duka lenye mhudumu anayeangalia ndani.",
+  "seller.approve.stay": "Kanuni ya vifurushi vya kwanza vya muuzaji mpya inabaki ilivyowekwa.",
   "seller.approve.done.title": "Ameidhinishwa",
   "seller.approve.done.body": "Wanaweza kutuma sasa. Waambie.",
   "seller.reject": "Usiidhinishe",
@@ -1049,7 +1048,8 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
     "Mtu huyu au sehemu hii imewahi kuwa na kifaa. Vifaa viwili vinavyofanya kazi hufanya isijulikane nani alifanya nini.",
   "device.wait.replaces": "Kinasema kinachukua nafasi ya kifaa kilichopoteza ufunguo wake.",
   "device.wait.who": "Aliyekiunganisha hawezi kukikubali. Hapa hatuonyeshwi ni nani.",
-  "device.wait.own": "Kifaa hiki ni chako, kwa hiyo mwenzako lazima akubali.",
+  "device.wait.own":
+    "Kifaa hiki ni chako, au wewe ulikiunganisha, kwa hivyo mwenzako anahitaji kukubali.",
   "device.old": "Kifaa cha zamani",
   "device.old.unread": "Hatukuweza kusoma kifaa cha zamani. Angalia tena kabla ya kukubali.",
   "device.old.wait":
