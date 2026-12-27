@@ -9,13 +9,29 @@ export interface UpstreamRoute {
   path: string;
   query: readonly string[];
   session: SessionEffect;
+  /** Answers for the person, whichever organisation is open. Everything else is about that one. */
+  isPersonal: boolean;
+}
+
+/** The API never refuses these for the organisation a page shows either. */
+const PERSONAL = ["/sign-in", "/session", "/account", "/invitations"] as const;
+
+function isPersonal(method: Method, path: string): boolean {
+  const isJoining = method === "POST" && path === "/organisations";
+  return isJoining || PERSONAL.some((start) => path === start || path.startsWith(`${start}/`));
 }
 
 const paging = ["limit", "cursor"] as const;
 const measures = ["length_mm", "width_mm", "height_mm", "weight_g"] as const;
 
 function read(path: string, query: readonly string[] = []): UpstreamRoute {
-  return { method: "GET", path, query, session: "uses" };
+  return {
+    method: "GET",
+    path,
+    query,
+    session: "uses",
+    isPersonal: isPersonal("GET", path),
+  };
 }
 
 function write(
@@ -23,7 +39,7 @@ function write(
   path: string,
   session: SessionEffect = "uses",
 ): UpstreamRoute {
-  return { method, path, query: [], session };
+  return { method, path, query: [], session, isPersonal: isPersonal(method, path) };
 }
 
 /** Everything the browser can reach through this server. A path that is not here is not forwarded. */
@@ -78,7 +94,7 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   read("/quotes", ["from_area", "to_area", "location_id", ...measures]),
 ];
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function matches(pattern: string, path: string): boolean {
   const wanted = pattern.split("/");

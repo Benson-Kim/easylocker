@@ -1,13 +1,10 @@
 import type { ApiClient } from "../../lib/api/client";
 import { ApiFailure } from "../../lib/api/failure";
-import { unreachable } from "../../lib/api/problem";
 import type { Problem } from "../../lib/api/problem";
-import type { Clock } from "../../lib/clock/ClockProvider";
 import { moneyFromApi } from "../../lib/format/amount";
 import {
   type BookingPort,
   type BookingRequest,
-  ORGANISATION_CHANGED,
   type PriceChange,
   type SavedRecipient,
   type ServiceCode,
@@ -61,20 +58,7 @@ function bookingBody(request: BookingRequest): BookingDto {
   };
 }
 
-/** The active organisation lives in the session, so another tab can change it under this one. */
-async function requireOrganisation(api: ApiClient, organisationId: string, clock: Clock) {
-  const session = await api.session(new AbortController().signal);
-  if (session.active_organisation_id === organisationId) return;
-  const problem: Problem = {
-    ...unreachable(),
-    recognised: true,
-    status: 409,
-    code: ORGANISATION_CHANGED,
-  };
-  throw new ApiFailure(problem, clock());
-}
-
-export function bookingAdapter(api: ApiClient, organisationId: string, clock: Clock): BookingPort {
+export function bookingAdapter(api: ApiClient): BookingPort {
   return {
     areas: async (signal) => (await api.areas(signal)).items.map(({ name }) => name),
     refusedGoods: async (signal) => {
@@ -193,7 +177,6 @@ export function bookingAdapter(api: ApiClient, organisationId: string, clock: Cl
     enterAddress: async ({ area, text, landmark }, key) =>
       (await api.enterAddress({ area, text, landmark }, key)).id,
     book: async (request, key) => {
-      await requireOrganisation(api, organisationId, clock);
       const { id, tracking_number, price, contents_check_required, status } = await api.bookParcel(
         bookingBody(request),
         key,

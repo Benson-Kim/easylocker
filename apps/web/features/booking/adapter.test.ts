@@ -21,7 +21,6 @@ const answers: Record<string, object> = {
     ],
     missing: [],
   },
-  "/api/session": { active_organisation_id: "seller" },
   "/api/addresses": { id: "address" },
   "/api/collection-address": { version: 4 },
   "/api/parcels": {
@@ -37,7 +36,7 @@ test("a booking names the quote, the whole option id and an address in the quote
     Response.json(answers[String(url).split("?")[0] ?? ""]),
   );
   const clock = () => 0;
-  const port = bookingAdapter(createApiClient({ fetch, clock }), "seller", clock);
+  const port = bookingAdapter(createApiClient({ fetch, clock }));
   const size = { lengthMm: 300, widthMm: 200, heightMm: 100, weightG: 2_000 };
   const quote = await port.quote(
     { fromArea: "Westlands", to: { area: "Thika" }, size },
@@ -66,7 +65,7 @@ test("a booking names the quote, the whole option id and an address in the quote
 });
 
 const portWith = (fetch: typeof globalThis.fetch) =>
-  bookingAdapter(createApiClient({ fetch, clock: () => 0 }), "seller", () => 0);
+  bookingAdapter(createApiClient({ fetch, clock: () => 0 }));
 
 test("no collection address yet is an answer, any other failure is not", async () => {
   const answer = (status: number, code: string) =>

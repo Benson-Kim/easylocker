@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 
 import { ApiFailure } from "../../lib/api/failure";
 import { intentAfter, intentFor, newIdempotencyKey } from "../../lib/api/intent";
-import type { Problem } from "../../lib/api/problem";
+import { ORGANISATION_CHANGED, type Problem } from "../../lib/api/problem";
 import { useClock } from "../../lib/clock/ClockProvider";
 import { priceChangeOf } from "./adapter";
 import { type Draft, type DraftRefusal, draftState, isKeySpent, newDraft } from "./drafts";
@@ -26,13 +26,7 @@ import {
   type Step,
   stepsFor,
 } from "./model";
-import {
-  type BookingPort,
-  ORGANISATION_CHANGED,
-  type PriceChange,
-  type QuoteOption,
-  type Receipt,
-} from "./port";
+import { type BookingPort, type PriceChange, type QuoteOption, type Receipt } from "./port";
 import { fieldProblemsFrom, refusalFor, sectionOf } from "./refusals";
 import { useBookingRules } from "./useBookingRules";
 import type { Outbox } from "./useOutbox";

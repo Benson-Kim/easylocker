@@ -7,9 +7,6 @@ export type DestinationKind = "DOOR" | "POINT" | "LOCKER";
 export type PlaceKind = Exclude<DestinationKind, "DOOR">;
 export type ServiceCode = "SAME_DAY" | "NEXT_DAY" | "STANDARD";
 
-/** This page's organisation is no longer the one the session works for. */
-export const ORGANISATION_CHANGED = "organisation_changed";
-
 export interface SavedRecipient {
   id: string;
   version: number;

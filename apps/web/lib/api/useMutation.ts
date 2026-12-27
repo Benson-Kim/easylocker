@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useClock } from "../clock/ClockProvider";
 import { ApiFailure } from "./failure";
 import { type Intent, intentAfter, intentFor, newIdempotencyKey } from "./intent";
-import { type Problem, unreachable } from "./problem";
+import { ORGANISATION_CHANGED, type Problem, unreachable } from "./problem";
 
 export interface MutationFailure {
   problem: Problem;
@@ -29,6 +29,8 @@ export function useMutation<Input, Answer>(
   const intent = useRef<Intent | null>(null);
   const running = useRef(false);
   const last = useRef<{ input: Input } | null>(null);
+  /** The try whose answer never came, while its key is in use. */
+  const unanswered = useRef<{ key: string; failure: MutationFailure } | null>(null);
   const mounted = useRef(true);
   const done = useRef(onDone);
   useEffect(() => {
@@ -57,10 +59,17 @@ export function useMutation<Input, Answer>(
         done.current(answer, input);
       } catch (error) {
         intent.current = intentAfter(current, error);
-        const failure =
+        let failure: MutationFailure =
           error instanceof ApiFailure
             ? { problem: error.problem, at: error.at, isRefusal: error.isRefusal }
             : { problem: unreachable(), at: clock(), isRefusal: false };
+        if (!failure.isRefusal) unanswered.current = { key: current.key, failure };
+        else if (
+          failure.problem.code === ORGANISATION_CHANGED &&
+          unanswered.current?.key === current.key
+        ) {
+          failure = unanswered.current.failure;
+        }
         if (mounted.current) setState({ kind: "failed", failure });
       } finally {
         running.current = false;

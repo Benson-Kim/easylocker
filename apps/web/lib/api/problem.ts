@@ -18,6 +18,11 @@ export interface FailedAnswer {
   now: number;
 }
 
+/** The person opened another organisation, in another tab for one. Nothing was looked at. */
+export const ORGANISATION_CHANGED = "organisation_changed";
+/** Names the organisation the page shows, so nothing is done for another one. */
+export const EXPECTED_ORGANISATION = "X-Expected-Organisation";
+
 const SECOND = 1000;
 
 /** The one place an error answer is read. It never throws. */

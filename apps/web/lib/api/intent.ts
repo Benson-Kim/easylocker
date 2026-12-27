@@ -1,4 +1,5 @@
 import { ApiFailure } from "./failure";
+import { ORGANISATION_CHANGED } from "./problem";
 
 /** One thing the person asked for. Its key makes sending it twice do it once. */
 export interface Intent {
@@ -17,7 +18,11 @@ export function intentFor(current: Intent | null, input: unknown, newKey: NewKey
   return current?.request === request ? current : { key: newKey(), request };
 }
 
-/** After an answer the key is spent. Without one the write may have happened, so it is kept. */
+/**
+ * After an answer the key is spent. Without one the write may have happened, so it is kept, and
+ * so is the key of a request that nobody looked at because another organisation was open.
+ */
 export function intentAfter(intent: Intent, error: unknown): Intent | null {
-  return error instanceof ApiFailure && !error.isRefusal ? intent : null;
+  if (!(error instanceof ApiFailure)) return null;
+  return !error.isRefusal || error.problem.code === ORGANISATION_CHANGED ? intent : null;
 }

@@ -17,7 +17,7 @@ import type {
 
 import type { Clock } from "../clock/ClockProvider";
 import { ApiFailure } from "./failure";
-import { readProblem, unreachable } from "./problem";
+import { EXPECTED_ORGANISATION, ORGANISATION_CHANGED, readProblem, unreachable } from "./problem";
 
 /** Longer than the proxy waits for the API, so its answer arrives first. */
 const TIMEOUT_MS = 25_000;
@@ -35,14 +35,26 @@ function queryString(query: Record<string, QueryValue>): string {
   return text ? `?${text}` : "";
 }
 
+/** The organisation a page shows. The session can move to another one under it. */
+export interface ShownOrganisation {
+  id: string;
+  /** Called when the server says the person is in another one now. */
+  onChanged: () => void;
+  /** Settles once the person is back in this one. Rejects when the page stops waiting. */
+  whenBack: (signal: AbortSignal) => Promise<void>;
+}
+
 export interface ClientTools {
   fetch: typeof fetch;
   clock: Clock;
+  shown?: ShownOrganisation;
 }
 
 /** Every call the portal makes. It talks to this site only; the proxy adds the session. */
-export function createApiClient({ fetch: send, clock }: ClientTools) {
+export function createApiClient({ fetch: send, clock, shown }: ClientTools) {
   async function call<Answer>(path: string, init: RequestInit): Promise<Answer> {
+    const headers = new Headers(init.headers);
+    if (shown) headers.set(EXPECTED_ORGANISATION, shown.id);
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
     const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
     const answered = clock.asking?.();
@@ -51,6 +63,7 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
     try {
       response = await send(`${BASE}${path}`, {
         ...init,
+        headers,
         signal,
         credentials: "same-origin",
         cache: "no-store",
@@ -63,7 +76,9 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
     }
     if (!response.ok) {
       const { status, headers } = response;
-      throw new ApiFailure(readProblem({ status, bodyText, headers, now: clock() }), clock());
+      const problem = readProblem({ status, bodyText, headers, now: clock() });
+      if (problem.code === ORGANISATION_CHANGED) shown?.onChanged();
+      throw new ApiFailure(problem, clock());
     }
     try {
       return JSON.parse(bodyText) as Answer;
@@ -72,11 +87,22 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
     }
   }
 
-  const read = <Answer>(
+  /** Waits while another organisation is open, so a page never fills with the other one's rows. */
+  const read = async <Answer>(
     path: string,
     signal: AbortSignal,
     query: Record<string, QueryValue> = {},
-  ) => call<Answer>(`${path}${queryString(query)}`, { method: "GET", signal });
+  ): Promise<Answer> => {
+    const ask = () => call<Answer>(`${path}${queryString(query)}`, { method: "GET", signal });
+    try {
+      return await ask();
+    } catch (error) {
+      const isChanged = error instanceof ApiFailure && error.problem.code === ORGANISATION_CHANGED;
+      if (!shown || !isChanged) throw error;
+      await shown.whenBack(signal);
+      return ask();
+    }
+  };
 
   const write = <Answer>(method: string, path: string, key: string, body: object = {}) =>
     call<Answer>(path, {

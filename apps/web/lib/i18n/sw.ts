@@ -351,6 +351,16 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "session.switchFailed.title": "Hatukuweza kubadilisha shirika",
   "session.signOutFailed.title": "Hatukuweza kukuondoa",
   "session.changeFailed.body": "Hakuna kilichobadilika. Angalia mtandao wako, kisha jaribu tena.",
+  "session.elsewhere.title": "Ukurasa huu ni wa {shown}",
+  "session.elsewhere.opened":
+    "Sasa {opened} ndilo shirika lililo wazi, labda ulibadilisha kwenye kichupo kingine. Hakuna cha ukurasa huu kitakachohifadhiwa likiwa wazi.",
+  "session.elsewhere.typed":
+    "Chochote ulichoandika bado kipo hapa. Ili kuendelea nacho, rudi kwenye {shown}.",
+  "session.elsewhere.gone": "Hauko tena kwenye {shown}, kwa hivyo ukurasa huu hautumiki.",
+  "session.elsewhere.notBack": "Angalia mtandao wako, kisha jaribu tena.",
+  "session.elsewhere.back": "Rudi kwenye {shown}",
+  "session.elsewhere.open": "Fungua {opened}",
+  "session.elsewhere.leaves": "Ukifungua {opened}, chochote ulichoandika hapa kitapotea.",
 
   "notReady.title": "{page} bado haiko tayari",
   "notReady.body": "Ukurasa huu bado unajengwa.",

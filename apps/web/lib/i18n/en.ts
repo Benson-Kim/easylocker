@@ -346,6 +346,16 @@ export const en = {
   "session.switchFailed.title": "We could not change the organisation",
   "session.signOutFailed.title": "We could not sign you out",
   "session.changeFailed.body": "Nothing has changed. Check your network, then try again.",
+  "session.elsewhere.title": "This page is for {shown}",
+  "session.elsewhere.opened":
+    "{opened} is open now, maybe because you changed it in another tab. Nothing from this page is saved while it is open.",
+  "session.elsewhere.typed":
+    "Anything you typed is still here. To go on with it, go back to {shown}.",
+  "session.elsewhere.gone": "You are no longer in {shown}, so this page cannot be used.",
+  "session.elsewhere.notBack": "Check your network, then try again.",
+  "session.elsewhere.back": "Go back to {shown}",
+  "session.elsewhere.open": "Open {opened}",
+  "session.elsewhere.leaves": "If you open {opened}, anything you typed here is lost.",
 
   "notReady.title": "{page} is not ready yet",
   "notReady.body": "This page is still being built.",

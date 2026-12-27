@@ -4,7 +4,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import type { ApiClient } from "../../lib/api/client";
-import { useClock } from "../../lib/clock/ClockProvider";
 import { createListPlaces, ListPlacesContext } from "../../lib/listPlace";
 import { closedPages, type PageId, pages, TILL_PATH } from "../../lib/navigation/entries";
 import { canOpen } from "../../lib/navigation/menu";
@@ -54,7 +53,6 @@ function pageOf(pathname: string): PageId | null {
 export function Workspace(props: WorkspaceProps) {
   const { api, store, current, session, notice, children } = props;
   const { sessionPort, onSignedOutEverywhere } = props;
-  const clock = useClock();
   const router = useRouter();
   const pathname = usePathname();
   const online = useOnline();
@@ -63,10 +61,7 @@ export function Workspace(props: WorkspaceProps) {
   if (!organisation) throw new Error("The session names an organisation the person is not in");
 
   const owner = useMemo(() => ({ personId, organisationId }), [personId, organisationId]);
-  const booking = useMemo(
-    () => bookingAdapter(api, organisationId, clock),
-    [api, organisationId, clock],
-  );
+  const booking = useMemo(() => bookingAdapter(api), [api]);
   const parcelList = useMemo(
     () => parcelListAdapter(api, organisation.timeZone),
     [api, organisation.timeZone],

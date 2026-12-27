@@ -10,6 +10,7 @@ import { useOnline } from "../../lib/useOnline";
 import { registrationAdapter } from "../registration/adapter";
 import { Register } from "../registration/Register";
 import { sessionAdapter } from "../session/adapter";
+import { OpenElsewhere } from "../session/OpenElsewhere";
 import { announceSessionChange } from "../session/sessionChannel";
 import { SessionGate } from "../session/SessionGate";
 import { useSession } from "../session/useSession";
@@ -33,17 +34,16 @@ export function Portal({ privacyHref = null, children }: PortalProps) {
   const reload = useRef<() => void>(() => undefined);
   const person = useRef<string | null>(null);
 
-  const [api] = useState(() =>
-    createApiClient({
-      clock,
-      fetch: async (...request) => {
-        const response = await fetch(...request);
-        const isSession = String(request[0]).endsWith("/session");
-        if (response.status === 401 && !isSession) reload.current();
-        return response;
-      },
-    }),
-  );
+  const [tools] = useState(() => ({
+    clock,
+    fetch: async (...request: Parameters<typeof fetch>) => {
+      const response = await fetch(...request);
+      const isSession = String(request[0]).endsWith("/session");
+      if (response.status === 401 && !isSession) reload.current();
+      return response;
+    },
+  }));
+  const [api] = useState(() => createApiClient(tools));
   const [store] = useState(() => openDeviceDrafts(clock));
   const port = useMemo(() => sessionAdapter(api), [api]);
   const registration = useMemo(() => registrationAdapter(api), [api]);
@@ -55,8 +55,16 @@ export function Portal({ privacyHref = null, children }: PortalProps) {
     router.replace(SIGN_IN_PATH);
   }, [store, router]);
   const session = useSession({ port, onSignedOut: forgetAndLeave });
-  const { state, reload: reloadSession } = session;
+  const { state, reload: reloadSession, whenBack, elsewhere } = session;
   const personId = state.kind === "ready" ? state.value.personId : null;
+  const shownId = state.kind === "ready" ? state.value.currentOrganisationId : null;
+  const shownApi = useMemo(
+    () =>
+      shownId === null
+        ? api
+        : createApiClient({ ...tools, shown: { id: shownId, onChanged: reloadSession, whenBack } }),
+    [api, tools, shownId, reloadSession, whenBack],
+  );
   useEffect(() => {
     reload.current = reloadSession;
     if (personId) person.current = personId;
@@ -104,7 +112,7 @@ export function Portal({ privacyHref = null, children }: PortalProps) {
       {(current, notice) => (
         <Workspace
           key={`${current.personId}:${current.currentOrganisationId}`}
-          api={api}
+          api={shownApi}
           store={store}
           current={current}
           session={session}
@@ -113,7 +121,12 @@ export function Portal({ privacyHref = null, children }: PortalProps) {
             forgetAndLeave();
             announceSessionChange();
           }}
-          notice={notice}
+          notice={
+            <>
+              {notice}
+              <OpenElsewhere elsewhere={elsewhere} />
+            </>
+          }
         >
           {children}
         </Workspace>

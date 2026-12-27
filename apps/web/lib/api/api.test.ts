@@ -142,3 +142,58 @@ describe("the client", () => {
     await expect(reading).rejects.not.toBeInstanceOf(ApiFailure);
   });
 });
+
+describe("a page that shows one organisation while another is open", () => {
+  const refused = () => new Response(errorBody({ code: "organisation_changed" }), { status: 409 });
+  const shownAs = (fetch: typeof globalThis.fetch, whenBack = async () => undefined) => {
+    const onChanged = vi.fn();
+    const shown = { id: "organisation-a", onChanged, whenBack };
+    return { api: createApiClient({ fetch, clock, shown }), onChanged };
+  };
+  const headerOf = (call: Parameters<typeof fetch> | undefined) =>
+    new Headers(call?.[1]?.headers).get("X-Expected-Organisation");
+
+  test("every call names the organisation, and a client without one names none", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({}));
+    const { api } = shownAs(fetch);
+    await api.setTill({ version: 1, till: "600600" }, "key-1");
+    await api.till(new AbortController().signal);
+    await createApiClient({ fetch, clock }).switchOrganisation("organisation-b", "key-2");
+    expect(fetch.mock.calls.map(headerOf)).toEqual(["organisation-a", "organisation-a", null]);
+    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get("Idempotency-Key")).toBe("key-1");
+  });
+
+  test("a refused write is said once and never sent again", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => refused());
+    const { api, onChanged } = shownAs(fetch);
+    await expect(api.setTill({ version: 1, till: "600600" }, "key-1")).rejects.toThrow(
+      "organisation_changed",
+    );
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  test("a read waits for the way back, then asks again", async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>(async () => Response.json({ till: "000012" }))
+      .mockResolvedValueOnce(refused());
+    let goBack: (value: undefined) => void = () => undefined;
+    const back = new Promise<undefined>((resolve) => {
+      goBack = resolve;
+    });
+    const { api } = shownAs(fetch, () => back);
+    const answer = api.till(new AbortController().signal);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetch).toHaveBeenCalledOnce();
+    goBack(undefined);
+    expect(await answer).toEqual({ till: "000012" });
+  });
+
+  test("the key stays with the request nobody looked at", () => {
+    const intent = intentFor(null, { till: "1" }, () => "key-1");
+    const failure = (code: string) =>
+      new ApiFailure({ ...unreachable(), recognised: true, status: 409, code }, NOW);
+    expect(intentAfter(intent, failure("organisation_changed"))).toBe(intent);
+    expect(intentAfter(intent, failure("stale_version"))).toBeNull();
+  });
+});

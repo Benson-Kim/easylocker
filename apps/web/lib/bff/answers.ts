@@ -9,6 +9,7 @@ const refusals = {
   not_json: [415, "Send JSON."],
   request_too_large: [413, "The request is too large."],
   unauthenticated: [401, "Sign in to continue."],
+  organisation_changed: [409, "You are working for another organisation now."],
   misconfigured: [500, "Something went wrong on our side."],
   /** The page stopped waiting. Nobody reads this answer; it keeps the log from showing an outage. */
   page_left: [499, "The page stopped waiting."],

@@ -1031,6 +1031,24 @@ describe("offline and unanswered", () => {
     expect(screen.queryByRole("button", { name: "Confirm booking" })).toBeNull();
   });
 
+  test("a lost booking keeps its key while another organisation is open, so it is booked once", async () => {
+    const draft = draftOf();
+    port.book
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(refused(409, "organisation_changed"));
+    open(draft);
+    await toReview();
+    await press(button("Confirm booking"));
+    await waitFor(() => expect(port.book).toHaveBeenCalledTimes(2));
+    expect(kept()[0]).toMatchObject({ key: draft.key });
+    expect(kept()[0]?.attempt).not.toBeNull();
+    cleanup();
+    showPage(createElement(Page, { initial: null }));
+    await waitFor(() => expect(kept()).toEqual([]));
+    expect(new Set(port.book.mock.calls.map(([, key]) => key))).toEqual(new Set([draft.key]));
+    expect(port.book).toHaveBeenCalledTimes(3);
+  });
+
   test("a saved draft is never sent by itself, even when the network is back", async () => {
     store.save(owner, draftOf());
     const view = open(kept()[0] ?? null, false);

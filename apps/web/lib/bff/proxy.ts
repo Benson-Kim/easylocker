@@ -3,8 +3,17 @@ import { isIP } from "node:net";
 import { parseProblem } from "@easylocker/contracts";
 
 import { newReference, type ProxyRefusal, refusal } from "./answers";
-import { findRoute, hasOnlyKnownQuery, type UpstreamRoute } from "./routes";
-import { endedSession, isToken, sessionToken, startedSession } from "./sessionCookie";
+import { EXPECTED_ORGANISATION } from "../api/problem";
+import { findRoute, hasOnlyKnownQuery, type UpstreamRoute, UUID } from "./routes";
+import {
+  endedSession,
+  isToken,
+  keptOrganisation,
+  noOrganisation,
+  openOrganisation,
+  sessionToken,
+  startedSession,
+} from "./sessionCookie";
 import type { ProxySettings } from "./settings";
 
 export interface ProxyLogEntry {
@@ -52,6 +61,10 @@ export function createProxy(tools: ProxyTools) {
       const reference = newReference();
       response = refusal(code, reference);
       const { status } = response;
+      // A switch without an answer may have happened.
+      if (route && SESSION_VIEWS.has(route.path)) {
+        response.headers.append("Set-Cookie", noOrganisation);
+      }
       tools.log({ event: "bff.refused", ...facts, status, reason: code, reference });
     }
     response.headers.set("Cache-Control", "no-store");
@@ -82,9 +95,8 @@ async function forward(call: Call): Promise<Response> {
 
   const isWrite = route.method !== "GET";
   const body = isWrite ? await jsonBody(request) : null;
-  const target = new URL(settings.apiBaseUrl);
-  target.pathname = `${target.pathname.replace(/\/$/, "")}${path}`;
-  target.search = url.search;
+  if (!route.isPersonal && token) await requireShownOrganisation(call, settings, token);
+  const target = upstreamUrl(settings, path, url.search);
 
   const timeout = AbortSignal.timeout(isWrite ? settings.writeTimeoutMs : settings.readTimeoutMs);
   const { status, headers, text } = await ask(tools.fetch, target, {
@@ -104,12 +116,66 @@ async function forward(call: Call): Promise<Response> {
   const succeeded = status < 300;
   if (route.session === "starts" && succeeded) {
     const { token: started, expiresAt } = startedBy(text);
-    reply.set("Set-Cookie", startedSession(started, expiresAt));
+    reply.append("Set-Cookie", startedSession(started, expiresAt));
+    reply.append("Set-Cookie", noOrganisation);
     return Response.json({ expires_at: expiresAt.toISOString() }, { status, headers: reply });
   }
   const isOver = needsSession && status === 401 && !isWrongSecret(text);
-  if (isOver || (route.session === "ends" && succeeded)) reply.set("Set-Cookie", endedSession);
+  if (isOver || (route.session === "ends" && succeeded)) {
+    reply.append("Set-Cookie", endedSession);
+    reply.append("Set-Cookie", noOrganisation);
+  } else if (SESSION_VIEWS.has(route.path)) {
+    const organisation = succeeded ? activeIn(text) : null;
+    reply.append("Set-Cookie", organisation ? keptOrganisation(organisation) : noOrganisation);
+  }
   return new Response(text, { status, headers: reply });
+}
+
+function upstreamUrl({ apiBaseUrl }: ProxySettings, path: string, search = ""): URL {
+  const target = new URL(apiBaseUrl);
+  target.pathname = `${target.pathname.replace(/\/$/, "")}${path}`;
+  target.search = search;
+  return target;
+}
+
+const SESSION_VIEWS = new Set(["/session", "/session/organisation"]);
+
+function activeIn(text: string): string | null {
+  try {
+    const { active_organisation_id: id } = JSON.parse(text) as { active_organisation_id?: unknown };
+    return typeof id === "string" && UUID.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tabs share one session, and only one organisation is open in it. A page that shows another one
+ * gets nothing read and nothing written. The API checks writes again; it does not check reads.
+ */
+async function requireShownOrganisation(
+  { request, tools, requestId }: Call,
+  settings: ProxySettings,
+  token: string,
+): Promise<void> {
+  const shown = request.headers.get(EXPECTED_ORGANISATION);
+  if (shown === null) return;
+  let open = openOrganisation(request);
+  if (open === null) {
+    const { status, text } = await ask(tools.fetch, upstreamUrl(settings, "/session"), {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+        "X-Request-Id": requestId,
+      },
+      redirect: "manual",
+      cache: "no-store",
+      signal: AbortSignal.any([AbortSignal.timeout(settings.readTimeoutMs), request.signal]),
+    });
+    if (status >= 300) return;
+    open = activeIn(text);
+  }
+  if (open?.toLowerCase() !== shown.toLowerCase()) throw new Refused("organisation_changed");
 }
 
 /** SameSite keeps most foreign requests out. This also stops a sibling subdomain and login CSRF. */
@@ -156,6 +222,8 @@ function upstreamHeaders(
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const key = request.headers.get("idempotency-key");
   if (key) headers.set("Idempotency-Key", key);
+  const shown = request.headers.get(EXPECTED_ORGANISATION);
+  if (shown && UUID.test(shown)) headers.set(EXPECTED_ORGANISATION, shown);
   const client = clientAddress(request, settings.trustedProxies);
   if (client) headers.set("X-Forwarded-For", client);
   return headers;

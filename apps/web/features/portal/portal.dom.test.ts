@@ -14,6 +14,7 @@ import { BookPage } from "./BookPage";
 import { HomePage } from "./HomePage";
 import { OtherPage } from "./OtherPage";
 import { OrganisationPage } from "./OrganisationPage";
+import { announceSessionChange } from "../session/sessionChannel";
 import { ParcelPage } from "./ParcelPage";
 import { ParcelsPage } from "./ParcelsPage";
 import { PayOnDeliveryPage } from "./PayOnDeliveryPage";
@@ -38,12 +39,22 @@ vi.mock("next/navigation", () => ({
  * The cookies the proxy sets, taken where it writes them: the pretend browser of these tests hides
  * Set-Cookie from scripts, as real ones do.
  */
-const cookies = vi.hoisted(() => ({ jar: "", written: [] as string[] }));
+const cookies = vi.hoisted(() => ({
+  jar: "",
+  organisation: "",
+  written: [] as string[],
+}));
 vi.mock("../../lib/bff/sessionCookie", async (original) => {
   const real = await original<typeof import("../../lib/bff/sessionCookie")>();
+  const kept = new Map<string, string>();
   const written = (cookie: string) => {
+    const [pair = ""] = cookie.split(";");
+    const [name = ""] = pair.split("=");
+    if (/Max-Age=0/.test(cookie)) kept.delete(name);
+    else kept.set(name, pair);
     cookies.written.push(cookie);
-    cookies.jar = /Max-Age=0/.test(cookie) ? "" : (cookie.split(";")[0] ?? "");
+    cookies.organisation = kept.get(real.ORGANISATION_COOKIE) ?? "";
+    if (name === real.SESSION_COOKIE) cookies.jar = kept.get(name) ?? "";
     return cookie;
   };
   return {
@@ -52,6 +63,10 @@ vi.mock("../../lib/bff/sessionCookie", async (original) => {
       written(real.startedSession(...args)),
     get endedSession() {
       return written(real.endedSession);
+    },
+    keptOrganisation: (id: string) => written(real.keptOrganisation(id)),
+    get noOrganisation() {
+      return written(real.noOrganisation);
     },
   };
 });
@@ -245,7 +260,8 @@ const proxy = createProxy({
 async function browserFetch(path: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const request = new Request(`${ORIGIN}${String(path)}`, init);
   request.headers.set("Origin", ORIGIN);
-  if (cookies.jar) request.headers.set("Cookie", cookies.jar);
+  const jar = [cookies.jar, cookies.organisation].filter(Boolean).join("; ");
+  if (jar) request.headers.set("Cookie", jar);
   const answer = await proxy(request);
   answers.push(answer.clone());
   return answer;
@@ -283,6 +299,7 @@ beforeEach(() => {
   };
   answers = [];
   cookies.jar = `__Host-session=${TOKEN}`;
+  cookies.organisation = "";
   vi.stubGlobal("fetch", browserFetch);
   setScreen("wide");
 });
@@ -783,5 +800,110 @@ describe("pay on delivery", () => {
     server.till.number = "000012";
     open(parcels());
     expect(await screen.findByText(/KES.500/)).toBeTruthy();
+  });
+});
+
+describe("another tab opened another organisation", () => {
+  /** What the other tab does: it asks through the same browser, then tells the tabs. */
+  const switchElsewhere = async (id: string, tells = true) => {
+    await browserFetch("/api/session/organisation", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": "other-tab-key-0001" },
+      body: JSON.stringify({ organisation_id: id }),
+    });
+    api.mockClear();
+    if (tells) await act(async () => announceSessionChange());
+  };
+  const tillWrites = () =>
+    api.mock.calls.filter(
+      ([input, init]) => String(input).endsWith("/till") && init?.method === "PUT",
+    );
+  const keyOf = (call: (typeof api.mock.calls)[number] | undefined) =>
+    new Headers(call?.[1]?.headers).get("Idempotency-Key");
+  const YES = "Yes, use 600600";
+  const typeTill = async () => {
+    open(createElement(TillPage));
+    await screen.findByLabelText("New till number");
+    type("New till number", "600600");
+    await press(button("Save the till"));
+    await screen.findByRole("button", { name: YES });
+  };
+
+  beforeEach(() => {
+    server.permissions = [...everything, "organisations.read", "organisations.update"];
+  });
+
+  test("nothing is written, the typed words stay, and the way back sends them", async () => {
+    await typeTill();
+    await switchElsewhere(other.id, false);
+    await press(button(YES));
+    const dialog = await screen.findByRole("dialog", { name: "This page is for Njeri Fabrics" });
+    expect(dialog.textContent).toContain("Umoja Cooperative is open now");
+    expect(tillWrites()).toEqual([]);
+    expect(server.till.number).toBe("000012");
+
+    await press(within(dialog).getByRole("button", { name: "Go back to Njeri Fabrics" }));
+    await waitFor(() => expect(screen.queryByText("This page is for Njeri Fabrics")).toBeNull());
+    expect(server.active).toBe(seller.id);
+    expect(screen.getByLabelText<HTMLInputElement>("New till number").value).toBe("600600");
+    await press(button(YES));
+    await waitFor(() => expect(server.till.number).toBe("600600"));
+    expect(new Headers(tillWrites()[0]?.[1]?.headers).get("X-Expected-Organisation")).toBe(
+      seller.id,
+    );
+  });
+
+  test("the message comes as soon as the other tab says so", async () => {
+    await typeTill();
+    await switchElsewhere(other.id);
+    expect(await screen.findByText("This page is for Njeri Fabrics")).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("New till number").value).toBe("600600");
+    expect(button(/Organisation: Njeri Fabrics/)).toBeTruthy();
+  });
+
+  test("opening the other one leaves this page and shows its own values", async () => {
+    await typeTill();
+    server.till = { version: 1, number: "777777", needsProof: false };
+    await switchElsewhere(other.id);
+    await press(await screen.findByRole("button", { name: "Open Umoja Cooperative" }));
+    expect(await screen.findByText("777777")).toBeTruthy();
+    expect(screen.queryByText("This page is for Njeri Fabrics")).toBeNull();
+    expect(button(/Organisation: Umoja Cooperative/)).toBeTruthy();
+  });
+
+  test("a till is never read from the other organisation", async () => {
+    open(createElement(ParcelsPage));
+    await screen.findByRole("heading", { name: "No parcels yet" });
+    await switchElsewhere(other.id, false);
+    cleanup();
+    server.organisations = [seller, other];
+    const read = await browserFetch("/api/parcels", {
+      headers: { "X-Expected-Organisation": seller.id },
+    });
+    expect(read.status).toBe(409);
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  test("a lost answer is asked about again under its first key after the way back", async () => {
+    await typeTill();
+    const real = api.getMockImplementation();
+    if (!real) throw new Error("no server");
+    let isLost = true;
+    api.mockImplementation(async (input, init) => {
+      const answer = await real(input, init);
+      if (!isLost || init?.method !== "PUT" || !String(input).endsWith("/till")) return answer;
+      isLost = false;
+      throw new TypeError("no answer");
+    });
+    await press(button(YES));
+    const again = await screen.findByRole("button", { name: "Check again" });
+    const first = keyOf(tillWrites()[0]);
+    await switchElsewhere(other.id, false);
+    await press(again);
+    await press(await screen.findByRole("button", { name: "Go back to Njeri Fabrics" }));
+    await press(await screen.findByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(tillWrites()).toHaveLength(1));
+    expect(keyOf(tillWrites()[0])).toBe(first);
+    api.mockImplementation(real);
   });
 });

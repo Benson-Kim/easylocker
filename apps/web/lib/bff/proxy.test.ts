@@ -58,7 +58,7 @@ describe("session cookie", () => {
   test("signing in puts the token in a cookie script cannot read, and nowhere else", async () => {
     const { answer, entries } = open(signedIn);
     const response = await answer(write("/sign-in/password", { email: "a", password: "b" }));
-    const cookie = response.headers.get("set-cookie") ?? "";
+    const [cookie] = response.headers.getSetCookie();
     expect(cookie).toBe(
       `__Host-session=${TOKEN}; Path=/; HttpOnly; Secure; SameSite=Lax; Expires=Fri, 01 Jan 2027 00:00:00 GMT`,
     );
@@ -415,5 +415,83 @@ describe("settings", () => {
     const response = await answer(request("GET", "/session"));
     expect(response.status).toBe(500);
     expect(await codeOf(response)).toBe("misconfigured");
+  });
+});
+
+describe("the organisation a page shows", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const B = "22222222-2222-4222-8222-222222222222";
+  const session = (id: string | null) => Response.json({ active_organisation_id: id });
+  const asking = (shown: string, open: string | null, path = "/parcels") =>
+    request("GET", path, {
+      cookie: `__Host-session=${TOKEN}${open ? `; __Host-organisation=${open}` : ""}`,
+      "x-expected-organisation": shown,
+    });
+
+  test("goes upstream when it is an id, and only then", async () => {
+    const { answer, upstream } = open();
+    const cookie = `__Host-session=${TOKEN}; __Host-organisation=${A}`;
+    await answer(write("/recipients", {}, { cookie, "x-expected-organisation": A }));
+    const sent = new Headers(upstream.mock.calls[0]?.[1].headers);
+    expect(sent.get("x-expected-organisation")).toBe(A);
+  });
+
+  test.each(["GET", "POST"])("%s for another one than is open is not forwarded", async (method) => {
+    const { answer, upstream } = open();
+    const cookie = `__Host-session=${TOKEN}; __Host-organisation=${B}`;
+    const headers = { cookie, "x-expected-organisation": A };
+    const response = await answer(
+      method === "GET" ? request("GET", "/recipients", headers) : write("/recipients", {}, headers),
+    );
+    expect([response.status, await codeOf(response)]).toEqual([409, "organisation_changed"]);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [A, 200],
+    [B, 409],
+    [null, 409],
+  ])("when nobody knows which is open the session is asked: %s gives %i", async (id, status) => {
+    const { answer, upstream } = open(async (url) =>
+      url.pathname === "/session" ? session(id) : Response.json({ items: [] }),
+    );
+    expect((await answer(asking(A, null))).status).toBe(status);
+    expect(upstream.mock.calls.map(([url]) => url.pathname)[0]).toBe("/session");
+  });
+
+  test("the way back and the person's own account are never refused", async () => {
+    const { answer } = open(async () => session(A));
+    const headers = {
+      cookie: `__Host-session=${TOKEN}; __Host-organisation=${B}`,
+      "x-expected-organisation": A,
+    };
+    for (const path of ["/session/sign-out", `/invitations/${ID}/accept`, "/organisations"]) {
+      expect((await answer(write(path, {}, headers))).status).toBe(200);
+    }
+    expect((await answer(asking(A, B, "/session"))).status).toBe(200);
+  });
+
+  test("is noted from the session, and forgotten when a switch got no answer", async () => {
+    const known = await open(async () => session(B)).answer(request("GET", "/session"));
+    expect(known.headers.getSetCookie()).toEqual([
+      `__Host-organisation=${B}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+    ]);
+    const lost = open(async () => {
+      throw new TypeError("no answer");
+    });
+    const response = await lost.answer(
+      new Request(`${ORIGIN}/api/session/organisation`, {
+        method: "PUT",
+        headers: {
+          cookie: `__Host-session=${TOKEN}; __Host-organisation=${A}`,
+          origin: ORIGIN,
+          "content-type": "application/json",
+        },
+        body: "{}",
+      }),
+    );
+    expect(response.headers.getSetCookie()).toEqual([
+      "__Host-organisation=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+    ]);
   });
 });
