@@ -24,7 +24,9 @@ export class SamplePhone implements Phone {
   answer: Permission = "ALLOWED";
   here: Position | null = HERE;
   charge: Battery | null = { percent: 80, isCharging: false };
-  isFollowing = false;
+  /** How many stops are being watched just now. More than none between two stops is a fault. */
+  watching = 0;
+  reads = 0;
   elapsed = 0;
   private online = true;
   private readonly network = new Set<(isOnline: boolean) => void>();
@@ -43,11 +45,16 @@ export class SamplePhone implements Phone {
   readonly position = {
     permission: async () => this.positionPermission,
     ask: async () => (this.positionPermission = this.answer),
-    startShift: async () => (this.isFollowing = true),
-    endShift: async () => {
-      this.isFollowing = false;
+    watchAtStop: () => {
+      this.watching += 1;
+      return () => {
+        this.watching -= 1;
+      };
     },
-    read: async () => this.here,
+    read: async () => {
+      this.reads += 1;
+      return this.here;
+    },
   };
   readonly feel = (feeling: Feeling) => void this.felt.push(feeling);
   readonly open = {

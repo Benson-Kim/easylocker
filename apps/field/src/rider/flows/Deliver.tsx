@@ -27,9 +27,19 @@ import {
 import { RightParcel, WrongParcel } from "../../screens/scan";
 import { useTick } from "../../ui/field";
 import { Shell } from "../../ui/shell";
-import { type Visit, WaitMeter } from "../../work/visits";
+import { metresBetween, type Visit, WaitMeter } from "../../work/visits";
 import { arrive, callOnRecord } from "../actions";
-import { useApp, useDesk, useFeel, useKey, useNumberToCall, useOnline, useStatus } from "../useApp";
+import {
+  positionNow,
+  useApp,
+  useDesk,
+  useFeel,
+  useKey,
+  useNumberToCall,
+  useOnline,
+  useStatus,
+  useStop,
+} from "../useApp";
 import { Loading, NotSaved } from "./Small";
 import { Proof } from "./Proof";
 import { Scan } from "./Scan";
@@ -99,6 +109,9 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
     }
   }, [app, arrival, parcelId]);
 
+  const hasLeftHand = typeof known?.custody.release?.gaveAtMs === "number";
+  useStop(!hasLeftHand && (visit !== null || known?.custody.release === null));
+
   const needsArrival = view.isRead && visit === null && known?.custody.release === null;
   const hasBegun = useRef(false);
   useEffect(() => {
@@ -140,7 +153,7 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
   if (release?.isProven) {
     const gave = () =>
       keep(
-        () => desk.gave(parcelId).then(() => desk.visits.leave(parcelId, clock.nowMs())),
+        () => desk.visits.leave(parcelId, clock.nowMs()).then(() => desk.gave(parcelId)),
         () => setStep({ at: "GIVE" }),
       );
     const still = () =>
@@ -269,10 +282,11 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
           purpose="DELIVER"
           parcelId={parcelId}
           grant={grant}
-          circumstances={{
-            position: visit.position,
-            distance_to_place_m: visit.distanceM,
-            evidence_refs: [],
+          circumstances={async () => {
+            const position = await positionNow(app.phone);
+            const pin = job?.place.pin?.position ?? null;
+            const metres = position && pin ? metresBetween(position, pin) : null;
+            return { position, distance_to_place_m: metres, evidence_refs: [] };
           }}
           onAccepted={() => setStep({ at: "GIVE" })}
           onNoCode={() => setStep({ at: "NO_CODE", state: "READY" })}

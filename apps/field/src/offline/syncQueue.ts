@@ -80,6 +80,7 @@ export class SyncQueue {
   private running: Promise<SyncReport> | null = null;
   private askedAgain = false;
   private serverTimeMs: number | null = null;
+  private pause: AbortController | null = null;
 
   constructor(private readonly options: SyncQueueOptions) {}
 
@@ -88,6 +89,12 @@ export class SyncQueue {
     this.askedAgain = true;
     this.running ??= this.run();
     return this.running;
+  }
+
+  /** For what cannot wait: ends the pause between two tries, and starts to count them again. */
+  hurry(): Promise<SyncReport> {
+    this.pause?.abort();
+    return this.sync();
   }
 
   private async run(): Promise<SyncReport> {
@@ -122,7 +129,10 @@ export class SyncQueue {
       retries += 1;
       failuresInARow += 1;
       const delayMs = retryDelayMs(settings.retry, failuresInARow, random);
-      await timer.wait(Math.max(delayMs, attempt.retryAfterMs));
+      this.pause = new AbortController();
+      await timer.wait(Math.max(delayMs, attempt.retryAfterMs), this.pause.signal);
+      if (this.pause.signal.aborted) retries = 0;
+      this.pause = null;
     }
   }
 

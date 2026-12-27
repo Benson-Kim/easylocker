@@ -17,7 +17,8 @@ export interface ProofProps {
   readonly purpose: "DELIVER" | "COLLECT" | "RETURN";
   readonly parcelId: string;
   readonly grant: () => Grant | null;
-  readonly circumstances?: Circumstances;
+  /** One reading of the place, at the moment of the check. */
+  readonly circumstances?: () => Promise<Circumstances>;
   /** After the record is on the phone, and only then. */
   readonly onAccepted: (atMs: number) => void;
   readonly onNoCode: () => void;
@@ -77,7 +78,7 @@ export function Proof(props: ProofProps) {
     }
     setChecking(true);
     try {
-      const { circumstances = NO_CIRCUMSTANCES } = props;
+      const circumstances = (await props.circumstances?.()) ?? NO_CIRCUMSTANCES;
       const { result, triesLeft: left } = await desk.check(
         held.grant_id,
         entry,

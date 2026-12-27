@@ -8,7 +8,7 @@
     "android": {
       "package": "ke.easylocker.field",
       "allowBackup": false,
-      "permissions": ["android.permission.VIBRATE", "android.permission.POST_NOTIFICATIONS"],
+      "permissions": ["android.permission.VIBRATE"],
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.RECORD_AUDIO",
@@ -41,7 +41,7 @@
       [
         "expo-location",
         {
-          "isAndroidForegroundServiceEnabled": true,
+          "isAndroidForegroundServiceEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
         }
       ],

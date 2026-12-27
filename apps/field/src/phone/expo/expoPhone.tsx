@@ -10,7 +10,7 @@ import again from "../../../assets/sounds/again.wav";
 import right from "../../../assets/sounds/right.wav";
 import wrong from "../../../assets/sounds/wrong.wav";
 import type { Feeling, Permission, Phone, ScannerProps } from "../ports";
-import { endShiftLocation, readPosition, startShiftLocation } from "./shiftLocation";
+import { readPosition, watchAtStop } from "./stopPosition";
 
 interface Answered {
   readonly granted: boolean;
@@ -84,8 +84,7 @@ export function expoPhone(): Phone {
     position: {
       permission: async () => permissionOf(await Location.getForegroundPermissionsAsync()),
       ask: async () => permissionOf(await Location.requestForegroundPermissionsAsync()),
-      startShift: startShiftLocation,
-      endShift: () => endShiftLocation().catch(() => undefined),
+      watchAtStop,
       read: readPosition,
     },
     feel: (feeling, { sound, vibration }) => {

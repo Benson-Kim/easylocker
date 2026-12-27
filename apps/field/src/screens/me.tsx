@@ -20,6 +20,7 @@ import { Shell } from "../ui/shell";
 import type { Answer } from "../work/answer";
 import type { Notice as Message, Shift } from "../work/ports";
 import { ending } from "./handover";
+import { type ToldState, WhoKnows } from "./told";
 import type { Held } from "./home";
 
 export type MoreItem =
@@ -548,6 +549,8 @@ const helpKinds: readonly { kind: HelpKind; icon: IconName }[] = [
 
 export function Help(props: {
   readonly kind: HelpKind | null;
+  /** Null for what nobody is told about by itself. */
+  readonly told?: ToldState | null;
   readonly held: readonly Held[];
   readonly onKind: (kind: HelpKind) => void;
   readonly on999: () => void;
@@ -593,6 +596,7 @@ export function Help(props: {
       <Words kind="heading" isHeading>
         {t(`help.${kind}.first`)}
       </Words>
+      <WhoKnows told={props.told ?? "NOBODY"} />
       <Card>
         <Points
           isNumbered
@@ -609,9 +613,7 @@ export function Help(props: {
           />
         </Card>
       )}
-      <Notice tone="neutral" icon="info" title={t("help.notToday")}>
-        {t("help.notSent")}
-      </Notice>
+      <Words>{t("help.notToday")}</Words>
     </Screen>
   );
 }

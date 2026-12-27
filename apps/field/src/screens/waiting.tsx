@@ -14,6 +14,7 @@ import {
   VISIT_RULES,
 } from "../work/visits";
 import { type Delivery, ending, firstName } from "./handover";
+import { type ToldState, WhoKnows } from "./told";
 
 /** Counts up. The time it started stands beside it, so it means something after a restart. */
 export function WaitClock(props: { readonly waitedMs: number; readonly line: string }) {
@@ -417,6 +418,8 @@ export function TheyRefuse(props: {
 export function LeaveNow(props: {
   readonly atMs: number;
   readonly isSaved: boolean;
+  readonly told: ToldState;
+  readonly isRecordSent: boolean;
   readonly onSafe: () => void;
   readonly onSaveAgain: () => unknown;
   readonly onEmergency: () => void;
@@ -435,6 +438,7 @@ export function LeaveNow(props: {
       }
     >
       <Result tone="failed" icon="danger" title={t("unsafe.leave")} line={t("unsafe.leave.line")} />
+      <WhoKnows told={props.told} isRecordSent={props.isRecordSent} />
       {props.isSaved ? (
         <Words>{t("unsafe.saved", { time: when(props.atMs) })}</Words>
       ) : (

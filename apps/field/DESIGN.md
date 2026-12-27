@@ -95,7 +95,7 @@ A code check adds two things to the same transaction: the attempt or the used ma
 
 `sync()` sends one batch at a time from the acknowledged number, until nothing is waiting. A second call while one runs joins it, and the run looks once more before it ends. The acknowledged mark moves to the smaller of `acknowledged_through` and the last number in the answered batch, never further. A higher number may cover events this phone wrote while the answer was on its way, and a restored phone's events are not the ones the server holds. A lost answer moves nothing, so the same events go again and a clash in the lost answer is found the second time.
 
-Failures wait `random(0, min(cap, base * 2^n))`, or longer if the server says so. A run stops after a fixed number of retries. The next trigger (network back, app opened, new event, background task) starts a new run. The transport and the server client must not retry.
+Failures wait `random(0, min(cap, base * 2^n))`, or longer if the server says so. A run stops after a fixed number of retries. `hurry()` ends a wait at once, for danger. It changes nothing in the order: the server judges a device's records strictly by number, so an alarm that must overtake them is a request of its own. The next trigger (network back, app opened, new event, background task) starts a new run. The transport and the server client must not retry.
 
 ## Retention
 

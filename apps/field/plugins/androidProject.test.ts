@@ -58,21 +58,22 @@ const asked = () =>
     .map(([, name]) => name?.split(".").at(-1))
     .sort();
 
-test("the app asks for what a shift needs, and never for location in the background", () => {
+test("the app asks for what a stop needs. It has no service, so it cannot read a position behind the screen", () => {
   expect(asked()).toEqual([
     "ACCESS_COARSE_LOCATION",
     "ACCESS_FINE_LOCATION",
     "CAMERA",
-    "FOREGROUND_SERVICE",
-    "FOREGROUND_SERVICE_LOCATION",
     "INTERNET",
     "MODIFY_AUDIO_SETTINGS",
-    "POST_NOTIFICATIONS",
     "VIBRATE",
   ]);
   for (const name of ["ACCESS_BACKGROUND_LOCATION", "RECORD_AUDIO", "READ_MEDIA_IMAGES"]) {
     expect(manifest()).toMatch(new RegExp(`permission\\.${name}" tools:node="remove"`));
   }
+});
+
+test("no part of the app may run a service that reads the position", () => {
+  expect(manifest()).not.toMatch(/foregroundServiceType="[^"]*location/);
 });
 
 test("the letters are inside the app", () => {

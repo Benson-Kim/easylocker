@@ -142,7 +142,7 @@ export function sampleServer(nowMs: () => number): ServerWork {
     tell: {
       mySide: async () => answered(true, nowMs()),
       missing: async () => answered("XJDJ 9DCT", nowMs()),
-      help: async () => answered(true, nowMs()),
+      alarm: async () => answered(true, nowMs()),
       copyOfMyRecords: async () => answered(true, nowMs()),
     },
     codes: { resend: async () => answered(true, nowMs()) },

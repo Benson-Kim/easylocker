@@ -898,10 +898,37 @@ export const states: Readonly<Record<string, State>> = {
     <not.StillHaveIt delivery={toBrian} isSent takeTo={null} onNext={no} />
   )),
   "a6-unsafe": s("A6-Unsafe", () => (
-    <not.LeaveNow atMs={at(14, 3)} isSaved onSafe={no} onSaveAgain={no} onEmergency={no} />
+    <not.LeaveNow
+      atMs={at(14, 3)}
+      isSaved
+      told="NOBODY"
+      isRecordSent
+      onSafe={no}
+      onSaveAgain={no}
+      onEmergency={no}
+    />
+  )),
+  "a6-unsafe-told": s("new", () => (
+    <not.LeaveNow
+      atMs={at(14, 3)}
+      isSaved
+      told="TOLD"
+      isRecordSent
+      onSafe={no}
+      onSaveAgain={no}
+      onEmergency={no}
+    />
   )),
   "a6-unsafe-not-saved": s("new", () => (
-    <not.LeaveNow atMs={at(14, 3)} isSaved={false} onSafe={no} onSaveAgain={no} onEmergency={no} />
+    <not.LeaveNow
+      atMs={at(14, 3)}
+      isSaved={false}
+      told="NO_NETWORK"
+      isRecordSent={false}
+      onSafe={no}
+      onSaveAgain={no}
+      onEmergency={no}
+    />
   )),
   "a6-photo": s("A6-Photo", () => <not.PlacePhoto onTake={no} onSkip={no} />),
 

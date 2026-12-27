@@ -43,7 +43,8 @@ import {
 import { KnownParcel, NotMine } from "../../screens/scan";
 import type { Offer } from "../../work/ports";
 import { type NoticeRead, NOTICE_VERSION } from "../preferences";
-import { useApp, useDesk, useFeel, useOnline, useStatus } from "../useApp";
+import { useAlarm } from "../useAlarm";
+import { useApp, useDesk, useFeel, useOnline, useStatus, useStop } from "../useApp";
 import { Collect } from "./Collect";
 import { CouldNot } from "./CouldNot";
 import { Deliver } from "./Deliver";
@@ -406,6 +407,7 @@ function ParcelPage(props: { readonly parcelId: string; readonly scannedAt?: num
           ? "GIVEN"
           : null;
   const { t } = useText();
+  useStop(state === "WITH_ME");
   if (state === null) {
     return <NotAvailable title={t("parcel.number")} line={t("notMine.line")} onBack={go.back} />;
   }
@@ -652,17 +654,11 @@ export function usePositionUse(): readonly [PositionUse, () => Promise<void>] {
 }
 
 function ShiftPage() {
-  const { desk, phone, clock, go } = useApp();
-  const { t } = useText();
+  const { desk, clock, go } = useApp();
   const view = useDesk();
   const { time, shift, held } = view;
   const isLongPastEnd = useIsLongPastEnd();
   const [position] = usePositionUse();
-  const words = { title: t("shift.track.title"), line: t("shift.track.line") };
-  const follow = async () => {
-    if ((await phone.position.permission()) !== "ALLOWED") return;
-    await phone.position.startShift(words).catch(() => false);
-  };
   const saving = useSaving(go.back);
   const tell = (step: "START" | "BREAK" | "RESUME") =>
     void desk.server.shift.step(step, desk.newKey()).catch(() => undefined);
@@ -678,7 +674,6 @@ function ShiftPage() {
         saving.save(async () => {
           await desk.keepTime({ startedAtMs: clock.nowMs(), breakSinceMs: null });
           tell("START");
-          await follow();
           void desk.heartbeat(desk.newKey()).catch(() => undefined);
         })
       }
@@ -686,14 +681,12 @@ function ShiftPage() {
         saving.save(async () => {
           await desk.keepTime({ ...time, breakSinceMs: clock.nowMs() });
           tell("BREAK");
-          await phone.position.endShift();
         })
       }
       onResume={() =>
         saving.save(async () => {
           await desk.keepTime({ ...time, breakSinceMs: null });
           tell("RESUME");
-          await follow();
         })
       }
       onEnd={() => go.open({ name: "endDay" })}
@@ -706,7 +699,7 @@ function ShiftPage() {
 }
 
 function EndDayPage() {
-  const { desk, phone, clock, go } = useApp();
+  const { desk, clock, go } = useApp();
   const { held, unconfirmed, time } = useDesk();
   const { pendingCount } = useStatus();
   const [ended, setEnded] = useState<{ readonly atMs: number; readonly workedMs: number } | null>(
@@ -736,7 +729,6 @@ function EndDayPage() {
         saving.save(async () => {
           const atMs = clock.nowMs();
           const workedMs = Math.max(0, atMs - (time.startedAtMs ?? atMs));
-          await phone.position.endShift();
           await desk.keepTime({ startedAtMs: null, breakSinceMs: null });
           void desk.server.shift.step("END", desk.newKey()).catch(() => undefined);
           setEnded({ atMs, workedMs });
@@ -806,8 +798,12 @@ function MissingPage() {
 function HelpPage(props: { readonly kind: Extract<Route, { name: "help" }>["kind"] }) {
   const { phone, go } = useApp();
   const { held } = useDesk();
+  const { kind } = props;
+  const alarm = kind === "ROBBED" || kind === "ACCIDENT" ? kind : null;
+  const told = useAlarm(alarm);
   return (
     <Help
+      told={alarm === null ? null : told}
       kind={props.kind}
       held={held}
       onKind={(kind) => go.open({ name: "help", kind })}

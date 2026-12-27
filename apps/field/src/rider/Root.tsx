@@ -234,7 +234,6 @@ export function Root(props: { readonly environment: Environment }) {
             changePreferences={changePreferences}
             shell={shell}
             signOut={async () => {
-              await phone.position.endShift();
               await services.session.signOut(newId(environment.random));
               await begin();
             }}
@@ -498,11 +497,6 @@ function Working(props: {
     openNotices: () => go.open({ name: "notices" }),
     openHelp: () => go.open({ name: "help", kind: null }),
   };
-
-  const isOnShift = view.time.startedAtMs !== null && view.time.breakSinceMs === null;
-  useEffect(() => {
-    if (view.isRead && !isOnShift) void phone.position.endShift();
-  }, [view.isRead, isOnShift, phone]);
 
   const route = top(stack);
   const notice = runningNotice(status);

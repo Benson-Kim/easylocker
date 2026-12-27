@@ -8,7 +8,7 @@ export const notYetAvailable: ServerWork = {
   jobs: { work: none, accept: none, decline: none, giveBack: none },
   shift: { read: none, step: none },
   notices: { list: none },
-  tell: { mySide: none, missing: none, help: none, copyOfMyRecords: none },
+  tell: { mySide: none, missing: none, alarm: none, copyOfMyRecords: none },
   codes: { resend: none },
   calls: { numberFor: none },
 };

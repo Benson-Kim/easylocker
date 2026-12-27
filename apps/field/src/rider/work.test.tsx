@@ -231,18 +231,16 @@ test("leaving early on a full phone says that it is not saved, and nothing prete
   expect(app.text()).not.toContain("You left early");
 });
 
-test("a shift starts and ends by the rider's own press, and so does the use of the position", async () => {
+test("a shift starts and ends by the rider's own press, and never reads a position", async () => {
   const world = await sampleWorld({ server: notYetAvailable });
   const app = onScreen(world);
   await app.pressTab("More");
   await app.press("My shift");
-  expect(world.phone.isFollowing).toBe(false);
   await app.press("Start my shift");
   await app.see("You are on shift");
-  expect(world.phone.isFollowing).toBe(true);
+  await app.see("Never between two stops.");
   await app.press("Take a break");
   await app.see("You are on a break");
-  expect(world.phone.isFollowing).toBe(false);
   await app.press("Go on");
   await app.press("End my shift");
   await app.see("You still answer for 2 parcels");
@@ -253,7 +251,69 @@ test("a shift starts and ends by the rider's own press, and so does the use of t
   }
   await app.press("End my shift");
   await app.see("The day is closed on this phone");
-  expect(world.phone.isFollowing).toBe(false);
+  expect([world.phone.watching, world.phone.reads]).toEqual([0, 0]);
+});
+
+test("a position is looked for from opening a stop until it is done, and never between two", async () => {
+  const world = await sampleWorld();
+  const app = onScreen(world);
+  const { phone } = world;
+  await app.pressTab("Holding");
+  await app.press(/4820 5528 31074/);
+  expect([phone.watching, phone.reads]).toEqual([1, 0]);
+  await app.press("I am at the door");
+  await app.see("Ask for Peter Kiprono");
+  expect([phone.watching, phone.reads]).toEqual([1, 1]);
+  await app.press("Scan the parcel");
+  await app.show("4820552831074");
+  await app.press("Peter types the digits");
+  await app.type("4471");
+  await app.press("Next");
+  await app.type(CODE);
+  await app.press("Check");
+  await app.press("Peter has it");
+  await app.see("Handed over");
+  expect([phone.watching, phone.reads]).toEqual([0, 2]);
+  await app.press("Next job");
+  await app.pressTab("Jobs");
+  await app.pressTab("Holding");
+  expect([phone.watching, phone.reads]).toEqual([0, 2]);
+});
+
+test("not safe tells a person before the queue moves, sends what waits, and says who knows", async () => {
+  const alarms: string[] = [];
+  const server = sampleServer(() => NOW);
+  const alarm = async (kind: string) => (alarms.push(kind), answered(true as const, NOW));
+  const world = await sampleWorld({ server: { ...server, tell: { ...server.tell, alarm } } });
+  const app = await nobodyAt(world);
+  await app.press("Not safe: leave now");
+  await app.see("Our office has been told");
+  expect(alarms).toEqual(["UNSAFE"]);
+});
+
+test("with a server that cannot raise an alarm, nobody is said to know", async () => {
+  const world = await sampleWorld({ server: notYetAvailable });
+  const app = onScreen(world);
+  await app.press("Help");
+  await app.press("I was robbed, or I am followed");
+  await app.see("Nobody has been told yet");
+  expect(app.text()).not.toContain("has been told,");
+});
+
+test("robbed with no network: nobody knows, and it is told as soon as there is one", async () => {
+  const alarms: string[] = [];
+  const server = sampleServer(() => NOW);
+  const alarm = async (kind: string) => (alarms.push(kind), answered(true as const, NOW));
+  const world = await sampleWorld({ server: { ...server, tell: { ...server.tell, alarm } } });
+  world.phone.setOnline(false);
+  const app = onScreen(world);
+  await app.press("Help");
+  await app.press("I was robbed, or I am followed");
+  await app.see("There is no network. We try again by ourselves");
+  expect(alarms).toEqual([]);
+  world.phone.setOnline(true);
+  await app.see("Our office has been told");
+  expect(alarms).toEqual(["ROBBED"]);
 });
 
 test("a rider who refuses the position starts the shift, and nothing follows them", async () => {
@@ -265,7 +325,6 @@ test("a rider who refuses the position starts the shift, and nothing follows the
   await app.see("Position not recorded");
   await app.press("Start my shift");
   await app.see("You are on shift");
-  expect(world.phone.isFollowing).toBe(false);
 });
 
 test("signing out is not possible while a record is only on this phone", async () => {
@@ -433,7 +492,7 @@ test("a new phone: sign in, pair, read what is recorded, and work", async () => 
   await app.see("What we record about you");
   await app.press("Next");
   await app.press("I have read this");
-  await app.see("May we use your position during your shift?");
+  await app.see("May we use your position at a stop?");
   await app.press("Ask me now");
   await app.see("You are holding nothing");
   const again = onScreen(world, environment);
@@ -509,15 +568,7 @@ test("a full phone cannot start or end a shift, says so, and nothing follows the
   world.device.disk.capacity = 1;
   await app.press("Start my shift");
   await app.see("Nothing was saved.");
-  expect(world.phone.isFollowing).toBe(false);
   world.device.disk.capacity = capacity;
   await app.press("Try again");
   await app.see("You are on shift");
-});
-
-test("a service left over from a shift that is over is ended when the app opens", async () => {
-  const world = await sampleWorld();
-  world.phone.isFollowing = true;
-  await onScreen(world).see("parcels with you");
-  expect(world.phone.isFollowing).toBe(false);
 });

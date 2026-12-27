@@ -15,7 +15,8 @@ import {
 import { useTick } from "../../ui/field";
 import { type EarlyReason, WaitMeter } from "../../work/visits";
 import { callOnRecord } from "../actions";
-import { useApp, useDesk, useFeel, useKey, useNumberToCall, useStatus } from "../useApp";
+import { useAlarm } from "../useAlarm";
+import { useApp, useDesk, useFeel, useKey, useNumberToCall, useStatus, useStop } from "../useApp";
 import { Loading } from "./Small";
 
 type Step =
@@ -69,6 +70,8 @@ export function CouldNot(props: CouldNotProps) {
     },
   );
 
+  useStop(current !== null);
+
   const since = visit?.arrivedAtMs ?? clock.nowMs();
   const read = useMemo(() => {
     const meter = new WaitMeter(since, clock.nowMs(), phone.elapsedMs);
@@ -103,6 +106,7 @@ export function CouldNot(props: CouldNotProps) {
     await save("UNSAFE");
   };
 
+  const told = useAlarm(step.at === "UNSAFE" ? "UNSAFE" : null);
   const hasWritten = useRef(false);
   useEffect(() => {
     if (props.start !== "UNSAFE" || hasWritten.current) return;
@@ -115,6 +119,8 @@ export function CouldNot(props: CouldNotProps) {
       <LeaveNow
         atMs={savedAtMs ?? clock.nowMs()}
         isSaved={savedAtMs !== null}
+        told={told}
+        isRecordSent={savedAtMs !== null && pendingCount === 0}
         onSafe={go.home}
         onSaveAgain={() => save("UNSAFE")}
         onEmergency={() => void phone.open.dialler("999")}

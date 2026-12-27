@@ -77,6 +77,12 @@ export function useKey(): { readonly key: () => string; readonly renew: () => vo
   };
 }
 
+/** From opening a stop until it is done. The page that shows the stop calls this, and nothing else. */
+export function useStop(isOpen: boolean): void {
+  const { phone } = useApp();
+  useEffect(() => (isOpen ? phone.position.watchAtStop() : undefined), [phone, isOpen]);
+}
+
 /** Null while nobody can say, and when there is none. Then no screen offers to call the person. */
 export function useNumberToCall(parcelId: string): string | null {
   const { desk } = useApp();

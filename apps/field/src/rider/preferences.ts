@@ -10,7 +10,7 @@ export interface NoticeRead {
 }
 
 /** Raise it when the words of "What we record about you" change, and everyone reads them again. */
-export const NOTICE_VERSION = 1;
+export const NOTICE_VERSION = 2;
 
 /** Kept with the keys, because they are needed before the database is open. */
 export async function readPreferences(keys: SecureKeyStore): Promise<Preferences> {

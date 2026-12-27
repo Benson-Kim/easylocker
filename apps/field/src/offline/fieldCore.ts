@@ -79,11 +79,12 @@ export class FieldCore {
     return result;
   }
 
-  async sync(): Promise<SyncReport> {
+  /** `isUrgent` does not wait for the next try. The order of the records stays as it is. */
+  async sync(isUrgent = false): Promise<SyncReport> {
     this.status.syncStarted();
     let report: SyncReport | null = null;
     try {
-      report = await this.queue.sync();
+      report = await (isUrgent ? this.queue.hurry() : this.queue.sync());
       return report;
     } finally {
       this.status.syncEnded(report);

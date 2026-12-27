@@ -64,8 +64,8 @@ A release build refuses every address without HTTPS, `localhost` too. The genera
 Try these by hand:
 
 1. Sign in with your number, make it your work phone, and read what is recorded. Close the app and open it: no sign-in.
-2. Refuse the position. Start a shift. Nothing is blocked and no notification of the app appears.
-3. Allow the position in the settings and start a shift. The notification is there. End the shift: it is gone.
+2. Refuse the position. Start a shift and open a stop. Nothing is blocked, and the record says "position not recorded".
+3. Allow the position in the settings. Android's dot for the position appears when you open a stop, and goes when you are done there, press the home button or go back to the list. Between two stops it never appears.
 4. Scan a printed label in the sun and in the dark. One beep, one shake. Try the light.
 5. Refuse the camera, then type the number. Swap two digits: it is noticed.
 6. Turn on aeroplane mode. Collect a parcel with a code: "Saved on this phone, not sent".

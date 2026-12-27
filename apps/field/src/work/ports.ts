@@ -106,11 +106,14 @@ export interface NoticesPort {
 
 export type Told = "GAVE_WITH_CODE" | "LEFT_AT_SHOP" | "STILL_HAVE_IT" | "DO_NOT_KNOW";
 
+export type AlarmKind = "UNSAFE" | "ROBBED" | "ACCIDENT";
+
 /** Things a rider tells support. None of them moves a parcel. */
 export interface TellPort {
   mySide(sequence: number, told: Told, words: string, key: string): Promise<Answer<true>>;
   missing(parcelId: string, lastSeen: string, key: string): Promise<Answer<string>>;
-  help(kind: "ACCIDENT" | "ROBBED" | "ILL" | "POLICE", key: string): Promise<Answer<true>>;
+  /** Reaches a person at once. It goes past the records that wait, because it is not one of them. */
+  alarm(kind: AlarmKind, key: string): Promise<Answer<true>>;
   copyOfMyRecords(key: string): Promise<Answer<true>>;
 }
 

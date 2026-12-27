@@ -32,12 +32,8 @@ export interface Phone {
   readonly position: {
     readonly permission: () => Promise<Permission>;
     readonly ask: () => Promise<Permission>;
-    /** Starts from the rider's own press. Says whether it is on. */
-    readonly startShift: (words: {
-      readonly title: string;
-      readonly line: string;
-    }) => Promise<boolean>;
-    readonly endShift: () => Promise<void>;
+    /** Only while one stop is open on the screen. Between two stops nothing reads a position. */
+    readonly watchAtStop: () => Stop;
     /** Null when the phone cannot say within a few seconds. */
     readonly read: () => Promise<Position | null>;
   };
