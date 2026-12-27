@@ -359,7 +359,7 @@ export function DayEnded(props: {
           rows={[
             [t("ended.withYou"), String(props.held)],
             [t("record.unconfirmed"), String(props.unconfirmed)],
-            [t("records.waiting"), String(waiting)],
+            [t("ended.notSent"), String(waiting)],
           ]}
         />
       </Card>

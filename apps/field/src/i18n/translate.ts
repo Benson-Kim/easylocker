@@ -89,7 +89,8 @@ export function timesIn(language: Language) {
     length: (ms: number) => {
       const minutes = Math.max(0, Math.floor(ms / 60_000));
       const [h, m] = [Math.floor(minutes / 60), minutes % 60];
-      return h === 0 ? t("time.minutes", { m }) : t("time.hours", { h, m });
+      if (h === 0) return t("time.minutes", { m });
+      return m === 0 ? t("time.wholeHours", { h }) : t("time.hours", { h, m });
     },
   };
 }

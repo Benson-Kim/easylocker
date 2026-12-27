@@ -17,6 +17,7 @@ export const common = {
   "bar.notices": m("Notifications, {n} new", "Taarifa, mpya {n}"),
   "time.yesterday": m("yesterday, {time}", "jana, {time}"),
   "time.minutes": m("{m} min", "dakika {m}"),
+  "time.wholeHours": m("{h} h", "saa {h}"),
   "time.hours": m("{h} h {m} min", "saa {h} dakika {m}"),
   "support.call": m("Call support", "Piga simu ya huduma"),
   "support.noNumber": m(

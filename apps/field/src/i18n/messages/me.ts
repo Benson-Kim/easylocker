@@ -117,6 +117,7 @@ export const me = {
   "ended.worked": m("You worked {time}", "Umefanya kazi {time}"),
   "ended.where": m("Where every parcel is", "Kila kifurushi kiko wapi"),
   "ended.withYou": m("With you", "Unavyo"),
+  "ended.notSent": m("Records not sent", "Rekodi hazijatumwa"),
   "ended.off": m(
     "All your records are sent. You can turn off the phone.",
     "Rekodi zako zote zimetumwa. Unaweza kuzima simu.",

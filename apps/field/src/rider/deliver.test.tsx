@@ -3,7 +3,8 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { cleanup, onScreen } from "../../preview/onScreen";
 import { CODE, DIGITS, sampleWorld, type World } from "../../preview/sample/world";
-import { brian, peter } from "../../preview/sample/work";
+import { at, brian, NOW, peter, sampleServer } from "../../preview/sample/work";
+import { answered } from "../work/answer";
 
 vi.mock("@noble/curves/ed25519.js", () => import("../offline/testing/nativeEd25519"));
 afterEach(cleanup);
@@ -271,4 +272,36 @@ test("no check on this phone: nothing is asked of a walk, and the parcel stays",
   await app.press("Go on, I keep the parcel");
   await app.pressTab("Holding");
   await app.see("3 parcels with you");
+});
+
+test("a job that ends while the buyer types is said after the answer, never in the middle", async () => {
+  const change = { kind: "CANCELLED", atMs: at(14), takeTo: "Thika hub" } as const;
+  let jobs = [peter, brian];
+  const server = sampleServer(() => NOW);
+  const work = async () => answered({ jobs, offers: [], blocked: null }, NOW);
+  const world = await sampleWorld({ server: { ...server, jobs: { ...server.jobs, work } } });
+  const app = await withParcelInHand(world);
+  await app.type("44");
+  jobs = [{ ...peter, change }, brian];
+  world.phone.comeToFront();
+  await app.settle();
+  expect(app.text()).toContain("The last 4 digits of your phone number");
+  await app.back();
+  await app.see("Do not hand this over");
+  await app.see("Thika hub");
+});
+
+test("an arrival that the full phone cannot keep is said, and the same press works later", async () => {
+  const world = await sampleWorld();
+  const app = onScreen(world);
+  await app.pressTab("Holding");
+  await app.press(/4820 5528 31074/);
+  await app.settle();
+  const { capacity } = world.device.disk;
+  world.device.disk.capacity = 1;
+  await app.press("I am at the door");
+  await app.see("Nothing was saved.");
+  world.device.disk.capacity = capacity;
+  await app.press("Try again");
+  await app.see("You are here");
 });

@@ -6,6 +6,7 @@ import {
   type Delivery,
   GiveIt,
   Given,
+  Keep,
   NoCode,
   PersonDied,
   type ResendState,
@@ -174,6 +175,19 @@ export function Deliver(props: { readonly parcelId: string }) {
   }
   if (step.at === "LEFT") {
     return <LeftUnpaid delivery={delivery} isSent={pendingCount === 0} onNext={go.home} />;
+  }
+  /** A change never takes the page away while the buyer types. It is said before or after. */
+  const isTyping = step.at === "PROOF";
+  if (job?.change?.kind === "CANCELLED" && !isTyping) {
+    const { takeTo, atMs } = job.change;
+    return (
+      <Keep
+        obstacle={{ kind: "ENDED", takeTo, atMs }}
+        purpose="DELIVER"
+        onAgain={go.home}
+        onGoOn={visit === null ? go.home : leave}
+      />
+    );
   }
   if (visit === null || step.at === "GIVE") return <Loading title={t("door.title")} />;
   const stepWords = t("door.step", { n: 2, of: 5 });

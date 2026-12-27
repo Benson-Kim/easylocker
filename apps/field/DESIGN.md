@@ -1,6 +1,6 @@
 # Field app: offline core
 
-Everything a phone needs to record a hand-over, check a code and sync later, with no screens. The core is plain TypeScript behind ports. It runs under Node, and nothing in it imports Expo or React Native.
+Everything a phone needs to record a hand-over, check a code and sync later. It knows no screen. The core is plain TypeScript behind ports. It runs under Node, and nothing in it imports Expo or React Native.
 
 One rule shapes the rest: **a promise that resolves means the record is on disk.** If it rejects, the screen must not show success. Asking again with the same idempotency key is always safe.
 
@@ -111,7 +111,7 @@ Grants and their attempt counts are deleted once they have been expired for `gra
 | Files          | `expo-file-system` 58.0.18                   | Whether a database exists, and the pairing marker                                                              | It answers "empty" for a folder it could not read, so the adapter proves each listing with a file of its own                                        |
 | Random         | `expo-crypto` 58.0.9                         | The system's secure random source                                                                              |                                                                                                                                                     |
 | Signer, hashes | `@noble/curves` 2.5.2, `@noble/hashes` 2.5.1 | Ed25519, P-256 and SHA-256 in plain JavaScript, the same bytes everywhere                                      | Not hardware backed, not constant time in a JavaScript engine                                                                                       |
-| Transport      | `fetch`                                      | HTTPS only, abort on timeout                                                                                   | The sync route is not in the API contract yet, so the URL and headers are passed in                                                                 |
+| Transport      | `fetch`                                      | HTTPS only, abort on timeout                                                                                   | The URL and the signer are passed in                                                                                                                |
 
 A signing key that never leaves the hardware needs a native module behind `SigningKeys`. Its interface, and the tests a phone must pass, are in [README.md](README.md).
 
@@ -132,13 +132,11 @@ The phone signs with `ed25519`. It checks grant batches with whatever algorithm 
 
 An event already on a phone must be sent as it was signed. After the first real device, a new version means the reader must accept both.
 
-## Left for the screens
+## How the screens use it
 
-- Show `startNotice` for every start that is not `READY`.
-- Create the idempotency key when a form opens and keep it until the form is done.
-- Show success only after `record` or `checkCode` resolves. On `ALREADY_USED` with `usedBySequence`, say that this phone already handed the parcel over.
-- Call `sync()` when the network returns, when the app opens, after each record, and from a background task. Record a `HEARTBEAT` now and then: with nothing to send, the phone does not learn that it was suspended.
-- Warn on `queueAlert`, a clock offset, `DAMAGED`, `STORAGE_FULL` and a stopped device. On the two stops that mean a restored copy, say that the unsent hand-overs need a person to look at them.
-- For a paper entry, ask for the time on the paper and put it in `stated_at_ms`.
-- Block sign-out while events wait. `unpair` refuses unless told the exact number to discard.
-- Expected-parcel lists, right-place checks, photos and the proxy's ID check.
+- `src/rider/Root.tsx` shows a page for every start that is not `READY`, and stops the work when the log is damaged or the server stopped the phone.
+- An idempotency key is made with the form and kept until its record is on disk (`useKey`).
+- A success is shown after `record` or `checkCode` has resolved. After an error the app reads the log again before it says anything, because the phone can fail just after the commit.
+- `RiderDesk.wake()` sends and then fetches codes: when the app opens or comes to the front, when the network returns and after each record. There is no background task yet, so a phone in a pocket sends when it is next opened.
+- What the server says about each record (`results` in its answer) is kept beside the log by `src/work/outcomes.ts`. A record that becomes confirmed later is not heard of: that needs an operation on the server.
+- Left for later: photos, the ID check of a proxy, paper, and the pages of shops and pickup points.

@@ -1,10 +1,73 @@
 # Field app
 
-The Android app of riders, shops and pickup points. It records every hand-over offline and sends it later. The design of the offline core is in [DESIGN.md](DESIGN.md). This page covers what happens to keys: how the app starts, what it does when one is gone, and what is still to be built outside it.
+The Android app of riders, shops and pickup points. It records every hand-over offline and sends it later. The rider's screens are built; those of shops and pickup points are not. The design of the offline core is in [DESIGN.md](DESIGN.md), and what every rider's screen does when something goes wrong is in [SCREENS.md](SCREENS.md).
+
+| Folder           | What is there                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `src/offline`    | The offline core. It knows no screen                                                          |
+| `src/work`       | What the phone knows per parcel and per visit, and the ports to what the server cannot do yet |
+| `src/server`     | Sign-in, pairing and fetching codes over HTTPS                                                |
+| `src/phone`      | Camera, position, sound, battery and network, behind one port. `expo/` is the real one        |
+| `src/screens`    | Pages that only show what they are given. No rules                                            |
+| `src/rider`      | Joins all of it: which page comes next, and what a press records                              |
+| `src/ui`, `src/theme`, `src/i18n`, `src/navigation` | Parts, sizes and colours, words in two languages, the stack of pages |
+| `preview`        | Every page in a browser, with made-up work. No build of the app can contain it                |
+
+## Look at the screens in a browser
+
+```sh
+npm run preview --workspace @easylocker/field
+```
+
+Open the address it prints. Each state has a link in English, in Swahili and at 200%. "Walk through the app" is the whole app on a phone made of switches. The Swahili is a draft until a native speaker has read it.
+
+## Run it on your phone
+
+On Ubuntu, once:
+
+```sh
+sudo apt install openjdk-17-jdk adb
+# Install Android Studio, open it once, and let it install the SDK and platform tools.
+echo 'export ANDROID_HOME=$HOME/Android/Sdk' >> ~/.bashrc
+echo 'export PATH=$PATH:$ANDROID_HOME/platform-tools' >> ~/.bashrc
+source ~/.bashrc
+npm ci
+```
+
+On the phone, turn on developer options and USB debugging, connect it, and accept the question it shows. `adb devices` must list it. Then:
+
+```sh
+cd apps/field
+adb reverse tcp:8000 tcp:8000   # the phone reaches the API on this computer as localhost
+EXPO_PUBLIC_API_URL=http://localhost:8000 EXPO_PUBLIC_SUPPORT_PHONE=0700000000 npx expo run:android --device
+```
+
+This builds and installs a development build and starts the bundler. The first time takes long. For a build that runs without the computer, name a server with HTTPS and add the release variant:
+
+```sh
+EXPO_PUBLIC_API_URL=https://your-server EXPO_PUBLIC_SUPPORT_PHONE=0700000000 npx expo run:android --device --variant release
+```
+
+A release build refuses every address without HTTPS, `localhost` too. The generated `android/` folder is not kept in the repository.
+
+Try these by hand:
+
+1. Sign in with your number, make it your work phone, and read what is recorded. Close the app and open it: no sign-in.
+2. Refuse the position. Start a shift. Nothing is blocked and no notification of the app appears.
+3. Allow the position in the settings and start a shift. The notification is there. End the shift: it is gone.
+4. Scan a printed label in the sun and in the dark. One beep, one shake. Try the light.
+5. Refuse the camera, then type the number. Swap two digits: it is noticed.
+6. Turn on aeroplane mode. Collect a parcel with a code: "Saved on this phone, not sent".
+7. Still in aeroplane mode, hand a parcel over. After the right code, swipe the app away. Open it: it asks who has the parcel.
+8. Turn aeroplane mode off. The line on top goes from waiting to "All sent" without a press.
+9. Scan the wrong parcel at the door. It is refused before any code.
+10. Set the phone's clock three hours ahead, make a record and send it. Every page says that the clock is wrong. Put it right and send again.
+11. Set the letters to the largest size and the language to Swahili. Look for words that are cut off.
+12. Turn on TalkBack and hand a parcel over with your eyes closed. Try to take a screenshot while typing a code: it must not work.
 
 ## Starting
 
-`startField` is the only way into the core. It returns one of four states, and `startNotice` has the words for the last three.
+`startField` is the only way into the core. It returns one of four states, and `startNotice` names the page of the last three.
 
 | State          | Meaning                                                    | What the app may do                                    |
 | -------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
@@ -29,7 +92,7 @@ const start = await startField({
 });
 ```
 
-No screen uses this yet. `App.tsx` is still a placeholder.
+`src/rider/Root.tsx` does this, and `startNotice` says which page each state gets.
 
 ## When the signing key or the pairing is lost
 
