@@ -9,6 +9,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "shell.realSms": "SMS hii ni ya kweli?",
   "shell.messages": "Lugha na ujumbe",
   "shell.find": "Tafuta kifurushi kingine",
+  "shell.privacy": "Taarifa zako",
   "shell.back": "Kifurushi changu",
   "shell.problem": "Tatizo: {title}",
   "shell.busy": "Inapakia…",

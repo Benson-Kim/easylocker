@@ -230,6 +230,26 @@ describe("documents, once the server takes them", () => {
   });
 });
 
+test("the notice opens beside the form, so nothing that was typed is lost, and only when it is open", async () => {
+  const show = (privacyHref: string | null) =>
+    showPage(
+      createElement(Register, {
+        port,
+        online: true,
+        onRegistered,
+        onLeave: () => undefined,
+        privacyHref,
+      }),
+    );
+  show("/privacy");
+  const link = await screen.findByRole("link", { name: /What we do with your information/ });
+  expect(link.getAttribute("href")).toBe("/privacy");
+  expect(link.getAttribute("target")).toBe("_blank");
+  cleanup();
+  show(null);
+  expect(screen.queryByRole("link", { name: /your information/ })).toBeNull();
+});
+
 describe("how the registration stands", () => {
   test.each([
     ["pending", "We are checking your details"],

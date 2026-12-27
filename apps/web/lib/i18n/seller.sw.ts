@@ -296,6 +296,7 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "status.document.ACCEPTED.meaning": "Tumeiangalia na iko sawa.",
   "status.document.REJECTED.label": "Imekataliwa",
   "status.document.REJECTED.meaning": "Hatuwezi kuitumia. Tuma nyingine.",
+  "register.privacy": "Tunachofanya na taarifa zako (hufungua ukurasa mpya)",
   "register.title": "Jisajili kama muuzaji",
   "register.type": "Ninasajili",
   "register.type.individual": "Mimi mwenyewe",

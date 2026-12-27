@@ -1,3 +1,4 @@
+import { privacyHref } from "../../../features/privacy/open";
 import { addressOf, pageAt, RECIPIENT_PATH } from "../../../features/recipient/address";
 import { notBuiltPort } from "../../../features/recipient/notBuilt";
 import { respond } from "../../../features/recipient/respond";
@@ -14,6 +15,7 @@ async function answer(
   return respond(request, page, {
     port: notBuiltPort,
     now: systemClock(),
+    privacyHref: privacyHref(process.env),
     href: (to, step) => addressOf(RECIPIENT_PATH, to, step),
     newKey: () => crypto.randomUUID(),
   });

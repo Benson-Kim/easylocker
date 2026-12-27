@@ -109,15 +109,20 @@ async function postedIn(request: Request, page: PageId): Promise<Posted | "notOu
 export const visitLanguage = (request: Request): Language =>
   languageFrom(cookieIn(request, LANGUAGE_COOKIE));
 
-/** Answers one request for one page with a finished page, or sends the browser on. */
-export async function respond(request: Request, page: PageId, site: Site): Promise<Response> {
+/** Sends the browser on to the same page once it asked for the other language. */
+export function changedLanguage(request: Request): Response | null {
   const url = new URL(request.url);
   const asked = url.searchParams.get("language");
-  if (request.method === "GET" && isLanguage(asked)) {
-    url.searchParams.delete("language");
-    return redirect(`${url.pathname}${url.search}`, request, asked);
-  }
-  const step = stepIn(url.searchParams);
+  if (request.method !== "GET" || !isLanguage(asked)) return null;
+  url.searchParams.delete("language");
+  return redirect(`${url.pathname}${url.search}`, request, asked);
+}
+
+/** Answers one request for one page with a finished page, or sends the browser on. */
+export async function respond(request: Request, page: PageId, site: Site): Promise<Response> {
+  const elsewhere = changedLanguage(request);
+  if (elsewhere) return elsewhere;
+  const step = stepIn(new URL(request.url).searchParams);
   const words = wordsIn(visitLanguage(request));
   const visit = (posted: Visit["posted"]): Visit => ({ page, step, words, posted });
   if (request.method !== "POST") return finish(await answer(site, visit(null)));
@@ -128,6 +133,7 @@ export async function respond(request: Request, page: PageId, site: Site): Promi
     words,
     now: site.now,
     href: site.href,
+    privacyHref: site.privacyHref ?? null,
     step,
     attempt: null,
     isOffline: false,

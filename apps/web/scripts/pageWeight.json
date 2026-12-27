@@ -11,6 +11,7 @@
     "/team": 450,
     "/account": 450,
     "/account/password": 450,
+    "/privacy": 10,
     "/my-parcel": 10,
     "/my-parcel/is-this-sms-real": 10,
     "/demo/my-parcel/parcel?state=atShopPay": 10,

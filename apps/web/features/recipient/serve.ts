@@ -13,6 +13,7 @@ export interface Site {
   port: RecipientPort;
   now: number;
   href: View["href"];
+  privacyHref?: string | null;
   newKey: () => string;
   /** Where a press leads, when that is not simply where the page is. */
   onward?: View["href"];
@@ -116,13 +117,14 @@ async function act(page: AnyPage, posted: Posted, view: View, port: RecipientPor
 
 /** One visit to one page: who is asking, what they did, and what they see. */
 export async function answer(site: Site, visit: Visit): Promise<Answer> {
-  const { port, now, href, newKey, isOffline = false, position, typed } = site;
+  const { port, now, href, privacyHref = null, newKey, isOffline = false, position, typed } = site;
   const { step, words, posted } = visit;
   const page = pages[visit.page];
   const asIs: View = {
     words,
     now,
     href,
+    privacyHref,
     step,
     attempt: typed ? { action: "", values: typed, problem: null } : null,
     isOffline,

@@ -7,6 +7,7 @@ export const messagesEn = {
   "shell.realSms": "Is this SMS real?",
   "shell.messages": "Language and messages",
   "shell.find": "Find another parcel",
+  "shell.privacy": "Your information",
   "shell.back": "My parcel",
   "shell.problem": "Problem: {title}",
   "shell.busy": "Loading…",

@@ -290,6 +290,7 @@ export const sellerEn = {
   "status.document.ACCEPTED.meaning": "We looked at it and it is good.",
   "status.document.REJECTED.label": "Rejected",
   "status.document.REJECTED.meaning": "We cannot use it. Send another one.",
+  "register.privacy": "What we do with your information (opens a new page)",
   "register.title": "Register as a seller",
   "register.type": "I am registering",
   "register.type.individual": "Myself",

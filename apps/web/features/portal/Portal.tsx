@@ -19,8 +19,14 @@ import { forgetCollectionAreas } from "./collectionArea";
 import { openDeviceDrafts } from "./deviceStore";
 import { Workspace } from "./Workspace";
 
+export interface PortalProps {
+  /** Null while the notice about people's information is closed. */
+  privacyHref?: string | null;
+  children: ReactNode;
+}
+
 /** Where the portal is put together: one API client, one session, one organisation at a time. */
-export function Portal({ children }: { children: ReactNode }) {
+export function Portal({ privacyHref = null, children }: PortalProps) {
   const clock = useClock();
   const router = useRouter();
   const pathname = usePathname();
@@ -87,6 +93,7 @@ export function Portal({ children }: { children: ReactNode }) {
           port={registration}
           online={online}
           onLeave={leave}
+          privacyHref={privacyHref}
           onRegistered={(organisationId) => {
             router.replace(HOME_PATH);
             void session.switchOrganisation(organisationId);

@@ -178,8 +178,10 @@ function DocumentFields({ workflow }: { workflow: RegisterWorkflow }) {
   });
 }
 
-export function RegisterView(props: RegisterWorkflow & { onLeave: () => void }) {
-  const { onLeave, ...workflow } = props;
+export function RegisterView(
+  props: RegisterWorkflow & { onLeave: () => void; privacyHref: string | null },
+) {
+  const { onLeave, privacyHref, ...workflow } = props;
   const { step, steps, position, form, online, problem, corrections, documents } = workflow;
   const { isLast, isComplete, isBusy, isRegistered, back, next } = workflow;
   const { t } = useLanguage();
@@ -260,6 +262,12 @@ export function RegisterView(props: RegisterWorkflow & { onLeave: () => void }) 
         </Button>
         {isLast && !online ? <OfflineNote>{t("register.offline.keep")}</OfflineNote> : null}
       </form>
+      {privacyHref ? (
+        // A page of its own, because leaving this one would lose what was typed.
+        <a href={privacyHref} target="_blank" rel="noopener">
+          {t("register.privacy")}
+        </a>
+      ) : null}
     </PublicPage>
   );
 }

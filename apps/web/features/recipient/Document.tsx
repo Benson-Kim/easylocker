@@ -61,7 +61,7 @@ function OfflineBar({ view, offline }: Pick<DocumentProps, "view" | "offline">) 
 }
 
 function Links({ page, view }: Pick<DocumentProps, "page" | "view">) {
-  const { words, href } = view;
+  const { words, href, privacyHref } = view;
   const links = [
     ["realSms", "shell.realSms"],
     ["messages", "shell.messages"],
@@ -76,6 +76,7 @@ function Links({ page, view }: Pick<DocumentProps, "page" | "view">) {
             {words.t(label)}
           </TextLink>
         ))}
+      {privacyHref ? <TextLink to={privacyHref}>{words.t("shell.privacy")}</TextLink> : null}
     </nav>
   );
 }

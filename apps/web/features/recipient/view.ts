@@ -51,6 +51,8 @@ export interface View {
   now: number;
   /** Where a page is. The demo leads to its own copies. */
   href: (page: PageId, step?: Step) => string;
+  /** Null while the notice about people's information is closed. */
+  privacyHref?: string | null;
   step: Step;
   attempt: Attempt | null;
   /** The browser has no network, so what is shown is what was known. Only the demo says so. */
