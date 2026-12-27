@@ -99,7 +99,8 @@ describe("blocking", () => {
   test("needs a reason, says that codes go on working, and offers no way back", async () => {
     await open();
     const { getByText, getByLabelText, confirm } = await asked("Block it for good");
-    expect(getByText(/^Codes already on it work until their time runs out/)).toBeTruthy();
+    expect(getByText(/^The codes on it stop\. New ones go out by themselves/)).toBeTruthy();
+    expect(getByText(/^Without a network it can still take an old code/)).toBeTruthy();
     expect(getByText(/You cannot take this back/)).toBeTruthy();
     await confirm();
     expect(getByText("Choose what happened.")).toBeTruthy();

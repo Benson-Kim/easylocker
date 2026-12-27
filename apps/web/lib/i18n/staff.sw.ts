@@ -99,7 +99,8 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.refused.approval_expired.title": "Muda wa hili umeisha",
   "staff.refused.approval_expired.body": "Hakuna kilichotokea. Mtu anahitaji kuomba tena.",
   "staff.refused.approval_needed.title": "Watu wawili hawajakubaliana na hili",
-  "staff.refused.approval_needed.body": "Idhini ni ya kitu kingine, au imeshatumika.",
+  "staff.refused.approval_needed.body":
+    "Hakuna kilichobadilika. Mwombe mtu wa pili, au angalia kama idhini imeshatumika.",
   "staff.refused.approval_already_requested.title": "Mtu ameshaomba hili",
   "staff.refused.approval_already_requested.body":
     "Ombi lao bado linasubiri. Unaweza kulijibu kwenye Idhini.",
@@ -371,7 +372,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "problem.gap.atMost": "Zisizozidi {count}",
   "problem.gap.arrived.title": "Rekodi zilizokosekana zimefika",
   "problem.gap.arrived.body":
-    "Hakuna cha kufunga wala kingine cha kufanya. Ingizo hili linabaki kwenye orodha kwa sasa, kwa sababu mfumo wetu bado hauwezi kulimaliza.",
+    "Hakuna cha kufunga wala kingine cha kufanya. Ingizo hili linajifunga lenyewe.",
   "problem.gap.first.title": "Kwanza, pata rekodi",
   "problem.gap.first.body":
     "Mwombe mtu afungue programu penye mtandao, na usubiri dakika chache. Mpigie simu asipojibu.",
@@ -532,7 +533,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "find.hint":
     "Nambari zinaweza kuandikwa na nafasi au bila. Tarakimu nne za mwisho za simu pia zinafanya kazi.",
   "find.recorded":
-    "Kila utafutaji unarekodiwa kwa jina lako. Unachoandika hakihifadhiwi kwenye anwani ya ukurasa huu.",
+    "Kila kifurushi ambacho utafutaji unakuonyesha kinarekodiwa kwa jina lako. Unachoandika hakihifadhiwi kwenye anwani ya ukurasa huu.",
   "find.not": "Nambari za kesi, rejea za makosa, sehemu na vifaa bado haviwezi kutafutwa.",
   "find.mistyped.title": "Hii si nambari ya kifurushi ambayo tungeweza kutengeneza",
   "find.mistyped.body":
@@ -670,8 +671,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "dashboard.placesOffline": "Sehemu tusizozisikia",
   "dashboard.placesSuspended": "Sehemu zilizositishwa",
   "dashboard.placesClosing": "Sehemu zinazofungwa",
-  "dashboard.notHere":
-    "Malipo, vifurushi vilivyosimama na jinsi tunavyotimiza ahadi zetu bado havihesabiwi.",
+  "dashboard.notHere": "Malipo na jinsi tunavyotimiza ahadi zetu bado havihesabiwi.",
   "place.missing.contract": "mkataba uliosainiwa",
   "place.missing.compliance": "leseni na vibali halali",
   "place.missing.hours": "saa za kufungua",
@@ -945,8 +945,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "seller.decide": "Amua",
   "seller.noPapers.title": "Hakuna karatasi ya kupimia",
   "seller.noPapers.body": "Eleza kwenye sababu ulichoangalia, na kinapohifadhiwa.",
-  "seller.know":
-    "Je, unamjua muuzaji huyu, au ulimleta? Basi mwachie mwenzako. Mfumo bado haukagui hilo.",
+  "seller.know": "Je, unamjua muuzaji huyu? Basi mwachie mwenzako. Mfumo unamzuia tu aliyemsajili.",
   "seller.reason": "Uliangalia nini, na kwa nini uamuzi huu?",
   "seller.approve": "Idhinisha",
   "seller.approve.title": "Umruhusu {name} kutuma vifurushi?",
@@ -1119,7 +1118,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
     "Chochote kitakachotuma baada ya rekodi {last} hakihesabiki hadi mtu akiangalie.",
   "device.block.change.all": "Chochote kitakachotuma hakihesabiki hadi mtu akiangalie.",
   "device.block.stay":
-    "Misimbo iliyomo inafanya kazi hadi muda wake uishe. Kuzuia hakuimalizi, kwa hiyo tuma msimbo mpya kwa kila kifurushi kilicho hatarini.",
+    "Bila mtandao bado kinaweza kupokea msimbo wa zamani. Rekodi hiyo haihesabiki hadi mtu aiangalie.",
   "device.block.stay2": "Rekodi zinazohesabika tayari zinabaki zilivyo.",
   "device.block.safe": "Usikizuie",
   "device.block.done.title": "Kimezuiwa kabisa",
@@ -1350,4 +1349,9 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "approval.evidence.problem": "Fungua tatizo",
   "approval.use.problem": "Amua tatizo sasa",
   "approval.use.problem.body": "Yeyote anayeweza kuamua matatizo anaweza kutumia hili mara moja.",
+  "device.block.change.codes":
+    "Misimbo iliyomo inasimama. Mipya inatumwa yenyewe kwa wanaoihitaji.",
+  "staff.refused.registered_by_you.title": "Mwenzako anahitaji kuamua hili",
+  "staff.refused.registered_by_you.body":
+    "Wewe ulimsajili muuzaji huyu, kwa hivyo mtu mwingine anapaswa kumwangalia.",
 };

@@ -46,6 +46,8 @@ const needs = {
   suspend: "organisations.suspend",
   reinstate: "organisations.suspend",
 } as const;
+/** Whoever registered a seller may still turn them away. */
+const LETS_IN: ReadonlySet<Decision> = new Set(["approve", "reinstate"]);
 const paperTags = { pending: "WAITING", accepted: "ACCEPTED", rejected: "REJECTED" } as const;
 const paperKinds = ["kyc", "licence", "insurance", "permit", "contract", "evidence"] as const;
 const kindOf = (kind: string) => paperKinds.find((one) => one === kind) ?? "unknown";
@@ -228,8 +230,12 @@ export function SellerPage({ port, sellerId }: SellerPageProps) {
     >
       {(seller) => {
         const { id, version, status, papers, decisions } = seller;
-        const isOwn = isRefusedAs(deciding.problem, "own_organisation");
-        const choices = isOwn ? [] : offered[status].filter((one) => may(needs[one]));
+        const isOwn = (["own_organisation", "registered_by_you"] as const).find((code) =>
+          isRefusedAs(deciding.problem, code),
+        );
+        const choices = offered[status].filter(
+          (one) => may(needs[one]) && isOwn !== "own_organisation" && !(isOwn && LETS_IN.has(one)),
+        );
         return (
           <>
             <DecisionNews
@@ -268,7 +274,7 @@ export function SellerPage({ port, sellerId }: SellerPageProps) {
               </div>
               <div className={styles.aside}>
                 <MayDo seller={seller} />
-                {isOwn ? <OffWhy>{t("staff.refused.own_organisation.body")}</OffWhy> : null}
+                {isOwn ? <OffWhy>{t(`staff.refused.${isOwn}.body`)}</OffWhy> : null}
                 {choices.length > 0 ? (
                   <Section title={t("seller.decide")}>
                     {status === "pending" && papers.length === 0 ? (

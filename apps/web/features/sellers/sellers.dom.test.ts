@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -115,6 +115,21 @@ test("each standing offers only what the server allows from there, and only to w
   cleanup();
   await open({ ...seller, status: "active" }, { without: ["organisations.suspend"] });
   expect(offered()).toEqual([]);
+});
+
+test("whoever registered a seller is told so, and is not asked to approve again", async () => {
+  await open();
+  type(REASON, "Saw the certificate.");
+  await press(button("Approve"));
+  const asked = await dialog();
+  port.decide.mockRejectedValue(refused(403, "registered_by_you"));
+  await press(asked.getByRole("button", { name: "Approve" }));
+  expect(asked.getByText("A colleague has to decide this")).toBeTruthy();
+  await press(asked.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Do not approve" })).toBeTruthy();
+  expect(screen.getByText(/^You registered this seller/)).toBeTruthy();
 });
 
 test("two people deciding at once: the slower one sees what the first decided", async () => {

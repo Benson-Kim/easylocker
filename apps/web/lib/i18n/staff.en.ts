@@ -101,7 +101,7 @@ export const staffEn = {
   "staff.refused.approval_expired.body": "Nothing happened. Someone has to ask again.",
   "staff.refused.approval_needed.title": "Two people have not agreed to this",
   "staff.refused.approval_needed.body":
-    "The approval is for something else, or it was used already.",
+    "Nothing changed. Ask a second person, or look at whether the approval was used already.",
   "staff.refused.approval_already_requested.title": "Someone asked for this already",
   "staff.refused.approval_already_requested.body":
     "Their request is still waiting. You can answer it under Approvals.",
@@ -371,7 +371,7 @@ export const staffEn = {
   "problem.gap.atMost": "At most {count}",
   "problem.gap.arrived.title": "The missing records have arrived",
   "problem.gap.arrived.body":
-    "There is nothing to close and nothing more to do. This entry stays in the list for now, because our system cannot end it yet.",
+    "There is nothing to close and nothing more to do. This entry closes by itself.",
   "problem.gap.first.title": "First, get the records",
   "problem.gap.first.body":
     "Ask the person to open the app where there is a network, and wait a few minutes. Call them if they do not answer.",
@@ -529,7 +529,7 @@ export const staffEn = {
   "find.hint":
     "Numbers may be typed with or without spaces. The last four digits of a phone number work too.",
   "find.recorded":
-    "Each search is recorded with your name. What you type is not kept in the address of this page.",
+    "Every parcel that a search shows you is recorded with your name. What you type is not kept in the address of this page.",
   "find.not": "Case numbers, error references, places and devices cannot be searched yet.",
   "find.mistyped.title": "This is not a parcel number we could have made",
   "find.mistyped.body":
@@ -667,8 +667,7 @@ export const staffEn = {
   "dashboard.placesOffline": "Places we cannot hear from",
   "dashboard.placesSuspended": "Places that were stopped",
   "dashboard.placesClosing": "Places closing down",
-  "dashboard.notHere":
-    "Payments, parcels that stand still and how well we keep our promises are not counted yet.",
+  "dashboard.notHere": "Payments and how well we keep our promises are not counted yet.",
   "place.missing.contract": "a signed contract",
   "place.missing.compliance": "valid licences and permits",
   "place.missing.hours": "opening hours",
@@ -942,7 +941,7 @@ export const staffEn = {
   "seller.noPapers.title": "There is no paper to judge by",
   "seller.noPapers.body": "Say in the reason what you looked at, and where it is kept.",
   "seller.know":
-    "Do you know this seller, or did you bring them in? Then leave it to a colleague. The system does not check that yet.",
+    "Do you know this seller? Then leave it to a colleague. The system only stops whoever registered them.",
   "seller.reason": "What did you look at, and why this decision?",
   "seller.approve": "Approve",
   "seller.approve.title": "Let {name} send parcels?",
@@ -1111,7 +1110,7 @@ export const staffEn = {
     "Anything it sends after record {last} does not count until a person has looked at it.",
   "device.block.change.all": "Anything it sends does not count until a person has looked at it.",
   "device.block.stay":
-    "Codes already on it work until their time runs out. Blocking does not end them, so send a new code for each parcel in danger.",
+    "Without a network it can still take an old code. That record does not count until a person has looked at it.",
   "device.block.stay2": "Records that count already stay as they are.",
   "device.block.safe": "Do not block it",
   "device.block.done.title": "It is blocked for good",
@@ -1331,4 +1330,9 @@ export const staffEn = {
   "approval.evidence.problem": "Open the problem",
   "approval.use.problem": "Decide the problem now",
   "approval.use.problem.body": "Anyone who may decide problems can use this once.",
+  "device.block.change.codes":
+    "The codes on it stop. New ones go out by themselves to whoever needs them.",
+  "staff.refused.registered_by_you.title": "A colleague has to decide this",
+  "staff.refused.registered_by_you.body":
+    "You registered this seller, so someone else has to look at them.",
 } as const;

@@ -34,6 +34,7 @@ export function BlockDevice({ device, decision }: { device: Device; decision: De
         changes: [
           t("device.block.change"),
           last === 0 ? t("device.block.change.all") : t("device.block.change.after", { last }),
+          t("device.block.change.codes"),
         ],
         stays: [t("device.block.stay"), t("device.block.stay2")],
         told: [t("staff.happen.nobody")],
