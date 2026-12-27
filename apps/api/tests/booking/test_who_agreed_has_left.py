@@ -13,10 +13,10 @@ def leaves(market, person) -> None:
     done(market.admin.send("POST", path, {"version": held["version"]}))
 
 
-def moves_to_finance(market, person) -> None:
+def only_rides_now(market, person) -> None:
     held = _membership(market, person)
     path = f"{market.admin.members}/{held['id']}/role"
-    done(market.admin.send("PUT", path, {"version": held["version"], "role": "finance"}))
+    done(market.admin.send("PUT", path, {"version": held["version"], "role": "rider"}))
 
 
 def _membership(market, person):
@@ -59,7 +59,7 @@ def correct_holder(trip, desk, first, second):
 
 
 @pytest.mark.parametrize("kind", [extra_code, accept_hand_over, correct_holder])
-@pytest.mark.parametrize("goes", [leaves, moves_to_finance])
+@pytest.mark.parametrize("goes", [leaves, only_rides_now])
 @pytest.mark.parametrize("who", ["asker", "approver"])
 def test_no_step_is_taken_once_one_of_the_two_is_gone(trip, desk, kind, goes, who) -> None:
     trip.market.set("grants.max_codes", 1)

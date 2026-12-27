@@ -5,7 +5,7 @@ from fastapi import Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.shared.http.dependencies import CurrentContext, CurrentKernel
+from app.shared.http.dependencies import CurrentContext, CurrentKernel, ExpectedOrganisation
 from app.shared.http.kernel import Kernel, context_for
 from app.shared.http.views import ReadView, render
 from app.shared.request_context import Actor, RequestContext
@@ -38,7 +38,11 @@ class Reads:
         return JSONResponse(body)
 
 
-def signed_in_reads(kernel: CurrentKernel, context: CurrentContext) -> Reads:
+def signed_in_reads(
+    kernel: CurrentKernel,
+    context: CurrentContext,
+    x_expected_organisation: ExpectedOrganisation = None,
+) -> Reads:
     return Reads(kernel, context)
 
 

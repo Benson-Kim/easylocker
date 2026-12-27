@@ -1,9 +1,10 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
 from app.features.identity.domain.organisation import Decision
-from app.features.identity.domain.roles import OrganisationKind
+from app.features.identity.domain.roles import OrganisationKind, Role
+from app.features.identity.domain.staff import clash
 from app.shared.access import Permission
 from app.shared.errors import Conflict, Forbidden, Unauthenticated, ValidationFailed
 from app.shared.request_context import Actor, ActorKind
@@ -87,6 +88,25 @@ class IdentityPolicy:
                 f" from these first: {', '.join(belongs_to)}.",
                 code="leave_other_organisations_first",
             )
+
+    def give_for(self, actor: Actor, person_id: UUID) -> None:
+        """Nobody gives themselves a role with the platform, whoever else agrees."""
+        if actor.id == person_id:
+            raise Forbidden(
+                "You cannot give yourself a role. Ask a colleague.", code="not_for_yourself"
+            )
+
+    def keep_apart(self, held: Collection[Role], wanted: Role) -> None:
+        other = clash(held, wanted)
+        if other is not None:
+            raise Conflict(
+                f"One person cannot be both {other.value} and {wanted.value}. Take away"
+                f" {other.value} first, or choose somebody else.",
+                code="roles_kept_apart",
+            )
+
+    def approve_staff(self, actor: Actor) -> Scope:
+        return actor.scope_for(Permission.STAFF_APPROVE)
 
     def review_staff(self, actor: Actor) -> Scope:
         return actor.scope_for(Permission.STAFF_MANAGE)
