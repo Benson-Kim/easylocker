@@ -12,6 +12,7 @@ import { formatReference } from "../../lib/format/reference";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { SENT_BEFORE } from "./drafts";
 import { explanationOf } from "./refusals";
 import type { BookingWorkflow } from "./useBooking";
 
@@ -74,6 +75,7 @@ export function BookingNotices({ workflow }: { workflow: BookingWorkflow }) {
     );
   }
   const isUnsent = refusal.code === "not_sent";
+  const isSentBefore = [SENT_BEFORE, "quote_already_booked"].includes(refusal.code);
   const why = isUnsent
     ? t("book.notSent.body")
     : (explanationOf(refusal, { t, format }) ?? (refusal.message || t("book.refused.unknown")));
@@ -86,7 +88,7 @@ export function BookingNotices({ workflow }: { workflow: BookingWorkflow }) {
       <Notice
         tone="failed"
         Icon={CloseCircleFilled}
-        title={t("book.refused.title")}
+        title={t(isSentBefore ? "book.sentBefore.title" : "book.refused.title")}
         body={`${why} ${reference}`.trim()}
       />
     </>

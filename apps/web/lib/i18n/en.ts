@@ -601,6 +601,9 @@ export const en = {
     "It was {before} and is now {after}. Nothing is booked yet. Confirm again if you agree.",
   "book.notSent.body": "We could not reach our system. Check your network, then try again.",
   "book.refused.title": "Nothing is booked yet",
+  "book.sentBefore.title": "This booking was sent before",
+  "book.sentBefore.body":
+    "It went from another window or an earlier try. Look for it in your parcels. For one more parcel, start a new booking.",
   "book.refused.unknown": "We could not book this parcel. Try again in a moment.",
   "book.refused.notActive": "Your organisation cannot book parcels right now.",
   "book.refused.priceGone":

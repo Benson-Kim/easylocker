@@ -56,9 +56,16 @@ export function newDraft(newKey: NewKey, now: number, form: BookingForm = emptyF
   };
 }
 
-/** The refused key belongs to the refused request, so the corrected one gets its own. */
+/** The server has already seen this key with another copy of the booking, such as one in another tab. */
+export const SENT_BEFORE = "idempotency_key_reused";
+
+/**
+ * The refused key belongs to the refused request, so the corrected one gets its own. A booking that
+ * was sent before keeps its key, because with a new one it could be booked twice.
+ */
 export function afterRefusal(draft: Draft, refusal: DraftRefusal, newKey: NewKey): Draft {
-  return { ...draft, attempt: null, refusal, key: newKey() };
+  const key = refusal.code === SENT_BEFORE ? draft.key : newKey();
+  return { ...draft, attempt: null, refusal, key };
 }
 
 export interface DraftOwner {

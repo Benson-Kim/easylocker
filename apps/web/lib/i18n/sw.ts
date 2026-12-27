@@ -605,6 +605,9 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
     "Ilikuwa {before} na sasa ni {after}. Hakuna kilichosajiliwa bado. Thibitisha tena ukikubali.",
   "book.notSent.body": "Hatukuweza kufikia mfumo wetu. Angalia mtandao wako, kisha jaribu tena.",
   "book.refused.title": "Hakuna kilichosajiliwa bado",
+  "book.sentBefore.title": "Kifurushi hiki kilitumwa awali",
+  "book.sentBefore.body":
+    "Kilitumwa kutoka dirisha lingine au jaribio la awali. Kitafute kwenye vifurushi vyako. Kwa kifurushi kingine, anza upya.",
   "book.refused.unknown": "Hatukuweza kusajili kifurushi hiki. Jaribu tena baada ya muda mfupi.",
   "book.refused.notActive": "Shirika lako haliwezi kutuma vifurushi kwa sasa.",
   "book.refused.priceGone": "Bei haifai tena. Tunatafuta mpya. Iangalie, kisha uthibitishe tena.",

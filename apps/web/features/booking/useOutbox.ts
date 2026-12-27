@@ -14,6 +14,7 @@ import {
   draftState,
   type DraftStore,
   isKeySpent,
+  SENT_BEFORE,
   type Unfinished,
 } from "./drafts";
 import { type BookingPort, ORGANISATION_CHANGED, type Receipt } from "./port";
@@ -102,7 +103,8 @@ export function useOutbox({ store, book, owner, online }: OutboxOptions) {
             refusal,
             newIdempotencyKey,
           );
-          store.save(owner, refused);
+          if (code === SENT_BEFORE && !draft.attempt) store.remove(owner, draft.id);
+          else store.save(owner, refused);
           return { kind: "refused", problem, draft: refused };
         } finally {
           setSending(null);

@@ -3,7 +3,7 @@ import type { ApiFieldProblem } from "@easylocker/contracts";
 import { moneyFromApi } from "../../lib/format/amount";
 import { formatMoney, type TimeFormat } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
-import type { DraftRefusal } from "./drafts";
+import { type DraftRefusal, SENT_BEFORE } from "./drafts";
 import type { Field, FieldProblems, Section } from "./model";
 import { fieldsOf, SECTIONS } from "./model";
 import { namesOfGoods } from "./refusedGoods";
@@ -48,6 +48,7 @@ const refusals: Readonly<Record<string, Refusal>> = {
   invalid_quote_option: priceGone,
   price_changed: { message: "book.refused.priceChanged", needsNewPrice: true },
   quote_already_booked: { message: "book.refused.alreadyBooked" },
+  [SENT_BEFORE]: { message: "book.sentBefore.body" },
   collection_address_needed: { message: "book.refused.collectionNeeded", needsNewRules: true },
   pickup_area_mismatch: {
     message: "book.refused.pickupMoved",

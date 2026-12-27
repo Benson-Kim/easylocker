@@ -910,6 +910,20 @@ describe("when the server says no", () => {
     expect(kept()[0]).toMatchObject({ attempt: null, refusal: { code: "brand_new" } });
   });
 
+  test("a copy of a booking that another tab has sent is never booked again", async () => {
+    const draft = draftOf();
+    store.save(owner, draft);
+    port.book.mockRejectedValue(refused(422, "idempotency_key_reused"));
+    open(draft);
+    await toReview();
+    await press(button("Confirm booking"));
+    expect(await screen.findByText("This booking was sent before")).toBeTruthy();
+    expect(screen.queryByText("Nothing is booked yet")).toBeNull();
+    expect(kept()).toEqual([]);
+    await press(button("Confirm booking"));
+    expect(port.book.mock.calls.map(([, key]) => key)).toEqual([draft.key, draft.key]);
+  });
+
   test.each([
     [409, "organisation_changed", 1],
     [401, "not_signed_in", 1],
