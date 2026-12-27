@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from copy import copy
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from itertools import count
 from typing import Any
 from uuid import UUID, uuid4
@@ -86,6 +86,11 @@ class Person:
         done(self.send("PUT", "/session/organisation", choice))
         self.organisation_id = organisation_id
         return self
+
+
+def moment(text: str) -> datetime:
+    """A time from an API answer. Python 3.10 does not read the `Z` it ends in."""
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
 def done(response: Response) -> Any:
