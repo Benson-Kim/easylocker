@@ -1,6 +1,6 @@
 # Decisions taken by the integrator for the owner
 
-The owner said "take the best decisions" on 2026-12-25, and accepted rows 16 to 25 the same day. Each is built as one rule or setting so it can be changed. Say so to reverse any of them.
+The owner said "take the best decisions" on 2026-12-25, and accepted rows 16 to 25 the same day and rows 28 to 46 on 2026-12-27. Rows 26 and 27 are proposed. Each is built as one rule or setting so it can be changed. Say so to reverse any of them.
 
 | # | Question | Decision | Why |
 |---|---|---|---|
@@ -31,6 +31,24 @@ The owner said "take the best decisions" on 2026-12-25, and accepted rows 16 to 
 | 25 | An arrival the server hears of days later | The recipient gets at least 24 opening hours from the moment they are told | They cannot collect what they have not heard of |
 | 26 | The seller never answers a claim that a buyer paid | Seven days after support took over, the time to collect goes on and the parcel can go back. Nobody releases it, not even two people. *Proposed 2026-12-27* | A message on the buyer's phone can be made up. Row 21 stays whole |
 | 27 | The buyer paid and the parcel went back, was cancelled or was lost | It stays an open matter between seller and buyer: 24 hours for the seller, then support, until support writes down how it ended. *Proposed 2026-12-27* | We never hold the money, so we can only record it and chase it |
-| 28 | Which failed visits use up a buyer's tries | Not those that were unsafe, and not those where the buyer had paid and the seller did not answer. Visits within 4 hours are one. After 3 visits of that kind our staff may send it back. *Proposed 2026-12-27* | A buyer should not lose a parcel for what others did, and no parcel should ride for ever |
+| 28 | Which failed visits use up a buyer's tries | Not those that were unsafe, and not those where the buyer had paid and the seller did not answer. Visits within 4 hours are one. After 3 visits of that kind our staff may send it back | A buyer should not lose a parcel for what others did, and no parcel should ride for ever |
+| 29 | Where a buyer pays the seller on delivery | To a till or to Pochi la Biashara, under the payee's name as the seller typed it. A PayBill and an ordinary personal number stay refused | Many small sellers have no till, and a payment to either is not reversed without the business agreeing |
+| 30 | May a buyer look inside before paying | Yes, everybody, in front of the staff or rider, before paying and before giving the code. Only goods of a closed list that the seller marked as sealed at booking stay shut, and the buyer is told before they are sent. "Not what I ordered" is a refusal: the wait ends and it goes back | Money on delivery is hard to get back, so the look has to come first |
+| 31 | The wrong parcel was handed over at a door | The rider may take it back within the same 30 minutes as a counter, with a report, and a photo once photos exist | A door should not be worse than a counter |
+| 32 | A visit that was unsafe, or where the seller did not answer about a payment | Never uses up a try (row 28) | The buyer did nothing wrong |
+| 33 | Who lets a seller in | Never the person who registered it. No parcel before approval. Clean checks approve by themselves once they are connected (row 11) | One person should not both bring in and let in |
+| 34 | How many people it takes | One may stop something. Starting it, or giving somebody more power, takes two | A wrong stop costs an hour, a wrong start can cost everything |
+| 35 | Refunds above KES 1,000 | A second person | Small ones should be fast |
+| 36 | A recipient cannot get their code | Support never reads a code aloud. Two people release the parcel instead | A code that is spoken can be overheard or asked for by a thief |
+| 37 | A rider's visit that failed | Paid when the rider did their part, also when it was unsafe or the seller did not answer | Otherwise riders take risks or write down what is not true |
+| 38 | Where riders were | Exact positions for 90 days, then only time and area. A lawyer looks at it first | Long enough for a dispute, and no longer |
+| 39 | A rider whose work is paused | A person hears them within 24 hours | It is their income |
+| 40 | A dispatcher who also rides | May give jobs to themselves, and it is recorded | Small carriers have one person for both |
+| 41 | A silent rider | May name a person to call, used only for that | Somebody should look for them |
+| 42 | Staff of a shop | The shop's owner adds them | They know who works there |
+| 43 | More time to collect | Free during the test | We want to learn how often people need it |
+| 44 | When a parcel will arrive | An expected day is shown and never promised | A promise we cannot keep costs more trust than none |
+| 45 | The message "on its way" | Has no link | People learn to distrust links in messages, and thieves send them |
+| 46 | Doors for customers | Only after pickup points work | One thing at a time |
 
 Still the owner's alone: questions for a lawyer (courier licence and locker drops, data protection impact assessment 60 days before storing learned locations, crypto), who reviews the Swahili, first sellers and sites, and access to the Safaricom and tax authority checks.
