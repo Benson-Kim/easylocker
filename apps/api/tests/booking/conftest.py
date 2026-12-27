@@ -23,6 +23,7 @@ from app.features.parcels.wiring import parcel_jobs
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
 from app.features.pay_on_delivery.domain.record import Channel
 from app.features.pay_on_delivery.wiring import CHASE_ANSWERS
+from app.features.settings.domain.registry import known
 from app.main import create_app
 from app.partners import PARCEL_PARTNERS
 from app.partners.payments import AnswerersOfSellers
@@ -45,6 +46,7 @@ class Market:
     service: Service
     admin: Person
     operations: Person
+    colleague: Person | None = None
 
     def place(self, *, max_parcels: int = 10, commission: str = "20.00", **changes: Any) -> str:
         """An active location. Its contract and compliance records count as present, because
@@ -88,7 +90,22 @@ class Market:
 
     def set(self, name: str, value: Any, version: int = 0, **scope: Any) -> Any:
         body = {"version": version, "value": value, **scope}
-        return done(self.operations.send("PUT", f"/settings/{name}", body))
+        if not known(name).needs_two:
+            return done(self.operations.send("PUT", f"/settings/{name}", body))
+        first, second = self.two_of_operations()
+        request = {**body, "name": name, "reason": "For a test"}
+        asked = done(first.send("POST", "/setting-requests", request))
+        path = f"/setting-requests/{asked['id']}/approve"
+        return done(second.send("POST", path, {"version": 1}))
+
+    def two_of_operations(self) -> tuple[Person, Person]:
+        """Both signed in just now."""
+        service = self.service
+        admin, first = service.sign_in_again(self.admin), service.sign_in_again(self.operations)
+        if self.colleague is None:
+            self.colleague = service.join(admin, "operations")
+        self.colleague = service.sign_in_again(self.colleague)
+        return first, self.colleague
 
     def with_real_limits(self) -> Any:
         """Counts bookings from now on, and answers with the status code."""

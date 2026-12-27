@@ -397,7 +397,7 @@ def test_a_claim_that_waits_is_closed_when_the_schema_goes_back(empty_database: 
 def test_open_tasks_survive_the_upgrade_that_brings_messages_and_the_way_back(
     empty_database: Database,
 ) -> None:
-    schema.upgrade(empty_database.owner_url, "0028")
+    schema.upgrade(empty_database.owner_url, "0030")
     old = OldRecords(empty_database)
     parcel = old.parcel("IN_TRANSIT", "RIDER", uuid4(), uuid4())
 
@@ -422,7 +422,7 @@ def test_open_tasks_survive_the_upgrade_that_brings_messages_and_the_way_back(
     with pytest.raises(psycopg.errors.UniqueViolation):
         task("message_not_delivered", parcel_id=parcel)
 
-    schema.downgrade(empty_database.owner_url, "0028")
+    schema.downgrade(empty_database.owner_url, "0030")
     assert tasks() == kept
     assert "message" not in relations(empty_database)
 

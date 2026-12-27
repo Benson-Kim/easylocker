@@ -17,6 +17,7 @@ from app.features.identity.domain.roles import RULES, OrganisationKind, Role, ac
 from app.features.identity.domain.session import Method
 from app.features.identity.domain.session_length import length_for
 from app.features.identity.domain.staff import STAFF_ROLES, roles_in_force
+from app.features.identity.domain.user import UserStatus
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Organisations, TaxIds, Tokens
 from app.features.identity.tables import (
@@ -433,32 +434,19 @@ def organisation_names(database: Database, organisations: Collection[UUID]) -> d
     return {found: name for found, name in database.execute(statement)}
 
 
-def all_hold(
-    database: Database,
-    user_ids: Collection[UUID],
-    organisation_id: UUID,
-    permission: Permission,
-) -> bool:
-    """Whether every one of these people has the permission now, through a role they hold in this
-    organisation. For work that goes on after they signed in and out again."""
-    members = (
-        select(MemberRow.user_id, RoleRow.key, OrganisationRow.kind)
-        .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
+def staff_hold(database: Database, people: Collection[UUID], permission: Permission) -> bool:
+    """Whether every one of these people is staff of the platform now and has the permission. For
+    work that goes on after they signed in and out again."""
+    roles = [role.value for role in STAFF_ROLES if permission in RULES[role].permissions]
+    here = and_(MemberRow.user_id.in_(people), MemberRow.status == MemberStatus.ACTIVE.value)
+    statement = (
+        select(func.count(func.distinct(MemberRow.user_id)))
         .join(RoleRow, RoleRow.id == MemberRow.role_id)
-        .where(
-            MemberRow.user_id.in_(user_ids),
-            MemberRow.status == MemberStatus.ACTIVE.value,
-            OrganisationRow.status != OrganisationStatus.CLOSED.value,
-        )
+        .join(UserRow, UserRow.id == MemberRow.user_id)
+        .where(RoleRow.key.in_(roles), UserRow.status != UserStatus.DISABLED.value)
     )
-    mine = within(members, OrganisationRow, OrganisationRow.id == organisation_id)
-    held = database.execute(within(mine, MemberRow, Scope.organisation(organisation_id)))
-    holders = {
-        user_id
-        for user_id, role, kind in held
-        if permission in access_of([Role(role)], OrganisationKind(kind)).permissions
-    }
-    return holders == set(user_ids)
+    held: int | None = database.scalar(within(within(statement, MemberRow, here), UserRow, here))
+    return held == len(set(people))
 
 
 def holders_of(database: Database, organisation_id: UUID, permission: Permission) -> list[UUID]:

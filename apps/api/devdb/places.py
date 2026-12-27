@@ -25,6 +25,7 @@ from app.shared.uow import Transactions, UnitOfWork
 from devdb.callers import Caller, settings_for, stub_sign_in
 from devdb.clock import FrozenClock
 from devdb.fixtures import Database
+from devdb.standing import ALWAYS_FRESH, everybody_stays
 
 T = TypeVar("T")
 
@@ -69,7 +70,9 @@ class Places:
         user, organisation = UUID(caller.user_id), UUID(caller.organisation_id)
         self._enrol(user, organisation, known=organisation_id is not None)
         access = Access(own=frozenset(own), everywhere=frozenset(everywhere))
-        self.directory.people[user] = Actor.person(user, organisation, access=access)
+        self.directory.people[user] = Actor.person(
+            user, organisation, access=access, signed_in_at=ALWAYS_FRESH
+        )
         return caller
 
     def _enrol(self, user: UUID, organisation: UUID, *, known: bool) -> None:
@@ -111,6 +114,14 @@ class Places:
 
     def operations(self) -> Caller:
         return self.person(everywhere=frozenset(Permission))
+
+    def agree_on(self, name: str, value: Any, version: int = 0, **more: Any) -> Any:
+        """A setting that takes two people."""
+        first, second = self.operations(), self.operations()
+        body = {"name": name, "value": value, "version": version, "reason": "For a test", **more}
+        asked = done(first.send("POST", "/setting-requests", body))
+        path = f"/setting-requests/{asked['id']}/approve"
+        return done(second.send("POST", path, {"version": 1}))
 
     def new_terms(self, location: str, **changes: Any) -> None:
         """Proposed, approved and started today, for a location in service."""
@@ -247,7 +258,12 @@ def rule(leg_kind: str, price: str, **changes: Any) -> dict[str, Any]:
 
 def places_on(database: Database, clock: FrozenClock) -> Iterator[Places]:
     directory = Directory()
-    app = create_app(settings_for(database), clock, authenticate=directory.authenticate)
+    app = create_app(
+        settings_for(database),
+        clock,
+        authenticate=directory.authenticate,
+        still_hold=everybody_stays,
+    )
     engine = build_engine(database.app_url, pool_size=20, max_overflow=0)
     sessions: sessionmaker[Any] = build_sessions(engine)
     with TestClient(app) as client:

@@ -15,9 +15,11 @@ from app.features.locations.ports import (
     NoticeInForce,
     Outages,
     Schedules,
+    Standing,
     TermsOfLocations,
 )
-from app.shared.errors import NotFound, Unauthenticated, ValidationFailed
+from app.shared.access import Permission
+from app.shared.errors import AskerLeft, NotFound, Unauthenticated, ValidationFailed
 from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
@@ -80,6 +82,7 @@ class LocationCommands:
         readiness: Readiness,
         outages: Outages,
         notice: NoticeInForce,
+        standing: Standing,
         audit: AuditTrail,
         outbox: Outbox,
         policy: LocationPolicy,
@@ -91,6 +94,7 @@ class LocationCommands:
         self._readiness = readiness
         self._outages = outages
         self._notice = notice
+        self._standing = standing
         self._audit = audit
         self._outbox = outbox
         self._policy = policy
@@ -168,6 +172,10 @@ class LocationCommands:
         location, terms = self._terms_of(command)
         notice, now = self._notice_for(location), self._context.now()
         terms.approve(command.version, self._person(), notice, now)
+        if terms.next is None or not self._standing.still_may(
+            terms.next.proposed_by, Permission.POINT_TERMS_MANAGE
+        ):
+            raise AskerLeft
         self._terms.save(terms, command.version)
         self._record_terms("point_terms.approved", terms)
         payload = {"organisation_id": str(location.organisation_id)}

@@ -26,6 +26,7 @@ T = TypeVar("T")
 PLATFORM_ONLY = frozenset({ScopeKind.PLATFORM})
 PER_ORGANISATION = frozenset({ScopeKind.PLATFORM, ScopeKind.ORGANISATION})
 DOWN_TO_LOCATION = frozenset(ScopeKind)
+TWO_PEOPLE_DECIDE = ("approvals.", "grants.", "staff.", "locations.interim_activation")
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,12 @@ class SettingKey(Generic[T]):
 
     def __post_init__(self) -> None:
         self.rule.parse(self.default)
+
+    @property
+    def needs_two(self) -> bool:
+        """These say when a second person is needed, or how hard a code is to guess. Whoever could
+        change them alone could switch the others off."""
+        return self.name.startswith(TWO_PEOPLE_DECIDE)
 
     def parse(self, raw: Any) -> T:
         return self.rule.parse(raw)
@@ -332,6 +339,21 @@ PICKUP_STAFFED_WINDOW_HOURS = SettingKey(
     in_use=True,
 )
 
+STAFF_FRESH_MINUTES = SettingKey(
+    "staff.fresh_minutes",
+    "How long ago staff may have signed in to add colleagues, change their roles or change a"
+    " setting that takes two people.",
+    WholeNumber(1, 60),
+    15,
+    in_use=True,
+)
+STAFF_IDLE_MINUTES = SettingKey(
+    "staff.idle_minutes",
+    "How long staff stay signed in without doing anything.",
+    WholeNumber(5, 12 * 60),
+    60,
+    in_use=True,
+)
 SELLERS_MAX_DECLARED_VALUE = SettingKey(
     "sellers.max_declared_value",
     "The most a seller may declare one parcel to be worth, in the quote currency.",
@@ -587,6 +609,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     SELLERS_MAX_DECLARED_VALUE,
     SELLERS_PARCELS_PER_DAY,
     SELLERS_STAFFED_FIRST_PARCELS,
+    STAFF_FRESH_MINUTES,
+    STAFF_IDLE_MINUTES,
     PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS,
     PAY_ON_DELIVERY_GIVE_UP_AFTER_DAYS,
     PAY_ON_DELIVERY_MAX_CLAIMS,

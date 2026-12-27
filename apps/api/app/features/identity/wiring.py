@@ -1,4 +1,6 @@
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy.orm import Session as Database
@@ -39,6 +41,7 @@ from app.features.identity.events import NOTICE_DUE
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
 from app.features.identity.queries import IdentityQueries
+from app.features.settings.queries import STAFF_IDLE_MINUTES, SqlSettingValues
 from app.shared.clock import Clock
 from app.shared.keys import KeyRing
 from app.shared.limits import RateLimiter
@@ -46,6 +49,10 @@ from app.shared.ports import Subject
 from app.shared.secret import Secret
 from app.shared.settings import Settings
 from app.shared.uow import Transactions, UnitOfWork
+
+
+def rest_of_staff(database: Database, now: datetime) -> timedelta:
+    return timedelta(minutes=SqlSettingValues(database).value(STAFF_IDLE_MINUTES, now))
 
 
 @dataclass(frozen=True)
@@ -58,6 +65,7 @@ class Identity:
     tax_ids: TaxIds
     limiter: RateLimiter
     policy: IdentityPolicy
+    rest: Callable[[Database, datetime], timedelta] = rest_of_staff
 
     @property
     def quota(self) -> Quota:
@@ -70,7 +78,7 @@ class Identity:
         return PasswordCheck(SqlSignInLookups(transactions, clock), self.passwords)
 
     def authenticator(self, transactions: Transactions, clock: Clock) -> SessionAuthenticator:
-        return SessionAuthenticator(transactions, clock, self.tokens)
+        return SessionAuthenticator(transactions, clock, self.tokens, self.rest)
 
     def sign_in(self, uow: UnitOfWork) -> SignInCommands:
         return SignInCommands(

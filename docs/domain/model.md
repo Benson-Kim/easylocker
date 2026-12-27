@@ -50,7 +50,7 @@ erDiagram
 
 **user** **v** — `phone text? U` (E.164), `email text? U`, `password_hash text?` (argon2id), `full_name text`, `status text` (active, locked, disabled), `failed_logins int` and `locked_until ts?` (no longer used, to be dropped), `last_login_at ts?`. Check: phone or email present. **emergency_contact** — `user_id → U`, `name text?`, `phone text?`: whom to call when this person falls silent at work, and for nothing else. Empty once taken back.
 
-**session** — `user_id →`, `token_hash bytes U`, `organisation_id →?` (the one the person acts for), `method text` (password, code, password_and_code; staff roles count only in the last), `created_ip inet?`, `expires_at ts I` (12 hours for staff, 7 days for sellers and dispatchers, 30 days for riders and point staff; the shortest of a person's roles), `first_used_at ts?`, `revoked_at ts?`. A `device_id →?` is added with the device table.
+**session** — `user_id →`, `token_hash bytes U`, `organisation_id →?` (the one the person acts for), `method text` (password, code, password_and_code; staff roles count only in the last), `created_ip inet?`, `expires_at ts I` (12 hours for staff, 7 days for sellers and dispatchers, 30 days for riders and point staff; the shortest of a person's roles), `first_used_at ts?`, `last_used_at ts?` (written once a minute, for sessions with a staff role, which end after `staff.idle_minutes` without use), `revoked_at ts?`. A `device_id →?` is added with the device table.
 
 **login_code** — `user_id →`, `code_hmac bytes`, `expires_at ts`, `attempts int`, `consumed_at ts?`. One live code per user (partial **U** where unconsumed).
 
@@ -220,7 +220,9 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **maintenance_ticket** **v** — `subject_kind text` (location, compartment, device, vehicle), `subject_id uuid`, `kind text`, `status text`, `assignee_user_id →?`, `auto bool`, `opened_reason text`.
 
-**setting** **A** — `name text`, `scope_kind text?`, `scope_id uuid?`, `value json`, `effective_from ts`, `revision int` (**U** with name and scope), `changed_by →`, `reason text?`. Current value is the latest row at or before now for the narrowest scope. Known keys are a typed registry in code; unknown keys are refused.
+**setting** **A** — `name text`, `scope_kind text?`, `scope_id uuid?`, `value json`, `effective_from ts`, `revision int` (**U** with name and scope), `changed_by →`, `approved_by →?`, `reason text?`. Current value is the latest row at or before now for the narrowest scope. Known keys are a typed registry in code; unknown keys are refused.
+
+**setting_request** (**v**) — a value that takes two people: `name`, `scope_kind text?`, `scope_id uuid?`, `value json`, `setting_revision int`, `effective_from ts?`, `reason text`, `requested_by →`, `status open|approved|declined|lapsed`, `expires_at ts`, `decided_by →?`, `decided_at ts?`. One open for a setting in a scope.
 
 **country_rule** — `country char(2)`, `kind text` (identifier, retention, unclaimed_goods, message_footer), `rule json`, `effective_from date`.
 

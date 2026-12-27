@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, TypeVar
 from uuid import UUID
@@ -60,6 +60,8 @@ from app.features.settings.domain.registry import (
     SELLERS_MAX_DECLARED_VALUE,
     SELLERS_PARCELS_PER_DAY,
     SELLERS_STAFFED_FIRST_PARCELS,
+    STAFF_FRESH_MINUTES,
+    STAFF_IDLE_MINUTES,
     WATCH_AT_HUB_HOURS,
     WATCH_DISPUTED_HOURS,
     WATCH_EXPIRED_HOURS,
@@ -69,9 +71,11 @@ from app.features.settings.domain.registry import (
     SettingKey,
     known,
 )
+from app.features.settings.domain.request import RequestStatus
 from app.features.settings.domain.scopes import EVERYWHERE, Placement, ScopeKind, SettingScope
 from app.features.settings.policy import SettingsPolicy
-from app.features.settings.tables import SettingRow, stored_kind
+from app.features.settings.tables import SettingRequestRow, SettingRow, stored_kind
+from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 
@@ -128,6 +132,8 @@ __all__ = [
     "SELLERS_MAX_DECLARED_VALUE",
     "SELLERS_PARCELS_PER_DAY",
     "SELLERS_STAFFED_FIRST_PARCELS",
+    "STAFF_FRESH_MINUTES",
+    "STAFF_IDLE_MINUTES",
     "WATCH_AT_HUB_HOURS",
     "WATCH_DISPUTED_HOURS",
     "WATCH_EXPIRED_HOURS",
@@ -161,6 +167,7 @@ class CurrentSetting:
     value: Any
     source: str
     version: int
+    needs_two_people: bool
 
 
 class _Changes:
@@ -272,6 +279,7 @@ class SettingQueries:
                     value=found[key.name, source] if source else key.default,
                     source=source.kind.value if source else "default",
                     version=revisions.get(key.name, 0),
+                    needs_two_people=key.needs_two,
                 )
             )
         return settings
@@ -295,3 +303,78 @@ class SettingQueries:
             created_at=SettingRow.created_at,
             row_id=SettingRow.id,
         )
+
+
+@dataclass(frozen=True)
+class SettingRequestCard:
+    id: UUID
+    version: int
+    name: str
+    organisation_id: UUID | None
+    location_id: UUID | None
+    value: Any
+    setting_version: int
+    effective_from: datetime | None
+    reason: str = field(repr=False)
+    status: str
+    requested_by: UUID
+    created_at: datetime
+    expires_at: datetime
+    decided_by: UUID | None
+    decided_at: datetime | None
+
+
+class SettingRequestQueries:
+    def __init__(self, session: Session, policy: SettingsPolicy) -> None:
+        self._session = session
+        self._policy = policy
+
+    def one(self, actor: Actor, request_id: UUID, now: datetime) -> SettingRequestCard:
+        self._policy.read(actor)
+        statement = select(SettingRequestRow).where(SettingRequestRow.id == request_id)
+        row = self._session.scalars(
+            statement.execution_options(populate_existing=True)
+        ).one_or_none()
+        if row is None:
+            raise NotFound("Request not found.")
+        return _request_card(row, now)
+
+    def page(
+        self, actor: Actor, status: RequestStatus | None, request: PageRequest, now: datetime
+    ) -> Page[SettingRequestCard]:
+        """Newest first. Filtered by the status as it is stored."""
+        self._policy.read(actor)
+        statement = select(SettingRequestRow)
+        if status is not None:
+            statement = statement.where(SettingRequestRow.status == status.value)
+        found = fetch_page(
+            self._session,
+            statement,
+            request,
+            created_at=SettingRequestRow.created_at,
+            row_id=SettingRequestRow.id,
+        )
+        return Page([_request_card(row, now) for row in found.items], found.next_cursor)
+
+
+def _request_card(row: SettingRequestRow, now: datetime) -> SettingRequestCard:
+    """One that nobody decided in time is shown as lapsed, also before it is asked for again."""
+    overdue = row.status == RequestStatus.OPEN.value and row.expires_at <= now
+    kind = row.scope_kind
+    return SettingRequestCard(
+        id=row.id,
+        version=row.version,
+        name=row.name,
+        organisation_id=row.scope_id if kind == ScopeKind.ORGANISATION.value else None,
+        location_id=row.scope_id if kind == ScopeKind.LOCATION.value else None,
+        value=row.value,
+        setting_version=row.setting_revision,
+        effective_from=row.effective_from,
+        reason=row.reason,
+        status=RequestStatus.LAPSED.value if overdue else row.status,
+        requested_by=row.requested_by,
+        created_at=row.created_at,
+        expires_at=row.expires_at,
+        decided_by=row.decided_by,
+        decided_at=row.decided_at,
+    )

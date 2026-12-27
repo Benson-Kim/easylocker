@@ -11,6 +11,7 @@ from app.features.locations.adapters import (
     SqlOutages,
     SqlSchedules,
     SqlTermsOfLocations,
+    StandingNow,
     terms_to_start,
 )
 from app.features.locations.commands import (
@@ -25,6 +26,7 @@ from app.features.locations.queries import ActivationRequestQueries, LocationQue
 from app.features.settings.queries import SqlSettingValues
 from app.shared.clock import Clock
 from app.shared.jobs import Job, job_context
+from app.shared.standing import StillHold, nobody_known
 from app.shared.uow import Transactions, UnitOfWork
 
 
@@ -38,7 +40,9 @@ def _readiness(uow: UnitOfWork, requirements: ActivationRequirements | None) -> 
 
 
 def location_commands(
-    uow: UnitOfWork, requirements: ActivationRequirements | None = None
+    uow: UnitOfWork,
+    requirements: ActivationRequirements | None = None,
+    still_hold: StillHold = nobody_known,
 ) -> LocationCommands:
     return LocationCommands(
         uow.context,
@@ -48,6 +52,7 @@ def location_commands(
         _readiness(uow, requirements),
         SqlOutages(uow.session),
         NoticeFromSettings(SqlSettingValues(uow.session)),
+        StandingNow(uow.session, still_hold),
         uow.audit,
         uow.outbox,
         LocationPolicy(),
@@ -60,7 +65,9 @@ def outages(session: Session) -> SqlOutages:
 
 
 def interim_activation(
-    uow: UnitOfWork, requirements: ActivationRequirements | None = None
+    uow: UnitOfWork,
+    requirements: ActivationRequirements | None = None,
+    still_hold: StillHold = nobody_known,
 ) -> InterimActivationCommands:
     return InterimActivationCommands(
         uow.context,
@@ -68,6 +75,7 @@ def interim_activation(
         SqlLocations(uow.session),
         _readiness(uow, requirements),
         InterimActivationFromSettings(SqlSettingValues(uow.session)),
+        StandingNow(uow.session, still_hold),
         uow.audit,
         LocationPolicy(),
     )

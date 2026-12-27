@@ -13,6 +13,7 @@ from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.router import router as devices_router
 from app.features.devices.wiring import build_registry
+from app.features.identity.queries import staff_hold
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
 from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
@@ -23,7 +24,7 @@ from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.router import router as pay_on_delivery_router
 from app.features.pay_on_delivery.wiring import PayeePartners
 from app.features.pricing.router import router as pricing_router
-from app.features.settings.router import router as settings_router
+from app.features.settings.router import ROUTERS as SETTING_ROUTERS
 from app.partners import (
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
@@ -44,13 +45,14 @@ from app.shared.limits import RateLimiter
 from app.shared.logs import configure_logging, log_event
 from app.shared.rate_limits import build_rate_limiter
 from app.shared.settings import Settings, get_settings
+from app.shared.standing import StillHold
 from app.shared.uow import Transactions
 
 logger = logging.getLogger(__name__)
 
 FEATURE_ROUTERS: Sequence[APIRouter] = (
     identity_router,
-    settings_router,
+    *SETTING_ROUTERS,
     *LOCATION_ROUTERS,
     capacity_router,
     pricing_router,
@@ -74,6 +76,7 @@ def create_app(
     custody: CustodyPartners | None = None,
     payees: PayeePartners = PAYEE_PARTNERS,
     authenticate: Authenticate | None = None,
+    still_hold: StillHold = staff_hold,
     rate_limiter: RateLimiter | None = None,
     message_desk: MessageDesk | None = None,
 ) -> FastAPI:
@@ -98,8 +101,9 @@ def create_app(
             clock=time,
             hasher=active.request_hasher,
             authenticate=authenticate or identity.authenticator(transactions, time),
+            still_hold=still_hold,
         )
-        grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring))
+        grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring), still_hold=still_hold)
         app.state.access_grant_tools = grant_tools
         app.state.parcel_partners = partners or PARCEL_PARTNERS
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)

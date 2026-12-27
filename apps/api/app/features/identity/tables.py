@@ -230,6 +230,7 @@ class SessionRow(Identified, Guarded, Updated, Base):
     created_ip: Mapped[str | None] = mapped_column(INET)
     expires_at: Mapped[datetime]
     first_used_at: Mapped[datetime | None]
+    last_used_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
 
 

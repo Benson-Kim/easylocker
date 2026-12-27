@@ -8,15 +8,14 @@ from app.features.approvals.commands import ApprovalKind
 from app.features.approvals.wiring import approvals_in_use
 from app.features.custody.ports import Evidence
 from app.features.identity.queries import (
-    all_hold,
     organisation_names,
     organisation_status,
     rides_for,
     seller_standing,
+    staff_hold,
 )
 from app.features.locations.queries import directory
 from app.features.parcels.ports import RiderCard
-from app.shared.access import Permission
 from app.shared.errors import Conflict
 from app.shared.uow import UnitOfWork
 from easylocker_rules import Holder
@@ -72,8 +71,7 @@ class ApprovedCustody:
     people, and counts only when those two approved."""
 
     def __init__(self, uow: UnitOfWork) -> None:
-        self._session = uow.session
-        self._approvals = approvals_in_use(uow)
+        self._approvals = approvals_in_use(uow, staff_hold)
 
     def spend(
         self, parcel_id: UUID, operator_id: UUID, evidence: Evidence
@@ -81,39 +79,26 @@ class ApprovedCustody:
         kind = ApprovalKind.TAKE_CUSTODY
         named = frozenset(UUID(person) for person in evidence.approver_ids)
         try:
-            people = (
+            return (
                 self._approvals.use(UUID(evidence.approval_id), kind, parcel_id)
                 if evidence.approval_id
                 else self._approvals.use_given_by(named, kind, parcel_id)
             )
         except Conflict:
             return None
-        still = all_hold(self._session, people, operator_id, Permission.CUSTODY_TAKE)
-        return people if still else None
 
 
 class ApprovedDecisions:
-    """What two people of support agreed to about custody. Both must still be allowed to."""
+    """What two people of support agreed to about custody."""
 
     def __init__(self, uow: UnitOfWork) -> None:
-        self._session = uow.session
-        self._operator_id = uow.context.actor.organisation_id
-        self._approvals = approvals_in_use(uow)
+        self._approvals = approvals_in_use(uow, staff_hold)
 
     def accepting(self, exception_id: UUID, approval_id: UUID) -> tuple[UUID, UUID]:
-        return self._spend(ApprovalKind.ACCEPT_HAND_OVER, exception_id, approval_id)
+        return self._approvals.use(approval_id, ApprovalKind.ACCEPT_HAND_OVER, exception_id)
 
     def correcting(self, correction_id: UUID, approval_id: UUID) -> tuple[UUID, UUID]:
-        return self._spend(ApprovalKind.CORRECT_HOLDER, correction_id, approval_id)
-
-    def _spend(self, kind: ApprovalKind, subject_id: UUID, approval_id: UUID) -> tuple[UUID, UUID]:
-        people = self._approvals.use(approval_id, kind, subject_id)
-        needed = Permission.CUSTODY_EXCEPTIONS_RESOLVE
-        if self._operator_id is None or not all_hold(
-            self._session, people, self._operator_id, needed
-        ):
-            raise Conflict("Two people have not approved this.", code="approval_needed")
-        return people
+        return self._approvals.use(approval_id, ApprovalKind.CORRECT_HOLDER, correction_id)
 
 
 class RidersAndPlaces:
