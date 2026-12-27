@@ -331,6 +331,66 @@ SELLERS_STAFFED_FIRST_PARCELS = SettingKey(
     PER_ORGANISATION,
     in_use=True,
 )
+GRANTS_LOCKED_ANSWER_MINUTES = SettingKey(
+    "grants.locked_answer_minutes",
+    "How long support has to call a recipient whose code was locked by wrong tries.",
+    WholeNumber(5, 24 * 60),
+    60,
+    in_use=True,
+)
+GRANTS_LOCKED_HOLDS_HOURS = SettingKey(
+    "grants.locked_holds_hours",
+    "The longest that a locked code keeps the time to collect from running out.",
+    WholeNumber(1, 24 * 14),
+    72,
+    in_use=True,
+)
+WATCH_ON_THE_WAY_HOURS = SettingKey(
+    "watch.on_the_way_hours",
+    "How long nothing may happen to a parcel with a rider before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    48,
+    in_use=True,
+)
+WATCH_AT_HUB_HOURS = SettingKey(
+    "watch.at_hub_hours",
+    "How long nothing may happen to a parcel at a hub, or at a shop that is not its destination"
+    " before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    24,
+    in_use=True,
+)
+WATCH_EXPIRED_HOURS = SettingKey(
+    "watch.expired_hours",
+    "How long nothing may happen to a parcel at a place after its time to collect ran out"
+    " before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    72,
+    in_use=True,
+)
+WATCH_RETURNING_HOURS = SettingKey(
+    "watch.returning_hours",
+    "How long nothing may happen to a parcel on its way back to the seller"
+    " before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    72,
+    in_use=True,
+)
+WATCH_DISPUTED_HOURS = SettingKey(
+    "watch.disputed_hours",
+    "How long nothing may happen to a parcel in dispute before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    24,
+    in_use=True,
+)
+WATCH_IN_CUSTODY_HOURS = SettingKey(
+    "watch.in_custody_hours",
+    "How long nothing may happen to a parcel in the platform's own care"
+    " before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    720,
+    in_use=True,
+)
 
 _KEYS: tuple[SettingKey[Any], ...] = (
     APPROVALS_VALID_HOURS,
@@ -369,6 +429,14 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         6,
     ),
     GRANTS_LOCATION_WRONG_TRIES,
+    GRANTS_LOCKED_ANSWER_MINUTES,
+    GRANTS_LOCKED_HOLDS_HOURS,
+    WATCH_ON_THE_WAY_HOURS,
+    WATCH_AT_HUB_HOURS,
+    WATCH_EXPIRED_HOURS,
+    WATCH_RETURNING_HOURS,
+    WATCH_DISPUTED_HOURS,
+    WATCH_IN_CUSTODY_HOURS,
     GRANTS_MAX_CODES,
     GRANTS_MAX_TRIES,
     GRANTS_OFFLINE_CAP_HOURS,

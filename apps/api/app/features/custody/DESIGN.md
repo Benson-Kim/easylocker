@@ -33,6 +33,12 @@ Goods that were put back end with `resumed` or `sent_back`, through the dispute 
 
 `POST /custody-corrections` writes down who has a parcel when no event can say it. The approval names the correction and not the parcel, so the second person agrees to one holder and one time. `parcel.delivered_by_device_id` then holds the id of the correction, because no device did it. Nobody can put such a delivery back by device.
 
+## Tasks about parcels
+
+`code_locked` comes from the topic that the application passes in, because codes belong to a feature custody does not know. `standing_still` comes from the job `custody.watch_parcels`. It looks at `parcel.updated_at`, so anything a person or a device did to the parcel counts as something happening. It reads every parcel in a watched state once a minute, over `parcel (status, created_at, id)`. Give it a column of its own when that is too much.
+
+A server of the release before this one does not know the new kinds and rulings of an exception, and fails on a list that holds one. Change all API servers before you start the new worker.
+
 ## Ports
 
 | Port | Answered today by | Needs |
@@ -43,6 +49,7 @@ Goods that were put back end with `resumed` or `sent_back`, through the dispute 
 | `Grants` | Access grants, in the applier's transaction | Nothing. `for_event` locks the grant. `consume` never refuses and revokes the replacement of a replaced grant. `reject` counts a wrong code once for its number. `revoke_all_on` may be repeated |
 | `TwoPeople` | Approvals. Both people must still be of support when it is used | Nothing |
 | `KnownHolders` | Riders of active organisations, and locations | Nothing |
+| `Watched` | Parcels, codes and the settings `watch.*` | Nothing |
 | `PaperCodes` | `NoPaperCodes`: no manifest was printed | A manifest line with this code, hand-over and parcel |
 | `Compartments` | `NoCompartments`: no locker is fitted | The compartments of a locker, the location of each, and which parcel one is reserved for |
 

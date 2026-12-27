@@ -10,7 +10,7 @@ from sqlalchemy.sql import Delete, Select, Update
 
 from app.features.custody.domain.chain import AccessRecord, ChainLink
 from app.features.custody.domain.correction import Correction
-from app.features.custody.domain.exception import CustodyException
+from app.features.custody.domain.exception import CustodyException, ExceptionKind
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
 from app.features.custody.domain.outcome import EventOutcome
 from app.features.custody.ports import CustodyRules
@@ -35,6 +35,7 @@ from app.features.settings.queries import (
     CUSTODY_PAPER_MAX_AGE_DAYS,
     CUSTODY_PENDING_WINDOW_HOURS,
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
+    GRANTS_LOCKED_ANSWER_MINUTES,
     SqlSettingValues,
 )
 from app.shared.scope import Scope
@@ -405,6 +406,13 @@ class SqlExceptions:
             CustodyExceptionRow.kind.in_(("unconfirmed", "not_holder")),
         )
 
+    def raised_since(self, parcel_id: UUID, kind: ExceptionKind, moment: datetime) -> bool:
+        row = CustodyExceptionRow
+        found = select(row.id).where(
+            row.parcel_id == parcel_id, row.kind == kind.value, row.created_at > moment
+        )
+        return self._session.scalar(_all(found, row).limit(1)) is not None
+
     def lock_gap(self, device_id: UUID, first_missing: int) -> CustodyException | None:
         return self._locked(
             CustodyExceptionRow.device_id == device_id,
@@ -514,4 +522,5 @@ class RulesFromSettings:
             paper_max_age=timedelta(days=value(CUSTODY_PAPER_MAX_AGE_DAYS)),
             unconfirmed_alert=timedelta(hours=value(CUSTODY_UNCONFIRMED_ALERT_HOURS)),
             decide_within=timedelta(hours=value(CUSTODY_DECIDE_WITHIN_HOURS)),
+            answer_locked_within=timedelta(minutes=value(GRANTS_LOCKED_ANSWER_MINUTES)),
         )

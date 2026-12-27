@@ -1,4 +1,4 @@
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -6,7 +6,7 @@ from uuid import UUID
 
 from app.features.custody.domain.chain import AccessRecord, ChainLink
 from app.features.custody.domain.correction import Correction
-from app.features.custody.domain.exception import CustodyException
+from app.features.custody.domain.exception import CustodyException, ExceptionKind
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
 from app.features.custody.domain.outcome import EventOutcome
 from easylocker_rules import AppliedHandover, CustodyEvent, CustodySettings, Decision, Grant, Holder
@@ -33,6 +33,7 @@ class CustodyRules:
     paper_max_age: timedelta
     unconfirmed_alert: timedelta
     decide_within: timedelta
+    answer_locked_within: timedelta
 
 
 @dataclass(frozen=True)
@@ -146,6 +147,18 @@ class KnownHolders(Protocol):
         """Whether there is such a rider or location. The parcel knows its own two people."""
 
 
+class Watched(Protocol):
+    def standing_still(self) -> Iterator[tuple[UUID, str]]:
+        """Parcels to which nothing has happened for too long, and the state they are in."""
+
+    def longest_in(self, status: str) -> timedelta: ...
+
+    def moved_since(self, parcel_id: UUID, moment: datetime) -> bool: ...
+
+    def has_no_code(self, parcel_id: UUID) -> bool:
+        """The recipient's code was locked and nobody has made another."""
+
+
 class PaperCodes(Protocol):
     def is_printed(self, code: str, handover_id: UUID, parcel_id: UUID) -> bool:
         """Whether a manifest carries this code for this parcel on this hand-off."""
@@ -218,6 +231,9 @@ class Exceptions(Protocol):
 
     def lock_open(self, event_id: UUID) -> CustodyException | None:
         """The unresolved one that is about this event alone."""
+
+    def raised_since(self, parcel_id: UUID, kind: ExceptionKind, moment: datetime) -> bool:
+        """Whether there was one of this kind about the parcel, resolved or not."""
 
     def lock_gap(self, device_id: UUID, first_missing: int) -> CustodyException | None: ...
 

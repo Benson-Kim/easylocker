@@ -33,6 +33,7 @@ from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
     Arrivals,
     Capacity,
+    CodeStandings,
     LimitChanges,
     Locations,
     Parties,
@@ -87,6 +88,7 @@ class ParcelPartners:
     limit_changes: Callable[[UnitOfWork], LimitChanges]
     pay_on_delivery: Callable[[UnitOfWork], PayOnDelivery]
     payment_standings: Callable[[Session], PaymentStandings]
+    codes: Callable[[Session, datetime], CodeStandings]
     visit_rules: Callable[[Session, datetime], VisitRulesInForce]
     arrivals: Callable[[UnitOfWork], Arrivals]
 
@@ -328,5 +330,6 @@ def expiring(uow: UnitOfWork, partners: ParcelPartners) -> Expiring:
         parcels(uow),
         partners.locations(uow.session, uow.context.now()),
         partners.payment_standings(uow.session),
+        partners.codes(uow.session, uow.context.now()),
         journal(uow),
     )

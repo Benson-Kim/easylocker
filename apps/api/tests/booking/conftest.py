@@ -403,6 +403,10 @@ class Trip:
     def chase(self) -> int:
         return CHASE_ANSWERS.run(self.market.service.kernel.transactions, self.clock)
 
+    def expire(self) -> int:
+        [job] = parcel_jobs(PARCEL_PARTNERS)
+        return job.run(self.market.service.kernel.transactions, self.clock)
+
     def support(self) -> Person:
         return self.market.service.join(self.market.admin, "support")
 

@@ -254,7 +254,8 @@ class RedirectOffer:
 @dataclass(frozen=True)
 class ExpiryCheck:
     """`paused_for` is all the time the location could not serve since the parcel arrived there.
-    `answer_awaited` says that the recipient paid by their own word and the seller did not answer.
+    `answer_awaited` says that the recipient cannot collect because somebody else has to act first:
+    the seller about a payment, or support about a locked code.
 
     Time inside a dispute counts too: resolving the dispute leaves it out of its own extension.
     """

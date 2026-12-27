@@ -34,4 +34,5 @@ class Delivering:
             parcel_id=grant.scope.parcel_id,
             expires_at=grant.validity.expires_at,
             code=Secret(self._vault.open(grant_id, sealed).code),
+            is_another=grant.generation > 1,
         )

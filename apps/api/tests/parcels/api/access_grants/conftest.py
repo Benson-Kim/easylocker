@@ -51,11 +51,15 @@ class Inbox:
 
     messages: list[tuple[UUID, CodeMessage]] = field(default_factory=list)
     broken: bool = False
+    locked: list[UUID] = field(default_factory=list)
 
     def send(self, message: CodeMessage, *, message_id: UUID, timeout: timedelta) -> None:
         if self.broken:
             raise TimeoutError
         self.messages.append((message_id, message))
+
+    def tell_locked(self, parcel_id: UUID, *, message_id: UUID, timeout: timedelta) -> None:
+        self.locked.append(parcel_id)
 
     @property
     def codes(self) -> list[str]:

@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal, TypeVar, cast
 from uuid import UUID
@@ -474,6 +474,41 @@ def parcels_ended_without_delivery() -> Select[tuple[UUID]]:
 
 
 DUE_AT_ONCE = 200
+
+
+def standing_still(
+    session: Session, limits: Mapping[str, timedelta], now: datetime
+) -> Iterator[tuple[UUID, str]]:
+    """Parcels to which nothing has happened for longer than their state allows, with that state,
+    in the order they were booked."""
+    row = ParcelRow
+    for status, limit in limits.items():
+        after = None
+        while True:
+            statement = select(row.created_at, row.id).where(
+                row.status == status, row.updated_at <= now - limit
+            )
+            if after is not None:
+                statement = statement.where(tuple_(row.created_at, row.id) > tuple_(*after))
+            statement = statement.order_by(row.created_at, row.id).limit(DUE_AT_ONCE)
+            found = session.execute(within(statement, row, EVERY_PARCEL)).all()
+            yield from ((parcel_id, status) for _, parcel_id in found)
+            if len(found) < DUE_AT_ONCE:
+                break
+            after = found[-1]
+
+
+def changed_at(session: Session, parcel_id: UUID) -> datetime | None:
+    statement = select(ParcelRow.updated_at).where(ParcelRow.id == parcel_id)
+    found: datetime | None = session.scalar(within(statement, ParcelRow, EVERY_PARCEL))
+    return found
+
+
+def is_for_its_recipient(session: Session, parcel_id: UUID) -> bool:
+    """It has not ended, is not in dispute, and does not go back."""
+    states = sorted(ALLOWED_STATES["HANDOVER"])
+    statement = select(ParcelRow.id).where(ParcelRow.id == parcel_id, ParcelRow.status.in_(states))
+    return session.scalar(within(statement, ParcelRow, EVERY_PARCEL)) is not None
 
 
 def overdue_for_collection(session: Session, now: datetime) -> Iterator[UUID]:

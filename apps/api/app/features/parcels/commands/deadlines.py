@@ -5,7 +5,7 @@ from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.domain.errors import GuardRefusedError
 from app.features.parcels.domain.facts import ExpiryCheck
 from app.features.parcels.domain.parcel import Parcel
-from app.features.parcels.ports import Locations, ParcelRepository, PaymentStandings
+from app.features.parcels.ports import CodeStandings, Locations, ParcelRepository, PaymentStandings
 from app.shared.request_context import RequestContext
 from easylocker_rules.custody import TERMINAL_STATES
 
@@ -76,12 +76,14 @@ class Expiring:
         parcels: ParcelRepository,
         locations: Locations,
         payments: PaymentStandings,
+        codes: CodeStandings,
         journal: ParcelJournal,
     ) -> None:
         self._context = context
         self._parcels = parcels
         self._locations = locations
         self._payments = payments
+        self._codes = codes
         self._journal = journal
 
     def expire(self, parcel_id: UUID) -> bool:
@@ -93,9 +95,10 @@ class Expiring:
         card = self._locations.cards([place]).get(place) if place else None
         if card is None or card.status in OUT_OF_ORDER:
             return False
-        check = ExpiryCheck(
-            timedelta(0), timedelta(0), answer_awaited=self._payments.waits_for_answer(parcel_id)
+        waits = self._payments.waits_for_answer(parcel_id) or self._codes.holds_time_still(
+            parcel_id
         )
+        check = ExpiryCheck(timedelta(0), timedelta(0), answer_awaited=waits)
         try:
             parcel.expire(check, self._context.now())
         except GuardRefusedError:

@@ -34,10 +34,12 @@ from app.features.custody.ports import (
     Parcels,
     RulesInForce,
     TwoPeople,
+    Watched,
 )
 from app.features.custody.queries import (
     ExceptionQueries,
     SyncQueries,
+    open_tasks_about_parcels,
     parcels_to_recheck,
     unconfirmed_since,
 )
@@ -69,6 +71,7 @@ class CustodyPartners:
     compartments: Callable[[Session], Compartments]
     two_people: Callable[[UnitOfWork], TwoPeople]
     holders: Callable[[Session, datetime], KnownHolders]
+    watched: Callable[[Session, datetime], Watched]
 
 
 @dataclass(frozen=True)
@@ -195,6 +198,7 @@ def alerts(uow: UnitOfWork, partners: CustodyPartners) -> Alerts:
         SqlOutcomes(session),
         SqlExceptions(session),
         partners.grants(uow),
+        partners.watched(session, uow.context.now()),
         _rules(uow),
     )
 
@@ -291,12 +295,37 @@ def custody_jobs(partners: CustodyPartners) -> list[Job]:
 
         return _each(_as_job(transactions, clock), due, one)
 
+    def watch(transactions: Transactions, clock: Clock) -> int:
+        """First ends the tasks that are over, then raises those of parcels that stand still."""
+        in_one = _as_job(transactions, clock)
+        settled, after = 0, None
+        with transactions.sessions() as session:
+            open_now: list[UUID] = []
+            while page := open_tasks_about_parcels(session, after, DUE_AT_ONCE):
+                open_now += page
+                after = page[-1]
+            still = list(partners.watched(session, clock.now()).standing_still())
+        for exception_id in open_now:
+            settled += in_one(partial(_settle, partners, exception_id))
+        for parcel_id, status in still:
+            settled += in_one(partial(_raise, partners, parcel_id, status))
+        return settled
+
     return [
         Job("custody.judge_waiting", judge),
         Job("custody.recheck_pending", recheck),
         Job("custody.alert_gaps", alert_gaps),
         Job("custody.alert_unconfirmed", alert_unconfirmed),
+        Job("custody.watch_parcels", watch),
     ]
+
+
+def _settle(partners: CustodyPartners, exception_id: UUID, uow: UnitOfWork) -> int:
+    return alerts(uow, partners).settle_if_over(exception_id)
+
+
+def _raise(partners: CustodyPartners, parcel_id: UUID, status: str, uow: UnitOfWork) -> int:
+    return alerts(uow, partners).standing_still(parcel_id, status)
 
 
 def _as_job(transactions: Transactions, clock: Clock) -> InOneTransaction:

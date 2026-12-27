@@ -40,6 +40,7 @@ from app.partners.payments import (
 from app.partners.places import DirectoryOfPlaces, HeldPlaces, OccupiedPlaces
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
+from app.partners.watching import LockedCodes, WatchedParcels
 from app.shared.settings import CodeSettings
 
 PARCEL_PARTNERS = ParcelPartners(
@@ -57,6 +58,7 @@ PARCEL_PARTNERS = ParcelPartners(
     ),
     pay_on_delivery=PaymentsOnDelivery,
     payment_standings=StandingOfPayments,
+    codes=LockedCodes,
     visit_rules=VisitsFromSettings,
     arrivals=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
 )
@@ -81,6 +83,7 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         compartments=lambda session: NoCompartments(),
         two_people=ApprovedDecisions,
         holders=RidersAndPlaces,
+        watched=WatchedParcels,
     )
 
 

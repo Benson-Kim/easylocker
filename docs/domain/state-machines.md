@@ -31,7 +31,7 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `AT_POINT`, `IN_LOCKER`, `OUT_FOR_DELIVERY` | `open_dispute` | Case opened at handover ("wrong, empty, damaged") | `DISPUTED` | Recipient via device, support | `ParcelDisputed` |
 | `DISPUTED` | `attach_case` | The dispute has no case yet (it began with a `PUT_BACK`) | `DISPUTED` | Support | `DisputeCaseAttached` |
 | `DISPUTED` | `resolve_dispute` | The attached case is decided. Resuming on the way needs an open leg or a new final leg | the state that matches where the parcel now is, or `RETURNING` with a new return leg | Support | `DisputeResolved`; `ParcelAtPoint` if it arrived during the dispute |
-| `AT_POINT`, `IN_LOCKER` | `expire` | `pickup_deadline` passed, net of paused time; no handover attempt in its grace period; no claim of the recipient that they paid waits for its first answer (section 9); the location is not `OFFLINE` or in `FAULT` | `EXPIRED` | Expiry job | `ParcelExpired` |
+| `AT_POINT`, `IN_LOCKER` | `expire` | `pickup_deadline` passed, net of paused time; no handover attempt in its grace period; no claim of the recipient that they paid waits for its first answer (section 9); their code was not locked in the last `grants.locked_holds_hours` (72); the location is not `OFFLINE` or in `FAULT` | `EXPIRED` | Expiry job | `ParcelExpired` |
 | `AT_POINT`, `IN_LOCKER` | `extend_deadline` | Location has space; within the extension limit | same | Recipient (USSD), support | `DeadlineExtended` |
 | `AT_POINT`, `IN_LOCKER` | `leave_time_to_collect` | The seller confirmed or waived the payment, and less than `pay_on_delivery.collect_after_answer_hours` is left. It never shortens the time and is no extension | same | The seller's answer | `DeadlineExtended` |
 | `AT_POINT`, `IN_LOCKER`, `DISPUTED` | `pause_deadline` | The recipient waits for the seller's answer about a payment; not paused yet | same; `expire` is refused | Worker | `DeadlinePaused` |
@@ -101,6 +101,19 @@ Notes:
 
 `OPEN → IN_REVIEW → RESOLVED`; `OPEN → IN_REVIEW → ESCALATED → RESOLVED`. Opened by the applier. Resolved only by a support user with the exception permission, who is not a party to either event, or by the server with the ruling `settled` when what was missing has come. Tasks about goods have a last day (`due_at`).
 
+Two kinds are about a parcel and not about an event. `code_locked` is above. `standing_still` is raised by `custody.watch_parcels` when nothing has happened to a parcel for longer than its state allows:
+
+| State | Setting | Hours |
+|---|---|---|
+| `IN_TRANSIT`, `OUT_FOR_DELIVERY` | `watch.on_the_way_hours` | 48 |
+| `AT_HUB` | `watch.at_hub_hours` | 24 |
+| `EXPIRED` | `watch.expired_hours` | 72 |
+| `RETURNING` | `watch.returning_hours` | 72 |
+| `DISPUTED` | `watch.disputed_hours` | 24 |
+| `IN_CUSTODY` | `watch.in_custody_hours` | 720 |
+
+`BOOKED` and `READY` are still with their seller, and a parcel that waits for its recipient has a last day already. The number for goods in our care only says when somebody looks at them again. It is not how long they have to be kept. A task ends by itself when the parcel moved or the code was replaced. When somebody noted it and the parcel still stands there after the same time, it is raised again.
+
 A custody correction moves `WRITTEN → APPLIED`, once, with the approval of a second person.
 
 ## 5. Job
@@ -135,7 +148,7 @@ Employed riders (ADR 0010) are assigned jobs within a shift; `accept` is implici
 | `ISSUED`, `PUSHED`, `ARMED` | `stop` | The phone was corrected and no code may follow by itself | `LOCKED` | Aggregate |
 | `LOCKED`, `EXPIRED` | `replace` | Fewer than `grants.max_codes` codes had a wrong try, or this one had none; else a person was checked, and two people agreed above `grants.second_person_above_value` | stays, names its replacement, which starts `ISSUED` | Support, operations; the worker for `EXPIRED` |
 
-The parcel's state decides which codes exist: collect while `READY`; return while a return leg is open; hand-over from the start of the final leg; deposit once the final leg to a locker has a rider. Codes it no longer needs are revoked. A locked code is never replaced without a person.
+The parcel's state decides which codes exist: collect while `READY`; return while a return leg is open; hand-over from the start of the final leg; deposit once the final leg to a locker has a rider. Codes it no longer needs are revoked. A locked code is never replaced without a person. When the recipient's code is locked they are told, and support gets a task (`code_locked`) with `grants.locked_answer_minutes` (60) to call them. Meanwhile their time does not run out, for `grants.locked_holds_hours` at most, so nobody holds a shelf by typing wrong codes. The next code leaves them at least `pickup.minimum_notice_hours`.
 
 A locker parcel is not dispatched until its deposit and pickup grants are `ARMED` on that locker.
 

@@ -47,7 +47,7 @@ from app.features.access_grants.tables import (
 )
 from app.features.approvals.commands import ApprovalKind, ApprovalsInUse
 from app.features.parcels.queries import parcel_labels
-from app.features.parcels.wiring import parcels
+from app.features.parcels.wiring import hold_parcel, parcels
 from app.features.settings.queries import (
     CUSTODY_CLOCK_SKEW_MINUTES,
     GRANTS_LOCATION_WRONG_TRIES,
@@ -59,6 +59,7 @@ from app.features.settings.queries import (
     GRANTS_SECOND_PERSON_ABOVE_VALUE,
     GRANTS_SOURCE_WRONG_TRIES,
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
+    PICKUP_MINIMUM_NOTICE_HOURS,
     SqlSettingValues,
 )
 from app.shared.errors import Conflict, Forbidden
@@ -611,6 +612,7 @@ def _to_record(item: Any, grants: dict[UUID, AccessGrant]) -> ArmedRecord:
 
 class BookedParcels:
     def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
         self._parcels = parcels(uow)
 
     def lock(self, reach: Scope, parcel_id: UUID) -> ParcelFacts | None:
@@ -619,6 +621,15 @@ class BookedParcels:
 
     def is_owned(self, reach: Scope, parcel_id: UUID) -> bool:
         return self._parcels.is_owned(reach, parcel_id)
+
+    def leave_time_to_collect(self, parcel_id: UUID) -> None:
+        held = hold_parcel(self._uow, parcel_id)
+        if held is not None:
+            now = self._uow.context.now()
+            values = SqlSettingValues(self._uow.session)
+            held.leave_time_to_collect(
+                timedelta(hours=values.value(PICKUP_MINIMUM_NOTICE_HOURS, now))
+            )
 
 
 class ParcelsOfHolder:
@@ -714,4 +725,13 @@ class ConsoleCodeNotifier:
             logging.INFO,
             "access_grant_message.printed" if shown else "access_grant_message.not_shown",
             message_id=str(message_id),
+        )
+
+    def tell_locked(self, parcel_id: UUID, *, message_id: UUID, timeout: timedelta) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "access_grant_message.locked",
+            message_id=str(message_id),
+            parcel_id=str(parcel_id),
         )

@@ -125,6 +125,9 @@ class Parcels(Protocol):
     def lock(self, reach: Scope, parcel_id: UUID) -> ParcelFacts | None:
         """None when the parcel is outside the reach, as if it did not exist."""
 
+    def leave_time_to_collect(self, parcel_id: UUID) -> None:
+        """The recipient has just got a code after they had none that worked."""
+
 
 class DeviceKeys(Protocol):
     def lock_active(self, device_id: UUID) -> bytes | None:
@@ -211,10 +214,16 @@ class CodeMessage:
     parcel_id: UUID
     expires_at: datetime
     code: Secret
+    is_another: bool = False
+    """The holder had a code for this before. The text then says what to do when they have the
+    parcel already."""
 
 
 class CodeNotifier(Protocol):
     def send(self, message: CodeMessage, *, message_id: UUID, timeout: timedelta) -> None: ...
+
+    def tell_locked(self, parcel_id: UUID, *, message_id: UUID, timeout: timedelta) -> None:
+        """To the recipient: somebody typed wrong codes, support will call, no time is lost."""
 
 
 class DeviceGrants(Protocol):

@@ -13,6 +13,7 @@ from app.partners.organisations import (
     RegisteredSellers,
     RidersAndPlaces,
 )
+from app.partners.watching import WatchedParcels
 
 
 def _always(partner: Any) -> Any:
@@ -34,6 +35,7 @@ def stand_ins(fakes: FakePartners) -> ParcelPartners:
         limit_changes=PARCEL_PARTNERS.limit_changes,
         pay_on_delivery=_always(fakes.payments),
         payment_standings=_always(fakes.payments),
+        codes=_always(fakes.codes),
         visit_rules=_always(fakes.visit_rules),
         arrivals=_always(fakes.arrivals),
     )
@@ -49,4 +51,5 @@ def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
         compartments=_always(fakes.compartments),
         two_people=ApprovedDecisions,
         holders=RidersAndPlaces,
+        watched=WatchedParcels,
     )

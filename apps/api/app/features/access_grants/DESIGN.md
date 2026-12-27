@@ -101,6 +101,10 @@ When `max_codes` of them had one, nothing follows by itself. Support or operatio
 
 An offline device counts alone until it syncs, so the most guesses for one hand-off is about tries × (devices + 1) × codes: 5 × 3 × 5 = 75 in a million with two devices. Simultaneous guesses on different grants may each pass a window limit once.
 
+## When a code locks
+
+`access_grants.code_locked` leaves with the commit that locked a hand-over code. The recipient hears that somebody typed wrong codes and that support will call. Support gets a task. A code that follows an earlier one is sent with `is_another`, so that the text can end with what to do when they have the parcel already.
+
 ## Left for later
 
 - No route redeems a code online. A phone checks what it was sent.

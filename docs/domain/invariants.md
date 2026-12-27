@@ -93,6 +93,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I84 | A parcel that somebody took in is counted where it is, also when its seller had cancelled it | `Parcel.collect_after_cancel`; the consumer that frees the place looks again | `test_a_box_taken_in_while_its_seller_cancelled_is_counted_and_comes_home_free` | P18 |
 | I85 | A record that was honest applies however late the one before it comes, unless a person decided | `Applier._recheck` | `test_honest_records_settle_by_themselves_however_late_the_missing_one_comes`, `test_what_a_person_has_decided_is_not_judged_again` | P18 |
 | I86 | Whoever registered a seller does not let it in | `Organisation.decide` | `test_whoever_registered_a_seller_does_not_also_let_it_in` | P09 |
+| I87 | A parcel that nothing happens to, and a recipient whose code is locked, become a task with a last day, until it is over | `Alerts.standing_still`, `Alerts.code_locked`; one open task of a kind for a parcel (partial unique index) | `test_a_parcel_that_stands_still_becomes_a_task_once_and_again`, `test_every_state_that_can_last_has_a_limit`, `test_a_locked_code_reaches_the_buyer_and_support_within_the_hour`, `test_whoever_types_wrong_codes_does_not_hold_a_shelf_for_ever` | P37 |
 | I82 | A parcel on its way back never waits for its recipient | `is_arrival` and `_landed` look at the open return leg | `test_a_parcel_going_back_is_not_announced_to_the_buyer_when_it_reaches_the_shop` | P18 |
 
 ## Pilot rules

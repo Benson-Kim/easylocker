@@ -237,6 +237,11 @@ class FakePayments:
         return self.statuses.get(parcel_id) == "CONFIRMED"
 
 
+class FakeCodes:
+    def holds_time_still(self, parcel_id: UUID) -> bool:
+        return False
+
+
 class FakeVisits:
     def visits(self) -> VisitRules:
         return VisitRules(3, timedelta(0))
@@ -249,6 +254,7 @@ class FakeArrivals:
 
 @dataclass(frozen=True)
 class FakePartners:
+    codes: FakeCodes = field(default_factory=FakeCodes)
     visit_rules: FakeVisits = field(default_factory=FakeVisits)
     arrivals: FakeArrivals = field(default_factory=FakeArrivals)
     quotes: FakeQuotes = field(default_factory=FakeQuotes)

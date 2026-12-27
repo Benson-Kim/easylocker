@@ -118,9 +118,9 @@ class CustodyException:
         self._end(ruling, resolution, person, now)
 
     def settle_itself(self, now: datetime) -> None:
-        """What was missing has come, so nobody has to decide any more."""
+        """What was missing has come, or what stood still has moved, so nobody has to decide."""
         self._require_unresolved()
-        self._end(Ruling.SETTLED, "The missing record arrived.", None, now)
+        self._end(Ruling.SETTLED, "Nothing is left to decide.", None, now)
 
     def gap_closed(self, resolution: str, person: UUID, now: datetime) -> None:
         self._require_unresolved()

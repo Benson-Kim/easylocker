@@ -9,6 +9,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.features.access_grants.consumers import GrantDelivery, access_grant_consumers
+from app.features.access_grants.events import CODE_LOCKED
 from app.features.access_grants.ports import CodeMessage
 from app.features.access_grants.wiring import EXPIRE_OVERDUE
 from app.features.custody.consumers import custody_consumers
@@ -40,9 +41,13 @@ class Inbox:
     """The people who receive codes. Nobody else ever sees one."""
 
     messages: list[CodeMessage] = field(default_factory=list)
+    locked: list[str] = field(default_factory=list)
 
     def send(self, message: CodeMessage, *, message_id: UUID, timeout: timedelta) -> None:
         self.messages.append(message)
+
+    def tell_locked(self, parcel_id: UUID, *, message_id: UUID, timeout: timedelta) -> None:
+        self.locked.append(str(parcel_id))
 
     def codes(self, parcel: str, purpose: str) -> list[str]:
         return [
@@ -162,7 +167,7 @@ class Road:
         self._consumers = Consumers(
             [
                 *parcel_consumers(service.app.state.parcel_partners, LoggedNotices),
-                *custody_consumers(service.app.state.custody_partners),
+                *custody_consumers(service.app.state.custody_partners, code_locked=CODE_LOCKED),
                 *access_grant_consumers(lambda: delivery),
             ]
         )
@@ -176,7 +181,7 @@ class Road:
         transactions = Transactions(sessions, self._consumers)
         lanes = [
             LaneWorker(transactions, self._consumers, self.service.clock, lane=lane)
-            for lane in (Lane.DEFAULT, Lane.CODE)
+            for lane in (Lane.DEFAULT, Lane.CODE, Lane.MESSAGE)
         ]
         while any([worker.deliver_next() for worker in lanes]):
             pass

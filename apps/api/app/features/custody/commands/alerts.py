@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from app.features.custody.domain.exception import CustodyException, ExceptionKind
-from app.features.custody.ports import EventLog, Exceptions, Grants, Outcomes, RulesInForce
+from app.features.custody.ports import EventLog, Exceptions, Grants, Outcomes, RulesInForce, Watched
 from app.features.devices.commands import DeviceLogs
 from app.shared.request_context import RequestContext
 
@@ -17,6 +17,7 @@ class Alerts:
         outcomes: Outcomes,
         exceptions: Exceptions,
         grants: Grants,
+        watched: Watched,
         rules: RulesInForce,
     ) -> None:
         self._context = context
@@ -25,6 +26,7 @@ class Alerts:
         self._outcomes = outcomes
         self._exceptions = exceptions
         self._grants = grants
+        self._watched = watched
         self._rules = rules
 
     def gap(self, device_id: UUID) -> bool:
@@ -60,6 +62,50 @@ class Alerts:
                 device_event_ids=(event_id,),
             )
         )
+
+    def code_locked(self, parcel_id: UUID) -> bool:
+        """The recipient cannot get the parcel until somebody has spoken to them."""
+        now = self._context.now()
+        if not self._watched.has_no_code(parcel_id):
+            return False
+        return self._exceptions.add(
+            CustodyException.open(
+                ExceptionKind.CODE_LOCKED,
+                now,
+                parcel_id=parcel_id,
+                due_at=now + self._rules.at(now).answer_locked_within,
+            )
+        )
+
+    def standing_still(self, parcel_id: UUID, status: str) -> bool:
+        """Raised again after the same time, when somebody looked and it still stands there."""
+        now, kind = self._context.now(), ExceptionKind.STANDING_STILL
+        if self._exceptions.raised_since(parcel_id, kind, now - self._watched.longest_in(status)):
+            return False
+        return self._exceptions.add(
+            CustodyException.open(
+                kind,
+                now,
+                parcel_id=parcel_id,
+                detail=status,
+                due_at=now + self._rules.at(now).decide_within,
+            )
+        )
+
+    def settle_if_over(self, exception_id: UUID) -> bool:
+        """A task about a parcel ends by itself when the parcel moved or the code was replaced."""
+        found = self._exceptions.lock(exception_id)
+        if found is None or found.resolved_at is not None or found.parcel_id is None:
+            return False
+        if found.kind is ExceptionKind.CODE_LOCKED:
+            is_over = not self._watched.has_no_code(found.parcel_id)
+        else:
+            is_over = self._watched.moved_since(found.parcel_id, found.created_at)
+        if is_over:
+            before = found.version
+            found.settle_itself(self._context.now())
+            self._exceptions.save(found, before)
+        return is_over
 
     def device_revoked(self, device_id: UUID) -> None:
         """Whoever has the device now finds that no code it was sent opens anything."""

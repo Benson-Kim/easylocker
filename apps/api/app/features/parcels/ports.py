@@ -288,6 +288,12 @@ class PaymentStandings(Protocol):
         """The seller has the recipient's money, by their own word."""
 
 
+class CodeStandings(Protocol):
+    def holds_time_still(self, parcel_id: UUID) -> bool:
+        """The recipient has no code that works, because somebody typed too many wrong ones, and
+        support has not had enough time yet to give them another."""
+
+
 class RecipientStandings(Protocol):
     def must_prepay(self, phone: str) -> bool: ...
 

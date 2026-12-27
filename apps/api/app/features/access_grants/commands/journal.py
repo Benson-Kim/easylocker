@@ -2,8 +2,8 @@ from typing import Any
 from uuid import UUID
 
 from app.features.access_grants.domain.events import GrantEvent, GrantLocked
-from app.features.access_grants.domain.grant import AccessGrant
-from app.features.access_grants.events import CODE_READY, GRANTS_NEEDED
+from app.features.access_grants.domain.grant import AccessGrant, GrantPurpose
+from app.features.access_grants.events import CODE_LOCKED, CODE_READY, GRANTS_NEEDED
 from app.features.access_grants.ports import AccessGrants, Stored
 from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 
@@ -32,6 +32,10 @@ class GrantJournal:
         self._record(action, stored.grant, version, facts)
         if any(isinstance(event, GrantLocked) for event in events):
             self._record("access_grant.locked", stored.grant, None, {})
+            if stored.grant.scope.purpose is GrantPurpose.HANDOVER:
+                self._outbox.enqueue(
+                    CODE_LOCKED, {}, subject=Subject("parcel", stored.grant.scope.parcel_id)
+                )
         return Stored(stored.grant, stored.holder, version)
 
     def note(self, action: str, grant: AccessGrant, **facts: Any) -> None:
