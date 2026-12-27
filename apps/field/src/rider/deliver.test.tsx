@@ -58,6 +58,22 @@ test("arrive, scan, digits, code, give: one record, and only then does the parce
   expect(world.phone.felt.at(-1)).toBe("RIGHT");
 });
 
+test("the job leaves the list as soon as the server hears of the code, and the name stays until the parcel is given", async () => {
+  let jobs = [peter, brian];
+  const server = sampleServer(() => NOW);
+  const work = async () => answered({ jobs, offers: [], blocked: null }, NOW);
+  const world = await sampleWorld({ server: { ...server, jobs: { ...server.jobs, work } } });
+  const app = await withParcelInHand(world);
+  jobs = [brian];
+  await typeProof(app);
+  await app.see("Now give it to Peter");
+  await app.settle();
+  const again = onScreen(world, world.restarted());
+  await again.see("Does Peter have the parcel?");
+  await again.press("Yes, Peter has it");
+  await again.see("Handed over");
+});
+
 test("another customer's parcel is refused before a code can be typed, and nobody is named", async () => {
   const world = await sampleWorld();
   const app = await atPetersDoor(world);

@@ -74,6 +74,9 @@ export interface RiderDeskOptions {
 
 const TIME = "work_time";
 const WORK = "work";
+const OWN_JOBS = "own_jobs";
+
+type KnownWork = Extract<Answer<Work>, { readonly state: "OK" }>;
 
 /** Joins the phone's own records with what the server last said, and tells the screens. */
 export class RiderDesk {
@@ -86,6 +89,8 @@ export class RiderDesk {
   private readonly listeners = new Set<() => void>();
   private view: DeskView = NOTHING_YET;
   private waking: Promise<void> | null = null;
+  /** Jobs that left the list while the parcel is still in this person's hand. */
+  private ownJobs: readonly Job[] = [];
 
   constructor(private readonly options: RiderDeskOptions) {
     const { core, records, rider } = options;
@@ -257,17 +262,37 @@ export class RiderDesk {
     const { records, server } = this.options;
     const work = await server.jobs.work().catch((): Answer<Work> => ({ state: "UNKNOWN" }));
     if (work.state === "OK") {
+      await this.keepOwnJobs(work.value.jobs).catch(() => undefined);
       await records.write("app_state", WORK, work).catch(() => undefined);
       await this.learn(work.value.jobs.flatMap(({ parcels }) => parcels)).catch(() => undefined);
       return this.update({ work });
     }
     const kept =
       work.state === "NO_NETWORK"
-        ? await records
-            .read<Extract<Answer<Work>, { state: "OK" }>>("app_state", WORK)
-            .catch(() => null)
+        ? await records.read<KnownWork>("app_state", WORK).catch(() => null)
         : null;
     this.update({ work: kept === null ? work : answered(kept.value, kept.asOfMs) });
+  }
+
+  /**
+   * The server ends a job as soon as it hears of the code. The name and the place are still needed
+   * until the parcel is out of the hand, also after a restart, and not longer.
+   */
+  private async keepOwnJobs(now: readonly Job[]): Promise<void> {
+    const { records } = this.options;
+    const { held, toGive } = await this.book.read();
+    const inHand = new Set([...held, ...toGive].map(({ parcelId }) => parcelId));
+    const isListed = (parcelId: string) =>
+      now.some(({ parcels }) => parcels.some((one) => one.parcelId === parcelId));
+    const before = await records.read<KnownWork>("app_state", WORK);
+    const own = (await records.read<{ jobs: readonly Job[] }>("app_state", OWN_JOBS))?.jobs ?? [];
+    const gone = [...(before?.value.jobs ?? []), ...own].filter(({ kind, parcels }) =>
+      parcels.some(
+        ({ parcelId }) => kind === "DELIVER" && inHand.has(parcelId) && !isListed(parcelId),
+      ),
+    );
+    this.ownJobs = [...new Map(gone.map((job) => [job.id, job])).values()];
+    await records.write("app_state", OWN_JOBS, { jobs: this.ownJobs });
   }
 
   /** Numbers stay readable on the phone after the job has left the list. */
@@ -304,7 +329,10 @@ export class RiderDesk {
 
   private heldOf(custody: Custody): Held {
     const { parcelId } = custody;
-    const job = this.jobOf(parcelId);
+    const job =
+      this.jobOf(parcelId) ??
+      this.ownJobs.find(({ parcels }) => parcels.some((one) => one.parcelId === parcelId)) ??
+      null;
     const isDelivery = job?.kind === "DELIVER";
     const parcel = job?.parcels.find((one) => one.parcelId === parcelId);
     return {
