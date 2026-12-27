@@ -63,6 +63,9 @@ export type Settlement =
 /** Service */
 export type Service = "same_day" | "next_day" | "standard";
 
+/** SentTo */
+export type SentTo = "recipient" | "earlier_recipient" | "seller" | "person";
+
 /** Ruling */
 export type Ruling =
   | "accepted"
@@ -380,6 +383,7 @@ export type ExceptionKind =
   | "phone_on_hold"
   | "left_with_parcels"
   | "rider_silent"
+  | "released_in_fault"
   | "message_not_delivered";
 
 /** DocumentKind */
@@ -821,17 +825,14 @@ export interface AttemptItem {
   /** Answered At */
   answered_at: string | null;
   because: Failure | null;
-  /**
-   * Number Ends In
-   * The last two digits of the number it went to.
-   */
-  number_ends_in: string | null;
   /** Parts */
   parts: number | null;
   /** Provider */
   provider: string;
   /** Reported At */
   reported_at: string | null;
+  /** Whose number it went to, never which. earlier_recipient is the number the parcel had before it was corrected. */
+  sent_to: SentTo;
   /**
    * Started At
    * @format date-time
@@ -1223,6 +1224,8 @@ export interface CorrectionView {
    * @format date-time
    */
   happened_at: string;
+  /** Holders */
+  holders: NamedHolderView[];
   /**
    * Id
    * @format uuid
@@ -1851,6 +1854,11 @@ export interface ExceptionView {
   /** First Missing */
   first_missing: number | null;
   /**
+   * Holders
+   * Everyone the events name as giver or taker, once each, to show by name.
+   */
+  holders: NamedHolderView[];
+  /**
    * Id
    * @format uuid
    */
@@ -1972,6 +1980,11 @@ export interface GrantPage {
  * `unconfirmed` means only one side has reported it so far.
  */
 export interface HandoffView {
+  /**
+   * Correction Id
+   * Set when no device reported this: two people of support wrote it down later.
+   */
+  correction_id: string | null;
   /** `person` is set only for someone of your own organisation. */
   from_party: PartyView;
   /** Movement */
@@ -2376,6 +2389,24 @@ export interface MoneyItem {
   amount: string;
   /** Currency */
   currency: string;
+}
+
+/** NamedHolderView */
+export interface NamedHolderView {
+  /** Area */
+  area: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Kind */
+  kind: string;
+  /**
+   * Name
+   * Null for a recipient and for a rider.
+   */
+  name: string | null;
 }
 
 /** NewAddress */
@@ -2986,25 +3017,6 @@ export interface OrganisationView {
   updated_at: string;
   /** Version */
   version: number;
-}
-
-/**
- * OwnParcel
- * What a recipient without an account knows: the number in our message and the end of the
- * phone number it came to.
- */
-export interface OwnParcel {
-  /**
-   * Phone Ends In
-   * @pattern ^[0-9]{4}$
-   */
-  phone_ends_in: string;
-  /**
-   * Tracking Number
-   * @minLength 13
-   * @maxLength 20
-   */
-  tracking_number: string;
 }
 
 /** Pairing */
@@ -3793,35 +3805,6 @@ export interface PositionModel {
    * @max 180
    */
   longitude: number;
-}
-
-/** PreferenceChosen */
-export interface PreferenceChosen {
-  language: Language;
-  /** Stopped */
-  stopped: Kind[];
-}
-
-/** PreferenceRequest */
-export interface PreferenceRequest {
-  language: Language;
-  /**
-   * Phone Ends In
-   * @pattern ^[0-9]{4}$
-   */
-  phone_ends_in: string;
-  /**
-   * Stopped
-   * coming, last_day and late can be stopped. What is needed to get the parcel is sent all the same.
-   * @maxItems 10
-   */
-  stopped?: Kind[];
-  /**
-   * Tracking Number
-   * @minLength 13
-   * @maxLength 20
-   */
-  tracking_number: string;
 }
 
 /** PresentMember */
@@ -4779,22 +4762,6 @@ export interface SentEventResult {
   reason: string | null;
   /** Sequence */
   sequence: number | null;
-}
-
-/** SentItem */
-export interface SentItem {
-  kind: Kind;
-  /**
-   * Sent At
-   * @format date-time
-   */
-  sent_at: string;
-}
-
-/** SentMessages */
-export interface SentMessages {
-  /** Items */
-  items: SentItem[];
 }
 
 /** SentPassword */
@@ -9348,52 +9315,6 @@ export namespace Recipient {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = ContactView;
-  }
-
-  /**
-   * @description For every later message to the number of this parcel.
-   * @tags messages
-   * @name ChooseMessagesRecipientMessagePreferencesPut
-   * @summary Choose Messages
-   * @request PUT:/recipient/message-preferences
-   */
-  export namespace ChooseMessagesRecipientMessagePreferencesPut {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = PreferenceRequest;
-    export type RequestHeaders = {
-      /**
-       * Idempotency-Key
-       * @minLength 16
-       * @maxLength 128
-       * @pattern ^[A-Za-z0-9_-]+$
-       */
-      "idempotency-key": string;
-    };
-    export type ResponseBody = PreferenceChosen;
-  }
-
-  /**
-   * @description For "is this SMS real?": when we wrote about this parcel and what kind of message it was. Never what it said. At most the last twenty.
-   * @tags messages
-   * @name ListSentToMeRecipientSentMessagesPost
-   * @summary List Sent To Me
-   * @request POST:/recipient/sent-messages
-   */
-  export namespace ListSentToMeRecipientSentMessagesPost {
-    export type RequestParams = {};
-    export type RequestQuery = {};
-    export type RequestBody = OwnParcel;
-    export type RequestHeaders = {
-      /**
-       * Idempotency-Key
-       * @minLength 16
-       * @maxLength 128
-       * @pattern ^[A-Za-z0-9_-]+$
-       */
-      "idempotency-key": string;
-    };
-    export type ResponseBody = SentMessages;
   }
 }
 

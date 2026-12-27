@@ -1,7 +1,7 @@
 """Every message is a row before it is sent, with each try and what became of it
 
-Revision ID: 0033
-Revises: 0032
+Revision ID: 0034
+Revises: 0033
 """
 
 import sqlalchemy as sa
@@ -10,8 +10,8 @@ from sqlalchemy.dialects import postgresql
 
 from app.shared.table_access import allow_delete, allow_insert_update
 
-revision = "0033"
-down_revision = "0032"
+revision = "0034"
+down_revision = "0033"
 branch_labels = None
 depends_on = None
 
@@ -41,7 +41,7 @@ TASKS = (
     " 'wrong_device', 'after_terminal', 'wrong_state', 'bad_time', 'quarantined',"
     " 'unconfirmed', 'contents_unknown', 'sequence_gap', 'missing_events', 'put_back',"
     " 'collected_after_cancel', 'code_locked', 'standing_still', 'phone_on_hold',"
-    " 'left_with_parcels', 'rider_silent'"
+    " 'left_with_parcels', 'rider_silent', 'released_in_fault'"
 )
 ONE_AT_A_TIME = "'code_locked', 'standing_still'"
 NEW_TASK = "'message_not_delivered'"

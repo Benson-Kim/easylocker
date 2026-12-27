@@ -30,7 +30,9 @@ class Locations(Protocol):
 class Outages(Protocol):
     """While a location cannot be relied on. The caller holds the location's lock."""
 
-    def keep_open(self, location_id: UUID, now: datetime, *, told: bool) -> UUID | None:
+    def keep_open(
+        self, location_id: UUID, now: datetime, *, told: bool, faulty: bool
+    ) -> UUID | None:
         """One is open at a time. Its id when people have to be told now, else None."""
 
     def close(self, location_id: UUID, now: datetime) -> UUID | None:

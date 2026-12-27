@@ -809,18 +809,6 @@
               }
             ]
           },
-          "number_ends_in": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The last two digits of the number it went to.",
-            "title": "Number Ends In"
-          },
           "parts": {
             "anyOf": [
               {
@@ -848,6 +836,10 @@
             ],
             "title": "Reported At"
           },
+          "sent_to": {
+            "$ref": "#/components/schemas/SentTo",
+            "description": "Whose number it went to, never which. earlier_recipient is the number the parcel had before it was corrected."
+          },
           "started_at": {
             "format": "date-time",
             "title": "Started At",
@@ -861,7 +853,7 @@
           "provider",
           "status",
           "because",
-          "number_ends_in",
+          "sent_to",
           "parts",
           "started_at",
           "answered_at",
@@ -1629,6 +1621,13 @@
             "title": "Happened At",
             "type": "string"
           },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/NamedHolderView"
+            },
+            "title": "Holders",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1677,7 +1676,8 @@
           "written_by",
           "created_at",
           "applied_at",
-          "applied_by"
+          "applied_by",
+          "holders"
         ],
         "title": "CorrectionView",
         "type": "object"
@@ -3323,6 +3323,7 @@
           "phone_on_hold",
           "left_with_parcels",
           "rider_silent",
+          "released_in_fault",
           "message_not_delivered"
         ],
         "title": "ExceptionKind",
@@ -3463,6 +3464,14 @@
             ],
             "title": "First Missing"
           },
+          "holders": {
+            "description": "Everyone the events name as giver or taker, once each, to show by name.",
+            "items": {
+              "$ref": "#/components/schemas/NamedHolderView"
+            },
+            "title": "Holders",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3591,7 +3600,8 @@
           "due_at",
           "person_id",
           "created_at",
-          "events"
+          "events",
+          "holders"
         ],
         "title": "ExceptionView",
         "type": "object"
@@ -3818,6 +3828,19 @@
       "HandoffView": {
         "description": "`unconfirmed` means only one side has reported it so far.",
         "properties": {
+          "correction_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when no device reported this: two people of support wrote it down later.",
+            "title": "Correction Id"
+          },
           "from_party": {
             "$ref": "#/components/schemas/PartyView"
           },
@@ -3854,7 +3877,8 @@
           "occurred_at",
           "recorded_at",
           "unconfirmed",
-          "on_paper"
+          "on_paper",
+          "correction_id"
         ],
         "title": "HandoffView",
         "type": "object"
@@ -4956,6 +4980,50 @@
           "currency"
         ],
         "title": "MoneyItem",
+        "type": "object"
+      },
+      "NamedHolderView": {
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a recipient and for a rider.",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "area"
+        ],
+        "title": "NamedHolderView",
         "type": "object"
       },
       "NewAddress": {
@@ -6310,29 +6378,6 @@
           "updated_at"
         ],
         "title": "OrganisationView",
-        "type": "object"
-      },
-      "OwnParcel": {
-        "additionalProperties": false,
-        "description": "What a recipient without an account knows: the number in our message and the end of the\nphone number it came to.",
-        "properties": {
-          "phone_ends_in": {
-            "pattern": "^[0-9]{4}$",
-            "title": "Phone Ends In",
-            "type": "string"
-          },
-          "tracking_number": {
-            "maxLength": 20,
-            "minLength": 13,
-            "title": "Tracking Number",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tracking_number",
-          "phone_ends_in"
-        ],
-        "title": "OwnParcel",
         "type": "object"
       },
       "Pairing": {
@@ -8491,61 +8536,6 @@
         "title": "PositionModel",
         "type": "object"
       },
-      "PreferenceChosen": {
-        "properties": {
-          "language": {
-            "$ref": "#/components/schemas/Language"
-          },
-          "stopped": {
-            "items": {
-              "$ref": "#/components/schemas/Kind"
-            },
-            "title": "Stopped",
-            "type": "array"
-          }
-        },
-        "required": [
-          "language",
-          "stopped"
-        ],
-        "title": "PreferenceChosen",
-        "type": "object"
-      },
-      "PreferenceRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "language": {
-            "$ref": "#/components/schemas/Language"
-          },
-          "phone_ends_in": {
-            "pattern": "^[0-9]{4}$",
-            "title": "Phone Ends In",
-            "type": "string"
-          },
-          "stopped": {
-            "description": "coming, last_day and late can be stopped. What is needed to get the parcel is sent all the same.",
-            "items": {
-              "$ref": "#/components/schemas/Kind"
-            },
-            "maxItems": 10,
-            "title": "Stopped",
-            "type": "array"
-          },
-          "tracking_number": {
-            "maxLength": 20,
-            "minLength": 13,
-            "title": "Tracking Number",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tracking_number",
-          "phone_ends_in",
-          "language"
-        ],
-        "title": "PreferenceRequest",
-        "type": "object"
-      },
       "PresentMember": {
         "additionalProperties": false,
         "properties": {
@@ -10693,40 +10683,6 @@
         "title": "SentEventResult",
         "type": "object"
       },
-      "SentItem": {
-        "properties": {
-          "kind": {
-            "$ref": "#/components/schemas/Kind"
-          },
-          "sent_at": {
-            "format": "date-time",
-            "title": "Sent At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "sent_at"
-        ],
-        "title": "SentItem",
-        "type": "object"
-      },
-      "SentMessages": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SentItem"
-            },
-            "title": "Items",
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "title": "SentMessages",
-        "type": "object"
-      },
       "SentPassword": {
         "additionalProperties": false,
         "properties": {
@@ -10786,6 +10742,16 @@
         ],
         "title": "SentPhone",
         "type": "object"
+      },
+      "SentTo": {
+        "enum": [
+          "recipient",
+          "earlier_recipient",
+          "seller",
+          "person"
+        ],
+        "title": "SentTo",
+        "type": "string"
       },
       "SentToSeller": {
         "properties": {
@@ -24410,158 +24376,6 @@
           }
         },
         "summary": "Show Contact",
-        "tags": [
-          "messages"
-        ]
-      }
-    },
-    "/recipient/message-preferences": {
-      "put": {
-        "description": "For every later message to the number of this parcel.",
-        "operationId": "choose_messages_recipient_message_preferences_put",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "idempotency-key",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 16,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "title": "Idempotency-Key",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PreferenceRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PreferenceChosen"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The body is over 262144 bytes."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Default Response"
-          }
-        },
-        "summary": "Choose Messages",
-        "tags": [
-          "messages"
-        ]
-      }
-    },
-    "/recipient/sent-messages": {
-      "post": {
-        "description": "For \"is this SMS real?\": when we wrote about this parcel and what kind of message it was.\nNever what it said. At most the last twenty.",
-        "operationId": "list_sent_to_me_recipient_sent_messages_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "idempotency-key",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 16,
-              "pattern": "^[A-Za-z0-9_-]+$",
-              "title": "Idempotency-Key",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OwnParcel"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SentMessages"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The body is over 262144 bytes."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Default Response"
-          }
-        },
-        "summary": "List Sent To Me",
         "tags": [
           "messages"
         ]

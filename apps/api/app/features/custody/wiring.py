@@ -30,7 +30,9 @@ from app.features.custody.ports import (
     ApplyFaultError,
     Compartments,
     CustodyRules,
+    Faults,
     Grants,
+    HolderNames,
     KnownHolders,
     PaperCodes,
     Parcels,
@@ -78,6 +80,8 @@ class CustodyPartners:
     compartments: Callable[[Session], Compartments]
     two_people: Callable[[UnitOfWork], TwoPeople]
     holders: Callable[[Session, datetime], KnownHolders]
+    faults: Callable[[Session], Faults]
+    names: Callable[[Session, datetime], HolderNames]
     watched: Callable[[Session, datetime], Watched]
     people: Callable[[UnitOfWork], WatchedPeople]
 
@@ -152,6 +156,7 @@ def applier(
             outcomes=SqlOutcomes(session),
             chain=SqlChain(session),
             exceptions=SqlExceptions(session),
+            faults=partners.faults(session),
             movements=_movements(uow, partners),
             rules=rules or _rules(uow),
             savepoint=session.begin_nested,
@@ -232,8 +237,10 @@ def whom_to_call(
     return partners.people(uow).to_call(found.person_id)
 
 
-def exception_queries(session: Session) -> ExceptionQueries:
-    return ExceptionQueries(session, CustodyPolicy())
+def exception_queries(
+    session: Session, partners: CustodyPartners, now: datetime
+) -> ExceptionQueries:
+    return ExceptionQueries(session, CustodyPolicy(), partners.names(session, now))
 
 
 def sync(

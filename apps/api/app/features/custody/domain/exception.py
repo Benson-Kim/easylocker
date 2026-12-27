@@ -29,6 +29,7 @@ class ExceptionKind(str, Enum):
     PHONE_ON_HOLD = "phone_on_hold"
     LEFT_WITH_PARCELS = "left_with_parcels"
     RIDER_SILENT = "rider_silent"
+    RELEASED_IN_FAULT = "released_in_fault"
     MESSAGE_NOT_DELIVERED = "message_not_delivered"
 
 

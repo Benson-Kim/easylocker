@@ -166,3 +166,56 @@ def test_what_was_handed_over_all_the_same_is_still_written_down(trip, place) ->
     trip.shop.enter(parcel, trip.road.code(parcel, "handover"))
     trip.shop.sync()
     assert trip.road.parcel(parcel)["status"] == "DELIVERED"
+
+
+def released(trip, parcel):
+    support = trip.market.service.join(trip.market.admin, "support")
+    path = f"/custody-exceptions?parcel_id={parcel}&kind=released_in_fault"
+    return support, done(support.get(path))["items"]
+
+
+def test_what_a_faulty_place_gave_out_stands_and_somebody_looks_at_it(trip, place) -> None:
+    parcel = trip.at_point(trip.book())
+    code = trip.road.code(parcel, "handover")
+    place.step("report-fault")
+    trip.clock.advance(timedelta(minutes=5))
+    trip.shop.enter(parcel, code)
+    assert trip.shop.sync()[-1] == ("APPLIED", None)
+
+    assert trip.road.status(parcel) == "DELIVERED"
+    support, [task] = released(trip, parcel)
+    assert task["due_at"] is not None
+    path = f"/custody-exceptions/{task['id']}/resolve"
+    body = {"version": task["version"], "resolution": "Called her, she has it"}
+    refused = support.send("POST", path, {**body, "ruling": "rejected"})
+    assert refused.status_code == 422
+    done(support.send("POST", path, {**body, "ruling": "noted"}))
+    assert trip.road.status(parcel) == "DELIVERED"
+
+
+def test_what_was_given_out_before_or_after_the_fault_is_no_task(trip, place) -> None:
+    early, late = (trip.at_point(trip.book()) for _ in range(2))
+    codes = {parcel: trip.road.code(parcel, "handover") for parcel in (early, late)}
+    trip.shop.has_network = False
+    trip.shop.enter(early, codes[early])
+    trip.clock.advance(timedelta(minutes=5))
+    place.step("report-fault")
+    trip.clock.advance(timedelta(minutes=5))
+    place.step("clear-fault")
+    trip.clock.advance(timedelta(minutes=5))
+    trip.shop.enter(late, codes[late])
+    trip.shop.has_network = True
+    trip.shop.sync()
+
+    for parcel in (early, late):
+        assert trip.road.status(parcel) == "DELIVERED"
+        assert released(trip, parcel)[1] == []
+
+
+def test_carrying_parcels_away_from_a_faulty_place_is_no_task(trip, place) -> None:
+    parcel = trip.at_point(trip.book())
+    place.step("report-fault")
+    trip.clock.advance(timedelta(minutes=5))
+    trip.rider.take(parcel, trip.shop.holder)
+    trip.rider.sync()
+    assert released(trip, parcel)[1] == []
