@@ -53,7 +53,7 @@ async function visit(
   });
   const { port, cookie: kept } = serverPort({
     request,
-    settings,
+    settings: () => settings,
     fetch: send,
     now: NOW,
     newKey: () => "new-key",

@@ -18,7 +18,8 @@ type Glimpse = MyParcel.GlimpseMyParcelGlimpseGet.ResponseBody;
 
 export interface ServerTools {
   request: Request;
-  settings: ProxySettings;
+  /** Read when the first call is made, because some pages make none. */
+  settings: () => ProxySettings;
   fetch: typeof fetch;
   now: number;
   newKey: () => string;
@@ -51,7 +52,7 @@ function tokenIn(request: Request): string | null {
  * server and the browser's cookie, where no script can read it.
  */
 export function serverPort(tools: ServerTools) {
-  const { request, settings, fetch: send, now, newKey, linkToken } = tools;
+  const { request, fetch: send, now, newKey, linkToken } = tools;
   const before = tokenIn(request);
   let token = before;
 
@@ -61,6 +62,7 @@ export function serverPort(tools: ServerTools) {
     body?: object,
     key = newKey(),
   ): Promise<Body> {
+    const settings = tools.settings();
     const isWrite = method === "POST";
     const headers = new Headers({ Accept: "application/json" });
     if (token) headers.set("Authorization", `Bearer ${token}`);

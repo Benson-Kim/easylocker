@@ -23,7 +23,7 @@ async function answer(
   const newKey = () => crypto.randomUUID();
   const { port, cookie } = serverPort({
     request,
-    settings: proxySettings(process.env),
+    settings: () => proxySettings(process.env),
     fetch: (...asked) => fetch(...asked),
     now,
     newKey,

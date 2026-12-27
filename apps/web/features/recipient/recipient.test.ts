@@ -144,11 +144,11 @@ describe("the public address", () => {
     }
   });
 
-  test("is open once a deployment asks for it, and shows no parcel to a stranger", async () => {
+  test("needs no server until somebody looks for a parcel", async () => {
     vi.stubEnv("RECIPIENT_PAGES", "on");
-    vi.stubEnv("API_BASE_URL", "http://api.test");
-    vi.stubEnv("WEB_ORIGIN", "https://example.test");
+    vi.stubEnv("API_BASE_URL", undefined);
     expect((await visit("GET")).status).toBe(200);
+    expect((await visit("GET", ["is-this-sms-real"])).status).toBe(200);
     expect((await visit("GET", ["nowhere"])).status).toBe(404);
     expect((await visit("GET", ["parcel"])).headers.get("location")).toBe("/my-parcel");
     const { html } = await open("find", { fields: LOOKING });
