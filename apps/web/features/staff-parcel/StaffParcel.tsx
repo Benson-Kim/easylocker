@@ -10,7 +10,7 @@ import { Notice } from "../../components/Notice";
 import { Section } from "../../components/Section";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
-import { HiddenPhone } from "../../components/staff/HiddenPhone";
+import { HiddenPhone } from "../../components/HiddenPhone";
 import { NoteField } from "../../components/staff/NoteField";
 import { OffWhy } from "../../components/staff/OffWhy";
 import { RecordPage } from "../../components/staff/RecordPage";

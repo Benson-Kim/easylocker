@@ -23,6 +23,7 @@ import { AsOf } from "../../components/AsOf";
 import { ButtonLink } from "../../components/ButtonLink";
 import { DetailList } from "../../components/DetailList";
 import { FailureState } from "../../components/FailureState";
+import { HiddenPhone } from "../../components/HiddenPhone";
 import { moveTo } from "../../components/moveTo";
 import { Notice } from "../../components/Notice";
 import { BackLink, PageHeader } from "../../components/PageHeader";
@@ -122,7 +123,17 @@ function RecipientSection({ screen }: { screen: ParcelScreen }) {
   };
   return (
     <Section title={t("parcel.recipient")}>
-      <DetailList items={hours ? [...screen.recipient, hours] : screen.recipient} />
+      <DetailList
+        items={[
+          { label: t("parcel.recipient.name"), value: screen.recipientName },
+          {
+            label: t("parcel.recipient.phone"),
+            value: <HiddenPhone phone={screen.recipientPhone} />,
+          },
+          ...screen.recipient,
+          ...(hours ? [hours] : []),
+        ]}
+      />
       {screen.placeStatus ? (
         <p>
           <StatusTag domain="location" code={screen.placeStatus} />

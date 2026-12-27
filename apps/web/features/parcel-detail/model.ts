@@ -1,7 +1,6 @@
 import type { DetailItem } from "../../components/DetailList";
 import type { MutationState } from "../../lib/api/useMutation";
 import { type HoursLine, openingHoursLines } from "../../lib/format/openingHours";
-import { formatPhone } from "../../lib/format/phone";
 import { sizeWords, weightWords, priceLineLabel } from "../../lib/format/parcel";
 import { placeLine } from "../../lib/format/place";
 import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
@@ -99,8 +98,6 @@ function recipientItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
   const parts = address ? [address.text, address.landmark] : [name, place?.area];
   const where = placeLine(...parts);
   return [
-    { label: t("parcel.recipient.name"), value: recipient.name },
-    { label: t("parcel.recipient.phone"), value: formatPhone(recipient.phone) },
     ...(recipient.email ? [{ label: t("parcel.recipient.email"), value: recipient.email }] : []),
     { label: t(destinationLabels[destination.kind]), value: where || "–" },
   ];
@@ -138,6 +135,9 @@ function priceItems({ price }: ParcelDetails, { t }: Words): DetailItem[] {
 export interface ParcelScreen {
   code: string;
   status: string;
+  recipientName: string;
+  /** Shown only once somebody asks for it. */
+  recipientPhone: string;
   recipient: DetailItem[];
   hours: HoursLine[];
   placeStatus: string | null;
@@ -185,6 +185,8 @@ export function parcelScreen(
   return {
     code: formatTrackingNumber(parcel.trackingNumber),
     status: parcel.status,
+    recipientName: parcel.recipient.name,
+    recipientPhone: parcel.recipient.phone,
     recipient: recipientItems(parcel, words),
     hours: place ? openingHoursLines(place.hours, words.language) : [],
     placeStatus:

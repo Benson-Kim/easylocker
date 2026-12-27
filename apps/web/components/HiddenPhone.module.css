@@ -1,0 +1,6 @@
+.line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--el-space-xs);
+  align-items: center;
+}

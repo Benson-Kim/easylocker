@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import { ConflictField } from "../../components/ConflictField";
 import { Field } from "../../components/Field";
+import { HiddenPhone } from "../../components/HiddenPhone";
 import { PartFailed } from "../../components/PartFailed";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { formatPhone, phoneInField } from "../../lib/format/phone";
@@ -55,13 +56,11 @@ function PickerList({
       {state.kind === "ready" ? (
         <ul className={styles.pick}>
           {state.value.items.map((recipient) => (
-            <li key={recipient.id}>
+            <li key={recipient.id} className={styles.pickRow}>
               <button type="button" className={styles.pickButton} onClick={() => onPick(recipient)}>
-                <span className={styles.optionWords}>
-                  <span className={styles.strong}>{recipient.name}</span>
-                  <span>{formatPhone(recipient.phone)}</span>
-                </span>
+                <span className={styles.strong}>{recipient.name}</span>
               </button>
+              <HiddenPhone phone={recipient.phone} name={recipient.name} />
             </li>
           ))}
         </ul>

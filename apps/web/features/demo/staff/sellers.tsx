@@ -63,7 +63,7 @@ const details: SellerDetails = {
       version: 1,
       kind: "kyc",
       isPicture: true,
-      sizeKb: 412,
+      sizeKb: 420,
       answer: "pending",
       answeredBy: null,
       endsOn: null,

@@ -333,6 +333,9 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
 
   "error.unreachable.title": "Hatukuweza kufikia mfumo wetu",
   "error.unreachable.body": "Angalia mtandao wako, kisha jaribu tena. Hakuna kilichobadilika.",
+  "phone.show": "Onyesha nambari",
+  "phone.hide": "Ficha nambari",
+  "phone.hidden": "Imefichwa",
   "error.manyParcels.title":
     "Umefungua vifurushi vingi kadiri mtu mmoja anavyoruhusiwa kwa saa moja",
   "error.manyParcels.body":

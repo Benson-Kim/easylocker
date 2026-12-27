@@ -25,8 +25,6 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.never": "Kamwe",
   "staff.yes": "Ndiyo",
   "staff.no": "Hapana",
-  "staff.showNumber": "Onyesha nambari",
-  "staff.hideNumber": "Ficha nambari",
   "staff.endsIn": "Inaishia na {digits}",
   "staff.readRecorded": "Kufungua ukurasa huu kumerekodiwa kwa jina lako.",
   "staff.age.now": "Sasa hivi",

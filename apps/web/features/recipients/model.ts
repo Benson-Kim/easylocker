@@ -66,7 +66,7 @@ export function recipientRow({ id, name, phone, address }: SavedRecipient): Reci
   return {
     key: id,
     name,
-    phone: formatPhone(phone),
+    phone,
     address: addressWords(address),
     editHref: recipientHref(id),
     sendHref: `/book?${new URLSearchParams({ to: id })}`,

@@ -16,7 +16,7 @@ export function labelAdapter(api: ApiClient): LabelPort {
       return {
         asOf: Date.parse(as_of),
         trackingNumber: tracking_number,
-        recipient: { name: recipient.name, phone: recipient.phone },
+        recipient: { name: recipient.name },
         destination: { kind: destination.kind, words: placeLine(...parts) },
         size: {
           lengthMm: size.length_mm,

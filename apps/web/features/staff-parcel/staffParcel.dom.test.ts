@@ -101,8 +101,8 @@ describe("after opening too many parcels", () => {
 describe("reading a parcel", () => {
   test("a phone number is hidden until it is asked for", async () => {
     await open();
-    expect(document.body.textContent).toContain("Ends in 412");
-    expect(document.body.textContent).not.toMatch(/0700\s000\s412/);
+    expect(document.body.textContent).toContain("Hidden");
+    expect(document.body.textContent).not.toContain("412");
     await press(button("Show the number"));
     expect(document.body.textContent).toMatch(/0700\s000\s412/);
   });

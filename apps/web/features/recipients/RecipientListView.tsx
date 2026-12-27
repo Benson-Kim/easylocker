@@ -12,6 +12,7 @@ import { useRef } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { FocusOnShow } from "../../components/FocusOnShow";
+import { HiddenPhone } from "../../components/HiddenPhone";
 import { Notice } from "../../components/Notice";
 import { type NothingToList, PagedView } from "../../components/PagedView";
 import { RowsTable } from "../../components/RowsTable";
@@ -57,7 +58,7 @@ function Rows(props: Omit<RowActionsProps, "row"> & { rows: readonly RecipientRo
         {rows.map((row) => (
           <li key={row.key} className={styles.card}>
             <p className={styles.name}>{row.name}</p>
-            <p>{row.phone}</p>
+            <HiddenPhone phone={row.phone} name={row.name} />
             {row.address ? <p>{row.address}</p> : null}
             <RowActions row={row} {...can} />
           </li>
@@ -67,7 +68,12 @@ function Rows(props: Omit<RowActionsProps, "row"> & { rows: readonly RecipientRo
   }
   const columns: NonNullable<TableProps<RecipientRow>["columns"]> = [
     { key: "name", dataIndex: "name", title: t("parcel.recipient.name"), width: "25%" },
-    { key: "phone", dataIndex: "phone", title: t("parcel.recipient.phone"), width: "20%" },
+    {
+      key: "phone",
+      title: t("parcel.recipient.phone"),
+      width: "20%",
+      render: (_, row) => <HiddenPhone phone={row.phone} name={row.name} />,
+    },
     {
       key: "address",
       title: t("recipients.address"),

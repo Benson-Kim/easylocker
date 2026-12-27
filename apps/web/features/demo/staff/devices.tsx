@@ -46,8 +46,8 @@ const silent: Partial<Device> = {
   ...shop,
   lastHeardAt: DEMO_NOW - 44 * HOUR,
   batteryPercent: 22,
-  lastNumber: 412,
-  completeThrough: 412,
+  lastNumber: 407,
+  completeThrough: 407,
 };
 const waiting: Partial<Device> = {
   version: 1,

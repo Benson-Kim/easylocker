@@ -101,7 +101,6 @@ describe("the parcel", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /4821/ })).toBeTruthy();
     for (const text of [
       "Achieng Odhiambo",
-      "0712 000 111",
       "Mega Plaza, Kisumu",
       "Monday: 08:00–18:00",
       "30 × 20 × 10.5 cm",
@@ -114,6 +113,9 @@ describe("the parcel", () => {
       expect(screen.getByText(text)).toBeTruthy();
     }
     expect(screen.getByText(/^As of/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/111/);
+    await press(screen.getByRole("button", { name: "Show the number" }));
+    expect(screen.getByText("0712 000 111")).toBeTruthy();
   });
 
   test("the timeline has the newest first, and names nobody outside the organisation", async () => {

@@ -24,8 +24,6 @@ export const staffEn = {
   "staff.never": "Never",
   "staff.yes": "Yes",
   "staff.no": "No",
-  "staff.showNumber": "Show the number",
-  "staff.hideNumber": "Hide the number",
   "staff.endsIn": "Ends in {digits}",
   "staff.readRecorded": "Opening this page was recorded with your name.",
   "staff.age.now": "Just now",

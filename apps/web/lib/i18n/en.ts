@@ -328,6 +328,9 @@ export const en = {
 
   "error.unreachable.title": "We could not reach our system",
   "error.unreachable.body": "Check your network, then try again. Nothing has changed.",
+  "phone.show": "Show the number",
+  "phone.hide": "Hide the number",
+  "phone.hidden": "Hidden",
   "error.manyParcels.title": "You have opened as many parcels as one person may in an hour",
   "error.manyParcels.body":
     "Your colleagues can see this. If somebody is waiting, ask a colleague to look for you. What you already have open still works.",

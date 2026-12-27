@@ -1,7 +1,7 @@
 "use client";
 
 import { DetailList } from "../../components/DetailList";
-import { HiddenPhone } from "../../components/staff/HiddenPhone";
+import { ColleaguePhone } from "../../components/staff/ColleaguePhone";
 import { OffWhy } from "../../components/staff/OffWhy";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { roleList } from "../../lib/navigation/roles";
@@ -26,7 +26,7 @@ export function RoleEvidence({ role, isOpen }: RoleEvidenceProps) {
           { label: t("approval.role.who"), value: name || t("people.unnamed") },
           {
             label: t("person.phone"),
-            value: phone ? <HiddenPhone phone={phone} /> : t("person.noPhone"),
+            value: phone ? <ColleaguePhone phone={phone} /> : t("person.noPhone"),
           },
           {
             label: t("approval.role.now"),

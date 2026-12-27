@@ -254,6 +254,12 @@
   display: none;
 }
 
+.pickRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+}
+
 .pickButton {
   width: 100%;
   min-height: var(--el-measure-choice-row);

@@ -152,7 +152,7 @@ const askTwo: readonly DemoAct[] = [
 ];
 
 const acts: Partial<Record<ParcelState, readonly DemoAct[]>> = {
-  numberShown: [{ press: "staff.showNumber" }],
+  numberShown: [{ press: "phone.show" }],
   againAsk: again,
   againDone: [...again, { press: "story.again.confirm" }],
   againLost: [...again, { press: "story.again.confirm" }],
