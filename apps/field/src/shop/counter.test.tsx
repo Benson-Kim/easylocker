@@ -2,7 +2,15 @@
 import { afterEach, expect, test, vi } from "vitest";
 
 import { cleanup, onScreen } from "../../preview/onScreen";
-import { MARY, OTHER_MARY, PETERS, ROSE, sampleShopServer, SHOP } from "../../preview/sample/shop";
+import {
+  DETAILS,
+  MARY,
+  OTHER_MARY,
+  PETERS,
+  ROSE,
+  sampleShopServer,
+  SHOP,
+} from "../../preview/sample/shop";
 import { at, NOW } from "../../preview/sample/work";
 import { CODE, DIGITS, sampleWorld, type World } from "../../preview/sample/world";
 import { answered } from "../work/answer";
@@ -162,6 +170,20 @@ test("a customer who looks for the code is put on hold, keeps their time, and is
   await app.press("Peter has it");
   await app.press("Next customer");
   expect(app.text()).not.toContain("on hold");
+});
+
+test("two buyers of one name on hold are told apart by their parcels, never by a phone number", async () => {
+  const named = DETAILS.map((one) => ({ ...one, person: "Achieng" }));
+  const server = sampleShopServer(() => NOW, { parcels: async () => answered(named, NOW) });
+  const app = onScreen(await shopWorld({ server }));
+  for (const digits of ["31074", "55237"]) {
+    await find(app, digits);
+    await app.press("Hand it to the customer");
+    await app.press("On hold: serve someone else");
+  }
+  await app.press(/customers on hold/);
+  await app.see("Parcel ending 31074");
+  await app.see("Parcel ending 55237");
 });
 
 test("a customer on hold who walked away leaves the list, and the parcel stays", async () => {

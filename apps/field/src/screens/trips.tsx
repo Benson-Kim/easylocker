@@ -224,6 +224,7 @@ export function OneTrip(props: {
           line={[
             stop.byMs === null ? null : t("job.by", { time: when(stop.byMs) }),
             count("trip.parcels", stop.parcels.length),
+            stop.parcels.map(({ trackingNumber }) => ending(trackingNumber)).join(", "),
             stateOf(stop),
           ]
             .filter((part) => part !== null)

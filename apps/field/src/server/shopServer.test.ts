@@ -72,6 +72,12 @@ test("one list of two places answers what is here and who fetches it, page after
   });
 });
 
+test("a buyer's number that a server should ever send is not kept, not even its end", async () => {
+  const told = { ...ITEM, recipient_phone: "+254712345678", phone_ending: "5678" };
+  const { shop } = await shopWith((path) => page(path.includes("HERE") ? [told] : []));
+  expect(JSON.stringify(await shop.parcels())).not.toMatch(/5678/);
+});
+
 test("an older server without these addresses is not available, and a missing parcel is refused", async () => {
   const problem = (message: string) =>
     Response.json({ error: { code: "not_found", message, reference: "A" } }, { status: 404 });

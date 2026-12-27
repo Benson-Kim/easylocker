@@ -265,6 +265,9 @@ export function OnHold(props: {
             line={t("holds.for", { why: t(`holds.${why}`), time: when(sinceMs) })}
             onPress={() => props.onOpen(parcelId)}
           >
+            {person !== null && (
+              <Words kind="strong">{t("door.parcelEnding", { ending: ending(number) })}</Words>
+            )}
             <Words>
               {t("shelf.word")} {shelfWords(shelf, t)}
             </Words>
