@@ -381,6 +381,17 @@ describe("what the person may do", () => {
     expect(port.cancel.mock.calls[1]).toEqual(port.cancel.mock.calls[0]);
   });
 
+  test("closed without an answer, the page asks what became of the parcel", async () => {
+    port.cancel.mockRejectedValueOnce(lost());
+    const dialog = await openCancel();
+    await press(dialog.getByRole("radio", { name: "I changed my mind" }));
+    await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
+    await dialog.findByText("We do not know if this went through");
+    port.load.mockResolvedValue(parcel({ status: "CANCELLED" }));
+    await press(dialog.getByRole("button", { name: "Keep the parcel" }));
+    expect((await screen.findAllByText("Cancelled")).length).toBeGreaterThan(0);
+  });
+
   test("a return states its consequence and is sent once", async () => {
     port.load.mockResolvedValue(parcel({ canRequestReturn: true }));
     open();

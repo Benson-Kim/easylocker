@@ -128,7 +128,11 @@ export function useParcelDetail(options: ParcelDetailOptions) {
         setIsReasonMissing(false);
         setOpen(action);
       },
-      close: () => setOpen(null),
+      close: () => {
+        setOpen(null);
+        // Only the server can say whether it happened.
+        if (problem?.kind === "unknown") reload();
+      },
       confirm: () => {
         if (!parcel) return;
         const { id, version } = parcel;
