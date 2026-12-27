@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { describeFailure, type LoadFailure } from "./api/failure";
+import { describeFailure, type FailureKind, type LoadFailure } from "./api/failure";
 import { useClock } from "./clock/ClockProvider";
 
 export type LoadState<Value> =
@@ -10,12 +10,15 @@ export type LoadState<Value> =
   | {
       kind: "ready";
       value: Value;
-      /** The last try to refresh did not reach the server, so the value is as old as it says. */
+      /** The last try to refresh brought nothing newer, so the value is as old as it says. */
       isRefreshFailed?: boolean;
     }
   | { kind: "failed"; failure: LoadFailure };
 
 type Load<Value> = (signal: AbortSignal) => Promise<Value>;
+
+/** Answers after which this person may not see the value any more. No other failure is about it. */
+const TAKES_AWAY: readonly FailureKind[] = ["signedOut", "noPermission", "notFound"];
 
 /**
  * Loads on mount, on reload and when `load` changes. An answer that a newer request has replaced
@@ -45,7 +48,7 @@ export function useLoad<Value>(load: Load<Value>) {
       (error: unknown) =>
         settle((before) => {
           const failure = describeFailure(error, clock());
-          return before?.kind === "ready" && failure.kind === "unreachable"
+          return before?.kind === "ready" && !TAKES_AWAY.includes(failure.kind)
             ? { ...before, isRefreshFailed: true }
             : { kind: "failed", failure };
         }),

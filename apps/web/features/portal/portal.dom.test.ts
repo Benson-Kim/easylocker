@@ -641,6 +641,21 @@ test("what was typed is kept on the device when the session ends", async () => {
   expect(unfinished()?.draft.form.name).toBe("Half typed");
 });
 
+test("a session that cannot be checked for a moment takes nothing off the page", async () => {
+  server.permissions = [...everything, "organisations.read", "organisations.update"];
+  open(createElement(TillPage));
+  await screen.findByText("000012");
+  type("New till number", "111111");
+  api.mockResolvedValueOnce(problem(503, "unavailable"));
+  await act(async () => {
+    new BroadcastChannel("session").postMessage("changed");
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(answers.at(-1)?.status).toBe(503));
+  await act(async () => Promise.resolve());
+  expect(screen.getByLabelText<HTMLInputElement>("New till number").value).toBe("111111");
+});
+
 test("no script on the page can read the session token", async () => {
   Object.assign(server, { signedIn: false });
   cookies.jar = "";
