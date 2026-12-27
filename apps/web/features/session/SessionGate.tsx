@@ -9,7 +9,7 @@ import type { MutationState } from "../../lib/api/useMutation";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { MessageKey } from "../../lib/i18n/translate";
 import { ChooseOrganisation } from "./ChooseOrganisation";
-import type { SignedInSession } from "./port";
+import type { SessionPort, SignedInSession } from "./port";
 import type { useSession } from "./useSession";
 
 export interface CurrentSession extends SignedInSession {
@@ -17,6 +17,8 @@ export interface CurrentSession extends SignedInSession {
 }
 
 export interface SessionGateProps {
+  port: SessionPort;
+  online: boolean;
   session: ReturnType<typeof useSession>;
   /** Called when the server says nobody is signed in. */
   onSignedOut: () => void;
@@ -59,7 +61,7 @@ function FailedNotice({ state, title, body, action }: FailedNoticeProps) {
 }
 
 export function SessionGate(props: SessionGateProps) {
-  const { session, onSignedOut, registration, clearDevice, children } = props;
+  const { session, port, online, onSignedOut, registration, clearDevice, children } = props;
   const { t } = useLanguage();
   const [isRegistering, setIsRegistering] = useState(false);
   const { state, switching, signingOut } = session;
@@ -116,6 +118,9 @@ export function SessionGate(props: SessionGateProps) {
         {notice}
         <ChooseOrganisation
           session={state.value}
+          port={port}
+          online={online}
+          onChanged={session.reload}
           isBusy={isBusy}
           onChoose={(id) => void session.switchOrganisation(id)}
           onSignOut={() => void session.signOut()}

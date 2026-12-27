@@ -1,0 +1,80 @@
+.columns,
+.column,
+.page,
+.form,
+.words,
+.devices {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.columns,
+.column,
+.page {
+  gap: var(--el-shell-page-gap);
+}
+
+.columns {
+  flex-direction: var(--el-shell-row);
+  align-items: var(--el-shell-action-align);
+}
+
+.columns > .column {
+  flex: 1 1 var(--el-shell-option-basis);
+}
+
+.page {
+  max-width: var(--el-measure-dialog-width);
+}
+
+.form {
+  gap: var(--el-space-md);
+}
+
+.actions {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  flex-wrap: wrap;
+  gap: var(--el-space-xs);
+}
+
+.dialogActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+}
+
+.strong {
+  font-weight: var(--el-font-bold);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}
+
+.unsaid {
+  display: none;
+}
+
+.devices {
+  gap: var(--el-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--el-space-xs);
+  padding-bottom: var(--el-space-sm);
+  border-bottom: var(--el-measure-edge) solid var(--el-color-divider);
+}
+
+.words {
+  flex: 1 1 calc(var(--el-measure-phone-width) / 2.5);
+  overflow-wrap: anywhere;
+}

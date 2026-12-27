@@ -5,24 +5,31 @@ import { Button } from "antd";
 
 import { StateMessage } from "../../components/StateMessage";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import type { SignedInSession } from "./port";
+import styles from "./ChooseOrganisation.module.css";
+import { Invitations } from "./Invitations";
+import type { SessionPort, SignedInSession } from "./port";
 
 export interface ChooseOrganisationProps {
   session: SignedInSession;
+  port: Pick<SessionPort, "answerInvitation">;
+  online: boolean;
   isBusy: boolean;
   onChoose: (organisationId: string) => void;
   onSignOut: () => void;
   onRegister: () => void;
+  /** Reads the session again, because an invitation was answered here or somewhere else. */
+  onChanged: () => void;
 }
 
 /** Shown when the session works for no organisation, so there is nothing to list yet. */
 export function ChooseOrganisation(props: ChooseOrganisationProps) {
-  const { session, isBusy, onChoose, onSignOut, onRegister } = props;
+  const { session, port, online, isBusy, onChoose, onSignOut, onRegister, onChanged } = props;
   const { t } = useLanguage();
-  const { organisations, hasInvitations } = session;
+  const { organisations, invitations } = session;
   const canChoose = organisations.length > 0;
+  const isInvited = invitations.length > 0;
   return (
-    <main>
+    <main className={styles.page}>
       <StateMessage
         Icon={BankOutlined}
         title={t(canChoose ? "organisation.which" : "session.noOrganisation.title")}
@@ -34,7 +41,11 @@ export function ChooseOrganisation(props: ChooseOrganisationProps) {
               </Button>
             ))}
             {canChoose ? null : (
-              <Button type="primary" disabled={isBusy} onClick={onRegister}>
+              <Button
+                {...(isInvited ? {} : { type: "primary" })}
+                disabled={isBusy}
+                onClick={onRegister}
+              >
                 {t("register.title")}
               </Button>
             )}
@@ -45,11 +56,18 @@ export function ChooseOrganisation(props: ChooseOrganisationProps) {
         }
       >
         {canChoose ? null : (
-          <p>
-            {t(hasInvitations ? "session.noOrganisation.invited" : "session.noOrganisation.body")}
-          </p>
+          <p>{t(isInvited ? "session.noOrganisation.invited" : "session.noOrganisation.body")}</p>
         )}
       </StateMessage>
+      <Invitations
+        port={port}
+        invitations={invitations}
+        online={online}
+        onAnswered={(answer) => {
+          if (answer?.accepts && !canChoose) onChoose(answer.invitation.organisationId);
+          else onChanged();
+        }}
+      />
     </main>
   );
 }

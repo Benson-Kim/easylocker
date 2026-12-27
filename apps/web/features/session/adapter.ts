@@ -19,7 +19,12 @@ export function signedInSession(answer: SessionDto): SignedInSession {
       timeZone: DEFAULT_TIME_ZONE,
     })),
     currentOrganisationId: answer.organisations.some(({ id }) => id === current) ? current : null,
-    hasInvitations: answer.invitations.length > 0,
+    invitations: answer.invitations.map((one) => ({
+      id: one.id,
+      organisationId: one.organisation_id,
+      organisationName: one.organisation_name,
+      role: one.role,
+    })),
     asOf: Date.parse(answer.as_of),
   };
 }
@@ -30,5 +35,9 @@ export function sessionAdapter(api: ApiClient): SessionPort {
     switchOrganisation: async (organisationId, key) =>
       signedInSession(await api.switchOrganisation(organisationId, key)),
     signOut: (key) => api.signOut(key),
+    answerInvitation: ({ invitation, accepts }, key) =>
+      accepts
+        ? api.acceptInvitation(invitation.id, key)
+        : api.declineInvitation(invitation.id, key),
   };
 }
