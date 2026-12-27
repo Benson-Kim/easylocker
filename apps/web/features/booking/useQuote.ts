@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { LoadFailure } from "../../lib/api/failure";
-import { useClock } from "../../lib/clock/ClockProvider";
 import { useLoad } from "../../lib/useLoad";
 import type { BookingPort, Quote, QuoteRequest } from "./port";
 
@@ -25,7 +24,6 @@ export interface QuoteOptions {
 
 /** The price for what the form says now. It waits for a pause in typing, and asks again on expiry. */
 export function useQuote({ ask, request, online }: QuoteOptions) {
-  const clock = useClock();
   const wanted = request && online ? JSON.stringify(request) : null;
   const [asked, setAsked] = useState(wanted);
   useEffect(() => {
@@ -42,17 +40,14 @@ export function useQuote({ ask, request, online }: QuoteOptions) {
   const { state, isLoading, reload } = useLoad(load);
 
   const quote = state.kind === "ready" ? state.value : null;
-  const endsAt =
-    quote && quote.options.length > 0
-      ? Math.min(...quote.options.map(({ expiresAt }) => expiresAt))
-      : null;
   useEffect(() => {
-    if (endsAt === null) return;
-    // At least a little, so a wrong device clock cannot turn this into a flood of requests.
-    const wait = Math.min(Math.max(endsAt - clock(), 5_000), LONGEST_TIMER_MS);
+    if (!quote || quote.options.length === 0) return;
+    const endsAt = Math.min(...quote.options.map(({ expiresAt }) => expiresAt));
+    // Both times are the server's. By a phone whose clock is ahead every price would be over.
+    const wait = Math.min(Math.max(endsAt - quote.asOf, 5_000), LONGEST_TIMER_MS);
     const timer = setTimeout(reload, wait);
     return () => clearTimeout(timer);
-  }, [endsAt, clock, reload]);
+  }, [quote, reload]);
 
   const current = ((): QuoteState => {
     if (!request) return { kind: "needsDetails" };
