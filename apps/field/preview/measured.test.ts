@@ -85,6 +85,18 @@ function problemsOf(page: Page): Promise<readonly string[]> {
   }, TOUCH);
 }
 
+const LOOKS = 10;
+
+/** A page measures its own buttons and can change once more after that. */
+async function settled(page: Page): Promise<readonly string[]> {
+  let problems = await problemsOf(page);
+  for (let look = 1; look < LOOKS && problems.length > 0; look += 1) {
+    await page.waitForTimeout(50);
+    problems = await problemsOf(page);
+  }
+  return problems;
+}
+
 describe.skipIf(cannotMeasure)("measured in a browser", () => {
   let preview: Preview;
   let page: Page;
@@ -141,7 +153,7 @@ describe.skipIf(cannotMeasure)("measured in a browser", () => {
       for (const language of LANGUAGES) {
         for (const letters of [1, 2]) {
           await show(state, language, letters);
-          for (const problem of await problemsOf(page)) {
+          for (const problem of await settled(page)) {
             problems.push(`${state} ${language} ${letters}: ${problem}`);
           }
         }
