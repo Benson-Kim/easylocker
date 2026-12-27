@@ -34,6 +34,7 @@ from app.partners.organisations import (
     ApprovedCustody,
     ApprovedDecisions,
     IdentityParties,
+    NamesOfHolders,
     NoFlaggedRecipients,
     RegisteredRiders,
     RegisteredSellers,
@@ -101,6 +102,7 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         two_people=ApprovedDecisions,
         holders=RidersAndPlaces,
         faults=FaultsOfPlaces,
+        names=NamesOfHolders,
         watched=WatchedParcels,
         people=WatchedRiders,
     )

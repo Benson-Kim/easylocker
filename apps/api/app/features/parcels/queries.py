@@ -126,6 +126,7 @@ class Handoff:
     recorded_at: datetime
     unconfirmed: bool
     on_paper: bool
+    correction_id: UUID | None
 
 
 @dataclass(frozen=True)
@@ -371,10 +372,18 @@ class ParcelQueries:
                 recorded_at=event.created_at,
                 unconfirmed=_ends(event.data) in waiting,
                 on_paper=event.data["manual"],
+                correction_id=_correction_behind(event),
             )
             for event in events
         ]
         return handoffs, len(newest) > MAX_HANDOFFS
+
+
+def _correction_behind(event: ParcelEventRow) -> UUID | None:
+    """No device reported a correction, so the correction is both its cause and its hand-over.
+    What a device reports has two ids for these."""
+    cause = event.cause_id
+    return cause if cause is not None and event.data["handover_id"] == str(cause) else None
 
 
 def _ends(handoff: Mapping[str, Any]) -> tuple[Any, ...]:

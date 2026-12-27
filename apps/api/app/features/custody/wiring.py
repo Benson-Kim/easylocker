@@ -32,6 +32,7 @@ from app.features.custody.ports import (
     CustodyRules,
     Faults,
     Grants,
+    HolderNames,
     KnownHolders,
     PaperCodes,
     Parcels,
@@ -80,6 +81,7 @@ class CustodyPartners:
     two_people: Callable[[UnitOfWork], TwoPeople]
     holders: Callable[[Session, datetime], KnownHolders]
     faults: Callable[[Session], Faults]
+    names: Callable[[Session, datetime], HolderNames]
     watched: Callable[[Session, datetime], Watched]
     people: Callable[[UnitOfWork], WatchedPeople]
 
@@ -235,8 +237,10 @@ def whom_to_call(
     return partners.people(uow).to_call(found.person_id)
 
 
-def exception_queries(session: Session) -> ExceptionQueries:
-    return ExceptionQueries(session, CustodyPolicy())
+def exception_queries(
+    session: Session, partners: CustodyPartners, now: datetime
+) -> ExceptionQueries:
+    return ExceptionQueries(session, CustodyPolicy(), partners.names(session, now))
 
 
 def sync(

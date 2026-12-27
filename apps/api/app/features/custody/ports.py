@@ -153,6 +153,21 @@ class Faults(Protocol):
         """Whether this is a place that should have given nothing out then."""
 
 
+@dataclass(frozen=True)
+class NamedHolder:
+    """name is None for somebody who is not shown by name."""
+
+    kind: str
+    id: str
+    name: str | None
+    area: str | None = None
+
+
+class HolderNames(Protocol):
+    def of(self, holders: Collection[Holder]) -> Sequence[NamedHolder]:
+        """One for each different holder."""
+
+
 class KnownHolders(Protocol):
     def exists(self, holder: Holder) -> bool:
         """Whether there is such a rider or location. The parcel knows its own two people."""
