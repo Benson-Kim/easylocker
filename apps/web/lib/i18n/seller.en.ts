@@ -332,6 +332,9 @@ export const sellerEn = {
   "register.status.title": "Your registration",
   "register.status.loading": "Loading your registration…",
   "register.status.offline": "This is how it stood when we last looked.",
+  "register.staff.title": "You work for us, so you cannot register a seller",
+  "register.staff.body":
+    "Nothing was registered. To sell with this account, a system administrator must first take away your staff role.",
   "register.error.title": "We could not load your registration",
   "register.sent": "What you sent",
   "register.standing.waiting.title": "We are checking your details",
@@ -774,6 +777,9 @@ export const sellerEn = {
   "invitation.staff.title": "You cannot join this organisation",
   "invitation.staff.body":
     "People who work for us cannot also work for a seller, a carrier or a pickup point.",
+  "invitation.leaveOthers.title": "Leave your other organisations first",
+  "invitation.leaveOthers.body":
+    "People who work for us cannot also work for a seller, a carrier or a pickup point. Ask an administrator there to remove you, then accept this invitation.",
   "invitation.home.title": "{organisation} has invited you",
   "invitation.home.body": "Nothing changes until you answer.",
   "invitation.home.open": "See the invitation",

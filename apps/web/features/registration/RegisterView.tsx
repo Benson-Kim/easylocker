@@ -1,6 +1,6 @@
 "use client";
 
-import { DisconnectOutlined } from "@ant-design/icons";
+import { DisconnectOutlined, StopOutlined } from "@ant-design/icons";
 import { Button, Input, Radio } from "antd";
 import { useEffect, useId, useRef } from "react";
 
@@ -248,7 +248,16 @@ export function RegisterView(
           next();
         }}
       >
-        {problem && problem.kind !== "field" ? <WriteProblem problem={problem} /> : null}
+        {problem?.kind === "staff" ? (
+          <Notice
+            tone="attention"
+            Icon={StopOutlined}
+            title={t("register.staff.title")}
+            body={t("register.staff.body")}
+          />
+        ) : problem && problem.kind !== "field" ? (
+          <WriteProblem problem={problem} />
+        ) : null}
         {step === "type" ? <TypeFields workflow={workflow} /> : null}
         {step === "details" ? <DetailFields workflow={workflow} /> : null}
         {step === "documents" ? <DocumentFields workflow={workflow} /> : null}

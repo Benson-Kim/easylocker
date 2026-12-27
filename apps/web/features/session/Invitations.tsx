@@ -22,13 +22,14 @@ export interface InvitationsProps {
   onAnswered: (answer: InvitationAnswer | null) => void;
 }
 
-type Trouble = WriteTrouble | { kind: "tooLate" | "passwordNeeded" | "staff" };
+type Trouble = WriteTrouble | { kind: "tooLate" | "passwordNeeded" | "staff" | "leaveOthers" };
 
 const known: Readonly<Record<string, Trouble>> = {
   invitation_answered: { kind: "tooLate" },
   not_found: { kind: "tooLate" },
   password_needed: { kind: "passwordNeeded" },
   staff_stay_outside: { kind: "staff" },
+  leave_other_organisations_first: { kind: "leaveOthers" },
 };
 
 function troubleOf(state: MutationState): Trouble | null {
@@ -46,6 +47,7 @@ function TroubleNotice({ trouble }: { trouble: Trouble }) {
     case "tooLate":
     case "passwordNeeded":
     case "staff":
+    case "leaveOthers":
       return (
         <Notice
           tone="attention"

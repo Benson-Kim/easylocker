@@ -160,6 +160,7 @@ describe("registering", () => {
     [refused(422, "invalid_tax_number"), /Type the KRA PIN as it is/],
     [refused(429, "too_many_requests"), /Too many changes at once/],
     [refused(422, "validation_failed", { reference: "E7K4MQ29" }), /E7K4.MQ29/],
+    [refused(403, "staff_stay_outside"), /You work for us, so you cannot register a seller/],
   ])("%s keeps what was typed", async (error, words) => {
     port.register.mockRejectedValue(error);
     openForm();

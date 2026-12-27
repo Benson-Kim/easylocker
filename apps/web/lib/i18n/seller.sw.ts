@@ -338,6 +338,9 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "register.status.title": "Usajili wako",
   "register.status.loading": "Tunapakia usajili wako…",
   "register.status.offline": "Hivi ndivyo ulivyokuwa tulipoangalia mara ya mwisho.",
+  "register.staff.title": "Unafanya kazi kwetu, kwa hivyo huwezi kusajili muuzaji",
+  "register.staff.body":
+    "Hakuna kilichosajiliwa. Ili kuuza kwa akaunti hii, msimamizi wa mfumo lazima kwanza aondoe jukumu lako la mfanyakazi.",
   "register.error.title": "Hatukuweza kupakia usajili wako",
   "register.sent": "Ulichotuma",
   "register.standing.waiting.title": "Tunaangalia maelezo yako",
@@ -783,6 +786,9 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "invitation.staff.title": "Huwezi kujiunga na shirika hili",
   "invitation.staff.body":
     "Wanaofanya kazi kwetu hawawezi pia kufanya kazi kwa muuzaji, msafirishaji au kituo.",
+  "invitation.leaveOthers.title": "Toka kwanza kwenye mashirika mengine",
+  "invitation.leaveOthers.body":
+    "Wanaofanya kazi kwetu hawawezi pia kufanya kazi kwa muuzaji, msafirishaji au kituo. Mwombe msimamizi wa huko akuondoe, kisha ukubali mwaliko huu.",
   "invitation.home.title": "{organisation} wamekualika",
   "invitation.home.body": "Hakuna kinachobadilika hadi ujibu.",
   "invitation.home.open": "Tazama mwaliko",

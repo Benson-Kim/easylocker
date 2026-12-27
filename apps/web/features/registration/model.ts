@@ -81,6 +81,7 @@ export type RegisterProblem =
   | { kind: "field"; field: SellerField; message: MessageKey }
   | { kind: "tooMany"; until: number | null }
   | { kind: "noPermission" }
+  | { kind: "staff" }
   | { kind: "unknown" }
   | { kind: "broken"; reference: string | null };
 
@@ -95,6 +96,7 @@ export function registerProblem(state: MutationState): RegisterProblem | null {
   const { problem, isRefusal } = state.failure;
   if (!isRefusal) return { kind: "unknown" };
   if (problem.status === 429) return { kind: "tooMany", until: problem.retryAt };
+  if (problem.code === "staff_stay_outside") return { kind: "staff" };
   if (problem.status === 403) return { kind: "noPermission" };
   const bad = Object.hasOwn(badFields, problem.code) ? badFields[problem.code] : undefined;
   return bad ? { kind: "field", ...bad } : { kind: "broken", reference: problem.reference };

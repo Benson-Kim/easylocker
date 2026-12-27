@@ -4,7 +4,16 @@ import { createElement } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import "../../lib/i18n/admin";
-import { button, field, lost, press, setScreen, showPage, type } from "../../lib/testing/page";
+import {
+  button,
+  field,
+  lost,
+  press,
+  refused,
+  setScreen,
+  showPage,
+  type,
+} from "../../lib/testing/page";
 import { Invitations } from "../session/Invitations";
 import type { SessionPort } from "../session/port";
 import DetailsForm from "./DetailsForm";
@@ -81,4 +90,21 @@ test("after a lost answer the button of an invitation checks again, and only tha
   await press(button("Check again"));
   expect(answerInvitation.mock.calls[1]).toEqual(answerInvitation.mock.calls[0]);
   expect(await screen.findByText("You said no to Umoja")).toBeTruthy();
+});
+
+test.each([
+  [403, "staff_stay_outside", "You cannot join this organisation"],
+  [409, "leave_other_organisations_first", "Leave your other organisations first"],
+])("%i %s says why the invitation cannot be accepted", async (status, code, title) => {
+  showPage(
+    createElement(Invitations, {
+      port: { answerInvitation: vi.fn().mockRejectedValue(refused(status, code)) },
+      invitations: [{ id: "1", organisationId: "o", organisationName: "Umoja", role: "support" }],
+      online: true,
+      onAnswered: () => undefined,
+    }),
+  );
+  await press(button("Accept the invitation from Umoja"));
+  expect(await screen.findByText(title)).toBeTruthy();
+  expect(button("Accept the invitation from Umoja")).toHaveProperty("disabled", false);
 });
