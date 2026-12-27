@@ -5,10 +5,47 @@ from typing import Literal
 
 from app.features.parcels.domain.errors import ContentsRefusedError, RefusedGoodsListChangedError
 
-RefusedGoods = Literal["CASH", "MEDICINES", "ALCOHOL", "TOBACCO", "PERISHABLES"]
+RefusedGoods = Literal[
+    "CASH",
+    "MEDICINES",
+    "ALCOHOL",
+    "TOBACCO",
+    "PERISHABLES",
+    "WEAPONS",
+    "ILLEGAL_DRUGS",
+    "EXPLOSIVES",
+    "POISONS",
+    "LIVE_ANIMALS",
+    "WILDLIFE_GOODS",
+    "COUNTERFEITS",
+    "JEWELLERY",
+    "IDENTITY_AND_CARDS",
+    "LOOSE_BATTERIES",
+    "BARE_BLADES",
+]
 
 LISTS: Mapping[int, tuple[RefusedGoods, ...]] = MappingProxyType(
-    {1: ("CASH", "MEDICINES", "ALCOHOL", "TOBACCO", "PERISHABLES")}
+    {
+        1: ("CASH", "MEDICINES", "ALCOHOL", "TOBACCO", "PERISHABLES"),
+        2: (
+            "CASH",
+            "MEDICINES",
+            "ALCOHOL",
+            "TOBACCO",
+            "PERISHABLES",
+            "WEAPONS",
+            "ILLEGAL_DRUGS",
+            "EXPLOSIVES",
+            "POISONS",
+            "LIVE_ANIMALS",
+            "WILDLIFE_GOODS",
+            "COUNTERFEITS",
+            "JEWELLERY",
+            "IDENTITY_AND_CARDS",
+            "LOOSE_BATTERIES",
+            "BARE_BLADES",
+        ),
+    }
 )
 """A parcel records the version its seller answered, so a list never changes. Add a new one."""
 

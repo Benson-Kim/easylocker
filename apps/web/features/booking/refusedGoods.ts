@@ -7,6 +7,17 @@ const names: Record<RefusedGoods, MessageKey> = {
   ALCOHOL: "refusedGoods.ALCOHOL",
   TOBACCO: "refusedGoods.TOBACCO",
   PERISHABLES: "refusedGoods.PERISHABLES",
+  WEAPONS: "refusedGoods.WEAPONS",
+  ILLEGAL_DRUGS: "refusedGoods.ILLEGAL_DRUGS",
+  EXPLOSIVES: "refusedGoods.EXPLOSIVES",
+  POISONS: "refusedGoods.POISONS",
+  LIVE_ANIMALS: "refusedGoods.LIVE_ANIMALS",
+  WILDLIFE_GOODS: "refusedGoods.WILDLIFE_GOODS",
+  COUNTERFEITS: "refusedGoods.COUNTERFEITS",
+  JEWELLERY: "refusedGoods.JEWELLERY",
+  IDENTITY_AND_CARDS: "refusedGoods.IDENTITY_AND_CARDS",
+  LOOSE_BATTERIES: "refusedGoods.LOOSE_BATTERIES",
+  BARE_BLADES: "refusedGoods.BARE_BLADES",
 };
 
 /** A newer server can name goods this page has no words for. They are shown as sent. */

@@ -221,7 +221,12 @@ def test_the_first_parcels_rule_can_be_switched_off(market) -> None:
 
 @pytest.mark.parametrize(
     ("contains", "version", "code"),
-    [(["CASH"], 1, "contents_refused"), ([], 2, "refused_goods_list_changed")],
+    [
+        (["CASH"], 2, "contents_refused"),
+        (["LOOSE_BATTERIES"], 2, "contents_refused"),
+        ([], 1, "refused_goods_list_changed"),
+        ([], 3, "refused_goods_list_changed"),
+    ],
 )
 def test_refused_goods_are_not_booked(market, query, contains, version, code) -> None:
     location, seller = market.place(), market.seller()
@@ -234,7 +239,8 @@ def test_refused_goods_are_not_booked(market, query, contains, version, code) ->
 def test_a_parcel_records_the_list_its_seller_answered(market) -> None:
     location, seller = market.place(), market.seller()
     offered = done(seller.get("/refused-goods"))
-    assert offered["categories"] == ["CASH", "MEDICINES", "ALCOHOL", "TOBACCO", "PERISHABLES"]
+    assert offered["list_version"] == 2
+    assert set(offered["categories"]) > {"CASH", "PERISHABLES", "WEAPONS", "LIVE_ANIMALS"}
 
     parcel = done(book(market, seller, location))["id"]
 

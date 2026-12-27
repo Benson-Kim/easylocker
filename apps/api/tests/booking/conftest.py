@@ -154,7 +154,7 @@ class Market:
             "size": SIZE,
             "contents": "Leather shoes",
             "declared_value": "3000.00",
-            "refused_goods": {"list_version": 1, "contains": []},
+            "refused_goods": {"list_version": 2, "contains": []},
             "accepts_prohibited_items_rule": True,
             "pay_on_delivery": "0",
             **changes,

@@ -56,3 +56,4 @@ One line per finished prompt.
 - Colleagues hear when one person of the staff opens very many parcels, and there is a most for an hour (2026-12-27). `GET /staff-notices` keeps that, an emergency administrator and a first colleague in front of the others until one of them has seen it. Revision 0032.
 - What a place gave to a recipient or a seller while it was in fault is written down as before, and somebody of support makes sure who has it (2026-12-28). Revision 0033.
 - A hand-off that two people wrote down later is shown as one (`correction_id`), and support reads the places and businesses in a task by name (2026-12-28). No migration.
+- The list of goods nobody may send is longer (list 2, 2026-12-27). Every seller answers it anew; a booking that was being written gets `refused_goods_list_changed` and the new list. Parcels keep the list they were booked under.

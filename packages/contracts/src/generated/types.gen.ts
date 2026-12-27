@@ -4052,7 +4052,24 @@ export interface RefusedGoodsRequest {
    * Contains
    * @maxItems 20
    */
-  contains: ("CASH" | "MEDICINES" | "ALCOHOL" | "TOBACCO" | "PERISHABLES")[];
+  contains: (
+    | "CASH"
+    | "MEDICINES"
+    | "ALCOHOL"
+    | "TOBACCO"
+    | "PERISHABLES"
+    | "WEAPONS"
+    | "ILLEGAL_DRUGS"
+    | "EXPLOSIVES"
+    | "POISONS"
+    | "LIVE_ANIMALS"
+    | "WILDLIFE_GOODS"
+    | "COUNTERFEITS"
+    | "JEWELLERY"
+    | "IDENTITY_AND_CARDS"
+    | "LOOSE_BATTERIES"
+    | "BARE_BLADES"
+  )[];
   /**
    * List Version
    * @min 1
@@ -4069,7 +4086,24 @@ export interface RefusedGoodsView {
    */
   as_of: string;
   /** Categories */
-  categories: ("CASH" | "MEDICINES" | "ALCOHOL" | "TOBACCO" | "PERISHABLES")[];
+  categories: (
+    | "CASH"
+    | "MEDICINES"
+    | "ALCOHOL"
+    | "TOBACCO"
+    | "PERISHABLES"
+    | "WEAPONS"
+    | "ILLEGAL_DRUGS"
+    | "EXPLOSIVES"
+    | "POISONS"
+    | "LIVE_ANIMALS"
+    | "WILDLIFE_GOODS"
+    | "COUNTERFEITS"
+    | "JEWELLERY"
+    | "IDENTITY_AND_CARDS"
+    | "LOOSE_BATTERIES"
+    | "BARE_BLADES"
+  )[];
   /**
    * List Version
    * Send it with the answer when you book.

@@ -9144,7 +9144,18 @@
                 "MEDICINES",
                 "ALCOHOL",
                 "TOBACCO",
-                "PERISHABLES"
+                "PERISHABLES",
+                "WEAPONS",
+                "ILLEGAL_DRUGS",
+                "EXPLOSIVES",
+                "POISONS",
+                "LIVE_ANIMALS",
+                "WILDLIFE_GOODS",
+                "COUNTERFEITS",
+                "JEWELLERY",
+                "IDENTITY_AND_CARDS",
+                "LOOSE_BATTERIES",
+                "BARE_BLADES"
               ],
               "type": "string"
             },
@@ -9180,7 +9191,18 @@
                 "MEDICINES",
                 "ALCOHOL",
                 "TOBACCO",
-                "PERISHABLES"
+                "PERISHABLES",
+                "WEAPONS",
+                "ILLEGAL_DRUGS",
+                "EXPLOSIVES",
+                "POISONS",
+                "LIVE_ANIMALS",
+                "WILDLIFE_GOODS",
+                "COUNTERFEITS",
+                "JEWELLERY",
+                "IDENTITY_AND_CARDS",
+                "LOOSE_BATTERIES",
+                "BARE_BLADES"
               ],
               "type": "string"
             },
