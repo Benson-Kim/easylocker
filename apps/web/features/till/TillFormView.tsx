@@ -4,7 +4,7 @@ import {
   CheckCircleFilled,
   EditOutlined,
   ExclamationCircleFilled,
-  LoginOutlined,
+  LockOutlined,
 } from "@ant-design/icons";
 import { Button, Input, Skeleton } from "antd";
 import { useEffect, useRef } from "react";
@@ -66,7 +66,7 @@ function News({ workflow }: { workflow: TillFormWorkflow }) {
     return (
       <Notice
         tone="attention"
-        Icon={LoginOutlined}
+        Icon={LockOutlined}
         title={t("till.signIn.title")}
         body={t("till.signIn.body")}
         action={

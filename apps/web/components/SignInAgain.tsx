@@ -1,6 +1,6 @@
 "use client";
 
-import { LoginOutlined } from "@ant-design/icons";
+import { LockOutlined } from "@ant-design/icons";
 
 import { useLanguage } from "../lib/i18n/LanguageProvider";
 import { ButtonLink } from "./ButtonLink";
@@ -12,7 +12,7 @@ export function SignInAgain({ body, href }: { body: string; href: string }) {
   return (
     <Notice
       tone="attention"
-      Icon={LoginOutlined}
+      Icon={LockOutlined}
       title={t("till.signIn.title")}
       body={body}
       action={
