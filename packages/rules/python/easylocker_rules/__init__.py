@@ -44,7 +44,11 @@ from easylocker_rules.signed_event import (
     read_event,
     read_json,
 )
-from easylocker_rules.tracking_number import generate_tracking_number, parse_tracking_number
+from easylocker_rules.tracking_number import (
+    find_tracking_number,
+    generate_tracking_number,
+    parse_tracking_number,
+)
 
 __all__ = [
     "GENESIS_HASH",
@@ -79,6 +83,7 @@ __all__ = [
     "canonical_json",
     "credential_for",
     "effective_time_ms",
+    "find_tracking_number",
     "fit_problems",
     "generate_tracking_number",
     "identifier_kinds",

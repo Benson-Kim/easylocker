@@ -74,6 +74,7 @@ const RUNNERS: Record<string, (input: unknown) => Promise<unknown>> = {
     const remaining = [...draws];
     return rules.generateTrackingNumber(() => remaining.shift() ?? Number.NaN);
   }),
+  find_tracking_number: runner<{ text: string }>(({ text }) => rules.findTrackingNumber(text)),
   parse_tracking_number: runner<{ text: string }>(({ text }) => rules.parseTrackingNumber(text)),
   make_verifier: runner<CodeInput & { terms: rules.GrantTerms }>((input) =>
     rules.makeVerifier(fromHex(input.deviceKeyHex), input.terms, input),
