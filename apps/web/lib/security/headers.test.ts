@@ -77,12 +77,14 @@ describe("proxy", () => {
     expect(respond("http://localhost/demonstration").get("X-Frame-Options")).toBe("DENY");
   });
 
-  test("pages for people with no account send no referrer, and one of them may ask for a position", () => {
-    const position = (url: string) => respond(url).get("Permissions-Policy");
-    for (const path of ["my-parcel", "my-parcel/code", "demo/my-parcel/address"]) {
-      expect(respond(`http://localhost/${path}`).get("Referrer-Policy")).toBe("no-referrer");
+  test("no page tells another site where the person was, and every form can still say it is ours", () => {
+    for (const path of ["my-parcel", "my-parcel/code", "demo/my-parcel/address", "home"]) {
+      expect(respond(`http://localhost/${path}`).get("Referrer-Policy")).toBe("same-origin");
     }
-    expect(respond("http://localhost/my-parcels").get("Referrer-Policy")).toBe("same-origin");
+  });
+
+  test("one page for people with no account may ask for a position", () => {
+    const position = (url: string) => respond(url).get("Permissions-Policy");
     expect(position("http://localhost/my-parcel/address")).toContain("geolocation=(self)");
     expect(position("http://localhost/my-parcel/code")).toContain("geolocation=()");
     expect(position("http://localhost/home")).toContain("geolocation=()");

@@ -23,14 +23,12 @@ const privately = {
   Vary: "Cookie",
 };
 
-/** Our pages send no referrer, and then a browser sends no origin either, only where it came from. */
+/** Phones from before 2020, and iPhones before iOS 16.4, say only the origin or the page. */
 export function isFromOurPage({ headers }: Request): boolean {
   const site = headers.get("sec-fetch-site");
   if (site !== null) return site === "same-origin";
-  const origin = headers.get("origin");
-  return (
-    origin !== null && URL.canParse(origin) && new URL(origin).host === (headers.get("host") ?? "")
-  );
+  const from = headers.get("origin") ?? headers.get("referer");
+  return from !== null && URL.canParse(from) && new URL(from).host === (headers.get("host") ?? "");
 }
 
 function readForm(data: FormData): Posted {

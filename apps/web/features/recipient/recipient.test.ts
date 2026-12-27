@@ -265,6 +265,11 @@ describe("a write", () => {
     ["nowhere", {}],
     ["a hidden origin", { origin: "null", host: "example.test" }],
     ["another origin", { origin: "https://example.test.evil.test", host: "example.test" }],
+    ["a page of another site", { referer: "https://evil.test/example.test", host: "example.test" }],
+    [
+      "a hidden origin with a page of ours",
+      { origin: "null", referer: "https://example.test/a", host: "example.test" },
+    ],
   ])("from %s is refused", async (_, headers) => {
     const askForTime = vi.fn<RecipientPort["askForTime"]>();
     const { answer } = await open("time", { port: writing(askForTime), fields: asked, headers });
@@ -272,9 +277,12 @@ describe("a write", () => {
     expect(askForTime).not.toHaveBeenCalled();
   });
 
-  test("from an older browser counts when its origin is ours", async () => {
+  test.each([
+    ["origin", { origin: "https://example.test" }],
+    ["page", { referer: "https://example.test/my-parcel/more-time" }],
+  ])("from an older browser counts when its %s is ours", async (_, from) => {
     const askForTime = vi.fn<RecipientPort["askForTime"]>().mockResolvedValue();
-    const headers = { origin: "https://example.test", host: "example.test" };
+    const headers = { ...from, host: "example.test" };
     await open("time", { port: writing(askForTime), fields: asked, headers });
     expect(askForTime).toHaveBeenCalledOnce();
   });

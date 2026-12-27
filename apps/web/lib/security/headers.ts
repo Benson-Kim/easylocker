@@ -9,8 +9,6 @@ export interface PolicyOptions {
 }
 
 export interface HeaderOptions extends PolicyOptions {
-  /** A page for people with no account. It tells no other site, and no page of ours, where they were. */
-  isPublicParcelPage?: boolean;
   /** The one page that may ask the phone where it is. */
   mayAskPosition?: boolean;
 }
@@ -46,7 +44,6 @@ export function securityHeaders(options: HeaderOptions): Record<string, string> 
     "Content-Security-Policy": contentSecurityPolicy(options),
     "X-Frame-Options": options.allowSameOriginFraming ? "SAMEORIGIN" : "DENY",
     ...staticSecurityHeaders,
-    ...(options.isPublicParcelPage ? { "Referrer-Policy": "no-referrer" } : {}),
     ...(options.mayAskPosition ? { "Permissions-Policy": permissions("(self)") } : {}),
     ...(options.isHttps
       ? { "Strict-Transport-Security": "max-age=63072000; includeSubDomains" }
@@ -59,6 +56,7 @@ const permissions = (geolocation: string) =>
 
 export const staticSecurityHeaders = {
   "X-Content-Type-Options": "nosniff",
+  // Never `no-referrer`: with it a form says its origin is `null`, and older phones say nothing else.
   "Referrer-Policy": "same-origin",
   "Permissions-Policy": permissions("()"),
   "Cross-Origin-Opener-Policy": "same-origin",
