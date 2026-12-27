@@ -83,6 +83,7 @@ export function Screen(props: ScreenProps) {
   const [main, others] = buttonsOf(footer);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.ink }}>
+      {shell.mark}
       <View
         style={{
           minHeight: size.topBar,
@@ -347,6 +348,7 @@ export function Say(props: {
   readonly words: (language: Language) => string;
 }) {
   const { t, language } = useText();
+  const { mark } = Shell.use();
   const [isShown, setShown] = useState(false);
   return (
     <View
@@ -367,6 +369,7 @@ export function Say(props: {
       <Button kind="link" icon="eye" label={t("say.show")} onPress={() => setShown(true)} />
       <Modal visible={isShown} onRequestClose={() => setShown(false)} animationType="none">
         <SafeAreaView style={{ flex: 1, backgroundColor: color.brandSoft }}>
+          {mark}
           <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.xxl }}>
             <Words kind="number">{props.words("sw")}</Words>
             <Words kind="number">{props.words("en")}</Words>

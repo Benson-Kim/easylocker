@@ -71,8 +71,9 @@ export function onScreen(world: World, environment: Environment = world.environm
     until(() => screen.getAllByRole("button", { name })[0] as HTMLElement);
   const press = async (name: string | RegExp) => {
     const target = await button(name);
-    await act(async () => fireEvent.click(target));
+    await click(target);
   };
+  const click = (target: HTMLElement) => act(async () => void fireEvent.click(target));
   const type = async (digits: string) => {
     for (const digit of digits) await press(digit);
   };
@@ -80,6 +81,7 @@ export function onScreen(world: World, environment: Environment = world.environm
     see,
     text,
     press,
+    click,
     button,
     type,
     pressTab: async (name: string | RegExp) => {

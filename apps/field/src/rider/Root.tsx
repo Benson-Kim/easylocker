@@ -81,6 +81,8 @@ export interface Environment {
   readonly supportNumber: string | null;
   /** Only the preview gives one, in place of the network. */
   readonly transport?: SyncTransport;
+  /** Shown on top of every page. The app itself gives none. */
+  readonly mark?: ReactNode;
 }
 
 const OWNER = "phone_owner";
@@ -154,6 +156,7 @@ export function Root(props: { readonly environment: Environment }) {
   };
   const other: Language = preferences.language === "en" ? "sw" : "en";
   const shell: ShellState = {
+    mark: environment.mark,
     now: () => clock.nowMs(),
     initials: "",
     sync: { tone: null, icon: "dash", words: "" },

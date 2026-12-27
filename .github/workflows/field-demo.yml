@@ -1,0 +1,83 @@
+name: field-demo
+
+on:
+  push:
+    branches: [feat/rider-app]
+    paths:
+      - apps/field/**
+      - packages/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/field-demo.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: field-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      ABIS: arm64-v8a,armeabi-v7a
+    defaults:
+      run:
+        working-directory: apps/field
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: make install-js
+        working-directory: .
+      - name: The normal app holds none of the demo
+        run: |
+          npx expo export --platform android --output-dir "$RUNNER_TEMP/app"
+          for words in "demo-rider" "DEMO. Sample data" "Peter Kiprono" "easylocker field demo"; do
+            if grep -rqF "$words" "$RUNNER_TEMP/app"; then
+              echo "::error::the normal app contains: $words"
+              exit 1
+            fi
+          done
+      - name: Write the Android project of the demo
+        env:
+          FIELD_VARIANT: demo
+        run: npx expo prebuild --platform android --no-install
+      - name: Build it, signed with the throwaway key of the template
+        env:
+          FIELD_VARIANT: demo
+          ENTRY_FILE: demo/index.ts
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures="$ABIS" --no-daemon --stacktrace
+      - name: Look at what was built
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" | tee "$RUNNER_TEMP/badging.txt" | grep -E "^(package|application-label:|native-code|sdkVersion|targetSdkVersion)"
+          grep -q "name='ke.easylocker.field.demo'" "$RUNNER_TEMP/badging.txt"
+          if grep -q "android.permission.INTERNET" "$RUNNER_TEMP/badging.txt"; then
+            echo "::error::the demo must not be able to use the network"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp "$apk" "$RUNNER_TEMP/apk/easylocker-field-demo.apk"
+          ls -l "$RUNNER_TEMP/apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: easylocker-field-demo
+          path: ${{ runner.temp }}/apk/easylocker-field-demo.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -1,9 +1,10 @@
-import { createContext, useContext } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 
 import type { Tab } from "./field";
 import type { SyncWords } from "./syncWords";
 
 export interface ShellState {
+  readonly mark?: ReactNode;
   readonly now: () => number;
   readonly initials: string;
   readonly sync: SyncWords;

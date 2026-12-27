@@ -11,6 +11,7 @@ The Android app of riders, shops and pickup points. It records every hand-over o
 | `src/screens`    | Pages that only show what they are given. No rules                                            |
 | `src/rider`      | Joins all of it: which page comes next, and what a press records                              |
 | `src/ui`, `src/theme`, `src/i18n`, `src/navigation` | Parts, sizes and colours, words in two languages, the stack of pages |
+| `demo`           | The app for trying out: the real screens, store, keys and camera, with a made-up server in it |
 | `preview`        | Every page in a browser, with made-up work. No build of the app can contain it                |
 
 ## Look at the screens in a browser
@@ -20,6 +21,16 @@ npm run preview --workspace @easylocker/field
 ```
 
 Open the address it prints. Each state has a link in English, in Swahili and at 200%. `preview/measured.test.ts` measures every state in Chrome on a phone of 360 by 640: nothing hangs over the side, buttons are large enough, and the number pad is whole at every size of letters. It is left out on a computer without Chrome; `CHROME_PATH` names one in another place. "Walk through the app" is the whole app on a phone made of switches. The Swahili is a draft until a native speaker has read it.
+
+## Try the demo on a phone
+
+There is no public server yet, so the real app stops at the sign-in. "EasyLocker Field DEMO" (`ke.easylocker.field.demo`) goes on: it holds a small server of its own, two sample parcels and their codes. It installs beside the real app, says on every page that it is a demo, and has no permission to use the network.
+
+1. On GitHub, open Actions, `field-demo`, the newest green run, and download `easylocker-field-demo` at the bottom of the page. You have to be signed in. It is kept for 14 days.
+2. Unpack it, copy `easylocker-field-demo.apk` to the phone and open it. Android asks whether this source may install apps.
+3. Press "Codes" in the yellow line for the sign-in code, the sample codes and the sample labels. "Start the demo again" clears everything.
+
+It is signed with the throwaway key of Expo's template, so remove an older demo first if Android refuses the new one. `FIELD_VARIANT=demo` chooses this variant when the Android project is written and built, together with `ENTRY_FILE=demo/index.ts`. Without it Metro cannot open `demo/`, `preview/` or a fake, and `src/release.test.ts` and the workflow both check that.
 
 ## Run it on your phone
 

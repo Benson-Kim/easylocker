@@ -1,22 +1,17 @@
-import { makeVerifier } from "@easylocker/rules";
-
-import { fromHex, nobleHmacSha256, signerOf } from "../../src/offline/crypto";
-import { InstantTimer, seedOf } from "../../src/offline/testing/fakes";
+import { InstantTimer } from "../../src/offline/testing/fakes";
 import { DEVICE_ID, REGISTRATION, TestPhone } from "../../src/offline/testing/phone";
 import { FakeServer } from "../../src/offline/testing/server";
-import { type GrantRecord, signGrantBatch } from "../../src/offline/wire/grantBatch";
+import { signGrantBatch } from "../../src/offline/wire/grantBatch";
 import { NO_CIRCUMSTANCES, type Position } from "../../src/offline/wire/payloads";
 import type { Battery, Feeling, Permission, Phone } from "../../src/phone/ports";
 import type { Environment } from "../../src/rider/Root";
 import { NOTICE_VERSION } from "../../src/rider/preferences";
 import { AppRecords } from "../../src/work/appRecords";
 import type { ServerWork } from "../../src/work/ports";
+import { PLATFORM, sampleGrant, type SamplePurpose } from "./grants";
 import { at, NOW, RIDER, sampleServer } from "./work";
 
-export const DIGITS = "4471";
-export const CODE = "482915";
 const HERE: Position = { lat_e7: -10_333_300, lon_e7: 370_693_000, accuracy_m: 12 };
-const PLATFORM = signerOf("ed25519", seedOf(8));
 
 /** A phone made of switches. Nothing here reaches the outside. */
 export class SamplePhone implements Phone {
@@ -84,17 +79,18 @@ export class SamplePhone implements Phone {
   }
 }
 
+export { CODE, DIGITS } from "./grants";
+
 export interface World {
   readonly device: TestPhone;
   readonly phone: SamplePhone;
   readonly sync: FakeServer;
   readonly environment: Environment;
-  readonly arm: (purpose: "COLLECT" | "HANDOVER" | "RETURN", parcelId: string) => Promise<void>;
+  readonly arm: (purpose: SamplePurpose, parcelId: string) => Promise<void>;
   readonly restarted: () => Environment;
 }
 
 const ME = { kind: "RIDER", id: RIDER.id } as const;
-const SELLER = { kind: "SELLER", id: "seller-1" } as const;
 
 /** A paired phone in the middle of a day: two parcels to deliver and one to collect. */
 export async function sampleWorld(
@@ -112,34 +108,11 @@ export async function sampleWorld(
   let grants = 0;
   let batches = 0;
 
-  const grantOf = async (
-    purpose: GrantRecord["purpose"],
-    parcelId: string,
-  ): Promise<GrantRecord> => {
+  const grantOf = (purpose: SamplePurpose, parcelId: string) => {
     grants += 1;
-    const grantId = `00000000-0000-4000-8000-${String(grants).padStart(12, "0")}`;
-    const terms = { grantId, notBeforeMs: at(0), expiresAtMs: at(72), attemptLimit: 5 };
-    const entry = { code: CODE, phoneSuffix: purpose === "HANDOVER" ? DIGITS : null };
-    const [from, to] = {
-      COLLECT: [SELLER, ME],
-      RETURN: [ME, SELLER],
-      HANDOVER: [ME, { kind: "RECIPIENT", id: parcelId }],
-    }[purpose as "COLLECT"] as [GrantRecord["from_holder"], GrantRecord["to_holder"]];
-    const key = fromHex(REGISTRATION.verifierKey);
-    return {
-      grant_id: grantId,
-      verifier: await makeVerifier(key, terms, entry, nobleHmacSha256),
-      purpose,
-      not_before_ms: terms.notBeforeMs,
-      expires_at_ms: terms.expiresAtMs,
-      attempt_limit: terms.attemptLimit,
-      parcel_id: parcelId,
-      leg_id: `leg-${parcelId}`,
-      handover_id: `handover-${grants}`,
-      from_holder: from,
-      to_holder: to,
-      compartment_id: null,
-    };
+    const { verifierKey } = REGISTRATION;
+    const window = { fromMs: at(0), untilMs: at(72) };
+    return sampleGrant({ number: grants, purpose, parcelId, me: ME, verifierKey, ...window });
   };
   const core = await device.open();
   const arm: World["arm"] = async (purpose, parcelId) => {

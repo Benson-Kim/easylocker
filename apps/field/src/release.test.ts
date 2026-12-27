@@ -2,9 +2,9 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
-import { notInTheApp } from "../notInTheApp.mjs";
+import { notInTheApp, notInTheDemo } from "../notInTheApp.mjs";
 
 const APP = fileURLToPath(new URL("..", import.meta.url));
 
@@ -22,10 +22,10 @@ function fileOf(from: string, path: string): string | null {
   return tries.find((name) => existsSync(name) && statSync(name).isFile()) ?? null;
 }
 
-/** Every file of ours that starts with `index.ts` and follows its imports. */
-function filesOfTheApp(): ReadonlySet<string> {
+/** Every file of ours that this one leads to by its imports. */
+function filesFrom(start: string): ReadonlySet<string> {
   const seen = new Set<string>();
-  const waiting = [join(APP, "index.ts")];
+  const waiting = [join(APP, start)];
   for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
     if (seen.has(file)) continue;
     seen.add(file);
@@ -39,14 +39,20 @@ function filesOfTheApp(): ReadonlySet<string> {
   return seen;
 }
 
-test("nothing of the preview, its made-up data or the fakes is part of the app", () => {
+const filesOfTheApp = () => filesFrom("index.ts");
+
+afterEach(() => vi.unstubAllEnvs());
+
+test("nothing of the demo, the preview, their made-up data or the fakes is part of the app", () => {
   const files = [...filesOfTheApp()].map((file) => relative(APP, file));
   expect(files).toContain("src/rider/Root.tsx");
   expect(files).toContain("src/work/notYetAvailable.ts");
-  expect(files.filter((file) => /^preview\/|testing\/|\.test\./.test(file))).toEqual([]);
+  expect(files.filter((file) => /^(preview|demo)\/|testing\/|\.test\./.test(file))).toEqual([]);
 });
 
 test.each([
+  "/x/apps/field/demo/index.ts",
+  "/x/apps/field/demo/server.ts",
   "/x/apps/field/preview/main.tsx",
   "/x/apps/field/preview/sample/work.ts",
   "/x/apps/field/src/offline/testing/fakes.ts",
@@ -57,8 +63,47 @@ test.each([
 });
 
 test("Metro uses that rule, and it does not hide the app itself", () => {
-  expect(readFileSync(join(APP, "metro.config.mjs"), "utf8")).toContain("notInTheApp].flat()");
+  expect(readFileSync(join(APP, "metro.config.mjs"), "utf8")).toContain(
+    "isDemo ? notInTheDemo : notInTheApp",
+  );
   for (const file of filesOfTheApp()) expect([file, notInTheApp.test(file)]).toEqual([file, false]);
+});
+
+test("the demo starts from its own file and cannot open the way into the real app", () => {
+  const files = [...filesFrom("demo/index.ts")];
+  const names = files.map((file) => relative(APP, file));
+  expect(names).toContain("src/rider/Root.tsx");
+  expect(names).toContain("src/phone/expo/expoPhone.tsx");
+  expect(names).not.toContain("App.tsx");
+  expect(files.filter((file) => notInTheDemo.test(file))).toEqual([]);
+  expect(notInTheDemo.test("/x/apps/field/index.ts")).toBe(true);
+  expect(notInTheDemo.test("/x/apps/field/preview/main.tsx")).toBe(true);
+  expect(notInTheDemo.test("/x/apps/field/preview/sample")).toBe(false);
+  expect(names.filter((name) => /apiClient|httpSyncTransport/.test(name))).toHaveLength(2);
+});
+
+const { expo } = JSON.parse(readFileSync(join(APP, "app.json"), "utf8")) as {
+  expo: { name: string; android: { package: string } };
+};
+
+async function configured(variant: string | undefined) {
+  vi.stubEnv("FIELD_VARIANT", variant);
+  vi.resetModules();
+  const { default: configure } = await import("../app.config.mjs");
+  return configure({ config: expo });
+}
+
+test("a build is the real app unless it is asked for the demo by name", async () => {
+  expect(await configured(undefined)).toEqual(expo);
+  expect(await configured("")).toEqual(expo);
+  await expect(configured("Demo")).rejects.toThrow("no variant called Demo");
+});
+
+test("the demo has its own name and id, and may not use the network", async () => {
+  const demo = await configured("demo");
+  expect(demo.name).toBe("EasyLocker Field DEMO");
+  expect(demo.android.package).toBe("ke.easylocker.field.demo");
+  expect(demo.android.blockedPermissions).toContain("android.permission.INTERNET");
 });
 
 test("the browser's packages are for development only", () => {
