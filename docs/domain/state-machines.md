@@ -221,21 +221,20 @@ Changing where buyers pay needs one of the seller's administrators, signed in wi
 | From | Command | Guard | To | Who |
 |---|---|---|---|---|
 | — | `register` | — | `PLANNED` | Operations, carrier admin |
-| `PLANNED`, `INACTIVE` | `activate` | Active contract; compliance records current; for lockers, device `ACTIVE` | `ACTIVE` | Operations |
-| `PLANNED`, `INACTIVE` | approve an activation request | Setting `locations.interim_activation` on; a different person asked, with a reason; the location is unchanged since; opening hours and terms exist | `ACTIVE` | Operations, second person |
+| `PLANNED`, `INACTIVE` | `activate` | Hosting agreement and business permit in force; for lockers, device `ACTIVE` | `ACTIVE` | Operations |
+| `PLANNED`, `INACTIVE` | approve an activation request | Setting `locations.interim_activation` on; a different person asked, with a reason; the location is unchanged since; opening hours, terms and a business permit in force exist | `ACTIVE` | Operations, second person |
 | `ACTIVE` | missed heartbeats, or device reports no uplink | — | `OFFLINE` | Health monitor |
 | `OFFLINE` | contact restored and events synced | — | `ACTIVE` | Health monitor |
 | `ACTIVE`, `OFFLINE` | `report_fault` | Hardware fault, tamper, power lost beyond battery | `FAULT` | Device, maintenance |
 | `FAULT` | `clear_fault` | Ticket closed | `ACTIVE` | Maintenance |
 | `ACTIVE`, `OFFLINE` | `drain` | — | `DRAINING` | Operations, contract termination |
 | `DRAINING` | last parcel leaves | Nothing is held there, reserved there or passing through | `INACTIVE` | Automatic |
-| `ACTIVE` | compliance record lapses | — | `SUSPENDED` (no new parcels) | Daily job |
 
 The terms of a point (commission, number of parcels, days) are written by one person before it opens. Later a change is a proposal, which a second person approves exactly as it stands. Terms that are worse for the shop in any point start `points.terms_notice_days` (30) after the approval at the earliest, better ones may start at once. The people of the shop are told when it is approved. A new proposal needs a new approval. The worker starts it on its day, by the clock of the place.
 
 An activation request moves `OPEN → APPROVED`, `DECLINED` or `LAPSED`. It lapses when someone asks again after the location changed. Only operations hold `locations.activate`, so whoever drains a point cannot reopen it.
 
-`ACTIVE` accepts new parcels. `OFFLINE`, `SUSPENDED` and `DRAINING` release and return parcels but accept none. `FAULT` does neither: its phones forget the codes they were given until it is cleared. A hand-over that happened all the same is still written down, because the record says where a parcel is, not where it should be. When the parcel went to its recipient or its seller at a moment inside the fault, by the time of the device, support gets a task (`released_in_fault`, within `custody.decide_within_hours`) to make sure that the right person has it. Parcels that are carried away from the place are none.
+`ACTIVE` accepts new parcels while its business permit is in force. When the permit ends the status stays: the location takes no new parcels, and receives, releases and returns what is on its way. A new permit opens it again. `OFFLINE`, `SUSPENDED` and `DRAINING` release and return parcels but accept none. `FAULT` does neither: its phones forget the codes they were given until it is cleared. A hand-over that happened all the same is still written down, because the record says where a parcel is, not where it should be. When the parcel went to its recipient or its seller at a moment inside the fault, by the time of the device, support gets a task (`released_in_fault`, within `custody.decide_within_hours`) to make sure that the right person has it. Parcels that are carried away from the place are none.
 
 Nobody loses time to collect by a location that is `OFFLINE`, in `FAULT` or `SUSPENDED`. The time stands still for every parcel that waits there. When it is over, each gets the whole of it added to its last day, once, and until then none can expire. A second reason for time to stand still, such as a seller who has to answer, is not counted twice while both go on. A parcel that came in during the outage gets the whole of it too: a little too much is better than too little. The recipients are told when a location is in `FAULT` or `SUSPENDED`, and again when it is over, with the new last day. A location that is only out of contact is often back in minutes and may still hand over, so nothing is said.
 

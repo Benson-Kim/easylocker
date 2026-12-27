@@ -78,6 +78,11 @@ class ActivationRequests(Protocol):
     def save(self, request: ActivationRequest, expected_version: int) -> None: ...
 
 
+class Permits(Protocol):
+    def covers(self, location_id: UUID, now: datetime) -> bool:
+        """Whether its business permit counts for as long as a new parcel would be there."""
+
+
 class Standing(Protocol):
     def still_may(self, person_id: UUID, permission: Permission) -> bool:
         """Whether this person is still staff and holds the permission now."""

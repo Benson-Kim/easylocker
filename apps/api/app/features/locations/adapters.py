@@ -8,7 +8,17 @@ from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.features.locations.domain.activation import ActivationRequest, RequestStatus
+from app.features.compliance.queries import (
+    PaperKind,
+    days_to_cover,
+    has_paper,
+    papers_a_place_lacks,
+)
+from app.features.locations.domain.activation import (
+    BUSINESS_PERMIT,
+    ActivationRequest,
+    RequestStatus,
+)
 from app.features.locations.domain.location import Location
 from app.features.locations.domain.schedule import Schedule
 from app.features.locations.domain.terms import PointTerms
@@ -357,9 +367,27 @@ class InterimActivationFromSettings:
         return self._values.value(LOCATIONS_INTERIM_ACTIVATION, at)
 
 
-class NothingOnRecord:
-    """Contracts, compliance records and devices have no tables yet, so nothing can be shown to
-    be in order, and only two people together can open a location. Replace this when they do."""
+PAPER_NAMES = {
+    PaperKind.BUSINESS_PERMIT: BUSINESS_PERMIT,
+    PaperKind.HOSTING_AGREEMENT: "hosting agreement",
+}
+
+
+class PermitsOnFile:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def covers(self, location_id: UUID, now: datetime) -> bool:
+        days = days_to_cover(self._session, now)
+        return has_paper(self._session, PaperKind.BUSINESS_PERMIT, location_id, days)
+
+
+class PapersOnFile:
+    """What a location still has to have on file before it opens, by name."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
 
     def unmet(self, location: Location, now: datetime) -> frozenset[str]:
-        return frozenset({"active contract", "current compliance records"})
+        lacks = papers_a_place_lacks(self._session, location.id, now)
+        return frozenset(PAPER_NAMES[kind] for kind in lacks)

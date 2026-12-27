@@ -60,9 +60,9 @@ def test_the_number_of_queries_does_not_grow_with_the_places(market, session) ->
     assert directory.cards([]) == {}
 
 
-def test_the_hub_is_the_oldest_active_one_of_the_area_or_its_town(market, session) -> None:
+def test_the_hub_is_the_oldest_active_one_of_the_area_or_its_town(market, session, query) -> None:
     def hub(area: str) -> str | None:
-        found = hubs_for(session, [area]).get(area_key(area))
+        found = hubs_for(session, [area], market.service.clock.now()).get(area_key(area))
         return str(found) if found else None
 
     assert hub(CBD) is None
@@ -80,7 +80,11 @@ def test_the_hub_is_the_oldest_active_one_of_the_area_or_its_town(market, sessio
     drain = market.operations.send("POST", f"/locations/{second}/drain", {"version": version})
     assert done(drain)["status"] == "inactive"
     session.rollback()
-    assert hub(WESTLANDS) not in (second, None)
+    third = hub(WESTLANDS)
+    assert third not in (second, None)
+
+    query(f"DELETE FROM compliance_paper WHERE subject_id = '{third}' RETURNING id")  # noqa: S608
+    assert hub(WESTLANDS) == first
 
 
 def test_organisations_have_names_and_riders_have_none_yet(market, session) -> None:

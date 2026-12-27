@@ -2,7 +2,10 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from app.features.locations.commands.readiness import Readiness
-from app.features.locations.domain.activation import ActivationRequest
+from app.features.locations.domain.activation import (
+    ActivationRequest,
+    require_what_is_never_waived,
+)
 from app.features.locations.domain.location import Location
 from app.features.locations.policy import LocationPolicy
 from app.features.locations.ports import ActivationRequests, InterimActivation, Locations, Standing
@@ -79,7 +82,9 @@ class InterimActivationCommands:
             raise AskerLeft
         self._requests.save(request, command.version)
         before = location.version
-        still_missing = self._readiness.missing(location) - set(request.waived)
+        missing = self._readiness.missing(location)
+        require_what_is_never_waived(missing)
+        still_missing = missing - set(request.waived)
         location.activate_without_records(still_missing, now)
         self._locations.save(self._policy.activate(self._context.actor), location, before)
         self._record("location.activation_approved", request)

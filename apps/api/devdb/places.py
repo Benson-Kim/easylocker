@@ -25,6 +25,7 @@ from app.shared.uow import Transactions, UnitOfWork
 from devdb.callers import Caller, settings_for, stub_sign_in
 from devdb.clock import FrozenClock
 from devdb.fixtures import Database
+from devdb.papers import papers_on_file
 from devdb.standing import ALWAYS_FRESH, everybody_stays
 
 T = TypeVar("T")
@@ -265,7 +266,7 @@ def places_on(database: Database, clock: FrozenClock) -> Iterator[Places]:
     )
     engine = build_engine(database.app_url, pool_size=20, max_overflow=0)
     sessions: sessionmaker[Any] = build_sessions(engine)
-    with TestClient(app) as client:
+    with papers_on_file(database), TestClient(app) as client:
         yield Places(client, clock, Transactions(sessions, CONSUMERS), directory)
     engine.dispose()
 

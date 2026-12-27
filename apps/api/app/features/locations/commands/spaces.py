@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.features.locations.commands.readiness import local_date
-from app.features.locations.ports import Locations, TermsOfLocations
+from app.features.locations.ports import Locations, Permits, TermsOfLocations
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
@@ -30,11 +30,13 @@ class LocationSpaces:
         context: RequestContext,
         locations: Locations,
         terms: TermsOfLocations,
+        permits: Permits,
         audit: AuditTrail,
     ) -> None:
         self._context = context
         self._locations = locations
         self._terms = terms
+        self._permits = permits
         self._audit = audit
 
     def lock(self, location_id: UUID) -> LocationSpace | None:
@@ -47,7 +49,8 @@ class LocationSpaces:
         return LocationSpace(
             location_id=location.id,
             organisation_id=location.organisation_id,
-            accepts_new_parcels=location.accepts_new_parcels,
+            accepts_new_parcels=location.accepts_new_parcels
+            and self._permits.covers(location.id, self._context.now()),
             max_parcels=terms.agreed.max_parcels if terms and in_force else None,
             max_parcel=location.details.max_parcel,
         )

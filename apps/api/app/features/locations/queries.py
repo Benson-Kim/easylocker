@@ -1,7 +1,7 @@
 from collections import defaultdict
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from math import cos, radians
 from typing import Any, TypeVar
 from uuid import UUID
@@ -24,6 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
+from app.features.compliance.queries import PaperKind, days_to_cover, subjects_with
 from app.features.locations.domain.activation import RequestStatus
 from app.features.locations.domain.bookable import BookableLocation, HandlingTerms
 from app.features.locations.domain.schedule import MIDNIGHT, Schedule
@@ -155,7 +156,7 @@ class OfferableLocations:
     max_parcels: SQLColumnExpression[int]
 
 
-def offerable(now: datetime, wanted: LocationFilter) -> OfferableLocations:
+def offerable(now: datetime, wanted: LocationFilter, days: Collection[date]) -> OfferableLocations:
     """Reaches every organisation's locations: a seller may send a parcel to any of them. Show
     only what a seller may know about a location."""
     statement = (
@@ -164,6 +165,7 @@ def offerable(now: datetime, wanted: LocationFilter) -> OfferableLocations:
         .where(
             LocationRow.status == LocationStatus.ACTIVE.value,
             LocationRow.kind.in_([kind.value for kind in DESTINATION_KINDS]),
+            LocationRow.id.in_(subjects_with(PaperKind.BUSINESS_PERMIT, days)),
             PointTermsRow.effective_from <= cast(_local(now), Date),
         )
     )
@@ -383,7 +385,9 @@ class SqlLocationsForBooking:
             area=location.details.area,
             timezone=location.details.timezone,
             max_parcel=location.details.max_parcel,
-            accepts_parcels=location.accepts_new_parcels and handling is not None,
+            accepts_parcels=location.accepts_new_parcels
+            and handling is not None
+            and may_take_in(self._session, location.id, at),
             terms=handling,
         )
 
@@ -440,6 +444,7 @@ def directory(session: Session, locations: Collection[UUID], at: datetime) -> li
     )
     rows = session.execute(statement).all()
     schedules = schedules_of(session, [row.id for row, _ in rows])
+    permitted = with_a_permit(session, locations, at)
     return [
         DirectoryEntry(
             id=row.id,
@@ -448,17 +453,13 @@ def directory(session: Session, locations: Collection[UUID], at: datetime) -> li
             area=row.area,
             status=row.status,
             organisation_id=row.organisation_id,
-            accepts_parcels=to_location(row).accepts_new_parcels and terms_id is not None,
+            accepts_parcels=to_location(row).accepts_new_parcels
+            and terms_id is not None
+            and row.id in permitted,
             schedule=schedules[row.id],
         )
         for row, terms_id in rows
     ]
-
-
-def is_in_fault(session: Session, location_id: UUID) -> bool:
-    row = LocationRow
-    found = select(row.id).where(row.id == location_id, row.status == LocationStatus.FAULT.value)
-    return session.scalar(within(found, row, Scope.all_organisations())) is not None
 
 
 def host_of(session: Session, location_id: UUID) -> UUID | None:
@@ -468,10 +469,28 @@ def host_of(session: Session, location_id: UUID) -> UUID | None:
     return host
 
 
-def hubs_for(session: Session, areas: Collection[str]) -> dict[str, UUID]:
+def is_in_fault(session: Session, location_id: UUID) -> bool:
+    row = LocationRow
+    found = select(row.id).where(row.id == location_id, row.status == LocationStatus.FAULT.value)
+    return session.scalar(within(found, row, Scope.all_organisations())) is not None
+
+
+def with_a_permit(session: Session, locations: Collection[UUID], at: datetime) -> set[UUID]:
+    """Those whose business permit covers the days a new parcel would be there."""
+    permits = subjects_with(PaperKind.BUSINESS_PERMIT, days_to_cover(session, at))
+    row = LocationRow
+    found = select(row.id).where(row.id.in_(locations), row.id.in_(permits))
+    return set(session.scalars(within(found, row, Scope.all_organisations())))
+
+
+def may_take_in(session: Session, location_id: UUID, at: datetime) -> bool:
+    return location_id in with_a_permit(session, [location_id], at)
+
+
+def hubs_for(session: Session, areas: Collection[str], at: datetime) -> dict[str, UUID]:
     """The hub that serves each area, by area key: the oldest active one in the area, or else the
-    oldest active one in the same town. An area without either is left out. The routing unit
-    replaces this rule with one that knows distance and load."""
+    oldest active one in the same town, of those with a business permit. An area without either is
+    left out. The routing unit replaces this rule with one that knows distance and load."""
     towns = {area_key(area): same_town(area) for area in areas}
     statement = (
         within(
@@ -483,6 +502,9 @@ def hubs_for(session: Session, areas: Collection[str]) -> dict[str, UUID]:
             LocationRow.kind == LocationKind.HUB.value,
             LocationRow.status == LocationStatus.ACTIVE.value,
             LocationRow.area_key.in_({key for town in towns.values() for key in town}),
+            LocationRow.id.in_(
+                subjects_with(PaperKind.BUSINESS_PERMIT, days_to_cover(session, at))
+            ),
         )
         .distinct(LocationRow.area_key)
         .order_by(LocationRow.area_key, LocationRow.created_at, LocationRow.id)

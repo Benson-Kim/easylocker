@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 
 from app.features.locations.adapters import (
     InterimActivationFromSettings,
-    NothingOnRecord,
     NoticeFromSettings,
+    PapersOnFile,
+    PermitsOnFile,
     SqlActivationRequests,
     SqlLocations,
     SqlOutages,
@@ -35,7 +36,7 @@ def _readiness(uow: UnitOfWork, requirements: ActivationRequirements | None) -> 
         uow.context,
         SqlSchedules(uow.session),
         SqlTermsOfLocations(uow.session),
-        requirements or NothingOnRecord(),
+        requirements or PapersOnFile(uow.session),
     )
 
 
@@ -100,7 +101,11 @@ START_NEW_TERMS = Job("locations.start_new_terms", _start_new_terms)
 
 def location_spaces(uow: UnitOfWork) -> LocationSpaces:
     return LocationSpaces(
-        uow.context, SqlLocations(uow.session), SqlTermsOfLocations(uow.session), uow.audit
+        uow.context,
+        SqlLocations(uow.session),
+        SqlTermsOfLocations(uow.session),
+        PermitsOnFile(uow.session),
+        uow.audit,
     )
 
 

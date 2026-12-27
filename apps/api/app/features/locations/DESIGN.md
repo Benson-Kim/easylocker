@@ -20,11 +20,11 @@ Point staff hold `locations.operate` for their own host, and operations hold it 
 
 ### Interim activation
 
-Contracts, compliance records and devices are not stored yet. Until they are, one person asks to open a location with a reason, and a different person approves.
+Devices of a location are not asked for yet, and a hosting agreement can still be on its way. Until everything is on file, one person asks to open a location with a reason, and a different person approves.
 
 - Both need `locations.activate`. The aggregate and a CHECK refuse the same person twice.
 - A request holds for one version of the location. After any change, approval answers 409 and a new request replaces the old one, which becomes `lapsed`.
-- The request names the records that are missing (`waived`). A record that goes missing later is not covered. Opening hours and point terms are never waived.
+- The request names the records that are missing (`waived`). A record that goes missing later is not covered. Opening hours, point terms and the business permit are never waived (`cannot_be_waived`).
 - It opens a `planned` or `inactive` location. A suspended one needs its records.
 - The setting `locations.interim_activation` turns the path off, for open requests too. Declining still works, and `activate` never changes.
 - Each step writes an audit entry.
@@ -40,9 +40,9 @@ Draining is offered by the capacity feature, which knows whether anything is ins
 
 `directory(session, ids, at)` describes many locations at once, hubs too. `hubs_for(session, areas)` gives the hub of each area until the routing unit decides: the oldest active one in the area, else the oldest in the same town, else none.
 
-`LocationSpaces` lets capacity lock a location inside its own transaction. `offerable` is the one SQL rule for "may be offered": active, a destination kind, terms in force.
+`LocationSpaces` lets capacity lock a location inside its own transaction. `offerable` is the one SQL rule for "may be offered": active, a destination kind, terms and a business permit in force. The permit has to cover today and the day `papers.must_last_days` from now.
 
-`ActivationRequirements` asks whether the contract, the compliance records and the device are in order. Until those features exist, `NothingOnRecord` says they are not. Interim activation is the only way to open a location before that adapter is replaced. Tests use `NothingMissing`.
+`ActivationRequirements` asks what is missing. `PapersOnFile` answers from the [papers](../compliance/DESIGN.md). Tests use `NothingMissing`.
 
 ## Invariants
 
@@ -52,13 +52,13 @@ Draining is offered by the capacity feature, which knows whether anything is ins
 | I16 | `close_when_empty`, called with the count of everything inside: unreleased holds and parcels on their way through |
 | I41 | Every load is limited to the policy's scope. Another organisation's location is reported as missing |
 | I43 | `version`; the 409 carries the current record |
-| I50 | `activate` refuses while anything is missing. The daily job is still to come |
+| I50 | `activate` refuses while anything is missing. `offerable`, `hubs_for` and `Space.admit` ask for the permit each time, so no job is needed |
 | I56 | `ActivationRequest.approve`, CHECK `two_people`, a partial unique index on the open request |
 
 ## Choices where the documents differ or are silent
 
 - A suspended location becomes active through `activate`, with every check repeated. The table has no way out of `suspended`.
-- An offline location whose compliance lapses is not suspended, because the table allows it only from `active`. The job must look again when contact returns.
+- A permit that ends changes no status. The location takes nothing new until another one is checked.
 - "Closed" in "a closed location is never offered" means not active. A location that is shut for the night can be booked. `open_now` is a filter.
 - Opening hours and exceptions are never edited. A new set gets the next `schedule_version`.
 - Terms may start in the future only while no terms are in force. A location without terms in force is neither offered nor reserved.

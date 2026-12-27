@@ -8,6 +8,20 @@ from uuid import UUID, uuid4
 from app.features.locations.domain.location import Location
 from app.shared.errors import Conflict, Forbidden, StaleVersion
 
+BUSINESS_PERMIT = "business permit"
+NEVER_WAIVED = frozenset({BUSINESS_PERMIT})
+"""What the law asks for, whoever agrees to go without it."""
+
+
+def require_what_is_never_waived(missing: Collection[str]) -> None:
+    without = NEVER_WAIVED & set(missing)
+    if without:
+        raise Conflict(
+            f"This place needs a checked {', '.join(sorted(without))} before it opens. Nobody can"
+            " agree to go without it.",
+            code="cannot_be_waived",
+        )
+
 
 class RequestStatus(str, Enum):
     OPEN = "open"
@@ -47,6 +61,7 @@ class ActivationRequest:
             raise Conflict(
                 "No record is missing. Activate the location directly.", code="nothing_to_waive"
             )
+        require_what_is_never_waived(missing)
         return cls(
             id=uuid4(),
             organisation_id=location.organisation_id,

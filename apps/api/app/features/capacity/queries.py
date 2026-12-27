@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, aliased
 from app.features.capacity.domain.hold import COUNTED, HoldKind
 from app.features.capacity.policy import CapacityPolicy
 from app.features.capacity.tables import CapacityHoldRow, PassingParcelRow
+from app.features.compliance.queries import days_to_cover
 from app.features.locations.queries import (
     BookableLocation,
     LocationFilter,
@@ -133,7 +134,7 @@ class DestinationQueries:
     ) -> DestinationPage:
         """Nearest first when a position is given, else the newest location first."""
         self._policy.choose_destination(actor)
-        found = offerable(now, wanted)
+        found = offerable(now, wanted, days_to_cover(self._session, now))
         statement = _with_room(found, now)
         if near is None:
             page = fetch_page(
@@ -201,7 +202,7 @@ class OpenDestinations:
         self._session = session
 
     def find(self, location_id: UUID, now: datetime) -> BookableLocation | None:
-        found = offerable(now, LocationFilter())
+        found = offerable(now, LocationFilter(), days_to_cover(self._session, now))
         statement = _with_room(found, now).where(found.location.id == location_id)
         if self._session.scalars(statement).one_or_none() is None:
             return None

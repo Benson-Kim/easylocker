@@ -8,6 +8,7 @@ from devdb.callers import settings_for
 from devdb.crew import Crew, Unit
 from devdb.custody import DeviceWorld
 from devdb.identity import Person, Service, done
+from devdb.papers import papers_on_file
 from devdb.partners import custody_stand_ins
 from devdb.places import EVERY_DAY, SIZE, new_location, rule, terms_of
 from devdb.road import Road
@@ -179,7 +180,7 @@ class Market:
 @pytest.fixture
 def market(database, clock):
     app = create_app(settings_for(database), clock)
-    with TestClient(app) as client:
+    with papers_on_file(database), TestClient(app) as client:
         service = Service(app, client, clock)
         service.create_first_admin()
         service.lift_limits()
