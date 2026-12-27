@@ -10,7 +10,11 @@ from sqlalchemy.sql import Delete, Select, Update
 
 from app.features.custody.domain.chain import AccessRecord, ChainLink
 from app.features.custody.domain.correction import Correction
-from app.features.custody.domain.exception import CustodyException, ExceptionKind
+from app.features.custody.domain.exception import (
+    CustodyException,
+    ExceptionKind,
+    ExceptionStatus,
+)
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
 from app.features.custody.domain.outcome import EventOutcome
 from app.features.custody.ports import CustodyRules
@@ -428,6 +432,19 @@ class SqlExceptions:
         return self._locked(
             row.device_id == device_id, row.kind == kind.value, row.status != "resolved"
         )
+
+    def lock_reviewed_by(self, person_id: UUID) -> Sequence[CustodyException]:
+        row = CustodyExceptionRow
+        taken_up = select(row).where(
+            row.reviewer_id == person_id, row.status == ExceptionStatus.IN_REVIEW.value
+        )
+        rows = self._session.scalars(
+            _all(taken_up, row)
+            .order_by(row.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return [to_exception(found) for found in rows]
 
     def lock_gap(self, device_id: UUID, first_missing: int) -> CustodyException | None:
         return self._locked(

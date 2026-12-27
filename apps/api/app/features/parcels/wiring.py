@@ -332,7 +332,10 @@ def show_parcels(
     queries = parcel_queries(uow.session, partners, uow.context.now())
     page = queries.page(uow.context.actor, wanted, paging)
     shown = [Shown(item.id, item.organisation_id) for item in page.items]
-    DisclosureLog(uow.context, uow.audit).listed("parcels", shown, queries.search_kind(wanted))
+    log, kind = DisclosureLog(uow.context, uow.audit), queries.search_kind(wanted)
+    log.listed("parcels", shown, kind)
+    if not shown:
+        log.searched_in_vain("parcels", ParcelPolicy().read_parcels(uow.context.actor), kind)
     return page
 
 
@@ -351,7 +354,11 @@ def show_recipients(
     page = queries.page(uow.context.actor, search, paging)
     shown = [Shown(item.id, item.organisation_id) for item in page.items]
     kind = queries.search_kind(search)
-    DisclosureLog(uow.context, uow.audit).listed("saved_recipients", shown, kind)
+    log = DisclosureLog(uow.context, uow.audit)
+    log.listed("saved_recipients", shown, kind)
+    if not shown:
+        scope = ParcelPolicy().read_recipients(uow.context.actor)
+        log.searched_in_vain("saved_recipients", scope, kind)
     return page
 
 

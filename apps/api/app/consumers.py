@@ -6,6 +6,8 @@ from app.features.access_grants.events import CODE_LOCKED
 from app.features.custody.consumers import custody_consumers
 from app.features.devices.consumers import device_consumers
 from app.features.identity.consumers import notice_consumer, sign_in_code_consumer
+from app.features.identity.events import ROLE_ENDED
+from app.features.identity.queries import staff_hold
 from app.features.locations.consumers import location_consumers
 from app.features.messages.consumers import message_consumers
 from app.features.messages.events import NOT_TOLD
@@ -46,7 +48,13 @@ CONSUMERS = Consumers(
         *location_consumers(),
         *parcel_consumers(PARCEL_PARTNERS, QueuedParcelNotices),
         *recipient_consumers(PARCEL_PARTNERS, QueuedParcelNotices),
-        *custody_consumers(CUSTODY_PARTNERS, code_locked=CODE_LOCKED, not_told=NOT_TOLD),
+        *custody_consumers(
+            CUSTODY_PARTNERS,
+            code_locked=CODE_LOCKED,
+            not_told=NOT_TOLD,
+            role_ended=ROLE_ENDED,
+            still_hold=staff_hold,
+        ),
         *access_grant_consumers(lambda: GrantDelivery(grant_tools_from_settings(), QueuedCodes)),
         *pay_on_delivery_consumers(
             AnswerersOfSellers, lambda work: PaymentMessages(work, MESSAGE_PARTNERS, providers)

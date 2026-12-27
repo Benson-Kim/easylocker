@@ -1,15 +1,17 @@
 from datetime import datetime
 from uuid import UUID
 
-from app.features.custody.wiring import CustodyPartners, alerts
+from app.features.custody.wiring import CustodyPartners, alerts, reviewers_who_left
 from app.features.devices.events import (
     DEVICE_KEY_LOST,
     DEVICE_REACTIVATED,
     DEVICE_REVOKED,
     DEVICE_SUSPENDED,
 )
+from app.shared.access import Permission
 from app.shared.consumers import Consumer, Message, PermanentFailure, Work
 from app.shared.ports import Topic
+from app.shared.standing import StillHold, nobody_known
 
 
 def custody_consumers(
@@ -17,8 +19,19 @@ def custody_consumers(
     *,
     code_locked: Topic | None = None,
     not_told: Topic | None = None,
+    role_ended: Topic | None = None,
+    still_hold: StillHold = nobody_known,
 ) -> list[Consumer]:
-    """The topics that say so. Codes and messages belong to features custody does not know."""
+    """The topics say so. Codes, messages and people belong to features that custody does not
+    know."""
+
+    def put_tasks_back(message: Message, work: Work) -> None:
+        if message.subject is None:
+            raise PermanentFailure("a role that ended names its person")
+        person_id = message.subject.id
+        with work.unit_of_work() as uow:
+            if not still_hold(uow.session, [person_id], Permission.CUSTODY_EXCEPTIONS_RESOLVE):
+                reviewers_who_left(uow).put_down(person_id)
 
     def retire_grants(message: Message, work: Work) -> None:
         if message.subject is None:
@@ -77,9 +90,13 @@ def custody_consumers(
     about_messages = (
         [Consumer("custody.message_not_delivered", (not_told,), call_them)] if not_told else []
     )
+    about_people = (
+        [Consumer("custody.role_ended", (role_ended,), put_tasks_back)] if role_ended else []
+    )
     return [
         *about_codes,
         *about_messages,
+        *about_people,
         Consumer("custody.key_lost", (DEVICE_KEY_LOST,), retire_grants),
         Consumer("custody.phone_on_hold", (DEVICE_SUSPENDED,), hold),
         Consumer("custody.phone_back", (DEVICE_REACTIVATED,), give_back),

@@ -53,6 +53,7 @@ from app.features.parcels.wiring import (
 from app.shared.access import Permission
 from app.shared.http.access import requires
 from app.shared.http.dependencies import CurrentKernel, Paging, RequestModel
+from app.shared.http.looks import COUNTED_LIST, COUNTED_PARCEL
 from app.shared.http.reads import SignedInReads
 from app.shared.http.writes import Latest, SignedInWrites, Writes
 from app.shared.ports import Subject
@@ -220,7 +221,11 @@ def _takes_pay_on_delivery(uow: UnitOfWork, partners: ParcelPartners) -> bool:
     return queries.takes_pay_on_delivery(uow.context.actor)
 
 
-@router.get("", response_model=ParcelPage, dependencies=[requires(Permission.PARCELS_READ)])
+@router.get(
+    "",
+    response_model=ParcelPage,
+    dependencies=[requires(Permission.PARCELS_READ), COUNTED_LIST],
+)
 def list_parcels(
     reads: SignedInReads,
     partners: Partners,
@@ -242,7 +247,9 @@ def list_parcels(
 
 
 @router.get(
-    "/{parcel_id}", response_model=ParcelView, dependencies=[requires(Permission.PARCELS_READ)]
+    "/{parcel_id}",
+    response_model=ParcelView,
+    dependencies=[requires(Permission.PARCELS_READ), COUNTED_PARCEL],
 )
 def read_parcel(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
     return reads.run_recorded(

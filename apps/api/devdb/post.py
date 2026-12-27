@@ -10,6 +10,8 @@ from app.features.access_grants.events import CODE_LOCKED
 from app.features.custody.consumers import custody_consumers
 from app.features.devices.consumers import device_consumers
 from app.features.identity.consumers import notice_consumer, sign_in_code_consumer
+from app.features.identity.events import ROLE_ENDED
+from app.features.identity.queries import staff_hold
 from app.features.locations.consumers import location_consumers
 from app.features.messages.consumers import message_consumers
 from app.features.messages.domain.failure import Failure
@@ -81,7 +83,11 @@ class Post:
                 *parcel_consumers(state.parcel_partners, QueuedParcelNotices),
                 *recipient_consumers(state.parcel_partners, QueuedParcelNotices),
                 *custody_consumers(
-                    state.custody_partners, code_locked=CODE_LOCKED, not_told=NOT_TOLD
+                    state.custody_partners,
+                    code_locked=CODE_LOCKED,
+                    not_told=NOT_TOLD,
+                    role_ended=ROLE_ENDED,
+                    still_hold=staff_hold,
                 ),
                 *access_grant_consumers(lambda: GrantDelivery(tools, told)),
                 *pay_on_delivery_consumers(

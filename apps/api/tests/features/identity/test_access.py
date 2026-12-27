@@ -34,6 +34,8 @@ ROUTES = {
     "GET /staff/{person_id}": "staff.approve",
     "GET /staff/{person_id}/history": "staff.approve",
     "GET /staff-conflicts": "staff.manage",
+    "GET /staff-notices": "staff.approve",
+    "POST /staff-notices/{notice_id}/seen": "staff.approve",
     "POST /staff-requests": "staff.manage",
     "GET /staff-requests": "staff.approve",
     "GET /staff-requests/{request_id}": "staff.approve",

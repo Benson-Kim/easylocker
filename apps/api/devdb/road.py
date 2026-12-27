@@ -18,6 +18,8 @@ from app.features.custody.consumers import custody_consumers
 from app.features.custody.wiring import custody_jobs
 from app.features.devices.consumers import device_consumers
 from app.features.identity.consumers import notice_consumer
+from app.features.identity.events import ROLE_ENDED
+from app.features.identity.queries import staff_hold
 from app.features.parcels.consumers import parcel_consumers, recipient_consumers
 from app.shared.consumers import Consumers, Lane
 from app.shared.jobs import Job
@@ -191,10 +193,13 @@ class Road:
                 *parcel_consumers(service.app.state.parcel_partners, lambda uow: NobodyIsTold()),
                 *recipient_consumers(service.app.state.parcel_partners, lambda uow: NobodyIsTold()),
                 *device_consumers(),
-                notice_consumer(
-                    lambda uow: OpenedSignIn(uow, service.identity.codes, service.phone)
+                notice_consumer(signed_in),
+                *custody_consumers(
+                    service.app.state.custody_partners,
+                    code_locked=CODE_LOCKED,
+                    role_ended=ROLE_ENDED,
+                    still_hold=staff_hold,
                 ),
-                *custody_consumers(service.app.state.custody_partners, code_locked=CODE_LOCKED),
                 *access_grant_consumers(lambda: delivery),
             ]
         )

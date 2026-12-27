@@ -1,6 +1,7 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from enum import Enum
 from typing import Any
 from uuid import UUID
 
@@ -29,12 +30,18 @@ KEPT_BACK = frozenset({"paper_code"})
 """A code printed on paper still works until its parcel is keyed in."""
 
 
+class ExceptionOrder(str, Enum):
+    NEWEST = "newest"
+    OLDEST = "oldest"
+
+
 @dataclass(frozen=True)
 class ExceptionFilter:
     status: ExceptionStatus | None = None
     kind: ExceptionKind | None = None
     device_id: UUID | None = None
     parcel_id: UUID | None = None
+    order: ExceptionOrder = ExceptionOrder.NEWEST
 
 
 @dataclass(frozen=True)
@@ -82,7 +89,12 @@ class ExceptionQueries:
         if wanted.parcel_id:
             statement = statement.where(row.parcel_id == wanted.parcel_id)
         return fetch_page(
-            self._session, statement, request, created_at=row.created_at, row_id=row.id
+            self._session,
+            statement,
+            request,
+            created_at=row.created_at,
+            row_id=row.id,
+            oldest_first=wanted.order is ExceptionOrder.OLDEST,
         )
 
     def one(self, actor: Actor, exception_id: UUID) -> ExceptionDetail:

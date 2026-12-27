@@ -94,6 +94,9 @@ def create_app(
         app.state.devices = registry
         app.state.supply_partners = supply_partners(registry, active.platform_signing_secret)
         app.state.rate_limiter = limiter
+        app.state.count_look = lambda context, parcel_id: app.state.identity.looks(
+            transactions, app.state.rate_limiter
+        ).count(context, parcel_id)
         app.state.kernel = Kernel(
             settings=active,
             engine=engine,
