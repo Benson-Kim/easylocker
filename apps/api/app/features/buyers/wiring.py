@@ -10,6 +10,7 @@ from app.features.buyers.adapters import (
 from app.features.buyers.commands.entering import Doorkeeper, Entering, OpenVisit
 from app.features.buyers.commands.throttle import WayInThrottle
 from app.features.buyers.policy import BuyerPolicy
+from app.features.identity.wiring import tell_staff_of_a_search
 from app.shared.clock import Clock
 from app.shared.jobs import Job, job_context
 from app.shared.limits import RateLimiter
@@ -39,6 +40,7 @@ def entering(uow: UnitOfWork) -> Entering:
         Doorkeeper(uow.context, parcels, visits, tokens),
         uow.audit,
         BuyerPolicy(),
+        lambda: tell_staff_of_a_search(uow),
     )
 
 

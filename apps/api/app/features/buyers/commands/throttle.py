@@ -1,12 +1,17 @@
 from app.features.buyers.commands.refusals import too_many_tries
 from app.features.buyers.domain.limits import (
+    FLOOD_FROM,
+    FLOOD_TOLD,
     LINKS_PER_PARCEL,
+    ONE_LOOK,
     OPENER_TRIES,
+    REQUESTS,
     TRIES_FROM_ONE_PLACE,
-    TRIES_PER_ADDRESS,
     TRIES_PER_NUMBER,
-    WRONG_OVERALL,
+    WRONG_FROM_AN_ADDRESS,
+    WRONG_IN_A_FLOOD,
 )
+from app.shared.errors import TooManyRequests
 from app.shared.limits import Limit, RateLimiter
 from app.shared.secret import Secret
 
@@ -15,12 +20,13 @@ Counted = tuple[Limit, str]
 
 
 class Tries:
-    """The tries on one number, counted before anybody looks whether they are right, so that many
-    at the same moment do not pass more than one after the other."""
+    """The tries on one number. Each is counted before anybody looks whether it is right, so that
+    many at the same moment do not pass more than one after the other, and given back when it was.
+    """
 
-    def __init__(self, limiter: RateLimiter, counted: tuple[Counted, ...]) -> None:
+    def __init__(self, limiter: RateLimiter, *counted: Counted) -> None:
         self._limiter = limiter
-        self._counted = counted
+        self._counted = list(counted)
 
     def spend(self) -> None:
         for limit, who in self._counted:
@@ -28,14 +34,37 @@ class Tries:
             if wait is not None:
                 raise too_many_tries(wait)
 
-    def after_a_wrong_one(self) -> int:
-        """How many are left. Raises when that was the last."""
-        self._limiter.wait_for(WRONG_OVERALL, EVERYBODY)
+    def was_right(self) -> None:
+        for limit, who in self._counted:
+            self._limiter.give_back(limit, who)
+
+    def was_wrong(self) -> int | TooManyRequests:
+        """How many are left, or the refusal when that was the last."""
+        self._limiter.wait_for(FLOOD_FROM, EVERYBODY)
         waits = [self._limiter.wait_left(limit, who) for limit, who in self._counted]
         longest = max((wait for wait in waits if wait is not None), default=None)
         if longest is not None:
-            raise too_many_tries(longest)
+            return too_many_tries(longest)
         return min(self._limiter.left(limit, who) for limit, who in self._counted)
+
+
+class StrangersTries(Tries):
+    """Counted for the address too. One that is used up still has one look at each number."""
+
+    def __init__(
+        self, limiter: RateLimiter, of_address: Counted, one_look: Counted, *counted: Counted
+    ) -> None:
+        super().__init__(limiter, *counted)
+        self._of_address = of_address
+        self._one_look = one_look
+
+    def spend(self) -> None:
+        is_used_up = self._limiter.wait_for(*self._of_address) is not None
+        if is_used_up:
+            self._counted.insert(0, self._one_look)
+        super().spend()
+        if not is_used_up:
+            self._counted.append(self._of_address)
 
 
 class WayInThrottle:
@@ -45,21 +74,30 @@ class WayInThrottle:
 
     def arrive(self) -> None:
         """Counts a visitor before anything they sent is looked at."""
-        wait = self._limiter.wait_left(WRONG_OVERALL, EVERYBODY)
-        wait = wait or self._limiter.wait_for(TRIES_PER_ADDRESS, self._neighbourhood)
+        wait = self._limiter.wait_for(REQUESTS, self._neighbourhood)
         if wait is not None:
             raise too_many_tries(wait)
 
     def on(self, number: Secret) -> Tries:
         typed = number.reveal()
         place = f"{typed}\0{self._neighbourhood}"
-        return self._tries((TRIES_FROM_ONE_PLACE, place), (TRIES_PER_NUMBER, typed))
+        per_address = WRONG_IN_A_FLOOD if self._is_flooded() else WRONG_FROM_AN_ADDRESS
+        return StrangersTries(
+            self._limiter,
+            (per_address, self._neighbourhood),
+            (ONE_LOOK, place),
+            *((limit, place) for limit in TRIES_FROM_ONE_PLACE),
+            (TRIES_PER_NUMBER, typed),
+        )
 
     def by_first_opener(self, number: Secret) -> Tries:
-        return self._tries(*((limit, number.reveal()) for limit in OPENER_TRIES))
+        return Tries(self._limiter, *((limit, number.reveal()) for limit in OPENER_TRIES))
 
     def link_made(self, number: Secret) -> None:
-        self._tries((LINKS_PER_PARCEL, number.reveal())).spend()
+        Tries(self._limiter, (LINKS_PER_PARCEL, number.reveal())).spend()
 
-    def _tries(self, *counted: Counted) -> Tries:
-        return Tries(self._limiter, counted)
+    def is_time_to_tell_staff(self) -> bool:
+        return self._is_flooded() and self._limiter.wait_for(FLOOD_TOLD, EVERYBODY) is None
+
+    def _is_flooded(self) -> bool:
+        return self._limiter.wait_left(FLOOD_FROM, EVERYBODY) is not None

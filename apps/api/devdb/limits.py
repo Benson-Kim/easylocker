@@ -12,3 +12,6 @@ class NoLimits:
 
     def left(self, limit: Limit, who: str) -> int:
         return limit.count
+
+    def give_back(self, limit: Limit, who: str) -> None:
+        return None

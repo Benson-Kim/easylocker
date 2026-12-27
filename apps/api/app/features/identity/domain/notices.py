@@ -12,6 +12,7 @@ class Notice(str, Enum):
     TERMS_WILL_CHANGE = "terms_will_change"
     EMERGENCY_ADMIN = "emergency_admin"
     MANY_PARCELS = "many_parcels"
+    WAY_IN_SEARCHED = "way_in_searched"
 
     @property
     def text(self) -> str:
@@ -42,6 +43,10 @@ _TEXTS = {
     Notice.MANY_PARCELS: (
         "A colleague opened far more parcels in an hour than usual in EasyLocker. Look at the"
         " notices on the staff page, and ask them why."
+    ),
+    Notice.WAY_IN_SEARCHED: (
+        "Somebody is trying very many parcel numbers on the pages for buyers of EasyLocker. Buyers"
+        " still get in. Look at where the tries come from, and close those addresses if you can."
     ),
     Notice.TILL_CHANGED: (
         "The till or Pochi number your buyers pay on delivery was set or changed in EasyLocker."

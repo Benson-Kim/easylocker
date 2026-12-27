@@ -34,6 +34,7 @@ from app.partners.organisations import (
     ApprovedCustody,
     ApprovedDecisions,
     IdentityParties,
+    NamesOfHolders,
     NoFlaggedRecipients,
     RegisteredRiders,
     RegisteredSellers,
@@ -46,7 +47,13 @@ from app.partners.payments import (
     PaymentsOnDelivery,
     StandingOfPayments,
 )
-from app.partners.places import DirectoryOfPlaces, HeldPlaces, OccupiedPlaces, OutagesOfPlaces
+from app.partners.places import (
+    DirectoryOfPlaces,
+    FaultsOfPlaces,
+    HeldPlaces,
+    OccupiedPlaces,
+    OutagesOfPlaces,
+)
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
 from app.partners.watching import LockedCodes, WatchedParcels, WatchedRiders
@@ -94,6 +101,8 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         compartments=lambda session: NoCompartments(),
         two_people=ApprovedDecisions,
         holders=RidersAndPlaces,
+        faults=FaultsOfPlaces,
+        names=NamesOfHolders,
         watched=WatchedParcels,
         people=WatchedRiders,
     )

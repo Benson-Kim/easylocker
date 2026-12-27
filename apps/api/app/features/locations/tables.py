@@ -141,6 +141,7 @@ class OutageRow(Identified, Guarded, Base):
     __tablename__ = "location_outage"
     __table_args__ = (
         CheckConstraint("ended_at >= started_at", name="ended"),
+        CheckConstraint("fault_until >= fault_from", name="fault"),
         CheckConstraint("time_returned_at IS NULL OR ended_at IS NOT NULL", name="returned"),
         Index(
             "uq_location_outage_open",
@@ -160,6 +161,8 @@ class OutageRow(Identified, Guarded, Base):
     ended_at: Mapped[datetime | None]
     people_told: Mapped[bool]
     time_returned_at: Mapped[datetime | None]
+    fault_from: Mapped[datetime | None]
+    fault_until: Mapped[datetime | None]
 
 
 class OpeningHoursRow(Identified, Created, Base):

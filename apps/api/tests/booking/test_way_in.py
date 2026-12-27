@@ -3,15 +3,19 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Event
+from time import sleep
 
 import pytest
 from devdb.buyers import Browser
 from devdb.identity import done, refusal
 from fastapi.testclient import TestClient
 
+from app.features.buyers.commands import throttle
 from app.features.buyers.router import ROUTERS
 from app.features.buyers.wiring import FORGET_VISITS
 from app.shared.http.looks import look_at_list, look_at_parcel
+from app.shared.limits import Limit
 from app.shared.rate_limits import LocalRateLimiter
 from easylocker_rules import generate_tracking_number
 
@@ -129,27 +133,113 @@ def test_tries_at_the_same_moment_are_counted_one_by_one(browser, limits, number
     assert set(given) == {200, 429}
 
 
-def test_one_address_is_stopped_but_serves_many_people_first(browser, limits) -> None:
-    given = [browser("41.90.1.1").open(unknown_number(), WRONG).status_code for _ in range(301)]
-    assert given == [200] * 300 + [429]
-
-
-def test_a_flood_from_everywhere_closes_the_way_in_and_leaves_open_pages_alone(
-    browser, limits, market, number, monkeypatch
+def test_an_address_that_guesses_is_stopped_and_a_right_first_try_from_it_is_not(
+    browser, limits, number
 ) -> None:
-    from app.features.buyers.commands import throttle
-    from app.shared.limits import Limit
+    """Thousands of buyers share one address of a mobile network with whoever guesses there."""
+    shared = "41.90.1.1"
+    given = [browser(shared).open(unknown_number(), WRONG).status_code for _ in range(63)]
+    assert given == [200] * 59 + [429] * 4
+    assert done(browser(shared).open(number, DIGITS))["result"] == "matched"
 
-    monkeypatch.setattr(throttle, "WRONG_OVERALL", Limit("t", 20, timedelta(minutes=10)))
-    inside = browser()
-    done(inside.open(number, DIGITS))
+
+def test_an_address_that_is_used_up_has_one_look_at_a_number(
+    browser, limits, market, number
+) -> None:
+    shared = "41.90.1.1"
+    for _ in range(60):
+        browser(shared).open(unknown_number(), WRONG)
+    for typed in (number, unknown_number()):
+        assert refusal(browser(shared).open(typed, WRONG)) == (429, "too_many_tries")
+        assert refusal(browser(shared).open(typed, DIGITS)) == (429, "too_many_tries")
+    market.service.clock.advance(timedelta(minutes=11))
+    assert done(browser(shared).open(number, DIGITS))["result"] == "matched"
+
+
+def test_a_right_try_costs_nothing(browser, limits, number) -> None:
+    for _ in range(25):
+        assert done(browser("41.90.1.1").open(number, DIGITS))["result"] == "matched"
+
+
+def test_one_stranger_does_not_lock_the_buyer_out(browser, limits, market, number) -> None:
+    given = []
+    for _ in range(4):
+        given += [browser("41.90.9.9").open(number, WRONG).status_code for _ in range(5)]
+        market.service.clock.advance(timedelta(hours=1))
+    assert given == [200] * 4 + [429] * 16
+    assert done(browser("41.90.8.8").open(number, DIGITS))["result"] == "matched"
+
+
+@pytest.fixture
+def flooded_soon(monkeypatch):
+    monkeypatch.setattr(throttle, "FLOOD_FROM", Limit("t", 150, timedelta(minutes=10)))
+
+
+def test_buyers_get_in_while_somebody_searches_from_many_addresses(
+    browser, limits, market, seller, flooded_soon
+) -> None:
+    place = market.place(max_parcels=30)
+    numbers = [
+        done(seller.send("POST", "/parcels", market.to_point(seller, place)))["tracking_number"]
+        for _ in range(8)
+    ]
+    attackers, is_over, answered = [f"41.90.1.{n}" for n in range(6)], Event(), []
+
+    def attack(address: str) -> None:
+        buyer = browser(address)
+        while not is_over.is_set():
+            answered.append(buyer.open(unknown_number(), WRONG).status_code)
+
+    with ThreadPoolExecutor(6) as pool:
+        running = [pool.submit(attack, address) for address in attackers]
+        while len(answered) < 400:
+            sleep(0.01)
+        at_home = [done(browser().open(number, DIGITS))["result"] for number in numbers[:4]]
+        beside = [
+            done(browser(address).open(number, DIGITS))["result"]
+            for address, number in zip(attackers, numbers[4:], strict=False)
+        ]
+        is_over.set()
+        for one in running:
+            one.result()
+    assert at_home + beside == ["matched"] * 8
+    assert answered.count(429) > answered.count(200)
+
+
+def test_in_a_flood_each_address_has_fewer_wrong_tries(browser, limits, flooded_soon) -> None:
+    for _ in range(150):
+        browser().open(unknown_number(), WRONG)
+    given = [browser("41.90.1.1").open(unknown_number(), WRONG).status_code for _ in range(16)]
+    assert given == [200] * 14 + [429] * 2
+
+
+def test_staff_hear_of_a_flood_once_an_hour(browser, limits, market, query, flooded_soon) -> None:
+    def told() -> int:
+        return query("SELECT count(*) FROM outbox WHERE payload->>'notice' = 'way_in_searched'")[0][
+            0
+        ]
+
+    for _ in range(149):
+        browser().open(unknown_number(), WRONG)
+    assert told() == 0
     for _ in range(20):
         browser().open(unknown_number(), WRONG)
-    assert refusal(browser().open(number, DIGITS)) == (429, "too_many_tries")
-    assert inside.standing == "owner"
-    assert inside.send("GET", "/glimpse").status_code == 200
-    market.service.clock.advance(timedelta(minutes=11))
-    assert done(browser().open(number, DIGITS))["result"] == "matched"
+    staff = told()
+    assert staff >= 2
+    market.service.clock.advance(timedelta(minutes=61))
+    for _ in range(160):
+        browser().open(unknown_number(), WRONG)
+    assert told() == 2 * staff
+
+
+def test_too_many_requests_close_only_the_address_they_come_from(
+    browser, limits, monkeypatch, number
+) -> None:
+    monkeypatch.setattr(throttle, "REQUESTS", Limit("r", 80, timedelta(minutes=5)))
+    for _ in range(81):
+        browser("41.90.1.1").open("no number", WRONG)
+    assert refusal(browser("41.90.1.1").open(number, DIGITS)) == (429, "too_many_tries")
+    assert done(browser("41.90.1.2").open(number, DIGITS))["result"] == "matched"
 
 
 def test_a_glimpse_says_only_whether_it_moves_waits_or_ended(browser, number) -> None:
