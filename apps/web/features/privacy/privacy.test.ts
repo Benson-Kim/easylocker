@@ -60,7 +60,7 @@ describe("the notice about people's information", () => {
 
   test("what it says of the label is what the label does", () => {
     expect(said("en")).toContain(
-      "what people call you, the last three digits of your phone number",
+      "The label shows only what people call you and where the parcel goes. Your phone number is not on it.",
     );
     expect(calledBy("Achieng Odhiambo")).toBe("Achieng");
   });

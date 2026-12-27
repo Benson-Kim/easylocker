@@ -11,10 +11,12 @@ export interface LabelWords {
   /** Inside the square code: the tracking number and nothing else. */
   scanned: string;
   code: string;
-  /** The end of the code in large print: what people read out, and look for on a shelf. */
+  /**
+   * The end of the code in large print: what a buyer reads out from their SMS, and what a shop
+   * tells two buyers of one name apart by.
+   */
   mark: string;
   recipient: string;
-  phone: string;
   kind: string;
   destination: string;
   size: string;
@@ -30,11 +32,26 @@ export function crowding({ recipient, destination }: LabelWords): "long" | "long
   return length > LONG ? "long" : null;
 }
 
+const BETWEEN = "[\\s().-]*";
+/** Kenyan numbers however they are written, and any other with its country in front. */
+const PHONE = new RegExp(
+  [
+    `[(+]*(?<!\\d)(?:254|0)${BETWEEN}[17](?:${BETWEEN}\\d){8}`,
+    "(?<!\\d)[17]\\d{8}(?!\\d)",
+    "\\+\\d(?:[\\s().-]*\\d){8,}",
+  ].join("|"),
+  "g",
+);
+
 /**
- * One digit fewer than a recipient types beside the collection code, so a label gives away neither
- * half of what opens a parcel.
+ * People type phone numbers into names and addresses. The end of the buyer's number opens a parcel
+ * together with the number printed here, so none of it goes on a label, not even one digit.
  */
-const SHOWN_DIGITS = 3;
+const withoutPhones = (text: string) =>
+  text
+    .replace(PHONE, " ")
+    .replace(/\s+(?=[\s,]|$)/g, "")
+    .trim();
 
 /** Not a name by itself: "Mama Njeri" is not looked for under "Mama". */
 const TITLES = new Set(
@@ -64,18 +81,15 @@ const kinds = {
 } as const;
 
 export function labelWords(parcel: LabelParcel, { t }: Pick<Translator, "t">): LabelWords {
-  const { trackingNumber, recipient, destination, size } = parcel;
+  const { trackingNumber, recipientName, destination, size } = parcel;
   return {
     service: t("app.name"),
     scanned: trackingNumber,
     code: formatTrackingNumber(trackingNumber),
     mark: trackingNumber.slice(-MARK_DIGITS),
-    recipient: calledBy(recipient.name),
-    phone: t("label.phoneEnds", {
-      digits: recipient.phone.replace(/\D/g, "").slice(-SHOWN_DIGITS),
-    }),
+    recipient: calledBy(withoutPhones(recipientName)),
     kind: t(kinds[destination.kind]),
-    destination: destination.words,
+    destination: withoutPhones(destination.words),
     size: `${sizeWords(size, { t })}, ${weightWords(size.weightG, { t })}`,
   };
 }

@@ -272,7 +272,6 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "label.loading": "Tunapakia lebo…",
   "label.error.title": "Hatukuweza kupakia lebo hii",
   "label.of": "Lebo ya kifurushi {code}",
-  "label.phoneEnds": "Simu inaishia na {digits}",
   "label.paper": "Karatasi",
   "label.paper.a6": "Lebo ndogo, A6",
   "label.paper.a6.hint": "Kwa printa ya lebo",

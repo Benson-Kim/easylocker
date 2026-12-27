@@ -26,7 +26,7 @@ const DAY = 24 * 60 * 60_000;
 const parcel: LabelParcel = {
   asOf: DEMO_NOW,
   trackingNumber: booked.trackingNumber,
-  recipient: booked.recipient,
+  recipientName: booked.recipient.name,
   destination: { kind: "LOCKER", words: "Nairobi CBD, Nairobi" },
   size: booked.size,
   isWithSeller: true,
