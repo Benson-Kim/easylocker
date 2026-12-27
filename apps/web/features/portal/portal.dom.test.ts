@@ -388,6 +388,16 @@ describe("the session", () => {
     expect(cookies.jar).toBe("");
   });
 
+  test("signing in again leads back to the same draft or group, not only the same page", async () => {
+    server.signedIn = false;
+    window.history.replaceState(null, "", "?show=attention");
+    open(parcels());
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith("/sign-in?next=%2Fparcels%3Fshow%3Dattention"),
+    );
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+
   test("a person in no organisation is told what to do", async () => {
     Object.assign(server, { active: null, organisations: [], permissions: [] });
     open(parcels());

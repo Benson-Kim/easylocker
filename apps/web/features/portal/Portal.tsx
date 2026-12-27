@@ -61,7 +61,10 @@ export function Portal({ children }: { children: ReactNode }) {
     store.arrive(personId);
     forgetCollectionAreas(personId);
   }, [store, personId]);
-  const goToSignIn = useCallback(() => router.replace(signInHref(pathname)), [router, pathname]);
+  const goToSignIn = useCallback(
+    () => router.replace(signInHref(`${pathname}${window.location.search}`)),
+    [router, pathname],
+  );
 
   return (
     <SessionGate
