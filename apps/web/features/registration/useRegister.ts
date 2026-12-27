@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useMutation } from "../../lib/api/useMutation";
+import { useStepBack } from "../../lib/useStepBack";
 import {
   documentsFor,
   emptyForm,
@@ -54,6 +55,9 @@ export function useRegister(options: RegisterOptions) {
     else void register.run(newSeller(form));
   };
   const at = steps.indexOf(step);
+  /** Null on the first step, and once the details can no longer be changed here. */
+  const back = at > 0 && organisationId === null ? () => setStep(steps[at - 1] ?? "type") : null;
+  useStepBack(at, () => back?.());
   return {
     form,
     step,
@@ -83,8 +87,7 @@ export function useRegister(options: RegisterOptions) {
       );
       if (problem?.kind === "field") register.reset();
     },
-    /** Null on the first step, and once the details can no longer be changed here. */
-    back: at > 0 && organisationId === null ? () => setStep(steps[at - 1] ?? "type") : null,
+    back,
     next: () => {
       if (step === "details") {
         const found = problemsIn(form);

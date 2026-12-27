@@ -123,6 +123,14 @@ describe("registering", () => {
     expect(hints).toEqual(["name", "tel", "email", "off"]);
   });
 
+  test("the phone's own Back goes one step back and keeps what was typed", async () => {
+    openForm();
+    await fillPerson();
+    act(() => window.history.back());
+    await press(await screen.findByRole("button", { name: "Next: your details" }));
+    expect(field("Full name, as on your ID").value).toBe("Grace Njeri");
+  });
+
   test("stops at what is missing", async () => {
     openForm();
     await press(screen.getByRole("radio", { name: /A business/ }));

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -62,6 +62,26 @@ test("without a network nothing is sent, and the page says why", async () => {
   expect(screen.getByText("You are offline")).toBeTruthy();
   expect(button("Sign in")).toHaveProperty("disabled", true);
   expect(screen.getByText("You need a network to sign in.")).toBeTruthy();
+});
+
+test("the phone's own Back leads from the code to the number, which is still there", async () => {
+  const before = window.history.length;
+  open();
+  await reachCode();
+  await screen.findByLabelText("Code from the SMS");
+  expect(window.history.length).toBe(before + 1);
+  act(() => window.history.back());
+  await waitFor(() => expect(field("Phone number").value).toBe("0712 000 111"));
+});
+
+test("after signing in, Back does not lead to the code again", async () => {
+  open();
+  await reachCode();
+  const go = vi.spyOn(window.history, "go");
+  type("Code from the SMS", "123456");
+  await submit();
+  await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1));
+  expect(go).toHaveBeenCalledWith(-1);
 });
 
 test("the password can be read before it is sent", async () => {

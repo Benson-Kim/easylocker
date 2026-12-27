@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useMutation } from "../../lib/api/useMutation";
 import { useClock, useNow } from "../../lib/clock/ClockProvider";
+import { useStepBack } from "../../lib/useStepBack";
 import {
   codeIn,
   emptyValues,
@@ -50,7 +51,7 @@ export function useSignIn(options: SignInOptions) {
     setIsDone(true);
     lastMethod?.write(method);
     setValues(emptyValues);
-    onSignedIn();
+    leaveSteps(onSignedIn);
   };
   const password = useMutation(port.withPassword, (answer) => {
     if (answer === "signedIn") return done();
@@ -99,6 +100,15 @@ export function useSignIn(options: SignInOptions) {
     setValues((before) => ({ ...before, code: "" }));
     setMethod(next);
   };
+  const changePhone = () => {
+    resetAll();
+    setCodeEndsAt(null);
+  };
+  const isCodeStep = isWaitingForCode || isStaffCodeSent;
+  const leaveSteps = useStepBack(isCodeStep ? 1 : 0, () => {
+    if (isStaffCodeSent) startAgain("password");
+    else if (isWaitingForCode) changePhone();
+  });
   const sendPassword = (fields: readonly SignInField[]) => {
     if (!accept(fields)) return;
     const email = values.email.trim();
@@ -134,10 +144,7 @@ export function useSignIn(options: SignInOptions) {
       if (last) setMethod(last);
     },
     askForStaffCode: () => sendPassword(["email", "password"]),
-    changePhone: () => {
-      resetAll();
-      setCodeEndsAt(null);
-    },
+    changePhone,
     askForCode: () => {
       if (accept(["phone"])) void request.run(values.phone.trim());
     },
