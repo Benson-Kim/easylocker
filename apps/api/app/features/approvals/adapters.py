@@ -9,7 +9,9 @@ from sqlalchemy.orm import Session
 from app.features.approvals.domain import Approval, ApprovalKind, ApprovalStatus
 from app.features.approvals.tables import ApprovalRow
 from app.features.settings.queries import APPROVALS_VALID_HOURS, SqlSettingValues
+from app.shared.access import Permission
 from app.shared.errors import Conflict
+from app.shared.standing import StillHold
 from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
 
@@ -108,6 +110,15 @@ def _to_approval(row: ApprovalRow) -> Approval:
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
+
+
+class StandingNow:
+    def __init__(self, session: Session, still_hold: StillHold) -> None:
+        self._session = session
+        self._still_hold = still_hold
+
+    def still_may(self, people: Collection[UUID], permission: Permission) -> bool:
+        return self._still_hold(self._session, people, permission)
 
 
 class ValidForFromSettings:

@@ -3,7 +3,7 @@ from enum import Enum
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
-REQUIRED_REVISION = 17
+REQUIRED_REVISION = 31
 
 
 class SchemaState(Enum):

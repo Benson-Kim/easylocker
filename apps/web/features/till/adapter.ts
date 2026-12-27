@@ -27,6 +27,7 @@ export function tillAdapter(api: ApiClient): TillPort {
         version: clash.version,
         as_of: as_of ?? changedAt ?? "",
         changed_at: changedAt,
+        payee: null,
         pay_on_delivery_available: true,
       });
     },

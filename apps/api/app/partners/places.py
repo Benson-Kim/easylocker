@@ -1,6 +1,6 @@
 from collections.abc import Collection, Mapping
 from datetime import datetime, timedelta
-from typing import Literal, NoReturn
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -12,9 +12,9 @@ from app.features.locations.queries import (
     SqlLocationsForBooking,
     directory,
 )
+from app.features.locations.wiring import outages
 from app.features.parcels.domain.facts import Arrival
-from app.features.parcels.domain.record import ParcelRecord
-from app.features.parcels.ports import LocationCard, OpeningHours, PlaceClosedError
+from app.features.parcels.ports import LocationCard, OpeningHours, PlaceClosedError, PlaceOutage
 from app.features.settings.queries import (
     PICKUP_LOCKER_WINDOW_HOURS,
     PICKUP_MINIMUM_NOTICE_HOURS,
@@ -128,6 +128,23 @@ class OccupiedPlaces:
             return start + window
 
 
+class OutagesOfPlaces:
+    def __init__(self, session: Session) -> None:
+        self._outages = outages(session)
+
+    def is_owed(self, location_id: UUID) -> bool:
+        return self._outages.is_owed(location_id)
+
+    def take(self, outage_id: UUID) -> PlaceOutage | None:
+        found = self._outages.take(outage_id)
+        if found is None or found.ended_at is None:
+            return None
+        return PlaceOutage(found.started_at, found.ended_at, found.people_told)
+
+    def settle(self, outage_id: UUID, now: datetime) -> None:
+        self._outages.settle(outage_id, now)
+
+
 class DirectoryOfPlaces:
     def __init__(self, session: Session, now: datetime) -> None:
         self._session = session
@@ -152,10 +169,3 @@ def _card(entry: DirectoryEntry) -> LocationCard:
             for day in entry.schedule.weekly
         ),
     )
-
-
-class NoReturnRoutes:
-    """Nobody plans or prices the way back yet. The routing unit replaces this."""
-
-    def plan(self, record: ParcelRecord) -> NoReturn:
-        raise Unavailable("Returns cannot be arranged here yet. Contact support.")

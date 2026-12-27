@@ -8,10 +8,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.features.parcels.domain.facts import CancelReason, PayOnDeliveryStatus
+from app.features.parcels.domain.facts import CancelReason, PayOnDeliveryStatus, RefusalReason
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import Service
 from app.features.parcels.domain.record import BookedVia
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.values import DestinationKind
 from app.features.parcels.queries import ParcelDetail
 from app.features.parcels.router.addresses import AddressItem
@@ -126,6 +127,13 @@ class HandoffView(_Shown):
     on_paper: bool
 
 
+class LiabilityCap(BaseModel):
+    """The most we pay when the parcel is lost or damaged, also when a higher value was declared."""
+
+    amount: Decimal
+    currency: str
+
+
 class ParcelView(ReadView):
     """`handoffs` holds the newest 100, oldest first."""
 
@@ -142,6 +150,9 @@ class ParcelView(ReadView):
     declared_value: Decimal | None
     destination: DestinationView
     price: PriceView
+    liability_cap: LiabilityCap | None = Field(
+        description="As the quote said. Null on a parcel booked before this was kept."
+    )
     pay_on_delivery: Decimal
     pay_on_delivery_status: Status
     pay_on_delivery_available: CanUse
@@ -151,7 +162,18 @@ class ParcelView(ReadView):
         description="Whoever accepts the parcel must see the contents before it is sealed."
     )
     refused_goods_version: int | None
+    sealed_goods: SealedGoods | None = Field(
+        description="Why the recipient may not look inside before they pay. Null: they may."
+    )
+    refused_at: datetime | None = Field(
+        description="The recipient did not take it. With a reason, it goes back by itself."
+    )
+    refusal_reason: RefusalReason | None
     failed_attempts: int
+    uncounted_visits: int = Field(
+        description="Visits to the door that failed and were not the recipient's doing: it was not"
+        " safe, or they had paid and the seller did not answer. They use up no try."
+    )
     pickup_deadline: datetime | None
     deadline_paused_since: datetime | None = Field(
         description="Set while the time to collect stands still, because the recipient says they"
@@ -198,6 +220,8 @@ class BookingReceipt(ReadView):
     pickup_area: str | None
     drop_off_location_id: UUID | None
     contents_check_required: bool
+    declared_value: Decimal | None
+    liability_cap: LiabilityCap | None
 
 
 class PlaceView(ReadView):
@@ -212,12 +236,15 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
     row = detail.row
     same = (
         "id version created_at tracking_number status booked_via service contents declared_value"
-        " failed_attempts pickup_deadline deadline_paused_since delivered_at returned_at"
+        " failed_attempts uncounted_visits pickup_deadline deadline_paused_since delivered_at"
+        " returned_at"
         " cancel_reason cancel_note pickup_area drop_off_location_id"
-        " contents_check_required refused_goods_version"
+        " contents_check_required refused_goods_version sealed_goods"
     )
     return {
         **{name: getattr(row, name) for name in same.split()},
+        "refused_at": row.door_refused_at,
+        "refusal_reason": row.refusal_reason if row.door_refused_at else None,
         "recipient": {
             "name": row.recipient_name,
             "phone": row.recipient_phone,
@@ -232,6 +259,9 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
                 {"label": line["label"], "amount": line["amount"]} for line in row.price_breakdown
             ],
         },
+        "liability_cap": {"amount": row.liability_cap, "currency": row.currency}
+        if row.liability_cap is not None
+        else None,
         "pay_on_delivery": row.cod_expected,
         "pay_on_delivery_status": detail.pay_on_delivery_status,
         "pay_on_delivery_available": detail.pay_on_delivery_available,
@@ -245,7 +275,8 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
 def booking_receipt(parcel: Parcel, *, takes_pay_on_delivery: bool) -> dict[str, Any]:
     record = parcel.record
     expects_payment = not record.expected_on_delivery.is_zero
-    price = record.price
+    price, declared = record.price, record.contents.declared_value
+    cap = price.liability_cap
     return {
         "id": record.id,
         "version": record.version,
@@ -265,4 +296,6 @@ def booking_receipt(parcel: Parcel, *, takes_pay_on_delivery: bool) -> dict[str,
         "pickup_area": record.acceptance.pickup_area,
         "drop_off_location_id": record.acceptance.drop_off_location_id,
         "contents_check_required": record.acceptance.contents_check_required,
+        "declared_value": declared.amount if declared else None,
+        "liability_cap": {"amount": cap.amount, "currency": cap.currency} if cap else None,
     }

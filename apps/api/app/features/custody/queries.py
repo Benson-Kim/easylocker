@@ -12,6 +12,7 @@ from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus
 from app.features.custody.domain.outcome import UNKNOWN_PARCEL
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.tables import (
+    CustodyCorrectionRow,
     CustodyExceptionRow,
     DeviceEventOutcomeRow,
     DeviceEventRow,
@@ -95,6 +96,18 @@ class ExceptionQueries:
         if found is None:
             raise NotFound("Exception not found.")
         return ExceptionDetail(found, [*self._events(found), *self._strays(found)])
+
+    def correction(self, actor: Actor, correction_id: UUID) -> CustodyCorrectionRow:
+        self._policy.read_exceptions(actor)
+        row = CustodyCorrectionRow
+        found: CustodyCorrectionRow | None = self._session.scalars(
+            within(select(row).where(row.id == correction_id), row, EVERYWHERE).execution_options(
+                populate_existing=True
+            )
+        ).one_or_none()
+        if found is None:
+            raise NotFound("Correction not found.")
+        return found
 
     def _events(self, exception: CustodyExceptionRow) -> list[ReportedEvent]:
         event, outcome = DeviceEventRow, DeviceEventOutcomeRow
@@ -208,3 +221,22 @@ def unconfirmed_since(session: Session, before: datetime, limit: int) -> list[UU
         .limit(limit)
     )
     return list(session.scalars(within(statement, row, EVERYWHERE)))
+
+
+def open_tasks_about_people(session: Session, after: UUID | None, limit: int) -> list[UUID]:
+    row = CustodyExceptionRow
+    kinds = (ExceptionKind.LEFT_WITH_PARCELS.value, ExceptionKind.RIDER_SILENT.value)
+    statement = select(row.id).where(row.status != "resolved", row.kind.in_(kinds))
+    if after is not None:
+        statement = statement.where(row.id > after)
+    return list(session.scalars(within(statement.order_by(row.id).limit(limit), row, EVERYWHERE)))
+
+
+def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -> list[UUID]:
+    """Those that end by themselves, in the order of their ids."""
+    row = CustodyExceptionRow
+    kinds = (ExceptionKind.CODE_LOCKED.value, ExceptionKind.STANDING_STILL.value)
+    statement = select(row.id).where(row.status != "resolved", row.kind.in_(kinds))
+    if after is not None:
+        statement = statement.where(row.id > after)
+    return list(session.scalars(within(statement.order_by(row.id).limit(limit), row, EVERYWHERE)))

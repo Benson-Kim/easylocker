@@ -14,6 +14,7 @@ from app.features.devices.domain import (
     DeviceStatus,
     KeyProtection,
     RevocationReason,
+    SuspensionReason,
 )
 from app.features.devices.queries import DeviceFilter
 from app.features.devices.wiring import DeviceRegistry, device_queries
@@ -135,6 +136,10 @@ class DeviceItem(BaseModel):
     revoked_at: datetime | None
     revocation_reason: RevocationReason | None
     revoked_at_sequence: int | None
+    suspended_at: datetime | None
+    suspension_reason: SuspensionReason | None
+    suspension_note: str | None
+    suspended_by: UUID | None = Field(description="Null when the server did it.")
     flagged_at: datetime | None
     flag_reason: str | None
     created_at: datetime
@@ -153,6 +158,14 @@ class DevicePageView(ReadView):
 
 class DeviceStep(RequestModel):
     version: Version
+
+
+class SuspendDevice(DeviceStep):
+    reason: Literal["LOST", "STOLEN", "THEFT", "WRONG_RECORDS", "COMPLAINT", "SAFETY", "OTHER"]
+    note: Annotated[
+        str,
+        Field(min_length=1, max_length=500, description="What happened. The person can ask."),
+    ]
 
 
 class RevokeDevice(DeviceStep):
@@ -236,15 +249,27 @@ def approve_device(
 
 @router.post("/{device_id}/suspend", response_model=DeviceView, dependencies=MANAGES)
 def suspend_device(
-    device_id: UUID, sent: DeviceStep, writes: SignedInWrites, registry: Registry
+    device_id: UUID, sent: SuspendDevice, writes: SignedInWrites, registry: Registry
 ) -> Any:
-    return _change(device_id, writes, registry, lambda it: it.suspend(device_id, sent.version))
+    """One person can do it. The person who uses it is told, and has to be heard within a day. A
+    phone in the wrong hands also loses its codes. What it recorded and sends later is kept for
+    support to look at."""
+    reason = SuspensionReason(sent.reason)
+    return _change(
+        device_id,
+        writes,
+        registry,
+        lambda it: it.suspend(device_id, sent.version, reason, sent.note),
+    )
 
 
 @router.post("/{device_id}/reactivate", response_model=DeviceView, dependencies=MANAGES)
 def reactivate_device(
     device_id: UUID, sent: DeviceStep, writes: SignedInWrites, registry: Registry
 ) -> Any:
+    """By one person, who is recorded, and never by whoever uses the phone. After `STOLEN` and
+    `THEFT` it takes somebody else than who put it on hold (`second_person_needed`). Refused with
+    `work_ended` when the person has no role there any more."""
     return _change(device_id, writes, registry, lambda it: it.reactivate(device_id, sent.version))
 
 

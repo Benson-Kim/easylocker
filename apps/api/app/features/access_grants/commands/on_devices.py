@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -67,11 +67,14 @@ class DeviceBatches:
         self._journal = journal
         self._audit = audit
 
-    def make(self, device_id: UUID, arms: Sequence[ArmGrant] = ()) -> BatchMade:
-        """Includes every revocation the device has not been told yet, also when nothing is armed.
-        What does not fit goes into the next one."""
+    def make(
+        self, device_id: UUID, arms: Sequence[ArmGrant] = (), forget: Collection[UUID] = ()
+    ) -> BatchMade:
+        """Includes every closed code the device has not been told of, also when nothing is armed.
+        forget names codes that still open and that this device has no use for any more. What does
+        not fit goes into the next one."""
         wanted = {arm.grant_id: arm.hand_off for arm in arms}
-        if len(wanted) > MOST_IN_A_BATCH:
+        if len(wanted) + len(forget) > MOST_IN_A_BATCH:
             raise Conflict("Send fewer codes at once.", code="batch_too_large")
         secret = self._devices.lock_active(device_id)
         if secret is None:
@@ -79,24 +82,27 @@ class DeviceBatches:
         found = self._grants.find_all(wanted)
         if len(found) != len(wanted):
             raise NotFound("There is no such code.")
-        armed = []
+        armed, held = [], self._grants.held_by(device_id)
         for stored in found:
+            if stored.grant.id in held:
+                continue
             record = self._arm(stored, device_id, wanted[stored.grant.id], secret)
             if record is not None:
                 armed.append(record)
-        revoked = self._grants.closed_on(device_id, MOST_IN_A_BATCH - len(armed))
+        room = MOST_IN_A_BATCH - len(armed) - len(forget)
+        revoked = (*forget, *self._grants.closed_on(device_id, room))
         sent = {record.grant.id for record in armed}
         skipped = tuple(grant_id for grant_id in wanted if grant_id not in sent)
         if not armed and not revoked:
             return BatchMade(None, skipped)
         sequence = self._batches.last_sequence(device_id) + 1
         return BatchMade(
-            self._send(GrantBatch(device_id, sequence, tuple(armed), tuple(revoked))), skipped
+            self._send(GrantBatch(device_id, sequence, tuple(armed), revoked)), skipped
         )
 
-    def waiting(self, device_id: UUID) -> Sequence[StoredBatch]:
-        """What the device has not acknowledged, to send again exactly as it was."""
-        return self._batches.unacknowledged(device_id, BATCHES_AT_ONCE)
+    def waiting(self, device_id: UUID, held_through: int) -> Sequence[StoredBatch]:
+        """What the device does not have, exactly as it was sent the first time."""
+        return self._batches.after(device_id, held_through, BATCHES_AT_ONCE)
 
     def acknowledge(self, device_id: UUID, through: int) -> int:
         """The device has applied every batch up to this number. Returns how many grants it
@@ -115,7 +121,7 @@ class DeviceBatches:
     ) -> ArmedRecord | None:
         grant, now = stored.grant, self._context.now()
         sealed = self._grants.sealed_code(grant.id)
-        if sealed is None or grant.has_expired(now) or device_id in grant.acknowledged_by_device:
+        if sealed is None or grant.has_expired(now):
             return None
         with refusals():
             hand_off.require_fit(grant)

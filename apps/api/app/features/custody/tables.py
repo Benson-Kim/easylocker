@@ -18,6 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.features.custody.domain.correction import Correction
 from app.features.custody.domain.exception import (
     CustodyException,
     ExceptionKind,
@@ -29,6 +30,7 @@ from app.features.custody.domain.outcome import AppliedState, EventOutcome
 from app.shared.database import APPEND_ONLY, Base, Created, Identified, Updated, one_of
 from app.shared.tenancy import Guarded
 from app.shared.versioning import Versioned
+from easylocker_rules import Holder
 
 HOLDERS = ("SELLER", "RIDER", "LOCATION", "COMPARTMENT", "RECIPIENT", "OPERATOR")
 CHAIN_KINDS = (
@@ -201,8 +203,40 @@ class CustodyEventRow(Identified, Created, Guarded, Base):
     manual: Mapped[bool]
     corrects: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))
     resolver_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    correction_id: Mapped[UUID | None] = mapped_column(ForeignKey("custody_correction.id"))
 
 
+class CustodyCorrectionRow(Identified, Versioned, Guarded, Updated, Base):
+    """What one person wrote down and a second one agrees to, before the chain gets it. Evidence is
+    what they typed, so it stays here and out of the audit trail."""
+
+    __tablename__ = "custody_correction"
+    __table_args__ = (
+        one_of("from_kind", *HOLDERS, name="from_kind"),
+        one_of("to_kind", *HOLDERS, name="to_kind"),
+        CheckConstraint("evidence <> ''", name="evidence"),
+        CheckConstraint("to_kind <> 'RECIPIENT' OR recipient_agrees", name="recipient_agrees"),
+        CheckConstraint("(applied_at IS NULL) = (applied_by IS NULL)", name="applied"),
+        Index(None, "parcel_id"),
+    )
+
+    parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))
+    from_kind: Mapped[str] = mapped_column(Text)
+    from_id: Mapped[UUID]
+    to_kind: Mapped[str] = mapped_column(Text)
+    to_id: Mapped[UUID]
+    happened_at: Mapped[datetime]
+    evidence: Mapped[str] = mapped_column(Text)
+    recipient_agrees: Mapped[bool]
+    written_by: Mapped[UUID] = mapped_column(ForeignKey("user.id"))
+    applied_at: Mapped[datetime | None]
+    applied_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+
+
+ONE_AT_A_TIME = "status <> 'resolved' AND kind IN ('code_locked', 'standing_still')"
+ABOUT_PEOPLE = (
+    "status <> 'resolved' AND kind IN ('phone_on_hold', 'left_with_parcels', 'rider_silent')"
+)
 ALERTS = "kind IN ('sequence_gap', 'missing_events')"
 
 
@@ -213,8 +247,9 @@ class CustodyExceptionRow(Identified, Versioned, Guarded, Updated, Base):
         one_of("status", *(status.value for status in ExceptionStatus), name="status"),
         one_of("ruling", *(ruling.value for ruling in Ruling), name="ruling"),
         CheckConstraint(
-            "num_nonnulls(ruling, resolution, resolved_by, resolved_at)"
-            " = CASE status WHEN 'resolved' THEN 4 ELSE 0 END",
+            "num_nonnulls(ruling, resolution, resolved_at)"
+            " = CASE status WHEN 'resolved' THEN 3 ELSE 0 END"
+            " AND (resolved_by IS NOT NULL) = (coalesce(ruling, 'settled') <> 'settled')",
             name="resolved",
         ),
         Index(
@@ -230,6 +265,21 @@ class CustodyExceptionRow(Identified, Versioned, Guarded, Updated, Base):
             "device_event_ids",
             unique=True,
             postgresql_where=text("kind = 'unconfirmed'"),
+        ),
+        Index(
+            "uq_custody_exception_one_task",
+            "parcel_id",
+            "kind",
+            unique=True,
+            postgresql_where=text(ONE_AT_A_TIME),
+        ),
+        Index(
+            "uq_custody_exception_person_task",
+            "person_id",
+            "kind",
+            text("coalesce(device_id, person_id)"),
+            unique=True,
+            postgresql_where=text(ABOUT_PEOPLE),
         ),
         Index(None, "created_at", "id"),
         Index(None, "status", "created_at", "id"),
@@ -252,6 +302,8 @@ class CustodyExceptionRow(Identified, Versioned, Guarded, Updated, Base):
     resolution: Mapped[str | None] = mapped_column(Text)
     resolved_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
     resolved_at: Mapped[datetime | None]
+    due_at: Mapped[datetime | None]
+    person_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
 
 
 class AccessLogRow(Identified, Guarded, Base):
@@ -342,4 +394,24 @@ def to_exception(row: CustodyExceptionRow) -> CustodyException:
         resolution=row.resolution,
         resolved_by=row.resolved_by,
         resolved_at=row.resolved_at,
+        due_at=row.due_at,
+        person_id=row.person_id,
+    )
+
+
+def to_correction(row: CustodyCorrectionRow) -> Correction:
+    return Correction(
+        id=row.id,
+        parcel_id=row.parcel_id,
+        from_holder=Holder(row.from_kind, str(row.from_id)),  # type: ignore[arg-type]
+        to_holder=Holder(row.to_kind, str(row.to_id)),  # type: ignore[arg-type]
+        happened_at=row.happened_at,
+        evidence=row.evidence,
+        recipient_agrees=row.recipient_agrees,
+        written_by=row.written_by,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+        version=row.version,
+        applied_at=row.applied_at,
+        applied_by=row.applied_by,
     )

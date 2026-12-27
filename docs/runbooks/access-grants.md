@@ -32,7 +32,11 @@ When `grants.max_codes` codes of one hand-off had a wrong try, the answer is `to
 
 ## A device is lost
 
-Revoking the device ends every live code it held, and the parcels get new codes. Until then the thief can use nothing without a code, but can guess offline up to the limit per grant.
+Revoking the device ends every live code it was ever sent, and the parcels get new codes. The worker does it, so `custody.device_revoked` must not wait in the outbox. Until then the thief can use nothing without a code, but can guess offline up to the limit per grant.
+
+## "The phone has no code for this parcel"
+
+The phone asks with `POST /device-grants` and gets only what `docs/domain/offline-codes.md` lists. Check in this order: is the phone `ACTIVE`; is this the parcel's destination point, or was the leg given to this rider; is a payment on delivery confirmed or waived; is the code live in the parcel's codes. `access_grant.sent_to_device` in the audit trail names the devices that have it.
 
 ## Events worth an alert
 

@@ -5,7 +5,7 @@ from uuid import UUID
 from app.features.custody.commands.applier import Applier, KnownDevices
 from app.features.custody.commands.movements import Movements
 from app.features.custody.domain.chain import ChainLink
-from app.features.custody.domain.exception import CustodyException, Ruling
+from app.features.custody.domain.exception import CODE_WAS_RIGHT, CustodyException, Ruling
 from app.features.custody.domain.log import ClosedGap
 from app.features.custody.domain.outcome import EventOutcome
 from app.features.custody.domain.payloads import CustodyReport, read_payload
@@ -15,9 +15,11 @@ from app.features.custody.ports import (
     EventLog,
     Exceptions,
     LockedParcel,
+    MovementRefusedError,
     Outcomes,
     Parcels,
     RulesInForce,
+    TwoPeople,
 )
 from app.features.devices.commands import DeviceLogs
 from app.shared.errors import Conflict, Forbidden, NotFound, StaleVersion, Unauthenticated
@@ -42,6 +44,7 @@ class ResolveException:
     version: int
     ruling: Ruling
     resolution: str
+    approval_id: UUID | None = None
 
 
 class SupportCommands:
@@ -60,6 +63,7 @@ class SupportCommands:
         movements: Movements,
         applier: Applier,
         rules: RulesInForce,
+        two_people: TwoPeople,
         audit: AuditTrail,
         policy: CustodyPolicy,
     ) -> None:
@@ -74,6 +78,7 @@ class SupportCommands:
         self._movements = movements
         self._applier = applier
         self._rules = rules
+        self._two_people = two_people
         self._audit = audit
         self._policy = policy
 
@@ -132,7 +137,8 @@ class SupportCommands:
 
     def resolve(self, command: ResolveException) -> None:
         """Accepting applies the refused event now. Rejecting leaves the chain as it is. Either
-        way a corrective entry names the event it settles, and nothing is edited."""
+        way a corrective entry names the event it settles, and nothing is edited. Goods that were
+        put back go on to their recipient or back to their seller."""
         found = self._locked(command.exception_id, command.version)
         person, now = self._person(), self._context.now()
         self._require_uninvolved(found, person)
@@ -142,8 +148,10 @@ class SupportCommands:
         parcel = self._parcels.lock(found.parcel_id) if found.parcel_id else None
         moved = False
         if command.ruling is Ruling.ACCEPTED:
-            self._accept(found, parcel, person)
+            self._accept(found, parcel, person, command.approval_id)
             moved = True
+        elif command.ruling in (Ruling.RESUMED, Ruling.SENT_BACK) and parcel is not None:
+            _end_dispute(found, parcel, command.ruling)
         elif command.ruling is Ruling.REJECTED and parcel is not None and found.parcel_id:
             stays = parcel.holder
             self._chain.add(
@@ -159,7 +167,13 @@ class SupportCommands:
         if moved and found.parcel_id is not None:
             self._applier.recheck(found.parcel_id)
 
-    def _accept(self, found: CustodyException, parcel: LockedParcel | None, person: UUID) -> None:
+    def _accept(
+        self,
+        found: CustodyException,
+        parcel: LockedParcel | None,
+        person: UUID,
+        approval_id: UUID | None,
+    ) -> None:
         if parcel is None or found.device_id is None or len(found.device_event_ids) != 1:
             raise Conflict("The parcel is not known yet.", code="unknown_parcel")
         outcome = self._outcomes.of(found.device_event_ids[0])
@@ -175,6 +189,8 @@ class SupportCommands:
                 code="holder_moved_on",
             )
         movement = said.movement(parcel.leg_kind(said.leg_id))
+        if movement in ("HANDOVER", "RETURN_HANDOVER") and found.kind not in CODE_WAS_RIGHT:
+            self._require_two_people(found, approval_id)
         decision = Decision(
             "APPLY", movement=movement, reported_by=outcome.reported_by or "RECEIVING"
         )
@@ -189,6 +205,16 @@ class SupportCommands:
                 f"The parcel's own rules refuse this movement ({refusal.why}).",
                 code="movement_refused",
             )
+
+    def _require_two_people(self, found: CustodyException, approval_id: UUID | None) -> None:
+        """Without a code that was checked, one person could turn a refusal into a delivery."""
+        if approval_id is None:
+            raise Conflict(
+                "No valid code was shown, so a second person has to agree. Ask for an approval.",
+                code="approval_needed",
+            )
+        for person in self._two_people.accepting(found.id, approval_id):
+            self._require_uninvolved(found, person)
 
     def _require_uninvolved(self, found: CustodyException, person: UUID) -> None:
         if found.device_id is None:
@@ -228,3 +254,15 @@ def _when(outcome: EventOutcome, received_at: datetime) -> datetime:
     """A time refused as impossible is replaced by the moment the server heard of it."""
     usable = outcome.effective_at if outcome.reason != "BAD_TIME" else None
     return usable or received_at
+
+
+def _end_dispute(found: CustodyException, parcel: LockedParcel, ruling: Ruling) -> None:
+    try:
+        if ruling is Ruling.RESUMED:
+            parcel.go_on(found.id)
+        else:
+            parcel.go_back(found.id)
+    except MovementRefusedError as refused:
+        raise Conflict(
+            f"The parcel's own rules refuse this ({refused.refusal}).", code="movement_refused"
+        ) from None

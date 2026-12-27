@@ -174,6 +174,7 @@ def _read_event(data: dict[str, Any]) -> dict[str, Any]:
 RUNNERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "fit_problems": _fit,
     "generate_tracking_number": _generate,
+    "find_tracking_number": lambda data: rules.find_tracking_number(**data),
     "parse_tracking_number": lambda data: rules.parse_tracking_number(**data),
     "make_verifier": _make_verifier,
     "verify_handover_code": _verify,

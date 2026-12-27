@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from sqlalchemy.orm import Session
 
 from app.features.identity.commands.first_admin import CreateFirstAdmin
 from app.features.identity.consumers import CodeDelivery, notice_consumer, sign_in_code_consumer
@@ -131,6 +132,14 @@ class Service:
     def lift_limits(self) -> None:
         self.app.state.rate_limiter = NoLimits()
         self.app.state.identity = replace(self.identity, limiter=NoLimits())
+        self.rest_for(lambda database, now: timedelta(days=1))
+
+    def rest_for(self, rest: Callable[[Session, datetime], timedelta]) -> None:
+        """How long staff stay signed in without doing anything."""
+        self.app.state.identity = replace(self.identity, rest=rest)
+        transactions = self.kernel.transactions
+        authenticate = self.identity.authenticator(transactions, self.clock)
+        self.app.state.kernel = replace(self.kernel, authenticate=authenticate)
 
     def count_everything(self) -> None:
         """Real limits at their full values, as when Redis answers."""

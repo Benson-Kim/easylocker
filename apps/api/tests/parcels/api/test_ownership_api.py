@@ -113,7 +113,7 @@ def test_roles_without_the_permission_are_refused_everywhere(seller, belongings,
 
 
 @pytest.mark.parametrize("role", ["operations", "support"])
-def test_the_operators_staff_read_every_sellers_parcels_and_change_none(
+def test_the_operators_staff_read_every_sellers_parcels_and_can_only_send_them_back(
     seller, rival, belongings, role
 ) -> None:
     other = rival.book()["id"]
@@ -130,7 +130,11 @@ def test_the_operators_staff_read_every_sellers_parcels_and_change_none(
         if path.startswith("/parcels") and method == "GET":
             continue
         sent = seller.booking() if body == "booking" else body
-        assert staff.send(method, path.format(**belongings), sent).status_code == 403
+        answer = staff.send(method, path.format(**belongings), sent)
+        if path.endswith("/return"):
+            assert answer.json()["error"]["code"] == "reason_required"
+        else:
+            assert answer.status_code == 403
 
 
 def test_a_carriers_dispatcher_may_not_read_parcels_here(seller, belongings) -> None:

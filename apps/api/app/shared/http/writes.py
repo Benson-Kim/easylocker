@@ -3,6 +3,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any, TypeVar
+from uuid import UUID
 
 from fastapi import Depends, Header, Request
 from fastapi.dependencies.models import Dependant
@@ -60,6 +61,17 @@ Permit = Callable[[UnitOfWork], object]
 Reload = Callable[[UnitOfWork, Mapping[str, Any]], Any]
 
 IdempotencyKey = Annotated[str, Header(min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")]
+
+
+ExpectedOrganisation = Annotated[
+    UUID | None,
+    Header(
+        description="The organisation your page shows. When the person works for another one by"
+        " now, the write is refused with `organisation_changed` and leaves no trace, so the same"
+        " idempotency key works after switching back. Send it with every write. It is not looked at"
+        " where people change their own account or choose an organisation."
+    ),
+]
 
 
 @dataclass(frozen=True)
@@ -349,6 +361,7 @@ async def signed_in_writes(
     context: CurrentContext,
     kernel: CurrentKernel,
     idempotency_key: IdempotencyKey,
+    x_expected_organisation: ExpectedOrganisation = None,
 ) -> Writes:
     scope = person_scope(context.actor)
     sent = await _write_request(request, kernel, idempotency_key, scope)

@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from devdb.callers import Caller
-from devdb.places import HOSTING, SELLING, SIZE, Places, rule, terms_of
+from devdb.places import HOSTING, SELLING, SIZE, Places, rule
 from sqlalchemy import text
 
 from app.features.capacity.wiring import capacity_commands
@@ -34,6 +34,7 @@ def send(owner: Caller, card: Any, step: str, **body: Any) -> Any:
 
 def with_fee(places: Places, price: str = "10.00") -> None:
     places.publish(places.operations(), [rule("platform_fee", price)], kind="platform")
+    places.publish(places.host(), [rule("return", "80.00")])
 
 
 def total(places: Places, query: str = DOOR) -> list[str]:
@@ -322,8 +323,7 @@ def test_a_booking_notices_changed_point_terms(places: Places) -> None:
     option = places.seller().get(query).json()["options"][0]["id"]
     assert chosen(places, option) == (True, "130.00")
 
-    staff = places.operations()
-    staff.send("PUT", f"/locations/{location}/terms", terms_of(1, commission="21.00"))
+    places.new_terms(location, commission="21.00")
 
     assert chosen(places, option) == (False, "131.00")
 

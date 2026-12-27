@@ -605,6 +605,7 @@ export const en = {
   "book.missing.no_rate": "Not offered on this route yet.",
   "book.missing.location_unavailable": "This place cannot take parcels right now.",
   "book.missing.parcel_too_big": "The parcel is too big or too heavy.",
+  "book.missing.no_way_back": "Nobody has set a price yet for bringing a parcel back from there.",
   "book.payOnDelivery": "Amount the recipient pays you, if any",
   "book.payOnDelivery.hint": "In shillings. Leave it empty if the recipient pays you nothing.",
   "book.payOnDelivery.locker":

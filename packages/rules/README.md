@@ -19,6 +19,7 @@ To change a rule, change its vector first, watch both suites fail, then change b
 
 **Tracking number**
 - Pass a cryptographic random source, retry when the unique index reports a collision, and rate limit public lookup.
+- `parse_tracking_number` reads a field that holds only the number. `find_tracking_number` reads what people paste, with the message around it. Bound the length of the text first.
 
 **Handover code**
 - Use `HandoverCodeChecker` on a device. It runs one check at a time and saves before giving the outcome. The plain functions leave both to you.

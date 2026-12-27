@@ -252,9 +252,12 @@ def test_the_value_that_takes_two_people_is_a_setting(
     waiting, codes, staff, people, replaced, guessed
 ) -> None:
     last = guessed(waiting)
-    body = {"version": 0, "value": "2999.00"}
-    changed = people("operations").send("PUT", "/settings/grants.second_person_above_value", body)
-    assert changed.status_code == 200, changed.text
+    name = "grants.second_person_above_value"
+    body = {"name": name, "version": 0, "value": "2999.00", "reason": "Too many go out"}
+    asked = people("operations").send("POST", "/setting-requests", body)
+    path = f"/setting-requests/{asked.json()['id']}/approve"
+    agreed = people("operations").send("POST", path, {"version": 1})
+    assert agreed.status_code == 200, agreed.text
 
     answer = replaced(staff("support"), last, person_checked=True)
     assert refusal(answer) == (409, "second_person_needed")

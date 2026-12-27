@@ -3,7 +3,7 @@ from uuid import UUID
 
 from app.features.approvals.domain import Approval, ApprovalKind
 from app.features.approvals.policy import ApprovalPolicy
-from app.features.approvals.ports import Approvals, ValidFor
+from app.features.approvals.ports import Approvals, Standing, ValidFor
 from app.shared.errors import Conflict, Forbidden, NotFound
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import ActorKind, RequestContext
@@ -117,12 +117,22 @@ class ApprovalCommands:
 
 class ApprovalsInUse:
     """For the feature that takes the step, in its own transaction. If the step fails, the
-    approval is not spent either."""
+    approval is not spent either. It counts for nothing once one of the two has left or may not
+    decide about this kind any more."""
 
-    def __init__(self, context: RequestContext, approvals: Approvals, audit: AuditTrail) -> None:
+    def __init__(
+        self,
+        context: RequestContext,
+        approvals: Approvals,
+        standing: Standing,
+        audit: AuditTrail,
+        policy: ApprovalPolicy,
+    ) -> None:
         self._context = context
         self._approvals = approvals
+        self._standing = standing
         self._audit = audit
+        self._policy = policy
 
     def use(self, approval_id: UUID, kind: ApprovalKind, subject_id: UUID) -> tuple[UUID, UUID]:
         """Returns the two people. Raises Conflict with code approval_needed or approval_expired."""
@@ -145,6 +155,13 @@ class ApprovalsInUse:
     def _spend(self, approval: Approval, kind: ApprovalKind, subject_id: UUID) -> tuple[UUID, UUID]:
         before = approval.version
         people = approval.use(kind, subject_id, self._context.now())
+        if not all(
+            self._standing.still_may(people, permission) for permission in self._policy.needed(kind)
+        ):
+            raise Conflict(
+                "One of the two who agreed may not decide about this any more. Ask again.",
+                code="approval_needed",
+            )
         self._approvals.save(approval, before)
         _record(self._audit, "approval.used", approval)
         return people

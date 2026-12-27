@@ -10,7 +10,7 @@ from fastapi.routing import APIRoute
 from app.features.identity.domain.roles import RULES, OrganisationKind, Role, access_of
 from app.main import FEATURE_ROUTERS
 from app.shared.access import Permission
-from app.shared.http.access import DEVICE, PUBLIC, SIGNED_IN, access_rule
+from app.shared.http.access import BUYER, DEVICE, PUBLIC, SIGNED_IN, access_rule
 
 ROUTES = {
     "POST /sign-in/password": PUBLIC,
@@ -30,6 +30,7 @@ ROUTES = {
     "POST /organisations/{organisation_id}/members": "users.manage",
     "PUT /organisations/{organisation_id}/members/{member_id}/role": "users.manage",
     "POST /organisations/{organisation_id}/members/{member_id}/remove": "users.manage",
+    "GET /staff-conflicts": "staff.manage",
     "GET /sellers": "organisations.review",
     "GET /sellers/{organisation_id}": "organisations.review",
     "POST /sellers/{organisation_id}/approve": "organisations.review",
@@ -43,6 +44,8 @@ ROUTES = {
     "GET /parcels/{parcel_id}": "parcels.read",
     "POST /parcels/{parcel_id}/cancel": "parcels.cancel",
     "POST /parcels/{parcel_id}/return": "parcels.return",
+    "POST /parcels/{parcel_id}/collect-here": "parcels.redirect",
+    "POST /parcels/{parcel_id}/rider": "parcels.dispatch",
     "POST /parcels/{parcel_id}/place": "parcels.book",
     "GET /pay-on-delivery": "parcels.read",
     "GET /pay-on-delivery/till": "parcels.book",
@@ -51,6 +54,8 @@ ROUTES = {
     "POST /pay-on-delivery/{parcel_id}/confirm": "pay_on_delivery.answer",
     "POST /pay-on-delivery/{parcel_id}/dispute": "pay_on_delivery.answer",
     "POST /pay-on-delivery/{parcel_id}/waive": "pay_on_delivery.answer",
+    "POST /pay-on-delivery/{parcel_id}/repaid": "pay_on_delivery.answer",
+    "POST /pay-on-delivery/{parcel_id}/settle": "pay_on_delivery.settle",
     "GET /refused-goods": "parcels.book",
     "GET /collection-address": "parcels.book",
     "PUT /collection-address": "organisations.update",
@@ -65,6 +70,11 @@ ROUTES = {
     "GET /settings/{name}": "settings.read",
     "GET /settings/{name}/history": "settings.read",
     "PUT /settings/{name}": "settings.manage",
+    "POST /setting-requests": "settings.manage",
+    "GET /setting-requests": "settings.read",
+    "GET /setting-requests/{request_id}": "settings.read",
+    "POST /setting-requests/{request_id}/approve": "settings.manage",
+    "POST /setting-requests/{request_id}/decline": "settings.manage",
     "POST /locations": "locations.manage",
     "GET /locations": "locations.read",
     "GET /locations/{location_id}": "locations.read",
@@ -103,17 +113,35 @@ ROUTES = {
     "POST /devices/{device_id}/reactivate": "devices.manage",
     "POST /devices/{device_id}/revoke": "devices.manage",
     "POST /device-events": DEVICE,
+    "POST /device-grants": DEVICE,
+    "POST /device-hand-ons": DEVICE,
+    "POST /pay-on-delivery/pay-to": DEVICE,
+    "POST /locations/{location_id}/terms/approve": "point_terms.manage",
+    "POST /locations/{location_id}/terms/withdraw": "point_terms.manage",
+    "GET /custody-exceptions/{exception_id}/calls": "custody_exceptions.resolve",
+    "GET /account/emergency-contact": SIGNED_IN,
+    "PUT /account/emergency-contact": SIGNED_IN,
     "POST /devices/{device_id}/close-gap": "device_events.review",
     "GET /custody-exceptions": "custody_exceptions.read",
     "GET /custody-exceptions/{exception_id}": "custody_exceptions.read",
     "POST /custody-exceptions/{exception_id}/review": "custody_exceptions.resolve",
     "POST /custody-exceptions/{exception_id}/escalate": "custody_exceptions.resolve",
     "POST /custody-exceptions/{exception_id}/resolve": "custody_exceptions.resolve",
+    "POST /custody-corrections": "custody_exceptions.resolve",
+    "GET /custody-corrections/{correction_id}": "custody_exceptions.read",
+    "POST /custody-corrections/{correction_id}/apply": "custody_exceptions.resolve",
     "POST /approvals": "approvals.decide",
     "GET /approvals": "approvals.decide",
     "GET /approvals/{approval_id}": "approvals.decide",
     "POST /approvals/{approval_id}/approve": "approvals.decide",
     "POST /approvals/{approval_id}/decline": "approvals.decide",
+    "POST /my-parcel/open": PUBLIC,
+    "POST /my-parcel/link": PUBLIC,
+    "POST /my-parcel/leave": PUBLIC,
+    "GET /my-parcel": PUBLIC,
+    "POST /my-parcel/digits": BUYER,
+    "GET /my-parcel/glimpse": BUYER,
+    "POST /parcels/{parcel_id}/buyer-links": "parcels.book",
     "GET /parcels/{parcel_id}/access-grants": "access_grants.manage",
     "POST /access-grants/{grant_id}/resend": "access_grants.manage",
     "POST /access-grants/{grant_id}/replace": "access_grants.manage",
@@ -121,7 +149,9 @@ ROUTES = {
 }
 """Who may call each route. A new route is added here, so its rule is a decision someone made."""
 
-GUARDED = [route for route, rule in ROUTES.items() if rule not in {PUBLIC, SIGNED_IN, DEVICE}]
+GUARDED = [
+    route for route, rule in ROUTES.items() if rule not in {PUBLIC, SIGNED_IN, DEVICE, BUYER}
+]
 
 
 def rules_of(dependant: Dependant) -> Iterator[str]:

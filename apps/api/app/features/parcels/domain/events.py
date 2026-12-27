@@ -9,6 +9,7 @@ from app.features.parcels.domain.facts import (
     AttemptFailure,
     CancelReason,
     DisputeReason,
+    RefusalReason,
     ReturnReason,
 )
 from app.features.parcels.domain.legs import LegClosure, LegFailure, LegStatus
@@ -173,9 +174,18 @@ class ParcelInLocker(ParcelEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class RecipientRefusedParcel(ParcelEvent):
+    reason: RefusalReason
+
+
+@dataclass(frozen=True, kw_only=True)
 class DeliveryAttemptFailed(ParcelEvent):
+    """`uses_up_a_try` is false for a visit that was not the recipient's doing, and for one that
+    came right after another."""
+
     reason: AttemptFailure
     attempts: int
+    uses_up_a_try: bool = True
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -243,7 +253,7 @@ class ParcelExpired(ParcelEvent):
 @dataclass(frozen=True, kw_only=True)
 class ReturnPlanned(ParcelEvent):
     leg_id: str
-    reason: ReturnReason | Literal["DISPUTE_DECIDED"]
+    reason: ReturnReason | Literal["DISPUTE_DECIDED", "COLLECTED_AFTER_CANCEL"]
 
 
 @dataclass(frozen=True, kw_only=True)

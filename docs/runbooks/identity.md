@@ -37,6 +37,8 @@ Keep all of them apart from database backups. A lost `TAX_ID_KEYS` version means
 | Staff (operations, support, finance, maintenance, system administrator) | Password and code together | `domain/staff.py` |
 | Everyone else | Password, or code | |
 | Session length | Staff 12 hours. Sellers and dispatchers 7 days. Riders and point staff 30 days. Never extended by use. With several roles the shortest counts | `domain/session_length.py` |
+| Rest of staff | A staff session also ends after `staff.idle_minutes` (60) without use. The last use is written once a minute, so it can end a minute early. Others keep theirs | `SessionAuthenticator` |
+| Fresh sign-in of staff | `staff.fresh_minutes` (15) for settings that take two people. Else `proof_needed` | `shared/fresh.py` |
 | Code | 6 digits, 10 minutes, 5 tries, one at a time | `domain/login_code.py` |
 | Wrong codes for one account | 30 in 24 hours, and 10 more for someone who gave the password or signed in from that address before | `domain/login_code.py` |
 | Password | 12 to 128 characters | `domain/user.py` |
@@ -80,6 +82,15 @@ Setting an email and password always gives the same answer and ends every sessio
 ## Staff and the people of other organisations
 
 Staff never join a seller, carrier or host. They cannot invite themselves or other staff, accept an invitation to one, or register a business of their own.
+
+Nobody in a seller, carrier or host becomes staff either. Accepting, a new role, a second role and joining again are all refused with 409 `leave_other_organisations_first`, and the message names the organisations. The person must be removed from each of them first. If they are the only administrator of a seller, somebody else needs that role before. Staff who want to join an organisation get 403 `staff_stay_outside`, and a system administrator must take away the staff role first. A rider of the operator is not staff, and may have a business.
+
+People who were both before this rule keep both. `GET /staff-conflicts` lists them for system administrators. Look at it after the release that brings the rule, and end one of the two for each person:
+
+- Take away the staff role, or change it to `rider`. A change to another staff role is refused.
+- Or ask the organisation's administrator to remove them.
+
+The list is empty when this is done, and it stays empty.
 
 | The organisation | Staff who hold `users.manage` |
 |---|---|

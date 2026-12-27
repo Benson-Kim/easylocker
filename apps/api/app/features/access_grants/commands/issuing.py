@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID, uuid4
 
 from app.features.access_grants.commands.journal import GrantJournal
@@ -6,6 +6,7 @@ from app.features.access_grants.commands.refusals import refusals
 from app.features.access_grants.domain.errors import TooManyCodesError
 from app.features.access_grants.domain.grant import (
     AccessGrant,
+    GrantPurpose,
     GrantScope,
     GrantStatus,
     IssuedGrant,
@@ -77,6 +78,7 @@ class Issuing:
                 self._revoke(stored, "parcel_moved_on")
         for need in needs:
             self._meet(need)
+            self._tell(need)
 
     def issue(self, asked: GrantAsked) -> UUID:
         """The same request again returns the grant that is already live."""
@@ -106,6 +108,34 @@ class Issuing:
         if latest.grant.scope != asked.scope or latest.holder != asked.holder:
             raise Conflict("Another party already has a code for this.", code="grant_exists")
         return latest.grant.id
+
+    def hand_on(
+        self, scope: GrantScope, holder: CodeHolder, codes: CodeGenerator, bundle: UUID
+    ) -> None:
+        """One of the parcels a rider gives to a colleague. All of them have the same code, which
+        is sent once for the bundle. It works for hours and not for days, because whoever types
+        it says that the colleague has the parcels."""
+        for stored in self._grants.live_of_parcel(scope.parcel_id):
+            if stored.grant.scope.purpose is GrantPurpose.TRANSFER:
+                self._revoke(stored, "asked_again")
+        latest, now = self._latest(scope), self._context.now()
+        rules = self._rules_now()
+        fresh = AccessGrant.issue(
+            uuid4(),
+            scope,
+            Validity(now - rules.clock_skew, now + rules.hand_on_within),
+            None,
+            rules.limits,
+            replace(self._sealer, codes=codes),
+            now,
+            latest.grant.generation + 1 if latest else 1,
+        )
+        stored = Stored(fresh.grant, holder, 1)
+        self._journal.add(stored, self._vault.seal(fresh.grant.id, fresh.entry, None))
+        self._grants.bundle(fresh.grant.id, bundle)
+
+    def tell_bundle(self, bundle: UUID) -> None:
+        self._journal.send_bundle(bundle)
 
     def replace(
         self, stored: Stored, parcel: ParcelFacts, *, because: str, person_checked: bool = False
@@ -155,6 +185,18 @@ class Issuing:
         elif grant.status is not GrantStatus.LOCKED and self._may_follow(grant):
             self._issue(need, generation=grant.generation + 1)
 
+    def _tell(self, need: Need) -> None:
+        """Once for each code. A place can hold what it needs for days before the parcel comes."""
+        if not need.tell_now:
+            return
+        latest = self._grants.latest(need.scope)
+        if latest is not None and latest.grant.is_live:
+            self._send_once(latest.grant.id)
+
+    def _send_once(self, grant_id: UUID) -> None:
+        if self._grants.announce(grant_id):
+            self._journal.send_code(grant_id)
+
     def _phone_changed(self, stored: Stored, need: Need) -> bool:
         sealed = self._grants.sealed_code(stored.grant.id)
         if need.phone is None or sealed is None:
@@ -199,7 +241,7 @@ class Issuing:
             successor_id=str(fresh.grant.id),
             person_checked=person_checked,
         )
-        return self._add(fresh, stored.holder, need.phone)
+        return self._add(fresh, stored.holder, need)
 
     def _issue(self, need: Need, *, generation: int) -> UUID:
         need.holder.require_fit(need.scope)
@@ -214,11 +256,13 @@ class Issuing:
             self._context.now(),
             generation,
         )
-        return self._add(fresh, need.holder, need.phone).grant.id
+        return self._add(fresh, need.holder, need).grant.id
 
-    def _add(self, fresh: IssuedGrant, holder: CodeHolder, phone: str | None) -> Stored:
+    def _add(self, fresh: IssuedGrant, holder: CodeHolder, need: Need) -> Stored:
         stored = Stored(fresh.grant, holder, 1)
-        self._journal.add(stored, self._vault.seal(fresh.grant.id, fresh.entry, phone))
+        self._journal.add(stored, self._vault.seal(fresh.grant.id, fresh.entry, need.phone))
+        if need.tell_now:
+            self._send_once(fresh.grant.id)
         return stored
 
     def _rules_now(self) -> RulesInForce:

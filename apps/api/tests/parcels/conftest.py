@@ -16,11 +16,13 @@ from app.features.parcels.domain.facts import (
     DualApproval,
     ExpiryCheck,
     ExtensionTerms,
+    FailedVisit,
     FeeSettlement,
     PaymentFacts,
     RecipientConsent,
     RedirectOffer,
     Resumption,
+    VisitRules,
 )
 from app.features.parcels.domain.legs import Carrier, Route
 from app.features.parcels.domain.money import Money
@@ -265,6 +267,11 @@ class World:
             at or self.now,
         )
 
+    def visit(self, parcel, reason, at=None, **said):
+        """A rider at the door, by the rules in force."""
+        visit = FailedVisit(reason, at or self.now, **said)
+        parcel.record_failed_attempt(visit, VisitRules(3, timedelta(hours=4)), at or self.now)
+
     def move(self, parcel, kind, to, *, facts=None, now=None, **event):
         accepted = self.accepted(parcel, kind, to, **event)
         parcel.apply_custody(accepted, facts or self.facts(), now or self.now)
@@ -376,7 +383,10 @@ ATTEMPTS = {
         w.now,
     ),
     "start_final_leg": lambda w, p: p.start_final_leg(w.now),
-    "record_failed_attempt": lambda w, p: p.record_failed_attempt("NOT_FOUND", w.now),
+    "record_failed_attempt": lambda w, p: p.record_failed_attempt(
+        FailedVisit("NOT_FOUND", w.now), VisitRules(3, HOUR), w.now
+    ),
+    "refuse": lambda w, p: p.refuse("NOT_ORDERED", w.now),
     "redirect": lambda w, p: p.redirect(
         w.redirect_offer(start=w.next_start(p)),
         RecipientConsent("c-1", w.now),

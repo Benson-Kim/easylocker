@@ -80,8 +80,10 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 | Command | Refusals with a code of their own |
 |---|---|
 | `BookParcel` | `seller_not_active`, `quote_not_found`, `no_route`, `quote_expired`, `collection_address_needed`, `pickup_area_mismatch`, `daily_parcel_limit`, `declared_value_needed`, `declared_value_too_high`, `staffed_point_needed`, `drop_off_not_found`, `drop_off_unavailable`, `contents_refused`, `refused_goods_list_changed`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `address_without_area`, `location_not_found`, `location_unavailable`, `no_capacity`, `till_needed`, `recipient_must_prepay`, `pay_on_delivery_paused`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
-| `CancelParcel` | `not_possible_in_this_state`, `stale_version` |
-| `RequestReturn` | `return_not_possible`, `return_already_planned`, `stale_version` |
+| `CancelParcel` | `answer_payment_first`, `pay_back_first`, `not_possible_in_this_state`, `stale_version` |
+| `RequestReturn` | `return_not_possible`, `return_already_planned`, `return_not_priced`, `answer_payment_first`, `pay_back_first`, `reason_required` and `answer_awaited` (our staff), `stale_version` |
+| `CollectHere` | `not_at_a_point`, `location_unavailable`, `not_possible_in_this_state`, `stale_version` |
+| `GiveToRider` | `rider_not_found`, `no_leg_to_give`, `not_possible_in_this_state`, `stale_version` |
 | `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |
 | `AddAddress` | |
 | `SetCollectionAddress` | `address_not_found`, `address_without_area`, `unknown_area`, `stale_version` |
@@ -91,7 +93,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 - Only an `active` organisation can book. A repeated booking key still returns its first answer after a suspension.
 - Booking reserves space after the parcel is stored, in the same transaction. A refusal undoes everything.
 - A cancelled parcel's space is given back by a consumer of `parcel.cancelled`, which may run twice.
-- The reason of a return comes from the server's facts (`ReturnGrounds`), never from the person asking.
+- The reason of a return comes from the server's facts (`ReturnGrounds`), never from the person asking. Our own staff say besides why they ask (`staff_reason`). That goes to the audit trail.
 - An address is never edited. Quotes, bookings and saved recipients refer to it by id.
 - `after_failure` tells the custody applier what to do when the aggregate raises. Only a `RefusedError` becomes a conflict.
 
@@ -104,7 +106,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 
 ## Permissions
 
-`parcels.read`, `parcels.book`, `parcels.cancel`, `parcels.return`, `recipients.read`, `recipients.manage`. Identity's registry says which roles hold them. Each route names one, and `ParcelPolicy` turns it into the records it reaches: one seller's, or every seller's for the operator's staff.
+`parcels.read`, `parcels.book`, `parcels.cancel`, `parcels.return`, `parcels.redirect`, `parcels.dispatch`, `recipients.read`, `recipients.manage`. Identity's registry says which roles hold them. Each route names one, and `ParcelPolicy` turns it into the records it reaches: one seller's, or every seller's for the operator's staff.
 
 `can_cancel` and `can_request_return` are true only for someone who holds the permission.
 
@@ -121,7 +123,10 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 | Rider names in `Parties` | Nobody yet: no name is shown |
 | `PayOnDelivery`, `PaymentStandings` | Pay on delivery, in the booking's own transaction |
 | `RecipientStandings` | Nobody yet: no recipient is flagged |
-| `ReturnLegs` | Nobody yet: a return answers 503 |
+| `ReturnLegs` | One leg from where the parcel is to its seller, at the price of a `return` rule in force. Without one the answer is `return_not_priced` |
+| `VisitRulesInForce` | Settings `delivery.*` |
+| `Arrivals` | Capacity and the opening hours, as for custody |
+| `Riders` | Identity: whoever is a rider of an active organisation. Licences and vetting are not kept yet (I50, I51) |
 
 ### The route rule
 
@@ -145,6 +150,28 @@ The quote and the legs use the same hubs, so what is charged is what is planned.
 A booking that expects an amount needs a till on file (`till_needed`), which is checked before the recipient's number is looked up. The record is written with the parcel. `commands/deadlines.py` holds the parcel for the feature that makes its recipient wait.
 
 `pay_on_delivery_available` in the list, the parcel and the booking receipt says whether the reader's organisation can use it now. `pay_on_delivery_status` says where the payment of a parcel stands.
+
+## The platform fee
+
+A parcel with a platform fee stays `BOOKED`: it gets no collect code, no rider, and cannot be collected. Without a fee it is `READY` as soon as it is booked. To let a paid one go on, these parts are missing. `features/payments` has the payment's own rules and a scripted gateway, and no tables, commands, routes or adapter. It needs a stored payment for each parcel's fee with its provider events, a gateway for a real provider (the prompt to the seller's phone, a callback route that only keeps evidence, and the status query that alone settles a payment), a route where a seller starts or repeats the payment of a booked parcel, a worker job that asks about payments without an answer, and a consumer that calls `Parcel.confirm_fee` with the settled payment under the parcel's lock, which nothing calls today. A payment that arrives for a cancelled parcel has to go to refunds, which do not exist either. A seller's prepaid fee balance would be a second source for the same call. `KnownPayments` in `app/partners/payments.py` then reads the payment and no longer the parcel's state.
+
+## Who carries it next
+
+`POST /parcels/{id}/rider` gives the first leg nobody is on yet to a rider, so that their phone has the code before they get there. Operations do it until jobs exist. It is a plan and not a fact: whoever takes the parcel has it, and the leg then names them. A new rider on a leg to the seller's door makes a new collect code, because the leg is a new one.
+
+## Visits to a door
+
+A rider's device records `ATTEMPT_FAILED`. Custody checks that it speaks for the holder and calls `record_failed_attempt`. `FailedVisit.uses_up_a_try` is the one place that says which reasons count. It works from `IN_TRANSIT` too, because nothing calls `start_final_leg` yet, and whichever leg is open: a rider may go from the first hub straight to the door.
+
+The time of a visit is the device's effective time, which can only move forward and never past the server's receipt. So a rider cannot use up three tries in one afternoon.
+
+## Left at a shop near the door
+
+A shop that scans a parcel for a door is a hub to it. When the recipient agrees, support sends `collect-here`: the shop becomes the destination, the time to collect begins, and a new code goes to the recipient's phone. A shopkeeper and a dishonest person of support could agree on it without asking, and would still have no code. There is no record of consents yet; the audit entry carries the id that one will get.
+
+## The time to collect runs out
+
+`parcels.expire_overdue` runs every minute. It leaves a parcel alone while its time stands still, while a claim waits for its first answer, and while its place is `OFFLINE` or in `FAULT`. An expired parcel can still be handed over until it goes back.
 
 ## Limits on booking
 

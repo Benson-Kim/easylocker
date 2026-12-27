@@ -22,6 +22,13 @@ class ExceptionKind(str, Enum):
     CONTENTS_UNKNOWN = "contents_unknown"
     SEQUENCE_GAP = "sequence_gap"
     MISSING_EVENTS = "missing_events"
+    PUT_BACK = "put_back"
+    COLLECTED_AFTER_CANCEL = "collected_after_cancel"
+    CODE_LOCKED = "code_locked"
+    STANDING_STILL = "standing_still"
+    PHONE_ON_HOLD = "phone_on_hold"
+    LEFT_WITH_PARCELS = "left_with_parcels"
+    RIDER_SILENT = "rider_silent"
 
 
 CONFLICTS = frozenset(
@@ -37,7 +44,18 @@ CONFLICTS = frozenset(
         ExceptionKind.BAD_TIME,
     }
 )
-"""A refused movement, which a person may still accept. The others only end with a note."""
+"""A refused movement, which a person may still accept. Goods that were put back go on or go back.
+The others only end with a note."""
+
+ABOUT_A_PERSON = frozenset(
+    {ExceptionKind.PHONE_ON_HOLD, ExceptionKind.LEFT_WITH_PARCELS, ExceptionKind.RIDER_SILENT}
+)
+"""Hear them, fetch what they still have, or find out whether they are well."""
+
+CODE_WAS_RIGHT = frozenset(
+    {ExceptionKind.NOT_HOLDER, ExceptionKind.AFTER_TERMINAL, ExceptionKind.WRONG_STATE}
+)
+"""The rule looks at the code before it looks for any of these."""
 
 
 class ExceptionStatus(str, Enum):
@@ -51,6 +69,9 @@ class Ruling(str, Enum):
     ACCEPTED = "accepted"
     REJECTED = "rejected"
     NOTED = "noted"
+    RESUMED = "resumed"
+    SENT_BACK = "sent_back"
+    SETTLED = "settled"
 
 
 @dataclass
@@ -73,6 +94,8 @@ class CustodyException:
     resolution: str | None = field(default=None, repr=False)
     resolved_by: UUID | None = None
     resolved_at: datetime | None = None
+    due_at: datetime | None = None
+    person_id: UUID | None = None
 
     @classmethod
     def open(cls, kind: ExceptionKind, now: datetime, **about: Any) -> "CustodyException":
@@ -95,14 +118,23 @@ class CustodyException:
 
     def resolve(self, ruling: Ruling, resolution: str, person: UUID, now: datetime) -> None:
         self._require_unresolved()
-        fits = ruling is not Ruling.NOTED if self.kind in CONFLICTS else ruling is Ruling.NOTED
-        if not fits:
+        if ruling not in _ways_to_end(self.kind):
             raise ValidationFailed(
                 "This kind of exception cannot end that way.", code="ruling_does_not_fit"
             )
         if self.kind is ExceptionKind.SEQUENCE_GAP:
             raise Conflict("Close the gap instead.", code="close_the_gap")
         self._end(ruling, resolution, person, now)
+
+    def is_neglected(self, now: datetime) -> bool:
+        return (
+            self.status is ExceptionStatus.OPEN and self.due_at is not None and self.due_at <= now
+        )
+
+    def settle_itself(self, now: datetime) -> None:
+        """What was missing has come, or what stood still has moved, so nobody has to decide."""
+        self._require_unresolved()
+        self._end(Ruling.SETTLED, "Nothing is left to decide.", None, now)
 
     def gap_closed(self, resolution: str, person: UUID, now: datetime) -> None:
         self._require_unresolved()
@@ -117,7 +149,7 @@ class CustodyException:
             "device_id": str(self.device_id) if self.device_id else None,
         }
 
-    def _end(self, ruling: Ruling, resolution: str, person: UUID, now: datetime) -> None:
+    def _end(self, ruling: Ruling, resolution: str, person: UUID | None, now: datetime) -> None:
         self.status = ExceptionStatus.RESOLVED
         self.ruling, self.resolution = ruling, resolution
         self.resolved_by, self.resolved_at = person, now
@@ -130,3 +162,11 @@ class CustodyException:
     def _saved(self, now: datetime) -> None:
         self.version += 1
         self.updated_at = now
+
+
+def _ways_to_end(kind: ExceptionKind) -> tuple[Ruling, ...]:
+    if kind in CONFLICTS:
+        return Ruling.ACCEPTED, Ruling.REJECTED
+    if kind is ExceptionKind.PUT_BACK:
+        return Ruling.RESUMED, Ruling.SENT_BACK
+    return (Ruling.NOTED,)

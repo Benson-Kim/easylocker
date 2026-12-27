@@ -1,5 +1,5 @@
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, TypeVar
 from uuid import UUID
@@ -13,10 +13,11 @@ from app.features.identity.domain.organisation import (
     Organisation,
     OrganisationStatus,
 )
-from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
+from app.features.identity.domain.roles import RULES, OrganisationKind, Role, access_of, in_order
 from app.features.identity.domain.session import Method
 from app.features.identity.domain.session_length import length_for
-from app.features.identity.domain.staff import roles_in_force
+from app.features.identity.domain.staff import STAFF_ROLES, roles_in_force
+from app.features.identity.domain.user import UserStatus
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Organisations, TaxIds, Tokens
 from app.features.identity.tables import (
@@ -35,6 +36,7 @@ from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.secret import Secret
 from app.shared.tenancy import Reach, within
+from easylocker_rules import normalise_phone
 
 MOST_SHOWN = 50
 Owned = TypeVar("Owned", DocumentRow, OrganisationDecisionRow)
@@ -114,6 +116,22 @@ class MemberDetails:
     status: str
     version: int
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class StaffConflict:
+    """Somebody who is staff and also belongs to an organisation that staff decide about."""
+
+    id: UUID
+    full_name: str
+    roles: list[str]
+    organisations: list[OrganisationHeld]
+
+
+@dataclass(frozen=True)
+class StaffConflictPage:
+    items: list[StaffConflict]
+    next_cursor: str | None
 
 
 @dataclass(frozen=True)
@@ -316,6 +334,45 @@ class IdentityQueries:
         )
         return MemberPage(self._described_members(page.items), page.next_cursor)
 
+    def staff_conflicts(self, actor: Actor, request: PageRequest) -> StaffConflictPage:
+        """Both cannot begin any more. Those who had both before keep them until an administrator
+        ends one."""
+        scope = self._policy.review_staff(actor)
+        everyone = select(MemberRow.user_id).where(MemberRow.status == MemberStatus.ACTIVE.value)
+        staff = everyone.join(RoleRow, RoleRow.id == MemberRow.role_id).where(
+            RoleRow.key.in_(role.value for role in STAFF_ROLES)
+        )
+        elsewhere = everyone.join(
+            OrganisationRow, OrganisationRow.id == MemberRow.organisation_id
+        ).where(
+            OrganisationRow.kind != OrganisationKind.OPERATOR.value,
+            OrganisationRow.status != OrganisationStatus.CLOSED.value,
+        )
+        both = select(UserRow).where(UserRow.id.in_(staff), UserRow.id.in_(elsewhere))
+        for table in (UserRow, MemberRow, OrganisationRow):
+            both = within(both, table, scope)
+        page = fetch_page(
+            self._database,
+            both,
+            request,
+            created_at=UserRow.created_at,
+            row_id=UserRow.id,
+            oldest_first=True,
+        )
+        return StaffConflictPage(
+            [self._staff_conflict(person) for person in page.items], page.next_cursor
+        )
+
+    def _staff_conflict(self, person: UserRow) -> StaffConflict:
+        held, _ = self._belongings(person.id)
+        operator = OrganisationKind.OPERATOR.value
+        return StaffConflict(
+            person.id,
+            person.full_name,
+            [role for item in held if item.kind == operator for role in item.roles],
+            [item for item in held if item.kind != operator],
+        )
+
     def member(self, actor: Actor, organisation_id: UUID, member_id: UUID) -> MemberDetails:
         return self._one_member(self._policy.read_members(actor), organisation_id, member_id)
 
@@ -377,32 +434,47 @@ def organisation_names(database: Database, organisations: Collection[UUID]) -> d
     return {found: name for found, name in database.execute(statement)}
 
 
-def all_hold(
-    database: Database,
-    user_ids: Collection[UUID],
-    organisation_id: UUID,
-    permission: Permission,
-) -> bool:
-    """Whether every one of these people has the permission now, through a role they hold in this
-    organisation. For work that goes on after they signed in and out again."""
-    members = (
-        select(MemberRow.user_id, RoleRow.key, OrganisationRow.kind)
+def staff_hold(database: Database, people: Collection[UUID], permission: Permission) -> bool:
+    """Whether every one of these people is staff of the platform now and has the permission. For
+    work that goes on after they signed in and out again."""
+    roles = [role.value for role in STAFF_ROLES if permission in RULES[role].permissions]
+    here = and_(MemberRow.user_id.in_(people), MemberRow.status == MemberStatus.ACTIVE.value)
+    statement = (
+        select(func.count(func.distinct(MemberRow.user_id)))
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .join(UserRow, UserRow.id == MemberRow.user_id)
+        .where(RoleRow.key.in_(roles), UserRow.status != UserStatus.DISABLED.value)
+    )
+    held: int | None = database.scalar(within(within(statement, MemberRow, here), UserRow, here))
+    return held == len(set(people))
+
+
+def holders_of(database: Database, organisation_id: UUID, permission: Permission) -> list[UUID]:
+    """The people who have the permission through a role in this organisation now, the longest
+    membership first."""
+    roles = [role.value for role in Role if permission in RULES[role].permissions]
+    statement = (
+        select(MemberRow.user_id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .where(RoleRow.key.in_(roles), MemberRow.status == MemberStatus.ACTIVE.value)
+        .order_by(MemberRow.created_at, MemberRow.id)
+    )
+    found = database.scalars(within(statement, MemberRow, Scope.organisation(organisation_id)))
+    return list(dict.fromkeys(found))
+
+
+def rides_for(database: Database, user_id: UUID) -> list[UUID]:
+    """The active organisations where this person is a rider now, the longest membership first."""
+    statement = (
+        select(MemberRow.organisation_id)
         .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
         .join(RoleRow, RoleRow.id == MemberRow.role_id)
-        .where(
-            MemberRow.user_id.in_(user_ids),
-            MemberRow.status == MemberStatus.ACTIVE.value,
-            OrganisationRow.status != OrganisationStatus.CLOSED.value,
-        )
+        .where(RoleRow.key == Role.RIDER.value, MemberRow.status == MemberStatus.ACTIVE.value)
+        .order_by(MemberRow.created_at, MemberRow.id)
     )
-    mine = within(members, OrganisationRow, OrganisationRow.id == organisation_id)
-    held = database.execute(within(mine, MemberRow, Scope.organisation(organisation_id)))
-    holders = {
-        user_id
-        for user_id, role, kind in held
-        if permission in access_of([Role(role)], OrganisationKind(kind)).permissions
-    }
-    return holders == set(user_ids)
+    active = OrganisationRow.status == OrganisationStatus.ACTIVE.value
+    mine = within(statement, OrganisationRow, active)
+    return list(database.scalars(within(mine, MemberRow, MemberRow.user_id == user_id)))
 
 
 def organisation_status(database: Database, organisation_id: UUID) -> str | None:
@@ -445,3 +517,50 @@ def seller_standing(database: Database, organisation_id: UUID) -> SellerStanding
     newest = select(func.max(OrganisationDecisionRow.created_at))
     since = database.scalar(within(newest, OrganisationDecisionRow, allowed))
     return SellerStanding(since if status == OrganisationStatus.ACTIVE.value else None)
+
+
+@dataclass(frozen=True)
+class ContactCard:
+    name: str = field(repr=False)
+    phone: str | None = field(repr=False)
+
+
+def person_card(database: Database, user_id: UUID) -> ContactCard | None:
+    found = database.execute(
+        within(select(UserRow.full_name, UserRow.phone), UserRow, UserRow.id == user_id)
+    ).one_or_none()
+    return ContactCard(found.full_name, found.phone) if found else None
+
+
+def organisation_card(database: Database, organisation_id: UUID) -> ContactCard | None:
+    row = OrganisationRow
+    found = database.execute(
+        within(select(row.name, row.phone), row, row.id == organisation_id)
+    ).one_or_none()
+    return ContactCard(found.name, found.phone) if found else None
+
+
+def rider_with_phone(
+    database: Database, organisation_id: UUID, phone: str
+) -> tuple[UUID, str] | None:
+    """Only a rider who works for this organisation now."""
+    number = normalise_phone(phone, "KE")
+    if number is None:
+        return None
+    mine = within(select(UserRow.id, UserRow.full_name), UserRow, UserRow.phone == number)
+    found = database.execute(mine).one_or_none()
+    if found is None:
+        return None
+    riders = (
+        select(MemberRow.id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .where(
+            RoleRow.key == Role.RIDER.value,
+            MemberRow.status == MemberStatus.ACTIVE.value,
+            MemberRow.user_id == found.id,
+        )
+    )
+    works_here = within(riders, MemberRow, Scope.organisation(organisation_id))
+    if database.scalar(works_here.limit(1)) is None:
+        return None
+    return found.id, found.full_name

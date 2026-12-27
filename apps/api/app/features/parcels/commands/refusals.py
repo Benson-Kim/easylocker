@@ -182,7 +182,7 @@ def no_capacity(location_id: str) -> Conflict:
 
 def till_needed() -> Conflict:
     return Conflict(
-        "Add the till number your buyers pay to first, or book without pay on delivery.",
+        "Add the till or Pochi number your buyers pay to first, or book without pay on delivery.",
         code="till_needed",
     )
 
@@ -211,6 +211,54 @@ def return_not_possible() -> Conflict:
 
 def return_already_planned() -> Conflict:
     return Conflict("This parcel is already on its way back to you.", code="return_already_planned")
+
+
+def return_not_priced() -> Conflict:
+    return Conflict(
+        "Nobody has set a price for this way back. Operations has to do that first.",
+        code="return_not_priced",
+    )
+
+
+def staff_reason_needed() -> ValidationFailed:
+    return ValidationFailed("Say why you send it back.", code="reason_required")
+
+
+def answer_awaited() -> Conflict:
+    return Conflict(
+        "The recipient says that they paid, and the seller is still being asked.",
+        code="answer_awaited",
+    )
+
+
+def not_at_a_point() -> Conflict:
+    return Conflict(
+        "The parcel is not at a place where its recipient can collect it.", code="not_at_a_point"
+    )
+
+
+def answer_payment_first() -> Conflict:
+    return Conflict(
+        "The recipient says that they paid you. Say first whether the money came.",
+        code="answer_payment_first",
+    )
+
+
+def pay_back_first(amount: Money) -> Conflict:
+    return Conflict(
+        f"The recipient paid you {amount.currency} {amount.amount}. Say that you will send it back"
+        " to them.",
+        code="pay_back_first",
+        details={"owed": _money(amount)},
+    )
+
+
+def rider_not_found() -> NotFound:
+    return NotFound("This rider was not found.", code="rider_not_found")
+
+
+def no_leg_to_give() -> Conflict:
+    return Conflict("No part of this parcel's way is waiting for a rider.", code="no_leg_to_give")
 
 
 def _refusal(error: InvalidParcelDataError | RefusedError) -> AppError:

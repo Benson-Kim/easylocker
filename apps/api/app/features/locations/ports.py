@@ -7,6 +7,7 @@ from app.features.locations.domain.bookable import BookableLocation
 from app.features.locations.domain.location import Location
 from app.features.locations.domain.schedule import Schedule
 from app.features.locations.domain.terms import PointTerms
+from app.shared.access import Permission
 from app.shared.scope import Scope
 
 
@@ -26,6 +27,16 @@ class Locations(Protocol):
         """The database works out opening hours too, so it must know the name as well."""
 
 
+class Outages(Protocol):
+    """While a location cannot be relied on. The caller holds the location's lock."""
+
+    def keep_open(self, location_id: UUID, now: datetime, *, told: bool) -> UUID | None:
+        """One is open at a time. Its id when people have to be told now, else None."""
+
+    def close(self, location_id: UUID, now: datetime) -> UUID | None:
+        """None when none was open."""
+
+
 class Schedules(Protocol):
     def add(self, location_id: UUID, version: int, schedule: Schedule, now: datetime) -> None: ...
 
@@ -43,6 +54,11 @@ class TermsOfLocations(Protocol):
     def save(self, terms: PointTerms, expected_version: int) -> None: ...
 
 
+class NoticeInForce(Protocol):
+    def days(self, at: datetime) -> int:
+        """How long before a shop has to hear of terms that are worse for it."""
+
+
 class ActivationRequirements(Protocol):
     def unmet(self, location: Location, now: datetime) -> frozenset[str]:
         """What is missing: an active contract, a current compliance record, a paired device."""
@@ -58,6 +74,11 @@ class ActivationRequests(Protocol):
     def open_for(self, location_id: UUID) -> ActivationRequest | None: ...
 
     def save(self, request: ActivationRequest, expected_version: int) -> None: ...
+
+
+class Standing(Protocol):
+    def still_may(self, person_id: UUID, permission: Permission) -> bool:
+        """Whether this person is still staff and holds the permission now."""
 
 
 class InterimActivation(Protocol):

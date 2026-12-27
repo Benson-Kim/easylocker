@@ -5,6 +5,7 @@ from typing import Protocol
 from uuid import UUID
 
 from app.features.identity.domain.document import Document, StoredObject
+from app.features.identity.domain.emergency import NamedPerson
 from app.features.identity.domain.login_code import LoginCode
 from app.features.identity.domain.membership import Membership
 from app.features.identity.domain.notices import Notice
@@ -16,8 +17,18 @@ from app.shared.scope import Scope
 from app.shared.secret import Secret
 
 
+class EmergencyContacts(Protocol):
+    def set(self, user_id: UUID, contact: NamedPerson | None, now: datetime) -> None: ...
+
+    def of(self, user_id: UUID) -> NamedPerson | None: ...
+
+
 class Users(Protocol):
     def by_id_locked(self, user_id: UUID) -> User | None: ...
+
+    def hold(self, user_id: UUID) -> None:
+        """Lets one change to where this person belongs run at a time. Take it before the lock of
+        an organisation or a membership, as signing in does."""
 
     def by_email_locked(self, email: str) -> User | None: ...
 
@@ -148,6 +159,12 @@ class Memberships(Protocol):
 
     def is_staff(self, user_id: UUID) -> bool:
         """Whether the person holds a staff role of the operator."""
+
+    def names_outside(self, user_id: UUID) -> Sequence[str]:
+        """The organisations the person belongs to now, besides the operator."""
+
+    def person_of(self, scope: Scope, organisation_id: UUID, member_id: UUID) -> UUID | None:
+        """Whose membership it is. It takes no lock, so that the person can be locked first."""
 
     def holders_of(self, organisation_id: UUID, role: Role, *, besides: UUID | None = None) -> int:
         """How many people hold the role. The caller holds the organisation's lock."""

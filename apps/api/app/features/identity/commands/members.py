@@ -11,12 +11,13 @@ from app.features.identity.domain.limits import (
 from app.features.identity.domain.membership import Invitee, Membership, MemberStatus
 from app.features.identity.domain.organisation import Organisation, OrganisationStatus
 from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind, Role
-from app.features.identity.domain.staff import STAFF_ROLES
+from app.features.identity.domain.staff import makes_staff
 from app.features.identity.domain.user import User
+from app.features.identity.events import ROLE_ENDED
 from app.features.identity.policy import ChangeFromOutside, IdentityPolicy
 from app.features.identity.ports import Memberships, Organisations, Users
 from app.shared.errors import Conflict, NotFound, Unauthenticated
-from app.shared.ports import AuditRecord, AuditTrail, Subject
+from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 
 
@@ -48,7 +49,10 @@ class RemoveMember:
 
 class MemberCommands:
     """Changes to who belongs to an organisation. Each holds the organisation's row, so that two
-    administrators cannot remove each other at the same moment and leave nobody in charge."""
+    administrators cannot remove each other at the same moment and leave nobody in charge.
+
+    The person is held before the organisation, so that two answers at the same moment cannot make
+    one person both staff and a member elsewhere."""
 
     def __init__(
         self,
@@ -57,6 +61,7 @@ class MemberCommands:
         organisations: Organisations,
         memberships: Memberships,
         audit: AuditTrail,
+        outbox: Outbox,
         policy: IdentityPolicy,
         quota: Quota,
     ) -> None:
@@ -65,6 +70,7 @@ class MemberCommands:
         self._organisations = organisations
         self._memberships = memberships
         self._audit = audit
+        self._outbox = outbox
         self._policy = policy
         self._quota = quota
 
@@ -80,11 +86,12 @@ class MemberCommands:
         organisation = self._organisation(command.organisation_id, locked=False)
         phone = phone_number(command.phone, organisation.country)
         self._count_invitation(organisation)
-        organisation = self._organisation(command.organisation_id, locked=True)
         now = self._context.now()
         user_id = self._users.add_unless_phone_known(
             User.known_by_phone(uuid4(), phone, command.full_name, now)
         )
+        self._users.hold(user_id)
+        organisation = self._organisation(command.organisation_id, locked=True)
         self._check_from_outside(organisation, user_id, command.reason, gives_a_role=True)
         held = self._memberships.of_person(organisation.id, user_id)
         belongs = any(member.status is MemberStatus.ACTIVE for member in held)
@@ -112,6 +119,7 @@ class MemberCommands:
     def change_role(self, command: ChangeRole) -> Membership:
         """The answer is the membership with the new role. It is another record when the person
         held that role before, because a role is recorded once for each person."""
+        self._hold_person_behind(command.organisation_id, command.member_id)
         organisation = self._organisation(command.organisation_id, locked=True)
         now = self._context.now()
         member = self._member(organisation, command.member_id)
@@ -132,7 +140,9 @@ class MemberCommands:
             changed = earlier
         if ruled:
             self._keep_an_administrator(organisation, member)
-        return self._save("member.role_changed", changed, before, command.reason)
+        saved = self._save("member.role_changed", changed, before, command.reason)
+        self._role_ended(member)
+        return saved
 
     def remove(self, command: RemoveMember) -> Membership:
         organisation = self._organisation(command.organisation_id, locked=True)
@@ -142,12 +152,15 @@ class MemberCommands:
         member.remove(command.version, self._context.now())
         if ruled:
             self._keep_an_administrator(organisation, member)
-        return self._save("member.removed", member, command.version, command.reason)
+        saved = self._save("member.removed", member, command.version, command.reason)
+        self._role_ended(member)
+        return saved
 
     def answer_invitation(self, member_id: UUID, *, accepted: bool) -> Membership:
         user_id = self._context.actor.id
         if user_id is None:
             raise Unauthenticated
+        self._users.hold(user_id)
         member = self._memberships.invitation_locked(user_id, member_id)
         if member is None:
             raise NotFound("Invitation not found.")
@@ -177,6 +190,12 @@ class MemberCommands:
             raise NotFound("Member not found.")
         return member
 
+    def _hold_person_behind(self, organisation_id: UUID, member_id: UUID) -> None:
+        scope = self._policy.manage_members(self._context.actor)
+        person_id = self._memberships.person_of(scope, organisation_id, member_id)
+        if person_id is not None:
+            self._users.hold(person_id)
+
     def _count_invitation(self, organisation: Organisation) -> None:
         self._quota.spend(str(self._context.actor.id), INVITATIONS_PER_PERSON)
         pending = organisation.status is OrganisationStatus.PENDING
@@ -202,8 +221,10 @@ class MemberCommands:
 
     def _check_ready_for(self, kind: OrganisationKind, role: Role, person_id: UUID) -> None:
         """Staff sign in with a password and a code. Without a password they would be shut out."""
-        staff = kind is OrganisationKind.OPERATOR and role in STAFF_ROLES
-        if staff and not self._users.has_password(person_id):
+        if not makes_staff(kind, role):
+            return
+        self._policy.become_staff(self._memberships.names_outside(person_id))
+        if not self._users.has_password(person_id):
             raise Conflict(
                 "A password is needed before taking up this role. Set one first.",
                 code="password_needed",
@@ -216,6 +237,13 @@ class MemberCommands:
                 "This is the last administrator. Give someone else the role first.",
                 code="last_administrator",
             )
+
+    def _role_ended(self, member: Membership) -> None:
+        self._outbox.enqueue(
+            ROLE_ENDED,
+            {"organisation_id": str(member.organisation_id)},
+            subject=Subject("user", member.user_id),
+        )
 
     def _save(
         self, action: str, member: Membership, expected_version: int, reason: str | None = None

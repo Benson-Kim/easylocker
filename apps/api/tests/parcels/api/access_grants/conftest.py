@@ -9,6 +9,7 @@ import pytest
 from devdb.callers import TEST_KEYS, Caller, settings_for, stub_sign_in
 from devdb.limits import NoLimits
 from devdb.partners import stand_ins
+from devdb.standing import ALWAYS_FRESH, everybody_stays
 from sqlalchemy import select, true
 
 from app.features.access_grants.adapters import GrantKeys, PlatformSigner
@@ -51,11 +52,15 @@ class Inbox:
 
     messages: list[tuple[UUID, CodeMessage]] = field(default_factory=list)
     broken: bool = False
+    locked: list[UUID] = field(default_factory=list)
 
     def send(self, message: CodeMessage, *, message_id: UUID, timeout: timedelta) -> None:
         if self.broken:
             raise TimeoutError
         self.messages.append((message_id, message))
+
+    def tell_locked(self, parcel_id: UUID, *, message_id: UUID, timeout: timedelta) -> None:
+        self.locked.append(parcel_id)
 
     @property
     def codes(self) -> list[str]:
@@ -231,7 +236,8 @@ def inbox() -> Inbox:
 
 @pytest.fixture
 def tools() -> AccessGrantTools:
-    return AccessGrantTools(GrantKeys(KeyRing.parse(TEST_KEYS["grant_code_keys"])), CountingCodes())
+    keys = GrantKeys(KeyRing.parse(TEST_KEYS["grant_code_keys"]))
+    return AccessGrantTools(keys, CountingCodes(), everybody_stays)
 
 
 def signed_in_as_anyone(token: Secret | None) -> Actor:
@@ -239,7 +245,7 @@ def signed_in_as_anyone(token: Secret | None) -> Actor:
     actor = stub_sign_in(token)
     role = Role(actor.role)
     kind = OrganisationKind.SELLER if "seller" in role.value else OrganisationKind.OPERATOR
-    return replace(actor, access=access_of([role], kind))
+    return replace(actor, access=access_of([role], kind), signed_in_at=ALWAYS_FRESH)
 
 
 @pytest.fixture
@@ -283,6 +289,7 @@ def api(database, clock, fakes, inbox, tools, limiter) -> Any:
         ),
         partners=partners,
         authenticate=signed_in_as_anyone,
+        still_hold=everybody_stays,
         rate_limiter=limiter,
     )
     return app

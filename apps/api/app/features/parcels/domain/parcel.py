@@ -17,6 +17,7 @@ from app.features.parcels.domain.errors import (
     FinalLegStartedError,
     GuardRefusedError,
     HandoverInProgressError,
+    IllegalParcelTransitionError,
     InvalidParcelDataError,
     MissingFactError,
     NoCapacityError,
@@ -31,7 +32,6 @@ from app.features.parcels.domain.facts import (
     AcceptedCustody,
     ApprovedClaim,
     Arrival,
-    AttemptFailure,
     CancelReason,
     ConfirmedPair,
     CustodyFacts,
@@ -39,13 +39,16 @@ from app.features.parcels.domain.facts import (
     DualApproval,
     ExpiryCheck,
     ExtensionTerms,
+    FailedVisit,
     FeeSettlement,
     PaymentFacts,
     RecipientConsent,
     RedirectOffer,
+    RefusalReason,
     ReportedProblem,
     Resumption,
     ReturnReason,
+    VisitRules,
 )
 from app.features.parcels.domain.leg_history import leg_events, moved_leg_id
 from app.features.parcels.domain.legs import Carrier, LegFailure, Route
@@ -64,8 +67,9 @@ from app.features.parcels.domain.record import (
     Dispute,
     DoorRefusal,
     ParcelRecord,
+    UnconfirmedHandoff,
 )
-from app.features.parcels.domain.transitions import CommandName, require_allowed
+from app.features.parcels.domain.transitions import ALLOWED_STATES, CommandName, require_allowed
 from app.features.parcels.domain.values import (
     ConfirmedPhone,
     DeclaredContents,
@@ -91,10 +95,11 @@ RETURN_REASONS: Mapping[ReturnReason, frozenset[ParcelState]] = MappingProxyType
     {
         "ATTEMPTS_EXHAUSTED": _ON_THE_WAY,
         "DESTINATION_UNAVAILABLE": _ON_THE_WAY,
-        "REFUSED_BY_RECIPIENT": _ON_THE_WAY,
+        "REFUSED_BY_RECIPIENT": _ON_THE_WAY | {"EXPIRED"},
         "UNCLAIMED": frozenset({"EXPIRED"}),
         "REPLANNED": frozenset({"RETURNING"}),
         "RECLAIMED_BY_SELLER": frozenset({"IN_CUSTODY"}),
+        "NOT_DELIVERABLE": _ON_THE_WAY,
     }
 )
 
@@ -141,9 +146,11 @@ class Parcel:
 
     @classmethod
     def book(cls, booking: Booking, now: datetime) -> "Parcel":
+        """Without a platform fee there is no payment to wait for, so it is ready at once."""
         require_aware(now)
         option = booking.option
         option.require_usable(booking.size, now)
+        owes_nothing = option.platform_fee.is_zero
         parcel = cls(
             ParcelRecord(
                 id=booking.parcel_id,
@@ -159,7 +166,7 @@ class Parcel:
                 price=option.price,
                 destination=option.destination,
                 expected_on_delivery=booking.expected_on_delivery,
-                status="BOOKED",
+                status="READY" if owes_nothing else "BOOKED",
                 holder=Holder("SELLER", booking.seller_organisation_id),
                 route=Route.planned(option.legs),
                 acceptance=booking.acceptance,
@@ -174,6 +181,9 @@ class Parcel:
                 destination_kind=option.destination.kind,
             )
         )
+        if owes_nothing:
+            header = events.EventHeader(booking.parcel_id, 1, "BOOKED", "READY", now, now)
+            parcel._events.append(events.ParcelReady(header=header))
         return parcel
 
     @property
@@ -354,19 +364,59 @@ class Parcel:
             partial(events.ParcelOutForDelivery, leg_id=leg_id),
         )
 
-    def record_failed_attempt(self, reason: AttemptFailure, now: datetime) -> None:
+    def record_failed_attempt(self, visit: FailedVisit, rules: VisitRules, now: datetime) -> None:
+        """A rider was at the door, or tried to be, and has the parcel still."""
         self._require("record_failed_attempt", now)
-        require_member(reason, AttemptFailure, "a failed-attempt reason")
-        attempts = self._record.failed_attempts + 1
+        record = self._record
+        if record.destination.kind != "DOOR" or record.holder.kind != "RIDER":
+            raise GuardRefusedError("no rider is taking the parcel to a door")
+        if record.route.open_return_leg is not None:
+            raise GuardRefusedError("the parcel is already going back to the seller")
+        same_visit = (
+            record.last_visit_at is not None and visit.at < record.last_visit_at + rules.between
+        )
+        uses_up = visit.uses_up_a_try(left_early_counts=rules.left_early_counts)
+        counts, excused = uses_up and not same_visit, not uses_up and not same_visit
+        attempts = record.failed_attempts + counts
         self._commit(
             now,
             replace(
-                self._record,
+                record,
                 status="IN_TRANSIT",
                 failed_attempts=attempts,
-                door_refusal=DoorRefusal(now) if reason == "REFUSED" else None,
+                uncounted_visits=record.uncounted_visits + excused,
+                last_visit_at=record.last_visit_at if same_visit else visit.at,
+                door_refusal=DoorRefusal(now) if visit.reason == "REFUSED" else record.door_refusal,
             ),
-            partial(events.DeliveryAttemptFailed, reason=reason, attempts=attempts),
+            partial(
+                events.DeliveryAttemptFailed,
+                reason=visit.reason,
+                attempts=attempts,
+                uses_up_a_try=counts,
+            ),
+        )
+
+    def refuse(self, reason: RefusalReason, now: datetime) -> None:
+        """The recipient saw it and does not want it. Whoever has it keeps it until it goes back.
+        Nobody waits any longer, and it is no failed visit. While it is still there the recipient
+        can change their mind: their code goes on working."""
+        self._require("refuse", now)
+        require_member(reason, RefusalReason, "a reason to refuse")
+        record = self._record
+        if record.route.open_return_leg is not None:
+            raise GuardRefusedError("the parcel is already going back to the seller")
+        waited = record.status in ALLOWED_STATES["expire"]
+        if not waited and (record.destination.kind != "DOOR" or record.holder.kind != "RIDER"):
+            raise GuardRefusedError("nobody was offering the parcel to its recipient")
+        self._commit(
+            now,
+            replace(
+                record,
+                status="EXPIRED" if waited else "IN_TRANSIT",
+                deadline_paused_since=None,
+                door_refusal=DoorRefusal(now, reason),
+            ),
+            partial(events.RecipientRefusedParcel, reason=reason),
         )
 
     def accept_redelivery(self, consent: RecipientConsent, now: datetime) -> None:
@@ -392,9 +442,13 @@ class Parcel:
         now: datetime,
         arrival: Arrival | None = None,
     ) -> None:
-        """`arrival` is needed only when the parcel already lies at the new destination."""
-        self._require("redirect", now)
+        """`arrival` is needed only when the parcel already lies at the new destination. That is
+        also possible at a hub, where any other redirect waits until it is on its way again."""
         record = self._record
+        already_there = self._held_at == offer.destination.place
+        require_aware(now)
+        if record.status != "AT_HUB" or not already_there:
+            self._require("redirect", now)
         if record.route.open_return_leg is not None:
             raise GuardRefusedError("the parcel is already going back to the seller")
         self._require_newer_than_refusal(consent)
@@ -405,7 +459,6 @@ class Parcel:
         self._require_own_currency(offer.final_leg)
         if not record.acceptance.may_be_redirected_to(offer.destination):
             raise ContentsNotSeenError("a first parcel goes to a staffed point")
-        already_there = self._held_at == offer.destination.place
         if not already_there:
             record.route.require_final_leg_from(offer.final_leg, self._held_at)
         after = replace(
@@ -476,14 +529,16 @@ class Parcel:
             dispute=None,
             pickup_deadline=deadline,
             deadline_paused_since=now if paused_since else None,
-            route=self._route_to_resume(dispute.resume_status, resumption.final_leg),
+            route=self._route_to_resume(dispute.resume_status, resumption.final_leg, now),
         )
         makers: tuple[EventMaker, ...] = (partial(events.DisputeResolved, case_id=case_id),)
         if dispute.arrival is not None and deadline is not None:
             makers += (point_event(after.holder.id, deadline, dispute.arrival.over_capacity),)
         self._commit(now, after, *makers)
 
-    def _route_to_resume(self, status: ParcelState, final_leg: LegPlan | None) -> Route:
+    def _route_to_resume(
+        self, status: ParcelState, final_leg: LegPlan | None, now: datetime
+    ) -> Route:
         route = self._record.route
         needs_leg = status in _ON_THE_WAY and not route.open_legs
         if final_leg is None:
@@ -496,7 +551,10 @@ class Parcel:
             raise InvalidParcelDataError("the new final leg does not end at the destination")
         self._require_own_currency(final_leg)
         route.require_final_leg_from(final_leg, self._held_at)
-        return route.with_final_leg(final_leg)
+        renewed, holder = route.with_final_leg(final_leg), self._record.holder
+        if holder.kind == "RIDER" and not route.open_legs:
+            return renewed.picked_up(holder.id, final_leg.id, now)
+        return renewed
 
     def resolve_dispute_with_return(self, case_id: str, return_leg: LegPlan, now: datetime) -> None:
         self._disputed_in(case_id, now)
@@ -530,8 +588,8 @@ class Parcel:
 
     def expire(self, check: ExpiryCheck, now: datetime) -> None:
         self._require("expire", now)
-        if self.deadline_is_paused:
-            raise DeadlinePausedError("the deadline is paused")
+        if self.deadline_is_paused or check.answer_awaited:
+            raise DeadlinePausedError("the recipient waits for an answer")
         paused = max(check.paused_for, self._record.deadline_paused)
         if now < self._pickup_deadline() + paused:
             raise DeadlineNotReachedError("the pickup deadline has not passed")
@@ -592,6 +650,27 @@ class Parcel:
             partial(events.DeadlineResumed, pickup_deadline=deadline),
         )
 
+    def give_back_time(self, since: datetime, until: datetime, now: datetime) -> bool:
+        """The place could not be relied on between these two moments. False when that cost the
+        recipient nothing, because their time stood still anyway."""
+        self._require("extend_deadline", now)
+        until = min(until, self._record.deadline_paused_since or until)
+        if until <= since:
+            return False
+        deadline = self._pickup_deadline() + (until - since)
+        after = replace(self._record, pickup_deadline=deadline)
+        self._commit(now, after, partial(events.DeadlineExtended, pickup_deadline=deadline))
+        return True
+
+    def leave_time_to_collect(self, until: datetime, now: datetime) -> None:
+        """The recipient has just heard that they can come. It never shortens their time, and does
+        not count as one of their extensions."""
+        self._require("extend_deadline", now)
+        if self._pickup_deadline() + self._record.deadline_paused >= until:
+            raise GuardRefusedError("the recipient has that much time already")
+        after = replace(self._record, pickup_deadline=until, deadline_paused=timedelta(0))
+        self._commit(now, after, partial(events.DeadlineExtended, pickup_deadline=until))
+
     @property
     def deadline_is_paused(self) -> bool:
         return self._record.deadline_paused_since is not None
@@ -617,6 +696,8 @@ class Parcel:
             raise ReturnNotAllowedError(f"{reason} is no reason while {self._record.status}")
         if reason == "ATTEMPTS_EXHAUSTED" and self._record.failed_attempts < attempt_limit:
             raise ReturnNotAllowedError("delivery attempts remain")
+        if reason == "NOT_DELIVERABLE" and self._record.uncounted_visits < attempt_limit:
+            raise ReturnNotAllowedError("the door was not tried often enough")
         if reason == "DESTINATION_UNAVAILABLE" and self._record.destination.kind == "DOOR":
             raise ReturnNotAllowedError("only a point or a locker can be unavailable")
         self._commit(
@@ -697,6 +778,13 @@ class Parcel:
         require_allowed(self._record.status, accepted.movement)
         change = apply_movement(self._record, accepted, facts, now)
         after = change.after
+        received: tuple[UnconfirmedHandoff, ...] = ()
+        if accepted.decision.reported_by == "RELEASING" and not facts.decided_by_person:
+            received = tuple(
+                item for item in self._record.unconfirmed if item.to_holder == event.from_holder
+            )
+            waiting = tuple(item for item in after.unconfirmed if item not in received)
+            after = replace(after, unconfirmed=waiting)
         if facts.arrival is not None and facts.payments.answer_overdue:
             after = replace(after, deadline_paused_since=now)
         moved = partial(
@@ -710,7 +798,59 @@ class Parcel:
             unconfirmed=accepted.is_unconfirmed,
             manual=event.kind == "MANUAL",
         )
-        self._commit(now, after, moved, *change.makers, occurred_at=accepted.effective_at)
+        confirmed = (
+            partial(
+                events.HandoverConfirmed,
+                handover_id=item.handover_id,
+                released_from=item.from_holder,
+            )
+            for item in received
+        )
+        self._commit(
+            now, after, moved, *change.makers, *confirmed, occurred_at=accepted.effective_at
+        )
+
+    def collect_after_cancel(
+        self, accepted: AcceptedCustody, return_leg_id: str, now: datetime
+    ) -> None:
+        """Somebody was taking it in while its seller cancelled. The cancellation stands, whoever
+        has the parcel is recorded, and it goes back at no cost to the seller."""
+        require_aware(now)
+        event, record = accepted.event, self._record
+        self._require_own(event)
+        if record.status != "CANCELLED" or accepted.movement != "COLLECT":
+            raise IllegalParcelTransitionError(record.status, accepted.movement)
+        if event.from_holder != record.holder:
+            raise StaleDecisionError("the holder changed after the event was judged")
+        taker, seller = event.to_holder, Place("SELLER", record.seller_organisation_id)
+        start = Place("LOCATION", taker.id) if taker.kind == "LOCATION" else seller
+        free = Money.zero(record.price.total.currency)
+        route = record.route.sent_back(LegPlan(return_leg_id, "RETURN", start, seller, free))
+        if taker.kind == "RIDER":
+            route = route.picked_up(taker.id, return_leg_id, accepted.effective_at)
+        after = replace(record, status="RETURNING", holder=taker, route=route)
+        moved = partial(
+            events.CustodyChanged,
+            movement=accepted.movement,
+            handover_id=event.handover_id,
+            leg_id=moved_leg_id(record.route, route),
+            from_holder=event.from_holder,
+            to_holder=taker,
+            names_unknown_leg=False,
+            unconfirmed=False,
+            manual=event.kind == "MANUAL",
+        )
+        planned = partial(
+            events.ReturnPlanned, leg_id=return_leg_id, reason="COLLECTED_AFTER_CANCEL"
+        )
+        self._commit(
+            now,
+            after,
+            moved,
+            planned,
+            partial(events.ParcelReturning),
+            occurred_at=accepted.effective_at,
+        )
 
     def _require(self, command: CommandName, now: datetime) -> None:
         require_aware(now)

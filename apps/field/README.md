@@ -121,6 +121,7 @@ The server takes pairing and sync requests only when the device has signed them.
 | --------------------- | ------- | ---------------------------------------------- | -------------------------------------------- |
 | `POST /devices`       | `pair`  | The new key, the one named in the body         | The person's session and an `Idempotency-Key` |
 | `POST /device-events` | `sync`  | The key of the device named in `device_id`     | Nothing. Send no session                     |
+| `POST /device-grants` | `grants` | The key of the device named in `device_id`    | Nothing. Send no session                     |
 
 **The header** is `Device-Signature`: 128 characters of lower-case hexadecimal, made as for an event. Ed25519, or P-256 as `r` then low `s`, never DER.
 
@@ -149,6 +150,17 @@ sync
 A revoked or suspended device goes on signing. It gets 200 with its `device_status`, and its events are kept for review.
 
 To test it, `request_signature` in each `batch` line of `fixtures/*.jsonl` is the signature over that batch written as JSON with sorted names, no spaces and everything outside ASCII escaped. The simulator's `requests.py` has the same rule in Python.
+
+## Fetching codes (to be built in the app)
+
+`POST /device-grants` with `{"device_id": "...", "held_through": 0}`, signed as above with the purpose `grants`.
+
+1. `held_through` is what `GrantVault.accept` returned last, and 0 before the first message.
+2. Give each entry of `batches` to `GrantVault.accept`, in order.
+3. Ask again with the new number, until `batches` is empty. That confirms them to the server.
+4. Keep `parcels`: it has the tracking number of each parcel in those messages, to find the code after a scan.
+
+Ask after every sync, when the app opens, when the network comes back, and every half minute while a buyer waits for the seller to confirm a payment. The recipient's code comes only after that confirmation. A 409 `unknown_batch` means that the store belongs to another pairing: stop and pair again. With a `device_status` other than `ACTIVE` there are no messages.
 
 ## What the server does
 

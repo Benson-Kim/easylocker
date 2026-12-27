@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.features.access_grants.domain.grant import GrantStatus
+from app.features.access_grants.domain.grant import GrantPurpose, GrantStatus
 from app.features.access_grants.tables import LIVE_STATUSES, AccessGrantRow
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.tenancy import within
@@ -74,3 +74,17 @@ def _standing(row: AccessGrantRow, now: datetime) -> GrantStanding:
         expires_at=row.expires_at,
         created_at=row.created_at,
     )
+
+
+def locked_since(session: Session, parcel_id: UUID) -> datetime | None:
+    """Since when the recipient has had no code that opens anything, because too many wrong ones
+    were typed. None when they have one, or need none."""
+    row = AccessGrantRow
+    newest = (
+        select(row.status, row.locked_at)
+        .where(row.purpose == GrantPurpose.HANDOVER.value)
+        .order_by(row.created_at.desc(), row.generation.desc())
+        .limit(1)
+    )
+    found = session.execute(within(newest, row, row.parcel_id == parcel_id)).one_or_none()
+    return found.locked_at if found and found.status == GrantStatus.LOCKED.value else None

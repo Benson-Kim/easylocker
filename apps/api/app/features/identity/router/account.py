@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.features.identity.commands.account import SetPasswordSignIn
 from app.features.identity.domain.contact import email_address
+from app.features.identity.domain.emergency import NamedPerson
 from app.features.identity.domain.roles import OrganisationKind, Role
 from app.features.identity.router.members import MemberView
 from app.features.identity.router.shared import (
@@ -192,4 +193,53 @@ def _answer(member_id: UUID, writes: Writes, identity: Identity, *, accepted: bo
         permit=lambda uow: identity.members(uow).permit_answering(),
         view=MemberView,
         reload=lambda uow, _: shown(uow),
+    )
+
+
+class EmergencyContact(RequestModel):
+    name: Annotated[str, Field(min_length=1, max_length=120)]
+    phone: Annotated[str, Field(min_length=1, max_length=30)]
+
+
+class EmergencyContactChange(RequestModel):
+    contact: EmergencyContact | None = Field(description="Null takes it back.")
+
+
+class EmergencyContactView(ReadView):
+    """What the person typed about somebody else. Nobody but them sees it here."""
+
+    name: str | None
+    phone: str | None
+
+
+def _contact(found: Any) -> dict[str, Any]:
+    return {"name": found.name if found else None, "phone": found.phone if found else None}
+
+
+@router.get("/account/emergency-contact", response_model=EmergencyContactView)
+def read_emergency_contact(reads: SignedInReads, identity: CurrentIdentity) -> Any:
+    return reads.run_recorded(
+        lambda uow: _contact(identity.naming_somebody(uow).own()), view=EmergencyContactView
+    )
+
+
+@router.put("/account/emergency-contact", response_model=EmergencyContactView)
+@replays(Replay.rebuilt(lambda _: {}))
+def set_emergency_contact(
+    sent: EmergencyContactChange, writes: SignedInWrites, identity: CurrentIdentity
+) -> Any:
+    """Whom we call when you fall silent at work and do not answer. It is used for nothing else,
+    and only shown to who looks for you then. Tell them that you named them."""
+    contact = NamedPerson(sent.contact.name, sent.contact.phone) if sent.contact else None
+
+    def work(uow: UnitOfWork) -> Any:
+        naming = identity.naming_somebody(uow)
+        naming.name(contact)
+        return _contact(naming.own())
+
+    return writes.run(
+        work,
+        permit=lambda uow: identity.naming_somebody(uow).permit(),
+        view=EmergencyContactView,
+        reload=lambda uow, _: _contact(identity.naming_somebody(uow).own()),
     )

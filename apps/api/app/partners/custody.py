@@ -4,13 +4,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import NoReturn, Protocol, get_args
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
 from app.features.custody.ports import ApplyFaultError, Evidence, MovementRefusedError
 from app.features.parcels.domain.custody_failures import StoreConflict, after_failure
-from app.features.parcels.domain.errors import ParcelError
+from app.features.parcels.domain.errors import ParcelError, RefusedError
 from app.features.parcels.domain.facts import (
     AcceptedCustody,
     ApprovalReason,
@@ -19,12 +19,22 @@ from app.features.parcels.domain.facts import (
     CustodyFacts,
     DoorReport,
     DualApproval,
+    FailedVisit,
     PaymentFacts,
+    Resumption,
 )
+from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
+from app.features.parcels.domain.quote import LegPlan
 from app.features.parcels.domain.record import ParcelRecord
-from app.features.parcels.ports import ParcelRepository
+from app.features.parcels.ports import (
+    ParcelRepository,
+    ReturnLegs,
+    ReturnNotPricedError,
+    VisitRulesInForce,
+)
 from app.features.parcels.wiring import journal, parcels
+from app.partners.returns import where_it_is
 from app.shared.uow import UnitOfWork
 from easylocker_rules import CustodyEvent, Decision, Holder, ParcelSize
 from easylocker_rules import Parcel as RuleParcel
@@ -68,7 +78,7 @@ class Payments(Protocol):
 
 
 class PaymentClaims(Protocol):
-    def paid(self, parcel_id: UUID, event_id: UUID) -> bool:
+    def paid(self, parcel_id: UUID, event_id: UUID, made_at: datetime) -> bool:
         """What the recipient told the holder. The parcel is locked. It never releases it."""
 
 
@@ -93,6 +103,8 @@ class ParcelFacts:
     places: Callable[[UnitOfWork], Places]
     sites: Callable[[Session], CompartmentSites]
     approvals: Callable[[UnitOfWork], Approvals]
+    visits: Callable[[Session, datetime], VisitRulesInForce]
+    return_legs: Callable[[Session, datetime], ReturnLegs]
 
 
 class ParcelsForCustody:
@@ -145,8 +157,11 @@ class ParcelInHand:
         effective_at: datetime,
         evidence: Evidence,
         cause_id: UUID,
-    ) -> None:
+    ) -> tuple[UUID, ...]:
         places = self._facts.places(self._uow)
+        if self.collected_after_cancel(decision.movement):
+            return self._collect_after_cancel(places, event, decision, effective_at, cause_id)
+        waiting = {item.handover_id for item in self._parcel.record.unconfirmed}
         clock_went_back = "CLOCK_SUSPECT" in decision.flags
         arrived_at = self._uow.context.now() if clock_went_back else effective_at
         arrival = self._arrival(places, event, arrived_at)
@@ -165,6 +180,63 @@ class ParcelInHand:
         if arrival is None:
             self._settle_places(places, accepted)
         self._record("parcel.custody_changed", cause_id)
+        still = {item.handover_id for item in self._parcel.record.unconfirmed}
+        return tuple(UUID(handover_id) for handover_id in sorted(waiting - still))
+
+    def collected_after_cancel(self, movement: str | None) -> bool:
+        return self._parcel.status == "CANCELLED" and movement == "COLLECT"
+
+    def _collect_after_cancel(
+        self,
+        places: Places,
+        event: CustodyEvent,
+        decision: Decision,
+        effective_at: datetime,
+        cause_id: UUID,
+    ) -> tuple[UUID, ...]:
+        try:
+            accepted = AcceptedCustody(event, decision, str(cause_id), effective_at)
+            self._parcel.collect_after_cancel(accepted, str(uuid4()), self._uow.context.now())
+        except ParcelError as error:
+            _give_up(error)
+        if event.to_holder.kind in PLACES:
+            place = self._location_of(event.to_holder)
+            places.pass_through(UUID(self._parcel.id), place, still_expected=False)
+        self._record("parcel.collected_after_cancel", cause_id)
+        return ()
+
+    def go_on(self, case_id: UUID) -> None:
+        now = self._uow.context.now()
+        try:
+            self._parcel.attach_case(str(case_id), now)
+            again = self._leg_to_go_on()
+            self._parcel.resolve_dispute_and_resume(str(case_id), Resumption(final_leg=again), now)
+        except ParcelError as error:
+            _give_up(error)
+        self._record("parcel.dispute_resolved", case_id)
+
+    def _leg_to_go_on(self) -> LegPlan | None:
+        """A rider who took it back at the door goes there again, at no cost to the seller."""
+        record = self._parcel.record
+        if record.holder.kind != "RIDER" or record.route.open_legs:
+            return None
+        free = Money.zero(record.price.total.currency)
+        return LegPlan(str(uuid4()), "FINAL", where_it_is(record), record.destination.place, free)
+
+    def go_back(self, case_id: UUID) -> None:
+        """Nothing is left to do when it is on its way back already."""
+        if self._parcel.status != "DISPUTED":
+            return
+        now = self._uow.context.now()
+        try:
+            leg = self._facts.return_legs(self._uow.session, now).plan(self._parcel.record)
+            self._parcel.attach_case(str(case_id), now)
+            self._parcel.resolve_dispute_with_return(str(case_id), leg, now)
+        except ReturnNotPricedError:
+            raise MovementRefusedError("ReturnNotPriced") from None
+        except ParcelError as error:
+            _give_up(error)
+        self._record("parcel.dispute_resolved", case_id)
 
     def confirm(self, event: CustodyEvent, decision: Decision, *, cause_id: UUID) -> None:
         before = self._parcel.version
@@ -175,8 +247,27 @@ class ParcelInHand:
         if self._parcel.version != before:
             self._record("parcel.handover_confirmed", cause_id)
 
-    def payment_claimed(self, event_id: UUID) -> None:
-        self._facts.claims(self._uow).paid(UUID(self._parcel.id), event_id)
+    def payment_claimed(self, event_id: UUID, made_at: datetime) -> None:
+        self._facts.claims(self._uow).paid(UUID(self._parcel.id), event_id, made_at)
+
+    def refused(self, reason: str, event_id: UUID) -> bool:
+        try:
+            self._parcel.refuse(reason, self._uow.context.now())  # type: ignore[arg-type]
+        except RefusedError:
+            return False
+        self._record("parcel.refused", event_id)
+        return True
+
+    def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
+        now, said_paid = self._uow.context.now(), self._payments.claimed_before
+        rules = self._facts.visits(self._uow.session, now).visits()
+        try:
+            visit = FailedVisit(reason, at, said_paid)  # type: ignore[arg-type]
+            self._parcel.record_failed_attempt(visit, rules, now)
+        except RefusedError:
+            return False
+        self._record("parcel.visit_failed", event_id)
+        return True
 
     def _record(self, action: str, cause_id: UUID) -> None:
         self._saved.save(self._parcel)

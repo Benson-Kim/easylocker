@@ -4,8 +4,14 @@ from datetime import timedelta
 from functools import lru_cache
 
 from app.features.access_grants.adapters import ConsoleCodeNotifier, GrantKeys
-from app.features.access_grants.events import CODE_READY, GRANTS_NEEDED
+from app.features.access_grants.events import (
+    CODE_LOCKED,
+    CODE_READY,
+    GRANTS_NEEDED,
+    HAND_ON_READY,
+)
 from app.features.access_grants.ports import CodeNotifier
+from app.features.access_grants.queries import locked_since
 from app.features.access_grants.wiring import AccessGrantTools, delivering, issuing
 from app.features.parcels.events import PARCEL_CHANGED
 from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
@@ -53,6 +59,25 @@ def access_grant_consumers(
         if ready is not None:
             delivery().notifier.send(ready, message_id=message.id, timeout=work.time_left())
 
+    def send_bundle(message: Message, work: Work) -> None:
+        if message.subject is None:
+            raise PermanentFailure("parcels to hand on are named")
+        with work.unit_of_work() as uow:
+            ready = delivering(uow, delivery().tools).message_for_bundle(message.subject.id)
+        if ready is not None:
+            delivery().notifier.send(ready, message_id=message.id, timeout=work.time_left())
+
+    def tell_locked(message: Message, work: Work) -> None:
+        """Nothing is said once another code was made."""
+        if message.subject is None:
+            raise PermanentFailure("a locked code names its parcel")
+        with work.unit_of_work() as uow:
+            is_locked = locked_since(uow.session, message.subject.id) is not None
+        if is_locked:
+            delivery().notifier.tell_locked(
+                message.subject.id, message_id=message.id, timeout=work.time_left()
+            )
+
     return [
         Consumer(
             "access_grants.follow_parcel",
@@ -67,6 +92,21 @@ def access_grant_consumers(
             send_code,
             lane=Lane.CODE,
             retry=RetryPolicy(give_up_after=KEEP_SENDING_FOR),
+            prepare=delivery,
+        ),
+        Consumer(
+            "access_grants.send_hand_on",
+            (HAND_ON_READY,),
+            send_bundle,
+            lane=Lane.CODE,
+            retry=RetryPolicy(give_up_after=KEEP_SENDING_FOR),
+            prepare=delivery,
+        ),
+        Consumer(
+            "access_grants.tell_locked",
+            (CODE_LOCKED,),
+            tell_locked,
+            lane=Lane.MESSAGE,
             prepare=delivery,
         ),
     ]

@@ -25,6 +25,7 @@ class NewApproval(RequestModel):
     kind: ApprovalKind
     subject_id: UUID = Field(
         description="The code that is replaced, for `extra_code`. The parcel, for `take_custody`."
+        " The custody exception, for `accept_hand_over`. The correction, for `correct_holder`."
     )
     reason: Annotated[str, Field(min_length=1, max_length=1000)]
 

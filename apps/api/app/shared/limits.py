@@ -26,6 +26,9 @@ class RateLimiter(Protocol):
     def wait_left(self, limit: Limit, who: str) -> timedelta | None:
         """How long to wait when the limit is reached. Counts nothing."""
 
+    def left(self, limit: Limit, who: str) -> int:
+        """How many more attempts the limit allows now. Counts nothing."""
+
 
 def count_attempt(limiter: RateLimiter, limit: Limit, who: str) -> None:
     """Counts one attempt, or raises TooManyRequests."""

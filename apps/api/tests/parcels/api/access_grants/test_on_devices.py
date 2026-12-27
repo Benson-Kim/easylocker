@@ -140,12 +140,12 @@ def test_batches_are_numbered_per_device_and_repeat_until_acknowledged(
     assert (first.batch.sequence, second.batch.sequence) == (1, 2)
 
     with codes.batches() as batches:
-        again = batches.waiting(device_id)
+        again = batches.waiting(device_id, 0)
     assert [item.to_wire() for item in again] == [first.to_wire(), second.to_wire()]
     with codes.batches() as batches:
         assert batches.acknowledge(device_id, 1) == 1
         assert batches.acknowledge(device_id, 1) == 0
-        assert [item.batch.sequence for item in batches.waiting(device_id)] == [2]
+        assert [item.batch.sequence for item in batches.waiting(device_id, 1)] == [2]
         with pytest.raises(Conflict):
             batches.acknowledge(device_id, 3)
 

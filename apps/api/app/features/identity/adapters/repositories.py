@@ -1,12 +1,13 @@
 from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import ColumnElement, Select, and_, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as Database
 
+from app.features.identity.domain.emergency import NamedPerson
 from app.features.identity.domain.login_code import LoginCode
 from app.features.identity.domain.membership import Invitee, Membership, MemberStatus
 from app.features.identity.domain.organisation import (
@@ -20,6 +21,7 @@ from app.features.identity.domain.session import Method, Session
 from app.features.identity.domain.staff import STAFF_ROLES
 from app.features.identity.domain.user import User, UserStatus
 from app.features.identity.tables import (
+    EmergencyContactRow,
     LoginCodeRow,
     MemberRow,
     OrganisationRow,
@@ -75,12 +77,43 @@ _NO_LOCK = {"failed_logins": 0, "locked_until": None}
 """The previous release still locks accounts. Its locks end at the next sign-in or change."""
 
 
+class SqlEmergencyContacts:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def set(self, user_id: UUID, contact: NamedPerson | None, now: datetime) -> None:
+        """Holds the person's row, so two changes at once follow each other."""
+        whose = within(select(UserRow.id), UserRow, UserRow.id == user_id)
+        self._database.execute(whose.with_for_update())
+        mine = EmergencyContactRow.user_id == user_id
+        row = self._database.scalars(
+            within(select(EmergencyContactRow), EmergencyContactRow, mine)
+        ).one_or_none()
+        if row is None:
+            row = EmergencyContactRow(id=uuid4(), user_id=user_id, created_at=now)
+            self._database.add(row)
+        row.name, row.phone = (contact.name, contact.phone) if contact else (None, None)
+        row.updated_at = now
+        self._database.flush()
+
+    def of(self, user_id: UUID) -> NamedPerson | None:
+        row = EmergencyContactRow
+        found = self._database.execute(
+            within(select(row.name, row.phone), row, row.user_id == user_id)
+        ).one_or_none()
+        return NamedPerson(found.name, found.phone) if found and found.phone else None
+
+
 class SqlUsers:
     def __init__(self, database: Database) -> None:
         self._database = database
 
     def by_id_locked(self, user_id: UUID) -> User | None:
         return self._one(UserRow.id == user_id)
+
+    def hold(self, user_id: UUID) -> None:
+        statement = within(select(UserRow.id), UserRow, UserRow.id == user_id)
+        self._database.execute(statement.with_for_update(key_share=True))
 
     def by_email_locked(self, email: str) -> User | None:
         return self._one(UserRow.email == email)
@@ -315,6 +348,7 @@ def _to_organisation(row: OrganisationRow) -> Organisation:
         version=row.version,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        registered_by=row.registered_by_id,
     )
 
 
@@ -353,6 +387,7 @@ class SqlOrganisations:
                 limits=dict(organisation.limits),
                 version=organisation.version,
                 created_at=organisation.created_at,
+                registered_by_id=organisation.registered_by,
                 **_editable_values(organisation),
             )
         )
@@ -502,6 +537,7 @@ class SqlMemberships:
     def _active(self, column: Any, user_id: UUID) -> Select[Any]:
         statement = (
             select(column)
+            .select_from(MemberRow)
             .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
             .where(
                 MemberRow.status == MemberStatus.ACTIVE.value,
@@ -527,6 +563,18 @@ class SqlMemberships:
         )
         mine = MemberRow.user_id == user_id
         return self._database.scalar(within(statement, MemberRow, mine).limit(1)) is not None
+
+    def names_outside(self, user_id: UUID) -> Sequence[str]:
+        outside = OrganisationRow.kind != OrganisationKind.OPERATOR.value
+        names = self._active(OrganisationRow.name, user_id).where(outside).distinct()
+        return self._database.scalars(names.order_by(OrganisationRow.name)).all()
+
+    def person_of(self, scope: Scope, organisation_id: UUID, member_id: UUID) -> UUID | None:
+        statement = select(MemberRow.user_id).where(
+            MemberRow.id == member_id, MemberRow.organisation_id == organisation_id
+        )
+        found: UUID | None = self._database.scalar(within(statement, MemberRow, scope))
+        return found
 
     def holders_of(self, organisation_id: UUID, role: Role, *, besides: UUID | None = None) -> int:
         statement = (

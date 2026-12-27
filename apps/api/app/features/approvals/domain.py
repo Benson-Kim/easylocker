@@ -12,6 +12,8 @@ class ApprovalKind(str, Enum):
 
     EXTRA_CODE = "extra_code"
     TAKE_CUSTODY = "take_custody"
+    ACCEPT_HAND_OVER = "accept_hand_over"
+    CORRECT_HOLDER = "correct_holder"
 
 
 class ApprovalStatus(str, Enum):

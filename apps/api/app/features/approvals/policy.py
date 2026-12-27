@@ -10,6 +10,8 @@ NEEDED: Mapping[ApprovalKind, Permission] = MappingProxyType(
     {
         ApprovalKind.EXTRA_CODE: Permission.ACCESS_GRANTS_MANAGE,
         ApprovalKind.TAKE_CUSTODY: Permission.CUSTODY_TAKE,
+        ApprovalKind.ACCEPT_HAND_OVER: Permission.CUSTODY_EXCEPTIONS_RESOLVE,
+        ApprovalKind.CORRECT_HOLDER: Permission.CUSTODY_EXCEPTIONS_RESOLVE,
     }
 )
 """Whoever asks for a step or approves it may also take that step."""
@@ -18,8 +20,12 @@ NEEDED: Mapping[ApprovalKind, Permission] = MappingProxyType(
 class ApprovalPolicy:
     """Only the platform's own staff approve, each only what they may do themselves."""
 
+    def needed(self, kind: ApprovalKind) -> tuple[Permission, ...]:
+        """What both people hold when they agree, and still hold when the step is taken."""
+        return Permission.APPROVALS_DECIDE, NEEDED[kind]
+
     def decide(self, actor: Actor, kind: ApprovalKind) -> None:
-        for permission in (Permission.APPROVALS_DECIDE, NEEDED[kind]):
+        for permission in self.needed(kind):
             if not actor.scope_for(permission).everything:
                 raise Forbidden
 

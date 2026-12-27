@@ -54,6 +54,22 @@ class UserRow(Identified, Versioned, Guarded, Updated, Base):
     last_login_at: Mapped[datetime | None]
 
 
+class EmergencyContactRow(Identified, Guarded, Updated, Base):
+    """Whom to call when this person falls silent at work, and for nothing else. Both values are
+    empty once the person took it back."""
+
+    __tablename__ = "emergency_contact"
+    __table_args__ = (
+        UniqueConstraint("user_id"),
+        CheckConstraint("(name IS NULL) = (phone IS NULL)", name="complete"),
+        CheckConstraint(r"phone ~ '^\+[1-9][0-9]{7,14}$'", name="phone_e164"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id"))
+    name: Mapped[str | None] = mapped_column(Text)
+    phone: Mapped[str | None] = mapped_column(Text)
+
+
 class RoleRow(Identified, Base):
     __tablename__ = "role"
     __table_args__ = (
@@ -118,6 +134,7 @@ class OrganisationRow(Identified, Versioned, Guarded, Updated, Base):
     status: Mapped[str] = mapped_column(Text)
     kyc_level: Mapped[int]
     limits: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    registered_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
 
 
 class OrganisationDecisionRow(Identified, OrganisationOwned, Created, Base):
@@ -213,6 +230,7 @@ class SessionRow(Identified, Guarded, Updated, Base):
     created_ip: Mapped[str | None] = mapped_column(INET)
     expires_at: Mapped[datetime]
     first_used_at: Mapped[datetime | None]
+    last_used_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
 
 

@@ -1,6 +1,6 @@
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Literal, Protocol
 from uuid import UUID
@@ -8,16 +8,25 @@ from uuid import UUID
 from app.features.parcels.domain.address import Address
 from app.features.parcels.domain.collection_address import CollectionAddress
 from app.features.parcels.domain.events import ParcelEvent
-from app.features.parcels.domain.facts import CustodyFacts, PaymentFacts, PayOnDeliveryStatus
+from app.features.parcels.domain.facts import (
+    Arrival,
+    CustodyFacts,
+    PaymentFacts,
+    PayOnDeliveryStatus,
+    RefusalReason,
+    VisitRules,
+)
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.saved_recipient import SavedRecipient
+from app.features.parcels.domain.sealed_goods import NAMES, SealedGoods
 from app.features.parcels.domain.seller_limits import SellerRecord
 from app.features.parcels.domain.values import Destination, DestinationKind, TrackingNumber
 from app.shared.scope import Scope
-from easylocker_rules import CustodyEvent, ParcelSize
+from app.shared.secret import Secret
+from easylocker_rules import CustodyEvent, Holder, ParcelSize
 
 
 class TrackingNumberTakenError(Exception):
@@ -44,6 +53,10 @@ class OtherPickupAreaError(Exception):
         self.quoted_area = quoted_area
 
 
+class ReturnNotPricedError(Exception):
+    """No rate card has a price for the way back."""
+
+
 class PlaceClosedError(Exception):
     """The location takes no new parcels."""
 
@@ -59,6 +72,10 @@ class ParcelRepository(Protocol):
 
     def is_owned(self, scope: Scope, parcel_id: UUID) -> bool:
         """Takes no lock."""
+
+    def concerning(self, holder: Holder, after: UUID | None, limit: int) -> list[ParcelRecord]:
+        """Parcels that have not ended and that this rider or location has, is to carry next or
+        is the destination of, in the order of their ids. Takes no lock."""
 
     def hold_bookings_of(self, seller_id: UUID) -> None:
         """Until the transaction ends nobody else books for this seller, so that a count of
@@ -250,13 +267,135 @@ class SellerNotices(Protocol):
     def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None: ...
 
 
+KENYA = timezone(timedelta(hours=3))
+
+
+@dataclass(frozen=True)
+class PlaceNews:
+    """For the recipient of a parcel that waits at a place. collect_by is None while nobody can
+    rely on the place."""
+
+    parcel_id: UUID
+    tracking_number: str
+    phone: Secret = field(repr=False)
+    place: str
+    collect_by: datetime | None
+
+    @property
+    def text(self) -> str:
+        if self.collect_by is None:
+            return (
+                f"{self.place} may not be able to give you parcel {self.tracking_number} at the"
+                " moment. Ask there before you go. Your time to collect it stands still until we"
+                " write again."
+            )
+        until = self.collect_by.astimezone(KENYA)
+        return (
+            f"You can collect parcel {self.tracking_number} from {self.place} again, until"
+            f" {until:%d %b %H:%M}."
+        )
+
+
+@dataclass(frozen=True)
+class RefusedParcel:
+    """For the seller and for the recipient. Both hear it, because one person wrote it down."""
+
+    parcel_id: UUID
+    seller_id: UUID
+    tracking_number: str
+    recipient_phone: Secret = field(repr=False)
+    reason: RefusalReason
+
+    @property
+    def for_seller(self) -> str:
+        said = {
+            "NOT_ORDERED": "it is not what they ordered",
+            "DAMAGED": "it is damaged",
+            "CHANGED_MIND": "they do not want it any more",
+        }[self.reason]
+        return (
+            f"The buyer did not take parcel {self.tracking_number}: {said}. It comes back to you."
+        )
+
+    @property
+    def for_recipient(self) -> str:
+        return (
+            f"Parcel {self.tracking_number} was written down as refused by you, and goes back to"
+            " its seller. If you did not refuse it, collect it with your code now or call us."
+        )
+
+
+@dataclass(frozen=True)
+class SealedParcel:
+    parcel_id: UUID
+    tracking_number: str
+    phone: Secret = field(repr=False)
+    goods: SealedGoods
+
+    @property
+    def text(self) -> str:
+        return (
+            f"Parcel {self.tracking_number} is booked for you as {NAMES[self.goods]}, which stay"
+            " sealed until you have paid. You can refuse it unopened. If that is not what you"
+            " ordered, tell the seller before it is sent."
+        )
+
+
+@dataclass(frozen=True)
+class PutBackParcel:
+    """Whoever delivered it says that the recipient gave it back. Only the recipient knows."""
+
+    parcel_id: UUID
+    tracking_number: str
+    phone: Secret = field(repr=False)
+
+    @property
+    def text(self) -> str:
+        return (
+            f"Whoever delivered parcel {self.tracking_number} says that you gave it back. We are"
+            " looking into it. If you still have it, or never gave it back, call us now."
+        )
+
+
+class RecipientNotices(Protocol):
+    def put_back(self, notice: PutBackParcel, *, message_id: UUID, timeout: timedelta) -> None: ...
+
+    def refused(self, notice: RefusedParcel, *, message_id: UUID, timeout: timedelta) -> None:
+        """To both of them."""
+
+    def sealed(self, notice: SealedParcel, *, message_id: UUID, timeout: timedelta) -> None: ...
+
+    def place_news(self, news: PlaceNews, *, message_id: UUID, timeout: timedelta) -> None: ...
+
+
+class ParcelNotices(SellerNotices, RecipientNotices, Protocol):
+    """What one provider has to be able to send."""
+
+
+@dataclass(frozen=True)
+class PlaceOutage:
+    since: datetime
+    until: datetime
+    people_were_told: bool
+
+
+class Outages(Protocol):
+    def is_owed(self, location_id: UUID) -> bool:
+        """An outage goes on there, or is over and nobody was given the time back yet."""
+
+    def take(self, outage_id: UUID) -> PlaceOutage | None:
+        """Holds it. None when it goes on, or when the time was given back."""
+
+    def settle(self, outage_id: UUID, now: datetime) -> None: ...
+
+
 class PayOnDelivery(Protocol):
     """In the booking's own transaction."""
 
-    def payee_of(self, seller_id: UUID) -> str | None:
-        """The till that the seller's recipients pay to. None when none is on file."""
+    def has_payee(self, seller_id: UUID) -> bool:
+        """Whether it is on file where the seller's recipients pay. It is never taken away."""
 
-    def expect(self, record: ParcelRecord, payee: str) -> None:
+    def expect(self, record: ParcelRecord) -> None:
         """Writes down what is owed for a parcel that was just stored, and to whom."""
 
 
@@ -266,6 +405,18 @@ class PaymentStandings(Protocol):
 
     def is_available(self, seller_id: UUID) -> bool:
         """Whether a payee is on file."""
+
+    def waits_for_answer(self, parcel_id: UUID) -> bool:
+        """The recipient says they paid, and the time we give the seller to answer is not over."""
+
+    def was_received(self, parcel_id: UUID) -> bool:
+        """The seller has the recipient's money, by their own word."""
+
+
+class CodeStandings(Protocol):
+    def holds_time_still(self, parcel_id: UUID) -> bool:
+        """The recipient has no code that works, because somebody typed too many wrong ones, and
+        support has not had enough time yet to give them another."""
 
 
 class RecipientStandings(Protocol):
@@ -284,9 +435,25 @@ class Parties(Protocol):
     def riders(self, rider_ids: Collection[str]) -> Mapping[str, RiderCard]: ...
 
 
+class VisitRulesInForce(Protocol):
+    def visits(self) -> VisitRules: ...
+
+
+class Arrivals(Protocol):
+    def arrive(self, parcel_id: UUID, location_id: UUID, at: datetime) -> Arrival | None:
+        """The parcel stays where it is, and waits for its recipient there from now on. None when
+        there is no such location."""
+
+
 class ReturnLegs(Protocol):
     def plan(self, record: ParcelRecord) -> LegPlan:
-        """From where the parcel is now to its seller, priced by the server."""
+        """From where the parcel is now to its seller, priced by the server. Raises
+        `ReturnNotPricedError`."""
+
+
+class Riders(Protocol):
+    def employers_of(self, rider_id: UUID) -> Sequence[str]:
+        """The active organisations this person rides for now. Empty for anyone else."""
 
 
 class ParcelPayments(Protocol):

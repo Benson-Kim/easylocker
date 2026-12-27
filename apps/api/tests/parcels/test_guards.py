@@ -57,6 +57,17 @@ def test_booking_records_the_quote_and_starts_with_the_seller(world):
     assert kinds(parcel) == [events.ParcelBooked]
 
 
+def test_a_parcel_without_a_fee_waits_for_no_payment(world):
+    free = replace(world.option(), platform_fee=world.money(0))
+
+    parcel = Parcel.book(world.booking(option=free), world.now)
+
+    assert (parcel.status, parcel.version) == ("READY", 1)
+    booked, ready = parcel.pull_events()
+    assert (booked.header.to_status, ready.header.to_status) == ("BOOKED", "READY")
+    assert (type(ready).__name__, ready.header.from_status) == ("ParcelReady", "BOOKED")
+
+
 def test_booking_guards(world):
     late = world.now + HOUR
     with pytest.raises(errors.QuoteExpiredError):
@@ -213,7 +224,7 @@ def test_door_delivery_with_a_failed_attempt(world):
     world.move(parcel, "TRANSFER", world.hub)
     world.move(parcel, "TRANSFER", world.other_rider)
     parcel.start_final_leg(world.now)
-    parcel.record_failed_attempt("NOT_ANSWERING", world.now)
+    world.visit(parcel, "NOT_ANSWERING")
     assert parcel.record.failed_attempts == 1
     parcel.start_final_leg(world.now)
     world.move(parcel, "HANDOVER", world.recipient)

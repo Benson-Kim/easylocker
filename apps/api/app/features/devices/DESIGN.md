@@ -10,6 +10,8 @@ One record is one signing key. A phone that loses its key gets a new record, and
 | `approve` | Whoever may manage devices, but never the person who paired it or uses it | The device is not waiting |
 | `suspend`, `reactivate`, `revoke` | The same people; `reactivate` also needs someone else | The device is in another state |
 
+`revoke` writes `device.revoked`, and custody then ends every code the device was sent.
+
 The first device a person or location ever had works at once. Every further one, and every replacement, waits for a second person.
 
 `DeviceLogs` is what custody uses to lock a device and move its log position. `KnownDevices` answers custody and is never used to answer a person.
@@ -20,7 +22,7 @@ The new record names the old one, its key id and the last number the phone remem
 
 ## How a device proves who it is
 
-It signs `easylocker/device-request/v1`, a new line, the purpose (`pair` or `sync`), a new line and the body as sent. The signature goes in `Device-Signature`. There is no session and no token. A revoked device is still recognised, because what it signed earlier must reach the server.
+It signs `easylocker/device-request/v1`, a new line, the purpose (`pair`, `sync` or `grants`), a new line and the body as sent. The signature goes in `Device-Signature`. There is no session and no token. A revoked device is still recognised, because what it signed earlier must reach the server.
 
 `claimed_protection` is the device's own word. `verified_protection` stays empty until attestation is checked.
 

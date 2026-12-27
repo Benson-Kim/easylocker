@@ -97,13 +97,16 @@ _DOOR = _record(
     }
 )
 
+WHY_PUT_BACK = ("WRONG_PARCEL", "DAMAGED", "OTHER")
+_PUT_BACK: Fields = {**_MOVEMENT, "item_inside": lambda value: value is True}
+
 CUSTODY_FIELDS: Mapping[str, Fields] = MappingProxyType(
     {
         "COLLECT": _MOVEMENT,
         "TRANSFER": _MOVEMENT,
         "DEPOSIT": {**_MOVEMENT, "door": _DOOR},
         "HANDOVER": _MOVEMENT,
-        "PUT_BACK": {**_MOVEMENT, "item_inside": lambda value: value is True},
+        "PUT_BACK": {**_PUT_BACK, "report": _among(*WHY_PUT_BACK)},
         "RETURN": _MOVEMENT,
         "RETURN_HANDOVER": _MOVEMENT,
         "TAKE_CUSTODY": {**_MOVEMENT, "approval_id": _id, "reason": _text},
@@ -117,22 +120,48 @@ CUSTODY_FIELDS: Mapping[str, Fields] = MappingProxyType(
 )
 
 EARLIER_FIELDS: Mapping[str, Fields] = MappingProxyType(
-    {"TAKE_CUSTODY": {**_MOVEMENT, "approver_ids": _two_people, "reason": _text}}
+    {
+        "TAKE_CUSTODY": {**_MOVEMENT, "approver_ids": _two_people, "reason": _text},
+        "PUT_BACK": _PUT_BACK,
+    }
 )
-"""The form an earlier release of the device app sends. It names two people. They must have approved
-in their own sessions all the same."""
+"""The form an earlier release of the device app sends. For TAKE_CUSTODY it names two people. They
+must have approved in their own sessions all the same. For PUT_BACK it says no reason, which is
+enough from a counter or a locker, where the parcel stays in one place."""
 
 PAYMENT_CLAIMED = "PAYMENT_CLAIMED"
 """A recipient told whoever holds the parcel that they paid the seller. It is what they said, not
 a payment."""
 
+ATTEMPT_FAILED = "ATTEMPT_FAILED"
+"""A rider could not hand the parcel over at the door, and says why."""
+
+RECIPIENT_REFUSED = "RECIPIENT_REFUSED"
+"""The recipient saw the parcel, before they gave their code, and does not want it."""
+
+HEARD_BY_THE_HOLDER = frozenset({PAYMENT_CLAIMED, ATTEMPT_FAILED, RECIPIENT_REFUSED})
+"""What counts only when it comes from whoever has the parcel, and waits until the hand-off that
+gave it to them is known."""
+
 OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
     {
         PAYMENT_CLAIMED: {"parcel_id": _id},
-        "ATTEMPT_FAILED": {
+        ATTEMPT_FAILED: {
             "parcel_id": _id,
             "leg_id": _maybe(_id),
-            "reason": _among("NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED"),
+            "reason": _among(
+                "NOT_FOUND",
+                "NOT_ANSWERING",
+                "REFUSED",
+                "UNSAFE",
+                "CLOSED",
+                "PAYMENT_NOT_ANSWERED",
+                "LEFT_EARLY",
+            ),
+        },
+        RECIPIENT_REFUSED: {
+            "parcel_id": _id,
+            "reason": _among("NOT_ORDERED", "DAMAGED", "CHANGED_MIND"),
         },
         "DOOR_OPENED": {
             "compartment_id": _id,
@@ -237,6 +266,12 @@ def read_payload(
     if kind in CUSTODY_FIELDS:
         forms = (CUSTODY_FIELDS[kind], *filter(None, [EARLIER_FIELDS.get(kind)]))
         if not any(_record(form)(payload) for form in forms):
+            return None
+        if (
+            kind == "PUT_BACK"
+            and payload["to_holder"]["kind"] == "RIDER"
+            and "report" not in payload
+        ):
             return None
         event = CustodyEvent(
             kind=cast(EventKind, kind),

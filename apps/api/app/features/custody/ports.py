@@ -1,11 +1,12 @@
-from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID
 
 from app.features.custody.domain.chain import AccessRecord, ChainLink
-from app.features.custody.domain.exception import CustodyException
+from app.features.custody.domain.correction import Correction
+from app.features.custody.domain.exception import CustodyException, ExceptionKind
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
 from app.features.custody.domain.outcome import EventOutcome
 from easylocker_rules import AppliedHandover, CustodyEvent, CustodySettings, Decision, Grant, Holder
@@ -31,6 +32,10 @@ class CustodyRules:
     gap_alert: timedelta
     paper_max_age: timedelta
     unconfirmed_alert: timedelta
+    decide_within: timedelta
+    answer_locked_within: timedelta
+    hear_within: timedelta
+    call_rider_within: timedelta
 
 
 @dataclass(frozen=True)
@@ -75,15 +80,34 @@ class LockedParcel(Protocol):
         effective_at: datetime,
         evidence: Evidence,
         cause_id: UUID,
-    ) -> None:
-        """Raises MovementRefusedError or ApplyFaultError. The caller rolls back either."""
+    ) -> tuple[UUID, ...]:
+        """Raises MovementRefusedError or ApplyFaultError. The caller rolls back either. Returns
+        the earlier hand-offs that this one confirms: whoever hands a parcel on had it."""
+
+    def collected_after_cancel(self, movement: str | None) -> bool:
+        """Whether this is a parcel its seller cancelled while somebody was taking it in."""
+
+    def go_on(self, case_id: UUID) -> None:
+        """Support looked at goods that were put back, and the hand-over can be tried again.
+        Raises MovementRefusedError."""
+
+    def go_back(self, case_id: UUID) -> None:
+        """Support sends them to the seller. Raises MovementRefusedError."""
 
     def confirm(self, event: CustodyEvent, decision: Decision, *, cause_id: UUID) -> None:
         """Raises ApplyFaultError."""
 
-    def payment_claimed(self, event_id: UUID) -> None:
+    def payment_claimed(self, event_id: UUID, made_at: datetime) -> None:
         """The recipient told its holder that they paid the seller. This moves nothing and
-        releases nothing. Harmless when it was said before or nothing is owed."""
+        releases nothing. made_at is the device's effective time. Harmless when it was said before
+        or nothing is owed."""
+
+    def refused(self, reason: str, event_id: UUID) -> bool:
+        """The recipient does not want it. False when nobody was offering it to them."""
+
+    def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
+        """The rider who has the parcel was at the door in vain. False when the parcel was not on
+        its way to a door with them."""
 
 
 class Parcels(Protocol):
@@ -106,6 +130,66 @@ class Grants(Protocol):
 
     def revoke_all_on(self, device_id: UUID) -> int:
         """Every live grant that was sent to this device. Harmless when repeated."""
+
+    def reject(
+        self, grant_id: UUID, device_id: UUID, sequence: int, location_id: UUID | None
+    ) -> bool:
+        """The device reported a wrong code under this number of its log. It counts once, and
+        only for a grant the device was sent."""
+
+
+class TwoPeople(Protocol):
+    """Their approvals, given in two sessions of their own. Each is spent once."""
+
+    def accepting(self, exception_id: UUID, approval_id: UUID) -> tuple[UUID, UUID]:
+        """Raises Conflict with approval_needed or approval_expired."""
+
+    def correcting(self, correction_id: UUID, approval_id: UUID) -> tuple[UUID, UUID]:
+        """The same."""
+
+
+class KnownHolders(Protocol):
+    def exists(self, holder: Holder) -> bool:
+        """Whether there is such a rider or location. The parcel knows its own two people."""
+
+
+class Watched(Protocol):
+    def standing_still(self) -> Iterator[tuple[UUID, str]]:
+        """Parcels to which nothing has happened for too long, and the state they are in."""
+
+    def longest_in(self, status: str) -> timedelta: ...
+
+    def moved_since(self, parcel_id: UUID, moment: datetime) -> bool: ...
+
+    def has_no_code(self, parcel_id: UUID) -> bool:
+        """The recipient's code was locked and nobody has made another."""
+
+
+@dataclass(frozen=True)
+class ToCall:
+    """In the order in which to call. A name or a number that nobody gave is None."""
+
+    who: Literal["RIDER", "NAMED_PERSON", "CARRIER", "EMERGENCY"]
+    name: str | None = field(repr=False)
+    phone: str | None = field(repr=False)
+
+
+class WatchedPeople(Protocol):
+    """Riders, and what they have by the record."""
+
+    def silent(self) -> Iterator[UUID]:
+        """Riders with parcels, who were expected to hand them on by now, and whose phones were
+        not heard of since."""
+
+    def is_silent(self, person_id: UUID) -> bool: ...
+
+    def heard_of(self, person_id: UUID) -> datetime:
+        """The last sign of their phones, or the last time something they have moved."""
+
+    def has_parcels(self, person_id: UUID, organisation_id: UUID | None = None) -> bool:
+        """Of any carrier, or those they carry for this one."""
+
+    def to_call(self, person_id: UUID) -> Sequence[ToCall]: ...
 
 
 class PaperCodes(Protocol):
@@ -156,6 +240,9 @@ class Outcomes(Protocol):
     def waiting(self, parcel_id: UUID) -> Sequence[tuple[StoredEvent, EventOutcome]]:
         """Pending events for a parcel, in the order the server received them."""
 
+    def waited_in_vain(self, parcel_id: UUID) -> Sequence[tuple[StoredEvent, EventOutcome]]:
+        """Refused as NOT_HOLDER, and nobody has decided about them. In the same order."""
+
     def applied_handover(self, handover_id: UUID, parcel_id: UUID) -> AppliedHandover | None:
         """The newest applied event that carries this hand-over id."""
 
@@ -175,9 +262,29 @@ class Exceptions(Protocol):
 
     def lock(self, exception_id: UUID) -> CustodyException | None: ...
 
+    def lock_open(self, event_id: UUID) -> CustodyException | None:
+        """The unresolved one that is about this event alone."""
+
+    def raised_since(self, parcel_id: UUID, kind: ExceptionKind, moment: datetime) -> bool:
+        """Whether there was one of this kind about the parcel, resolved or not."""
+
+    def raised_about(self, person_id: UUID, kind: ExceptionKind, moment: datetime) -> bool:
+        """Whether there was one of this kind about the person, resolved or not."""
+
+    def open_about_device(self, device_id: UUID, kind: ExceptionKind) -> CustodyException | None:
+        """Locks it."""
+
     def lock_gap(self, device_id: UUID, first_missing: int) -> CustodyException | None: ...
 
     def save(self, exception: CustodyException, expected_version: int) -> None: ...
+
+
+class Corrections(Protocol):
+    def add(self, correction: Correction) -> None: ...
+
+    def lock(self, correction_id: UUID) -> Correction | None: ...
+
+    def save(self, correction: Correction, expected_version: int) -> None: ...
 
 
 class RulesInForce(Protocol):

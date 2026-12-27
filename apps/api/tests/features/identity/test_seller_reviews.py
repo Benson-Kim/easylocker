@@ -5,7 +5,7 @@ from threading import Barrier
 from uuid import UUID, uuid4
 
 import pytest
-from devdb.identity import GOOD_PASSWORD, done, refusal
+from devdb.identity import done, refusal
 
 from app.features.identity.adapters.repositories import SqlOrganisations
 from app.features.identity.commands.documents import AttachDocument
@@ -216,14 +216,30 @@ def test_nobody_decides_about_their_own_business(service, admin, operations) -> 
     assert refusal(decide(operations, owner, "approve")) == (409, "own_organisation")
 
 
-def test_someone_hired_from_a_seller_never_decides_about_it(service, admin) -> None:
-    owner = service.seller(admin)
-    clerk = service.join(owner, "seller_staff")
-    email = service.set_password(clerk.phone)
-    body = {"full_name": "Clerk", "phone": clerk.phone, "role": "operations"}
-    hired = done(admin.send("POST", admin.members, body))
-    done(service.sign_in(clerk.phone).send("POST", f"/invitations/{hired['id']}/accept"))
-    clerk = service.sign_in_staff(email, clerk.phone, GOOD_PASSWORD).act_for(admin.organisation_id)
+def test_whoever_registered_a_seller_does_not_also_let_it_in(service, admin, operations) -> None:
+    phone = service.new_number()
+    business = {"name": "Duka Moja", "legal_type": "business", "phone": phone}
+    registered = done(operations.send("POST", "/organisations", business))["id"]
+    path = f"/sellers/{registered}"
+
+    refused = operations.send("POST", f"{path}/approve", {"version": 1, "reason": REASON})
+    assert refusal(refused) == (403, "registered_by_you")
+
+    colleague = service.join(admin, "operations")
+    body = {"version": 1, "reason": REASON}
+    assert done(colleague.send("POST", f"{path}/approve", body))["status"] == "active"
+    body = {"version": 2, "reason": REASON}
+    assert done(operations.send("POST", f"{path}/suspend", body))["status"] == "suspended"
+    back = operations.send("POST", f"{path}/reinstate", {"version": 3, "reason": REASON})
+    assert refusal(back) == (403, "registered_by_you")
+
+
+def test_staff_who_are_still_in_a_seller_never_decide_about_it(
+    service, admin, let_in_anyway
+) -> None:
+    owner, clerk = service.seller(admin), service.join(admin, "operations")
+    body = {"full_name": "Clerk", "phone": clerk.phone, "role": "seller_staff"}
+    let_in_anyway(done(owner.send("POST", owner.members, body))["id"])
     colleague = service.join(admin, "operations")
 
     own = (409, "own_organisation")

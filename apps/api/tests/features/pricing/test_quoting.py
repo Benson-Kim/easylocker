@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from app.features.pricing.domain import quoting
 from app.features.pricing.domain.quoting import (
     AskedOption,
     DestinationKind,
@@ -16,7 +17,6 @@ from app.features.pricing.domain.quoting import (
     QuotedOption,
     QuotedPlace,
     QuoteRequest,
-    compose,
 )
 from app.features.pricing.domain.rates import (
     CardKind,
@@ -26,7 +26,7 @@ from app.features.pricing.domain.rates import (
     Service,
     make_rules,
 )
-from app.shared.errors import AppError
+from app.shared.errors import AppError, Conflict
 from app.shared.money import Money
 from easylocker_rules import ParcelSize
 
@@ -57,6 +57,17 @@ def rate(
     kind: LegKind, price: str, payee: UUID = CARRIER, card: UUID | None = None, **changes: object
 ) -> Rate:
     return Rate(uuid4(), 1, card or payee, payee, terms(kind, price, **changes))
+
+
+WAYS_BACK = [
+    Rate(uuid4(), 1, CARRIER, CARRIER, terms(K.RETURN, "80.00", service=service, weight_to_g=10**6))
+    for service in Service
+]
+
+
+def compose(request, place, rates, *rest):
+    """With a price for every way back, which most of these tests are not about."""
+    return quoting.compose(request, place, [*rates, *WAYS_BACK], *rest)
 
 
 FEE = rate(K.PLATFORM_FEE, "10.05", OPERATOR)
@@ -111,6 +122,22 @@ def test_a_leg_without_a_rate_is_never_free() -> None:
     assert {(item.service, item.reason) for item in quote.missing} == {
         (service, NotOffered.NO_RATE) for service in Service
     }
+
+
+@pytest.mark.parametrize("priced_from", [None, "CBD", "Kisumu"])
+def test_a_route_that_a_parcel_cannot_come_home_from_is_not_sold(priced_from) -> None:
+    rates = [rate(kind, "50.00") for kind in (K.COLLECT, K.LINE_HAUL, K.DOOR)] + [FEE]
+    if priced_from:
+        rates.append(rate(K.RETURN, "80.00", zone_from=priced_from))
+
+    quote = quoting.compose(to_door("Kisumu"), None, rates, HUBS, "KES", NOW)
+
+    assert quote.options == ()
+    reasons = {item.service: item.reason for item in quote.missing}
+    assert reasons[Service.NEXT_DAY] is NotOffered.NO_WAY_BACK
+    with pytest.raises(Conflict) as refused:
+        quoting.pick(quote, Service.NEXT_DAY)
+    assert refused.value.code == "no_way_back"
 
 
 def test_no_platform_fee_means_no_offer() -> None:

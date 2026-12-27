@@ -233,7 +233,7 @@ def test_only_tables_that_expire_grant_delete(fresh_database: Database) -> None:
             ).fetchone()
             == (True,)
         }
-    assert deletable == {"idempotency_record"}
+    assert deletable == {"idempotency_record", "buyer_visit", "buyer_link"}
 
 
 def test_two_deployments_cannot_migrate_at_once(empty_database: Database) -> None:
@@ -386,6 +386,52 @@ def test_a_claim_that_waits_is_closed_when_the_schema_goes_back(empty_database: 
     with empty_database.cluster.connect_admin(empty_database.name) as connection:
         left = connection.execute("SELECT applied_state, parcel_id FROM device_event_outcome")
         assert left.fetchall() == [("applied", None)]
+
+
+def test_what_a_device_was_told_to_forget_survives_the_upgrade_and_the_way_back(
+    empty_database: Database,
+) -> None:
+    schema.upgrade(empty_database.owner_url, "0017")
+    device, forgotten, held = uuid4(), uuid4(), uuid4()
+
+    def message(number: int, action: str, grant: UUID) -> None:
+        batch = uuid4()
+        armed = action == "arm"
+        with empty_database.cluster.connect_admin(empty_database.name) as connection:
+            connection.execute("SET session_replication_role = replica")
+            connection.execute(
+                "INSERT INTO grant_batch (id, device_id, sequence, key_id, signature, sent_at)"
+                " VALUES (%s, %s, %s, 'k', decode(repeat('00', 64), 'hex'), now())",
+                (batch, device, number),
+            )
+            hand_off = ("RIDER", uuid4(), "RECIPIENT", uuid4(), uuid4(), b"v" * 32)
+            connection.execute(
+                "INSERT INTO grant_batch_item (id, grant_batch_id, device_id, access_grant_id,"
+                " action, from_kind, from_id, to_kind, to_id, handover_id, verifier)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (uuid4(), batch, device, grant, action, *(hand_off if armed else [None] * 6)),
+            )
+
+    def rows(what: str) -> list[tuple]:
+        with empty_database.cluster.connect_admin(empty_database.name) as connection:
+            return connection.execute(f"SELECT {what} FROM grant_batch_item").fetchall()  # noqa: S608
+
+    message(1, "arm", forgotten)
+    message(2, "arm", held)
+    message(3, "revoke", forgotten)
+    schema.upgrade(empty_database.owner_url, "0018")
+    assert set(rows("access_grant_id, action, forgotten_at IS NOT NULL")) == {
+        (forgotten, "arm", True),
+        (held, "arm", False),
+        (forgotten, "revoke", False),
+    }
+    message(4, "arm", forgotten)
+
+    schema.downgrade(empty_database.owner_url, "0017")
+
+    assert sorted(rows("access_grant_id, action")) == sorted(
+        [(forgotten, "arm"), (forgotten, "revoke"), (held, "arm")]
+    )
 
 
 def test_app_start_does_not_migrate(empty_database: Database) -> None:
