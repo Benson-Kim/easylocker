@@ -100,6 +100,13 @@ const find: Record<StatesOf<"find">, Sample> = {
   },
 };
 
+const link: Record<StatesOf<"link">, Sample> = {
+  ready: {},
+  loading,
+  error: { writes: { openLink: failed }, typed: { do: "openIt" } },
+  offline: away({}),
+};
+
 const booked = parcel({ status: "BOOKED", collectBy: null, history: [been.booked] });
 const ended = parcel({ collectBy: LAST_DAY });
 const later = (now: string, more: Parameters<typeof parcel>[0]): Sample => ({
@@ -832,6 +839,7 @@ const myReports: Record<StatesOf<"myReport">, Sample> = {
 
 export const samples: Readonly<Record<PageId, Readonly<Record<string, Sample>>>> = {
   find,
+  link,
   parcel: parcels,
   collect,
   code,

@@ -375,6 +375,11 @@ export interface MyReport {
  */
 export interface RecipientPort {
   standing: () => Promise<Standing>;
+  /**
+   * Opens the link this page was reached by. Only after a press: message apps load pages by
+   * themselves, and whoever is first may read. False when the link does not work.
+   */
+  openLink: (key: string) => Promise<boolean>;
   findParcel: (asked: { number: string; lastDigits: string }) => Promise<Match>;
   /** Once it matches, `standing` says so at once, within the same visit. */
   proveItIsMe: (asked: { lastDigits: string }) => Promise<Match>;

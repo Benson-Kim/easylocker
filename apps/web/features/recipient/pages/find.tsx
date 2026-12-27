@@ -1,4 +1,4 @@
-import { parseTrackingNumber } from "@easylocker/rules";
+import { findTrackingNumber } from "@easylocker/rules";
 
 import { type Asked, definePage, type Outcome, type Shown, wrong } from "../page";
 import {
@@ -17,8 +17,8 @@ import type { Match } from "../port";
 import type { PageId, View } from "../view";
 
 const FOUR_DIGITS = /^\d{4}$/;
-/** Thirteen digits, and room for the spaces people put between them. */
-const LONGEST_NUMBER = 24;
+/** Room for a whole message, because that is what people paste. */
+const LONGEST_NUMBER = 600;
 
 export const readDigits = (text: string) => text.replace(/[\s-]/g, "");
 
@@ -57,10 +57,11 @@ export function lockedPage(until: number, { words }: View): Shown {
 async function find({ port, form, view }: Asked): Promise<Outcome> {
   const { t } = view.words;
   const typed = form.text("number");
-  const compact = readDigits(typed);
-  if (!/^\d{13}$/.test(compact)) return wrong("number", t("find.numberMissing"));
-  const number = parseTrackingNumber(typed);
-  if (number === null) return wrong("number", t("find.mistyped"));
+  const number = findTrackingNumber(typed);
+  if (number === null) {
+    const isMistyped = /^\d{13}$/.test(readDigits(typed));
+    return wrong("number", t(isMistyped ? "find.mistyped" : "find.numberMissing"));
+  }
   const lastDigits = readDigits(form.text("digits"));
   if (!FOUR_DIGITS.test(lastDigits)) return wrong("digits", t("digits.missing"));
   return matched(await port.findParcel({ number, lastDigits }), "parcel");

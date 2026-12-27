@@ -4,6 +4,7 @@ import { codePage } from "./code";
 import { collectPage } from "./collect";
 import { doorPage } from "./door";
 import { findPage } from "./find";
+import { linkPage } from "./link";
 import { messagesPage } from "./messages";
 import { missedPage } from "./missed";
 import { myReportPage } from "./myReport";
@@ -19,6 +20,7 @@ import { timePage } from "./time";
 
 export const pages: Readonly<Record<PageId, AnyPage>> = {
   find: findPage,
+  link: linkPage,
   parcel: parcelPage,
   collect: collectPage,
   code: codePage,

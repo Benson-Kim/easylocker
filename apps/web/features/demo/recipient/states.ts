@@ -26,6 +26,15 @@ export const recipientStates = {
       notAvailable: { en: "Not available yet", sw: "Bado haipatikani" },
     },
   },
+  link: {
+    label: { en: "A link from the seller", sw: "Kiungo kutoka kwa muuzaji" },
+    states: {
+      ready: { en: "Ready", sw: "Tayari" },
+      loading: { en: "Loading", sw: "Inapakia" },
+      error: { en: "Error", sw: "Hitilafu" },
+      offline: { en: "Offline", sw: "Hakuna mtandao" },
+    },
+  },
   parcel: {
     label: { en: "My parcel", sw: "Kifurushi changu" },
     states: {

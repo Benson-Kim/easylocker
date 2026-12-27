@@ -144,8 +144,10 @@ describe("the public address", () => {
     }
   });
 
-  test("opened before the server can answer, it says so and shows no parcel", async () => {
+  test("is open once a deployment asks for it, and shows no parcel to a stranger", async () => {
     vi.stubEnv("RECIPIENT_PAGES", "on");
+    vi.stubEnv("API_BASE_URL", "http://api.test");
+    vi.stubEnv("WEB_ORIGIN", "https://example.test");
     expect((await visit("GET")).status).toBe(200);
     expect((await visit("GET", ["nowhere"])).status).toBe(404);
     expect((await visit("GET", ["parcel"])).headers.get("location")).toBe("/my-parcel");
@@ -213,7 +215,7 @@ describe("before someone has shown whose parcel it is", () => {
       parcel: load,
       glimpse: () => Promise.resolve({ asOf: NOW, progress: "waiting" }),
     });
-    for (const page of PAGE_IDS.filter((id) => id !== "find" && id !== "realSms")) {
+    for (const page of PAGE_IDS.filter((id) => !["find", "link", "realSms"].includes(id))) {
       const { html } = await open(page, { port });
       expect(words(html), page).toContain("A parcel is waiting to be collected");
       expect(words(html), page).not.toMatch(/Njeri|dress|Thika|44156|KES/);

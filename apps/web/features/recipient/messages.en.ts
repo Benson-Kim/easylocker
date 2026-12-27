@@ -77,7 +77,7 @@ export const messagesEn = {
   "find.noMatch.body.one": "Look at both numbers. You can try once more.",
   "find.noMatch.body.other": "Look at both numbers. You can try {count} more times.",
   "find.mistyped": "One of these digits is not right. Check the number in the SMS.",
-  "find.numberMissing": "Type all 13 digits of the parcel number.",
+  "find.numberMissing": "Type all 13 digits of the parcel number, or paste the whole SMS.",
   "digits.missing": "Type 4 digits.",
   "find.oldLink.title": "This link no longer works",
   "find.oldLink.body":
@@ -85,6 +85,12 @@ export const messagesEn = {
   "find.offline": "You need a network to look for a parcel. **{menu}** works without data.",
   "find.failed.title": "We could not look for your parcel",
   "find.failed.body": "Something on our side did not work. Nothing about your parcel has changed.",
+  "link.title": "You have a parcel link",
+  "link.body": "The seller sent it to you. Whoever opens it first can read about the parcel.",
+  "link.open": "Open my parcel",
+  "link.never": "We never ask for money here, and never for your code.",
+  "link.failed.title": "We could not open this link",
+  "link.failed.body": "Something on our side did not work. Try again in a moment.",
   "locked.title": "Too many tries. You can try again at {time}",
   "locked.body":
     "This keeps other people from guessing. Your parcel is safe and nothing has changed.",

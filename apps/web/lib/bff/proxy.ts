@@ -1,9 +1,8 @@
-import { isIP } from "node:net";
-
 import { parseProblem } from "@easylocker/contracts";
 
 import { newReference, type ProxyRefusal, refusal } from "./answers";
 import { EXPECTED_ORGANISATION } from "../api/problem";
+import { clientAddress } from "./clientAddress";
 import { findRoute, hasOnlyKnownQuery, type UpstreamRoute, UUID } from "./routes";
 import {
   endedSession,
@@ -227,14 +226,6 @@ function upstreamHeaders(
   const client = clientAddress(request, settings.trustedProxies);
   if (client) headers.set("X-Forwarded-For", client);
   return headers;
-}
-
-/** Each proxy adds the address it saw at the end, so only the last entries can be believed. */
-function clientAddress(request: Request, trustedProxies: number): string | null {
-  if (trustedProxies === 0) return null;
-  const chain = (request.headers.get("x-forwarded-for") ?? "").split(",");
-  const address = chain.at(-trustedProxies)?.trim() ?? "";
-  return isIP(address) ? address : null;
 }
 
 interface UpstreamAnswer {

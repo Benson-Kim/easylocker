@@ -1,0 +1,169 @@
+import { type MyParcel, parseProblem } from "@easylocker/contracts";
+
+import { clientAddress } from "../../lib/bff/clientAddress";
+import type { ProxySettings } from "../../lib/bff/settings";
+import { notBuiltPort } from "./notBuilt";
+import { type Match, RecipientFailure, type RecipientPort } from "./port";
+
+/** The prefix makes browsers refuse it unless it is Secure, host-only and for every path. */
+export const PARCEL_COOKIE = "__Host-parcel";
+const ATTRIBUTES = "Path=/; HttpOnly; Secure; SameSite=Lax";
+const KEPT_FOR_SECONDS = 30 * 24 * 60 * 60;
+const TOKEN = /^[\w-]{20,100}$/;
+const SECOND = 1000;
+
+type Entered = MyParcel.OpenMyParcelMyParcelOpenPost.ResponseBody;
+type Standing = MyParcel.HowFarThisBrowserIsMyParcelGet.ResponseBody;
+type Glimpse = MyParcel.GlimpseMyParcelGlimpseGet.ResponseBody;
+
+export interface ServerTools {
+  request: Request;
+  settings: ProxySettings;
+  fetch: typeof fetch;
+  now: number;
+  newKey: () => string;
+  linkToken: string | null;
+}
+
+/** The second is a button pressed twice: the first press opened it. */
+const linkAnswers = { link_not_found: false, response_not_kept: true } as const;
+
+/** What the server refused, for the calls that have an answer for it. */
+class Refused extends Error {
+  constructor(
+    readonly code: string,
+    readonly reference: string | null,
+    readonly waitMs: number,
+  ) {
+    super(code);
+  }
+}
+
+function tokenIn(request: Request): string | null {
+  const cookies = (request.headers.get("cookie") ?? "").split(/;\s*/);
+  const found = cookies.find((cookie) => cookie.startsWith(`${PARCEL_COOKIE}=`));
+  const token = found?.slice(PARCEL_COOKIE.length + 1) ?? "";
+  return TOKEN.test(token) ? token : null;
+}
+
+/**
+ * Talks to the server for one visit of one browser. The token of the visit stays between this
+ * server and the browser's cookie, where no script can read it.
+ */
+export function serverPort(tools: ServerTools) {
+  const { request, settings, fetch: send, now, newKey, linkToken } = tools;
+  const before = tokenIn(request);
+  let token = before;
+
+  async function call<Body>(
+    method: "GET" | "POST",
+    path: string,
+    body?: object,
+    key = newKey(),
+  ): Promise<Body> {
+    const isWrite = method === "POST";
+    const headers = new Headers({ Accept: "application/json" });
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (isWrite) {
+      headers.set("Content-Type", "application/json");
+      headers.set("Idempotency-Key", key);
+    }
+    const address = clientAddress(request, settings.trustedProxies);
+    if (address) headers.set("X-Forwarded-For", address);
+    const target = new URL(settings.apiBaseUrl);
+    target.pathname = `${target.pathname.replace(/\/$/, "")}/my-parcel${path}`;
+    let response: Response;
+    let bodyText: string;
+    try {
+      response = await send(target, {
+        method,
+        headers,
+        body: isWrite ? JSON.stringify(body ?? {}) : null,
+        redirect: "manual",
+        cache: "no-store",
+        signal: AbortSignal.timeout(isWrite ? settings.writeTimeoutMs : settings.readTimeoutMs),
+      });
+      bodyText = await response.text();
+    } catch {
+      throw new RecipientFailure("failed");
+    }
+    const { status } = response;
+    if (!response.ok) {
+      const { code, reference, recognised } = parseProblem({ status, bodyText });
+      if (!recognised || status >= 500) throw new RecipientFailure("failed", reference);
+      const wait = Number(response.headers.get("Retry-After"));
+      throw new Refused(code, reference, Number.isFinite(wait) ? wait * SECOND : 0);
+    }
+    try {
+      return JSON.parse(bodyText) as Body;
+    } catch {
+      throw new RecipientFailure("failed");
+    }
+  }
+
+  /** A refusal that no page has words for is said as a failure, with its reference. */
+  async function unlessRefused<Body, Known = never>(
+    asked: Promise<Body>,
+    known: (refused: Refused) => Known | null = () => null,
+  ): Promise<Body | Known> {
+    try {
+      return await asked;
+    } catch (reason) {
+      if (!(reason instanceof Refused)) throw reason;
+      const answer = known(reason);
+      if (answer === null) throw new RecipientFailure("failed", reason.reference);
+      return answer;
+    }
+  }
+
+  async function matching(path: string, body: object): Promise<Match> {
+    const answer = await unlessRefused(call<Entered>("POST", path, body), (refused) => {
+      if (refused.code === "too_many_tries") {
+        return { kind: "locked", until: now + refused.waitMs } as const;
+      }
+      if (refused.code === "open_your_parcel_first") throw new RecipientFailure("changed");
+      return null;
+    });
+    if ("kind" in answer) return answer;
+    if (answer.result === "no_match") {
+      return { kind: "noMatch", triesLeft: answer.tries_left ?? 0 };
+    }
+    token = answer.visit_token ?? token;
+    return { kind: "matched" };
+  }
+
+  const port: RecipientPort = {
+    ...notBuiltPort,
+    standing: async () => {
+      if (!token) return "nobody";
+      const { standing } = await unlessRefused(call<Standing>("GET", ""));
+      if (standing === "nobody") token = null;
+      return standing;
+    },
+    openLink: async (key) => {
+      if (!linkToken) return false;
+      const answer = await unlessRefused(
+        call<Entered>("POST", "/link", { link_token: linkToken }, key),
+        ({ code }) => (code in linkAnswers ? linkAnswers[code as keyof typeof linkAnswers] : null),
+      );
+      if (typeof answer === "boolean") return answer;
+      token = answer.visit_token ?? token;
+      return true;
+    },
+    findParcel: ({ number, lastDigits }) => matching("/open", { number, digits: lastDigits }),
+    proveItIsMe: ({ lastDigits }) => matching("/digits", { digits: lastDigits }),
+    glimpse: async () => {
+      const { as_of, progress } = await unlessRefused(call<Glimpse>("GET", "/glimpse"));
+      return { asOf: Date.parse(as_of), progress };
+    },
+  };
+
+  /** What the browser has to keep or forget after this visit. Null when nothing changed. */
+  function cookie(): string | null {
+    if (token === before) return null;
+    return token
+      ? `${PARCEL_COOKIE}=${token}; ${ATTRIBUTES}; Max-Age=${KEPT_FOR_SECONDS}`
+      : `${PARCEL_COOKIE}=; ${ATTRIBUTES}; Max-Age=0`;
+  }
+  return { port, cookie };
+}

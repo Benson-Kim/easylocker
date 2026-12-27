@@ -3,6 +3,7 @@ import type { Words } from "./words";
 
 export const PAGE_IDS = [
   "find",
+  "link",
   "parcel",
   "collect",
   "code",

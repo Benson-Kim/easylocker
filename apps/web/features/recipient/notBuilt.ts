@@ -9,6 +9,7 @@ const refuse = () => Promise.reject(new RecipientFailure("notAvailable"));
 export const notBuiltPort: RecipientPort = {
   standing: () => Promise.resolve("nobody"),
   sentMessages: () => Promise.resolve(null),
+  openLink: refuse,
   findParcel: refuse,
   proveItIsMe: refuse,
   glimpse: refuse,

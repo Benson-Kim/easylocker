@@ -80,7 +80,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "find.noMatch.body.one": "Angalia nambari zote mbili. Unaweza kujaribu mara moja zaidi.",
   "find.noMatch.body.other": "Angalia nambari zote mbili. Unaweza kujaribu mara {count} zaidi.",
   "find.mistyped": "Kuna tarakimu isiyo sahihi. Angalia nambari kwenye SMS.",
-  "find.numberMissing": "Andika tarakimu zote 13 za nambari ya kufuatilia.",
+  "find.numberMissing": "Andika tarakimu zote 13 za nambari ya kufuatilia, au bandika SMS yote.",
   "digits.missing": "Andika tarakimu 4.",
   "find.oldLink.title": "Kiungo hiki hakifanyi kazi tena",
   "find.oldLink.body":
@@ -89,6 +89,12 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "find.failed.title": "Hatukuweza kutafuta kifurushi chako",
   "find.failed.body":
     "Kuna kitu kwetu hakikufanya kazi. Hakuna kilichobadilika kuhusu kifurushi chako.",
+  "link.title": "Una kiungo cha kifurushi",
+  "link.body": "Muuzaji amekutumia. Anayekifungua kwanza anaweza kusoma kuhusu kifurushi.",
+  "link.open": "Fungua kifurushi changu",
+  "link.never": "Hatuombi pesa hapa, wala msimbo wako.",
+  "link.failed.title": "Hatukuweza kufungua kiungo hiki",
+  "link.failed.body": "Kuna kitu kwetu hakikufanya kazi. Jaribu tena baada ya muda mfupi.",
   "locked.title": "Umejaribu mara nyingi. Unaweza kujaribu tena saa {time}",
   "locked.body":
     "Hii inazuia watu wengine kubahatisha. Kifurushi chako kiko salama na hakuna kilichobadilika.",
