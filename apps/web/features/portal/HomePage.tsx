@@ -9,13 +9,17 @@ import { SellerHome } from "../seller-home/SellerHome";
 import { Permitted } from "./Permitted";
 import { useWorkspace } from "./WorkspaceContext";
 
-/** Where everyone lands. Whoever has no home of their own goes to their first page instead. */
+/**
+ * Where everyone lands. Administrators and operations start with what needs a person now, and
+ * whoever has neither that nor a home of their own with the first page of their menu.
+ */
 export function HomePage() {
   const router = useRouter();
   const { organisation, outbox, online, sellerHome, onSynced } = useWorkspace();
   const { permissions, status } = organisation;
   const isSeller = canOpen("home", permissions);
-  const [first] = menuFor(permissions, closedPages).all;
+  const mine = menuFor(permissions, closedPages).all;
+  const first = mine.find((page) => page === "dashboard") ?? mine[0];
   const elsewhere = !isSeller && first ? pages[first].path : null;
   useEffect(() => {
     if (elsewhere) router.replace(elsewhere);

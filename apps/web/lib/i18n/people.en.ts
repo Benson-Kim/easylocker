@@ -239,4 +239,45 @@ export const peopleEn = {
   "person.mayNot.system_admin": "Does not see parcels",
   "person.mayNot.finance": "Changes nothing",
   "person.mayNot.maintenance": "Does not see parcels",
+  "notices.title": "Things to know about colleagues",
+  "notices.intro":
+    "Each of these needs one person who looks into it. Nobody is shown what is about themselves.",
+  "notices.view": "Which ones",
+  "notices.view.waiting": "Nobody has looked yet",
+  "notices.view.seen": "Looked into",
+  "notices.none.title": "Nothing here",
+  "notices.none.waiting": "Nothing waits for somebody to look into it.",
+  "notices.none.seen": "Nobody has looked into anything yet.",
+  "notice.do": "What to do",
+  "notice.person": "Open {name}",
+  "notice.see": "I have looked into it",
+  "notice.see.title": "Have you looked into this?",
+  "notice.see.change": "It goes away for everyone, and your name stays beside it.",
+  "notice.see.stay": "Nobody loses a role or a sign-in by this.",
+  "notice.see.back": "Not yet",
+  "notice.see.done.title": "Put away",
+  "notice.see.done.body": "It is under Looked into, with your name.",
+  "notice.seenBy": "{who} looked into it, {when}",
+  "notice.emergency_admin.title": "{name} was made administrator in an emergency",
+  "notice.emergency_admin.what":
+    "Somebody did this on the server itself. No second person agreed, and it does not say who did it.",
+  "notice.emergency_admin.do":
+    "Read the reason, and call whoever runs the server. If nobody can say why it was needed, take the role away from {name} now, and have the passwords of the server changed.",
+  "notice.first_colleague.title": "{name} brought in the first colleague alone",
+  "notice.first_colleague.what":
+    "That works once, because nobody else was here to agree. From now on two people agree to everyone.",
+  "notice.first_colleague.do":
+    "If the colleague is you, make sure that the name and the number are yours. Otherwise check that you know the person.",
+  "notice.many_parcels.title": "{name} opened very many parcels in one hour",
+  "notice.many_parcels.what":
+    "Each one shows a name, a number and where the goods are. That is more than the work usually needs.",
+  "notice.many_parcels.do":
+    "Ask {name} what it was for. A busy day with many calls is a good reason. If there is none, or {name} was not at work then, take the role away: that signs them out everywhere.",
+  "notice.unknown.title": "Something about {name}",
+  "notice.unknown.what": "This page does not know this kind yet.",
+  "notice.unknown.do": "Open the person and look at what happened to their roles.",
+  "staff.refused.about_yourself.title": "This is about you",
+  "staff.refused.about_yourself.body": "Another colleague has to look into it.",
+  "staff.refused.already_seen.title": "A colleague looked into it already",
+  "staff.refused.already_seen.body": "It is under Looked into, with their name.",
 } as const;

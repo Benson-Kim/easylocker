@@ -211,4 +211,8 @@ export const demoStaffEn = {
   "demo.staff.forYouMove": "Another role, for you",
   "demo.staff.roleAboutYou": "It is about you",
   "demo.staff.roleEmergency": "A role given in an emergency",
+  "demo.screen.notices": "Things to know about colleagues",
+  "demo.staff.noticeAsk": "Putting one away: what will happen",
+  "demo.staff.noticeDone": "One was put away",
+  "demo.staff.noticesSeen": "Those that were looked into",
 } as const;

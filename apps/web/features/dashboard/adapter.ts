@@ -21,8 +21,9 @@ export function dashboardAdapter(api: ApiClient, reader: OverviewReader): Dashbo
   const staff = staffApi(api);
   const { personId, permissions } = reader;
   const page = { limit: MOST };
-  const others = <Item extends { requested_by: string }>(items: readonly Item[]) =>
+  const others = <Item extends { requested_by: string | null }>(items: readonly Item[]) =>
     items.filter(({ requested_by }) => requested_by !== personId);
+  const isOpen = ({ status }: { status: string }) => status === "open";
   const places = (status: string) => (signal: AbortSignal) =>
     staff.places({ ...page, status }, signal);
 
@@ -30,12 +31,33 @@ export function dashboardAdapter(api: ApiClient, reader: OverviewReader): Dashbo
     Counted,
     { needs: string; ask: (signal: AbortSignal) => Promise<Listed>; hasOldest?: true }
   > = {
+    notices: {
+      needs: "staff.approve",
+      hasOldest: true,
+      ask: (signal) => staff.staffNotices({ ...page, seen: false }, signal),
+    },
+    people: {
+      needs: "staff.approve",
+      hasOldest: true,
+      ask: async (signal) => {
+        const found = await staff.staffRequests({ ...page, status: "open" }, signal);
+        return { ...found, items: others(found.items).filter(isOpen) };
+      },
+    },
+    settings: {
+      needs: "settings.manage",
+      hasOldest: true,
+      ask: async (signal) => {
+        const found = await staff.settingRequests({ ...page, status: "open" }, signal);
+        return { ...found, items: others(found.items).filter(isOpen) };
+      },
+    },
     approvals: {
       needs: "approvals.decide",
       hasOldest: true,
       ask: async (signal) => {
         const found = await staff.approvals({ ...page, status: "open" }, signal);
-        const items = others(found.items).filter(({ status }) => status === "open");
+        const items = others(found.items).filter(isOpen);
         return { ...found, items };
       },
     },

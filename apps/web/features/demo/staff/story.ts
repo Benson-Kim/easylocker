@@ -49,6 +49,7 @@ export const parcel: ParcelDetails = {
       recordedAt: DEMO_NOW - 2 * DAY - 4 * HOUR,
       isUnconfirmed: false,
       isOnPaper: false,
+      isCorrection: false,
     },
     {
       movement: "TRANSFER",
@@ -58,6 +59,7 @@ export const parcel: ParcelDetails = {
       recordedAt: DEMO_NOW - 2 * DAY - 41 * MINUTE,
       isUnconfirmed: false,
       isOnPaper: false,
+      isCorrection: false,
     },
   ],
   hasEarlierHandoffs: false,

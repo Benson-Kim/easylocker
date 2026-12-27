@@ -38,7 +38,7 @@ export function problemOf(item: ProblemDto): Problem {
     missing: first !== null && last !== null ? { first, last } : null,
     reviewerId: item.reviewer_id,
     raisedAt: Date.parse(item.created_at),
-    dueAt: instant((item as { due_at?: string | null }).due_at ?? null),
+    dueAt: instant(item.due_at),
     settled:
       item.status === "resolved"
         ? {
@@ -84,7 +84,6 @@ function recordOf(event: RecordDto): DeviceRecord {
 export interface ProblemReader {
   seesParcels: boolean;
   seesDevices: boolean;
-  seesPlaces: boolean;
   seesApprovals: boolean;
 }
 
@@ -120,7 +119,11 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
   return {
     list: async ({ status, kind }, cursor, signal) => {
       const page = await staff.problems(
-        { status, limit: PAGE_SIZE, cursor, ...(kind ? { kind } : {}) },
+        {
+          ...{ status, limit: PAGE_SIZE, cursor },
+          sort: status === "resolved" ? "newest" : "oldest",
+          ...(kind ? { kind } : {}),
+        },
         signal,
       );
       return {
@@ -133,15 +136,9 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
       const found = await staff.problem(id, signal);
       const { parcel_id: parcelId, device_id: deviceId } = found;
       const records = found.events.map(recordOf);
-      const placeIds = new Set(
-        records
-          .flatMap(({ movement }) => (movement ? [movement.from, movement.to] : []))
-          .filter(({ kind }) => kind === "LOCATION")
-          .map((holder) => holder.id),
-      );
       const problem = problemOf(found);
       let wait: Wait | null = null;
-      const [second, parcel, device, ...places] = await Promise.all([
+      const [second, parcel, device] = await Promise.all([
         beside(true, () => secondFor({ ...problem, records }, signal), signal),
         beside(
           reader.seesParcels && parcelId !== null,
@@ -156,9 +153,6 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
           reader.seesDevices && deviceId !== null,
           () => staff.device(deviceId ?? "", signal),
           signal,
-        ),
-        ...[...placeIds].map((one) =>
-          beside(reader.seesPlaces, () => staff.place(one, signal), signal),
         ),
       ]);
       return {
@@ -182,7 +176,7 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
           lastNumber: device.last_sequence,
         },
         placeNames: Object.fromEntries(
-          places.flatMap((place) => (place ? [[place.id, place.name]] : [])),
+          found.holders.flatMap(({ id: holder, name }) => (name ? [[holder, name]] : [])),
         ),
       };
     },

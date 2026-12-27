@@ -56,6 +56,7 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
       recordedAt: Date.parse(handoff.recorded_at),
       isUnconfirmed: handoff.unconfirmed,
       isOnPaper: handoff.on_paper,
+      isCorrection: handoff.correction_id !== null,
     })),
     hasEarlierHandoffs: answer.has_earlier_handoffs,
     pickupDeadline: instant(answer.pickup_deadline),

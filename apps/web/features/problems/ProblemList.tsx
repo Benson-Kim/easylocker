@@ -16,7 +16,7 @@ import { StatusTag } from "../../components/StatusTag";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { usePaged } from "../../lib/usePaged";
-import { inOrder, problemHref, problemTitle } from "./model";
+import { problemHref, problemTitle } from "./model";
 import {
   type Problem,
   type ProblemFilter,
@@ -96,8 +96,7 @@ export function ProblemList({ port, filter, onFilter }: ProblemListProps) {
   const list = usePaged({ load, online, onLoaded });
   const columns = useColumns();
   const { state, paging } = list;
-  const isWhole = paging.page === 1 && paging.next === null;
-  const problems = state.kind === "ready" ? inOrder(state.value.problems, isWhole) : [];
+  const problems = state.kind === "ready" ? state.value.problems : [];
   const rows = problems.map((problem) => ({
     key: problem.id,
     href: problemHref(problem.id),
@@ -110,13 +109,15 @@ export function ProblemList({ port, filter, onFilter }: ProblemListProps) {
       title={t("nav.problems")}
       first={t("problems.kind")}
       intro={`${t("problems.intro")} ${
-        rows.length === 0 ? "" : t(isWhole ? "staff.list.oldestFirst" : "staff.list.newestFirst")
+        rows.length === 0
+          ? ""
+          : t(status === "resolved" ? "problems.newestFirst" : "staff.list.oldestFirst")
       }`.trim()}
       list={list}
       rows={rows}
       columns={columns}
       action={
-        first && status === "open" && isWhole ? (
+        first && status === "open" && paging.page === 1 ? (
           <ButtonLink type="primary" href={first.href}>
             {t("problems.first")}
           </ButtonLink>

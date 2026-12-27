@@ -240,4 +240,45 @@ export const peopleSw: Record<keyof typeof peopleEn, string> = {
   "person.mayNot.system_admin": "Haoni vifurushi",
   "person.mayNot.finance": "Habadilishi chochote",
   "person.mayNot.maintenance": "Haoni vifurushi",
+  "notices.title": "Mambo ya kujua kuhusu wenzako",
+  "notices.intro":
+    "Kila moja linahitaji mtu mmoja wa kulichunguza. Hakuna anayeonyeshwa linalomhusu yeye.",
+  "notices.view": "Yapi",
+  "notices.view.waiting": "Hakuna aliyeangalia bado",
+  "notices.view.seen": "Yaliyochunguzwa",
+  "notices.none.title": "Hakuna kitu hapa",
+  "notices.none.waiting": "Hakuna linalosubiri mtu alichunguze.",
+  "notices.none.seen": "Hakuna aliyechunguza chochote bado.",
+  "notice.do": "Cha kufanya",
+  "notice.person": "Fungua {name}",
+  "notice.see": "Nimelichunguza",
+  "notice.see.title": "Umelichunguza hili?",
+  "notice.see.change": "Linaondoka kwa kila mtu, na jina lako linabaki kando yake.",
+  "notice.see.stay": "Hakuna anayepoteza jukumu wala kuingia kwa hili.",
+  "notice.see.back": "Bado",
+  "notice.see.done.title": "Limewekwa pembeni",
+  "notice.see.done.body": "Liko chini ya Yaliyochunguzwa, na jina lako.",
+  "notice.seenBy": "{who} alilichunguza, {when}",
+  "notice.emergency_admin.title": "{name} aliwekwa msimamizi mkuu kwa dharura",
+  "notice.emergency_admin.what":
+    "Mtu alifanya hili kwenye seva yenyewe. Hakuna mtu wa pili aliyekubali, na haisemi nani alifanya.",
+  "notice.emergency_admin.do":
+    "Soma sababu, na umpigie anayeendesha seva. Kama hakuna anayeweza kueleza kwa nini ilihitajika, mwondolee {name} jukumu sasa, na nenosiri za seva zibadilishwe.",
+  "notice.first_colleague.title": "{name} aliongeza mwenzake wa kwanza peke yake",
+  "notice.first_colleague.what":
+    "Inawezekana mara moja, kwa sababu hakukuwa na mwingine wa kukubali. Kuanzia sasa watu wawili wanakubali kila mtu.",
+  "notice.first_colleague.do":
+    "Kama mwenzake ni wewe, hakikisha jina na nambari ni zako. La sivyo hakikisha unamjua mtu huyo.",
+  "notice.many_parcels.title": "{name} alifungua vifurushi vingi sana kwa saa moja",
+  "notice.many_parcels.what":
+    "Kila kimoja kinaonyesha jina, nambari na bidhaa ziliko. Hiyo ni zaidi ya kazi inavyohitaji kawaida.",
+  "notice.many_parcels.do":
+    "Muulize {name} ilikuwa ya nini. Siku yenye simu nyingi ni sababu nzuri. Kama hakuna, au {name} hakuwa kazini wakati huo, ondoa jukumu: hilo linamtoa kila mahali.",
+  "notice.unknown.title": "Jambo kuhusu {name}",
+  "notice.unknown.what": "Ukurasa huu haujui aina hii bado.",
+  "notice.unknown.do": "Mfungue mtu huyo na uangalie kilichotokea kwa majukumu yake.",
+  "staff.refused.about_yourself.title": "Hili linakuhusu wewe",
+  "staff.refused.about_yourself.body": "Mwenzako mwingine lazima alichunguze.",
+  "staff.refused.already_seen.title": "Mwenzako ameshalichunguza",
+  "staff.refused.already_seen.body": "Liko chini ya Yaliyochunguzwa, na jina lake.",
 };

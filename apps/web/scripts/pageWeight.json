@@ -14,6 +14,7 @@
     "/places": 515,
     "/devices": 510,
     "/users": 515,
+    "/notices": 505,
     "/settings": 475,
     "/settings/pickup.staffed_window_hours": 475,
     "/my-parcel": 10,

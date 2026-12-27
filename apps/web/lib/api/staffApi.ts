@@ -8,6 +8,7 @@ import type {
   DevicePageView,
   DeviceView,
   DocumentView,
+  ExceptionOrder,
   ExceptionPageView,
   ExceptionView,
   GapClosed,
@@ -83,7 +84,13 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
 
   return {
     problems: (
-      query: Query<{ status: string; kind: string; device_id: string; parcel_id: string }>,
+      query: Query<{
+        status: string;
+        kind: string;
+        device_id: string;
+        parcel_id: string;
+        sort: ExceptionOrder;
+      }>,
       signal: AbortSignal,
     ) => read<ExceptionPageView>("/custody-exceptions", signal, { ...query }),
     problem: (problemId: string, signal: AbortSignal) =>

@@ -122,9 +122,23 @@ describe("our own staff in the portal", () => {
     expect(asked.filter((path) => /^\/(approvals|activation-requests)/.test(path))).toEqual([]);
   });
 
-  test("the first page of someone at the operator is the first of their menu", async () => {
+  test.each([
+    ["support", "/problems"],
+    ["operations", "/dashboard"],
+    ["system_admin", "/dashboard"],
+  ] as const)("%s start at %s", async (role, path) => {
+    permissions = samplePermissions[role];
     await open(createElement(HomePage));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/problems"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(path));
+  });
+
+  test("an administrator’s home page counts what waits, and asks for nothing about parcels", async () => {
+    permissions = samplePermissions.system_admin;
+    await open(createElement(DashboardPage));
+    expect(await screen.findByText("Changes of settings wait for you")).toBeTruthy();
+    expect(screen.getByText("Things to know about colleagues")).toBeTruthy();
+    expect(asked).toContain("/staff-notices?limit=50&seen=false");
+    expect(asked.filter((path) => /^\/(parcels|custody|approvals|devices)/.test(path))).toEqual([]);
   });
 
   test.each([

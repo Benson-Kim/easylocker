@@ -212,4 +212,8 @@ export const demoStaffSw: Record<keyof typeof demoStaffEn, string> = {
   "demo.staff.forYouMove": "Jukumu lingine, kwako",
   "demo.staff.roleAboutYou": "Linakuhusu wewe",
   "demo.staff.roleEmergency": "Jukumu lililotolewa kwa dharura",
+  "demo.screen.notices": "Mambo ya kujua kuhusu wenzako",
+  "demo.staff.noticeAsk": "Kuweka moja pembeni: kitakachotokea",
+  "demo.staff.noticeDone": "Moja limewekwa pembeni",
+  "demo.staff.noticesSeen": "Yaliyochunguzwa",
 };

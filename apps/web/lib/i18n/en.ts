@@ -480,6 +480,7 @@ export const en = {
   "parcel.payOnDelivery.none": "The recipient pays nothing.",
   "parcel.timeline": "Where it has been",
   "parcel.timeline.unconfirmed": "Unconfirmed. Only one side has reported this hand-off.",
+  "parcel.timeline.corrected": "Corrected later: two people of our support wrote this down.",
   "parcel.timeline.onPaper": "Signed for on paper.",
   "parcel.timeline.earlier": "There are earlier hand-offs that are not shown here.",
   "parcel.handoff": "From {from} to {to}",

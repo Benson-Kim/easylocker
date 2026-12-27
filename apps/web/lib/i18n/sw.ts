@@ -484,6 +484,7 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "parcel.payOnDelivery.none": "Mpokeaji halipi chochote.",
   "parcel.timeline": "Kimepitia wapi",
   "parcel.timeline.unconfirmed": "Haijathibitishwa. Upande mmoja tu umeripoti makabidhiano haya.",
+  "parcel.timeline.corrected": "Ilisahihishwa baadaye: watu wawili wa huduma yetu waliandika hili.",
   "parcel.timeline.onPaper": "Kilisainiwa kwenye karatasi.",
   "parcel.timeline.earlier": "Kuna makabidhiano ya awali ambayo hayaonyeshwi hapa.",
   "parcel.handoff": "Kutoka {from} hadi {to}",

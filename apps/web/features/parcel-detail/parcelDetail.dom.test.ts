@@ -28,6 +28,7 @@ const handoff = (from: Party, to: Party, more: Partial<Handoff> = {}): Handoff =
   recordedAt: Date.parse("2026-12-23T07:01:00Z"),
   isUnconfirmed: false,
   isOnPaper: false,
+  isCorrection: false,
   ...more,
 });
 const parcel = (more: Partial<ParcelDetails> = {}): ParcelDetails => ({

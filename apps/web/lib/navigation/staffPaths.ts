@@ -9,6 +9,8 @@ export const openingHref = under("/approvals/opening");
 /** Where a role is given: one more, or in place of the one that is named. */
 export const personRoleHref = (personId: string, insteadId: string | null) =>
   `${personHref(personId)}/role${insteadId ? `?instead=${encodeURIComponent(insteadId)}` : ""}`;
+/** What colleagues have to know about each other. The home page leads there. */
+export const NOTICES_PATH = "/notices";
 export const staffRequestHref = under("/approvals/person");
 export const settingRequestHref = under("/approvals/setting");
 export const sellerHref = under("/sellers");

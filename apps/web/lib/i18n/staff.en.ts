@@ -1403,4 +1403,29 @@ export const staffEn = {
     "You cannot judge this without the parcel. Wait, or let a colleague answer.",
   "problem.parcel.wait":
     "You have opened as many parcels as one person may in an hour, so this one is not shown.",
+  "story.mark.corrected": "Corrected later",
+  "story.corrected": "No device reported this. Two people of support wrote it down later.",
+  "problems.newestFirst": "Newest first.",
+  "problem.kind.released_in_fault.title": "Given out while the place had a fault",
+  "problem.kind.released_in_fault.question": "Does the right person have the parcel?",
+  "problem.kind.released_in_fault.help":
+    "The hand-over counts, because it says where the parcel is. Call the recipient, or the seller if it went back, and ask whether they have it. Then write down what you heard.",
+  "problem.kind.phone_on_hold.title": "Somebody’s phone was put on hold",
+  "problem.kind.phone_on_hold.question": "What do they say about it?",
+  "problem.kind.phone_on_hold.help":
+    "They cannot work until it is settled, and this is their income. Call them today. This closes by itself when the phone works again.",
+  "problem.kind.left_with_parcels.title": "Somebody left and still has parcels",
+  "problem.kind.left_with_parcels.question": "Who fetches the parcels, and when?",
+  "problem.kind.left_with_parcels.help":
+    "By the record they still hold them. Agree on a time and send somebody. This closes by itself when they have none.",
+  "problem.kind.rider_silent.title": "A rider on the road does not answer",
+  "problem.kind.rider_silent.question": "Is the rider well?",
+  "problem.kind.rider_silent.help":
+    "Call the rider first, then the person they named for an emergency. The parcels come after that.",
+  "setting.name.staff.looks_told_after":
+    "Parcels one person opens in an hour before colleagues are told",
+  "setting.name.staff.looks_at_most": "The most parcels one person may open in an hour",
+  "dashboard.notices": "Things to know about colleagues",
+  "dashboard.people": "Roles wait for you to agree",
+  "dashboard.settings": "Changes of settings wait for you",
 } as const;

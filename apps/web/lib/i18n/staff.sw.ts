@@ -1426,4 +1426,29 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
     "Huwezi kuamua hili bila kifurushi. Subiri, au mwache mwenzako ajibu.",
   "problem.parcel.wait":
     "Umefungua vifurushi vingi kadiri mtu mmoja anavyoruhusiwa kwa saa moja, kwa hiyo hiki hakionyeshwi.",
+  "story.mark.corrected": "Ilisahihishwa baadaye",
+  "story.corrected": "Hakuna kifaa kilichoripoti hili. Watu wawili wa huduma waliliandika baadaye.",
+  "problems.newestFirst": "Mipya kwanza.",
+  "problem.kind.released_in_fault.title": "Kilitolewa wakati mahali palikuwa na hitilafu",
+  "problem.kind.released_in_fault.question": "Je, mtu sahihi ana kifurushi?",
+  "problem.kind.released_in_fault.help":
+    "Makabidhiano yanahesabiwa, kwa sababu yanaonyesha kifurushi kiko wapi. Mpigie mpokeaji, au muuzaji kama kilirudi, na uulize kama anacho. Kisha andika ulichosikia.",
+  "problem.kind.phone_on_hold.title": "Simu ya mtu ilisimamishwa",
+  "problem.kind.phone_on_hold.question": "Wanasema nini kuhusu hilo?",
+  "problem.kind.phone_on_hold.help":
+    "Hawawezi kufanya kazi hadi litatuliwe, na hiki ndicho kipato chao. Wapigie leo. Hili hufungwa lenyewe simu ikifanya kazi tena.",
+  "problem.kind.left_with_parcels.title": "Mtu ameondoka na bado ana vifurushi",
+  "problem.kind.left_with_parcels.question": "Nani anachukua vifurushi, na lini?",
+  "problem.kind.left_with_parcels.help":
+    "Kwa rekodi bado anavyo. Kubalianeni muda na umtume mtu. Hili hufungwa lenyewe akiwa hana kimoja.",
+  "problem.kind.rider_silent.title": "Mwendeshaji aliye barabarani hajibu",
+  "problem.kind.rider_silent.question": "Je, mwendeshaji yuko salama?",
+  "problem.kind.rider_silent.help":
+    "Mpigie mwendeshaji kwanza, kisha mtu aliyemtaja kwa dharura. Vifurushi vinakuja baadaye.",
+  "setting.name.staff.looks_told_after":
+    "Vifurushi mtu mmoja anafungua kwa saa kabla ya wenzake kuambiwa",
+  "setting.name.staff.looks_at_most": "Vifurushi vingi zaidi mtu mmoja anaweza kufungua kwa saa",
+  "dashboard.notices": "Mambo ya kujua kuhusu wenzako",
+  "dashboard.people": "Majukumu yanasubiri ukubali",
+  "dashboard.settings": "Mabadiliko ya mipangilio yanakusubiri",
 };

@@ -14,10 +14,14 @@ import { useRecord } from "../../components/staff/useRecord";
 import { ageWords } from "../../components/staff/words";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { NOTICES_PATH } from "../../lib/navigation/staffPaths";
 import styles from "./Dashboard.module.css";
 import type { Count, Counted, DashboardPort } from "./port";
 
 const lists: Record<Counted, string> = {
+  notices: NOTICES_PATH,
+  people: "/approvals?about=people",
+  settings: "/approvals?about=settings",
   approvals: "/approvals",
   openings: "/approvals?about=places",
   passedUp: "/problems?show=escalated",

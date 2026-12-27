@@ -34,7 +34,7 @@ describe("menu by role, in the order the boards draw it", () => {
     ],
     ["support", ["problems", "parcels", "approvals"], ["devices", "notifications"]],
     ["maintenance", ["places", "notifications"], []],
-    ["system_admin", ["places", "approvals", "users"], ["settings", "notifications"]],
+    ["system_admin", ["places", "approvals", "users"], ["dashboard", "settings", "notifications"]],
     ["finance", ["notifications"], []],
   ] as const)("%s", (role, tabs, more) => {
     expect(menuOf(role)).toEqual({ all: [...tabs, ...more], tabs, more });
@@ -51,6 +51,7 @@ describe("menu rules", () => {
       "approvals",
       "devices",
       "users",
+      "dashboard",
       "settings",
       "notifications",
     ]);

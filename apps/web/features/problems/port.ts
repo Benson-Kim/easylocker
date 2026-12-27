@@ -24,6 +24,10 @@ export const PROBLEM_KINDS = [
   "collected_after_cancel",
   "code_locked",
   "standing_still",
+  "phone_on_hold",
+  "left_with_parcels",
+  "rider_silent",
+  "released_in_fault",
 ] as const;
 /** Also `unknown`, for a kind that a newer server has and this page has never heard of. */
 export type ProblemKind = (typeof PROBLEM_KINDS)[number] | "unknown";

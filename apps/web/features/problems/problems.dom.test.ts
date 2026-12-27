@@ -14,8 +14,8 @@ import {
   type StaffTesting,
 } from "../../lib/testing/staff";
 import { problemsAdapter } from "./adapter";
-import { inOrder, needsTwoPeople, problemFilterFrom, problemsHref } from "./model";
-import type { Problem, ProblemDetails, ProblemsPort } from "./port";
+import { needsTwoPeople, problemFilterFrom, problemsHref, waysToEnd } from "./model";
+import type { ProblemDetails, ProblemsPort } from "./port";
 import { ProblemPage } from "./ProblemPage";
 
 vi.mock("next/navigation", () => ({
@@ -344,13 +344,25 @@ describe("missing numbers", () => {
 });
 
 describe("the list", () => {
-  const row = (id: string, raisedAt: number): Problem => ({ ...problem, id, raisedAt });
-
-  test("puts the longest waiting first only when the whole list is here", () => {
-    const rows = [row("new", 3), row("old", 1), row("middle", 2)];
-    expect(inOrder(rows, true).map(({ id }) => id)).toEqual(["old", "middle", "new"]);
-    expect(inOrder(rows, false)).toBe(rows);
+  test.each([
+    ["open", "oldest"],
+    ["resolved", "newest"],
+  ] as const)("asks for the %s ones with the %s first, over every page", async (status, sort) => {
+    const list = vi.fn().mockResolvedValue({ as_of: "2026-12-24T07:00:00Z", items: [] });
+    const reader = { seesParcels: false, seesDevices: false, seesApprovals: false };
+    const { signal } = new AbortController();
+    const adapter = problemsAdapter({ read: list } as unknown as ApiClient, reader);
+    await adapter.list({ status, kind: null }, "next", signal);
+    expect(list.mock.calls[0]?.[2]).toMatchObject({ status, sort, cursor: "next" });
   });
+
+  test.each(["released_in_fault", "phone_on_hold", "left_with_parcels", "rider_silent"] as const)(
+    "%s ends only with a note",
+    (kind) => {
+      expect(waysToEnd({ kind })).toEqual(["noted"]);
+      expect(needsTwoPeople({ kind, records: [] })).toBe(false);
+    },
+  );
 
   test("its filter lives in the address, and nonsense there means the usual list", () => {
     const filter = { status: "escalated", kind: "bad_grant" } as const;
@@ -385,6 +397,10 @@ describe("reading from the server", () => {
     ...{ reviewer_id: null, ruling: null, resolution: null, resolved_by: null },
     ...{ resolved_at: null, created_at: "2026-12-24T06:10:00Z", as_of: "2026-12-24T07:00:00Z" },
     events: [event],
+    holders: [
+      { id: "l", kind: "LOCATION", name: "Nakuru", area: "Nakuru" },
+      { id: "r", kind: "RIDER", name: null, area: null },
+    ],
   };
   const read = vi.fn((path: string) =>
     path.startsWith("/custody-exceptions") ? Promise.resolve(stored) : Promise.reject(lost()),
@@ -395,14 +411,14 @@ describe("reading from the server", () => {
 
   test("facts of any shape and records that cannot be read beside it do not break the page", async () => {
     read.mockClear();
-    const all = { seesParcels: true, seesDevices: true, seesPlaces: true, seesApprovals: true };
+    const all = { seesParcels: true, seesDevices: true, seesApprovals: true };
     const found = await problemsAdapter(api, all).load("p", signal());
-    expect(found).toMatchObject({ parcel: null, device: null, placeNames: {} });
+    expect(found).toMatchObject({ parcel: null, device: null, placeNames: { l: "Nakuru" } });
     expect(found.records[0]).toMatchObject({ movement: null, number: 3 });
   });
 
   test("a kind and an ending from a newer server do not pass for one that is known", async () => {
-    const all = { seesParcels: false, seesDevices: false, seesPlaces: false, seesApprovals: true };
+    const all = { seesParcels: false, seesDevices: false, seesApprovals: true };
     const api = {
       read: () =>
         Promise.resolve({
@@ -436,7 +452,7 @@ describe("reading from the server", () => {
       const one = {
         seesParcels: false,
         seesDevices: false,
-        seesPlaces: false,
+
         seesApprovals: true,
       };
       return (await problemsAdapter(api, one).load("p", signal())).second;
@@ -452,7 +468,7 @@ describe("reading from the server", () => {
     const none = {
       seesParcels: false,
       seesDevices: false,
-      seesPlaces: false,
+
       seesApprovals: false,
     };
     await problemsAdapter(api, none).load("p", signal());

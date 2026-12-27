@@ -3,6 +3,7 @@
 import {
   CheckCircleFilled,
   ClockCircleOutlined,
+  EditOutlined,
   FileTextOutlined,
   HourglassOutlined,
   KeyOutlined,
@@ -31,6 +32,7 @@ const SHOWN_AT_FIRST = 20;
 
 const markLooks = {
   unconfirmed: { tone: "unknown", Icon: QuestionCircleOutlined },
+  corrected: { tone: "attention", Icon: EditOutlined },
   onPaper: { tone: "neutral", Icon: FileTextOutlined },
   heardLate: { tone: "neutral", Icon: ClockCircleOutlined },
   doesNotCount: { tone: "attention", Icon: WarningOutlined },

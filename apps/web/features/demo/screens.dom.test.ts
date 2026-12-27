@@ -34,7 +34,7 @@ const BUYERS = ["412", "413", "418", "433", "447", "499"];
 const ASKED_FOR = new Set(["staffParcel numberShown"]);
 /** Our own people, whose last digits tell two of one name apart. */
 const COLLEAGUES =
-  /^(people|person|askRole) |^approval (forYouPerson|forYouMove|roleAboutYou|roleEmergency)$/;
+  /^(people|person|askRole|notices) |^approval (forYouPerson|forYouMove|roleAboutYou|roleEmergency)$/;
 const TYPED_ON = new Set(["A4"]);
 
 /** The digits of a buyer that a picture of the page would give away. What is in a field is typed. */

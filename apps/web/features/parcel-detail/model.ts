@@ -36,6 +36,7 @@ export interface TimelineEntry {
   when: string;
   isUnconfirmed: boolean;
   isOnPaper: boolean;
+  isCorrection: boolean;
 }
 
 function moment(at: number, { t }: Words, format: TimeFormat): string {
@@ -70,6 +71,7 @@ export function timelineOf(
     when: moment(bookedAt, words, format),
     isUnconfirmed: false,
     isOnPaper: false,
+    isCorrection: false,
   };
   const moves = handoffs.map((handoff, index) => ({
     key: `${index}-${handoff.occurredAt}`,
@@ -81,6 +83,7 @@ export function timelineOf(
     when: moment(handoff.occurredAt, words, format),
     isUnconfirmed: handoff.isUnconfirmed,
     isOnPaper: handoff.isOnPaper,
+    isCorrection: handoff.isCorrection,
   }));
   return [booked, ...moves].reverse();
 }

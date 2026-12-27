@@ -23,6 +23,8 @@ export interface Handoff {
   /** Only one side has reported it so far. */
   isUnconfirmed: boolean;
   isOnPaper: boolean;
+  /** No device reported it: two people of support wrote it down later. */
+  isCorrection: boolean;
 }
 
 export const CANCEL_REASONS = [

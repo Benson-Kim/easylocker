@@ -28,6 +28,7 @@ function handoff(
     recordedAt,
     isUnconfirmed: false,
     isOnPaper: false,
+    isCorrection: false,
     ...more,
   };
 }

@@ -69,7 +69,7 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   read("/parcels/:id/access-grants", paging),
   write("POST", "/access-grants/:id/resend"),
   write("POST", "/access-grants/:id/replace"),
-  read("/custody-exceptions", [...paging, "status", "kind", "device_id", "parcel_id"]),
+  read("/custody-exceptions", [...paging, "status", "kind", "device_id", "parcel_id", "sort"]),
   read("/custody-exceptions/:id"),
   write("POST", "/custody-exceptions/:id/review"),
   write("POST", "/custody-exceptions/:id/escalate"),

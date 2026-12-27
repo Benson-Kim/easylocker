@@ -80,11 +80,6 @@ export function problemTitle({ kind, missing }: Pick<Problem, "kind" | "missing"
     : t("problem.gap.several", { first, last });
 }
 
-/** The longest waiting first when the whole list is here. The server only sorts newest first. */
-export function inOrder(problems: readonly Problem[], isWhole: boolean): readonly Problem[] {
-  return isWhole ? [...problems].sort((a, b) => a.raisedAt - b.raisedAt) : problems;
-}
-
 const holderWords = {
   SELLER: "party.seller",
   RIDER: "party.rider",

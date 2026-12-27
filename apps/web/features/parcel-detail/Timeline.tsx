@@ -1,6 +1,6 @@
 "use client";
 
-import { SafetyCertificateOutlined } from "@ant-design/icons";
+import { EditOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 
 import { StatusTag } from "../../components/StatusTag";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -17,7 +17,7 @@ export function Timeline({ entries, hasEarlier }: TimelineProps) {
   return (
     <>
       <ol className={styles.timeline}>
-        {entries.map(({ key, title, between, when, isUnconfirmed, isOnPaper }) => (
+        {entries.map(({ key, title, between, when, isUnconfirmed, isOnPaper, isCorrection }) => (
           <li key={key} className={`${styles.handoff} ${isUnconfirmed ? styles.open : ""}`}>
             <span className={styles.handoffTitle}>{title}</span>
             {between ? <span>{between}</span> : null}
@@ -32,6 +32,12 @@ export function Timeline({ entries, hasEarlier }: TimelineProps) {
               <span className={styles.proof}>
                 <SafetyCertificateOutlined aria-hidden />
                 {t("parcel.timeline.onPaper")}
+              </span>
+            ) : null}
+            {isCorrection ? (
+              <span className={styles.proof}>
+                <EditOutlined aria-hidden />
+                {t("parcel.timeline.corrected")}
               </span>
             ) : null}
           </li>

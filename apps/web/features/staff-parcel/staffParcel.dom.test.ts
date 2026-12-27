@@ -119,6 +119,15 @@ describe("reading a parcel", () => {
     expect(screen.getByText(/^We could not check whether records disagree/)).toBeTruthy();
   });
 
+  test("what two people wrote down later is marked as a correction, not as a hand-over", async () => {
+    const [first] = parcel.handoffs;
+    if (!first) throw new Error("The sample parcel has hand-offs");
+    const handoffs = [{ ...first, isCorrection: true }];
+    await open({ ...story, parcel: { ...parcel, handoffs } });
+    expect(screen.getByText("Corrected later")).toBeTruthy();
+    expect(screen.getByText(/^No device reported this/)).toBeTruthy();
+  });
+
   test("the story is newest first, and things of one minute keep the order they were recorded", () => {
     const { t, plural, language } = createTranslator("en");
     const at = parcel.bookedAt;

@@ -96,6 +96,7 @@ export const menuEntries = [
   { page: "recipients", permission: "recipients.read" },
   { page: "vehicles", permission: "vehicles.read" },
   { page: "dashboard", permission: "dashboard.read" },
+  { page: "dashboard", permission: "staff.approve" },
   { page: "manifests", permission: "manifests.read", unless: "approvals.decide" },
   { page: "statements", permission: "statements.read" },
   { page: "claims", permission: "claims.read" },

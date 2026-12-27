@@ -10,7 +10,12 @@ export const STORY_VIEWS = ["everything", "handoffs", "codes", "problems"] as co
 export type StoryView = (typeof STORY_VIEWS)[number];
 
 export type StoryMark =
-  "unconfirmed" | "onPaper" | "heardLate" | "doesNotCount" | `code.${CodeRecord["status"]}`;
+  | "unconfirmed"
+  | "corrected"
+  | "onPaper"
+  | "heardLate"
+  | "doesNotCount"
+  | `code.${CodeRecord["status"]}`;
 
 export interface StoryEvent {
   key: string;
@@ -53,10 +58,12 @@ function handoffEvent(one: Handoff, index: number, words: Words, format: TimeFor
         from: describeParty(one.from, words),
         to: describeParty(one.to, words),
       }),
+      ...(one.isCorrection ? [t("story.corrected")] : []),
       ...(isLate ? [t("story.heardAt", { when: momentWords(one.recordedAt, format, words) })] : []),
     ],
     marks: [
       ...(one.isUnconfirmed ? (["unconfirmed"] as const) : []),
+      ...(one.isCorrection ? (["corrected"] as const) : []),
       ...(one.isOnPaper ? (["onPaper"] as const) : []),
       ...(isLate ? (["heardLate"] as const) : []),
     ],
