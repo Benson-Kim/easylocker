@@ -58,7 +58,11 @@ function draw(pen: Pen, words: LabelWords, square: HTMLCanvasElement): number {
     top += space.lg;
   };
 
-  write(words.service, font.body, font.bold);
+  pen.font = `${font.bold} ${font.heading.size}px ${font.family}`;
+  pen.textAlign = "end";
+  pen.fillText(words.mark, WIDTH - space.md, top);
+  pen.textAlign = "start";
+  write(words.service, font.heading, font.bold);
   rule();
   pen.imageSmoothingEnabled = false;
   pen.drawImage(square, (WIDTH - SQUARE) / 2, top, SQUARE, SQUARE);

@@ -6,7 +6,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createTranslator } from "../../lib/i18n/translate";
 import { button, lost, press, refused, setScreen, showPage } from "../../lib/testing/page";
 import { Label } from "./Label";
-import { labelWords } from "./model";
+import { drawLabel } from "./drawLabel";
+import { calledBy, labelWords } from "./model";
 import type { LabelParcel, LabelPort } from "./port";
 import { sharePicture } from "./sharePicture";
 
@@ -42,6 +43,48 @@ test("a label gives away neither the phone number nor the four digits typed with
   expect(words.scanned).toBe("4821709355128");
   expect(words.phone).toBe("Phone ends in 419");
   expect(JSON.stringify(words)).not.toMatch(/0419|712000/);
+});
+
+test.each([
+  ["Achieng Odhiambo", "Achieng"],
+  ["  Brian   Kiprop Mutai ", "Brian"],
+  ["Mama Njeri Wambui", "Mama Njeri"],
+  ["Dr. Achieng Odhiambo", "Dr. Achieng"],
+  ["Mr Otieno", "Mr Otieno"],
+  ["Abdi-Rahman Hassan", "Abdi-Rahman"],
+  ["Mama", "Mama"],
+  ["Halima", "Halima"],
+])("on a label %s is called %s", (name, called) => {
+  expect(calledBy(name)).toBe(called);
+});
+
+test("neither the page nor the picture that is shared holds the whole name or number", async () => {
+  const written: string[] = [];
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    scale: () => undefined,
+    fillRect: () => undefined,
+    drawImage: () => undefined,
+    measureText: () => ({ width: 1 }),
+    fillText: (text: string) => void written.push(text),
+  } as never);
+  const words = labelWords(parcel(), createTranslator("en"));
+  drawLabel(words, document.createElement("canvas"));
+  open();
+  const label = await screen.findByRole("article");
+  for (const text of [written.join(" "), label.textContent]) {
+    expect(text).toContain("Achieng");
+    expect(text).not.toMatch(/Odhiambo|0419|712000/);
+    expect(text).toContain("55128");
+    expect(text).toContain("Kisumu Mega Plaza");
+  }
+  vi.restoreAllMocks();
+});
+
+test("two people with one first name and the same last digits are told apart by the mark", () => {
+  const marks = ["4821709355128", "4821709364412"].map(
+    (trackingNumber) => labelWords(parcel({ trackingNumber }), createTranslator("en")).mark,
+  );
+  expect(marks).toEqual(["55128", "64412"]);
 });
 
 test("shows what is printed, and prints it", async () => {

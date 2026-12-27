@@ -27,7 +27,12 @@ export function ParcelLabel({ words, paper, ref }: ParcelLabelProps) {
       className={styles.label}
       aria-label={t("label.of", { code: words.code })}
     >
-      <p className={styles.service}>{words.service}</p>
+      <p className={styles.service}>
+        <span>{words.service}</span>
+        <span className={styles.mark} aria-hidden>
+          {words.mark}
+        </span>
+      </p>
       <div className={styles.square} aria-hidden>
         <QRCode
           type="canvas"

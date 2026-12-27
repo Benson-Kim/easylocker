@@ -11,6 +11,8 @@ export interface LabelWords {
   /** Inside the square code: the tracking number and nothing else. */
   scanned: string;
   code: string;
+  /** The end of the code in large print: what people read out, and look for on a shelf. */
+  mark: string;
   recipient: string;
   phone: string;
   kind: string;
@@ -20,7 +22,7 @@ export interface LabelWords {
 
 /** More than this and a small label needs smaller print to stay in one piece. In characters. */
 const LONG = 40;
-const LONGEST = 300;
+const LONGEST = 200;
 
 export function crowding({ recipient, destination }: LabelWords): "long" | "longest" | null {
   const length = recipient.length + destination.length;
@@ -34,6 +36,27 @@ export function crowding({ recipient, destination }: LabelWords): "long" | "long
  */
 const SHOWN_DIGITS = 3;
 
+/** Not a name by itself: "Mama Njeri" is not looked for under "Mama". */
+const TITLES = new Set(
+  (
+    "mr mrs ms miss dr prof eng hon rev pastor pst fr father sr sister br bro sis bishop imam " +
+    "sheikh ustadh haji capt mama baba bw bwana bi bibi mzee nyanya babu shosho dada kaka madam sir"
+  ).split(" "),
+);
+
+/**
+ * Enough to ask for somebody and too little to look them up. A label is read by everyone in the
+ * shop; whoever holds the parcel has the whole name on their own screen.
+ */
+export function calledBy(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const isTitle = (word: string) => TITLES.has(word.toLowerCase().replace(/\./g, ""));
+  const first = words.findIndex((word) => !isTitle(word));
+  return words.slice(0, first === -1 ? words.length : first + 1).join(" ");
+}
+
+const MARK_DIGITS = 5;
+
 const kinds = {
   DOOR: "destination.door",
   POINT: "destination.point",
@@ -46,7 +69,8 @@ export function labelWords(parcel: LabelParcel, { t }: Pick<Translator, "t">): L
     service: t("app.name"),
     scanned: trackingNumber,
     code: formatTrackingNumber(trackingNumber),
-    recipient: recipient.name,
+    mark: trackingNumber.slice(-MARK_DIGITS),
+    recipient: calledBy(recipient.name),
     phone: t("label.phoneEnds", {
       digits: recipient.phone.replace(/\D/g, "").slice(-SHOWN_DIGITS),
     }),

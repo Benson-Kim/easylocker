@@ -22,9 +22,18 @@
 }
 
 .service {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--el-space-sm);
   padding-bottom: var(--el-space-xs);
   border-bottom: var(--el-measure-edge-strong) solid var(--el-color-ink);
   font-weight: var(--el-font-bold);
+}
+
+.mark {
+  font-size: var(--el-font-heading-size);
+  line-height: var(--el-font-heading-line);
 }
 
 .square {
