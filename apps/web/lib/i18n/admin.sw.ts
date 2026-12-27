@@ -86,7 +86,7 @@ export const adminSw: Record<keyof typeof adminEn, string> = {
     "Mtu katika timu yako alilibadilisha saa {time}. Ulichochagua bado kiko hapa, na bado hakijahifadhiwa.",
   "team.clash.role": "Jukumu la {name}",
   "team.remove.confirm": "Ondoa",
-  "team.remove.named": "Mwondoe {name}",
+  "team.remove.named": "Ondoa: {name}",
   "team.remove.title": "Umwondoe {name}?",
   "team.remove.keep": "Mbakize kwenye timu",
   "team.remove.access":

@@ -767,7 +767,7 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "invitation.accept": "Kubali",
   "invitation.accept.named": "Kubali mwaliko wa {organisation}",
   "invitation.decline": "Kataa",
-  "invitation.decline.named": "Mkatalie {organisation}",
+  "invitation.decline.named": "Kataa mwaliko wa {organisation}",
   "invitation.consequence":
     "Kubali tu kama unawajua. Ukikubali, watu wa huko wanaona jina na namba yako ya simu. Ukikataa, itabidi wakualike tena.",
   "invitation.accepted.title": "Sasa unafanya kazi na {organisation}",

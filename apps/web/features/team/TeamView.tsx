@@ -96,7 +96,7 @@ function Name({ row }: { row: TeamRow }) {
 
 function Actions({ row, online, onOpen }: RowProps) {
   const { t } = useLanguage();
-  const { name, isYou, canChangeRole, canRemove, isOnlyAdministrator } = row;
+  const { name, canChangeRole, canRemove, isOnlyAdministrator } = row;
   const isInvited = row.status === "invited";
   if (isOnlyAdministrator) return <p className={styles.quiet}>{t("team.onlyAdministrator")}</p>;
   if (!canChangeRole && !canRemove) return null;
@@ -105,7 +105,7 @@ function Actions({ row, online, onOpen }: RowProps) {
       {canChangeRole ? (
         <Button
           disabled={!online}
-          aria-label={isYou ? t("team.change.own") : t("team.change.named", { name })}
+          aria-label={t("team.change.named", { name })}
           onClick={() => onOpen({ kind: "role", row })}
         >
           {t("team.change")}

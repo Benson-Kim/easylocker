@@ -50,7 +50,7 @@ const inClash = vi.fn<TeamPort["inClash"]>();
 const onOwnRoleChanged = vi.fn();
 
 const team = (...members: TeamMember[]) => ({ asOf: Date.now(), nextCursor: null, members });
-const open = (more: { canManage?: boolean; online?: boolean } = {}) =>
+const open = (more: { canManage?: boolean; online?: boolean } = {}, language: "en" | "sw" = "en") =>
   showPage(
     createElement(Team, {
       port: { list, invite, setRole, remove, inClash },
@@ -62,6 +62,7 @@ const open = (more: { canManage?: boolean; online?: boolean } = {}) =>
       onOwnRoleChanged,
       ...more,
     }),
+    language,
   );
 const dialog = () => screen.findByRole("dialog");
 const inDialog = async (name: string) => within(await dialog()).getByRole("button", { name });
@@ -89,7 +90,7 @@ describe("the list", () => {
       "Daniel Otieno",
     ]);
     expect(screen.queryByRole("button", { name: "Remove Grace Njeri" })).toBeNull();
-    expect(button("Change your role")).toBeTruthy();
+    expect(button("Change role: Grace Njeri")).toBeTruthy();
     expect(screen.getByText(/Invited 23 December. Has not answered yet/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Change role: Daniel Otieno" })).toBeNull();
   });
@@ -98,7 +99,7 @@ describe("the list", () => {
     list.mockResolvedValue(team(mary, you));
     open();
     expect(await screen.findByText(/^The only administrator, so/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Change your role" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change role: Grace Njeri" })).toBeNull();
     expect(button("Remove Mary Akoth")).toBeTruthy();
   });
 
@@ -130,7 +131,7 @@ describe("the list", () => {
     list.mockResolvedValue(team(person("you", "Grace Njeri", held("m1", "seller_staff")), samuel));
     open();
     await screen.findByText("Grace Njeri (you)");
-    expect(screen.queryByRole("button", { name: "Change your role" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change role: Grace Njeri" })).toBeNull();
   });
 });
 
@@ -214,7 +215,7 @@ describe("changing a role", () => {
 
   test("stepping down says what is lost, and then opens the pages again", async () => {
     open();
-    await press(await screen.findByRole("button", { name: "Change your role" }));
+    await press(await screen.findByRole("button", { name: "Change role: Grace Njeri" }));
     await choose(/^Staff/);
     expect(screen.getByText(/Only another administrator can change it back/)).toBeTruthy();
     expect(onOwnRoleChanged).not.toHaveBeenCalled();
@@ -225,7 +226,7 @@ describe("changing a role", () => {
   test("two administrators who step down at once leave one, who is told", async () => {
     setRole.mockRejectedValue(refused(409, "last_administrator"));
     open();
-    await press(await screen.findByRole("button", { name: "Change your role" }));
+    await press(await screen.findByRole("button", { name: "Change role: Grace Njeri" }));
     await choose(/^Staff/);
     await press(await inDialog("Save"));
     expect(await screen.findByText(/^You are the only administrator/)).toBeTruthy();
@@ -281,9 +282,7 @@ describe("removing", () => {
   test("somebody who accepted in the same moment is not removed on old facts", async () => {
     remove.mockRejectedValue(refused(409, "stale_version"));
     open();
-    await press(
-      await screen.findByRole("button", { name: "Cancel the invitation to Daniel Otieno" }),
-    );
+    await press(await screen.findByRole("button", { name: "Cancel invitation: Daniel Otieno" }));
     await press(await inDialog("Cancel the invitation"));
     expect(await screen.findByText("This was already changed")).toBeTruthy();
     expect(list.mock.calls.length).toBeGreaterThan(1);
@@ -372,7 +371,18 @@ describe("while the answer is on its way", () => {
 test("the button on an invitation says what it cancels", async () => {
   open();
   const cancel = await screen.findByRole("button", {
-    name: "Cancel the invitation to Daniel Otieno",
+    name: "Cancel invitation: Daniel Otieno",
   });
   expect(cancel.textContent).toBe("Cancel invitation");
 });
+
+test.each(["en", "sw"] as const)(
+  "in %s a button is called what it shows, for whoever says it aloud",
+  async (language) => {
+    open({}, language);
+    await screen.findByText("Mary Akoth");
+    const named = screen.getAllByRole("button").filter((one) => one.hasAttribute("aria-label"));
+    expect(named.length).toBeGreaterThan(3);
+    for (const one of named) expect(one.getAttribute("aria-label")).toContain(one.textContent);
+  },
+);
