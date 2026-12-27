@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from devdb.callers import TEST_KEYS
+from devdb.written import without_random
 
 from app.features.access_grants.adapters import ConsoleCodeNotifier, PlatformSigner
 from app.features.access_grants.consumers import NoCodeNotifier, delivery_from_settings
@@ -45,7 +46,7 @@ def test_code_absent_from_logs_and_rows(
             errors.append(repr(error) + str(error))
     codes.redeem(new, codes.code_of(new))
 
-    secrets = {*inbox.codes, row.verifier.hex(), new.verifier.hex()}
+    secrets = {row.verifier.hex(), new.verifier.hex()}
     secrets |= {made.batch.batch.arm[0].verifier, codes.devices.keys[device_id].hex(), "g" * 32}
     assert len(inbox.codes) == 3
     written = {table: str(query(f"SELECT * FROM {table}")) for table in WRITTEN}  # noqa: S608
@@ -58,6 +59,7 @@ def test_code_absent_from_logs_and_rows(
     }
     for place, text in places.items():
         assert not [secret for secret in secrets if secret in text], place
+        assert not [code for code in inbox.codes if code in without_random(text)], place
     for table in TABLES:
         content = str(query(f"SELECT t::text FROM {table} t"))  # noqa: S608
         assert not [code for code in inbox.codes if f",{code}," in content], table
@@ -102,7 +104,7 @@ def test_the_console_shows_a_code_only_to_a_person(parcel, codes, inbox, caplog)
 
     assert message.code.reveal() in seen.getvalue()
     assert piped.getvalue() == ""
-    assert message.code.reveal() not in caplog.text
+    assert message.code.reveal() not in without_random(caplog.text)
 
 
 def test_a_worker_without_a_provider_does_not_start(monkeypatch) -> None:

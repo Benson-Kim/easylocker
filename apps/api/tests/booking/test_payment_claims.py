@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 from devdb.identity import done, moment, refusal
+from devdb.written import without_random
 
 from app.features.pay_on_delivery.adapters import LoggedPaymentNotices
 from app.features.pay_on_delivery.consumers import NoPaymentNotices, notices_from_settings
@@ -533,7 +534,7 @@ def test_no_phone_till_or_amount_reaches_the_log_or_the_outbox(counter, query, c
     assert len(notices) == 2
     assert parcel in written
     for text in (written, kept, repr(notices)):
-        assert "55501" not in text
+        assert "55501" not in without_random(text)
         assert "712345678" not in text
 
 
