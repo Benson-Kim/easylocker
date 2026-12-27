@@ -97,8 +97,10 @@ export function statementState(
   return month < format.monthOf(asOf) ? "closing" : "open";
 }
 
-function invoiceWords({ invoice }: Statement, { t }: Words): string {
-  if (!invoice) return t("money.invoice.none");
+function invoiceWords({ invoice, fees, isClosed }: Statement, { t }: Words): string {
+  if (!invoice) {
+    return t(isClosed && fees.minor === 0 ? "money.invoice.notNeeded" : "money.invoice.none");
+  }
   const { number, status, replacedBy } = invoice;
   if (status === "VOID") {
     return replacedBy
@@ -126,7 +128,8 @@ export function statementRow(
     topUps: formatMoney(topUps),
     refunds: formatMoney(refunds),
     invoice: invoiceWords(statement, words),
-    canDownloadInvoice: invoice !== null && invoice.status !== "VOID",
+    canDownloadInvoice:
+      invoice !== null && (invoice.status !== "VOID" || invoice.replacedBy !== null),
   };
 }
 

@@ -150,7 +150,7 @@ describe("the list", () => {
       refused(403, "missing_permission", { givenByRole: "seller_admin" }),
     );
     openList();
-    expect(await screen.findByText(/It comes with the role Seller manager/)).toBeTruthy();
+    expect(await screen.findByText(/It comes with the role Seller administrator/)).toBeTruthy();
   });
 
   test("someone who may only read gets no controls to change", async () => {

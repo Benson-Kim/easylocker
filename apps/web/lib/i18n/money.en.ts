@@ -219,6 +219,7 @@ export const moneyEn = {
   "money.download.invoice": "Tax invoice",
   "money.download.invoice.named": "Download the tax invoice of {month}",
   "money.invoice.none": "Not issued yet",
+  "money.invoice.notNeeded": "None: no fees this month",
   "money.invoice.void": "{number} is cancelled",
   "money.invoice.replaced": "{number} is cancelled. {by} takes its place",
   "money.invoice.about":

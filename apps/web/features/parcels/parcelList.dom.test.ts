@@ -108,7 +108,7 @@ describe("the parcel list", () => {
   test("no permission names the role that gives it", async () => {
     load.mockRejectedValue(refused(403, "missing_permission", { givenByRole: "seller_admin" }));
     open();
-    expect(await screen.findByText(/It comes with the role Seller manager/)).toBeTruthy();
+    expect(await screen.findByText(/It comes with the role Seller administrator/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 

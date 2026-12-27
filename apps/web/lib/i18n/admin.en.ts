@@ -11,7 +11,7 @@ export const adminEn = {
   "organisation.edit.offline": "You need a network to change these details.",
   "organisation.saved.title": "Your details are saved",
   "organisation.saved.body": "We use them from now on.",
-  "organisation.legal.change": "Only we can change these, because we checked them. Call support.",
+  "organisation.legal.change": "Something wrong here? Only we can change it. Call support.",
   "organisation.notice.pending.title": "We are checking your registration",
   "organisation.notice.pending.body": "You can look around and set your till. You cannot book yet.",
   "organisation.notice.suspended.title": "Your organisation is suspended",

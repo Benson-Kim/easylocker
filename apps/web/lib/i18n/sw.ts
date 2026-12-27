@@ -102,7 +102,7 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "role.finance": "Fedha",
   "role.maintenance": "Matengenezo",
   "role.seller_admin": "Msimamizi wa muuzaji",
-  "role.seller_staff": "Muuzaji",
+  "role.seller_staff": "Mhudumu wa muuzaji",
   "role.carrier_dispatcher": "Mratibu wa usafiri",
   "role.rider": "Mwendeshaji",
   "role.point_staff": "Mhudumu wa kituo",

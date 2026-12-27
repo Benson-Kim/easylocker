@@ -222,6 +222,14 @@ describe("what became of it", () => {
     );
   });
 
+  test("after money sent by hand, paying again is neither first nor the main button", async () => {
+    await show({ status: "EXPIRED", way: "typed" });
+    const toMoney = await screen.findByRole("link", { name: "Go to Money" });
+    const again = button("Pay again");
+    expect(toMoney.compareDocumentPosition(again)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(again.className).not.toContain("primary");
+  });
+
   test("a time of ending is never made up", () => {
     const { t, plural } = createTranslator("en");
     const moment = { now: NOW, format: createTimeFormat("en", "Africa/Nairobi") };

@@ -76,6 +76,7 @@ export interface StatementPage extends PageOf {
   refunds: readonly Refund[];
 }
 
+/** `invoice` is the one that counts now: the replacement where the first was cancelled. */
 export type StatementFile = "statement" | "invoice";
 
 /** Every call rejects with ApiFailure. */

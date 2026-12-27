@@ -152,11 +152,11 @@ function Rows({ rows, ...rest }: Omit<RowProps, "row"> & { rows: readonly TeamRo
     {
       key: "name",
       title: t("team.column.name"),
-      width: "22%",
+      width: "20%",
       render: (_, row) => <Name row={row} />,
     },
-    { key: "phone", dataIndex: "phone", title: t("signIn.phone"), width: "16%" },
-    { key: "role", dataIndex: "role", title: t("team.role"), width: "17%" },
+    { key: "phone", dataIndex: "phone", title: t("signIn.phone"), width: "14%" },
+    { key: "role", dataIndex: "role", title: t("team.role"), width: "15%" },
     {
       key: "status",
       title: t("parcels.column.status"),
@@ -171,7 +171,7 @@ function Rows({ rows, ...rest }: Omit<RowProps, "row"> & { rows: readonly TeamRo
     {
       key: "actions",
       title: t("recipients.actions"),
-      width: "28%",
+      width: "34%",
       render: (_, row) => <Actions row={row} {...rest} />,
     },
   ];

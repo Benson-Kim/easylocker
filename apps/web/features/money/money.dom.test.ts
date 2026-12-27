@@ -174,11 +174,23 @@ describe("statements", () => {
     expect(formatMonth("2026-12", "sw")).toBe("Desemba 2026");
   });
 
-  test("a cancelled invoice names the one that counts, and cannot be downloaded", () => {
+  test("a cancelled invoice names the one that counts, and only that one can be downloaded", () => {
     const invoice = { number: "A-1", status: "VOID", replacedBy: "A-2" };
     const row = statementRow(statement({ invoice }), NOW, format, words);
     expect(row.invoice).toBe("A-1 is cancelled. A-2 takes its place");
-    expect(row.canDownloadInvoice).toBe(false);
+    expect(row.canDownloadInvoice).toBe(true);
+    const alone = { ...invoice, replacedBy: null };
+    const cancelled = statementRow(statement({ invoice: alone }), NOW, format, words);
+    expect(cancelled.invoice).toBe("A-1 is cancelled");
+    expect(cancelled.canDownloadInvoice).toBe(false);
+  });
+
+  test("a closed month without fees needs no invoice, and does not promise one", () => {
+    const said = (more: Partial<Statement>) =>
+      statementRow(statement(more), NOW, format, words).invoice;
+    expect(said({ isClosed: true })).toBe("None: no fees this month");
+    expect(said({ isClosed: true, fees: kes(250) })).toBe("Not issued yet");
+    expect(said({ isClosed: false })).toBe("Not issued yet");
   });
 
   test("money given back is not called sent before it is", () => {

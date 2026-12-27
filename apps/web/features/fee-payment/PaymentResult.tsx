@@ -157,6 +157,7 @@ export function PaymentResult(props: PaymentResultProps) {
             ) : null}
             {phase === "failed" || phase === "cancelled" || phase === "expired" ? (
               <>
+                {way === "typed" ? toMoney(true) : null}
                 <Button
                   {...(way === "prompt" ? { type: "primary" } : {})}
                   disabled={!online}
@@ -164,8 +165,7 @@ export function PaymentResult(props: PaymentResultProps) {
                 >
                   {t("pay.payAgain")}
                 </Button>
-                {toMoney(way === "typed")}
-                {way === "typed" ? <CallSupport /> : null}
+                {way === "typed" ? <CallSupport /> : toMoney(false)}
               </>
             ) : null}
             {phase === "returned" ? toMoney(true) : null}

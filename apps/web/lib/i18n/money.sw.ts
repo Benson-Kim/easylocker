@@ -221,6 +221,7 @@ export const moneySw: Record<keyof typeof moneyEn, string> = {
   "money.download.invoice": "Ankara ya kodi",
   "money.download.invoice.named": "Pakua ankara ya kodi ya {month}",
   "money.invoice.none": "Bado haijatolewa",
+  "money.invoice.notNeeded": "Hakuna: hakuna ada mwezi huu",
   "money.invoice.void": "{number} imefutwa",
   "money.invoice.replaced": "{number} imefutwa. {by} inachukua nafasi yake",
   "money.invoice.about":

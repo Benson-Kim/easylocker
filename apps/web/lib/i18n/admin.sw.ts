@@ -14,7 +14,7 @@ export const adminSw: Record<keyof typeof adminEn, string> = {
   "organisation.saved.title": "Maelezo yako yamehifadhiwa",
   "organisation.saved.body": "Tunayatumia kuanzia sasa.",
   "organisation.legal.change":
-    "Ni sisi tu tunaoweza kubadilisha haya, kwa sababu tuliyaangalia. Pigia huduma kwa wateja.",
+    "Kuna kosa hapa? Ni sisi tu tunaoweza kulibadilisha. Pigia huduma kwa wateja.",
   "organisation.notice.pending.title": "Tunaangalia usajili wako",
   "organisation.notice.pending.body":
     "Unaweza kutazama na kuweka till yako. Bado huwezi kutuma vifurushi.",

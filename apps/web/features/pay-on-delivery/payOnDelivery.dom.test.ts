@@ -348,7 +348,7 @@ describe("the other states", () => {
     cleanup();
     load.mockRejectedValue(refused(403, "missing_permission", { givenByRole: "seller_admin" }));
     open();
-    expect(await screen.findByText(/It comes with the role Seller manager/)).toBeTruthy();
+    expect(await screen.findByText(/It comes with the role Seller administrator/)).toBeTruthy();
     cleanup();
     load.mockResolvedValue(page({ asOf: Date.now() - 3 * 60 * MINUTE }));
     open();

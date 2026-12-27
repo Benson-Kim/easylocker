@@ -12,8 +12,8 @@ import styles from "./ResponsiveDialog.module.css";
 export interface ResponsiveDialogProps {
   open: boolean;
   title: string;
-  /** Focused on opening: the choice that loses nothing. */
-  safeAction: RefObject<HTMLElement | null>;
+  /** Focused on opening: the choice that loses nothing, or the first field of a form. */
+  safeAction: RefObject<{ focus: () => void } | null>;
   onClose: () => void;
   /** After the dialog is gone, so focus can go back to whatever opened it. */
   onClosed: () => void;

@@ -1,7 +1,7 @@
 "use client";
 
 import { DeleteOutlined, UserOutlined } from "@ant-design/icons";
-import { Button, Input } from "antd";
+import { Button, Input, type InputRef } from "antd";
 import { type RefObject, useEffect, useRef } from "react";
 
 import { EditConflict } from "../../components/EditConflict";
@@ -45,7 +45,12 @@ function Trouble({ workflow }: { workflow: TeamWorkflow }) {
   }
 }
 
-function Invite({ workflow, safeAction }: PartProps) {
+interface InviteProps {
+  workflow: TeamWorkflow;
+  firstField: RefObject<InputRef | null>;
+}
+
+function Invite({ workflow, firstField }: InviteProps) {
   const { dialog } = workflow;
   const { invitation, problems, corrections, isBusy, isUnknown, type } = dialog;
   const { t } = useLanguage();
@@ -72,6 +77,7 @@ function Invite({ workflow, safeAction }: PartProps) {
         {(control) => (
           <Input
             {...control}
+            ref={firstField}
             autoComplete="off"
             maxLength={200}
             disabled={isFixed}
@@ -104,9 +110,7 @@ function Invite({ workflow, safeAction }: PartProps) {
         <Button type="primary" htmlType="submit" loading={isBusy}>
           {t(isUnknown ? "parcel.action.checkAgain" : "team.invite.send")}
         </Button>
-        <Button ref={safeAction} onClick={dialog.close}>
-          {t("action.close")}
-        </Button>
+        <Button onClick={dialog.close}>{t("action.close")}</Button>
       </div>
     </form>
   );
@@ -205,6 +209,7 @@ export function TeamDialog({
   const { asking, isOpen, close } = workflow.dialog;
   const { t } = useLanguage();
   const safeAction = useRef<HTMLButtonElement>(null);
+  const firstField = useRef<InputRef>(null);
   if (!asking) return null;
   const title =
     asking.kind === "invite"
@@ -221,12 +226,12 @@ export function TeamDialog({
     <ResponsiveDialog
       open={isOpen}
       title={title}
-      safeAction={safeAction}
+      safeAction={asking.kind === "invite" ? firstField : safeAction}
       onClose={close}
       onClosed={onClosed}
     >
       {asking.kind === "invite" ? (
-        <Invite {...part} />
+        <Invite workflow={workflow} firstField={firstField} />
       ) : asking.kind === "role" ? (
         <ChangeRole {...part} row={asking.row} />
       ) : (
