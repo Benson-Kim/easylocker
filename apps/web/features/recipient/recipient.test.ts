@@ -12,7 +12,13 @@ import { messagesEn, type RecipientKey } from "./messages.en";
 import { messagesSw } from "./messages.sw";
 import { notBuiltPort } from "./notBuilt";
 import { LARGEST_PHOTO_BYTES } from "./photos";
-import { type Parcel, RecipientFailure, type RecipientPort, type SellerPayment } from "./port";
+import {
+  type Collection,
+  type Parcel,
+  RecipientFailure,
+  type RecipientPort,
+  type SellerPayment,
+} from "./port";
 import { respondWithSample } from "../demo/recipient/respond";
 import { respond } from "./respond";
 import { parcelLooks } from "./statusTag";
@@ -481,7 +487,7 @@ describe("the words", () => {
 });
 
 test("a shop is open from the minute it opens until the minute it closes", () => {
-  const hours = { opens: "08:00", closes: "19:00" };
+  const hours = [{ opens: "08:00", closes: "19:00" }];
   const days = [{ date: "2025-12-31", hours, isHoliday: false }];
   const isOpen = (time: string) => shopAt(days, at(`2025-12-31T${time}`)).isOpen;
   expect([isOpen("07:59"), isOpen("08:00"), isOpen("18:59"), isOpen("19:00")]).toEqual([
@@ -490,6 +496,79 @@ test("a shop is open from the minute it opens until the minute it closes", () =>
     true,
     false,
   ]);
+});
+
+describe("a shop that closes at midnight, after it, or never", () => {
+  const span = (opens: string, closes: string) => ({ opens, closes });
+  const days = (...hours: { opens: string; closes: string }[][]) =>
+    hours.map((one, index) => ({ date: `2026-01-0${index + 1}`, hours: one, isHoliday: false }));
+  const midnight = days([span("08:00", "00:00")], [span("08:00", "00:00")]);
+  const night = [span("00:00", "02:00"), span("18:00", "00:00")];
+  const late = days(night, night, night);
+  const always = days([span("00:00", "00:00")], [span("00:00", "00:00")]);
+  const pause = days([span("08:00", "13:00"), span("14:00", "18:00")]);
+
+  test.each([
+    ["until midnight, in the evening", midnight, "01T23:59", true, "02 00:00"],
+    ["until midnight, right after it", midnight, "02T00:00", false, null],
+    ["until midnight, before it opens", midnight, "02T07:59", false, null],
+    ["until 2, in the evening", late, "01T22:00", true, "02 02:00"],
+    ["until 2, after midnight", late, "02T01:59", true, "02 02:00"],
+    ["until 2, once it has closed", late, "02T02:00", false, null],
+    ["day and night, at noon", always, "01T12:00", true, null],
+    ["day and night, at midnight", always, "02T00:00", true, null],
+    ["with a pause, before it", pause, "01T12:59", true, "01 13:00"],
+    ["with a pause, in it", pause, "01T13:30", false, null],
+  ])("%s", (_, shop, time, isOpen, closes) => {
+    const { isOpen: found, closesAt } = shopAt(shop, at(`2026-01-${time}`));
+    expect(found).toBe(isOpen);
+    expect(closesAt && `${closesAt.date.slice(-2)} ${closesAt.time}`).toBe(closes);
+  });
+
+  test("a night is one evening, told on the day it began", () => {
+    expect(shopAt(late, at("2026-01-02T20:00")).today).toEqual([span("18:00", "02:00")]);
+    expect(shopAt(late, at("2026-01-02T01:00")).today).toEqual([span("18:00", "02:00")]);
+    expect(shopAt(pause, at("2026-01-01T13:30")).opensAt).toEqual({
+      date: "2026-01-01",
+      time: "14:00",
+    });
+  });
+
+  test.each([
+    ["en", midnight, "01T21:00", "Open now, until midnight."],
+    ["sw", midnight, "01T21:00", "Pamefunguliwa sasa, hadi saa sita usiku."],
+    ["en", late, "02T01:00", "Open now, until 2:00."],
+    ["en", always, "01T12:00", "Open now, day and night."],
+    ["en", late, "02T03:00", "Closed now. Opens today at 18:00"],
+  ] as const)("in %s the page says it as people do: %#", async (language, shop, time, sentence) => {
+    const collection: Collection = {
+      asOf: NOW,
+      shop: { name: "Night Shop", area: "Thika", landmark: null },
+      days: shop,
+      collectBy: at("2026-01-03T12:00"),
+      isLaterForClosing: false,
+      toPay: null,
+      trouble: null,
+      number: "4821709344156",
+      seller: "Njeri Fabrics",
+      mayLookInside: false,
+      mayAskForTime: false,
+      maySendSomeone: false,
+    };
+    const answer = await respond(
+      new Request("https://example.test/my-parcel/collect", {
+        headers: { cookie: `language=${language}` },
+      }),
+      "collect",
+      {
+        port: as("owner", { collection: () => Promise.resolve(collection) }),
+        now: at(`2026-01-${time}`),
+        href: (to, more) => addressOf(RECIPIENT_PATH, to, more),
+        newKey: () => "k",
+      },
+    );
+    expect(words(await answer.text()).replaceAll("\u00a0", " ")).toContain(sentence);
+  });
 });
 
 test("a status looks the same here as in the rest of the product", () => {

@@ -1,5 +1,6 @@
 import { DEFAULT_TIME_ZONE } from "../../lib/format/defaults";
 import { startOfDay } from "../../lib/format/days";
+import { isAllDay, type Span } from "../../lib/format/openingHours";
 import { createTimeFormat, formatMoney, type Money } from "../../lib/format/values";
 import { fill, type Language, type MessageParams, translatorFor } from "../../lib/i18n/translate";
 import { contact } from "./contact";
@@ -34,7 +35,8 @@ export interface Words {
   time: (at: number) => string;
   /** The hour of a shop, from `08:00`. */
   hour: (clock: string) => string;
-  hours: (hours: { opens: string; closes: string }) => string;
+  /** Every time it is open on one day. Nothing for a day that is closed. */
+  hours: (hours: readonly Span[]) => string;
   /** `Friday 2 January` */
   day: (at: number) => string;
   weekday: (at: number) => string;
@@ -68,7 +70,9 @@ function createWords(language: Language): Words {
   const inWords = (clock: string) =>
     t(spoken(Number(clock.slice(0, 2))), { time: clock }).replace(" ", NO_BREAK_SPACE);
   const time = (at: number) => inWords(format.time(at));
-  const hour = (clock: string) => inWords(clock).replace(/^0(?=\d)/, "");
+  // Written as a number, the end of a day reads like the start of one.
+  const hour = (clock: string) =>
+    clock.startsWith("00:00") ? t("midnight") : inWords(clock).replace(/^0(?=\d)/, "");
   const day = (at: number) => `${weekdays.format(at)} ${format.date(at)}`;
   const moment = (at: number) => t("moment", { day: day(at), time: time(at) });
   return {
@@ -87,7 +91,14 @@ function createWords(language: Language): Words {
         .filter(({ text }) => text !== ""),
     time,
     hour,
-    hours: ({ opens, closes }) => t("hours", { opens: hour(opens), closes: hour(closes) }),
+    hours: (spans) =>
+      spans
+        .map((span) =>
+          isAllDay(span)
+            ? t("allDay")
+            : t("hours", { opens: hour(span.opens), closes: hour(span.closes) }),
+        )
+        .join(", "),
     day,
     weekday: (at) => weekdays.format(at),
     moment,

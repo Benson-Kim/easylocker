@@ -44,7 +44,7 @@ const shop: Shop = {
 
 export const SHOP = shop.name;
 
-const open = (opens: string, closes: string) => ({ opens, closes });
+const open = (opens: string, closes: string) => [{ opens, closes }];
 const days: readonly ShopDay[] = [
   { date: "2025-12-31", hours: open("08:00", "19:00"), isHoliday: false },
   { date: "2026-01-01", hours: open("10:00", "16:00"), isHoliday: true },
@@ -52,7 +52,7 @@ const days: readonly ShopDay[] = [
   { date: "2026-01-03", hours: open("08:00", "18:00"), isHoliday: false },
 ];
 export const holidayDays: readonly ShopDay[] = days.map((day) =>
-  day.isHoliday ? { ...day, hours: null } : day,
+  day.isHoliday ? { ...day, hours: [] } : day,
 );
 
 export const door: DoorAddress = {
@@ -209,7 +209,7 @@ const option = (
   metres: number,
   closes: string,
   staffedBy: ShopOption["staffedBy"] = "SHOP",
-): ShopOption => ({ id, name, area, metres, hours: { opens: "08:00", closes }, staffedBy });
+): ShopOption => ({ id, name, area, metres, hours: open("08:00", closes), staffedBy });
 
 export const shops = {
   chemist: option("sample-chemist", "Section 9 Chemist", "Section 9", 200, "20:00"),

@@ -328,6 +328,7 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "service.NEXT_DAY": "Siku inayofuata",
   "service.STANDARD": "Kawaida",
 
+  "hours.allDay": "Usiku na mchana",
   "hours.line": "{days}: {hours}",
 
   "price.line.collect": "Kuchukua kutoka kwako",

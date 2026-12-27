@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { lastHour } from "../hours";
 import { definePage, type Shown, wrong } from "../page";
 import { Actions, Ask, Box, CallUs, Done, Facts, Go, Icon, Note, Press } from "../parts";
 import type { OtherPlace, ShopOption } from "../port";
@@ -16,8 +17,11 @@ function farWords(metres: number, from: string, { t }: Words): string {
     : t("place.far.km", { count: Math.round(metres / 100) / 10, from });
 }
 
-const untilWords = ({ hours }: ShopOption, words: Words) =>
-  words.t("place.openUntil", { closes: words.hour(hours.closes) });
+function untilWords({ hours }: ShopOption, words: Words): string {
+  const closes = lastHour(hours);
+  if (closes) return words.t("place.openUntil", { closes: words.hour(closes) });
+  return words.t(hours.length > 0 ? "place.openAllDay" : "parcel.open.closedToday");
+}
 
 function list(names: readonly string[], { t }: Words): string {
   return names.reduce((said, name) => t("and", { one: said, two: name }));
@@ -189,7 +193,7 @@ export const placePage = definePage<OtherPlace>({
                       far: farWords(to.metres, from, words),
                     }),
                   ],
-                  [t("parcel.open"), words.hours(to.hours)],
+                  [t("parcel.open"), words.hours(to.hours) || t("parcel.open.closedToday")],
                 ]}
               />
               <Note tone="attention" icon="clock" title={t("place.notYet")}>

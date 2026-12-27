@@ -1,3 +1,4 @@
+import type { Span } from "../../lib/format/openingHours";
 import type { Money } from "../../lib/format/values";
 
 /**
@@ -46,10 +47,13 @@ export interface DoorAddress {
   near: string;
 }
 
-/** One day at a shop, as `2026-01-01`. No hours means closed all day. */
+/**
+ * One day at a shop, as `2026-01-01`. No hours means closed all day. More than one means a pause,
+ * or a night that the server cut at midnight.
+ */
 export interface ShopDay {
   date: string;
-  hours: { opens: string; closes: string } | null;
+  hours: readonly Span[];
   isHoliday: boolean;
 }
 
@@ -254,7 +258,8 @@ export interface ShopOption {
   name: string;
   area: string;
   metres: number;
-  hours: { opens: string; closes: string };
+  /** Today's, as in `ShopDay`. */
+  hours: readonly Span[];
   staffedBy: "SHOP" | "BUS_COMPANY";
 }
 

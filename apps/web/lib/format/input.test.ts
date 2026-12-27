@@ -83,3 +83,24 @@ test("a charge this page has never heard of still gets a name", () => {
   expect(priceLineLabel("fuel")).toBe("price.line.unknown");
   expect(priceLineLabel("constructor")).toBe("price.line.unknown");
 });
+
+test("a night is one line although the server cuts it at midnight, and a pause is not lost", () => {
+  const week = [0, 1, 2, 3, 4, 5, 6];
+  const every = (...spans: [string, string][]) =>
+    week.flatMap((weekday) => spans.map(([opens, closes]) => ({ weekday, opens, closes })));
+  const said = (weekly: ReturnType<typeof every>) =>
+    openingHoursLines(weekly, "en").map(({ days, hours }) => `${days}: ${hours}`);
+  expect(said(every(["00:00:00", "02:00:00"], ["18:00:00", "00:00:00"]))).toEqual([
+    "Monday – Sunday: 18:00–02:00",
+  ]);
+  expect(said(every(["00:00:00", "00:00:00"]))).toEqual(["Monday – Sunday: All day and night"]);
+  expect(said(every(["08:00:00", "13:00:00"], ["14:00:00", "18:00:00"]))).toEqual([
+    "Monday – Sunday: 08:00–13:00, 14:00–18:00",
+  ]);
+  expect(
+    said([
+      { weekday: 4, opens: "18:00:00", closes: "00:00:00" },
+      { weekday: 5, opens: "00:00:00", closes: "03:00:00" },
+    ]),
+  ).toEqual(["Friday: 18:00–03:00"]);
+});

@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-import { dayName, isTomorrow, type ShopNow, shopAt, shopLine } from "../hours";
+import { closingWords, dayName, isTomorrow, type ShopNow, shopAt, shopLine } from "../hours";
 import { definePage, type Shown } from "../page";
 import { Actions, Box, CallUs, Facts, Go, Lead, Note, Rich, Steps, TextLink } from "../parts";
 import type { Collection, Shop } from "../port";
 import type { View } from "../view";
-import { parcelDigits, type Words } from "../words";
+import { localClock, parcelDigits, type Words } from "../words";
 
 /** What is read out at the counter. The last four digits of the phone are never shown. */
 export function TellStaff({ number, words }: { number: string; words: Words }) {
@@ -28,11 +28,15 @@ export function TellStaff({ number, words }: { number: string; words: Words }) {
   );
 }
 
-function todayWords({ today, isOpen, opensLater }: ShopNow, { t, hours }: Words): string {
-  if (!today?.hours) return t("collect.closedAllDay");
-  const said = { hours: hours(today.hours) };
-  if (isOpen) return t("collect.isOpen", said);
-  return t(opensLater ? "collect.opensLater" : "collect.wasOpen", said);
+/** Whether it still opens today, before or after a pause. */
+const opensToday = ({ opensAt }: ShopNow, now: number) =>
+  opensAt !== null && opensAt.date === localClock(now).date;
+
+function todayWords(shop: ShopNow, now: number, { t, hours }: Words): string {
+  if (!shop.today || shop.today.length === 0) return t("collect.closedAllDay");
+  const said = { hours: hours(shop.today) };
+  if (shop.isOpen) return t("collect.isOpen", said);
+  return t(opensToday(shop, now) ? "collect.opensLater" : "collect.wasOpen", said);
 }
 
 const mapLink = ({ name, area }: Shop) => `geo:0,0?q=${encodeURIComponent(`${name}, ${area}`)}`;
@@ -50,7 +54,7 @@ function Where({ collection, view }: { collection: Collection; view: View }) {
       <Facts
         facts={[
           [t("collect.where"), shopLine(shop)],
-          [t("collect.openToday"), todayWords(shopNow, words)],
+          [t("collect.openToday"), todayWords(shopNow, now, words)],
           later.length > 0
             ? [
                 t("collect.nextDays"),
@@ -58,7 +62,7 @@ function Where({ collection, view }: { collection: Collection; view: View }) {
                   <p key={day.date}>
                     {t(day.isHoliday ? "collect.dayHoliday" : "collect.day", {
                       day: dayName(day, words),
-                      hours: day.hours ? words.hours(day.hours) : t("collect.closed"),
+                      hours: words.hours(day.hours) || t("collect.closed"),
                     })}
                   </p>
                 )),
@@ -82,16 +86,18 @@ function Where({ collection, view }: { collection: Collection; view: View }) {
 function ClosedNote({ collection, view }: { collection: Collection; view: View }): ReactNode {
   const { words, now } = view;
   const { t, runs } = words;
-  const { today, isOpen, opensLater, next } = shopAt(collection.days, now);
+  const shop = shopAt(collection.days, now);
+  const { today, isOpen, next } = shop;
   if (isOpen || !today) return null;
+  const opensLater = opensToday(shop, now);
   const nextDay = next && (isTomorrow(next, now) ? t("tomorrow") : dayName(next, words));
-  const opensAt = next?.hours ? words.hour(next.hours.opens) : "";
-  if (!today.hours) {
+  const opensAt = shop.opensAt ? words.hour(shop.opensAt.time) : "";
+  if (today.length === 0) {
     return (
       <Note
         tone="attention"
         icon="calendar"
-        title={t("collect.closedToday", { day: dayName(today, words) })}
+        title={t("collect.closedToday", { day: words.day(now) })}
       >
         <p>
           {next
@@ -107,13 +113,13 @@ function ClosedNote({ collection, view }: { collection: Collection; view: View }
     );
   }
   const title = opensLater
-    ? t("collect.closedNow.later", { time: words.hour(today.hours.opens) })
+    ? t("collect.closedNow.later", { time: opensAt })
     : nextDay
       ? t("collect.closedNow", { day: nextDay, time: opensAt })
       : t("collect.closedNow.noDay");
   return (
     <Note tone="attention" icon="clock" title={title}>
-      {!opensLater && next?.isHoliday && next.hours ? (
+      {!opensLater && next?.isHoliday ? (
         <p>
           {t("collect.closedNow.holiday", {
             day: dayName(next, words),
@@ -163,8 +169,7 @@ export const collectPage = definePage<Collection>({
     if (stop) return stop;
     const place = shop.name;
     const isLastDay = words.isSameDay(collectBy, now);
-    const { isOpen, today } = shopAt(days, now);
-    const closes = today?.hours ? words.hour(today.hours.closes) : "";
+    const { isOpen, closesAt } = shopAt(days, now);
     return {
       title: t(
         toPay ? "collect.titlePay" : isLastDay && isOpen ? "collect.titleToday" : "collect.title",
@@ -175,7 +180,11 @@ export const collectPage = definePage<Collection>({
           {isOpen && !isLastDay && !toPay && trouble === null ? (
             <Lead>
               {`${shopLine(shop)}. `}
-              <b>{t("collect.openNow", { closes })}</b>
+              <b>
+                {closesAt
+                  ? t("collect.openNow", { closes: closingWords(closesAt, now, words) })
+                  : t("collect.openAlways")}
+              </b>
             </Lead>
           ) : null}
           {trouble?.kind === "noNetwork" ? (

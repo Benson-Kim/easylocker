@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { dayName, shopAt, shopLine } from "../hours";
+import { dayName, lastHour, shopAt, shopLine } from "../hours";
 import type { RecipientKey } from "../messages.en";
 import { definePage } from "../page";
 import {
@@ -176,7 +176,7 @@ function atShop(parcel: Parcel, view: View): Told {
   ) : null;
   if (isLastDay) {
     const days = destination?.kind === "shop" ? destination.days : [];
-    const closes = shopAt(days, now).today?.hours?.closes;
+    const closes = lastHour(shopAt(days, now).today ?? []);
     const ends = words.time(collectBy);
     return {
       title: t("parcel.lastDay.title"),
@@ -406,13 +406,15 @@ export function tell(parcel: Parcel, view: View): Told {
 function openWords(days: readonly ShopDay[], now: number, words: Words): string {
   const { t } = words;
   const { today, later } = shopAt(days, now);
+  const closes = lastHour(today ?? []);
+  const openToday = closes
+    ? t("parcel.open.today", { closes: words.hour(closes) })
+    : t(today && today.length > 0 ? "parcel.open.allDay" : "parcel.open.closedToday");
   const holiday = later.find((day) => day.isHoliday);
   return [
-    today?.hours
-      ? t("parcel.open.today", { closes: words.hour(today.hours.closes) })
-      : t("parcel.open.closedToday"),
+    openToday,
     holiday &&
-      (holiday.hours
+      (holiday.hours.length > 0
         ? t("parcel.open.holiday", {
             day: dayName(holiday, words),
             hours: words.hours(holiday.hours),
