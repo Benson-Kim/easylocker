@@ -19,7 +19,8 @@ export type WriteTrouble =
   | { kind: "noPermission" }
   | { kind: "tooMany"; until: number | null }
   | { kind: "unknown" }
-  | { kind: "broken"; reference: string | null };
+  | { kind: "broken"; reference: string | null }
+  | { kind: "notFetched"; reference: string | null };
 
 const looks = {
   changed: { tone: "attention", Icon: SyncOutlined },
@@ -28,6 +29,7 @@ const looks = {
   tooMany: { tone: "attention", Icon: ClockCircleOutlined },
   unknown: { tone: "unknown", Icon: QuestionCircleOutlined },
   broken: { tone: "failed", Icon: CloseCircleFilled },
+  notFetched: { tone: "failed", Icon: CloseCircleFilled },
 } as const;
 
 /** Why something was not saved, or why nobody can say yet whether it was. */
@@ -36,7 +38,7 @@ export function WriteProblem({ problem }: { problem: WriteTrouble }) {
   const format = useTimeFormat();
   const { kind } = problem;
   const more =
-    problem.kind === "broken" && problem.reference
+    "reference" in problem && problem.reference
       ? t("sync.refused.reference", { reference: formatReference(problem.reference) })
       : problem.kind === "tooMany" && problem.until !== null
         ? t("signIn.waitUntil", { time: format.time(problem.until) })

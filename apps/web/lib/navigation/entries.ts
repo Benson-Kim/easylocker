@@ -42,6 +42,8 @@ export type PageId = keyof typeof pages;
 /** Where the seller's own till is set. It belongs to the page of the organisation. */
 export const TILL_PATH = `${pages.organisation.path}/till`;
 export const EDIT_ORGANISATION_PATH = `${pages.organisation.path}/edit`;
+export const PAY_FEE_PATH = `${pages.money.path}/pay`;
+export const STATEMENTS_PATH = `${pages.money.path}/statements`;
 export const PASSWORD_PATH = `${pages.account.path}/password`;
 
 /**

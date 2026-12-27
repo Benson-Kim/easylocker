@@ -244,22 +244,6 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "edit.field.riderNote": "Ujumbe kwa mwendeshaji",
   "edit.field.riderNote.inSentence": "ujumbe kwa mwendeshaji",
 
-  "payment.title": "Lipa ada",
-  "payment.unknown.title": "Bado hatujui kama malipo haya yamekamilika",
-  "payment.unknown.body": "Usilipe tena. Bado tunaangalia.",
-  "payment.amount": "Kiasi",
-  "payment.for": "Kwa ajili ya",
-  "payment.forParcel": "Kifurushi 1 kwa {name}",
-  "payment.promptSent": "Ombi lilitumwa",
-  "payment.reference": "Namba ya kumbukumbu",
-  "payment.check": "Angalia tena",
-  "payment.checked": "Tumeangalia tena saa {time}. Bado hakuna matokeo.",
-  "payment.checkFailed":
-    "Hatukuweza kuangalia sasa. Usilipe tena. Jaribu tena baada ya muda mfupi.",
-  "payment.moneyTaken.title": "Je, pesa zimekatwa kwenye simu yako?",
-  "payment.moneyTaken.body":
-    "Usilipe tena. Piga simu kwa msaada na usome namba ya kumbukumbu {reference}.",
-
   "status.unknown.meaning": "Bado hatuna matokeo.",
   "status.payment.PENDING.meaning": "Ombi la malipo limetumwa kwenye simu.",
   "status.payment.PAID.meaning": "Pesa zimefika.",

@@ -785,4 +785,6 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "invitation.home.title": "{organisation} wamekualika",
   "invitation.home.body": "Hakuna kinachobadilika hadi ujibu.",
   "invitation.home.open": "Tazama mwaliko",
+  "write.notFetched.title": "Faili haikufika",
+  "write.notFetched.body": "Hakuna kilichobadilika. Angalia mtandao wako, kisha ujaribu tena.",
 };

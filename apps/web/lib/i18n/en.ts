@@ -1,5 +1,6 @@
 import type { adminEn } from "./admin.en";
 import type { demoEn } from "./demo.en";
+import type { moneyEn } from "./money.en";
 import { sellerEn } from "./seller.en";
 
 export const en = {
@@ -192,21 +193,6 @@ export const en = {
   "edit.field.recipientPhone.inSentence": "phone number",
   "edit.field.riderNote": "Note for the rider",
   "edit.field.riderNote.inSentence": "note for the rider",
-
-  "payment.title": "Pay the fee",
-  "payment.unknown.title": "We do not know yet if this payment went through",
-  "payment.unknown.body": "Do not pay again. We are still checking.",
-  "payment.amount": "Amount",
-  "payment.for": "For",
-  "payment.forParcel": "1 parcel to {name}",
-  "payment.promptSent": "Prompt sent",
-  "payment.reference": "Reference",
-  "payment.check": "Check again",
-  "payment.checked": "We checked again at {time}. There is still no result.",
-  "payment.checkFailed": "We could not check just now. Do not pay again. Try again in a moment.",
-  "payment.moneyTaken.title": "Was money taken from your phone?",
-  "payment.moneyTaken.body":
-    "Do not pay again. Call support and read out the reference {reference}.",
 
   "status.unknown.label": "Unknown",
   "status.unknown.meaning": "We do not have a result yet.",
@@ -760,5 +746,5 @@ type OwnKey = keyof typeof en;
  * Some pages, and the demo, add their own words when they are opened. Only those pages may use
  * them.
  */
-export type MessageKey = OwnKey | keyof typeof adminEn | keyof typeof demoEn;
+export type MessageKey = OwnKey | keyof typeof adminEn | keyof typeof moneyEn | keyof typeof demoEn;
 export type Messages = Record<OwnKey, string>;

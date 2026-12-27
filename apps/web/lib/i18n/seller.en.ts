@@ -776,4 +776,6 @@ export const sellerEn = {
   "invitation.home.title": "{organisation} has invited you",
   "invitation.home.body": "Nothing changes until you answer.",
   "invitation.home.open": "See the invitation",
+  "write.notFetched.title": "The file did not come",
+  "write.notFetched.body": "Nothing has changed. Check your network, then try again.",
 } as const;

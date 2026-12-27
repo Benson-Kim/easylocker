@@ -3,15 +3,17 @@ import { describe, expect, test } from "vitest";
 import { adminEn } from "./admin.en";
 import { adminSw } from "./admin.sw";
 import { en as ownEn } from "./en";
+import { moneyEn } from "./money.en";
+import { moneySw } from "./money.sw";
 import { sw as ownSw } from "./sw";
 
-const en = { ...ownEn, ...adminEn };
-const sw = { ...ownSw, ...adminSw };
+const en = { ...ownEn, ...adminEn, ...moneyEn };
+const sw = { ...ownSw, ...adminSw, ...moneySw };
 
 const lines = (catalogue: Readonly<Record<string, string>>) => Object.entries(catalogue);
 /** Where a secret code is meant. Everywhere else the parcel's number is its tracking number. */
 const ABOUT_SECRETS =
-  /^(signIn|demo|account)\.|^book\.(phone\.hint|done\.code)$|^status\.parcel\.(AT_POINT|IN_LOCKER)\.meaning$/;
+  /^(signIn|demo|account)\.|^money\.invoice\.about$|^book\.(phone\.hint|done\.code)$|^status\.parcel\.(AT_POINT|IN_LOCKER)\.meaning$/;
 
 describe("one word for one thing", () => {
   test("a locker has one name in Swahili", () => {

@@ -29,6 +29,17 @@ export interface TimeFormat {
   time: (at: number) => string;
   date: (at: number) => string;
   isSameDay: (a: number, b: number) => boolean;
+  /** The month a moment falls in where the reader is, as `2026-12`. */
+  monthOf: (at: number) => string;
+}
+
+/** A whole month by name. It is no moment, so no time zone can move it into another one. */
+export function formatMonth(month: string, language: Language): string {
+  return new Intl.DateTimeFormat(locales[language], {
+    timeZone: "UTC",
+    month: "long",
+    year: "numeric",
+  }).format(Date.parse(`${month}-01T00:00:00Z`));
 }
 
 const locales: Record<Language, string> = { en: "en-GB", sw: "sw-KE" };
@@ -50,5 +61,6 @@ export function createTimeFormat(language: Language, timeZone: string): TimeForm
     time: (at) => time.format(at),
     date: (at) => date.format(at),
     isSameDay: (a, b) => day.format(a) === day.format(b),
+    monthOf: (at) => day.format(at).slice(0, 7),
   };
 }

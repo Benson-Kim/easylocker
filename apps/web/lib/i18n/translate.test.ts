@@ -7,11 +7,13 @@ import { demoSw } from "./demo.sw";
 import { en as ownEn, type MessageKey } from "./en";
 import { languageCookie, languageFrom } from "./languagePreference";
 import { sw as ownSw, swahiliReviewState } from "./sw";
+import { moneyEn } from "./money.en";
+import { moneySw } from "./money.sw";
 import { createTranslator, fill } from "./translate";
 
-const parts = [ownEn, adminEn, demoEn];
-const en = { ...ownEn, ...adminEn, ...demoEn };
-const sw = { ...ownSw, ...adminSw, ...demoSw };
+const parts = [ownEn, adminEn, moneyEn, demoEn];
+const en = { ...ownEn, ...adminEn, ...moneyEn, ...demoEn };
+const sw = { ...ownSw, ...adminSw, ...moneySw, ...demoSw };
 const keys = Object.keys(en) as MessageKey[];
 const placeholders = (text: string) => [...text.matchAll(/\{\w+\}/g)].map(String).sort();
 
@@ -49,7 +51,7 @@ describe("catalogues", () => {
 
   test("Swahili says whether a designer drafted it", () => {
     expect(swahiliReviewState("nav.parcels")).toBe("awaiting-review");
-    expect(swahiliReviewState("payment.unknown.body")).toBe("awaiting-review-no-designer-draft");
+    expect(swahiliReviewState("till.title")).toBe("awaiting-review-no-designer-draft");
   });
 });
 
