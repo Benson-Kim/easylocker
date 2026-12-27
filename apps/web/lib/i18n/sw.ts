@@ -33,6 +33,9 @@ const designerDrafts = {
   "asOf.today": "Hadi saa {time}",
   "sync.lastSynced.today": "Mara ya mwisho kuunganishwa ni saa {time} leo.",
   "sync.offline.title": "Huna mtandao",
+  "offline.stayed.title": "Ukurasa huo unahitaji mtandao",
+  "offline.stayed.body":
+    "Bado uko kwenye ukurasa huu, na ulichoandika hakijapotea. Fungua ukurasa mwingine mtandao ukirudi.",
   "parcels.title": "Vifurushi",
   "parcels.book": "Tuma kifurushi",
   "parcels.column.code": "Namba ya kufuatilia",

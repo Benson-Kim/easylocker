@@ -1,14 +1,18 @@
 "use client";
 
+import { DisconnectOutlined } from "@ant-design/icons";
 import { ConfigProvider, Layout } from "antd";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { BottomNav } from "../../components/BottomNav";
 import { SupportPhoneProvider } from "../../components/CallSupport";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
+import { moveTo } from "../../components/moveTo";
+import { Notice } from "../../components/Notice";
 import { OrgSwitcher } from "../../components/OrgSwitcher";
 import { SyncBanner } from "../../components/SyncBanner";
 import type { SyncState } from "../../components/syncNotices";
+import { useOfflineLinks } from "../../components/useOfflineLinks";
 import { TimeZoneProvider } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { PageId } from "../../lib/navigation/entries";
@@ -40,6 +44,24 @@ const none: readonly PageId[] = [];
 
 const MAIN_ID = "main";
 
+/** Says why a link did nothing, each time one is pressed without a network. */
+function StayedHere({ presses }: { presses: number }) {
+  const { t } = useLanguage();
+  const news = useRef<HTMLDivElement>(null);
+  useEffect(() => moveTo(news.current), [presses]);
+  return (
+    <div ref={news} tabIndex={-1}>
+      <Notice
+        banner
+        tone="attention"
+        Icon={DisconnectOutlined}
+        title={t("offline.stayed.title")}
+        body={t("offline.stayed.body")}
+      />
+    </div>
+  );
+}
+
 export function AppShell(props: AppShellProps) {
   const { session, sync, currentPage, onOpenRefused, initialDialog = null, children } = props;
   const { switchOrganisation, signOut, holdings = () => nothingHeld, closedPages = none } = props;
@@ -53,6 +75,12 @@ export function AppShell(props: AppShellProps) {
     initialDialog,
     closedPages,
   });
+  const [presses, setPresses] = useState(0);
+  useOfflineLinks(() => {
+    shell.close();
+    setPresses((count) => count + 1);
+  });
+  if (sync.online && presses > 0) setPresses(0);
   const changeOrganisation =
     session.organisations.length > 1 ? () => shell.open("organisations") : null;
 
@@ -83,6 +111,7 @@ export function AppShell(props: AppShellProps) {
               </div>
             </ConfigProvider>
           </Layout.Header>
+          {presses > 0 ? <StayedHere presses={presses} /> : null}
           <SyncBanner {...sync} device={device} onOpenRefused={onOpenRefused} />
           <div className={styles.columns}>
             <SideNav

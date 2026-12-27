@@ -82,6 +82,9 @@ export const en = {
   "sync.lastSynced.earlier": "Last synced on {date} at {time}.",
   "sync.lastSynced.never": "Not synced yet.",
   "sync.offline.title": "You are offline",
+  "offline.stayed.title": "That page needs a network",
+  "offline.stayed.body":
+    "You are still on this page, and nothing you typed is lost. Open the other page when the network is back.",
   "sync.offline.nothing.phone":
     "Nothing is waiting to be sent. A new booking will be saved on this phone until the network is back.",
   "sync.offline.nothing.computer":

@@ -87,6 +87,31 @@ test("on a phone the more menu hands over to the organisation list and focus ret
   expect(switchOrganisation).not.toHaveBeenCalled();
 });
 
+test("without a network a link leaves the page and what was typed where they are, and says why", async () => {
+  const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const followed = vi.fn((event: Event) => event.preventDefault());
+  const page = createElement(
+    "div",
+    { onClick: followed },
+    createElement("a", { href: "/parcels" }, "Another page"),
+    createElement("a", { href: "tel:+254700000000" }, "Call"),
+    createElement("input", { "aria-label": "Typed", defaultValue: "half a name" }),
+  );
+  open(page);
+  press(screen.getByText("Another page"));
+  expect(followed).not.toHaveBeenCalled();
+  const news = screen.getByText("That page needs a network").closest<HTMLElement>("[tabindex]");
+  await focusIsOn(() => news ?? document.body);
+  expect(news).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Typed").value).toBe("half a name");
+  press(screen.getByText("Call"));
+  expect(followed).toHaveBeenCalledTimes(1);
+  onLine.mockReturnValue(true);
+  press(screen.getByText("Another page"));
+  expect(followed).toHaveBeenCalledTimes(2);
+  onLine.mockRestore();
+});
+
 test("a page that breaks shows the error state, keeps the shell and can be tried again", () => {
   const silenced = vi.spyOn(console, "error").mockImplementation(() => undefined);
   let broken = true;
