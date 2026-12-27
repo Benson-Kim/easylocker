@@ -1,0 +1,210 @@
+"use client";
+
+import { Button, Checkbox } from "antd";
+import { useState } from "react";
+
+import { Notice } from "../../components/Notice";
+import { DecisionDialog } from "../../components/staff/DecisionDialog";
+import { NoteField } from "../../components/staff/NoteField";
+import { Options } from "../../components/staff/Options";
+import styles from "../../components/staff/Staff.module.css";
+import { useStaff } from "../../components/staff/StaffContext";
+import type { Decision } from "../../components/staff/useDecision";
+import { useNote } from "../../components/staff/useNote";
+import { TeamOutlined } from "@ant-design/icons";
+import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { canReplace, canSendAgain } from "./model";
+import {
+  type CodeRecord,
+  REPLACE_REASONS,
+  type ReplaceReason,
+  RESEND_REASONS,
+  type ResendReason,
+  type StaffParcelPort,
+} from "./port";
+
+type InputOf<Name extends keyof StaffParcelPort> = Parameters<StaffParcelPort[Name]>[0];
+
+export interface CodeDecisions {
+  /** The code that the open question is about. */
+  chosen: CodeRecord | null;
+  choose: (code: CodeRecord) => void;
+  sendAgain: Decision<InputOf<"sendAgain">>;
+  replace: Decision<InputOf<"replace">>;
+  askTwo: Decision<Extract<InputOf<"askSecond">, object>>;
+  approvalId: string | null;
+}
+
+export function CodeButtons({ code, decisions }: { code: CodeRecord; decisions: CodeDecisions }) {
+  const { t } = useLanguage();
+  const { may, online } = useStaff();
+  const { choose, sendAgain, replace } = decisions;
+  if (!may("access_grants.manage") || !canReplace(code)) return null;
+  return (
+    <div className={styles.line}>
+      {canSendAgain(code) ? (
+        <Button
+          disabled={!online}
+          onClick={() => {
+            choose(code);
+            sendAgain.open();
+          }}
+        >
+          {t("story.again")}
+        </Button>
+      ) : null}
+      <Button
+        disabled={!online}
+        onClick={() => {
+          choose(code);
+          replace.open();
+        }}
+      >
+        {t("story.replace")}
+      </Button>
+    </div>
+  );
+}
+
+/** The questions about one code. Mounted anew for each code, so no answer carries over. */
+export function CodeDialogs({
+  decisions,
+  trackingNumber,
+}: {
+  decisions: CodeDecisions;
+  trackingNumber: string;
+}) {
+  const { t } = useLanguage();
+  const { chosen: code, sendAgain, replace, askTwo, approvalId } = decisions;
+  const [again, setAgain] = useState<ResendReason | null>(null);
+  const [why, setWhy] = useState<ReplaceReason | null>(null);
+  const [isChecked, setIsChecked] = useState(false);
+  const [isMissing, setIsMissing] = useState(false);
+  const note = useNote();
+  if (!code) return null;
+  const missing = isMissing ? t("story.choose") : null;
+  const needsTwo =
+    replace.problem?.kind === "refused" && replace.problem.code === "two_people_needed";
+  return (
+    <>
+      <DecisionDialog
+        decision={sendAgain}
+        title={t("story.again.title")}
+        consequence={{
+          changes: [t("story.again.change")],
+          stays: [t("story.again.stay")],
+          told: [
+            t(
+              code.heldBy === "recipient" ? "story.again.told.recipient" : "story.again.told.other",
+            ),
+          ],
+        }}
+        safe={t("story.again.safe")}
+        confirm={t("story.again.confirm")}
+        onConfirm={() => {
+          setIsMissing(again === null);
+          if (again) sendAgain.send({ codeId: code.id, reason: again });
+        }}
+      >
+        <Options
+          legend={t("story.again.why")}
+          value={again}
+          options={RESEND_REASONS.map((value) => ({
+            value,
+            label: t(`story.again.reason.${value}`),
+          }))}
+          problem={missing}
+          onChange={setAgain}
+        />
+      </DecisionDialog>
+      <DecisionDialog
+        decision={replace}
+        title={t("story.replace.title")}
+        consequence={{
+          changes: [t("story.replace.change"), t("story.replace.offline")],
+          stays: [t("story.replace.stay")],
+          told: [
+            t(
+              code.heldBy === "recipient" ? "story.again.told.recipient" : "story.again.told.other",
+            ),
+          ],
+        }}
+        safe={t("story.replace.safe")}
+        confirm={t(needsTwo ? "story.ask.confirm" : "story.replace.confirm")}
+        onConfirm={() => {
+          if (needsTwo) {
+            replace.close();
+            askTwo.open();
+            return;
+          }
+          setIsMissing(why === null);
+          if (why === null) return;
+          const { id: codeId, version } = code;
+          replace.send({
+            codeId,
+            version,
+            reason: why,
+            isPersonChecked: isChecked,
+            approvalId,
+          });
+        }}
+      >
+        {approvalId ? (
+          <Notice
+            tone="neutral"
+            Icon={TeamOutlined}
+            title={t("story.two.title")}
+            body={t("story.replace.approved")}
+          />
+        ) : null}
+        <Options
+          legend={t("story.replace.why")}
+          value={why}
+          options={REPLACE_REASONS.map((value) => ({
+            value,
+            label: t(`story.replace.reason.${value}`),
+          }))}
+          problem={missing}
+          onChange={setWhy}
+        />
+        <div>
+          <Checkbox
+            className={styles.option ?? ""}
+            checked={isChecked}
+            onChange={(event) => setIsChecked(event.target.checked)}
+          >
+            <span className={styles.strong}>{t("story.replace.checked")}</span>
+            <br />
+            {t("story.replace.checked.help")}
+          </Checkbox>
+        </div>
+      </DecisionDialog>
+      <DecisionDialog
+        decision={askTwo}
+        title={t("story.two.title")}
+        consequence={{
+          changes: [t("story.takeIn.change")],
+          stays: [t("story.replace.stay")],
+          told: [t("story.ask.told")],
+        }}
+        safe={t("story.ask.safe")}
+        confirm={t("story.ask.confirm")}
+        onConfirm={() => {
+          const typed = note.checked();
+          if (typed === null) return;
+          const reason = t("story.two.reason", { code: trackingNumber, note: typed });
+          askTwo.send({ kind: "extra_code", subjectId: code.id, reason });
+        }}
+      >
+        <p>{t("story.two.body")}</p>
+        <NoteField
+          label={t("story.two.why")}
+          value={note.value}
+          problem={note.problem}
+          longest={900}
+          onChange={note.onChange}
+        />
+      </DecisionDialog>
+    </>
+  );
+}

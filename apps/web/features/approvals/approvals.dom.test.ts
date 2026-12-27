@@ -1,0 +1,243 @@
+// @vitest-environment happy-dom
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+import type { ApiClient } from "../../lib/api/client";
+import { button, lost, press, refused, setScreen } from "../../lib/testing/page";
+import { COLLEAGUE, ME, staffElement, type StaffTesting } from "../../lib/testing/staff";
+import { story } from "../demo/staff/story";
+import { approvalsAdapter, parcelNumbersIn } from "./adapter";
+import { ApprovalPage } from "./ApprovalPage";
+import { inOrder, requestFilterFrom, requestsHref, whyNotApprove } from "./model";
+import type { ApprovalsPort, Request, RequestDetails } from "./port";
+
+vi.mock("next/navigation", () => ({
+  useServerInsertedHTML: () => undefined,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/approvals/r",
+}));
+
+const NOW = Date.now();
+const request: RequestDetails = {
+  id: "r",
+  version: 1,
+  about: "extra_code",
+  subjectId: "code",
+  subjectName: null,
+  reason: "Parcel 6923 2321 24075. Mixed up two messages.",
+  status: "open",
+  askedBy: COLLEAGUE,
+  askedAt: NOW - 60_000,
+  endsAt: NOW + 3_600_000,
+  answeredBy: null,
+  answeredAt: null,
+  usedAt: null,
+  stillApplies: true,
+  missing: [],
+  asOf: NOW,
+  evidence: { kind: "parcel", story },
+};
+
+const port = {
+  list: vi.fn<ApprovalsPort["list"]>(),
+  load: vi.fn<ApprovalsPort["load"]>(),
+  approve: vi.fn<ApprovalsPort["approve"]>(),
+  decline: vi.fn<ApprovalsPort["decline"]>(),
+};
+
+async function open(shown: RequestDetails = request, options: StaffTesting = {}) {
+  port.load.mockResolvedValue(shown);
+  const page = createElement(ApprovalPage, { port, group: "parcels", requestId: "r" });
+  render(staffElement(page, { role: "operations", ...options }));
+  await screen.findByText("1. Look at the evidence");
+}
+const approveButton = () => screen.queryByRole("button", { name: "Approve" });
+
+beforeEach(() => {
+  setScreen("wide");
+  vi.resetAllMocks();
+});
+afterEach(cleanup);
+
+describe("answering a request", () => {
+  test("shows the evidence before the asker’s words, and the two answers look alike", async () => {
+    await open();
+    const headings = screen.getAllByRole("heading").map((one) => one.textContent);
+    const at = (text: string) => headings.findIndex((one) => one?.includes(text));
+    expect(at("Look at the evidence")).toBeLessThan(at("Who has it now"));
+    expect(at("Who has it now")).toBeLessThan(at("Why they ask"));
+    expect(at("Why they ask")).toBeLessThan(at("Your answer"));
+    const looks = [button("Approve"), button("Decline")].map(({ className }) => className);
+    expect(looks[0]).toBe(looks[1]);
+  });
+
+  test("asks once more on the safe choice, then sends the version that was read", async () => {
+    await open();
+    port.approve.mockResolvedValue(null);
+    await press(button("Approve"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe("Go back to the evidence"),
+    );
+    await press(dialog.getByRole("button", { name: "Approve" }));
+    expect(port.approve).toHaveBeenCalledExactlyOnceWith(
+      "parcels",
+      { id: "r", version: 1 },
+      expect.any(String),
+    );
+  });
+
+  test("whoever asked can only take it back", async () => {
+    await open({ ...request, askedBy: ME });
+    expect(screen.getByText(/^You asked for this, so someone else has to answer/)).toBeTruthy();
+    expect(approveButton()).toBeNull();
+    await press(button("Take it back"));
+    const dialog = within(await screen.findByRole("dialog"));
+    port.decline.mockResolvedValue(null);
+    await press(dialog.getByRole("button", { name: "Take it back" }));
+    expect(port.decline).toHaveBeenCalledTimes(1);
+  });
+
+  test("the same person under another account hears it from the server, and nothing is approved", async () => {
+    await open();
+    port.approve.mockRejectedValue(refused(403, "second_person_needed"));
+    await press(button("Approve"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Approve" }));
+    expect(dialog.getByText("Someone else has to answer")).toBeTruthy();
+    expect(
+      screen.queryByText("It is on the record with both names. Tell whoever asked."),
+    ).toBeNull();
+  });
+
+  test("a request taken back while it was read closes the question and shows how it stands", async () => {
+    await open();
+    port.approve.mockRejectedValue(refused(409, "stale_version"));
+    await press(button("Approve"));
+    const dialog = within(await screen.findByRole("dialog"));
+    port.load.mockResolvedValue({
+      ...request,
+      version: 2,
+      status: "declined",
+      answeredBy: COLLEAGUE,
+      answeredAt: NOW,
+    });
+    await press(dialog.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText("This changed while you were reading")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("3. Your answer")).toBeNull());
+  });
+
+  test("a lost answer offers to look, not to approve again", async () => {
+    await open();
+    port.approve.mockRejectedValue(lost());
+    await press(button("Approve"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Approve" }));
+    expect(dialog.getByRole("button", { name: "See what happened" })).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+});
+
+describe("when nobody can say yes", () => {
+  const why = (change: Partial<RequestDetails>, isMine = false, now = NOW) =>
+    whyNotApprove({ ...request, ...change }, isMine, now);
+
+  test.each([
+    ["its time ran out while the page was open", why({}, false, NOW + 3_600_000), "over"],
+    ["the place changed since", why({ stillApplies: false }), "changed"],
+    ["it was answered", why({ status: "approved" }), "answered"],
+    ["the code is another parcel’s", why({ evidence: { kind: "otherParcel" } }), "otherParcel"],
+    ["no parcel is named", why({ evidence: { kind: "notNamed" } }), "notNamed"],
+    ["the evidence could not be read", why({ evidence: { kind: "unread" } }), "unread"],
+    ["they asked themselves", why({}, true), "own"],
+    ["all is well", why({}), null],
+  ])("because %s", (_, found, wanted) => {
+    expect(found).toBe(wanted);
+  });
+
+  test("a request without evidence can be declined and not approved", async () => {
+    await open({ ...request, evidence: { kind: "otherParcel" } });
+    expect(approveButton()).toBeNull();
+    expect(button("Decline")).toBeTruthy();
+  });
+
+  test("a record that came after the request is pointed out", async () => {
+    await open({ ...request, askedAt: 0 });
+    expect(screen.getByText("Something was recorded after this was asked")).toBeTruthy();
+  });
+});
+
+describe("the parcel behind a code", () => {
+  const stored = {
+    ...{ id: "r", version: 1, kind: "extra_code", subject_id: "code-1", status: "open" },
+    ...{ requested_by: COLLEAGUE, created_at: "2026-12-24T07:00:00Z" },
+    ...{ expires_at: "2026-12-27T07:00:00Z", decided_by: null, decided_at: null, used_at: null },
+    ...{ as_of: "2026-12-24T08:00:00Z", reason: "Parcel 6923 2321 24075. Mixed up." },
+  };
+  const parcelDto = {
+    ...{ id: "parcel-1", version: 1, as_of: stored.as_of, created_at: stored.created_at },
+    ...{ tracking_number: "6923232124075", status: "AT_POINT", service: "STANDARD" },
+    recipient: { name: "A", phone: "+254700000412", email: null },
+    destination: { kind: "POINT", name: "Nakuru", address: null, location: null },
+    size: { length_mm: 1, width_mm: 1, height_mm: 1, weight_g: 1 },
+    price: { currency: "KES", total: "250.00", lines: [] },
+    ...{ pay_on_delivery: "0.00", declared_value: null, handoffs: [], contents: "Dress" },
+  };
+  const grant = (id: string) => ({
+    ...{ id, version: 1, purpose: "handover", leg_id: null, generation: 1, status: "issued" },
+    ...{ held_by: "recipient", wrong_tries: 0, wrong_tries_allowed: 5 },
+    ...{ created_at: stored.created_at, expires_at: stored.expires_at },
+  });
+  const evidenceWith = async (reason: string, codeId: string) => {
+    const parcels = vi.fn(() => Promise.resolve({ items: [{ id: "parcel-1" }] }));
+    const api = {
+      read: (path: string) =>
+        path.startsWith("/approvals")
+          ? Promise.resolve({ ...stored, reason })
+          : Promise.resolve({ items: [grant(codeId)], next_cursor: null }),
+      write: vi.fn(),
+      parcels,
+      parcel: () => Promise.resolve(parcelDto),
+    } as unknown as ApiClient;
+    const reader = { seesCodes: true, seesProblems: false };
+    const found = await approvalsAdapter(api, reader).load(
+      "parcels",
+      "r",
+      new AbortController().signal,
+    );
+    return { kind: found.evidence.kind, parcels };
+  };
+
+  test("is believed only when that parcel really has this code", async () => {
+    expect((await evidenceWith(stored.reason, "code-1")).kind).toBe("parcel");
+    expect((await evidenceWith(stored.reason, "code-of-another")).kind).toBe("otherParcel");
+  });
+
+  test("is not looked for when none is named, or two", async () => {
+    for (const reason of ["Mixed up.", "Parcels 6923232124075 and 3034479935436."]) {
+      const { kind, parcels } = await evidenceWith(reason, "code-1");
+      expect(kind).toBe("notNamed");
+      expect(parcels).not.toHaveBeenCalled();
+    }
+  });
+
+  test("a number with a wrong digit is no parcel", () => {
+    expect(parcelNumbersIn("Parcel 6923 2321 24057, please")).toEqual([]);
+    expect(parcelNumbersIn("6923232124075 or 6923 2321 24075")).toEqual(["6923232124075"]);
+  });
+});
+
+test("the list keeps those that are over for last, and its filter is in the address", () => {
+  const row = (id: string, change: Partial<Request>): Request => ({ ...request, id, ...change });
+  const rows = [
+    row("over", { status: "lapsed", askedAt: 1 }),
+    row("new", { askedAt: 3 }),
+    row("old", { askedAt: 2 }),
+  ];
+  expect(inOrder(rows, true).map(({ id }) => id)).toEqual(["old", "new", "over"]);
+  const filter = { group: "places", status: "approved" } as const;
+  const query = Object.fromEntries(new URL(requestsHref(filter), "https://x.example").searchParams);
+  expect(requestFilterFrom(query, true)).toEqual(filter);
+  expect(requestFilterFrom(query, false).group).toBe("parcels");
+});

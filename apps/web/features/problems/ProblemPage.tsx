@@ -6,18 +6,18 @@ import {
   PauseCircleOutlined,
   RiseOutlined,
 } from "@ant-design/icons";
-import { Button, Radio } from "antd";
+import { Button } from "antd";
 import { useCallback, useState } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { DetailList } from "../../components/DetailList";
 import { Notice } from "../../components/Notice";
-import { ProblemText } from "../../components/ProblemText";
 import { Section } from "../../components/Section";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
 import { NoteField } from "../../components/staff/NoteField";
 import { OffWhy } from "../../components/staff/OffWhy";
+import { Options } from "../../components/staff/Options";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
@@ -264,29 +264,23 @@ function Decide({ problem, steps }: PartProps & { steps: Steps }) {
   return (
     <Section title={t("problem.decide")}>
       {isMovement ? (
-        <fieldset className={styles.fieldset}>
-          <legend>{t("problem.decide.choose")}</legend>
-          <Radio.Group
-            className={styles.options ?? ""}
+        <>
+          <Options
+            legend={t("problem.decide.choose")}
             value={choice}
-            onChange={(event) => {
-              setChoice(event.target.value as Exclude<Ruling, "noted">);
+            options={(["accepted", "rejected"] as const).map((value) => ({
+              value,
+              label: t(`problem.decide.${value}`),
+              help: t(`problem.decide.${value}.help`),
+            }))}
+            problem={isMissing ? t("problem.decide.missing") : null}
+            onChange={(next) => {
+              setChoice(next);
               setIsMissing(false);
             }}
-          >
-            {(["accepted", "rejected"] as const).map((one) => (
-              <Radio key={one} value={one} className={styles.option ?? ""}>
-                <span className={styles.strong}>{t(`problem.decide.${one}`)}</span>
-                <br />
-                {t(`problem.decide.${one}.help`)}
-              </Radio>
-            ))}
-          </Radio.Group>
-          {isMissing ? (
-            <ProblemText id="choice-missing">{t("problem.decide.missing")}</ProblemText>
-          ) : null}
+          />
           <OffWhy>{t("problem.decide.neither")}</OffWhy>
-        </fieldset>
+        </>
       ) : null}
       <NoteField
         label={t(isMovement ? "problem.decide.reason" : "problem.decide.note")}

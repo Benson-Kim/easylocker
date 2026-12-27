@@ -32,6 +32,11 @@ export function canOpen(page: PageId, permissions: Iterable<string>): boolean {
   return menuFor(permissions).all.includes(page);
 }
 
+/** Whoever answers for the parcels of every seller reads them in other words than the seller. */
+export function isOurStaff(permissions: readonly string[]): boolean {
+  return permissions.includes("approvals.decide");
+}
+
 export function isPageId(value: unknown): value is PageId {
   return typeof value === "string" && Object.hasOwn(pages, value);
 }

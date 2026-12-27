@@ -1,0 +1,163 @@
+import { momentWords, type Words } from "../../components/staff/words";
+import type { TimeFormat } from "../../lib/format/values";
+import { describeParty } from "../parcel-detail/model";
+import type { ParcelDetails, Handoff } from "../parcel-detail/port";
+import { problemHref, problemTitle } from "../problems/model";
+import type { Problem } from "../problems/port";
+import type { CodeRecord, ParcelStory } from "./port";
+
+export const STORY_VIEWS = ["everything", "handoffs", "codes", "problems"] as const;
+export type StoryView = (typeof STORY_VIEWS)[number];
+
+export type StoryMark =
+  "unconfirmed" | "onPaper" | "heardLate" | "doesNotCount" | `code.${CodeRecord["status"]}`;
+
+export interface StoryEvent {
+  key: string;
+  at: number;
+  view: Exclude<StoryView, "everything">;
+  title: string;
+  lines: string[];
+  marks: StoryMark[];
+  href: string | null;
+  code: CodeRecord | null;
+}
+
+const HEARD_LATE = 60 * 60_000;
+
+const movements = {
+  COLLECT: "story.move.COLLECT",
+  TRANSFER: "story.move.TRANSFER",
+  DEPOSIT: "story.move.DEPOSIT",
+  HANDOVER: "story.move.HANDOVER",
+  PUT_BACK: "story.move.PUT_BACK",
+  RETURN: "story.move.RETURN",
+  RETURN_HANDOVER: "story.move.RETURN_HANDOVER",
+  TAKE_CUSTODY: "story.move.TAKE_CUSTODY",
+} as const;
+
+function handoffEvent(one: Handoff, index: number, words: Words, format: TimeFormat): StoryEvent {
+  const { t } = words;
+  const isLate = one.recordedAt - one.occurredAt > HEARD_LATE;
+  return {
+    key: `handoff-${index}`,
+    at: one.occurredAt,
+    view: "handoffs",
+    title: t(
+      Object.hasOwn(movements, one.movement)
+        ? movements[one.movement as keyof typeof movements]
+        : "story.move.other",
+    ),
+    lines: [
+      t("parcel.handoff", {
+        from: describeParty(one.from, words),
+        to: describeParty(one.to, words),
+      }),
+      ...(isLate ? [t("story.heardAt", { when: momentWords(one.recordedAt, format, words) })] : []),
+    ],
+    marks: [
+      ...(one.isUnconfirmed ? (["unconfirmed"] as const) : []),
+      ...(one.isOnPaper ? (["onPaper"] as const) : []),
+      ...(isLate ? (["heardLate"] as const) : []),
+    ],
+    href: null,
+    code: null,
+  };
+}
+
+function codeEvent(code: CodeRecord, words: Words, format: TimeFormat): StoryEvent {
+  const { t } = words;
+  return {
+    key: `code-${code.id}`,
+    at: code.madeAt,
+    view: "codes",
+    title: t("story.code.made", { turn: code.turn, purpose: t(`story.code.for.${code.purpose}`) }),
+    lines: [
+      t("story.code.tries", { count: code.wrongTries, allowed: code.wrongTriesAllowed }),
+      t("story.code.until", { when: momentWords(code.worksUntil, format, words) }),
+    ],
+    marks: [`code.${code.status}`],
+    href: null,
+    code,
+  };
+}
+
+function problemEvents(problem: Problem, words: Words): StoryEvent[] {
+  const about = {
+    view: "problems",
+    href: problemHref(problem.id),
+    code: null,
+    lines: [problemTitle(problem, words)],
+  } as const;
+  const { settled } = problem;
+  return [
+    {
+      ...about,
+      lines: [...about.lines],
+      key: `problem-${problem.id}`,
+      at: problem.raisedAt,
+      title: words.t("story.problem.raised"),
+      marks: settled ? [] : ["doesNotCount"],
+    },
+    ...(settled?.at
+      ? [
+          {
+            ...about,
+            lines: [...about.lines],
+            key: `settled-${problem.id}`,
+            at: settled.at,
+            title: words.t(`story.problem.${settled.ruling ?? "noted"}`),
+            marks: [],
+          },
+        ]
+      : []),
+  ];
+}
+
+/** Newest first. Two things of the same minute keep the order in which they were recorded. */
+export function storyEvents(story: ParcelStory, words: Words, format: TimeFormat): StoryEvent[] {
+  const { parcel, codes, problems } = story;
+  const booked: StoryEvent = {
+    key: "booked",
+    at: parcel.bookedAt,
+    view: "handoffs",
+    title: words.t("story.booked"),
+    lines: [parcel.contents],
+    marks: [],
+    href: null,
+    code: null,
+  };
+  return [
+    booked,
+    ...parcel.handoffs.map((one, index) => handoffEvent(one, index, words, format)),
+    ...[...(codes?.items ?? [])].reverse().map((one) => codeEvent(one, words, format)),
+    ...(problems ?? []).flatMap((one) => problemEvents(one, words)),
+  ]
+    .map((event, order) => ({ event, order }))
+    .sort((a, b) => b.event.at - a.event.at || b.order - a.order)
+    .map(({ event }) => event);
+}
+
+/** Who has it by our record, and since when. The seller until somebody takes it. */
+export function holderNow({ handoffs, bookedAt }: ParcelDetails, words: Words) {
+  const last = handoffs.at(-1);
+  return last
+    ? { name: describeParty(last.to, words), since: last.occurredAt }
+    : { name: words.t("party.seller"), since: bookedAt };
+}
+
+/** The server names the seller only inside the first hand-off. */
+export function sellerName({ handoffs }: ParcelDetails): string | null {
+  return handoffs.find(({ from }) => from.kind === "SELLER")?.from.organisation ?? null;
+}
+
+const LIVE = new Set(["issued", "pushed", "armed"]);
+const REPLACEABLE = new Set([...LIVE, "locked", "expired"]);
+
+export const canSendAgain = ({ status, isReplaced }: CodeRecord) => !isReplaced && LIVE.has(status);
+export const canReplace = ({ status, isReplaced }: CodeRecord) =>
+  !isReplaced && REPLACEABLE.has(status);
+
+const CAN_TAKE_IN = new Set(["RETURNING", "EXPIRED"]);
+export const canTakeIn = ({ status }: ParcelDetails) => CAN_TAKE_IN.has(status);
+export const isUnsettled = ({ status }: Problem) => status !== "resolved";

@@ -14,6 +14,9 @@ import { registrationScreen } from "./registration";
 import { registrationStatusScreen } from "./registrationStatus";
 import { returnsScreen } from "./returns";
 import { signInScreen } from "./signIn";
+import { approvalScreen, approvalsScreen } from "../staff/approvals";
+import { dashboardScreen } from "../staff/dashboard";
+import { findScreen, staffParcelScreen } from "../staff/parcels";
 import { problemScreen, problemsScreen } from "../staff/problems";
 import type { DemoScreen, DemoState } from "./types";
 
@@ -36,6 +39,11 @@ export const demoScreens = {
   E1: organisationScreen,
   problems: problemsScreen,
   problem: problemScreen,
+  find: findScreen,
+  staffParcel: staffParcelScreen,
+  approvals: approvalsScreen,
+  approval: approvalScreen,
+  dashboard: dashboardScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -56,10 +64,18 @@ interface Target {
   state?: string;
   /** The same address means another page to people who are not sellers. */
   isSellersOnly?: true;
+  /** Our own staff have a page of their own at an address that sellers use too. */
+  isStaffOnly?: true;
 }
 
 const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/problems$/, { id: "problems" }],
+  [/^\/find$/, { id: "find" }],
+  [/^\/dashboard$/, { id: "dashboard" }],
+  [/^\/parcels\/[^/]+$/, { id: "staffParcel", isStaffOnly: true }],
+  [/^\/approvals$/, { id: "approvals" }],
+  [/^\/approvals\/opening\/[^/]+$/, { id: "approval", state: "forYouPlace" }],
+  [/^\/approvals\/[^/]+$/, { id: "approval" }],
   [/^\/problems\/[^/]+$/, { id: "problem" }],
   [/^\/home$/, { id: "C1" }],
   [/^\/parcels$/, { id: "A2" }],
@@ -83,7 +99,11 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
 ];
 
 /** The screen that answers an address of the app. Null when the demo has none for it. */
-export function screenAt(path: string): Target | null {
+export function screenAt(path: string, isStaff = false): Target | null {
   const [address = ""] = path.split("?");
-  return addresses.find(([pattern]) => pattern.test(address))?.[1] ?? null;
+  return (
+    addresses.find(
+      ([pattern, target]) => pattern.test(address) && (isStaff || !target.isStaffOnly),
+    )?.[1] ?? null
+  );
 }

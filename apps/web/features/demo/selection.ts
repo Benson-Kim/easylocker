@@ -1,5 +1,5 @@
 import type { PageId } from "../../lib/navigation/entries";
-import { isPageId } from "../../lib/navigation/menu";
+import { isOurStaff, isPageId } from "../../lib/navigation/menu";
 import { currentOrganisation } from "../shell/model";
 import { PERSON_IDS, type PersonId, sampleSession } from "./sampleData";
 import { DEMO_SCREEN_IDS, type DemoScreenId, demoScreens, screenAt, screenState } from "./screens";
@@ -61,7 +61,10 @@ const isSeller = ({ person, organisation }: DemoSelection) =>
 
 /** Turns an address inside the app into one inside the preview. */
 export function resolveInPreview(selection: DemoSelection, path: string): string {
-  const target = screenAt(path);
+  const { permissions } = currentOrganisation(
+    sampleSession(selection.person, selection.organisation),
+  );
+  const target = screenAt(path, isOurStaff(permissions));
   if (target && (!target.isSellersOnly || isSeller(selection))) {
     const { id } = target;
     const wasOffline = selection.screen?.state === "offline" && "offline" in demoScreens[id].states;

@@ -1,0 +1,55 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMemo } from "react";
+
+import type { ApiClient } from "../../lib/api/client";
+import { approvalsAdapter } from "../approvals/adapter";
+import { ApprovalList } from "../approvals/ApprovalList";
+import { ApprovalPage } from "../approvals/ApprovalPage";
+import { requestFilterFrom, requestsHref } from "../approvals/model";
+import type { RequestGroup } from "../approvals/port";
+import { StaffPage } from "./StaffPage";
+import { storyReader } from "./storyReader";
+import type { Workspace } from "./WorkspaceContext";
+
+const usePort = (api: ApiClient, permissions: readonly string[]) =>
+  useMemo(() => approvalsAdapter(api, storyReader(permissions)), [api, permissions]);
+
+function List({ api, organisation, query }: Workspace & { query: Record<string, unknown> }) {
+  const router = useRouter();
+  const { permissions } = organisation;
+  return (
+    <ApprovalList
+      port={usePort(api, permissions)}
+      filter={requestFilterFrom(query, permissions.includes("locations.activate"))}
+      onFilter={(filter) => router.replace(requestsHref(filter))}
+    />
+  );
+}
+
+export function ApprovalsPage({ query }: { query: Record<string, unknown> }) {
+  return (
+    <StaffPage page="approvals">{(workspace) => <List {...workspace} query={query} />}</StaffPage>
+  );
+}
+
+interface OneProps {
+  group: RequestGroup;
+  requestId: string;
+}
+
+function One({ api, organisation, group, requestId }: Workspace & OneProps) {
+  return (
+    <ApprovalPage
+      key={requestId}
+      port={usePort(api, organisation.permissions)}
+      group={group}
+      requestId={requestId}
+    />
+  );
+}
+
+export function OneApprovalPage(props: OneProps) {
+  return <StaffPage page="approvals">{(workspace) => <One {...workspace} {...props} />}</StaffPage>;
+}

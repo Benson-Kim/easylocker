@@ -44,7 +44,7 @@ export function MenuList({ entries, current, badges = {}, onSelect }: MenuListPr
                   <span className={styles.badge} aria-hidden>
                     {badge.short}
                   </span>
-                  <span className={styles.unseen}>{badge.words}</span>
+                  <span className={styles.unseen}>{` ${badge.words}`}</span>
                 </>
               ) : null}
             </RouteLink>

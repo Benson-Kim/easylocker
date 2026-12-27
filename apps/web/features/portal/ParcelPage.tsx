@@ -1,17 +1,27 @@
 "use client";
 
 import { pages } from "../../lib/navigation/entries";
-import { canOpen } from "../../lib/navigation/menu";
+import { canOpen, isOurStaff } from "../../lib/navigation/menu";
 import { switches } from "../../lib/switches";
 import { ParcelDetail } from "../parcel-detail/ParcelDetail";
 import { labelHref, likeHref } from "./model";
 import { Permitted } from "./Permitted";
+import { StaffParcelPage } from "./StaffParcelPage";
 import { useWorkspace } from "./WorkspaceContext";
 
-export function ParcelPage({ parcelId }: { parcelId: string }) {
+export interface ParcelPageProps {
+  parcelId: string;
+  /** An approval that waits to be used, for our own staff. */
+  approvalId?: string | null;
+}
+
+export function ParcelPage({ parcelId, approvalId = null }: ParcelPageProps) {
   const { parcelDetail, online, organisation } = useWorkspace();
   const { permissions } = organisation;
   const canBook = permissions.includes("parcels.book");
+  if (isOurStaff(permissions)) {
+    return <StaffParcelPage parcelId={parcelId} approvalId={approvalId} />;
+  }
   return (
     <Permitted page="parcels">
       <ParcelDetail

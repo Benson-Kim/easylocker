@@ -13,6 +13,8 @@ export interface DecisionOptions<Input, Answer> {
   write: (input: Input, key: string) => Promise<Answer>;
   /** What the decision is about. Null for making something new, which has nothing to look up. */
   record: RecordState<{ asOf: number; version: number }> | null;
+  /** What changes when the decision was made, for a decision that leaves the record's own version. */
+  version?: number | null;
   onDone?: (answer: Answer, input: Input) => void;
 }
 
@@ -51,7 +53,7 @@ export function useDecision<Input, Answer>(options: DecisionOptions<Input, Answe
   }, [isRightsLost, onRightsLost]);
 
   const known = record?.state.kind === "ready" ? record.state : null;
-  const version = known?.value.version ?? null;
+  const version = options.version === undefined ? (known?.value.version ?? null) : options.version;
   const lost = (): LostOutcome | null => {
     if (lostAt === null || record?.isLoading) return null;
     if (version === null || known?.isRefreshFailed) return "stillUnknown";

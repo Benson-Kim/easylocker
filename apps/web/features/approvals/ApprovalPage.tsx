@@ -1,0 +1,297 @@
+"use client";
+
+import { CheckOutlined, CloseOutlined, WarningOutlined } from "@ant-design/icons";
+import { Button } from "antd";
+import { useCallback, useMemo } from "react";
+
+import { ButtonLink } from "../../components/ButtonLink";
+import { DetailList } from "../../components/DetailList";
+import { Notice } from "../../components/Notice";
+import { Section } from "../../components/Section";
+import { DecisionDialog } from "../../components/staff/DecisionDialog";
+import { DecisionNews } from "../../components/staff/DecisionNews";
+import { OffWhy } from "../../components/staff/OffWhy";
+import { RecordPage } from "../../components/staff/RecordPage";
+import styles from "../../components/staff/Staff.module.css";
+import { useStaff } from "../../components/staff/StaffContext";
+import { useDecision } from "../../components/staff/useDecision";
+import { useRecord } from "../../components/staff/useRecord";
+import { momentWords } from "../../components/staff/words";
+import { useNow } from "../../lib/clock/ClockProvider";
+import { openingHoursLines } from "../../lib/format/openingHours";
+import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import { formatTrackingNumber } from "../../lib/format/values";
+import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import { parcelHref, placeHref } from "../../lib/navigation/staffPaths";
+import { missingWords } from "../places/words";
+import { storyEvents } from "../staff-parcel/model";
+import type { ParcelStory } from "../staff-parcel/port";
+import { HolderNow, ParcelFacts, StoryLimits } from "../staff-parcel/StaffParcel";
+import { Story } from "../staff-parcel/Story";
+import { hasMovedSince, whyNotApprove } from "./model";
+import type { Answer, ApprovalsPort, PlaceFacts, RequestDetails, RequestGroup } from "./port";
+import { RequestTag } from "./RequestTag";
+
+export interface ApprovalPageProps {
+  port: ApprovalsPort;
+  group: RequestGroup;
+  requestId: string;
+}
+
+function ParcelEvidence({ story }: { story: ParcelStory }) {
+  const messages = useLanguage();
+  const format = useTimeFormat();
+  const { t } = messages;
+  const events = useMemo(() => storyEvents(story, messages, format), [story, messages, format]);
+  return (
+    <>
+      <p className={styles.strong}>{formatTrackingNumber(story.parcel.trackingNumber)}</p>
+      <HolderNow story={story} />
+      <ParcelFacts story={story} />
+      <Section title={t("story.title")}>
+        <Story events={events} />
+        <StoryLimits story={story} />
+        <ButtonLink href={parcelHref(story.parcel.id)}>{t("approval.evidence.parcel")}</ButtonLink>
+      </Section>
+    </>
+  );
+}
+
+function PlaceEvidence({ place, missing }: { place: PlaceFacts; missing: readonly string[] }) {
+  const messages = useLanguage();
+  const { t, language } = messages;
+  const hours = place.hours && openingHoursLines(place.hours, language);
+  return (
+    <>
+      <Notice
+        tone="attention"
+        Icon={WarningOutlined}
+        title={`${t("approval.evidence.missing")}: ${missingWords(missing, messages)}`}
+        body={t("approval.evidence.missingWarn")}
+      />
+      <DetailList
+        items={[
+          {
+            label: t("approval.evidence.address"),
+            value: [place.address, place.landmark, place.area].filter(Boolean).join(", "),
+          },
+          {
+            label: t("approval.evidence.hours"),
+            value: hours?.length
+              ? hours.map(({ days, hours: open }) => <div key={days}>{`${days}: ${open}`}</div>)
+              : t(hours ? "approval.evidence.noHours" : "staff.notKnown"),
+          },
+          {
+            label: t("approval.evidence.terms"),
+            value: place.terms
+              ? t("approval.evidence.termsValue", {
+                  parcels: place.terms.maxParcels,
+                  days: place.terms.maxDays,
+                })
+              : t("staff.notKnown"),
+          },
+        ]}
+      />
+      <ButtonLink href={placeHref(place.id)}>{t("approval.evidence.open")}</ButtonLink>
+    </>
+  );
+}
+
+type Asked = Omit<Answer, "key">;
+
+export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
+  const messages = useLanguage();
+  const { t } = messages;
+  const { online, onLoaded, isMe } = useStaff();
+  const format = useTimeFormat();
+  const now = useNow();
+  const load = useCallback(
+    (signal: AbortSignal) => port.load(group, requestId, signal),
+    [port, group, requestId],
+  );
+  const record = useRecord<RequestDetails>({ load, online, onLoaded });
+  const approve = useDecision<Asked, unknown>({
+    write: (answer, key) => port.approve(group, answer, key),
+    record,
+  });
+  const decline = useDecision<Asked, unknown>({
+    write: (answer, key) => port.decline(group, answer, key),
+    record,
+  });
+  const when = (at: number) => momentWords(at, format, messages);
+
+  return (
+    <RecordPage
+      record={record}
+      name={t("approval.name")}
+      back={{ href: "/approvals", label: t("nav.approvals") }}
+      head={(request) => ({
+        title: request.subjectName
+          ? t("approvals.about.open_named", { name: request.subjectName })
+          : t(`approvals.about.${request.about}`),
+        tag: <RequestTag request={request} />,
+      })}
+    >
+      {(request) => {
+        const { id, version, about, status, evidence, endsAt, askedAt } = request;
+        const isMine = isMe(request.askedBy);
+        const off = whyNotApprove(request, isMine, now);
+        const isOpen = status === "open" && off !== "over";
+        const answer = { id, version };
+        return (
+          <>
+            <DecisionNews
+              decision={approve}
+              done={{
+                title: t("approval.approve.done.title"),
+                body: t("approval.approve.done.body"),
+              }}
+            />
+            <DecisionNews
+              decision={decline}
+              done={{
+                title: t("approval.decline.done.title"),
+                body: t("approval.decline.done.body"),
+              }}
+            />
+            {isOpen && hasMovedSince(request, evidence) ? (
+              <Notice
+                tone="attention"
+                Icon={WarningOutlined}
+                title={t("approval.moved.title")}
+                body={t("approval.moved.body")}
+              />
+            ) : null}
+            <Section title={t("approval.evidence")}>
+              {evidence.kind === "parcel" ? <ParcelEvidence story={evidence.story} /> : null}
+              {evidence.kind === "place" ? (
+                <PlaceEvidence place={evidence.place} missing={request.missing} />
+              ) : null}
+              {evidence.kind === "otherParcel" ||
+              evidence.kind === "notNamed" ||
+              evidence.kind === "unread" ? (
+                <OffWhy>{t(`approval.off.${evidence.kind}`)}</OffWhy>
+              ) : null}
+            </Section>
+            <Section title={t("approval.why")}>
+              <DetailList
+                items={[
+                  {
+                    label: t("approval.who"),
+                    value: t(isMine ? "staff.you" : "staff.colleague"),
+                  },
+                  { label: t("approval.asked"), value: when(askedAt) },
+                  { label: t("approval.reason"), value: request.reason },
+                  {
+                    label: t("approval.ends"),
+                    value: endsAt === null ? t("approvals.noEnd") : when(endsAt),
+                  },
+                ]}
+              />
+            </Section>
+            {request.answeredBy !== null ? (
+              <Section title={t("approval.answered")}>
+                <DetailList
+                  items={[
+                    {
+                      label: t("approval.answered.who"),
+                      value: t(isMe(request.answeredBy) ? "staff.you" : "staff.colleague"),
+                    },
+                    {
+                      label: t("approval.answered.when"),
+                      value:
+                        request.answeredAt === null
+                          ? t("staff.notKnown")
+                          : when(request.answeredAt),
+                    },
+                    ...(about === "open_place" || status === "declined"
+                      ? []
+                      : [
+                          {
+                            label: t("approval.answered.used"),
+                            value:
+                              request.usedAt === null
+                                ? t("approval.answered.notUsed")
+                                : when(request.usedAt),
+                          },
+                        ]),
+                  ]}
+                />
+                {about === "extra_code" &&
+                status === "approved" &&
+                evidence.kind === "parcel" &&
+                (isMine || isMe(request.answeredBy)) ? (
+                  <>
+                    <p>{t("approval.use.body")}</p>
+                    <ButtonLink
+                      type="primary"
+                      href={`${parcelHref(evidence.story.parcel.id)}?approval=${encodeURIComponent(id)}`}
+                    >
+                      {t("approval.use")}
+                    </ButtonLink>
+                  </>
+                ) : null}
+              </Section>
+            ) : null}
+            {status === "open" || off === "over" ? (
+              <Section title={t("approval.answer")}>
+                {off && off !== "answered" ? (
+                  <OffWhy>{t(`approval.off.${off}`)}</OffWhy>
+                ) : (
+                  <p>{t("approval.may")}</p>
+                )}
+                {isOpen ? (
+                  <div className={styles.pair}>
+                    {off === null ? (
+                      <Button
+                        icon={<CheckOutlined aria-hidden />}
+                        disabled={!online}
+                        onClick={approve.open}
+                      >
+                        {t("approval.approve")}
+                      </Button>
+                    ) : null}
+                    <Button
+                      icon={<CloseOutlined aria-hidden />}
+                      disabled={!online}
+                      onClick={decline.open}
+                    >
+                      {t(isMine ? "approval.takeBack" : "approval.decline")}
+                    </Button>
+                  </div>
+                ) : null}
+              </Section>
+            ) : null}
+            <DecisionDialog
+              decision={approve}
+              title={t(`approval.approve.title.${about}`)}
+              consequence={{
+                changes: [
+                  t(`approval.approve.change.${about}`),
+                  ...(endsAt === null ? [] : [t("approval.approve.once", { when: when(endsAt) })]),
+                ],
+                stays: [t(`approval.approve.stay.${about}`)],
+                told: [t("approval.told")],
+              }}
+              safe={t("approval.back")}
+              confirm={t("approval.approve")}
+              onConfirm={() => approve.send(answer)}
+            />
+            <DecisionDialog
+              decision={decline}
+              title={t(isMine ? "approval.takeBack.title" : "approval.decline.title")}
+              consequence={{
+                changes: [t(isMine ? "approval.takeBack.change" : "approval.decline.change")],
+                stays: [t("approval.decline.stay")],
+                told: isMine ? [t("staff.happen.nobody")] : [t("approval.told")],
+              }}
+              safe={t("approval.back")}
+              confirm={t(isMine ? "approval.takeBack" : "approval.decline")}
+              onConfirm={() => decline.send(answer)}
+            />
+          </>
+        );
+      }}
+    </RecordPage>
+  );
+}

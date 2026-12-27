@@ -42,6 +42,8 @@ export interface Workspace {
   online: boolean;
   filters: ParcelFilters;
   setFilters: (filters: ParcelFilters) => void;
+  /** What our own staff typed in the top bar. Kept here because an address is kept by browsers. */
+  lookingFor: { text: string; turn: number };
   onSynced: (asOf: number) => void;
   collectionArea: CollectionArea;
   /** What was just done to a recipient, for the list to say once. */

@@ -7,10 +7,11 @@ import { useMemo, useState } from "react";
 
 import { HrefProvider } from "../../components/RouteLink";
 import { ClockProvider } from "../../lib/clock/ClockProvider";
-import { closedPages } from "../../lib/navigation/entries";
+import { closedPages, FIND_PATH } from "../../lib/navigation/entries";
 import { canOpen, menuFor } from "../../lib/navigation/menu";
 import { BookingConflict } from "../booking-edit/BookingConflict";
 import { noFilters } from "../parcels/model";
+import { FindBar } from "../find/FindBar";
 import { ParcelList } from "../parcels/ParcelList";
 import { PaymentStatus } from "../payment/PaymentStatus";
 import { AppShell } from "../shell/AppShell";
@@ -113,6 +114,13 @@ function ScreenPreview({ selection, id, state }: ScreenPreviewProps) {
             sync={sync}
             currentPage={menuPage}
             closedPages={person ? closedPages : []}
+            {...(person
+              ? {
+                  tools: (
+                    <FindBar onFind={() => router.push(resolveInPreview(selection, FIND_PATH))} />
+                  ),
+                }
+              : {})}
             onOpenRefused={() => router.push(resolveInPreview(selection, "/drafts"))}
             switchOrganisation={(organisation) => go({ organisation })}
             signOut={() => go({ screen: null, place: "signedOut" })}

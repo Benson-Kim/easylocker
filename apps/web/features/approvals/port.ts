@@ -1,0 +1,82 @@
+import type { ParcelStory } from "../staff-parcel/port";
+
+export const REQUEST_STATUSES = ["open", "approved", "used", "declined", "lapsed"] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+/** What two people agree to. Opening a place is asked for elsewhere on the server. */
+export type RequestAbout = "extra_code" | "take_custody" | "open_place";
+/** The two kinds of requests that the server lists apart. */
+export type RequestGroup = "parcels" | "places";
+
+export interface Request {
+  id: string;
+  version: number;
+  about: RequestAbout;
+  subjectId: string;
+  /** Only a place has a name here. */
+  subjectName: string | null;
+  reason: string;
+  status: RequestStatus;
+  askedBy: string;
+  askedAt: number;
+  /** After this nobody can answer or use it. Null when it has no end. */
+  endsAt: number | null;
+  answeredBy: string | null;
+  answeredAt: number | null;
+  usedAt: number | null;
+  /** False once what it is about is no longer as it was when it was asked. */
+  stillApplies: boolean;
+  /** The records a place would open without. */
+  missing: readonly string[];
+}
+
+export interface PlaceFacts {
+  id: string;
+  name: string;
+  kind: string;
+  status: string;
+  address: string;
+  area: string;
+  landmark: string | null;
+  hours: readonly { weekday: number; opens: string; closes: string }[] | null;
+  terms: { maxParcels: number; maxDays: number } | null;
+}
+
+/**
+ * What the answer has to rest on. The server names only the id of a code, so the parcel is taken from
+ * what the asker wrote and believed only once that parcel turns out to have this very code.
+ */
+export type Evidence =
+  | { kind: "parcel"; story: ParcelStory }
+  | { kind: "place"; place: PlaceFacts }
+  | { kind: "notNamed" }
+  | { kind: "otherParcel" }
+  | { kind: "unread" };
+
+export interface RequestDetails extends Request {
+  asOf: number;
+  evidence: Evidence;
+}
+
+export interface RequestPage {
+  asOf: number;
+  requests: readonly Request[];
+  nextCursor: string | null;
+}
+
+export interface RequestFilter {
+  group: RequestGroup;
+  status: RequestStatus;
+}
+
+export interface Answer {
+  id: string;
+  version: number;
+}
+
+/** Every call rejects with ApiFailure. */
+export interface ApprovalsPort {
+  list: (filter: RequestFilter, cursor: string | null, signal: AbortSignal) => Promise<RequestPage>;
+  load: (group: RequestGroup, id: string, signal: AbortSignal) => Promise<RequestDetails>;
+  approve: (group: RequestGroup, answer: Answer, key: string) => Promise<unknown>;
+  decline: (group: RequestGroup, answer: Answer, key: string) => Promise<unknown>;
+}

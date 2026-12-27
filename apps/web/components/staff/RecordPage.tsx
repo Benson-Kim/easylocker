@@ -28,7 +28,8 @@ export interface RecordHead {
 
 export interface RecordPageProps<Value extends { asOf: number }> {
   record: RecordState<Value>;
-  back: { href: string; label: string };
+  /** The page this one was opened from. A page of the menu has none. */
+  back?: { href: string; label: string };
   /** The kind of record, such as "This problem", for the pages that have no record to show. */
   name: string;
   head: (value: Value) => RecordHead;
@@ -47,7 +48,7 @@ export function RecordPage<Value extends { asOf: number }>(props: RecordPageProp
     return (
       <>
         <Announcement>{t("staff.loading")}</Announcement>
-        <PageHeader title={name} back={back} detail={<p>{t("staff.loading")}</p>} />
+        <PageHeader title={name} {...(back ? { back } : {})} detail={<p>{t("staff.loading")}</p>} />
         <div aria-hidden>
           <Skeleton active={false} title={false} paragraph={{ rows: 6 }} />
         </div>
@@ -60,16 +61,18 @@ export function RecordPage<Value extends { asOf: number }>(props: RecordPageProp
         Icon={FileUnknownOutlined}
         title={t("staff.notThere.title")}
         actions={
-          <ButtonLink type="primary" href={back.href}>
-            {back.label}
-          </ButtonLink>
+          back ? (
+            <ButtonLink type="primary" href={back.href}>
+              {back.label}
+            </ButtonLink>
+          ) : null
         }
       >
         <p>{t("staff.notThere.body")}</p>
       </StateMessage>
     ) : (
       <>
-        <BackLink {...back} />
+        {back ? <BackLink {...back} /> : null}
         <FailureState
           failure={state.failure}
           title={t("staff.error.title")}
@@ -89,7 +92,7 @@ export function RecordPage<Value extends { asOf: number }>(props: RecordPageProp
       <Announcement>{""}</Announcement>
       <PageHeader
         title={title}
-        back={back}
+        {...(back ? { back } : {})}
         tag={tag}
         headingRef={headingRef}
         detail={

@@ -1,0 +1,239 @@
+// @vitest-environment happy-dom
+import type { GrantItem } from "@easylocker/contracts";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+import type { ApiClient } from "../../lib/api/client";
+import { createTimeFormat } from "../../lib/format/values";
+import { createTranslator } from "../../lib/i18n/translate";
+import { button, lost, press, refused, setScreen, type } from "../../lib/testing/page";
+import { staffElement, type StaffTesting } from "../../lib/testing/staff";
+import { code, disagreeing, parcel, story } from "../demo/staff/story";
+import { whatWasTyped } from "../find/model";
+import { codeRecords, staffParcelAdapter } from "./adapter";
+import { storyEvents } from "./model";
+import type { ParcelStory, StaffParcelPort } from "./port";
+import { StaffParcel } from "./StaffParcel";
+
+vi.mock("next/navigation", () => ({
+  useServerInsertedHTML: () => undefined,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/parcels/p",
+}));
+
+const port = {
+  load: vi.fn<StaffParcelPort["load"]>(),
+  sendAgain: vi.fn<StaffParcelPort["sendAgain"]>(),
+  replace: vi.fn<StaffParcelPort["replace"]>(),
+  askSecond: vi.fn<StaffParcelPort["askSecond"]>(),
+};
+
+async function open(
+  shown: ParcelStory = story,
+  options: StaffTesting & { approval?: string } = {},
+) {
+  port.load.mockResolvedValue(shown);
+  const { approval = null, ...staff } = options;
+  render(
+    staffElement(createElement(StaffParcel, { port, parcelId: "p", approvalId: approval }), staff),
+  );
+  await screen.findByText("Its story, newest first");
+}
+const dialog = async () => within(await screen.findByRole("dialog"));
+
+beforeEach(() => {
+  setScreen("wide");
+  vi.resetAllMocks();
+});
+afterEach(cleanup);
+
+describe("reading a parcel", () => {
+  test("a phone number is hidden until it is asked for", async () => {
+    await open();
+    expect(document.body.textContent).toContain("Ends in 412");
+    expect(document.body.textContent).not.toContain("0700 000 412");
+    await press(button("Show the number"));
+    expect(document.body.textContent).toContain("0700 000 412");
+  });
+
+  test("a record that waits for a decision is said first and keeps its place in the story", async () => {
+    await open(disagreeing);
+    expect(screen.getByText("1 record about this parcel waits for a decision")).toBeTruthy();
+    expect(screen.getByText("Waits for a decision")).toBeTruthy();
+  });
+
+  test("what could not be read is never shown as nothing", async () => {
+    await open({ ...story, codes: null, problems: null });
+    expect(screen.getByText(/^The codes of this parcel could not be read/)).toBeTruthy();
+    expect(screen.getByText(/^We could not check whether records disagree/)).toBeTruthy();
+  });
+
+  test("the story is newest first, and things of one minute keep the order they were recorded", () => {
+    const { t, plural, language } = createTranslator("en");
+    const at = parcel.bookedAt;
+    const [first] = parcel.handoffs;
+    if (!first) throw new Error("The sample parcel has hand-offs");
+    const handoffs = [
+      { ...first, movement: "COLLECT", occurredAt: at },
+      { ...first, movement: "TRANSFER", occurredAt: at },
+    ];
+    const events = storyEvents(
+      { ...story, codes: null, problems: null, parcel: { ...parcel, handoffs } },
+      { t, plural, language },
+      createTimeFormat("en", "Africa/Nairobi"),
+    );
+    expect(events.map(({ title }) => title)).toEqual([
+      "Passed on",
+      "Collected from the seller",
+      "Booked",
+    ]);
+  });
+
+  test("a hand-off heard of late says when, by our clock", async () => {
+    const late = parcel.handoffs.map((one) => ({ ...one, recordedAt: one.occurredAt + 7_200_000 }));
+    await open({ ...story, parcel: { ...parcel, handoffs: late } });
+    expect(screen.getAllByText("Heard late")).toHaveLength(2);
+  });
+});
+
+describe("codes", () => {
+  test("only the newest code of a hand-off can be acted on, and never without the permission", async () => {
+    await open();
+    expect(screen.getAllByRole("button", { name: "Make a new code" })).toHaveLength(1);
+    cleanup();
+    await open(story, { without: ["access_grants.manage"] });
+    expect(screen.queryByRole("button", { name: /code/ })).toBeNull();
+  });
+
+  test("a new code needs a reason, says the old one may still work, and is asked for once", async () => {
+    await open();
+    port.replace.mockResolvedValue(null);
+    await press(button("Make a new code"));
+    const asked = await dialog();
+    expect(asked.getByText(/without a network may accept the old code/)).toBeTruthy();
+    await press(asked.getByRole("button", { name: "Make and send it" }));
+    expect(asked.getByText("Choose one first.")).toBeTruthy();
+    expect(port.replace).not.toHaveBeenCalled();
+    fireEvent.click(asked.getByRole("radio", { name: "Someone else saw it" }));
+    await press(asked.getByRole("button", { name: "Make and send it" }));
+    expect(port.replace).toHaveBeenCalledExactlyOnceWith(
+      {
+        codeId: code.id,
+        version: code.version,
+        reason: "seen_by_others",
+        isPersonChecked: false,
+        approvalId: null,
+      },
+      expect.any(String),
+    );
+  });
+
+  test("when it takes two people the first one asks, and names the parcel for the second", async () => {
+    await open();
+    port.replace.mockRejectedValue(refused(409, "two_people_needed"));
+    port.askSecond.mockResolvedValue({ approvalId: "a" });
+    await press(button("Make a new code"));
+    const asked = await dialog();
+    fireEvent.click(asked.getByRole("radio", { name: "It is locked after wrong tries" }));
+    await press(asked.getByRole("button", { name: "Make and send it" }));
+    await press(asked.getByRole("button", { name: "Ask a second person" }));
+    type("Why is one more code right?", "Called them back.");
+    const second = screen.getAllByRole("button", { name: "Ask a second person" }).at(-1);
+    if (!second) throw new Error("The second question is open");
+    await press(second);
+    expect(port.askSecond).toHaveBeenCalledWith(
+      {
+        kind: "extra_code",
+        subjectId: code.id,
+        reason: "Parcel 6923\u00a02321\u00a024075. Called them back.",
+      },
+      expect.any(String),
+    );
+    expect(await screen.findByText("A second person has to answer now")).toBeTruthy();
+  });
+
+  test("after a lost answer a newer code tells that it moved, though the parcel did not", async () => {
+    await open();
+    port.replace.mockRejectedValue(lost());
+    await press(button("Make a new code"));
+    const asked = await dialog();
+    fireEvent.click(asked.getByRole("radio", { name: "It does not work" }));
+    await press(asked.getByRole("button", { name: "Make and send it" }));
+    port.load.mockResolvedValue({
+      ...story,
+      codes: {
+        items: [
+          { ...code, id: "new", turn: 3 },
+          { ...code, version: 4 },
+        ],
+        hasMore: false,
+      },
+    });
+    await press(asked.getByRole("button", { name: "See what happened" }));
+    expect(await screen.findByText("The record changed after you asked")).toBeTruthy();
+  });
+
+  test("an approval from the address is sent with the code, for the server to judge", async () => {
+    await open(story, { approval: "approval-1" });
+    port.replace.mockResolvedValue(null);
+    await press(button("Make a new code"));
+    const asked = await dialog();
+    fireEvent.click(asked.getByRole("radio", { name: "It does not work" }));
+    await press(asked.getByRole("button", { name: "Make and send it" }));
+    expect(port.replace.mock.calls[0]?.[0].approvalId).toBe("approval-1");
+  });
+});
+
+describe("reading from the server", () => {
+  const grant: GrantItem = {
+    id: "g",
+    parcel_id: "p",
+    version: 1,
+    purpose: "handover",
+    leg_id: "leg",
+    generation: 1,
+    status: "issued",
+    held_by: "recipient",
+    wrong_tries: 0,
+    wrong_tries_allowed: 5,
+    created_at: "2026-12-24T06:00:00Z",
+    expires_at: "2026-12-27T06:00:00Z",
+  };
+
+  test("a code counts as replaced only by a later one of the same hand-off", () => {
+    const codes = codeRecords([
+      { ...grant, id: "b", generation: 2 },
+      { ...grant, id: "a" },
+      { ...grant, id: "other", purpose: "return" },
+    ]);
+    expect(codes.map(({ id, isReplaced }) => [id, isReplaced])).toEqual([
+      ["b", false],
+      ["a", true],
+      ["other", false],
+    ]);
+  });
+
+  test("asking for a second person is told apart from being the first", async () => {
+    const write = () => Promise.reject(refused(409, "second_person_needed"));
+    const api = { read: vi.fn(), write } as unknown as ApiClient;
+    const made = staffParcelAdapter(api, { seesCodes: true, seesProblems: true }).replace(
+      { codeId: "g", version: 1, reason: "expired", isPersonChecked: true, approvalId: null },
+      "key",
+    );
+    await expect(made).rejects.toMatchObject({ problem: { code: "two_people_needed" } });
+  });
+});
+
+test.each([
+  ["6923 2321 24075", "tracking"],
+  ["6923 2321 24057", "mistyped"],
+  ["692323212407", "mistyped"],
+  ["0700 000 412", "phone"],
+  ["+254700000412", "phone"],
+  ["0412", "phone"],
+  ["Achieng", "other"],
+  ["E7K4 MQ29", "other"],
+])("%s is taken for %s", (text, wanted) => {
+  expect(whatWasTyped(text)).toBe(wanted);
+});
