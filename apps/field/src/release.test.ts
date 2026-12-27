@@ -83,7 +83,7 @@ test("the demo starts from its own file and cannot open the way into the real ap
 });
 
 const { expo } = JSON.parse(readFileSync(join(APP, "app.json"), "utf8")) as {
-  expo: { name: string; android: { package: string } };
+  expo: { name: string; android: { package: string; blockedPermissions: string[] } };
 };
 
 async function configured(variant: string | undefined) {
