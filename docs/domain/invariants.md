@@ -115,6 +115,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I101 | A staff session that nobody used for an hour is over, whatever its length | `SessionAuthenticator._find`; `session.last_used_at`; `staff.idle_minutes` | `test_an_hour_without_use_ends_it`, `test_one_that_was_never_used_counts_from_its_start`, `test_sellers_and_riders_keep_theirs` | P07 |
 | I102 | Every role with the platform is given by two people, never to one of them, and `staff_request` says how each came about | `MemberCommands._require_first_colleague`, `_require_agreed`; `StaffRequest.approve`; CHECK `two_people` | `test_nobody_gives_themselves_a_role`, `test_a_role_is_given_when_a_second_person_agrees`, `test_the_first_administrator_brings_in_one_person_alone`, `test_two_first_colleagues_at_once_leave_one`, `test_an_invitation_that_one_person_sent_before_is_not_enough`, `test_it_makes_an_administrator_and_leaves_a_mark` | P07 |
 | I103 | One person is never both administrator and operations | `KEPT_APART`; `IdentityPolicy.keep_apart` under `Users.hold` | `test_one_person_is_not_both_administrator_and_operations`, `test_two_invitations_do_not_make_one_person_both` | P07 |
+| I104 | Every look of staff at parcels or saved recipients is on record, a search that finds nothing too, and never what was searched for | `DisclosureLog.listed`, `opened`, `searched_in_vain` | `test_every_search_that_finds_nothing_is_on_record`, `test_a_list_without_a_search_and_a_sellers_own_search_are_not` | P07 |
 
 ## Pilot rules
 
