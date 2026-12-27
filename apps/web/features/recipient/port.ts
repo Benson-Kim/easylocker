@@ -409,6 +409,11 @@ export interface RecipientPort {
   sellerPayment: () => Promise<SellerPayment>;
 
   reporting: () => Promise<Reporting>;
+  /**
+   * What became of a write that got no answer. `never` is a promise: the server has not taken it
+   * and will not, however late it arrives. Only then may the same thing be sent under a new key.
+   */
+  whatBecameOf: (key: string) => Promise<"done" | "never">;
   sendReport: (report: NewReport, key: string) => Promise<void>;
   myReport: () => Promise<MyReport>;
   addToReport: (note: { words: string; photos: readonly File[] }, key: string) => Promise<void>;

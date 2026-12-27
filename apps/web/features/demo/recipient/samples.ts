@@ -63,6 +63,8 @@ export interface Sample {
   /** The page is shown as it is after this was typed and sent. */
   typed?: Readonly<Record<string, string>>;
   photo?: () => File;
+  /** What became of a sending that got no answer. */
+  fate?: "done" | "never";
   position?: NonNullable<View["position"]>;
   isOffline?: boolean;
   isLoading?: boolean;
@@ -736,6 +738,7 @@ const justSent: Reporting = {
 };
 const WHAT_HAPPENED = said.first.words;
 const telling = { do: "send", kind: "WRONG_OR_EMPTY", words: WHAT_HAPPENED };
+const bagPhoto = () => new File(["bag"], "bag.jpg", { type: "image/jpeg" });
 const reports: Record<StatesOf<"report">, Sample> = {
   ready: reporting(nothingYet, { now: NOW }),
   delivered: reporting(handedOver),
@@ -763,6 +766,17 @@ const reports: Record<StatesOf<"report">, Sample> = {
   ),
   loading,
   error: reporting(handedOver, { typed: telling, writes: { sendReport: failed } }),
+  photosFailed: reporting(handedOver, {
+    typed: telling,
+    photo: bagPhoto,
+    writes: { sendReport: failed },
+  }),
+  noAnswer: reporting(handedOver, {
+    typed: telling,
+    photo: bagPhoto,
+    fate: "never",
+    writes: { sendReport: () => new RecipientFailure("noAnswer", REFERENCE) },
+  }),
   offline: away(
     reporting(handedOver, {
       step: { about: "WRONG_OR_EMPTY" },

@@ -1,15 +1,34 @@
 import type { AnyPage, Shown } from "./page";
-import { Actions, CallUs, Go, Icon, Mark, Reference, Rich, Tag } from "./parts";
+import { Actions, CallUs, Go, Icon, Mark, Note, Reference, Rich, Tag } from "./parts";
 import { listFailed } from "./pages/realSms";
 import { refusalUnknown } from "./pages/refuse";
 import type { RecipientFailure } from "./port";
 import { statusTag } from "./statusTag";
 import type { View } from "./view";
 
+/** Asks what became of a sending instead of repeating it. */
+export const CHECK = "check";
+export const CHECKED = "checked";
+export const PHOTOS_SENT = "photosSent";
+
+/** Said above the form, which has everything in it again except the photos. */
+export function notSent(page: AnyPage, reference: string | null, { words, now }: View) {
+  const [title, body] = page.failed?.save ?? ["failed.save.title", "failed.save.body"];
+  return (
+    <>
+      <Note tone="failed" icon="failed" title={words.t(title)} isNews>
+        <p>{words.t(body)}</p>
+      </Note>
+      {reference === null ? null : <Reference code={reference} at={now} words={words} />}
+    </>
+  );
+}
+
 /** Sends again what was typed, under the same key, so that nothing happens twice. */
 function SendAgain({ view, label }: { view: View; label: "again" | "checkAgain" }) {
   const { attempt, key, words } = view;
   if (!attempt) return null;
+  const { photos = 0 } = attempt;
   return (
     <form className="col" method="post">
       <input type="hidden" name="key" value={key} />
@@ -18,7 +37,18 @@ function SendAgain({ view, label }: { view: View; label: "again" | "checkAgain" 
           <input key={`${name} ${value}`} type="hidden" name={name} value={value} />
         )),
       )}
-      <button className="btn main" type="submit" name="do" value={attempt.action}>
+      {photos > 0 ? (
+        <>
+          <input type="hidden" name={CHECKED} value={attempt.action} />
+          <input type="hidden" name={PHOTOS_SENT} value={photos} />
+        </>
+      ) : null}
+      <button
+        className="btn main"
+        type="submit"
+        name="do"
+        value={photos > 0 ? CHECK : attempt.action}
+      >
         <Icon name="again" />
         <span>{words.t(label)}</span>
       </button>

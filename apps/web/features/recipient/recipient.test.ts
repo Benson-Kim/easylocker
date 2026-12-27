@@ -338,6 +338,103 @@ describe("a report", () => {
   });
 });
 
+describe("a report with photos that did not get through", () => {
+  const reporting = () =>
+    Promise.resolve({ open: null, seller: "Njeri", handedOver: null, daysSinceCollected: null });
+  const photo = () => new File(["x"], "bag.jpg", { type: "image/jpeg" });
+  const sent = (photos = photo()) => ({
+    do: "send",
+    key: "first-key",
+    kind: "DAMAGED",
+    words: "It is wet.",
+    photos,
+  });
+  const hidden = (html: string) => {
+    const fields = html.matchAll(/<input type="hidden" name="(\w+)" value="([^"]*)"/g);
+    return Object.fromEntries([...fields].map(([, name = "", value = ""]) => [name, value]));
+  };
+  const failing = (kind: "failed" | "noAnswer") =>
+    vi
+      .fn<RecipientPort["sendReport"]>()
+      .mockRejectedValueOnce(new RecipientFailure(kind, "E7K4MQ29"))
+      .mockResolvedValue();
+
+  test("comes back as a form with its words, a new key, and a plain word about the photos", async () => {
+    const sendReport = failing("failed");
+    const port = as("owner", { reporting, sendReport });
+    const { html, answer } = await open("report", { port, fields: sent() });
+    expect(answer.status).toBe(200);
+    expect(words(html)).toContain("We could not send your report");
+    expect(words(html)).toContain("Choose your photos again");
+    expect(words(html)).toContain("E7K4");
+    expect(html).toContain("It is wet.</textarea>");
+    expect(html).toContain('type="file"');
+    expect(hidden(html).key).toBe("new-key");
+  });
+
+  test("whose answer was lost is asked about, and never sent again without its photos", async () => {
+    const sendReport = failing("noAnswer");
+    const whatBecameOf = vi.fn<RecipientPort["whatBecameOf"]>().mockResolvedValue("done");
+    const port = as("owner", { reporting, sendReport, whatBecameOf });
+    const lost = await open("report", { port, fields: sent() });
+    expect(words(lost.html)).toContain("We do not know yet if this was saved");
+    const again = { ...hidden(lost.html), do: "check" };
+    expect(again).toMatchObject({ key: "first-key", words: "It is wet.", photosSent: "1" });
+    expect(lost.html).toContain('value="check"');
+    const { answer } = await open("report", { port, fields: again });
+    expect(whatBecameOf).toHaveBeenCalledWith("first-key");
+    expect(answer.headers.get("location")).toBe("/my-parcel/report?step=sent");
+    expect(sendReport).toHaveBeenCalledTimes(1);
+  });
+
+  test("gets a new key only when the server will never take the first one", async () => {
+    const sendReport = failing("noAnswer");
+    const whatBecameOf = vi.fn<RecipientPort["whatBecameOf"]>().mockResolvedValue("never");
+    const port = as("owner", { reporting, sendReport, whatBecameOf });
+    const lost = await open("report", { port, fields: sent() });
+    const { html } = await open("report", {
+      port,
+      fields: { ...hidden(lost.html), do: "check" },
+    });
+    expect(words(html)).toContain("Choose your photos again");
+    expect(html).toContain("It is wet.</textarea>");
+    expect(hidden(html)).toMatchObject({ key: "new-key", kind: "DAMAGED" });
+    expect(hidden(html)).not.toHaveProperty("photosSent");
+  });
+
+  test("stays unknown, under its first key, while nobody can say", async () => {
+    const whatBecameOf = vi
+      .fn<RecipientPort["whatBecameOf"]>()
+      .mockRejectedValue(new RecipientFailure("failed"));
+    const port = as("owner", { reporting, sendReport: failing("noAnswer"), whatBecameOf });
+    const lost = await open("report", { port, fields: sent() });
+    const { html } = await open("report", {
+      port,
+      fields: { ...hidden(lost.html), do: "check" },
+    });
+    expect(words(html)).toContain("We do not know yet if this was saved");
+    expect(hidden(html)).toMatchObject({ key: "first-key", photosSent: "1" });
+  });
+
+  test("without photos is sent again as it was", async () => {
+    const sendReport = failing("noAnswer");
+    const port = as("owner", { reporting, sendReport });
+    const plain = { do: "send", key: "first-key", kind: "DAMAGED", words: "It is wet." };
+    const lost = await open("report", { port, fields: plain });
+    await open("report", { port, fields: { ...hidden(lost.html), do: "send" } });
+    expect(sendReport.mock.calls[1]).toEqual(sendReport.mock.calls[0]);
+  });
+
+  test("says so too when only a field was wrong", async () => {
+    const { html } = await open("report", {
+      port: as("owner", { reporting, sendReport: vi.fn() }),
+      fields: { ...sent(), words: " " },
+    });
+    expect(html).toContain('aria-invalid="true"');
+    expect(words(html)).toContain("Choose your photos again");
+  });
+});
+
 describe("the tracking page", () => {
   const show = async (more: Partial<Parcel>) =>
     (await open("parcel", { port: as("owner", { parcel: () => Promise.resolve(parcel(more)) }) }))

@@ -840,6 +840,8 @@ export const messagesEn = {
   "photos.ready.body": "We made them smaller and left out where they were taken.",
   "photos.asItWas": "Your photos go as they are",
   "photos.place": "A photo can carry with it where it was taken.",
+  "photos.again": "Choose your photos again",
+  "photos.again.body": "They did not stay with this page. What you typed did.",
   "photos.kind": "We cannot open this file",
   "photos.kind.body": "{name} was not added. Send a photo, or send without it.",
   "report.send": "Send my report",
@@ -869,8 +871,7 @@ export const messagesEn = {
   "report.open.add": "Add to my report",
   "report.open.see": "See it",
   "report.failed.title": "We could not send your report",
-  "report.failed.body":
-    "What you typed is kept on this page. Please send it again. Photos have to be chosen again.",
+  "report.failed.body": "What you typed is kept on this page. Please send it again.",
   "report.offline": "Your report was not sent. What you typed is still on this page.",
   "mine.OPEN": "Not read yet",
   "mine.IN_PROGRESS": "Being worked on",

@@ -108,6 +108,7 @@ export const myReportPage = definePage<MyReport>({
     load: ["mine.failed.title", "mine.failed.body"],
     save: ["mine.failed.save", "report.failed.body"],
   },
+  leadsTo: { add: { go: "myReport" } },
   acts: { add, settle: answering(true), disagree: answering(false) },
   show: (report, view) => {
     const { words, now } = view;

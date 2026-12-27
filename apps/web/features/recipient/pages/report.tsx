@@ -50,6 +50,8 @@ function choose({ form, view }: Asked): Promise<Outcome> {
   });
 }
 
+const TO_SENT = { go: "report", step: { step: "sent" } } as const;
+
 async function send({ port, form, key, view }: Asked): Promise<Outcome> {
   const { t } = view.words;
   const kind = kindIn(form.text("kind")) ?? "OTHER";
@@ -59,7 +61,7 @@ async function send({ port, form, key, view }: Asked): Promise<Outcome> {
   const problem = photoProblem(photos);
   if (problem) return { problem };
   await port.sendReport({ kind, words, trouble: null, mpesaNumber: null, photos }, key);
-  return { go: "report", step: { step: "sent" } };
+  return TO_SENT;
 }
 
 async function sendPayment({ port, form, key, view }: Asked): Promise<Outcome> {
@@ -257,6 +259,7 @@ export const reportPage = definePage<Reporting>({
   offline: (_, { words }) => words.runs("report.offline"),
   failed: { save: ["report.failed.title", "report.failed.body"] },
   acts: { choose, send, sendPayment, notMine },
+  leadsTo: { send: TO_SENT },
   show: (reporting, view) => {
     const { step, attempt } = view;
     if (step.step === "sent") {

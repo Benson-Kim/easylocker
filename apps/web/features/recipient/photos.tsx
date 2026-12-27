@@ -37,6 +37,11 @@ export function PhotoField({ view: { words, attempt } }: { view: View }) {
       <label htmlFor="photos">
         {t("photos")} <span className="quiet">{t("photos.optional", { count: MOST_PHOTOS })}</span>
       </label>
+      {attempt?.photos ? (
+        <Note tone="attention" icon="picture" title={t("photos.again")}>
+          <p>{t("photos.again.body")}</p>
+        </Note>
+      ) : null}
       {notes.map(([why, title, body]) => (
         <Note
           key={why}

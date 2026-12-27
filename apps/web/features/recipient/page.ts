@@ -46,6 +46,8 @@ export interface Page<Data> {
   offline: (data: Data, view: View) => readonly Run[];
   failed?: { load?: Said; save?: Said };
   acts?: Readonly<Record<string, Act>>;
+  /** Where an act with photos leads, for when only its answer was lost. */
+  leadsTo?: Readonly<Record<string, { go: PageId; step?: Step }>>;
   /** Acts that a browser may do that opened the link and has not given the digits. */
   readerActs?: readonly string[];
 }

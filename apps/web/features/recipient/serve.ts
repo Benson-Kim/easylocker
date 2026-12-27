@@ -1,10 +1,11 @@
 import { excess } from "../../lib/format/limits";
 import type { Language } from "../../lib/i18n/translate";
-import { failurePage } from "./failures";
+import { CHECK, CHECKED, failurePage, notSent, PHOTOS_SENT } from "./failures";
 import { type AnyPage, type Form, type Outcome, type Shown, wrong } from "./page";
 import { pages } from "./pages";
 import { lockedPage, prove } from "./pages/find";
 import { checkPage, otherPhonePage } from "./pages/otherPhone";
+import { photosIn } from "./photos";
 import { RecipientFailure, type RecipientPort, type Standing } from "./port";
 import type { Attempt, PageId, Step, View } from "./view";
 import type { Run, Words } from "./words";
@@ -102,6 +103,45 @@ function failed(page: AnyPage, reason: unknown, view: View): Answer {
   };
 }
 
+/** The form as it was, once it is certain that nothing was sent. Only the photos are gone from it. */
+async function formAgain(page: AnyPage, view: View, port: RecipientPort, reference: string | null) {
+  const drawn = await show(page, view, port);
+  if (drawn.kind !== "page") return drawn;
+  const { shown } = drawn;
+  return { ...drawn, shown: { ...shown, news: notSent(page, reference, view) } };
+}
+
+/**
+ * A sending with photos cannot be repeated as it was, and without them it would be another report
+ * under the same key. So the server is asked what became of it, and the form comes back only when
+ * it was not taken and never will be.
+ */
+async function check(page: AnyPage, posted: Posted, view: View, port: RecipientPort) {
+  const { form, key, values } = posted;
+  const action = form.text(CHECKED);
+  const leadsTo = page.leadsTo?.[action];
+  if (!leadsTo) return go(page.id);
+  const about: readonly string[] = [CHECKED, PHOTOS_SENT];
+  const typed = Object.fromEntries(
+    Object.entries(values).filter(([name]) => !about.includes(name)),
+  );
+  const attempt = {
+    action,
+    values: typed,
+    photos: Number(form.text(PHOTOS_SENT)) || 0,
+    problem: null,
+  };
+  try {
+    if ((await port.whatBecameOf(key)) === "done") return go(leadsTo.go, leadsTo.step);
+    return await formAgain(page, { ...view, attempt }, port, null);
+  } catch (reason) {
+    if (!(reason instanceof RecipientFailure) || reason.kind === "notAvailable") throw reason;
+    // Asking failed, so what became of the sending is as unknown as before.
+    const stillUnknown = new RecipientFailure("noAnswer", reason.reference);
+    return failed(page, stillUnknown, { ...view, attempt, key });
+  }
+}
+
 async function act(page: AnyPage, posted: Posted, view: View, port: RecipientPort) {
   const { action, form, key } = posted;
   const asked = { port, form, key, view };
@@ -143,7 +183,13 @@ export async function answer(site: Site, visit: Visit): Promise<Answer> {
     const allowed = gate(page, standing, isProof ? "link" : actNeeds(page, action));
     if (!allowed) return go("find");
     if (allowed !== page) return await show(allowed, asIs, port);
-    const attempt: Attempt = { action, values, problem: null };
+    if (action === CHECK) return await check(page, posted, asIs, port);
+    const attempt: Attempt = {
+      action,
+      values,
+      photos: photosIn(posted.form).length,
+      problem: null,
+    };
     try {
       const outcome = await act(page, posted, { ...asIs, attempt, key }, port);
       if ("go" in outcome) return go(outcome.go, outcome.step, outcome.language ?? null);
@@ -151,6 +197,14 @@ export async function answer(site: Site, visit: Visit): Promise<Answer> {
       const wrong = { ...attempt, problem: outcome.problem };
       return await show(shownOn ?? page, { ...asIs, attempt: wrong }, port);
     } catch (reason) {
+      const isCertain = reason instanceof RecipientFailure && reason.kind === "failed";
+      if (isCertain && attempt.photos) {
+        try {
+          return await formAgain(page, { ...asIs, attempt }, port, reason.reference);
+        } catch {
+          return failed(page, reason, { ...asIs, attempt, key });
+        }
+      }
       return failed(page, reason, { ...asIs, attempt, key });
     }
   } catch (reason) {

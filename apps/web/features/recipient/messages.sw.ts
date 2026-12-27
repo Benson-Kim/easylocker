@@ -852,6 +852,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "photos.ready.body": "Tumezipunguza na kuondoa mahali zilipopigwa.",
   "photos.asItWas": "Picha zako zitatumwa jinsi zilivyo",
   "photos.place": "Picha inaweza kubeba mahali ilipopigwa.",
+  "photos.again": "Chagua picha zako tena",
+  "photos.again.body": "Hazikubaki kwenye ukurasa huu. Ulichoandika kimebaki.",
   "photos.kind": "Hatuwezi kufungua faili hii",
   "photos.kind.body": "{name} haikuongezwa. Tuma picha, au tuma bila hiyo.",
   "report.send": "Tuma ripoti yangu",
@@ -881,8 +883,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "report.open.add": "Ongeza kwenye ripoti yangu",
   "report.open.see": "Ione",
   "report.failed.title": "Hatukuweza kutuma ripoti yako",
-  "report.failed.body":
-    "Ulichoandika kimehifadhiwa kwenye ukurasa huu. Tafadhali itume tena. Picha zinahitaji kuchaguliwa tena.",
+  "report.failed.body": "Ulichoandika kimehifadhiwa kwenye ukurasa huu. Tafadhali itume tena.",
   "report.offline": "Ripoti yako haikutumwa. Ulichoandika bado kiko kwenye ukurasa huu.",
   "mine.OPEN": "Bado haijasomwa",
   "mine.IN_PROGRESS": "Inashughulikiwa",

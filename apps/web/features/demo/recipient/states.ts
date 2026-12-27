@@ -276,6 +276,8 @@ export const recipientStates = {
       late: { en: "Reported later", sw: "Imeripotiwa baadaye" },
       loading: { en: "Loading", sw: "Inapakia" },
       error: { en: "Error", sw: "Hitilafu" },
+      photosFailed: { en: "With photos: not sent", sw: "Na picha: haikutumwa" },
+      noAnswer: { en: "With photos: no answer", sw: "Na picha: hakuna jibu" },
       offline: { en: "Offline", sw: "Hakuna mtandao" },
     },
   },

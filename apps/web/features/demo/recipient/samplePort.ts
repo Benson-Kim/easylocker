@@ -20,6 +20,8 @@ export function samplePort(sample: Sample): SamplePort {
   const matched: Match = sample.match ?? { kind: "matched" };
   port.findParcel = () => Promise.resolve(matched);
   port.proveItIsMe = () => Promise.resolve(matched);
+  const { fate } = sample;
+  if (fate) port.whatBecameOf = () => Promise.resolve(fate);
   port.standing = () => Promise.resolve(sample.standing ?? "owner");
 
   for (const [name, lead] of Object.entries(sample.writes ?? {})) {

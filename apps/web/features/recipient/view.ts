@@ -33,6 +33,8 @@ export interface Step {
 export interface Attempt {
   action: string;
   values: Readonly<Record<string, readonly string[]>>;
+  /** How many were chosen. No page can put a file back into a field, so they are chosen again. */
+  photos?: number;
   problem: Problem | null;
 }
 
