@@ -24,15 +24,21 @@ from app.features.identity.adapters.secrets import (
     RandomTokens,
 )
 from app.features.identity.adapters.sign_in_log import LoggedRefusals
+from app.features.identity.adapters.staff_requests import (
+    SqlStaffRequests,
+    StaffRulesFromSettings,
+)
 from app.features.identity.commands.account import AccountCommands
 from app.features.identity.commands.codes import CodeCommands
 from app.features.identity.commands.documents import DocumentCommands
 from app.features.identity.commands.emergency import NamingSomebody
+from app.features.identity.commands.emergency_admin import EmergencyAdminCommands
 from app.features.identity.commands.first_admin import FirstAdminCommands
 from app.features.identity.commands.members import MemberCommands
 from app.features.identity.commands.organisations import OrganisationCommands
 from app.features.identity.commands.review import SellerReviews
 from app.features.identity.commands.sign_in import PasswordCheck, SignInCommands
+from app.features.identity.commands.staff_requests import StaffRequestCommands
 from app.features.identity.commands.throttle import Quota, SignInThrottle
 from app.features.identity.domain.emergency import NamedPerson
 from app.features.identity.domain.notices import Notice
@@ -40,8 +46,10 @@ from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind,
 from app.features.identity.events import NOTICE_DUE
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
-from app.features.identity.queries import IdentityQueries
+from app.features.identity.queries import IdentityQueries, staff_hold
+from app.features.identity.queries.staff import StaffQueries
 from app.features.settings.queries import STAFF_IDLE_MINUTES, SqlSettingValues
+from app.shared.access import Permission
 from app.shared.clock import Clock
 from app.shared.keys import KeyRing
 from app.shared.limits import RateLimiter
@@ -49,6 +57,13 @@ from app.shared.ports import Subject
 from app.shared.secret import Secret
 from app.shared.settings import Settings
 from app.shared.uow import Transactions, UnitOfWork
+
+
+def _staff_rules(uow: UnitOfWork) -> StaffRulesFromSettings:
+    def still_manages(person_id: UUID) -> bool:
+        return staff_hold(uow.session, [person_id], Permission.STAFF_MANAGE)
+
+    return StaffRulesFromSettings(uow.session, still_manages)
 
 
 def rest_of_staff(database: Database, now: datetime) -> timedelta:
@@ -164,11 +179,40 @@ class Identity:
             uow.outbox,
             self.policy,
             self.quota,
+            SqlStaffRequests(uow.session),
+            _staff_rules(uow),
+        )
+
+    def staff_requests(self, uow: UnitOfWork) -> StaffRequestCommands:
+        return StaffRequestCommands(
+            uow.context,
+            SqlStaffRequests(uow.session),
+            self.members(uow),
+            _staff_rules(uow),
+            uow.audit,
+            self.policy,
+        )
+
+    def emergency_admin(self, uow: UnitOfWork) -> EmergencyAdminCommands:
+        return EmergencyAdminCommands(
+            uow.context,
+            SqlUsers(uow.session),
+            SqlSessions(uow.session),
+            SqlOrganisations(uow.session),
+            SqlMemberships(uow.session),
+            SqlStaffRequests(uow.session),
+            self.passwords,
+            uow.audit,
+            uow.outbox,
+            self.policy,
         )
 
     def naming_somebody(self, uow: UnitOfWork) -> NamingSomebody:
         contacts = SqlEmergencyContacts(uow.session)
         return NamingSomebody(uow.context, contacts, uow.audit, self.policy)
+
+    def staff_queries(self, database: Database) -> StaffQueries:
+        return StaffQueries(database, self.policy)
 
     def queries(self, database: Database) -> IdentityQueries:
         return IdentityQueries(

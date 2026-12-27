@@ -30,6 +30,7 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `code_for_pick_up`, `code_for_return`, `place_lost` | Everybody who runs the seller's account | As it happens |
 | `code_for_hand_on` | The colleague who takes parcels over | When they are asked. One code for all of them |
 | `phone_on_hold`, `terms_will_change` | The person who works with the phone; whoever runs the shop | As it happens |
+| `emergency_admin` | Every other system administrator | At once, also at night |
 | `sign_in_code`, `password_changed`, `email_not_accepted`, `till_changed` | The person | As it happens |
 | `fee_returned` | | Has a text and no cause yet: refunds are not built |
 

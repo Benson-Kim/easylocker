@@ -60,11 +60,6 @@ def test_others_still_sign_in_with_one_proof(service, member) -> None:
     done(service.try_password(member.email, GOOD_PASSWORD))
 
 
-def invite(admin, phone: str, role: str):
-    body = {"full_name": "New Hire", "phone": phone, "role": role}
-    return admin.send("POST", admin.members, body)
-
-
 def test_accepting_a_staff_role_gives_nothing_to_a_session_with_one_proof(
     service, admin, member
 ) -> None:
@@ -72,7 +67,7 @@ def test_accepting_a_staff_role_gives_nothing_to_a_session_with_one_proof(
         service, member.phone, done(service.try_password(member.email, GOOD_PASSWORD))["token"]
     )
     by_code = service.sign_in(member.phone)
-    invited = done(invite(admin, member.phone, "operations"))
+    invited = service.give_staff(admin, member.phone, "operations")
     done(by_code.send("POST", f"/invitations/{invited['id']}/accept"))
     for person in (by_code, by_password):
         person.act_for(admin.organisation_id)
@@ -84,7 +79,7 @@ def test_accepting_a_staff_role_gives_nothing_to_a_session_with_one_proof(
 
 def test_a_staff_role_needs_a_password_first(service, admin) -> None:
     phone = service.new_number()
-    invited = done(invite(admin, phone, "support"))
+    invited = service.give_staff(admin, phone, "support")
     person = service.sign_in(phone)
     accept = f"/invitations/{invited['id']}/accept"
     assert refusal(person.send("POST", accept)) == (409, "password_needed")
@@ -97,15 +92,18 @@ def test_a_rider_without_a_password_cannot_be_made_staff(service, admin) -> None
     (held,) = [
         item for item in done(admin.get(admin.members))["items"] if item["phone"] == rider.phone
     ]
-    path = f"{admin.members}/{held['id']}/role"
-    change = admin.send("PUT", path, {"version": held["version"], "role": "support"})
-    assert refusal(change) == (409, "password_needed")
-    assert refusal(invite(admin, rider.phone, "support")) == (409, "password_needed")
+    body = {"organisation_id": admin.organisation_id, "role": "support", "reason": "Helps out"}
+    for about in (
+        {"member": {"id": held["id"], "version": held["version"]}},
+        {"full_name": "New Hire", "phone": rider.phone},
+    ):
+        asked = admin.send("POST", "/staff-requests", body | about)
+        assert refusal(asked) == (409, "password_needed")
 
 
 def test_a_phone_alone_cannot_replace_a_staff_password(service, admin, member) -> None:
     by_code = service.sign_in(member.phone)
-    invited = done(invite(admin, member.phone, "finance"))
+    invited = service.give_staff(admin, member.phone, "finance")
     done(by_code.send("POST", f"/invitations/{invited['id']}/accept"))
     body = {"email": member.email, "new_password": "a different long one"}
     refused = by_code.send("PUT", "/account/password-sign-in", body)
@@ -115,6 +113,7 @@ def test_a_phone_alone_cannot_replace_a_staff_password(service, admin, member) -
 
 
 def test_a_forgotten_staff_password_is_replaced_by_leaving_and_returning(service, admin) -> None:
+    service.join(admin, "operations")
     clerk = service.join(admin, "operations")
     (held,) = [
         item for item in done(admin.get(admin.members))["items"] if item["phone"] == clerk.phone
@@ -122,6 +121,6 @@ def test_a_forgotten_staff_password_is_replaced_by_leaving_and_returning(service
     removal = {"version": held["version"]}
     done(admin.send("POST", f"{admin.members}/{held['id']}/remove", removal))
     service.set_password(clerk.phone)
-    invited = done(invite(admin, clerk.phone, "operations"))
+    invited = service.give_staff(admin, clerk.phone, "operations")
     done(service.sign_in(clerk.phone).send("POST", f"/invitations/{invited['id']}/accept"))
     service.sign_in_staff(clerk.email, clerk.phone)

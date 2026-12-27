@@ -10,3 +10,4 @@ class Notice(str, Enum):
     TILL_CHANGED = "till_changed"
     PHONE_ON_HOLD = "phone_on_hold"
     TERMS_WILL_CHANGE = "terms_will_change"
+    EMERGENCY_ADMIN = "emergency_admin"

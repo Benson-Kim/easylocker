@@ -567,6 +567,16 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 Piece(" Hukubali? {help}", 1),
             ],
         ),
+        Kind.EMERGENCY_ADMIN: _t(
+            [
+                "EasyLocker: somebody with access to the server made a system administrator",
+                " without a second person. You know nothing of it? Call your colleagues now.",
+            ],
+            [
+                "EasyLocker: mtu mwenye ufikiaji wa seva ameweka msimamizi wa mfumo",
+                " bila mtu wa pili. Hujui kuhusu hili? Wapigie wenzako sasa.",
+            ],
+        ),
         Kind.TILL_CHANGED: _t(
             [
                 "EasyLocker: the number your buyers pay to was set or changed.",

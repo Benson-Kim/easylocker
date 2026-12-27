@@ -17,7 +17,6 @@ SIGNED_IN = "signed_in"
 DEVICE = "device"
 PROVIDER = "provider"
 EXPECTED_ORGANISATION = "X-Expected-Organisation"
-READS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 def _declared(check: Callable[..., None], rule: str) -> Any:
@@ -38,12 +37,13 @@ def requires(permission: Permission) -> Any:
 
 def refuse_another_organisation(request: Request, actor: Actor) -> None:
     """A page that still shows one organisation must not write to another, which the same person
-    chose in a second window. Every write that a permission guards passes here before anything is
-    recorded, so the same idempotency key works once the person switched back. What people do to
-    their own account, such as switching, is not guarded by a permission and never refused. The
-    header's form is checked where it is declared, with the write."""
+    chose in a second window, nor show its rows. Everything that a permission guards passes here
+    before anything is read or recorded, so the same idempotency key works once the person switched
+    back. What people do to their own account, such as switching, is not guarded by a permission
+    and never refused. The header's form is checked where it is declared, with the read or the
+    write."""
     expected = request.headers.get(EXPECTED_ORGANISATION)
-    if expected is None or request.method in READS:
+    if expected is None:
         return
     try:
         same = UUID(expected) == actor.organisation_id
