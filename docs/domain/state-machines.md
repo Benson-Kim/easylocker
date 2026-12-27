@@ -182,6 +182,8 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 
 `HANDOVER` of a pay-on-delivery parcel requires `CONFIRMED` or `WAIVED`. No field device can issue `confirm`.
 
+Everybody at the seller who can answer is asked in the moment the server hears of the claim, once for each claim, also for one that is made again. The record says when a provider took the first of these messages and by which channel (`seller_asked_at`, `seller_asked_by`), or that nobody could be reached so far (`seller_ask_failed_at`). Until then no text says that the seller was asked. When the phone at the counter was offline, `claim_made_at` keeps when the recipient said it, by that phone's clock. It is shown beside the time the server heard of it, and nothing is counted from it.
+
 While a claim has no answer the seller is reminded after `pay_on_delivery.remind_seller_minutes` (5). After `pay_on_delivery.wait_or_leave_minutes` (15) the recipient is told to wait or leave, and the pickup deadline is paused until the seller answers. After `pay_on_delivery.support_after_hours` (24) it is work for support, who ask the seller and cannot answer for them. The status stays `CLAIMED_PAID` throughout. All times count from the server's receipt of the claim. Before the pause begins the parcel does not expire either.
 
 The pause has an end. `pay_on_delivery.give_up_after_days` (7) after support took over, the worker starts the time to collect again and tells the recipient. The parcel then expires and goes back like any other. Nobody can release it: what a recipient shows on their phone is still their own word. The claim stays open, and the seller can still answer.

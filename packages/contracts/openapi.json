@@ -1064,6 +1064,16 @@
         "title": "CardStatus",
         "type": "string"
       },
+      "Channel": {
+        "description": "How a message left us. A line in a log is none.",
+        "enum": [
+          "sms",
+          "whatsapp",
+          "push"
+        ],
+        "title": "Channel",
+        "type": "string"
+      },
       "Clash": {
         "description": "The record as it is now, for someone whose copy was out of date.",
         "properties": {
@@ -6084,6 +6094,19 @@
             "title": "Amount",
             "type": "string"
           },
+          "claim_made_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the recipient said it, by the clock of the phone that wrote it down. It is earlier than `claimed_at` when that phone was offline. No time is counted from it.",
+            "title": "Claim Made At"
+          },
           "claimed_at": {
             "anyOf": [
               {
@@ -6243,6 +6266,42 @@
               }
             ],
             "title": "Repaid By"
+          },
+          "seller_ask_failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nobody at the seller could be told so far. Null again once somebody was.",
+            "title": "Seller Ask Failed At"
+          },
+          "seller_asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a message about this claim was handed to a provider for somebody who can answer. Null until then: do not say that the seller was asked.",
+            "title": "Seller Asked At"
+          },
+          "seller_asked_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Channel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "seller_id": {
             "format": "uuid",
@@ -6427,6 +6486,10 @@
           "waive_reason",
           "waive_note",
           "claims",
+          "claim_made_at",
+          "seller_asked_at",
+          "seller_asked_by",
+          "seller_ask_failed_at",
           "wait_ended_at",
           "to_settle_since",
           "settlement_with_support_since",
@@ -6485,6 +6548,19 @@
             "title": "As Of",
             "type": "string"
           },
+          "claim_made_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the recipient said it, by the clock of the phone that wrote it down. It is earlier than `claimed_at` when that phone was offline. No time is counted from it.",
+            "title": "Claim Made At"
+          },
           "claimed_at": {
             "anyOf": [
               {
@@ -6644,6 +6720,42 @@
               }
             ],
             "title": "Repaid By"
+          },
+          "seller_ask_failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nobody at the seller could be told so far. Null again once somebody was.",
+            "title": "Seller Ask Failed At"
+          },
+          "seller_asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a message about this claim was handed to a provider for somebody who can answer. Null until then: do not say that the seller was asked.",
+            "title": "Seller Asked At"
+          },
+          "seller_asked_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Channel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "seller_id": {
             "format": "uuid",
@@ -6829,6 +6941,10 @@
           "waive_reason",
           "waive_note",
           "claims",
+          "claim_made_at",
+          "seller_asked_at",
+          "seller_asked_by",
+          "seller_ask_failed_at",
           "wait_ended_at",
           "to_settle_since",
           "settlement_with_support_since",

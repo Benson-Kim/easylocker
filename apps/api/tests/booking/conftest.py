@@ -21,9 +21,11 @@ from app.features.locations.fakes import NothingMissing
 from app.features.locations.wiring import location_commands
 from app.features.parcels.wiring import parcel_jobs
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
+from app.features.pay_on_delivery.domain.record import Channel
 from app.features.pay_on_delivery.wiring import CHASE_ANSWERS
 from app.main import create_app
 from app.partners import PARCEL_PARTNERS
+from app.partners.payments import AnswerersOfSellers
 from app.shared.consumers import Consumers, Lane
 from app.shared.rate_limits import LocalRateLimiter
 from app.shared.request_context import Actor, RequestContext
@@ -187,6 +189,8 @@ class Counter:
     shop: Unit
     seller: Person
     told: list[Any] = field(default_factory=list)
+    asked: list[Any] = field(default_factory=list)
+    provider_is_down: bool = False
 
     @property
     def clock(self) -> Any:
@@ -249,7 +253,7 @@ class Counter:
 
     def messages(self) -> list[Any]:
         """Delivers what waits in the outbox, and returns what was said since the last time."""
-        consumers = Consumers(pay_on_delivery_consumers(lambda: self))
+        consumers = Consumers(pay_on_delivery_consumers(AnswerersOfSellers, lambda: self))
         sessions = self.market.service.kernel.transactions.sessions
         worker = LaneWorker(
             Transactions(sessions, consumers), consumers, self.clock, lane=Lane.MESSAGE
@@ -259,8 +263,21 @@ class Counter:
         said, self.told = self.told, []
         return said
 
-    def remind_seller(self, notice, *, message_id, timeout) -> None:
+    def _taken(self) -> Channel:
+        if self.provider_is_down:
+            raise TimeoutError
+        return Channel.SMS
+
+    def ask_seller(self, notice, *, message_id, timeout) -> Channel:
+        """Kept apart from the rest: messages() is about what follows."""
+        channel = self._taken()
+        self.asked.append(notice)
+        return channel
+
+    def remind_seller(self, notice, *, message_id, timeout) -> Channel:
+        channel = self._taken()
         self.told.append(notice)
+        return channel
 
     def update_recipient(self, notice, *, message_id, timeout) -> None:
         self.told.append(notice)

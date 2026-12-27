@@ -9,6 +9,7 @@ import pytest
 
 from app.features.pay_on_delivery.domain.record import (
     AnswerTimes,
+    Channel,
     CodRecord,
     CodStatus,
     ConfirmedBy,
@@ -28,7 +29,7 @@ TIMES = AnswerTimes(
 PERSON = uuid4()
 
 COMMANDS = {
-    "claim_paid": lambda record: record.claim_paid(uuid4(), 3, NOW),
+    "claim_paid": lambda record: record.claim_paid(uuid4(), NOW, 3, NOW),
     "confirm": lambda record: record.confirm(ConfirmedBy.SELLER_SESSION, PERSON, NOW),
     "dispute": lambda record: record.dispute(PERSON, NOW),
     "waive": lambda record: record.waive(WaiveReason.WRONG_AMOUNT, "", PERSON, NOW),
@@ -82,7 +83,7 @@ def test_a_claim_after_the_answer_changes_nothing() -> None:
     for status in ("CLAIMED_PAID", "CONFIRMED", "WAIVED"):
         made = record(status)
         claimed_at = made.claimed_at
-        assert made.claim_paid(uuid4(), 3, NOW + MINUTE) is False
+        assert made.claim_paid(uuid4(), NOW, 3, NOW + MINUTE) is False
         assert made.claimed_at == claimed_at
 
 
@@ -144,17 +145,39 @@ def test_a_claim_that_is_made_again_starts_every_step_again() -> None:
     made.dispute(PERSON, NOW)
     later = NOW + 10 * 24 * 60 * MINUTE
 
-    assert made.claim_paid(uuid4(), 3, later)
+    assert made.claim_paid(uuid4(), NOW, 3, later)
 
     assert made.holds_time_still
     assert made.chase(TIMES, later + 5 * MINUTE) == [Step.REMIND_SELLER]
 
 
+def test_whether_the_seller_was_asked_belongs_to_one_claim() -> None:
+    made = record("CLAIMED_PAID")
+    version = made.version
+    assert made.seller_was_not_reached(1, NOW)
+    assert made.seller_was_asked(1, Channel.SMS, NOW + MINUTE)
+    assert (made.seller_asked_at, made.seller_ask_failed_at) == (NOW + MINUTE, None)
+    assert not made.seller_was_not_reached(1, NOW)
+    assert not made.seller_was_asked(1, Channel.PUSH, NOW + 2 * MINUTE)
+    made.dispute(PERSON, NOW)
+    made.claim_paid(uuid4(), NOW, 3, NOW)
+
+    assert made.seller_asked_at is None
+    assert not made.seller_was_asked(1, Channel.SMS, NOW)
+    assert made.version == version + 2
+
+
+def test_a_claim_is_never_made_after_it_was_heard() -> None:
+    made = record()
+    made.claim_paid(uuid4(), NOW + MINUTE, 3, NOW)
+    assert made.claim_made_at == NOW
+
+
 def test_the_last_claim_is_the_last() -> None:
     made = record("DISPUTED")
-    assert made.claim_paid(uuid4(), 2, NOW)
+    assert made.claim_paid(uuid4(), NOW, 2, NOW)
     made.dispute(PERSON, NOW)
-    assert not made.claim_paid(uuid4(), 2, NOW)
+    assert not made.claim_paid(uuid4(), NOW, 2, NOW)
     assert made.status is CodStatus.DISPUTED
 
 

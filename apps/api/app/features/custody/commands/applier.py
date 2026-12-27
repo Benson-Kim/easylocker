@@ -379,10 +379,10 @@ class Applier:
         ended = parcel is not None and parcel.for_rule().state in TERMINAL_STATES
         counts = parcel is not None and not ended and _speaks_for(device, parcel.holder)
         decision = Decision("APPLY")
+        at = waiting.effective_at or stored.received_at
         if parcel is not None and counts and is_claim:
-            parcel.payment_claimed(stored.id)
+            parcel.payment_claimed(stored.id, at)
         elif parcel is not None and counts:
-            at = waiting.effective_at or stored.received_at
             if not parcel.visit_failed(heard.fields["reason"], at, stored.id):
                 waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))
         elif ended or is_over:

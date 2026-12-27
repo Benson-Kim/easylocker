@@ -95,9 +95,10 @@ class LockedParcel(Protocol):
     def confirm(self, event: CustodyEvent, decision: Decision, *, cause_id: UUID) -> None:
         """Raises ApplyFaultError."""
 
-    def payment_claimed(self, event_id: UUID) -> None:
+    def payment_claimed(self, event_id: UUID, made_at: datetime) -> None:
         """The recipient told its holder that they paid the seller. This moves nothing and
-        releases nothing. Harmless when it was said before or nothing is owed."""
+        releases nothing. made_at is the device's effective time. Harmless when it was said before
+        or nothing is owed."""
 
     def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
         """The rider who has the parcel was at the door in vain. False when the parcel was not on

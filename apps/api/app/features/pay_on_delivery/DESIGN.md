@@ -25,6 +25,7 @@ Counted from the moment the server heard of the claim. The device's time is not 
 
 | After | Setting | What happens |
 |---|---|---|
+| At once | | Everybody who holds `pay_on_delivery.answer` at the seller is asked, on their own phone: parcel, amount, the last two digits of the till, and to look in their own M-Pesa first |
 | 5 minutes | `pay_on_delivery.remind_seller_minutes` | The seller is reminded |
 | 15 minutes | `pay_on_delivery.wait_or_leave_minutes` | The recipient is told to wait or leave. Their time to collect stands still until the answer |
 | 24 hours | `pay_on_delivery.support_after_hours` | It is in the list of support, `GET /pay-on-delivery?with_support=true`. Support calls the seller. It cannot answer for them |
@@ -33,6 +34,10 @@ Counted from the moment the server heard of the claim. The device's time is not 
 None of these steps releases the parcel, and none changes the version, so an open screen of the seller does not go stale. When the seller answers, a recipient who was told to wait hears the answer.
 
 The job `pay_on_delivery.chase_answers` runs every minute and takes one transaction for each parcel. A worker that was down takes the missed steps together.
+
+Each question is a message of its own in the outbox, so one phone that cannot be reached holds up nobody. It is tried for an hour. `seller_asked_at` is set when a provider took the first one. The log sender of a development machine is no provider, so there it stays empty. A failed reminder or question sets `seller_ask_failed_at` until one gets through. The times above count from the claim and wait for none of this.
+
+A buyer can disturb a seller three times for one parcel, and only after the seller said each time that nothing came (`pay_on_delivery.max_claims`).
 
 A confirmation or a waiver leaves the recipient at least `pay_on_delivery.collect_after_answer_hours` to collect. A parcel does not expire between the claim and the pause.
 

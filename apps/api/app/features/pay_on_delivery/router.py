@@ -10,6 +10,7 @@ from app.features.pay_on_delivery.commands.answering import Answer, Waiver
 from app.features.pay_on_delivery.commands.settling import Settle
 from app.features.pay_on_delivery.commands.till import SetTill
 from app.features.pay_on_delivery.domain.record import (
+    Channel,
     CodStatus,
     ConfirmedBy,
     Settlement,
@@ -86,6 +87,18 @@ class PaymentItem(BaseModel):
     waive_reason: WaiveReason | None
     waive_note: str | None
     claims: int = Field(description="How often the recipient said that they paid.")
+    claim_made_at: datetime | None = Field(
+        description="When the recipient said it, by the clock of the phone that wrote it down. It"
+        " is earlier than `claimed_at` when that phone was offline. No time is counted from it."
+    )
+    seller_asked_at: datetime | None = Field(
+        description="When a message about this claim was handed to a provider for somebody who can"
+        " answer. Null until then: do not say that the seller was asked."
+    )
+    seller_asked_by: Channel | None
+    seller_ask_failed_at: datetime | None = Field(
+        description="Nobody at the seller could be told so far. Null again once somebody was."
+    )
     wait_ended_at: datetime | None = Field(
         description="When we gave up waiting for the seller. The time to collect goes on since."
     )

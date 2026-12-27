@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.features.pay_on_delivery.domain.record import (
     UNSETTLED,
+    Channel,
     CodStatus,
     ConfirmedBy,
     Settlement,
@@ -42,6 +43,12 @@ class CodRecordRow(Identified, Versioned, OrganisationOwned, Updated, Base):
             "confirmed_by_kind", *(kind.value for kind in ConfirmedBy), name="confirmed_by_kind"
         ),
         one_of("waive_reason", *(reason.value for reason in WaiveReason), name="waive_reason"),
+        one_of("seller_asked_by", *(channel.value for channel in Channel), name="seller_asked_by"),
+        CheckConstraint(
+            "(seller_asked_at IS NULL) = (seller_asked_by IS NULL)"
+            " AND num_nonnulls(seller_asked_at, seller_ask_failed_at) < 2",
+            name="seller_asked",
+        ),
         one_of("settlement", *(how.value for how in Settlement), name="settlement"),
         CheckConstraint(
             "(to_settle_since IS NOT NULL OR num_nonnulls(settlement_with_support_since,"
@@ -127,3 +134,7 @@ class CodRecordRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     settled_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
     settlement: Mapped[str | None] = mapped_column(Text)
     settlement_note: Mapped[str | None] = mapped_column(Text)
+    claim_made_at: Mapped[datetime | None]
+    seller_asked_at: Mapped[datetime | None]
+    seller_asked_by: Mapped[str | None] = mapped_column(Text)
+    seller_ask_failed_at: Mapped[datetime | None]

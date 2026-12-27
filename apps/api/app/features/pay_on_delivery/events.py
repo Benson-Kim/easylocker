@@ -1,5 +1,9 @@
 from app.shared.ports import Topic
 
+SELLER_ASKED = Topic("pay_on_delivery.seller_asked")
+"""A recipient has just said that they paid. One message for each person who can answer. It names
+them, and which claim it was."""
+
 SELLER_REMINDER_DUE = Topic("pay_on_delivery.seller_reminder_due")
 """A recipient says they paid, and the seller has not answered. The subject is the parcel, here
 and below."""

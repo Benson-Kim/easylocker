@@ -75,7 +75,7 @@ class Payments(Protocol):
 
 
 class PaymentClaims(Protocol):
-    def paid(self, parcel_id: UUID, event_id: UUID) -> bool:
+    def paid(self, parcel_id: UUID, event_id: UUID, made_at: datetime) -> bool:
         """What the recipient told the holder. The parcel is locked. It never releases it."""
 
 
@@ -235,8 +235,8 @@ class ParcelInHand:
         if self._parcel.version != before:
             self._record("parcel.handover_confirmed", cause_id)
 
-    def payment_claimed(self, event_id: UUID) -> None:
-        self._facts.claims(self._uow).paid(UUID(self._parcel.id), event_id)
+    def payment_claimed(self, event_id: UUID, made_at: datetime) -> None:
+        self._facts.claims(self._uow).paid(UUID(self._parcel.id), event_id, made_at)
 
     def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
         now, said_paid = self._uow.context.now(), self._payments.claimed_before

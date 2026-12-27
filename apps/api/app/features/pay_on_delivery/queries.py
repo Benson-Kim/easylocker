@@ -46,6 +46,10 @@ class PaymentCard:
     waive_reason: str | None
     waive_note: str | None = field(repr=False)
     claims: int
+    claim_made_at: datetime | None
+    seller_asked_at: datetime | None
+    seller_asked_by: str | None
+    seller_ask_failed_at: datetime | None
     wait_ended_at: datetime | None
     to_settle_since: datetime | None
     settlement_with_support_since: datetime | None
@@ -173,6 +177,10 @@ class PayOnDeliveryQueries:
                 waive_reason=row.waive_reason,
                 waive_note=row.waive_note,
                 claims=row.claims,
+                claim_made_at=row.claim_made_at,
+                seller_asked_at=row.seller_asked_at,
+                seller_asked_by=row.seller_asked_by,
+                seller_ask_failed_at=row.seller_ask_failed_at,
                 wait_ended_at=row.wait_ended_at,
                 to_settle_since=row.to_settle_since,
                 settlement_with_support_since=row.settlement_with_support_since,

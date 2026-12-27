@@ -33,6 +33,7 @@ from app.partners.organisations import (
 )
 from app.partners.payments import (
     AdministratorsOfSellers,
+    AnswerersOfSellers,
     KnownPayments,
     PaymentsOnDelivery,
     StandingOfPayments,
@@ -66,7 +67,7 @@ TILL_PARTNERS = TillPartners(administrators=AdministratorsOfSellers)
 
 PARCEL_FACTS = ParcelFacts(
     payments=KnownPayments,
-    claims=claiming,
+    claims=lambda uow: claiming(uow, AnswerersOfSellers(uow)),
     places=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     sites=lambda session: NoCompartments(),
     approvals=ApprovedCustody,

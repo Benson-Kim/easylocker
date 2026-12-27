@@ -5,6 +5,7 @@ from app.features.identity.consumers import notice_consumer, sign_in_code_consum
 from app.features.parcels.consumers import parcel_consumers
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
 from app.partners import CUSTODY_PARTNERS, PARCEL_PARTNERS
+from app.partners.payments import AnswerersOfSellers
 from app.shared.consumers import Consumers
 
 CONSUMERS = Consumers(
@@ -14,6 +15,6 @@ CONSUMERS = Consumers(
         *parcel_consumers(PARCEL_PARTNERS),
         *custody_consumers(CUSTODY_PARTNERS, code_locked=CODE_LOCKED),
         *access_grant_consumers(),
-        *pay_on_delivery_consumers(),
+        *pay_on_delivery_consumers(AnswerersOfSellers),
     ]
 )

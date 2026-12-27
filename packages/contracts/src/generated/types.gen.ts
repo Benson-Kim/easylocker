@@ -289,6 +289,12 @@ export type CodStatus =
   | "DISPUTED"
   | "WAIVED";
 
+/**
+ * Channel
+ * How a message left us. A line in a log is none.
+ */
+export type Channel = "sms" | "whatsapp" | "push";
+
 /** CardStatus */
 export type CardStatus = "draft" | "published" | "retired";
 
@@ -2820,6 +2826,11 @@ export interface PaymentItem {
   /** Amount */
   amount: string;
   /**
+   * Claim Made At
+   * When the recipient said it, by the clock of the phone that wrote it down. It is earlier than `claimed_at` when that phone was offline. No time is counted from it.
+   */
+  claim_made_at: string | null;
+  /**
    * Claimed At
    * When we heard that the recipient says they paid. It proves nothing.
    */
@@ -2873,6 +2884,17 @@ export interface PaymentItem {
   repaid_at: string | null;
   /** Repaid By */
   repaid_by: string | null;
+  /**
+   * Seller Ask Failed At
+   * Nobody at the seller could be told so far. Null again once somebody was.
+   */
+  seller_ask_failed_at: string | null;
+  /**
+   * Seller Asked At
+   * When a message about this claim was handed to a provider for somebody who can answer. Null until then: do not say that the seller was asked.
+   */
+  seller_asked_at: string | null;
+  seller_asked_by: Channel | null;
   /**
    * Seller Id
    * @format uuid
@@ -2936,6 +2958,11 @@ export interface PaymentView {
    */
   as_of: string;
   /**
+   * Claim Made At
+   * When the recipient said it, by the clock of the phone that wrote it down. It is earlier than `claimed_at` when that phone was offline. No time is counted from it.
+   */
+  claim_made_at: string | null;
+  /**
    * Claimed At
    * When we heard that the recipient says they paid. It proves nothing.
    */
@@ -2989,6 +3016,17 @@ export interface PaymentView {
   repaid_at: string | null;
   /** Repaid By */
   repaid_by: string | null;
+  /**
+   * Seller Ask Failed At
+   * Nobody at the seller could be told so far. Null again once somebody was.
+   */
+  seller_ask_failed_at: string | null;
+  /**
+   * Seller Asked At
+   * When a message about this claim was handed to a provider for somebody who can answer. Null until then: do not say that the seller was asked.
+   */
+  seller_asked_at: string | null;
+  seller_asked_by: Channel | null;
   /**
    * Seller Id
    * @format uuid

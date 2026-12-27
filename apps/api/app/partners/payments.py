@@ -1,15 +1,17 @@
 """Joins parcels to what is owed for them. The platform's own fee has no payment behind it yet."""
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.features.identity.wiring import signed_in_recently, tell_till_changed
+from app.features.identity.queries import holders_of
+from app.features.identity.wiring import phone_of, signed_in_recently, tell_till_changed
 from app.features.parcels.domain.facts import PaymentFacts, PayOnDeliveryStatus
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.pay_on_delivery.queries import has_till, payments_of, till_of
 from app.features.pay_on_delivery.wiring import expecting
+from app.shared.access import Permission
 from app.shared.money import Money
 from app.shared.secret import Secret
 from app.shared.uow import UnitOfWork
@@ -88,3 +90,14 @@ class AdministratorsOfSellers:
 
     def tell_till_changed(self, seller_id: UUID) -> None:
         tell_till_changed(self._uow, seller_id)
+
+
+class AnswerersOfSellers:
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    def of(self, seller_id: UUID) -> Sequence[UUID]:
+        return holders_of(self._uow.session, seller_id, Permission.PAY_ON_DELIVERY_ANSWER)
+
+    def phone_of(self, seller_id: UUID, person_id: UUID) -> Secret | None:
+        return phone_of(self._uow, person_id) if person_id in self.of(seller_id) else None

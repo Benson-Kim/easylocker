@@ -27,6 +27,14 @@ class ConfirmedBy(str, Enum):
     TILL_INTEGRATION = "till_integration"
 
 
+class Channel(str, Enum):
+    """How a message left us. A line in a log is none."""
+
+    SMS = "sms"
+    WHATSAPP = "whatsapp"
+    PUSH = "push"
+
+
 class WaiveReason(str, Enum):
     PAID_ANOTHER_WAY = "PAID_ANOTHER_WAY"
     AGREED_WITH_RECIPIENT = "AGREED_WITH_RECIPIENT"
@@ -100,6 +108,10 @@ class CodRecord:
     waive_reason: WaiveReason | None = None
     waive_note: str | None = field(default=None, repr=False)
     claims: int = 0
+    claim_made_at: datetime | None = None
+    seller_asked_at: datetime | None = None
+    seller_asked_by: Channel | None = None
+    seller_ask_failed_at: datetime | None = None
     wait_ended_at: datetime | None = None
     to_settle_since: datetime | None = None
     settlement_with_support_since: datetime | None = None
@@ -165,20 +177,38 @@ class CodRecord:
         if self.version != expected:
             raise StaleVersion
 
-    def claim_paid(self, event_id: UUID, max_claims: int, now: datetime) -> bool:
+    def claim_paid(self, event_id: UUID, made_at: datetime, max_claims: int, now: datetime) -> bool:
         """The recipient says so. It proves nothing and releases nothing. After the seller said
         that no money came it can be said again, up to max_claims times in all, and the seller is
-        asked again from the start. Any other repeat changes nothing."""
+        asked again from the start. Any other repeat changes nothing. made_at is what the device
+        says. It is shown, and no time is counted from it."""
         again = self.status is CodStatus.DISPUTED and self.claims < max_claims
         if self.status is not CodStatus.EXPECTED and not again:
             return False
         self.status = CodStatus.CLAIMED_PAID
         self.claims += 1
         self.claimed_at = now
+        self.claim_made_at = min(made_at, now)
         self.claim_event_id = event_id
+        self.seller_asked_at = self.seller_asked_by = self.seller_ask_failed_at = None
         self.seller_reminded_at = self.recipient_told_at = None
         self.with_support_since = self.wait_ended_at = None
         self._touch(now)
+        return True
+
+    def seller_was_asked(self, claim: int, channel: Channel, now: datetime) -> bool:
+        """A provider took the message for one of the people who can answer. The first counts."""
+        if claim != self.claims or self.seller_asked_at is not None:
+            return False
+        self.seller_asked_at, self.seller_asked_by = now, channel
+        self.seller_ask_failed_at = None
+        return True
+
+    def seller_was_not_reached(self, claim: int, now: datetime) -> bool:
+        """Not so far. It is tried again, and by the reminder."""
+        if claim != self.claims or self.seller_asked_at or self.seller_ask_failed_at:
+            return False
+        self.seller_ask_failed_at = now
         return True
 
     def confirm(self, kind: ConfirmedBy, by: UUID, now: datetime) -> None:

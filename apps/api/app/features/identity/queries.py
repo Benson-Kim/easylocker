@@ -13,7 +13,7 @@ from app.features.identity.domain.organisation import (
     Organisation,
     OrganisationStatus,
 )
-from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
+from app.features.identity.domain.roles import RULES, OrganisationKind, Role, access_of, in_order
 from app.features.identity.domain.session import Method
 from app.features.identity.domain.session_length import length_for
 from app.features.identity.domain.staff import roles_in_force
@@ -403,6 +403,20 @@ def all_hold(
         if permission in access_of([Role(role)], OrganisationKind(kind)).permissions
     }
     return holders == set(user_ids)
+
+
+def holders_of(database: Database, organisation_id: UUID, permission: Permission) -> list[UUID]:
+    """The people who have the permission through a role in this organisation now, the longest
+    membership first."""
+    roles = [role.value for role in Role if permission in RULES[role].permissions]
+    statement = (
+        select(MemberRow.user_id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .where(RoleRow.key.in_(roles), MemberRow.status == MemberStatus.ACTIVE.value)
+        .order_by(MemberRow.created_at, MemberRow.id)
+    )
+    found = database.scalars(within(statement, MemberRow, Scope.organisation(organisation_id)))
+    return list(dict.fromkeys(found))
 
 
 def rides_for(database: Database, user_id: UUID) -> list[UUID]:

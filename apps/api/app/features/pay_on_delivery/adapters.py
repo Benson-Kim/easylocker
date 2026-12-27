@@ -16,6 +16,7 @@ from app.features.parcels.queries import (
 from app.features.parcels.wiring import hold_parcel
 from app.features.pay_on_delivery.domain.record import (
     AnswerTimes,
+    Channel,
     CodRecord,
     CodStatus,
     ConfirmedBy,
@@ -28,6 +29,7 @@ from app.features.pay_on_delivery.ports import (
     MoneyToSettle,
     PaidParcel,
     RecipientUpdate,
+    SellerQuestion,
     SellerReminder,
     UnrecordedPayment,
 )
@@ -165,6 +167,7 @@ class SqlCodRecords:
             "wait_ended_at": record.wait_ended_at,
             "to_settle_since": record.to_settle_since,
             "settlement_with_support_since": record.settlement_with_support_since,
+            **_asking(record),
         }
         self._session.execute(
             within(update(CodRecordRow), CodRecordRow, CodRecordRow.id == record.id)
@@ -182,6 +185,15 @@ class SqlCodRecords:
             UnrecordedPayment(parcel_id, seller_id, Money(amount, currency))
             for parcel_id, seller_id, amount, currency in self._session.execute(found)
         ]
+
+
+def _asking(record: CodRecord) -> dict[str, Any]:
+    channel = record.seller_asked_by
+    return {
+        "seller_asked_at": record.seller_asked_at,
+        "seller_asked_by": channel.value if channel else None,
+        "seller_ask_failed_at": record.seller_ask_failed_at,
+    }
 
 
 def _changing(record: CodRecord) -> dict[str, Any]:
@@ -203,6 +215,8 @@ def _changing(record: CodRecord) -> dict[str, Any]:
         "waive_reason": reason.value if reason else None,
         "waive_note": record.waive_note,
         "claims": record.claims,
+        "claim_made_at": record.claim_made_at,
+        **_asking(record),
         "wait_ended_at": record.wait_ended_at,
         "to_settle_since": record.to_settle_since,
         "settlement_with_support_since": record.settlement_with_support_since,
@@ -242,6 +256,10 @@ def _to_record(row: CodRecordRow) -> CodRecord:
         waive_reason=WaiveReason(row.waive_reason) if row.waive_reason else None,
         waive_note=row.waive_note,
         claims=row.claims,
+        claim_made_at=row.claim_made_at,
+        seller_asked_at=row.seller_asked_at,
+        seller_asked_by=Channel(row.seller_asked_by) if row.seller_asked_by else None,
+        seller_ask_failed_at=row.seller_ask_failed_at,
         wait_ended_at=row.wait_ended_at,
         to_settle_since=row.to_settle_since,
         settlement_with_support_since=row.settlement_with_support_since,
@@ -339,11 +357,23 @@ class TimesFromSettings:
 
 class LoggedPaymentNotices:
     """For development. The log says who would have been told, by id, and never a phone, a till
-    or an amount."""
+    or an amount. No provider took anything, so nobody was told."""
+
+    def ask_seller(
+        self, notice: SellerQuestion, *, message_id: UUID, timeout: timedelta
+    ) -> Channel | None:
+        log_event(
+            logger,
+            logging.INFO,
+            "payment_notice.seller_asked",
+            message_id=str(message_id),
+            parcel_id=str(notice.parcel_id),
+        )
+        return None
 
     def remind_seller(
         self, notice: SellerReminder, *, message_id: UUID, timeout: timedelta
-    ) -> None:
+    ) -> Channel | None:
         log_event(
             logger,
             logging.INFO,
@@ -352,6 +382,7 @@ class LoggedPaymentNotices:
             seller_id=str(notice.seller_id),
             parcel_id=str(notice.parcel_id),
         )
+        return None
 
     def update_recipient(
         self, notice: RecipientUpdate, *, message_id: UUID, timeout: timedelta

@@ -14,6 +14,7 @@ from app.features.pay_on_delivery.adapters import (
     TimesFromSettings,
 )
 from app.features.pay_on_delivery.commands.answering import Answering
+from app.features.pay_on_delivery.commands.asking import Asking
 from app.features.pay_on_delivery.commands.chasing import Chasing
 from app.features.pay_on_delivery.commands.claiming import Claiming
 from app.features.pay_on_delivery.commands.expecting import Expecting
@@ -23,8 +24,10 @@ from app.features.pay_on_delivery.domain.record import CodStatus
 from app.features.pay_on_delivery.policy import PayOnDeliveryPolicy
 from app.features.pay_on_delivery.ports import (
     MoneyToSettle,
+    PeopleWhoAnswer,
     RecipientUpdate,
     SellerAdministrators,
+    SellerQuestion,
     SellerReminder,
 )
 from app.features.pay_on_delivery.queries import PaymentCard, PayOnDeliveryQueries
@@ -49,10 +52,16 @@ def expecting(uow: UnitOfWork) -> Expecting:
     return Expecting(uow.context, SqlCodRecords(uow.session), uow.audit)
 
 
-def claiming(uow: UnitOfWork) -> Claiming:
+def claiming(uow: UnitOfWork, people: PeopleWhoAnswer) -> Claiming:
     """For whatever hears a recipient say that they paid. It has locked the parcel and checked
     who heard it."""
-    return Claiming(uow.context, SqlCodRecords(uow.session), _rules(uow), uow.audit)
+    return Claiming(
+        uow.context, SqlCodRecords(uow.session), _rules(uow), people, uow.audit, uow.outbox
+    )
+
+
+def asking(uow: UnitOfWork) -> Asking:
+    return Asking(uow.context, LockedParcels(uow), SqlCodRecords(uow.session))
 
 
 def _rules(uow: UnitOfWork) -> TimesFromSettings:
@@ -125,6 +134,34 @@ def show_payment(uow: UnitOfWork, parcel_id: UUID) -> PaymentCard:
     shown = Shown(found.parcel_id, found.seller_id)
     DisclosureLog(uow.context, uow.audit).opened("parcels", shown)
     return found
+
+
+def seller_question(
+    uow: UnitOfWork, people: PeopleWhoAnswer, parcel_id: UUID, person_id: UUID, claim: int
+) -> SellerQuestion | None:
+    """None once the seller answered, when a newer claim is asked about, or when this person
+    cannot answer any more."""
+    record = SqlCodRecords(uow.session).find(parcel_id)
+    contact = recipient_contact(uow.session, parcel_id)
+    if record is None or contact is None or not record.awaits_answer or record.claims != claim:
+        return None
+    phone = people.phone_of(record.seller_id, person_id)
+    if phone is None or record.claimed_at is None:
+        return None
+    return SellerQuestion(
+        parcel_id,
+        contact[0],
+        record.expected,
+        record.payee_till[-2:] if record.payee_till else None,
+        phone,
+        record.claim_made_at or record.claimed_at,
+        record.claimed_at,
+    )
+
+
+def claim_now(uow: UnitOfWork, parcel_id: UUID) -> int:
+    record = SqlCodRecords(uow.session).find(parcel_id)
+    return record.claims if record else 0
 
 
 def seller_reminder(uow: UnitOfWork, parcel_id: UUID) -> SellerReminder | None:
