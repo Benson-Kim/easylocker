@@ -116,6 +116,7 @@ export const disagreeing: ParcelStory = {
       missing: null,
       reviewerId: COLLEAGUE,
       raisedAt: DEMO_NOW - 5 * HOUR,
+      dueAt: null,
       settled: null,
     },
   ],

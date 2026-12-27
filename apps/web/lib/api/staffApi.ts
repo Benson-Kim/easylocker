@@ -15,13 +15,11 @@ import type {
   GrantPage,
   HoldPage,
   LocationPage,
-  NewApproval,
   NewLocation,
   OccupancyView,
   PointTermsView,
   ReplaceRequest,
   ResendRequest,
-  Resolution,
   RevokeDevice,
   ScheduleReplacement,
   ScheduleView,
@@ -44,6 +42,19 @@ export interface PageQuery {
 interface Versioned {
   version: number;
 }
+/** What a server that asks two people takes. The older one refuses what it does not know. */
+interface ProblemSettled {
+  version: number;
+  ruling: string;
+  resolution: string;
+  approval_id?: string;
+}
+interface SecondPersonAsked {
+  kind: string;
+  subject_id: string;
+  reason: string;
+}
+
 type Query<Filters> = PageQuery & Partial<Filters>;
 
 /** The calls of our own staff. Kept out of the client that every seller downloads. */
@@ -64,7 +75,7 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       read<ExceptionView>(`/custody-exceptions/${id(problemId)}`, signal),
     takeProblem: step<ExceptionView>("custody-exceptions", "review"),
     passUpProblem: step<ExceptionView>("custody-exceptions", "escalate"),
-    settleProblem: (problemId: string, body: Resolution, key: string) =>
+    settleProblem: (problemId: string, body: ProblemSettled, key: string) =>
       write<ExceptionView>("POST", `/custody-exceptions/${id(problemId)}/resolve`, key, body),
     closeGap: (
       deviceId: string,
@@ -83,7 +94,7 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       read<ApprovalPage>("/approvals", signal, { ...query }),
     approval: (approvalId: string, signal: AbortSignal) =>
       read<ApprovalView>(`/approvals/${id(approvalId)}`, signal),
-    askApproval: (body: NewApproval, key: string) =>
+    askApproval: (body: SecondPersonAsked, key: string) =>
       write<ApprovalView>("POST", "/approvals", key, body),
     approve: step<ApprovalView>("approvals", "approve"),
     decline: step<ApprovalView>("approvals", "decline"),

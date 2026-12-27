@@ -52,7 +52,7 @@ export function hasMovedSince({ askedAt }: Request, evidence: Evidence): boolean
 }
 
 export type CannotAnswer =
-  "answered" | "over" | "changed" | "own" | "otherParcel" | "notNamed" | "unread";
+  "answered" | "over" | "changed" | "own" | "otherParcel" | "notNamed" | "notShown" | "unread";
 
 /** Why this person cannot say yes to this request now. Null when they can. */
 export function whyNotApprove(
@@ -65,6 +65,8 @@ export function whyNotApprove(
   if (status !== "open") return "answered";
   if (!stillApplies) return "changed";
   if (isMine) return "own";
+  if (evidence.kind === "problem")
+    return evidence.problem.status === "resolved" ? "answered" : null;
   if (evidence.kind === "parcel" || evidence.kind === "place") return null;
   return evidence.kind;
 }

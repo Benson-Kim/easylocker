@@ -1288,4 +1288,66 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "setting.takeBack.done.title": "Mpango umerudishwa",
   "setting.takeBack.done.body": "Thamani ya leo inabaki.",
   "setting.source": "Inatoka",
+  "problem.kind.put_back.title": "Bidhaa zilirudishwa baada ya kukabidhiwa",
+  "problem.kind.put_back.question": "Je, mpokeaji apewe tena, au irudi?",
+  "problem.kind.put_back.help":
+    "Mpokeaji aliirudisha kaunta. Muulize tatizo ni nini kabla ya siku ya mwisho ya kuamua.",
+  "problem.kind.collected_after_cancel.title": "Ilipokelewa baada ya muuzaji kughairi",
+  "problem.kind.collected_after_cancel.question": "Je, kila mtu anajua kuwa inarudi?",
+  "problem.kind.collected_after_cancel.help":
+    "Kughairi kunabaki na njia ya kurudi imepangwa. Mwambie aliye na kifurushi.",
+  "problem.kind.code_locked.title": "Msimbo wa mpokeaji umefungwa",
+  "problem.kind.code_locked.question": "Je, mpokeaji bado anaweza kuchukua?",
+  "problem.kind.code_locked.help":
+    "Kulikuwa na majaribio mengi yasiyo sahihi. Mpigie mpokeaji, kisha tengeneza msimbo mpya kwenye ukurasa wa kifurushi.",
+  "problem.kind.standing_still.title": "Hakuna kilichotokea kwa kifurushi hiki kwa muda mrefu",
+  "problem.kind.standing_still.question": "Kifurushi kiko wapi sasa?",
+  "problem.kind.standing_still.help":
+    "Mpigie aliye nacho. Hili hufungwa lenyewe kifurushi kikisogea.",
+  "problem.kind.unknown.title": "Tatizo ambalo ukurasa huu haulijui",
+  "problem.kind.unknown.question": "Ni nini kilitokea kwa kifurushi hiki?",
+  "problem.kind.unknown.help":
+    "Mfumo wetu ni mpya kuliko ukurasa huu. Onyesha upya. Isiposaidia, lipeleke juu.",
+  "problem.unknownKind":
+    "Ukurasa huu haujui tatizo kama hili huishaje, kwa hivyo hakuna kinachoweza kuamuliwa hapa.",
+  "problem.due": "Amua kabla ya {when}.",
+  "problem.decide.resumed": "Mpokeaji anakichukua hata hivyo",
+  "problem.decide.resumed.help": "Kinamngoja tena, na anapata msimbo mpya.",
+  "problem.decide.sent_back": "Kinarudi kwa muuzaji",
+  "problem.decide.sent_back.help": "Safari ya kurudi inaanza. Mpokeaji hawezi tena kukichukua.",
+  "problem.resumed.title": "Mruhusu mpokeaji akichukue tena?",
+  "problem.resumed.change":
+    "Kifurushi kinamngoja mpokeaji tena, na msimbo mpya. Tatizo linafungwa.",
+  "problem.resumed.confirm": "Mruhusu akichukue",
+  "problem.sent_back.title": "Kirudishwe kwa muuzaji?",
+  "problem.sent_back.change":
+    "Kifurushi kinaanza kurudi kwa muuzaji. Tatizo linafungwa. Hili ni la mwisho.",
+  "problem.sent_back.confirm": "Kirudishe",
+  "problem.settled.resumed": "Mpokeaji anaweza kukichukua tena.",
+  "problem.settled.sent_back": "Kinarudi kwa muuzaji.",
+  "problem.settled.itself": "Hakukuwa na la kuamua. Mfumo wetu ulilifunga.",
+  "problem.second.title": "Umwombe mtu wa pili akubali?",
+  "problem.second.needed":
+    "Hakuna msimbo sahihi ulioonyeshwa, kwa hivyo mtu mmoja hawezi kuifanya ihesabiwe. Andika kilichokuhakikishia, na mwenzako ataangalia pia.",
+  "problem.second.waits":
+    "Hadi mwenzako ajibu, rekodi hii haiwezi kuhesabiwa. Bado inaweza kukataliwa.",
+  "problem.second.agreed": "Mwenzako alikubali",
+  "problem.second.agreed.body": "Sasa unaweza kuifanya rekodi ihesabiwe. Hufanya kazi mara moja.",
+  "problem.second.done.title": "Mtu wa pili anahitaji kujibu sasa",
+  "problem.second.done.body": "Ombi lako linasubiri kwenye Idhini. Huwezi kulikubali mwenyewe.",
+  "approvals.about.accept_hand_over": "Kuhesabu makabidhiano yasiyo na msimbo sahihi",
+  "approvals.about.unknownStep": "Hatua ambayo ukurasa huu hauijui",
+  "approval.approve.title.accept_hand_over": "Ukubali kuwa makabidhiano haya yahesabiwe?",
+  "approval.approve.title.unknownStep": "Ukubali hatua hii?",
+  "approval.approve.change.accept_hand_over":
+    "Kisha mwenzako anaweza kuifanya rekodi ihesabiwe. Kifurushi kinaisha kama kilichokabidhiwa, na hakuna anayeweza kukichukua tena.",
+  "approval.approve.change.unknownStep": "Aliyeomba anaweza kuchukua hatua hiyo.",
+  "approval.approve.stay.accept_hand_over":
+    "Hakuna kinachohesabiwa kwa kukubali. Tatizo linabaki wazi hadi mtu aliamue.",
+  "approval.approve.stay.unknownStep": "Hakuna kinachosogea kwa kukubali.",
+  "approval.off.notShown":
+    "Ukurasa huu hauwezi kuonyesha ombi hili linahusu nini, kwa hivyo huwezi kulikubali hapa. Zungumza na aliyeomba.",
+  "approval.evidence.problem": "Fungua tatizo",
+  "approval.use.problem": "Amua tatizo sasa",
+  "approval.use.problem.body": "Yeyote anayeweza kuamua matatizo anaweza kutumia hili mara moja.",
 };

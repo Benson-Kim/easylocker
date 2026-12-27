@@ -1269,4 +1269,66 @@ export const staffEn = {
   "setting.takeBack.done.title": "The plan was taken back",
   "setting.takeBack.done.body": "The value of today stays.",
   "setting.source": "Comes from",
+  "problem.kind.put_back.title": "Goods were put back after the hand-over",
+  "problem.kind.put_back.question": "May the recipient have it again, or does it go back?",
+  "problem.kind.put_back.help":
+    "The recipient gave it back at the counter. Ask them what is wrong before the last day to decide.",
+  "problem.kind.collected_after_cancel.title": "Taken in after the seller cancelled",
+  "problem.kind.collected_after_cancel.question": "Does everyone know that it is coming back?",
+  "problem.kind.collected_after_cancel.help":
+    "The cancellation stands and a way back is planned. Tell whoever has the parcel.",
+  "problem.kind.code_locked.title": "The recipient’s code is locked",
+  "problem.kind.code_locked.question": "Can the recipient still collect?",
+  "problem.kind.code_locked.help":
+    "There were too many wrong tries. Call the recipient, then make a new code on the parcel’s page.",
+  "problem.kind.standing_still.title": "Nothing has happened to this parcel for too long",
+  "problem.kind.standing_still.question": "Where is the parcel now?",
+  "problem.kind.standing_still.help":
+    "Call whoever has it. This closes by itself when the parcel moves.",
+  "problem.kind.unknown.title": "A problem that this page does not know",
+  "problem.kind.unknown.question": "What happened to this parcel?",
+  "problem.kind.unknown.help":
+    "Our system is newer than this page. Refresh it. If that does not help, pass it up.",
+  "problem.unknownKind":
+    "This page does not know how such a problem ends, so nothing can be decided here.",
+  "problem.due": "Decide by {when}.",
+  "problem.decide.resumed": "The recipient takes it after all",
+  "problem.decide.resumed.help": "It waits for them again, and they get a new code.",
+  "problem.decide.sent_back": "It goes back to the seller",
+  "problem.decide.sent_back.help": "The way back starts. The recipient can no longer collect it.",
+  "problem.resumed.title": "Let the recipient collect it again?",
+  "problem.resumed.change":
+    "The parcel waits for the recipient again, with a new code. The problem closes.",
+  "problem.resumed.confirm": "Let them collect it",
+  "problem.sent_back.title": "Send it back to the seller?",
+  "problem.sent_back.change":
+    "The parcel starts its way back to the seller. The problem closes. This is final.",
+  "problem.sent_back.confirm": "Send it back",
+  "problem.settled.resumed": "The recipient may collect it again.",
+  "problem.settled.sent_back": "It goes back to the seller.",
+  "problem.settled.itself": "Nothing was left to decide. Our system closed it.",
+  "problem.second.title": "Ask a second person to agree?",
+  "problem.second.needed":
+    "No valid code was shown, so one person cannot let this count. Write what made you sure, and a colleague looks at it too.",
+  "problem.second.waits":
+    "Until a colleague has answered, this record cannot count. It can still be turned down.",
+  "problem.second.agreed": "A colleague agreed",
+  "problem.second.agreed.body": "You can let the record count now. It works once.",
+  "problem.second.done.title": "A second person has to answer now",
+  "problem.second.done.body": "Your request waits under Approvals. You cannot approve it yourself.",
+  "approvals.about.accept_hand_over": "Let a hand-over without a valid code count",
+  "approvals.about.unknownStep": "A step that this page does not know",
+  "approval.approve.title.accept_hand_over": "Agree that this hand-over counts?",
+  "approval.approve.title.unknownStep": "Approve this step?",
+  "approval.approve.change.accept_hand_over":
+    "A colleague can then let the record count. The parcel ends as handed over, and nobody can collect it again.",
+  "approval.approve.change.unknownStep": "Whoever asked can take the step.",
+  "approval.approve.stay.accept_hand_over":
+    "Nothing counts by approving. The problem stays open until someone decides it.",
+  "approval.approve.stay.unknownStep": "Nothing moves by approving.",
+  "approval.off.notShown":
+    "This page cannot show what this request is about, so you cannot approve it here. Speak to whoever asked.",
+  "approval.evidence.problem": "Open the problem",
+  "approval.use.problem": "Decide the problem now",
+  "approval.use.problem.body": "Anyone who may decide problems can use this once.",
 } as const;

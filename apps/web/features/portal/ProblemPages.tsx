@@ -4,23 +4,15 @@ import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 
 import type { ApiClient } from "../../lib/api/client";
-import { problemsAdapter } from "../problems/adapter";
 import { problemFilterFrom, problemsHref } from "../problems/model";
 import { ProblemList } from "../problems/ProblemList";
 import { ProblemPage } from "../problems/ProblemPage";
+import { problemsFor } from "./problemsFor";
 import { StaffPage } from "./StaffPage";
 import type { Workspace } from "./WorkspaceContext";
 
 function usePort(api: ApiClient, permissions: readonly string[]) {
-  return useMemo(
-    () =>
-      problemsAdapter(api, {
-        seesParcels: permissions.includes("parcels.read"),
-        seesDevices: permissions.includes("devices.read"),
-        seesPlaces: permissions.includes("locations.read"),
-      }),
-    [api, permissions],
-  );
+  return useMemo(() => problemsFor(api, permissions), [api, permissions]);
 }
 
 function List({ api, organisation, query }: Workspace & { query: object }) {

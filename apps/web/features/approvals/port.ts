@@ -1,9 +1,16 @@
+import type { ProblemDetails } from "../problems/port";
 import type { ParcelStory } from "../staff-parcel/port";
 
 export const REQUEST_STATUSES = ["open", "approved", "used", "declined", "lapsed"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 /** What two people agree to. Opening a place is asked for elsewhere on the server. */
-export type RequestAbout = "extra_code" | "take_custody" | "open_place";
+export type RequestAbout =
+  | "extra_code"
+  | "take_custody"
+  | "accept_hand_over"
+  | "open_place"
+  /** One that a newer server has and this page cannot judge. */
+  | "unknownStep";
 /** The two kinds of requests that the server lists apart. */
 export type RequestGroup = "parcels" | "places";
 
@@ -47,7 +54,9 @@ export interface PlaceFacts {
  */
 export type Evidence =
   | { kind: "parcel"; story: ParcelStory }
+  | { kind: "problem"; problem: ProblemDetails; story: ParcelStory | null }
   | { kind: "place"; place: PlaceFacts }
+  | { kind: "notShown" }
   | { kind: "notNamed" }
   | { kind: "otherParcel" }
   | { kind: "unread" };

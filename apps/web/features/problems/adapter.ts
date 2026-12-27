@@ -1,9 +1,19 @@
 import type { ApiClient } from "../../lib/api/client";
 import { type StaffApi, staffApi } from "../../lib/api/staffApi";
 import { parcelDetails } from "../parcel-detail/adapter";
-import type { DeviceRecord, NamedHolder, Problem, ProblemsPort } from "./port";
+import { needsTwoPeople } from "./model";
+import {
+  type DeviceRecord,
+  type NamedHolder,
+  PROBLEM_KINDS,
+  type Problem,
+  type ProblemDetails,
+  type ProblemsPort,
+  RULINGS,
+} from "./port";
 
 const PAGE_SIZE = 50;
+const HAND_OVER = "accept_hand_over";
 
 type ProblemDto = Awaited<ReturnType<StaffApi["problems"]>>["items"][number];
 type RecordDto = Awaited<ReturnType<StaffApi["problem"]>>["events"][number];
@@ -20,17 +30,18 @@ export function problemOf(item: ProblemDto): Problem {
   return {
     id: item.id,
     version: item.version,
-    kind: item.kind,
+    kind: PROBLEM_KINDS.find((one) => one === item.kind) ?? "unknown",
     status: item.status,
     parcelId: item.parcel_id,
     deviceId: item.device_id,
     missing: first !== null && last !== null ? { first, last } : null,
     reviewerId: item.reviewer_id,
     raisedAt: Date.parse(item.created_at),
+    dueAt: instant((item as { due_at?: string | null }).due_at ?? null),
     settled:
       item.status === "resolved"
         ? {
-            ruling: item.ruling,
+            ruling: RULINGS.find((one) => one === item.ruling) ?? null,
             reason: item.resolution,
             by: item.resolved_by,
             at: instant(item.resolved_at),
@@ -73,6 +84,7 @@ export interface ProblemReader {
   seesParcels: boolean;
   seesDevices: boolean;
   seesPlaces: boolean;
+  seesApprovals: boolean;
 }
 
 export function problemsAdapter(api: ApiClient, reader: ProblemReader): ProblemsPort {
@@ -85,6 +97,24 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
           return null;
         })
       : Promise.resolve(null);
+
+  /** What two people said about one problem. Only what can still be used counts. */
+  async function secondFor(
+    problem: Pick<ProblemDetails, "id" | "kind" | "records" | "status">,
+    signal: AbortSignal,
+  ): Promise<ProblemDetails["second"]> {
+    if (!reader.seesApprovals || problem.status === "resolved" || !needsTwoPeople(problem))
+      return null;
+    for (const status of ["approved", "open"] as const) {
+      const page = await staff.approvals({ status, kind: HAND_OVER, limit: PAGE_SIZE }, signal);
+      const now = Date.parse(page.as_of);
+      const found = page.items.find(
+        (one) => one.subject_id === problem.id && Date.parse(one.expires_at) > now,
+      );
+      if (found) return { id: found.id, isApproved: status === "approved" };
+    }
+    return null;
+  }
 
   return {
     list: async ({ status, kind }, cursor, signal) => {
@@ -108,7 +138,9 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
           .filter(({ kind }) => kind === "LOCATION")
           .map((holder) => holder.id),
       );
-      const [parcel, device, ...places] = await Promise.all([
+      const problem = problemOf(found);
+      const [second, parcel, device, ...places] = await Promise.all([
+        beside(true, () => secondFor({ ...problem, records }, signal), signal),
         beside(
           reader.seesParcels && parcelId !== null,
           () => api.parcel(parcelId ?? "", signal),
@@ -124,7 +156,8 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
         ),
       ]);
       return {
-        ...problemOf(found),
+        ...problem,
+        second,
         asOf: Date.parse(found.as_of),
         records,
         parcel: parcel && {
@@ -148,8 +181,19 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
     },
     take: ({ id, version }, key) => staff.takeProblem(id, { version }, key),
     passUp: ({ id, version }, key) => staff.passUpProblem(id, { version }, key),
-    settle: ({ id, version, ruling, reason }, key) =>
-      staff.settleProblem(id, { version, ruling, resolution: reason }, key),
+    settle: ({ id, version, ruling, reason, approvalId }, key) =>
+      staff.settleProblem(
+        id,
+        {
+          version,
+          ruling,
+          resolution: reason,
+          ...(approvalId === null ? {} : { approval_id: approvalId }),
+        },
+        key,
+      ),
+    askSecond: ({ problemId, reason }, key) =>
+      staff.askApproval({ kind: HAND_OVER, subject_id: problemId, reason }, key),
     closeGap: ({ deviceId, first, last, reason }, key) =>
       staff.closeGap(deviceId, { first_missing: first, last_missing: last, reason }, key),
   };

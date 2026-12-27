@@ -10,11 +10,15 @@ import { ApprovalPage } from "../approvals/ApprovalPage";
 import { requestFilterFrom, requestsHref } from "../approvals/model";
 import type { RequestGroup } from "../approvals/port";
 import { StaffPage } from "./StaffPage";
+import { problemsFor } from "./problemsFor";
 import { storyReader } from "./storyReader";
 import type { Workspace } from "./WorkspaceContext";
 
 const usePort = (api: ApiClient, permissions: readonly string[]) =>
-  useMemo(() => approvalsAdapter(api, storyReader(permissions)), [api, permissions]);
+  useMemo(
+    () => approvalsAdapter(api, storyReader(permissions), problemsFor(api, permissions)),
+    [api, permissions],
+  );
 
 function List({ api, organisation, query }: Workspace & { query: Record<string, unknown> }) {
   const router = useRouter();

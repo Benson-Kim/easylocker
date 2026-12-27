@@ -5,6 +5,7 @@ import {
   InfoCircleOutlined,
   PauseCircleOutlined,
   RiseOutlined,
+  TeamOutlined,
 } from "@ant-design/icons";
 import { Button } from "antd";
 import { useCallback, useState } from "react";
@@ -32,7 +33,7 @@ import { useNow } from "../../lib/clock/ClockProvider";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { deviceHref } from "../../lib/navigation/staffPaths";
+import { approvalHref, deviceHref } from "../../lib/navigation/staffPaths";
 import { DeviceTag } from "../devices/DeviceTag";
 import {
   comparedSides,
@@ -40,8 +41,10 @@ import {
   holderName,
   isAboutMovement,
   isGap,
+  needsTwoPeople,
   problemTitle,
   recordFacts,
+  waysToEnd,
 } from "./model";
 import type { ProblemDetails, ProblemsPort, Ruling, Step } from "./port";
 
@@ -172,7 +175,9 @@ function Settled({ problem }: PartProps) {
         items={[
           {
             label: t("problem.settled.what"),
-            value: settled.ruling ? t(`problem.settled.${settled.ruling}`) : t("staff.notKnown"),
+            value: settled.ruling
+              ? t(`problem.settled.${settled.ruling === "settled" ? "itself" : settled.ruling}`)
+              : t("staff.notKnown"),
           },
           { label: t("problem.settled.why"), value: settled.reason ?? t("staff.notKnown") },
           {
@@ -199,12 +204,18 @@ function Settled({ problem }: PartProps) {
 type RecordOf = ReturnType<typeof useRecord<ProblemDetails>>;
 
 function useSteps(port: ProblemsPort, record: RecordOf) {
+  const second = record.state.kind === "ready" ? record.state.value.second : null;
   return {
     take: useDecision<Step, unknown>({ write: port.take, record }),
     passUp: useDecision<Step, unknown>({ write: port.passUp, record }),
-    settle: useDecision<Step & { ruling: Ruling; reason: string }, unknown>({
+    settle: useDecision<Parameters<ProblemsPort["settle"]>[0], unknown>({
       write: port.settle,
       record,
+    }),
+    askSecond: useDecision<Parameters<ProblemsPort["askSecond"]>[0], unknown>({
+      write: port.askSecond,
+      record,
+      version: second ? 1 : 0,
     }),
     closeGap: useDecision<
       { deviceId: string; first: number; last: number; reason: string },
@@ -214,65 +225,125 @@ function useSteps(port: ProblemsPort, record: RecordOf) {
 }
 type Steps = ReturnType<typeof useSteps>;
 
-function Decide({ problem, steps }: PartProps & { steps: Steps }) {
+const nobodyTold = "staff.happen.nobody";
+
+/** What a decision does, in the words of its dialog. */
+function useQuestion(problem: ProblemDetails, ruling: Ruling | null, isAsking: boolean) {
   const messages = useLanguage();
   const { t } = messages;
+  const to = problem.records.at(0)?.movement?.to;
+  const kept = t("problem.decide.kept");
+  const nobody = [t(nobodyTold)];
+  if (isAsking) {
+    return {
+      title: t("problem.second.title"),
+      confirm: t("story.ask.confirm"),
+      consequence: {
+        changes: [t("story.takeIn.change")],
+        stays: [t("problem.stays.body")],
+        told: [t("story.ask.told")],
+      },
+    };
+  }
+  switch (ruling) {
+    case "accepted":
+      return {
+        title: t("problem.accept.title"),
+        confirm: t("problem.accept.confirm"),
+        consequence: {
+          changes: [
+            to
+              ? t("problem.accept.change", { to: holderName(to, problem.placeNames, messages) })
+              : t("problem.accept.changeUnnamed"),
+            t("problem.accept.final"),
+          ],
+          stays: [kept],
+          told: [t("problem.accept.told")],
+        },
+      };
+    case "rejected":
+      return {
+        title: t("problem.reject.title"),
+        confirm: t("problem.reject.confirm"),
+        consequence: {
+          changes: [t("problem.reject.change")],
+          stays: [t("problem.reject.stay"), kept],
+          told: nobody,
+        },
+      };
+    case "resumed":
+    case "sent_back":
+      return {
+        title: t(`problem.${ruling}.title`),
+        confirm: t(`problem.${ruling}.confirm`),
+        consequence: {
+          changes: [t(`problem.${ruling}.change`)],
+          stays: [kept],
+          told: [t("problem.accept.told")],
+        },
+      };
+    default:
+      return {
+        title: t("problem.note.title"),
+        confirm: t("problem.note.confirm"),
+        consequence: {
+          changes: [t("problem.note.change")],
+          stays: [t("problem.note.stay"), kept],
+          told: nobody,
+        },
+      };
+  }
+}
+
+/** Where a hand-over without a checked code stands between the two people it takes. */
+function SecondPerson({ problem }: PartProps) {
+  const { t } = useLanguage();
+  const { second } = problem;
+  if (!second) return <OffWhy>{t("problem.second.needed")}</OffWhy>;
+  return (
+    <Notice
+      tone={second.isApproved ? "done" : "attention"}
+      Icon={TeamOutlined}
+      title={t(second.isApproved ? "problem.second.agreed" : "story.asked.title")}
+      body={t(second.isApproved ? "problem.second.agreed.body" : "problem.second.waits")}
+      action={<ButtonLink href={approvalHref(second.id)}>{t("story.asked.open")}</ButtonLink>}
+    />
+  );
+}
+
+function Decide({ problem, steps }: PartProps & { steps: Steps }) {
+  const { t } = useLanguage();
   const { online } = useStaff();
   const note = useNote();
-  const [choice, setChoice] = useState<Exclude<Ruling, "noted"> | null>(null);
+  const [choice, setChoice] = useState<Ruling | null>(null);
   const [isMissing, setIsMissing] = useState(false);
-  const { id, version, records, placeNames } = problem;
-  const isMovement = isAboutMovement(problem);
-  const ruling: Ruling | null = isMovement ? choice : "noted";
-  const { settle } = steps;
-  const to = records.at(0)?.movement?.to;
-  const kept = t("problem.decide.kept");
-  const nobody = [t("staff.happen.nobody")];
-  const asked = {
-    accepted: {
-      title: t("problem.accept.title"),
-      confirm: t("problem.accept.confirm"),
-      consequence: {
-        changes: [
-          to
-            ? t("problem.accept.change", { to: holderName(to, placeNames, messages) })
-            : t("problem.accept.changeUnnamed"),
-          t("problem.accept.final"),
-        ],
-        stays: [kept],
-        told: [t("problem.accept.told")],
-      },
-    },
-    rejected: {
-      title: t("problem.reject.title"),
-      confirm: t("problem.reject.confirm"),
-      consequence: {
-        changes: [t("problem.reject.change")],
-        stays: [t("problem.reject.stay"), kept],
-        told: nobody,
-      },
-    },
-    noted: {
-      title: t("problem.note.title"),
-      confirm: t("problem.note.confirm"),
-      consequence: {
-        changes: [t("problem.note.change")],
-        stays: [t("problem.note.stay"), kept],
-        told: nobody,
-      },
-    },
-  }[ruling ?? "noted"];
+  const { id, version, second } = problem;
+  const ways = waysToEnd(problem);
+  const ruling = ways.length === 1 ? (ways[0] ?? null) : choice;
+  const { settle, askSecond } = steps;
+  const takesTwo = ruling === "accepted" && needsTwoPeople(problem);
+  const isAsking = takesTwo && second === null;
+  const isWaiting = takesTwo && second?.isApproved === false;
+  const question = useQuestion(problem, ruling, isAsking);
+  const decision = isAsking ? askSecond : settle;
+  if (ways.length === 0) {
+    return (
+      <Section title={t("problem.decide")}>
+        <OffWhy>{t("problem.unknownKind")}</OffWhy>
+      </Section>
+    );
+  }
   return (
     <Section title={t("problem.decide")}>
-      {isMovement ? (
+      {ways.length > 1 ? (
         <>
           <Options
             legend={t("problem.decide.choose")}
             value={choice}
-            options={(["accepted", "rejected"] as const).map((value) => ({
+            options={ways.map((value) => ({
               value,
-              label: t(`problem.decide.${value}`),
-              help: t(`problem.decide.${value}.help`),
+              label: t(`problem.decide.${value as "accepted"}`),
+              help: t(`problem.decide.${value as "accepted"}.help`),
             }))}
             problem={isMissing ? t("problem.decide.missing") : null}
             onChange={(next) => {
@@ -280,32 +351,42 @@ function Decide({ problem, steps }: PartProps & { steps: Steps }) {
               setIsMissing(false);
             }}
           />
-          <OffWhy>{t("problem.decide.neither")}</OffWhy>
+          {isAboutMovement(problem) ? <OffWhy>{t("problem.decide.neither")}</OffWhy> : null}
         </>
       ) : null}
-      <NoteField
-        label={t(isMovement ? "problem.decide.reason" : "problem.decide.note")}
-        value={note.value}
-        problem={note.problem}
-        onChange={note.onChange}
-      />
-      <Button
-        type="primary"
-        disabled={!online}
-        onClick={() => {
-          setIsMissing(ruling === null);
-          if (note.checked() !== null && ruling !== null) settle.open();
-        }}
-      >
-        {t("problem.decide.next")}
-      </Button>
+      {takesTwo ? <SecondPerson problem={problem} /> : null}
+      {isWaiting ? null : (
+        <>
+          <NoteField
+            label={t(ways.length > 1 ? "problem.decide.reason" : "problem.decide.note")}
+            value={note.value}
+            problem={note.problem}
+            onChange={note.onChange}
+          />
+          <Button
+            type="primary"
+            disabled={!online}
+            onClick={() => {
+              setIsMissing(ruling === null);
+              if (note.checked() !== null && ruling !== null) decision.open();
+            }}
+          >
+            {t("problem.decide.next")}
+          </Button>
+        </>
+      )}
       <DecisionDialog
-        decision={settle}
-        {...asked}
+        decision={decision}
+        {...question}
         safe={t("problem.decide.safe")}
         onConfirm={() => {
           const reason = note.checked();
-          if (ruling !== null && reason !== null) settle.send({ id, version, ruling, reason });
+          if (ruling === null || reason === null) return;
+          if (isAsking) askSecond.send({ problemId: id, reason });
+          else {
+            const approvalId = takesTwo ? (second?.id ?? null) : null;
+            settle.send({ id, version, ruling, reason, approvalId });
+          }
         }}
       />
     </Section>
@@ -480,8 +561,14 @@ function Content({ problem, steps }: PartProps & { steps: Steps }) {
     (device?.userId != null && isMe(device.userId)) ||
     isRefusedAs(steps.settle.problem, "own_device");
   const canDecide = isOpen && mayDecide && status !== "open" && !isGap(problem);
-  const news = (["take", "passUp", "settle", "closeGap"] as const).map((step) => {
-    const words = { take: "take", passUp: "passUp", settle: "settled", closeGap: "gap" } as const;
+  const news = (["take", "passUp", "askSecond", "settle", "closeGap"] as const).map((step) => {
+    const words = {
+      take: "take",
+      passUp: "passUp",
+      askSecond: "second",
+      settle: "settled",
+      closeGap: "gap",
+    } as const;
     return (
       <DecisionNews
         key={step}
@@ -532,6 +619,7 @@ export function ProblemPage({ port, problemId }: ProblemPageProps) {
   const { t } = messages;
   const { online, onLoaded } = useStaff();
   const now = useNow();
+  const format = useTimeFormat();
   const load = useCallback(
     (signal: AbortSignal) => port.load(problemId, signal),
     [port, problemId],
@@ -548,6 +636,9 @@ export function ProblemPage({ port, problemId }: ProblemPageProps) {
         tag: <StatusTag domain="custodyException" code={problem.status.toUpperCase()} />,
         detail: (
           <p className={styles.quiet}>
+            {problem.dueAt !== null && !problem.settled
+              ? `${t("problem.due", { when: momentWords(problem.dueAt, format, messages) })} `
+              : ""}
             {`${t(problem.settled ? "problems.column.raised" : "problems.column.waiting")}: ${ageWords(problem.raisedAt, now, messages)}`}
           </p>
         ),

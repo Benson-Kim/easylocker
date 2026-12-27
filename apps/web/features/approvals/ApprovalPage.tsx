@@ -17,6 +17,7 @@ import { useStaff } from "../../components/staff/StaffContext";
 import { isRefusedAs } from "../../components/staff/trouble";
 import { useDecision } from "../../components/staff/useDecision";
 import { useRecord } from "../../components/staff/useRecord";
+import { Versus } from "../../components/staff/Versus";
 import { momentWords } from "../../components/staff/words";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { openingHoursLines } from "../../lib/format/openingHours";
@@ -26,12 +27,20 @@ import { formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { parcelHref, placeHref } from "../../lib/navigation/staffPaths";
 import { missingWords } from "../places/words";
+import { comparedSides, problemHref, problemTitle, recordFacts } from "../problems/model";
 import { storyEvents } from "../staff-parcel/model";
 import type { ParcelStory } from "../staff-parcel/port";
 import { HolderNow, ParcelFacts, StoryLimits } from "../staff-parcel/StaffParcel";
 import { Story } from "../staff-parcel/Story";
 import { hasMovedSince, whyNotApprove } from "./model";
-import type { Answer, ApprovalsPort, PlaceFacts, RequestDetails, RequestGroup } from "./port";
+import type {
+  Answer,
+  ApprovalsPort,
+  Evidence,
+  PlaceFacts,
+  RequestDetails,
+  RequestGroup,
+} from "./port";
 import { RequestTag } from "./RequestTag";
 
 export interface ApprovalPageProps {
@@ -95,6 +104,26 @@ function PlaceEvidence({ place, missing }: { place: PlaceFacts; missing: readonl
         ]}
       />
       <ButtonLink href={placeHref(place.id)}>{t("approval.evidence.open")}</ButtonLink>
+    </>
+  );
+}
+
+type AboutProblem = Extract<Evidence, { kind: "problem" }>;
+
+/** What the refused record says beside what counts now, and the parcel it is about. */
+function ProblemEvidence({ problem, story }: AboutProblem) {
+  const messages = useLanguage();
+  const format = useTimeFormat();
+  const { t } = messages;
+  const compared = comparedSides(problem, messages, format);
+  const [record] = problem.records;
+  return (
+    <>
+      <p className={styles.question}>{problemTitle(problem, messages)}</p>
+      {compared ? <Versus label={t("problem.compare")} {...compared} /> : null}
+      {record ? <DetailList items={recordFacts(record, messages, format)} /> : null}
+      <ButtonLink href={problemHref(problem.id)}>{t("approval.evidence.problem")}</ButtonLink>
+      {story ? <ParcelEvidence story={story} /> : null}
     </>
   );
 }
@@ -167,11 +196,13 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
             ) : null}
             <Section title={t("approval.evidence")}>
               {evidence.kind === "parcel" ? <ParcelEvidence story={evidence.story} /> : null}
+              {evidence.kind === "problem" ? <ProblemEvidence {...evidence} /> : null}
               {evidence.kind === "place" ? (
                 <PlaceEvidence place={evidence.place} missing={request.missing} />
               ) : null}
               {evidence.kind === "otherParcel" ||
               evidence.kind === "notNamed" ||
+              evidence.kind === "notShown" ||
               evidence.kind === "unread" ? (
                 <OffWhy>{t(`approval.off.${evidence.kind}`)}</OffWhy>
               ) : null}
@@ -231,6 +262,14 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                       href={`${parcelHref(evidence.story.parcel.id)}?approval=${encodeURIComponent(id)}`}
                     >
                       {t("approval.use")}
+                    </ButtonLink>
+                  </>
+                ) : null}
+                {about === "accept_hand_over" && status === "approved" && off !== "over" ? (
+                  <>
+                    <p>{t("approval.use.problem.body")}</p>
+                    <ButtonLink type="primary" href={problemHref(request.subjectId)}>
+                      {t("approval.use.problem")}
                     </ButtonLink>
                   </>
                 ) : null}

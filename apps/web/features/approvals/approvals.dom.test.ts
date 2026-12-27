@@ -8,6 +8,7 @@ import { button, lost, press, refused, setScreen } from "../../lib/testing/page"
 import { COLLEAGUE, ME, staffElement, type StaffTesting } from "../../lib/testing/staff";
 import { story } from "../demo/staff/story";
 import { approvalsAdapter, parcelNumbersIn } from "./adapter";
+import type { ProblemDetails } from "../problems/port";
 import { ApprovalPage } from "./ApprovalPage";
 import { inOrder, requestFilterFrom, requestsHref, whyNotApprove } from "./model";
 import type { ApprovalsPort, Request, RequestDetails } from "./port";
@@ -86,6 +87,41 @@ describe("answering a request", () => {
       { id: "r", version: 1 },
       expect.any(String),
     );
+  });
+
+  test("a hand-over without a code is judged by its record, and used on the problem’s page", async () => {
+    const problem: ProblemDetails = {
+      ...({
+        id: "problem",
+        version: 2,
+        kind: "bad_grant",
+        status: "in_review",
+        parcelId: "p",
+      } as const),
+      ...{ deviceId: "d", missing: null, reviewerId: null, raisedAt: NOW, dueAt: null },
+      ...{ settled: null, asOf: NOW, records: [], second: null, parcel: null, device: null },
+      placeNames: {},
+    };
+    const asked = { ...request, about: "accept_hand_over", subjectId: "problem" } as const;
+    await open({ ...asked, evidence: { kind: "problem", problem, story } });
+    expect(screen.getByText("Handed over with no valid code")).toBeTruthy();
+    expect(approveButton()).toBeTruthy();
+    cleanup();
+    await open({
+      ...asked,
+      ...{ status: "approved", answeredBy: ME, answeredAt: NOW },
+      evidence: { kind: "problem", problem, story },
+    });
+    expect(screen.getByRole("link", { name: "Decide the problem now" }).getAttribute("href")).toBe(
+      "/problems/problem",
+    );
+  });
+
+  test("a step that this page cannot show cannot be approved on it", async () => {
+    await open({ ...request, about: "unknownStep", evidence: { kind: "notShown" } });
+    expect(approveButton()).toBeNull();
+    expect(screen.getAllByText(/^This page cannot show what this request is about/)).toBeTruthy();
+    expect(button("Decline")).toBeTruthy();
   });
 
   test("whoever asked can only take it back", async () => {
@@ -235,7 +271,7 @@ describe("the parcel behind a code", () => {
       parcel: () => Promise.resolve(parcelDto),
     } as unknown as ApiClient;
     const reader = { seesCodes: true, seesProblems: false };
-    const found = await approvalsAdapter(api, reader).load(
+    const found = await approvalsAdapter(api, reader, { load: () => Promise.reject(lost()) }).load(
       "parcels",
       "r",
       new AbortController().signal,

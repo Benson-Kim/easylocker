@@ -1,10 +1,8 @@
-import type { ExceptionKind, ExceptionStatus, Ruling } from "@easylocker/contracts";
+import type { ExceptionStatus } from "@easylocker/contracts";
 
 import type { Handoff } from "../parcel-detail/port";
 
-export type ProblemKind = ExceptionKind;
 export type ProblemStatus = ExceptionStatus;
-export type { Ruling };
 
 export const PROBLEM_KINDS = [
   "not_holder",
@@ -21,7 +19,23 @@ export const PROBLEM_KINDS = [
   "contents_unknown",
   "sequence_gap",
   "missing_events",
-] as const satisfies readonly ProblemKind[];
+  "put_back",
+  "collected_after_cancel",
+  "code_locked",
+  "standing_still",
+] as const;
+/** Also `unknown`, for a kind that a newer server has and this page has never heard of. */
+export type ProblemKind = (typeof PROBLEM_KINDS)[number] | "unknown";
+
+export const RULINGS = [
+  "accepted",
+  "rejected",
+  "noted",
+  "resumed",
+  "sent_back",
+  "settled",
+] as const;
+export type Ruling = (typeof RULINGS)[number];
 export const PROBLEM_STATUSES = [
   "open",
   "in_review",
@@ -39,6 +53,8 @@ export interface Problem {
   missing: { first: number; last: number } | null;
   reviewerId: string | null;
   raisedAt: number;
+  /** By when somebody has to decide. */
+  dueAt: number | null;
   settled: {
     ruling: Ruling | null;
     reason: string | null;
@@ -94,6 +110,8 @@ export interface ProblemDetails extends Problem {
     completeThrough: number;
     lastNumber: number;
   } | null;
+  /** The latest request to a second person about this record, while it can still be used. */
+  second: { id: string; isApproved: boolean } | null;
   /** The names of places, by id. Empty for whoever may not read places. */
   placeNames: Readonly<Record<string, string>>;
 }
@@ -120,7 +138,12 @@ export interface ProblemsPort {
   load: (id: string, signal: AbortSignal) => Promise<ProblemDetails>;
   take: (step: Step, key: string) => Promise<unknown>;
   passUp: (step: Step, key: string) => Promise<unknown>;
-  settle: (step: Step & { ruling: Ruling; reason: string }, key: string) => Promise<unknown>;
+  settle: (
+    step: Step & { ruling: Ruling; reason: string; approvalId: string | null },
+    key: string,
+  ) => Promise<unknown>;
+  /** The first of two people asks for a hand-over without a checked code to count. */
+  askSecond: (request: { problemId: string; reason: string }, key: string) => Promise<unknown>;
   closeGap: (
     gap: { deviceId: string; first: number; last: number; reason: string },
     key: string,

@@ -14,7 +14,7 @@ import {
   type StaffTesting,
 } from "../../lib/testing/staff";
 import { problemsAdapter } from "./adapter";
-import { inOrder, problemFilterFrom, problemsHref } from "./model";
+import { inOrder, needsTwoPeople, problemFilterFrom, problemsHref } from "./model";
 import type { Problem, ProblemDetails, ProblemsPort } from "./port";
 import { ProblemPage } from "./ProblemPage";
 
@@ -34,6 +34,8 @@ const problem: ProblemDetails = {
   missing: null,
   reviewerId: ME,
   raisedAt: Date.now() - 3_600_000,
+  dueAt: null,
+  second: null,
   settled: null,
   asOf: Date.now(),
   records: [],
@@ -58,6 +60,7 @@ const gap: ProblemDetails = {
 const calls = {
   settle: vi.fn<ProblemsPort["settle"]>(),
   load: vi.fn<ProblemsPort["load"]>(),
+  askSecond: vi.fn<ProblemsPort["askSecond"]>(),
   take: vi.fn<ProblemsPort["take"]>(),
   passUp: vi.fn<ProblemsPort["passUp"]>(),
   closeGap: vi.fn<ProblemsPort["closeGap"]>(),
@@ -85,6 +88,106 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const handOver: ProblemDetails = {
+  ...problem,
+  records: [
+    {
+      id: "e",
+      deviceId: "device-1",
+      number: 1,
+      kind: "HANDOVER",
+      state: "conflict",
+      flags: [],
+      deviceTime: null,
+      receivedAt: Date.now(),
+      movement: null,
+      said: null,
+    },
+  ],
+};
+
+describe("a hand-over without a checked code", () => {
+  test("is not one person’s to count: the first one asks", async () => {
+    await open(handOver);
+    calls.askSecond.mockResolvedValue(null);
+    const dialog = await askToAccept();
+    expect(dialog.queryByRole("button", { name: "Let it count" })).toBeNull();
+    calls.load.mockResolvedValue({ ...handOver, second: { id: "r", isApproved: false } });
+    await press(dialog.getByRole("button", { name: "Ask a second person" }));
+    expect(calls.askSecond).toHaveBeenCalledExactlyOnceWith(
+      { problemId: "p", reason: REASON },
+      expect.any(String),
+    );
+    expect(calls.settle).not.toHaveBeenCalled();
+    expect(await screen.findByText(/^Until a colleague has answered/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "See what will happen" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open the request" })).toBeTruthy();
+  });
+
+  test("counts once the second one agreed, and names what they agreed to", async () => {
+    await open({ ...handOver, second: { id: "r", isApproved: true } });
+    calls.settle.mockResolvedValue(null);
+    const dialog = await askToAccept();
+    await press(dialog.getByRole("button", { name: "Let it count" }));
+    expect(calls.settle.mock.calls[0]?.[0]).toMatchObject({ ruling: "accepted", approvalId: "r" });
+  });
+
+  test("can be turned down by one person", async () => {
+    await open(handOver);
+    calls.settle.mockResolvedValue(null);
+    fireEvent.click(screen.getByRole("radio", { name: /This record is wrong/ }));
+    type("What made you sure?", REASON);
+    await press(button("See what will happen"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Turn it down" }));
+    expect(calls.settle.mock.calls[0]?.[0]).toMatchObject({ ruling: "rejected", approvalId: null });
+  });
+
+  test.each([
+    ["bad_grant", "HANDOVER", true],
+    ["grant_reused", "RETURN_HANDOVER", true],
+    ["revoked_device", "HANDOVER", true],
+    ["bad_grant", "TRANSFER", false],
+    ["wrong_state", "HANDOVER", false],
+    ["quarantined", "HANDOVER", false],
+  ] as const)("%s of a %s takes two: %s", (kind, movement, wanted) => {
+    const records = handOver.records.map((one) => ({ ...one, kind: movement }));
+    expect(needsTwoPeople({ kind, records })).toBe(wanted);
+  });
+});
+
+describe("how a problem can end", () => {
+  test("goods that were put back go on or go back, and nothing else is offered", async () => {
+    await open({ ...problem, kind: "put_back", dueAt: Date.now() + 3_600_000 });
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.queryByRole("radio", { name: /This record is right/ })).toBeNull();
+    expect(screen.getByText(/^Decide by/)).toBeTruthy();
+    calls.settle.mockResolvedValue(null);
+    fireEvent.click(screen.getByRole("radio", { name: /It goes back to the seller/ }));
+    type("What made you sure?", REASON);
+    await press(button("See what will happen"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Send it back" }));
+    expect(calls.settle.mock.calls[0]?.[0]).toMatchObject({ ruling: "sent_back" });
+  });
+
+  test.each(["code_locked", "standing_still", "collected_after_cancel"] as const)(
+    "%s ends with a note and moves no parcel",
+    async (kind) => {
+      await open({ ...problem, kind });
+      expect(screen.queryByRole("radio")).toBeNull();
+      expect(screen.getByLabelText("What did you find?")).toBeTruthy();
+    },
+  );
+
+  test("a kind that this page never heard of is shown, and nothing is decided about it", async () => {
+    await open({ ...problem, kind: "unknown" });
+    expect(screen.getByText(/^This page does not know how such a problem ends/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "See what will happen" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Pass it up" })).toBeTruthy();
+  });
+});
+
 describe("deciding", () => {
   test("says what will happen, starts on the safe choice and sends the version that was read", async () => {
     await open();
@@ -96,7 +199,7 @@ describe("deciding", () => {
     expect(calls.settle).not.toHaveBeenCalled();
     await press(dialog.getByRole("button", { name: "Let it count" }));
     expect(calls.settle).toHaveBeenCalledExactlyOnceWith(
-      { id: "p", version: 4, ruling: "accepted", reason: REASON },
+      { id: "p", version: 4, ruling: "accepted", reason: REASON, approvalId: null },
       expect.any(String),
     );
     expect(await screen.findByText("Decided")).toBeTruthy();
@@ -273,16 +376,66 @@ describe("reading from the server", () => {
 
   test("facts of any shape and records that cannot be read beside it do not break the page", async () => {
     read.mockClear();
-    const all = { seesParcels: true, seesDevices: true, seesPlaces: true };
+    const all = { seesParcels: true, seesDevices: true, seesPlaces: true, seesApprovals: true };
     const found = await problemsAdapter(api, all).load("p", signal());
     expect(found).toMatchObject({ parcel: null, device: null, placeNames: {} });
     expect(found.records[0]).toMatchObject({ movement: null, number: 3 });
   });
 
+  test("a kind and an ending from a newer server do not pass for one that is known", async () => {
+    const all = { seesParcels: false, seesDevices: false, seesPlaces: false, seesApprovals: true };
+    const api = {
+      read: () =>
+        Promise.resolve({
+          ...stored,
+          kind: "made_later",
+          status: "resolved",
+          ruling: "made_later_too",
+        }),
+    } as unknown as ApiClient;
+    const found = await problemsAdapter(api, all).load("p", signal());
+    expect(found.kind).toBe("unknown");
+    expect(found.settled?.ruling).toBeNull();
+  });
+
+  test("a request that ran out or is about another problem is not taken for this one", async () => {
+    const asked = {
+      ...{ id: "r", subject_id: "p", expires_at: "2026-12-24T09:00:00Z", status: "approved" },
+    };
+    const secondOf = async (request: object) => {
+      const api = {
+        read: (path: string, _: AbortSignal, query: { status?: string }) =>
+          Promise.resolve(
+            path.startsWith("/approvals")
+              ? {
+                  as_of: "2026-12-24T07:00:00Z",
+                  items: query.status === "approved" ? [{ ...asked, ...request }] : [],
+                }
+              : { ...stored, events: [{ ...event, kind: "HANDOVER" }] },
+          ),
+      } as unknown as ApiClient;
+      const one = {
+        seesParcels: false,
+        seesDevices: false,
+        seesPlaces: false,
+        seesApprovals: true,
+      };
+      return (await problemsAdapter(api, one).load("p", signal())).second;
+    };
+    expect(await secondOf({})).toEqual({ id: "r", isApproved: true });
+    expect(await secondOf({ expires_at: "2026-12-24T06:59:00Z" })).toBeNull();
+    expect(await secondOf({ subject_id: "other" })).toBeNull();
+  });
+
   test("asks for nothing this person may not see", async () => {
     read.mockClear();
     parcel.mockClear();
-    const none = { seesParcels: false, seesDevices: false, seesPlaces: false };
+    const none = {
+      seesParcels: false,
+      seesDevices: false,
+      seesPlaces: false,
+      seesApprovals: false,
+    };
     await problemsAdapter(api, none).load("p", signal());
     expect(parcel).not.toHaveBeenCalled();
     expect(read.mock.calls.map(([path]) => path)).toEqual(["/custody-exceptions/p"]);

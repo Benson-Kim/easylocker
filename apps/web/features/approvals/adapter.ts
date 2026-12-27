@@ -2,10 +2,12 @@ import { parseTrackingNumber } from "@easylocker/rules";
 
 import type { ApiClient } from "../../lib/api/client";
 import { type StaffApi, staffApi } from "../../lib/api/staffApi";
+import type { ProblemsPort } from "../problems/port";
 import { parcelStory, type StoryReader } from "../staff-parcel/adapter";
 import type { ApprovalsPort, Evidence, PlaceFacts, Request } from "./port";
 
 const PAGE_SIZE = 50;
+const ABOUT = ["extra_code", "take_custody", "accept_hand_over"] as const;
 
 type ApprovalDto = Awaited<ReturnType<StaffApi["approvals"]>>["items"][number];
 type OpeningDto = Awaited<ReturnType<StaffApi["openings"]>>["items"][number];
@@ -16,7 +18,7 @@ function fromApproval(item: ApprovalDto): Request {
   return {
     id: item.id,
     version: item.version,
-    about: item.kind,
+    about: ABOUT.find((one) => one === item.kind) ?? "unknownStep",
     subjectId: item.subject_id,
     subjectName: null,
     reason: item.reason,
@@ -60,7 +62,11 @@ export function parcelNumbersIn(text: string): string[] {
   return [...new Set(found)];
 }
 
-export function approvalsAdapter(api: ApiClient, reader: StoryReader): ApprovalsPort {
+export function approvalsAdapter(
+  api: ApiClient,
+  reader: StoryReader,
+  problems: Pick<ProblemsPort, "load">,
+): ApprovalsPort {
   const staff = staffApi(api);
   const orNull = <Value>(asked: Promise<Value>, signal: AbortSignal) =>
     asked.catch(() => {
@@ -83,6 +89,15 @@ export function approvalsAdapter(api: ApiClient, reader: StoryReader): Approvals
     return story.codes.items.some(({ id }) => id === subjectId)
       ? { kind: "parcel", story }
       : { kind: "otherParcel" };
+  }
+
+  async function problemOfRequest({ subjectId }: Request, signal: AbortSignal): Promise<Evidence> {
+    const problem = await orNull(problems.load(subjectId, signal), signal);
+    if (!problem) return { kind: "unread" };
+    const story = problem.parcelId
+      ? await orNull(parcelStory(api, reader, problem.parcelId, signal), signal)
+      : null;
+    return { kind: "problem", problem, story };
   }
 
   async function placeFacts(placeId: string, signal: AbortSignal): Promise<Evidence> {
@@ -112,6 +127,8 @@ export function approvalsAdapter(api: ApiClient, reader: StoryReader): Approvals
 
   async function evidenceFor(request: Request, signal: AbortSignal): Promise<Evidence> {
     if (request.about === "open_place") return placeFacts(request.subjectId, signal);
+    if (request.about === "unknownStep") return { kind: "notShown" };
+    if (request.about === "accept_hand_over") return problemOfRequest(request, signal);
     if (request.about === "extra_code") return parcelOfCode(request, signal);
     const story = await orNull(parcelStory(api, reader, request.subjectId, signal), signal);
     return story ? { kind: "parcel", story } : { kind: "unread" };

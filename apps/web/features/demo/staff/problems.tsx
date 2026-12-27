@@ -38,6 +38,7 @@ function problem(first: string, change: Partial<Problem>): Problem {
     missing: null,
     reviewerId: null,
     raisedAt: DEMO_NOW - 5 * HOUR,
+    dueAt: null,
     settled: null,
     ...change,
   };
@@ -95,6 +96,7 @@ const record: DeviceRecord = {
 const details: ProblemDetails = {
   ...problem("00000004", { status: "in_review", version: 2, reviewerId: ME }),
   asOf: DEMO_NOW,
+  second: null,
   records: [record],
   parcel: {
     id: PARCEL,
@@ -354,6 +356,7 @@ function onePort(state: OneState): ProblemsPort {
     passUp: () => decide({ status: "escalated" }),
     settle: ({ ruling, reason }) =>
       decide({ status: "resolved", settled: { ruling, reason, by: ME, at: DEMO_NOW } }),
+    askSecond: () => decide({ second: { id: id("00000009"), isApproved: false } }),
     closeGap: ({ reason }) =>
       decide({ status: "resolved", settled: { ruling: "noted", reason, by: ME, at: DEMO_NOW } }),
   };

@@ -82,6 +82,15 @@ function codeEvent(code: CodeRecord, words: Words, format: TimeFormat): StoryEve
   };
 }
 
+const settledWords = {
+  accepted: "story.problem.accepted",
+  rejected: "story.problem.rejected",
+  noted: "story.problem.noted",
+  resumed: "problem.settled.resumed",
+  sent_back: "problem.settled.sent_back",
+  settled: "problem.settled.itself",
+} as const;
+
 function problemEvents(problem: Problem, words: Words): StoryEvent[] {
   const about = {
     view: "problems",
@@ -106,7 +115,7 @@ function problemEvents(problem: Problem, words: Words): StoryEvent[] {
             lines: [...about.lines],
             key: `settled-${problem.id}`,
             at: settled.at,
-            title: words.t(`story.problem.${settled.ruling ?? "noted"}`),
+            title: words.t(settledWords[settled.ruling ?? "noted"]),
             marks: [],
           },
         ]

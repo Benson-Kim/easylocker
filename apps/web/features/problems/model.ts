@@ -12,17 +12,46 @@ import {
   type Problem,
   type ProblemDetails,
   type ProblemFilter,
+  type ProblemKind,
+  type Ruling,
 } from "./port";
 
-/** A refused movement can still be made to count. Everything else only ends with a note. */
-const ENDS_WITH_NOTE = new Set([
-  "quarantined",
-  "unconfirmed",
-  "contents_unknown",
-  "sequence_gap",
-  "missing_events",
+const REFUSED_MOVEMENTS: ReadonlySet<ProblemKind> = new Set([
+  "not_holder",
+  "grant_reused",
+  "bad_grant",
+  "revoked_device",
+  "device_not_active",
+  "wrong_device",
+  "after_terminal",
+  "wrong_state",
+  "bad_time",
 ]);
-export const isAboutMovement = ({ kind }: Pick<Problem, "kind">) => !ENDS_WITH_NOTE.has(kind);
+/** The server looks at the code before it looks for any of these. */
+const CODE_WAS_RIGHT: ReadonlySet<ProblemKind> = new Set([
+  "not_holder",
+  "after_terminal",
+  "wrong_state",
+]);
+const TO_ITS_END = new Set(["HANDOVER", "RETURN_HANDOVER"]);
+
+export const isAboutMovement = ({ kind }: Pick<Problem, "kind">) => REFUSED_MOVEMENTS.has(kind);
+
+/** How this kind can end. None for a kind that this page does not know. */
+export function waysToEnd(problem: Pick<Problem, "kind">): readonly Ruling[] {
+  if (isAboutMovement(problem)) return ["accepted", "rejected"];
+  if (problem.kind === "put_back") return ["resumed", "sent_back"];
+  return problem.kind === "unknown" ? [] : ["noted"];
+}
+
+/** Without a code that was checked, one person could turn a refusal into a delivery. */
+export function needsTwoPeople({ kind, records }: Pick<ProblemDetails, "kind" | "records">) {
+  return (
+    isAboutMovement({ kind }) &&
+    !CODE_WAS_RIGHT.has(kind) &&
+    records.some((record) => TO_ITS_END.has(record.kind ?? ""))
+  );
+}
 export const isGap = ({ kind }: Pick<Problem, "kind">) => kind === "sequence_gap";
 
 export const problemHref = (id: string) => `/problems/${encodeURIComponent(id)}`;
