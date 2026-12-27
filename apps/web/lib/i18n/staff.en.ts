@@ -1132,7 +1132,7 @@ export const staffEn = {
   "settings.forPlace.note": "Only the rules that one place can have for itself are here.",
   "settings.thisPlace": "this place",
   "settings.now": "Now",
-  "settings.from.default": "The value it came with",
+  "settings.from.default": "Never changed",
   "settings.from.platform": "Set for everywhere",
   "settings.from.organisation": "Set for one seller",
   "settings.from.location": "Set for this place only",

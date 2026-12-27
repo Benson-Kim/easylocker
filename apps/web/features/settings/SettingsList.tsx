@@ -1,6 +1,5 @@
 "use client";
 
-import { SearchOutlined } from "@ant-design/icons";
 import { Input } from "antd";
 import { useCallback, useState } from "react";
 
@@ -59,7 +58,6 @@ export function SettingsList({ port, placeId }: SettingsListProps) {
                   {...control}
                   type="search"
                   autoComplete="off"
-                  prefix={<SearchOutlined aria-hidden />}
                   value={text}
                   onChange={(event) => setText(event.target.value)}
                 />
@@ -86,7 +84,9 @@ export function SettingsList({ port, placeId }: SettingsListProps) {
                         <span className={styles.quiet}>
                           {hasMessage(source) ? t(source) : t("staff.notKnown")}
                         </span>
-                        <UsedTag isUsed={setting.isUsed} />
+                        <span>
+                          <UsedTag isUsed={setting.isUsed} />
+                        </span>
                       </li>
                     );
                   })}

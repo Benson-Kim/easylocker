@@ -1140,7 +1140,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "settings.forPlace.note": "Hapa zipo tu kanuni ambazo sehemu moja inaweza kuwa nazo peke yake.",
   "settings.thisPlace": "sehemu hii",
   "settings.now": "Sasa",
-  "settings.from.default": "Thamani ya mwanzo",
+  "settings.from.default": "Haijawahi kubadilishwa",
   "settings.from.platform": "Imewekwa kwa kila mahali",
   "settings.from.organisation": "Imewekwa kwa muuzaji mmoja",
   "settings.from.location": "Imewekwa kwa sehemu hii tu",
