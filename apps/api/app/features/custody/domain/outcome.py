@@ -9,7 +9,10 @@ from easylocker_rules import Decision
 from easylocker_rules.custody import Flag, MovementKind, Reason, Side
 
 ServerFlag = (
-    Flag | Literal["AFTER_GAP", "STATED_TIME_SUSPECT", "CLAIM_NOT_COUNTED", "VISIT_NOT_COUNTED"]
+    Flag
+    | Literal[
+        "AFTER_GAP", "STATED_TIME_SUSPECT", "CLAIM_NOT_COUNTED", "VISIT_NOT_COUNTED", "AFTER_CANCEL"
+    ]
 )
 UNKNOWN_PARCEL = "UNKNOWN_PARCEL"
 WAITING_FOR_HOLDER = "WAITING_FOR_HOLDER"
@@ -84,6 +87,12 @@ class EventOutcome:
         if self.confirmed_at is not None:
             return self
         return replace(self, awaiting_confirmation=False, confirmed_at=now)
+
+    def reopened(self) -> "EventOutcome":
+        """The hand-off it waited for has come after all, and no person has decided yet."""
+        if (self.state, self.reason) != (AppliedState.CONFLICT, "NOT_HOLDER"):
+            raise ValueError("only an event that waited in vain is judged again")
+        return replace(self, state=AppliedState.PENDING)
 
     def settled(self) -> "EventOutcome":
         """A person decided. `reason` keeps saying what the problem was."""

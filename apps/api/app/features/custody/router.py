@@ -1,18 +1,20 @@
 import json
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
+from app.features.custody.commands.correcting import ApplyCorrection, WriteCorrection
 from app.features.custody.commands.support import CloseGap, ResolveException, SupportCommands
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
 from app.features.custody.domain.log import Ambiguous, Entry, to_ms
 from app.features.custody.queries import ExceptionFilter
 from app.features.custody.wiring import (
     CustodyPartners,
+    correcting,
     exception_queries,
     support_commands,
     sync,
@@ -35,6 +37,7 @@ from app.shared.http.writes import (
 from app.shared.ports import Subject
 from app.shared.request_context import Actor
 from app.shared.uow import UnitOfWork
+from easylocker_rules import Holder
 
 router = APIRouter(tags=["custody"])
 
@@ -248,6 +251,7 @@ class ExceptionItem(BaseModel):
     resolution: str | None
     resolved_by: UUID | None
     resolved_at: datetime | None
+    due_at: datetime | None = Field(description="By when somebody has to decide.")
     created_at: datetime
 
 
@@ -312,10 +316,17 @@ class Resolution(ExceptionStep):
         Ruling,
         Field(
             description="accepted applies the refused event now, rejected leaves the chain as it "
-            "is, and noted ends anything else, such as a quarantined event."
+            "is. resumed lets goods that were put back be handed over again, and sent_back sends "
+            "them to their seller. noted ends anything else, such as a quarantined event. settled "
+            "is what the server writes when nothing is left to decide."
         ),
     ]
     resolution: Reason
+    approval_id: UUID | None = Field(
+        default=None,
+        description="For a hand-over without a code that was checked: the approval of this"
+        " exception.",
+    )
 
 
 @router.post(
@@ -348,8 +359,13 @@ def escalate_exception(
 def resolve_exception(
     exception_id: UUID, sent: Resolution, writes: SignedInWrites, partners: Partners
 ) -> Any:
-    """Final. The decision is added to the parcel's chain, and no earlier entry changes."""
-    command = ResolveException(exception_id, sent.version, sent.ruling, sent.resolution)
+    """Final. The decision is added to the parcel's chain, and no earlier entry changes. To accept a
+    hand-over without a code that was checked, a second person approves this exception first
+    (`accept_hand_over`), else `approval_needed`. Goods that were put back are `resumed` or
+    `sent_back`."""
+    command = ResolveException(
+        exception_id, sent.version, sent.ruling, sent.resolution, sent.approval_id
+    )
     return _decide(exception_id, writes, partners, lambda it: it.resolve(command))
 
 
@@ -368,5 +384,109 @@ def _decide(exception_id: UUID, writes: Writes, partners: CustodyPartners, decid
         latest=Latest(
             Subject("custody_exception", exception_id),
             lambda db: exception_queries(db).one(actor, exception_id),
+        ),
+    )
+
+
+class HolderSent(RequestModel):
+    kind: Literal["SELLER", "RIDER", "LOCATION", "RECIPIENT"]
+    id: UUID = Field(description="The parcel's own id for a recipient.")
+
+
+class NewCorrection(RequestModel):
+    parcel_id: UUID
+    to_holder: HolderSent = Field(description="Who really has the parcel now.")
+    happened_at: AwareDatetime
+    evidence: Reason = Field(description="What you saw or heard, and from whom. No codes.")
+    recipient_agrees: bool = Field(
+        default=False,
+        description="Needed when the recipient has it: you asked them, and they said yes.",
+    )
+
+
+class CorrectionApplied(RequestModel):
+    version: Version
+    approval_id: UUID
+
+
+class CorrectionView(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    version: int
+    parcel_id: UUID
+    from_kind: str
+    from_id: UUID
+    to_kind: str
+    to_id: UUID
+    happened_at: datetime
+    evidence: str
+    recipient_agrees: bool
+    written_by: UUID
+    created_at: datetime
+    applied_at: datetime | None
+    applied_by: UUID | None
+
+
+@router.post(
+    "/custody-corrections", status_code=201, response_model=CorrectionView, dependencies=RESOLVES
+)
+def write_correction(sent: NewCorrection, writes: SignedInWrites, partners: Partners) -> Any:
+    """Writes down who really has a parcel, when its record is lost or was refused for good. It
+    changes nothing until a second person approved it (`correct_holder`, with its id) and it is
+    applied."""
+    actor = writes.context.actor
+    command = WriteCorrection(
+        sent.parcel_id,
+        Holder(sent.to_holder.kind, str(sent.to_holder.id)),
+        sent.happened_at,
+        sent.evidence,
+        sent.recipient_agrees,
+    )
+    return writes.run(
+        lambda uow: exception_queries(uow.session).correction(
+            actor, correcting(uow, partners).write(command)
+        ),
+        permit=lambda uow: correcting(uow, partners).permit(),
+        view=CorrectionView,
+        status_code=201,
+    )
+
+
+@router.get(
+    "/custody-corrections/{correction_id}", response_model=CorrectionView, dependencies=READS
+)
+def read_correction(correction_id: UUID, reads: SignedInReads) -> Any:
+    """Read it before you approve it."""
+    actor = reads.context.actor
+    return reads.run(
+        lambda db: exception_queries(db).correction(actor, correction_id), view=CorrectionView
+    )
+
+
+@router.post(
+    "/custody-corrections/{correction_id}/apply",
+    response_model=CorrectionView,
+    dependencies=RESOLVES,
+)
+def apply_correction(
+    correction_id: UUID, sent: CorrectionApplied, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """Moves the parcel by a new entry in its chain. Refused with `holder_moved_on` when the parcel
+    went elsewhere since, and with `movement_refused` when a payment is still open."""
+    actor = writes.context.actor
+    command = ApplyCorrection(correction_id, sent.version, sent.approval_id)
+
+    def work(uow: UnitOfWork) -> Any:
+        correcting(uow, partners).apply(command)
+        return exception_queries(uow.session).correction(actor, correction_id)
+
+    return writes.run(
+        work,
+        permit=lambda uow: correcting(uow, partners).permit(),
+        view=CorrectionView,
+        latest=Latest(
+            Subject("custody_correction", correction_id),
+            lambda db: exception_queries(db).correction(actor, correction_id),
         ),
     )

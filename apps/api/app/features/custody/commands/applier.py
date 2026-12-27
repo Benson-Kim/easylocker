@@ -168,6 +168,14 @@ class Applier:
     ) -> bool:
         """Whether the parcel moved."""
         now, detail = self._context.now(), None
+        after_cancel = (
+            parcel is not None
+            and decision.reason == "AFTER_TERMINAL"
+            and parcel.collected_after_cancel(decision.movement)
+        )
+        if after_cancel:
+            decision = replace(decision, outcome="APPLY", reason=None)
+            waiting = replace(waiting, own_flags=(*waiting.own_flags, "AFTER_CANCEL"))
         if decision.outcome == "APPLY":
             if parcel is None or waiting.effective_at is None:
                 raise ApplyFaultError("an applied event has a parcel and a usable time")
@@ -181,7 +189,27 @@ class Applier:
         self._finish(
             device, stored, waiting, decision, detail, now, parcel_known=parcel is not None
         )
-        return decision.outcome == "APPLY"
+        applied = decision.outcome == "APPLY"
+        if applied and after_cancel:
+            self._give_to_support(ExceptionKind.COLLECTED_AFTER_CANCEL, stored, waiting, now)
+        elif applied and decision.movement == "PUT_BACK":
+            self._give_to_support(ExceptionKind.PUT_BACK, stored, waiting, now)
+        return applied
+
+    def _give_to_support(
+        self, kind: ExceptionKind, stored: StoredEvent, waiting: EventOutcome, now: datetime
+    ) -> None:
+        """The movement stands. Somebody has to decide what becomes of the goods, by a day."""
+        self._tools.exceptions.add(
+            CustodyException.open(
+                kind,
+                now,
+                parcel_id=waiting.parcel_id,
+                device_id=stored.device_id,
+                device_event_ids=(stored.id,),
+                due_at=now + self._tools.rules.at(now).decide_within,
+            )
+        )
 
     def _finish(
         self,
@@ -213,13 +241,17 @@ class Applier:
 
     def _recheck(self, parcel_id: UUID, parcel: LockedParcel | None, rules: CustodyRules) -> int:
         """In the order the server received them, from the start again after each one that moves
-        the parcel, until none changes. A fault of ours leaves that one waiting and stops nothing
-        else."""
+        the parcel, until none changes. Those that waited in vain and that nobody decided about
+        have their turn too: the hand-off they waited for may be the one that just came. A fault
+        of ours leaves that one waiting and stops nothing else."""
         settled = 0
         moved = True
         while moved:
             moved = False
-            for stored, outcome in self._tools.outcomes.waiting(parcel_id):
+            for stored, outcome in (
+                *self._tools.outcomes.waiting(parcel_id),
+                *self._tools.outcomes.waited_in_vain(parcel_id),
+            ):
                 try:
                     with self._tools.savepoint():
                         after = self._rejudge(stored, outcome, parcel, rules)
@@ -261,10 +293,16 @@ class Applier:
             previous_effective_at_ms=to_ms(previous) if previous else None,
         )
         context = self._tools.movements.context(device, stored, report, parcel, rules.rule)
-        decision = rejudge_pending_event(report.event, receipt, context, to_ms(self._context.now()))
+        now = self._context.now()
+        decision = rejudge_pending_event(report.event, receipt, context, to_ms(now))
+        if outcome.state is AppliedState.CONFLICT:
+            if decision.outcome not in ("APPLY", "DUPLICATE"):
+                return None
+            self._tools.movements.settle_open(stored.id, now)
+            return self._carry_out(device, stored, report, outcome.reopened(), decision, parcel)
         if decision.outcome == "PENDING":
             self._tools.outcomes.save(
-                outcome.decided(decision, self._context.now(), parcel_known=parcel is not None)
+                outcome.decided(decision, now, parcel_known=parcel is not None)
             )
             return None
         return self._carry_out(device, stored, report, outcome, decision, parcel)

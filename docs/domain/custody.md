@@ -6,7 +6,7 @@ The rule every device and the server must agree on. It is implemented once in `p
 
 At any moment a parcel has exactly one holder, and the holder changes only through a custody event that the current holder's side released and the next holder's side accepted.
 
-Acceptance is what ends the releasing side's liability. An event reported by the receiving side alone is complete. An event reported by the releasing side alone, without the receiver's code, changes the holder but is marked `unconfirmed`: the releasing side stays liable until a device that speaks for the receiving holder reports the same `handover_id`. Two devices of the same holder never confirm each other. An event still unconfirmed after `custody.unconfirmed_alert_hours` (default 24) opens a custody exception.
+Acceptance is what ends the releasing side's liability. An event reported by the receiving side alone is complete. An event reported by the releasing side alone, without the receiver's code, changes the holder but is marked `unconfirmed`: the releasing side stays liable until a device that speaks for the receiving holder reports the same `handover_id`. Two devices of the same holder never confirm each other. A release is also confirmed when a device of the receiving holder hands the same parcel on: whoever gives it away had it. An event still unconfirmed after `custody.unconfirmed_alert_hours` (default 24) opens a custody exception.
 
 ## 2. Holders
 
@@ -116,6 +116,7 @@ Two devices can be offline for different lengths of time, so a later hand-off ca
 - Every time another event for that parcel is applied, pending events for it are re-checked in server receipt order, repeating until none changes. Device time never orders events (I65).
 - The pending window starts at server receipt.
 - A pending event still unresolved after `custody.pending_window_hours` (default 48) becomes `CONFLICT: NOT_HOLDER` and opens a custody exception.
+- While nobody has decided about it, such a conflict is judged again each time the parcel moves. If the hand-off it waited for has come, it applies, and its exception ends by itself (`settled`). So a flood that keeps phones offline for a week leaves no work behind.
 
 What a recipient told the holder (`PAYMENT_CLAIMED`) and a visit to a door in vain (`ATTEMPT_FAILED`) count only from a device of the parcel's holder. They wait in the same way for the hand-off that made it the holder. After the window they are kept, flagged as not counted, and need nobody.
 
@@ -130,12 +131,20 @@ A conflict never overwrites anything. Both events are kept, the parcel keeps its
 | `BAD_GRANT` | Code used after its offline cap; clock rolled back | Accept with reason, or reject and open a case |
 | `REVOKED_DEVICE` | Events from a phone reported lost | Review each; accept those before the loss was reported |
 | `WRONG_DEVICE` | Rider signed in on someone else's phone | Accept with reason; flag the account |
-| `AFTER_TERMINAL` | Late event for a delivered or cancelled parcel | Usually discard with reason |
+| `AFTER_TERMINAL` | Late event for a delivered or cancelled parcel | Usually discard with reason. A `COLLECT` of a cancelled parcel is no conflict: see below |
 | `WRONG_STATE` | Handover of a disputed or unpaid parcel; goods taken into our care that two people did not approve; a new seller's first parcel that did not pass its staffed point | Resolve the dispute or payment first; accept with reason or open a case |
 | `BAD_TIME` | Device clock ahead of the server | Correct the time from evidence; accept with reason |
 | `DEVICE_NOT_ACTIVE` | Events from a suspended or not yet activated device | Review once the device's status is settled |
 
 Resolution writes a new `CORRECTIVE` event signed by the resolver's session, naming the events it settles. History is never edited.
+
+**A hand-over without a code that was checked.** To accept a `HANDOVER` or `RETURN_HANDOVER` whose code was wrong, used or never looked at, a second person of support approves that exception first (kind `accept_hand_over`). Checks 1 to 8 come before the code, so only `NOT_HOLDER`, `AFTER_TERMINAL` and `WRONG_STATE` say that the code was right; one person is enough for those. Neither of the two may use or have registered the device.
+
+**When there is no event to accept.** The phone is gone, the event came behind a closed gap, or it was rejected by mistake. Support writes a correction: who has the parcel now, when it happened, and the evidence. A second person approves exactly that record (kind `correct_holder`). Applying it adds a `CORRECTIVE` entry that names the correction. The parcel's own rules hold as for a device: no delivery while a payment is open, and no return to the seller before a way back is planned. For a recipient somebody has asked them, and they said yes. A correction that waited while the parcel moved is refused. It does not undo a delivery.
+
+**Taken in while the seller cancelled.** The code, if one is needed, was right. The `COLLECT` applies and is flagged `AFTER_CANCEL`. The cancellation and its reason stand, whoever has the parcel is recorded and counts it, and a way back without a price is planned. Support gets a task (`collected_after_cancel`).
+
+**Put back at the counter.** Support gets a task (`put_back`) with a last day, `custody.decide_within_hours` (24) later. They let it be handed over again, with a new code (`resumed`), or send it to the seller (`sent_back`).
 
 A used revoked code inside its offline cap is **not** a conflict. It applies normally and is also logged as a known-risk event (H46, C32).
 

@@ -419,3 +419,60 @@ def trip(market, clock) -> Trip:
     return Trip(
         market, road, seller, hub, last_hub, point, road.rider(), road.desk(hub), road.desk(point)
     )
+
+
+@dataclass
+class Desk:
+    """People of support who look at exceptions, and a second one who agrees."""
+
+    trip: Trip
+
+    def person(self) -> Person:
+        self.trip.sign_staff_in()
+        return self.trip.support()
+
+    def found(self, parcel: str, kind: str, status: str = "open") -> Any:
+        path = f"/custody-exceptions?parcel_id={parcel}&kind={kind}&status={status}"
+        [item] = done(self.person().get(path))["items"]
+        return item
+
+    def resolve(
+        self, person: Person, item: Any, ruling: str, resolution: str = "Asked both", **more: Any
+    ) -> Any:
+        body = {"version": item["version"], "ruling": ruling, "resolution": resolution, **more}
+        return person.send("POST", f"/custody-exceptions/{item['id']}/resolve", body)
+
+    def approval(self, asks: Person, agrees: Person, kind: str, subject: str) -> str:
+        body = {"kind": kind, "subject_id": subject, "reason": "Spoke to the shop"}
+        asked = done(asks.send("POST", "/approvals", body))
+        approve = f"/approvals/{asked['id']}/approve"
+        done(agrees.send("POST", approve, {"version": asked["version"]}))
+        approval: str = asked["id"]
+        return approval
+
+    def write(self, person: Person, parcel: str, holder: HolderRef, **changes: Any) -> Any:
+        body = {
+            "parcel_id": parcel,
+            "to_holder": holder.to_wire(),
+            "happened_at": self.trip.clock.now().isoformat(),
+            "evidence": "The shop's book and a call to both",
+            **changes,
+        }
+        return person.send("POST", "/custody-corrections", body)
+
+    def apply(self, person: Person, correction: Any, approval: str) -> Any:
+        path = f"/custody-corrections/{correction['id']}/apply"
+        body = {"version": correction["version"], "approval_id": approval}
+        return person.send("POST", path, body)
+
+    def correct(self, parcel: str, holder: HolderRef, **changes: Any) -> Any:
+        """The whole way, with two people."""
+        first, second = self.person(), self.trip.support()
+        written = done(self.write(first, parcel, holder, **changes))
+        agreed = self.approval(first, second, "correct_holder", written["id"])
+        return self.apply(first, written, agreed)
+
+
+@pytest.fixture
+def desk(trip) -> Desk:
+    return Desk(trip)

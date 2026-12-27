@@ -17,6 +17,7 @@ from app.features.parcels.domain.errors import (
     FinalLegStartedError,
     GuardRefusedError,
     HandoverInProgressError,
+    IllegalParcelTransitionError,
     InvalidParcelDataError,
     MissingFactError,
     NoCapacityError,
@@ -65,6 +66,7 @@ from app.features.parcels.domain.record import (
     Dispute,
     DoorRefusal,
     ParcelRecord,
+    UnconfirmedHandoff,
 )
 from app.features.parcels.domain.transitions import CommandName, require_allowed
 from app.features.parcels.domain.values import (
@@ -735,6 +737,13 @@ class Parcel:
         require_allowed(self._record.status, accepted.movement)
         change = apply_movement(self._record, accepted, facts, now)
         after = change.after
+        received: tuple[UnconfirmedHandoff, ...] = ()
+        if accepted.decision.reported_by == "RELEASING" and not facts.decided_by_person:
+            received = tuple(
+                item for item in self._record.unconfirmed if item.to_holder == event.from_holder
+            )
+            waiting = tuple(item for item in after.unconfirmed if item not in received)
+            after = replace(after, unconfirmed=waiting)
         if facts.arrival is not None and facts.payments.answer_overdue:
             after = replace(after, deadline_paused_since=now)
         moved = partial(
@@ -748,7 +757,59 @@ class Parcel:
             unconfirmed=accepted.is_unconfirmed,
             manual=event.kind == "MANUAL",
         )
-        self._commit(now, after, moved, *change.makers, occurred_at=accepted.effective_at)
+        confirmed = (
+            partial(
+                events.HandoverConfirmed,
+                handover_id=item.handover_id,
+                released_from=item.from_holder,
+            )
+            for item in received
+        )
+        self._commit(
+            now, after, moved, *change.makers, *confirmed, occurred_at=accepted.effective_at
+        )
+
+    def collect_after_cancel(
+        self, accepted: AcceptedCustody, return_leg_id: str, now: datetime
+    ) -> None:
+        """Somebody was taking it in while its seller cancelled. The cancellation stands, whoever
+        has the parcel is recorded, and it goes back at no cost to the seller."""
+        require_aware(now)
+        event, record = accepted.event, self._record
+        self._require_own(event)
+        if record.status != "CANCELLED" or accepted.movement != "COLLECT":
+            raise IllegalParcelTransitionError(record.status, accepted.movement)
+        if event.from_holder != record.holder:
+            raise StaleDecisionError("the holder changed after the event was judged")
+        taker, seller = event.to_holder, Place("SELLER", record.seller_organisation_id)
+        start = Place("LOCATION", taker.id) if taker.kind == "LOCATION" else seller
+        free = Money.zero(record.price.total.currency)
+        route = record.route.sent_back(LegPlan(return_leg_id, "RETURN", start, seller, free))
+        if taker.kind == "RIDER":
+            route = route.picked_up(taker.id, return_leg_id, accepted.effective_at)
+        after = replace(record, status="RETURNING", holder=taker, route=route)
+        moved = partial(
+            events.CustodyChanged,
+            movement=accepted.movement,
+            handover_id=event.handover_id,
+            leg_id=moved_leg_id(record.route, route),
+            from_holder=event.from_holder,
+            to_holder=taker,
+            names_unknown_leg=False,
+            unconfirmed=False,
+            manual=event.kind == "MANUAL",
+        )
+        planned = partial(
+            events.ReturnPlanned, leg_id=return_leg_id, reason="COLLECTED_AFTER_CANCEL"
+        )
+        self._commit(
+            now,
+            after,
+            moved,
+            planned,
+            partial(events.ParcelReturning),
+            occurred_at=accepted.effective_at,
+        )
 
     def _require(self, command: CommandName, now: datetime) -> None:
         require_aware(now)

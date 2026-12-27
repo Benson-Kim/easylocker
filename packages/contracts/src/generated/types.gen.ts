@@ -19,7 +19,13 @@ export type Settlement =
 export type Service = "same_day" | "next_day" | "standard";
 
 /** Ruling */
-export type Ruling = "accepted" | "rejected" | "noted";
+export type Ruling =
+  | "accepted"
+  | "rejected"
+  | "noted"
+  | "resumed"
+  | "sent_back"
+  | "settled";
 
 /**
  * Role
@@ -238,7 +244,11 @@ export type ExceptionKind =
   | "unconfirmed"
   | "contents_unknown"
   | "sequence_gap"
-  | "missing_events";
+  | "missing_events"
+  | "put_back"
+  | "collected_after_cancel"
+  | "code_locked"
+  | "standing_still";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -297,7 +307,11 @@ export type ApprovalStatus =
  * ApprovalKind
  * What two people agree to. subject_id names the one record it is about.
  */
-export type ApprovalKind = "extra_code" | "take_custody";
+export type ApprovalKind =
+  | "extra_code"
+  | "take_custody"
+  | "accept_hand_over"
+  | "correct_holder";
 
 /** ActorKind */
 export type ActorKind =
@@ -916,6 +930,79 @@ export interface CollectionHere {
   version: number;
 }
 
+/** CorrectionApplied */
+export interface CorrectionApplied {
+  /**
+   * Approval Id
+   * @format uuid
+   */
+  approval_id: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** CorrectionView */
+export interface CorrectionView {
+  /** Applied At */
+  applied_at: string | null;
+  /** Applied By */
+  applied_by: string | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Evidence */
+  evidence: string;
+  /**
+   * From Id
+   * @format uuid
+   */
+  from_id: string;
+  /** From Kind */
+  from_kind: string;
+  /**
+   * Happened At
+   * @format date-time
+   */
+  happened_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Recipient Agrees */
+  recipient_agrees: boolean;
+  /**
+   * To Id
+   * @format uuid
+   */
+  to_id: string;
+  /** To Kind */
+  to_kind: string;
+  /** Version */
+  version: number;
+  /**
+   * Written By
+   * @format uuid
+   */
+  written_by: string;
+}
+
 /** DayExceptionItem */
 export interface DayExceptionItem {
   hours: HoursItem | null;
@@ -1370,6 +1457,11 @@ export interface ExceptionItem {
   detail: string | null;
   /** Device Id */
   device_id: string | null;
+  /**
+   * Due At
+   * By when somebody has to decide.
+   */
+  due_at: string | null;
   /** First Missing */
   first_missing: number | null;
   /**
@@ -1438,6 +1530,11 @@ export interface ExceptionView {
   detail: string | null;
   /** Device Id */
   device_id: string | null;
+  /**
+   * Due At
+   * By when somebody has to decide.
+   */
+  due_at: string | null;
   /** Events */
   events: ReportedEventView[];
   /** First Missing */
@@ -1633,6 +1730,18 @@ export interface HoldPage {
   items: HoldItem[];
   /** Next Cursor */
   next_cursor: string | null;
+}
+
+/** HolderSent */
+export interface HolderSent {
+  /**
+   * Id
+   * The parcel's own id for a recipient.
+   * @format uuid
+   */
+  id: string;
+  /** Kind */
+  kind: "SELLER" | "RIDER" | "LOCATION" | "RECIPIENT";
 }
 
 /** HoursItem */
@@ -1928,7 +2037,7 @@ export interface NewApproval {
   reason: string;
   /**
    * Subject Id
-   * The code that is replaced, for `extra_code`. The parcel, for `take_custody`.
+   * The code that is replaced, for `extra_code`. The parcel, for `take_custody`. The custody exception, for `accept_hand_over`. The correction, for `correct_holder`.
    * @format uuid
    */
   subject_id: string;
@@ -1992,6 +2101,36 @@ export interface NewCollectionAddress {
    * @max 2147483646
    */
   version: number;
+}
+
+/** NewCorrection */
+export interface NewCorrection {
+  /**
+   * Evidence
+   * What you saw or heard, and from whom. No codes.
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  evidence: string;
+  /**
+   * Happened At
+   * @format date-time
+   */
+  happened_at: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /**
+   * Recipient Agrees
+   * Needed when the recipient has it: you asked them, and they said yes.
+   * @default false
+   */
+  recipient_agrees?: boolean;
+  /** Who really has the parcel now. */
+  to_holder: HolderSent;
 }
 
 /**
@@ -3559,13 +3698,18 @@ export interface ResendRequest {
 /** Resolution */
 export interface Resolution {
   /**
+   * Approval Id
+   * For a hand-over without a code that was checked: the approval of this exception.
+   */
+  approval_id?: string | null;
+  /**
    * Resolution
    * @minLength 3
    * @maxLength 1000
    * @pattern \S
    */
   resolution: string;
-  /** accepted applies the refused event now, rejected leaves the chain as it is, and noted ends anything else, such as a quarantined event. */
+  /** accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide. */
   ruling: Ruling;
   /**
    * Version
@@ -4867,6 +5011,84 @@ export namespace CollectionAddress {
   }
 }
 
+export namespace CustodyCorrections {
+  /**
+   * @description Writes down who really has a parcel, when its record is lost or was refused for good. It changes nothing until a second person approved it (`correct_holder`, with its id) and it is applied.
+   * @tags custody
+   * @name WriteCorrectionCustodyCorrectionsPost
+   * @summary Write Correction
+   * @request POST:/custody-corrections
+   * @secure
+   */
+  export namespace WriteCorrectionCustodyCorrectionsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewCorrection;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = CorrectionView;
+  }
+
+  /**
+   * @description Read it before you approve it.
+   * @tags custody
+   * @name ReadCorrectionCustodyCorrectionsCorrectionIdGet
+   * @summary Read Correction
+   * @request GET:/custody-corrections/{correction_id}
+   * @secure
+   */
+  export namespace ReadCorrectionCustodyCorrectionsCorrectionIdGet {
+    export type RequestParams = {
+      /**
+       * Correction Id
+       * @format uuid
+       */
+      correctionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = CorrectionView;
+  }
+
+  /**
+   * @description Moves the parcel by a new entry in its chain. Refused with `holder_moved_on` when the parcel went elsewhere since, and with `movement_refused` when a payment is still open.
+   * @tags custody
+   * @name ApplyCorrectionCustodyCorrectionsCorrectionIdApplyPost
+   * @summary Apply Correction
+   * @request POST:/custody-corrections/{correction_id}/apply
+   * @secure
+   */
+  export namespace ApplyCorrectionCustodyCorrectionsCorrectionIdApplyPost {
+    export type RequestParams = {
+      /**
+       * Correction Id
+       * @format uuid
+       */
+      correctionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = CorrectionApplied;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = CorrectionView;
+  }
+}
+
 export namespace CustodyExceptions {
   /**
    * No description
@@ -4955,7 +5177,7 @@ export namespace CustodyExceptions {
   }
 
   /**
-   * @description Final. The decision is added to the parcel's chain, and no earlier entry changes.
+   * @description Final. The decision is added to the parcel's chain, and no earlier entry changes. To accept a hand-over without a code that was checked, a second person approves this exception first (`accept_hand_over`), else `approval_needed`. Goods that were put back are `resumed` or `sent_back`.
    * @tags custody
    * @name ResolveExceptionCustodyExceptionsExceptionIdResolvePost
    * @summary Resolve Exception

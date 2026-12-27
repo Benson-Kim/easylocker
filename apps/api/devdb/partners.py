@@ -7,7 +7,12 @@ from app.features.parcels.fakes import FakePartners
 from app.features.parcels.wiring import ParcelPartners
 from app.partners import PARCEL_FACTS, PARCEL_PARTNERS
 from app.partners.custody import ParcelsForCustody
-from app.partners.organisations import RegisteredRiders, RegisteredSellers
+from app.partners.organisations import (
+    ApprovedDecisions,
+    RegisteredRiders,
+    RegisteredSellers,
+    RidersAndPlaces,
+)
 
 
 def _always(partner: Any) -> Any:
@@ -42,4 +47,6 @@ def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
         grants=_always(fakes.grants),
         papers=_always(fakes.papers),
         compartments=_always(fakes.compartments),
+        two_people=ApprovedDecisions,
+        holders=RidersAndPlaces,
     )

@@ -108,6 +108,7 @@ class OrganisationCommands:
             email=command.email,
             address=command.address,
             tax_id=sealed,
+            registered_by=actor.id,
         )
         self._organisations.add(organisation)
         self._record("organisation.registered", organisation, self._claims(organisation))

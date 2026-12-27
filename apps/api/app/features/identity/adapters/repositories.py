@@ -315,6 +315,7 @@ def _to_organisation(row: OrganisationRow) -> Organisation:
         version=row.version,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        registered_by=row.registered_by_id,
     )
 
 
@@ -353,6 +354,7 @@ class SqlOrganisations:
                 limits=dict(organisation.limits),
                 version=organisation.version,
                 created_at=organisation.created_at,
+                registered_by_id=organisation.registered_by,
                 **_editable_values(organisation),
             )
         )

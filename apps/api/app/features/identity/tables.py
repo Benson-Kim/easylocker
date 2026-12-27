@@ -118,6 +118,7 @@ class OrganisationRow(Identified, Versioned, Guarded, Updated, Base):
     status: Mapped[str] = mapped_column(Text)
     kyc_level: Mapped[int]
     limits: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    registered_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
 
 
 class OrganisationDecisionRow(Identified, OrganisationOwned, Created, Base):

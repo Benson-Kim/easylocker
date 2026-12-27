@@ -88,6 +88,14 @@ CUSTODY_CLOCK_SKEW_MINUTES = SettingKey(
     10,
     in_use=True,
 )
+CUSTODY_DECIDE_WITHIN_HOURS = SettingKey(
+    "custody.decide_within_hours",
+    "How long support has to decide what becomes of goods that were put back at the counter, or"
+    " taken in just after their seller cancelled.",
+    WholeNumber(1, 24 * 14),
+    24,
+    in_use=True,
+)
 CUSTODY_GAP_ALERT_HOURS = SettingKey(
     "custody.gap_alert_hours",
     "How long a missing device event may stay missing before a ticket is raised.",
@@ -346,6 +354,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     PRICING_CURRENCY,
     PRICING_QUOTE_VALID_MINUTES,
     CUSTODY_CLOCK_SKEW_MINUTES,
+    CUSTODY_DECIDE_WITHIN_HOURS,
     CUSTODY_GAP_ALERT_HOURS,
     CUSTODY_PAPER_MAX_AGE_DAYS,
     CUSTODY_PENDING_WINDOW_HOURS,

@@ -29,6 +29,10 @@ A fault of ours never becomes an exception. `ApplyFaultError` leaves the event `
 
 Accepting a refused event applies it through the parcel now, spends no grant and writes `CORRECTIVE`. The parcel is told that a person decided (`decided_by_person`), so that a first parcel nobody saw at a staffed point can still be put right. Rejecting writes `CORRECTIVE` with the same holder on both sides. Neither edits an earlier row. Nobody decides about a device they use or paired. A gap can be closed once its alert is due, with the exact numbers the person saw.
 
+Goods that were put back end with `resumed` or `sent_back`, through the dispute of the parcel. The exception is its case. The rest is in `custody.md`, section 7.
+
+`POST /custody-corrections` writes down who has a parcel when no event can say it. The approval names the correction and not the parcel, so the second person agrees to one holder and one time. `parcel.delivered_by_device_id` then holds the id of the correction, because no device did it. Nobody can put such a delivery back by device.
+
 ## Ports
 
 | Port | Answered today by | Needs |
@@ -37,6 +41,8 @@ Accepting a refused event applies it through the parcel now, spends no grant and
 | Its payment facts | `KnownPayments`: a fee is owed while the parcel is `BOOKED`. What is paid on delivery is what the seller answered | The fee from the payment tables. It is read once for each event in the applier's transaction |
 | Its payment claims | Pay on delivery | Nothing |
 | `Grants` | Access grants, in the applier's transaction | Nothing. `for_event` locks the grant. `consume` never refuses and revokes the replacement of a replaced grant. `reject` counts a wrong code once for its number. `revoke_all_on` may be repeated |
+| `TwoPeople` | Approvals. Both people must still be of support when it is used | Nothing |
+| `KnownHolders` | Riders of active organisations, and locations | Nothing |
 | `PaperCodes` | `NoPaperCodes`: no manifest was printed | A manifest line with this code, hand-over and parcel |
 | `Compartments` | `NoCompartments`: no locker is fitted | The compartments of a locker, the location of each, and which parcel one is reserved for |
 

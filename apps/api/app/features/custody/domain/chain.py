@@ -40,6 +40,7 @@ class ChainLink:
     distance_m: int | None = None
     corrects: tuple[UUID, ...] = ()
     resolver_id: UUID | None = None
+    correction_id: UUID | None = None
 
     @classmethod
     def applied(
@@ -76,6 +77,7 @@ class ChainLink:
         *,
         handover_id: UUID | None = None,
         occurred_at: datetime | None = None,
+        correction_id: UUID | None = None,
     ) -> "ChainLink":
         return cls(
             id=uuid4(),
@@ -88,6 +90,7 @@ class ChainLink:
             recorded_at=now,
             corrects=settles,
             resolver_id=resolver_id,
+            correction_id=correction_id,
         )
 
 

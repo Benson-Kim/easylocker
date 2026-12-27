@@ -11,12 +11,14 @@ from sqlalchemy.orm import Session
 from app.features.custody.adapters import (
     RulesFromSettings,
     SqlChain,
+    SqlCorrections,
     SqlEventLog,
     SqlExceptions,
     SqlOutcomes,
 )
 from app.features.custody.commands.alerts import Alerts
 from app.features.custody.commands.applier import Applier, Tools
+from app.features.custody.commands.correcting import Correcting
 from app.features.custody.commands.intake import Placed, ReceiveBatch
 from app.features.custody.commands.movements import Movements
 from app.features.custody.commands.support import SupportCommands
@@ -27,9 +29,11 @@ from app.features.custody.ports import (
     Compartments,
     CustodyRules,
     Grants,
+    KnownHolders,
     PaperCodes,
     Parcels,
     RulesInForce,
+    TwoPeople,
 )
 from app.features.custody.queries import (
     ExceptionQueries,
@@ -63,6 +67,8 @@ class CustodyPartners:
     grants: Callable[[UnitOfWork], Grants]
     papers: Callable[[Session], PaperCodes]
     compartments: Callable[[Session], Compartments]
+    two_people: Callable[[UnitOfWork], TwoPeople]
+    holders: Callable[[Session, datetime], KnownHolders]
 
 
 @dataclass(frozen=True)
@@ -101,6 +107,7 @@ def _movements(uow: UnitOfWork, partners: CustodyPartners) -> Movements:
         partners.grants(uow),
         partners.papers(session),
         partners.compartments(session),
+        SqlExceptions(session),
         session.begin_nested,
     )
 
@@ -156,6 +163,24 @@ def support_commands(uow: UnitOfWork, partners: CustodyPartners) -> SupportComma
         _movements(uow, partners),
         applier(uow, partners),
         _rules(uow),
+        partners.two_people(uow),
+        uow.audit,
+        CustodyPolicy(),
+    )
+
+
+def correcting(uow: UnitOfWork, partners: CustodyPartners) -> Correcting:
+    session = uow.session
+    return Correcting(
+        uow.context,
+        partners.parcels(uow),
+        SqlOutcomes(session),
+        SqlChain(session),
+        SqlCorrections(session),
+        partners.holders(session, uow.context.now()),
+        partners.two_people(uow),
+        applier(uow, partners),
+        session.begin_nested,
         uow.audit,
         CustodyPolicy(),
     )

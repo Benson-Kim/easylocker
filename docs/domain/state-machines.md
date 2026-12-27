@@ -14,6 +14,7 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `BOOKED` | `confirm_fee` | Platform fee `PAID`, or seller's fee balance covers it | `READY` | Payment applier | `ParcelReady` |
 | `BOOKED`, `READY` | `cancel` | No custody event applied yet | `CANCELLED` | Seller, operations | `ParcelCancelled` |
 | `BOOKED`, `READY` | `recipient_refuse` | Before first custody event | `CANCELLED` | Recipient (link, USSD) | `ParcelRefusedBeforeDispatch` |
+| `CANCELLED` | apply `COLLECT` | Custody checks; the event was refused only because the parcel had ended | `RETURNING` with a free return leg; the cancel reason stays | Custody applier | `CustodyChanged`, `ReturnPlanned`, `ParcelReturning` |
 | `BOOKED`, `READY`, on the way (`IN_TRANSIT`, `AT_HUB`) | `correct_recipient_phone` | New number confirmed; final leg not started | same | Seller, support | `RecipientPhoneCorrected` |
 | `READY`, or `BOOKED` once the fee is settled | apply `COLLECT` | Custody checks pass; platform fee settled; one of a seller's first parcels with a drop-off goes to that shop or the destination point | `IN_TRANSIT`; `AT_POINT` if dropped off at the destination point | Custody applier | `ParcelCollected`; `ParcelReady` first if it was `BOOKED` |
 | `IN_TRANSIT` | apply `TRANSFER` to hub or desk that is not the destination | Custody checks | `AT_HUB` | Custody applier | `ParcelAtHub` |
@@ -93,11 +94,14 @@ Notes:
 | `RECEIVED` | Check 7 or 12 fails | `PENDING` |
 | `RECEIVED`, `PENDING` | All checks pass | `APPLIED` |
 | `PENDING` | Pending window elapsed | `CONFLICT` |
+| `CONFLICT` (`NOT_HOLDER`) | The hand-off it waited for came, and nobody has decided yet | `APPLIED`, `DUPLICATE` |
 | `CONFLICT`, `QUARANTINED` | Corrective event written by support | `RESOLVED` |
 
 ## 4. Custody exception
 
-`OPEN → IN_REVIEW → RESOLVED`; `OPEN → IN_REVIEW → ESCALATED → RESOLVED`. Opened by the applier. Resolved only by a support user with the exception permission, who is not a party to either event.
+`OPEN → IN_REVIEW → RESOLVED`; `OPEN → IN_REVIEW → ESCALATED → RESOLVED`. Opened by the applier. Resolved only by a support user with the exception permission, who is not a party to either event, or by the server with the ruling `settled` when what was missing has come. Tasks about goods have a last day (`due_at`).
+
+A custody correction moves `WRITTEN → APPLIED`, once, with the approval of a second person.
 
 ## 5. Job
 
@@ -231,7 +235,7 @@ Offline keypad pickups produce device events without a server command; the comma
 
 ## 15. Organisation and rider
 
-Organisation: `PENDING → ACTIVE ⇄ SUSPENDED → CLOSED`; `PENDING → CLOSED` when a seller is rejected, which frees its tax number. A seller becomes `ACTIVE` when operations approves it. That, and reinstating it, is refused while another active seller has its tax number. Suspending frees the number. Each decision carries a reason and is kept in `organisation_decision`. A suspended seller cannot book, and its parcels continue. Limits that rise with KYC review do not exist yet.
+Organisation: `PENDING → ACTIVE ⇄ SUSPENDED → CLOSED`; `PENDING → CLOSED` when a seller is rejected, which frees its tax number. A seller becomes `ACTIVE` when operations approves it. That, and reinstating it, is refused while another active seller has its tax number. Suspending frees the number. Whoever registered a seller cannot approve or reinstate it (`registered_by_you`). Each decision carries a reason and is kept in `organisation_decision`. A suspended seller cannot book, and its parcels continue. Limits that rise with KYC review do not exist yet.
 
 Rider: `APPLIED → VETTED → ACTIVE ⇄ SUSPENDED → LEFT`. Freelance and employed riders reach `ACTIVE` only while the platform's courier licence record is current (ADR 0014).
 

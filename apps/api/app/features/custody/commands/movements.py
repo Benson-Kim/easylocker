@@ -14,6 +14,7 @@ from app.features.custody.ports import (
     DoorEvidence,
     EventLog,
     Evidence,
+    Exceptions,
     Grants,
     LockedParcel,
     MovementRefusedError,
@@ -52,6 +53,7 @@ class Movements:
         grants: Grants,
         papers: PaperCodes,
         compartments: Compartments,
+        exceptions: Exceptions,
         savepoint: Callable[[], AbstractContextManager[object]],
     ) -> None:
         self._log = log
@@ -60,6 +62,7 @@ class Movements:
         self._grants = grants
         self._papers = papers
         self._compartments = compartments
+        self._exceptions = exceptions
         self._savepoint = savepoint
 
     def context(
@@ -128,7 +131,7 @@ class Movements:
                 self._grants.consume(UUID(event.grant_id), device.id, handover, effective_at)
             self._log_access(device, stored, report, decision, effective_at)
 
-        return self._move(parcel, device, stored, report, decision, effective_at, link, also)
+        return self._move(parcel, device, stored, report, decision, effective_at, link, now, also)
 
     def accept(
         self,
@@ -154,7 +157,7 @@ class Movements:
             handover_id=UUID(event.handover_id),
             occurred_at=occurred_at,
         )
-        return self._move(parcel, device, stored, report, decision, occurred_at, link, None)
+        return self._move(parcel, device, stored, report, decision, occurred_at, link, now, None)
 
     def _move(
         self,
@@ -165,11 +168,12 @@ class Movements:
         decision: Decision,
         effective_at: datetime,
         link: ChainLink,
+        now: datetime,
         also: Callable[[], None] | None,
     ) -> Refusal | None:
         try:
             with self._savepoint():
-                parcel.apply(
+                confirmed = parcel.apply(
                     report.event,
                     decision,
                     device_id=device.id,
@@ -181,12 +185,29 @@ class Movements:
                     cause_id=stored.id,
                 )
                 self._chain.add(link)
+                for handover_id in confirmed:
+                    self._confirm_earlier(handover_id, UUID(report.event.parcel_id), now)
                 if also is not None:
                     also()
         except MovementRefusedError as refused:
             conflict = replace(decision, outcome="CONFLICT", reason="WRONG_STATE", flags=())
             return Refusal(conflict, refused.refusal)
         return None
+
+    def _confirm_earlier(self, handover_id: UUID, parcel_id: UUID, now: datetime) -> None:
+        first = self._outcomes.applied_event(handover_id, parcel_id)
+        if first is None:
+            return
+        self._outcomes.save(first.confirmed(now))
+        self.settle_open(first.event_id, now)
+
+    def settle_open(self, event_id: UUID, now: datetime) -> None:
+        """Nobody has to look at it any more."""
+        found = self._exceptions.lock_open(event_id)
+        if found is not None:
+            before = found.version
+            found.settle_itself(now)
+            self._exceptions.save(found, before)
 
     def confirm(
         self,
@@ -205,6 +226,7 @@ class Movements:
         if first.awaiting_confirmation:
             parcel.confirm(event, decision, cause_id=cause_id)
         self._outcomes.save(first.confirmed(now))
+        self.settle_open(first.event_id, now)
 
     def wrong_code(self, device: Device, stored: StoredEvent, grant_id: UUID) -> None:
         self._grants.reject(grant_id, device.id, stored.sequence, device.owner.location_id)

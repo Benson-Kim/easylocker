@@ -6,7 +6,7 @@ from app.features.capacity.events import RESERVATION_EXPIRED
 from app.features.parcels.adapters import LoggedNotices
 from app.features.parcels.events import PARCEL_CANCELLED
 from app.features.parcels.ports import SellerNotices
-from app.features.parcels.wiring import ParcelPartners, lost_place
+from app.features.parcels.wiring import ParcelPartners, is_still_cancelled, lost_place
 from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
 from app.shared.settings import DatabaseSettings
 
@@ -27,8 +27,12 @@ def parcel_consumers(
     partners: ParcelPartners, notices: Callable[[], SellerNotices] = notices_from_settings
 ) -> list[Consumer]:
     def release_space(message: Message, work: Work) -> None:
+        """Not when somebody had taken the parcel in by then: that place counts it until it goes
+        home."""
+        parcel_id = _parcel_of(message)
         with work.unit_of_work() as uow:
-            partners.capacity(uow).release(str(_parcel_of(message)))
+            if is_still_cancelled(uow, parcel_id):
+                partners.capacity(uow).release(str(parcel_id))
 
     def tell_place_lost(message: Message, work: Work) -> None:
         """Nothing is said when the parcel has arrived or ended, or has its place back by now."""

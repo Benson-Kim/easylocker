@@ -161,6 +161,11 @@ def lost_place(uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID) -> Pl
     return PlaceLost(UUID(record.seller_organisation_id), parcel_id, record.tracking_number.value)
 
 
+def is_still_cancelled(uow: UnitOfWork, parcel_id: UUID) -> bool:
+    parcel = parcels(uow).get_for_custody(parcel_id)
+    return parcel is not None and parcel.status == "CANCELLED"
+
+
 def cancel_parcel(uow: UnitOfWork, partners: ParcelPartners) -> CancelParcelHandler:
     return CancelParcelHandler(
         uow.context,

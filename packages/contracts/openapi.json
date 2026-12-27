@@ -544,7 +544,9 @@
         "description": "What two people agree to. subject_id names the one record it is about.",
         "enum": [
           "extra_code",
-          "take_custody"
+          "take_custody",
+          "accept_hand_over",
+          "correct_holder"
         ],
         "title": "ApprovalKind",
         "type": "string"
@@ -1269,6 +1271,135 @@
         ],
         "title": "ConfirmedBy",
         "type": "string"
+      },
+      "CorrectionApplied": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "approval_id"
+        ],
+        "title": "CorrectionApplied",
+        "type": "object"
+      },
+      "CorrectionView": {
+        "properties": {
+          "applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "applied_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied By"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "from_id": {
+            "format": "uuid",
+            "title": "From Id",
+            "type": "string"
+          },
+          "from_kind": {
+            "title": "From Kind",
+            "type": "string"
+          },
+          "happened_at": {
+            "format": "date-time",
+            "title": "Happened At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "recipient_agrees": {
+            "title": "Recipient Agrees",
+            "type": "boolean"
+          },
+          "to_id": {
+            "format": "uuid",
+            "title": "To Id",
+            "type": "string"
+          },
+          "to_kind": {
+            "title": "To Kind",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "written_by": {
+            "format": "uuid",
+            "title": "Written By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "version",
+          "parcel_id",
+          "from_kind",
+          "from_id",
+          "to_kind",
+          "to_id",
+          "happened_at",
+          "evidence",
+          "recipient_agrees",
+          "written_by",
+          "created_at",
+          "applied_at",
+          "applied_by"
+        ],
+        "title": "CorrectionView",
+        "type": "object"
       },
       "DayExceptionItem": {
         "properties": {
@@ -2550,6 +2681,19 @@
             ],
             "title": "Device Id"
           },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By when somebody has to decide.",
+            "title": "Due At"
+          },
           "first_missing": {
             "anyOf": [
               {
@@ -2672,6 +2816,7 @@
           "resolution",
           "resolved_by",
           "resolved_at",
+          "due_at",
           "created_at"
         ],
         "title": "ExceptionItem",
@@ -2692,7 +2837,11 @@
           "unconfirmed",
           "contents_unknown",
           "sequence_gap",
-          "missing_events"
+          "missing_events",
+          "put_back",
+          "collected_after_cancel",
+          "code_locked",
+          "standing_still"
         ],
         "title": "ExceptionKind",
         "type": "string"
@@ -2792,6 +2941,19 @@
               }
             ],
             "title": "Device Id"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By when somebody has to decide.",
+            "title": "Due At"
           },
           "events": {
             "items": {
@@ -2923,6 +3085,7 @@
           "resolution",
           "resolved_by",
           "resolved_at",
+          "due_at",
           "created_at",
           "events"
         ],
@@ -3308,6 +3471,33 @@
         ],
         "title": "HolderKind",
         "type": "string"
+      },
+      "HolderSent": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The parcel's own id for a recipient.",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "SELLER",
+              "RIDER",
+              "LOCATION",
+              "RECIPIENT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "HolderSent",
+        "type": "object"
       },
       "HoursItem": {
         "properties": {
@@ -4098,7 +4288,7 @@
             "type": "string"
           },
           "subject_id": {
-            "description": "The code that is replaced, for `extra_code`. The parcel, for `take_custody`.",
+            "description": "The code that is replaced, for `extra_code`. The parcel, for `take_custody`. The custody exception, for `accept_hand_over`. The correction, for `correct_holder`.",
             "format": "uuid",
             "title": "Subject Id",
             "type": "string"
@@ -4225,6 +4415,47 @@
           "address_id"
         ],
         "title": "NewCollectionAddress",
+        "type": "object"
+      },
+      "NewCorrection": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "description": "What you saw or heard, and from whom. No codes.",
+            "maxLength": 1000,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Evidence",
+            "type": "string"
+          },
+          "happened_at": {
+            "format": "date-time",
+            "title": "Happened At",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "recipient_agrees": {
+            "default": false,
+            "description": "Needed when the recipient has it: you asked them, and they said yes.",
+            "title": "Recipient Agrees",
+            "type": "boolean"
+          },
+          "to_holder": {
+            "$ref": "#/components/schemas/HolderSent",
+            "description": "Who really has the parcel now."
+          }
+        },
+        "required": [
+          "parcel_id",
+          "to_holder",
+          "happened_at",
+          "evidence"
+        ],
+        "title": "NewCorrection",
         "type": "object"
       },
       "NewLocation": {
@@ -8129,6 +8360,19 @@
       "Resolution": {
         "additionalProperties": false,
         "properties": {
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a hand-over without a code that was checked: the approval of this exception.",
+            "title": "Approval Id"
+          },
           "resolution": {
             "maxLength": 1000,
             "minLength": 3,
@@ -8138,7 +8382,7 @@
           },
           "ruling": {
             "$ref": "#/components/schemas/Ruling",
-            "description": "accepted applies the refused event now, rejected leaves the chain as it is, and noted ends anything else, such as a quarantined event."
+            "description": "accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide."
           },
           "version": {
             "maximum": 2147483646.0,
@@ -8405,7 +8649,10 @@
         "enum": [
           "accepted",
           "rejected",
-          "noted"
+          "noted",
+          "resumed",
+          "sent_back",
+          "settled"
         ],
         "title": "Ruling",
         "type": "string"
@@ -11428,6 +11675,247 @@
         ]
       }
     },
+    "/custody-corrections": {
+      "post": {
+        "description": "Writes down who really has a parcel, when its record is lost or was refused for good. It\nchanges nothing until a second person approved it (`correct_holder`, with its id) and it is\napplied.",
+        "operationId": "write_correction_custody_corrections_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCorrection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Write Correction",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
+    "/custody-corrections/{correction_id}": {
+      "get": {
+        "description": "Read it before you approve it.",
+        "operationId": "read_correction_custody_corrections__correction_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "correction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Correction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Correction",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
+    "/custody-corrections/{correction_id}/apply": {
+      "post": {
+        "description": "Moves the parcel by a new entry in its chain. Refused with `holder_moved_on` when the parcel\nwent elsewhere since, and with `movement_refused` when a payment is still open.",
+        "operationId": "apply_correction_custody_corrections__correction_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "correction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Correction Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionApplied"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Apply Correction",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
     "/custody-exceptions": {
       "get": {
         "operationId": "list_exceptions_custody_exceptions_get",
@@ -11741,7 +12229,7 @@
     },
     "/custody-exceptions/{exception_id}/resolve": {
       "post": {
-        "description": "Final. The decision is added to the parcel's chain, and no earlier entry changes.",
+        "description": "Final. The decision is added to the parcel's chain, and no earlier entry changes. To accept a\nhand-over without a code that was checked, a second person approves this exception first\n(`accept_hand_over`), else `approval_needed`. Goods that were put back are `resumed` or\n`sent_back`.",
         "operationId": "resolve_exception_custody_exceptions__exception_id__resolve_post",
         "parameters": [
           {

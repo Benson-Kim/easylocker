@@ -216,6 +216,24 @@ def test_nobody_decides_about_their_own_business(service, admin, operations) -> 
     assert refusal(decide(operations, owner, "approve")) == (409, "own_organisation")
 
 
+def test_whoever_registered_a_seller_does_not_also_let_it_in(service, admin, operations) -> None:
+    phone = service.new_number()
+    business = {"name": "Duka Moja", "legal_type": "business", "phone": phone}
+    registered = done(operations.send("POST", "/organisations", business))["id"]
+    path = f"/sellers/{registered}"
+
+    refused = operations.send("POST", f"{path}/approve", {"version": 1, "reason": REASON})
+    assert refusal(refused) == (403, "registered_by_you")
+
+    colleague = service.join(admin, "operations")
+    body = {"version": 1, "reason": REASON}
+    assert done(colleague.send("POST", f"{path}/approve", body))["status"] == "active"
+    body = {"version": 2, "reason": REASON}
+    assert done(operations.send("POST", f"{path}/suspend", body))["status"] == "suspended"
+    back = operations.send("POST", f"{path}/reinstate", {"version": 3, "reason": REASON})
+    assert refusal(back) == (403, "registered_by_you")
+
+
 def test_someone_hired_from_a_seller_never_decides_about_it(service, admin) -> None:
     owner = service.seller(admin)
     clerk = service.join(owner, "seller_staff")

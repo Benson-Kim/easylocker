@@ -10,6 +10,8 @@ NEEDED: Mapping[ApprovalKind, Permission] = MappingProxyType(
     {
         ApprovalKind.EXTRA_CODE: Permission.ACCESS_GRANTS_MANAGE,
         ApprovalKind.TAKE_CUSTODY: Permission.CUSTODY_TAKE,
+        ApprovalKind.ACCEPT_HAND_OVER: Permission.CUSTODY_EXCEPTIONS_RESOLVE,
+        ApprovalKind.CORRECT_HOLDER: Permission.CUSTODY_EXCEPTIONS_RESOLVE,
     }
 )
 """Whoever asks for a step or approves it may also take that step."""

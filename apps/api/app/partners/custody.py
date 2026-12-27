@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import NoReturn, Protocol, get_args
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
@@ -21,10 +21,16 @@ from app.features.parcels.domain.facts import (
     DualApproval,
     FailedVisit,
     PaymentFacts,
+    Resumption,
 )
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.record import ParcelRecord
-from app.features.parcels.ports import ParcelRepository, VisitRulesInForce
+from app.features.parcels.ports import (
+    ParcelRepository,
+    ReturnLegs,
+    ReturnNotPricedError,
+    VisitRulesInForce,
+)
 from app.features.parcels.wiring import journal, parcels
 from app.shared.uow import UnitOfWork
 from easylocker_rules import CustodyEvent, Decision, Holder, ParcelSize
@@ -95,6 +101,7 @@ class ParcelFacts:
     sites: Callable[[Session], CompartmentSites]
     approvals: Callable[[UnitOfWork], Approvals]
     visits: Callable[[Session, datetime], VisitRulesInForce]
+    return_legs: Callable[[Session, datetime], ReturnLegs]
 
 
 class ParcelsForCustody:
@@ -147,8 +154,11 @@ class ParcelInHand:
         effective_at: datetime,
         evidence: Evidence,
         cause_id: UUID,
-    ) -> None:
+    ) -> tuple[UUID, ...]:
         places = self._facts.places(self._uow)
+        if self.collected_after_cancel(decision.movement):
+            return self._collect_after_cancel(places, event, decision, effective_at, cause_id)
+        waiting = {item.handover_id for item in self._parcel.record.unconfirmed}
         clock_went_back = "CLOCK_SUSPECT" in decision.flags
         arrived_at = self._uow.context.now() if clock_went_back else effective_at
         arrival = self._arrival(places, event, arrived_at)
@@ -167,6 +177,54 @@ class ParcelInHand:
         if arrival is None:
             self._settle_places(places, accepted)
         self._record("parcel.custody_changed", cause_id)
+        still = {item.handover_id for item in self._parcel.record.unconfirmed}
+        return tuple(UUID(handover_id) for handover_id in sorted(waiting - still))
+
+    def collected_after_cancel(self, movement: str | None) -> bool:
+        return self._parcel.status == "CANCELLED" and movement == "COLLECT"
+
+    def _collect_after_cancel(
+        self,
+        places: Places,
+        event: CustodyEvent,
+        decision: Decision,
+        effective_at: datetime,
+        cause_id: UUID,
+    ) -> tuple[UUID, ...]:
+        try:
+            accepted = AcceptedCustody(event, decision, str(cause_id), effective_at)
+            self._parcel.collect_after_cancel(accepted, str(uuid4()), self._uow.context.now())
+        except ParcelError as error:
+            _give_up(error)
+        if event.to_holder.kind in PLACES:
+            place = self._location_of(event.to_holder)
+            places.pass_through(UUID(self._parcel.id), place, still_expected=False)
+        self._record("parcel.collected_after_cancel", cause_id)
+        return ()
+
+    def go_on(self, case_id: UUID) -> None:
+        now = self._uow.context.now()
+        try:
+            self._parcel.attach_case(str(case_id), now)
+            self._parcel.resolve_dispute_and_resume(str(case_id), Resumption(), now)
+        except ParcelError as error:
+            _give_up(error)
+        self._record("parcel.dispute_resolved", case_id)
+
+    def go_back(self, case_id: UUID) -> None:
+        """Nothing is left to do when it is on its way back already."""
+        if self._parcel.status != "DISPUTED":
+            return
+        now = self._uow.context.now()
+        try:
+            leg = self._facts.return_legs(self._uow.session, now).plan(self._parcel.record)
+            self._parcel.attach_case(str(case_id), now)
+            self._parcel.resolve_dispute_with_return(str(case_id), leg, now)
+        except ReturnNotPricedError:
+            raise MovementRefusedError("ReturnNotPriced") from None
+        except ParcelError as error:
+            _give_up(error)
+        self._record("parcel.dispute_resolved", case_id)
 
     def confirm(self, event: CustodyEvent, decision: Decision, *, cause_id: UUID) -> None:
         before = self._parcel.version

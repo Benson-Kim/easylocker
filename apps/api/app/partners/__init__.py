@@ -24,10 +24,12 @@ from app.partners.devices import AnsweredBySellers, RegisteredDevices, sender_of
 from app.partners.not_built import NoCompartments, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
+    ApprovedDecisions,
     IdentityParties,
     NoFlaggedRecipients,
     RegisteredRiders,
     RegisteredSellers,
+    RidersAndPlaces,
 )
 from app.partners.payments import (
     AdministratorsOfSellers,
@@ -67,6 +69,7 @@ PARCEL_FACTS = ParcelFacts(
     sites=lambda session: NoCompartments(),
     approvals=ApprovedCustody,
     visits=VisitsFromSettings,
+    return_legs=PricedReturns,
 )
 
 
@@ -76,6 +79,8 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         grants=lambda uow: grants_for_custody(uow, tools()),
         papers=lambda session: NoPaperCodes(),
         compartments=lambda session: NoCompartments(),
+        two_people=ApprovedDecisions,
+        holders=RidersAndPlaces,
     )
 
 

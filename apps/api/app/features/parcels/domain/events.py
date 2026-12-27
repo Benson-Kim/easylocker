@@ -247,7 +247,7 @@ class ParcelExpired(ParcelEvent):
 @dataclass(frozen=True, kw_only=True)
 class ReturnPlanned(ParcelEvent):
     leg_id: str
-    reason: ReturnReason | Literal["DISPUTE_DECIDED"]
+    reason: ReturnReason | Literal["DISPUTE_DECIDED", "COLLECTED_AFTER_CANCEL"]
 
 
 @dataclass(frozen=True, kw_only=True)

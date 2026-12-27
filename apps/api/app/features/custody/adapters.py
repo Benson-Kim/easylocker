@@ -3,30 +3,34 @@ from datetime import datetime, timedelta
 from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Delete, Select, Update
 
 from app.features.custody.domain.chain import AccessRecord, ChainLink
+from app.features.custody.domain.correction import Correction
 from app.features.custody.domain.exception import CustodyException
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
 from app.features.custody.domain.outcome import EventOutcome
 from app.features.custody.ports import CustodyRules
 from app.features.custody.tables import (
     AccessLogRow,
+    CustodyCorrectionRow,
     CustodyEventRow,
     CustodyExceptionRow,
     DeviceEventOutcomeRow,
     DeviceEventRow,
     DeviceGapRow,
     StrayEventRow,
+    to_correction,
     to_exception,
     to_outcome,
     to_stored,
 )
 from app.features.settings.queries import (
     CUSTODY_CLOCK_SKEW_MINUTES,
+    CUSTODY_DECIDE_WITHIN_HOURS,
     CUSTODY_GAP_ALERT_HOURS,
     CUSTODY_PAPER_MAX_AGE_DAYS,
     CUSTODY_PENDING_WINDOW_HOURS,
@@ -229,12 +233,23 @@ class SqlOutcomes:
         self._session.execute(select(func.pg_advisory_xact_lock(name)))
 
     def waiting(self, parcel_id: UUID) -> Sequence[tuple[StoredEvent, EventOutcome]]:
+        return self._in_order(parcel_id, DeviceEventOutcomeRow.applied_state == "pending")
+
+    def waited_in_vain(self, parcel_id: UUID) -> Sequence[tuple[StoredEvent, EventOutcome]]:
+        row = DeviceEventOutcomeRow
+        return self._in_order(
+            parcel_id, and_(row.applied_state == "conflict", row.reason == "NOT_HOLDER")
+        )
+
+    def _in_order(
+        self, parcel_id: UUID, which: ColumnElement[bool]
+    ) -> Sequence[tuple[StoredEvent, EventOutcome]]:
         statement = (
             select(DeviceEventRow, DeviceEventOutcomeRow)
             .join(DeviceEventOutcomeRow, DeviceEventOutcomeRow.device_event_id == DeviceEventRow.id)
             .where(
                 DeviceEventOutcomeRow.parcel_id == parcel_id,
-                DeviceEventOutcomeRow.applied_state == "pending",
+                which,
             )
             .order_by(DeviceEventRow.receipt_order)
             .limit(WAITING_AT_ONCE)
@@ -327,6 +342,7 @@ class SqlChain:
                 manual=link.kind == "MANUAL",
                 corrects=list(link.corrects),
                 resolver_user_id=link.resolver_id,
+                correction_id=link.correction_id,
                 created_at=link.recorded_at,
             )
         )
@@ -370,6 +386,7 @@ class SqlExceptions:
                 first_missing=exception.first_missing,
                 last_missing=exception.last_missing,
                 detail=exception.detail,
+                due_at=exception.due_at,
                 **_exception_values(exception),
             )
             .on_conflict_do_nothing()
@@ -380,6 +397,13 @@ class SqlExceptions:
 
     def lock(self, exception_id: UUID) -> CustodyException | None:
         return self._locked(CustodyExceptionRow.id == exception_id)
+
+    def lock_open(self, event_id: UUID) -> CustodyException | None:
+        return self._locked(
+            CustodyExceptionRow.device_event_ids == [event_id],
+            CustodyExceptionRow.status != "resolved",
+            CustodyExceptionRow.kind.in_(("unconfirmed", "not_holder")),
+        )
 
     def lock_gap(self, device_id: UUID, first_missing: int) -> CustodyException | None:
         return self._locked(
@@ -404,6 +428,55 @@ class SqlExceptions:
             expected_version=expected_version,
             new_version=exception.version,
             values=_exception_values(exception),
+        )
+
+
+class SqlCorrections:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, correction: Correction) -> None:
+        self._session.add(
+            CustodyCorrectionRow(
+                id=correction.id,
+                version=correction.version,
+                parcel_id=correction.parcel_id,
+                from_kind=correction.from_holder.kind,
+                from_id=UUID(correction.from_holder.id),
+                to_kind=correction.to_holder.kind,
+                to_id=UUID(correction.to_holder.id),
+                happened_at=correction.happened_at,
+                evidence=correction.evidence,
+                recipient_agrees=correction.recipient_agrees,
+                written_by=correction.written_by,
+                created_at=correction.created_at,
+                updated_at=correction.updated_at,
+            )
+        )
+        self._session.flush()
+
+    def lock(self, correction_id: UUID) -> Correction | None:
+        found = select(CustodyCorrectionRow).where(CustodyCorrectionRow.id == correction_id)
+        row = self._session.scalars(
+            _all(found, CustodyCorrectionRow)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).one_or_none()
+        return to_correction(row) if row else None
+
+    def save(self, correction: Correction, expected_version: int) -> None:
+        update_versioned(
+            self._session,
+            CustodyCorrectionRow,
+            correction.id,
+            reach=EVERYWHERE,
+            expected_version=expected_version,
+            new_version=correction.version,
+            values={
+                "applied_at": correction.applied_at,
+                "applied_by": correction.applied_by,
+                "updated_at": correction.updated_at,
+            },
         )
 
 
@@ -440,4 +513,5 @@ class RulesFromSettings:
             gap_alert=timedelta(hours=value(CUSTODY_GAP_ALERT_HOURS)),
             paper_max_age=timedelta(days=value(CUSTODY_PAPER_MAX_AGE_DAYS)),
             unconfirmed_alert=timedelta(hours=value(CUSTODY_UNCONFIRMED_ALERT_HOURS)),
+            decide_within=timedelta(hours=value(CUSTODY_DECIDE_WITHIN_HOURS)),
         )

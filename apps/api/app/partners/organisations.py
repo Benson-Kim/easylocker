@@ -14,10 +14,12 @@ from app.features.identity.queries import (
     rides_for,
     seller_standing,
 )
+from app.features.locations.queries import directory
 from app.features.parcels.ports import RiderCard
 from app.shared.access import Permission
 from app.shared.errors import Conflict
 from app.shared.uow import UnitOfWork
+from easylocker_rules import Holder
 
 
 class RegisteredSellers:
@@ -88,3 +90,38 @@ class ApprovedCustody:
             return None
         still = all_hold(self._session, people, operator_id, Permission.CUSTODY_TAKE)
         return people if still else None
+
+
+class ApprovedDecisions:
+    """What two people of support agreed to about custody. Both must still be allowed to."""
+
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._session = uow.session
+        self._operator_id = uow.context.actor.organisation_id
+        self._approvals = approvals_in_use(uow)
+
+    def accepting(self, exception_id: UUID, approval_id: UUID) -> tuple[UUID, UUID]:
+        return self._spend(ApprovalKind.ACCEPT_HAND_OVER, exception_id, approval_id)
+
+    def correcting(self, correction_id: UUID, approval_id: UUID) -> tuple[UUID, UUID]:
+        return self._spend(ApprovalKind.CORRECT_HOLDER, correction_id, approval_id)
+
+    def _spend(self, kind: ApprovalKind, subject_id: UUID, approval_id: UUID) -> tuple[UUID, UUID]:
+        people = self._approvals.use(approval_id, kind, subject_id)
+        needed = Permission.CUSTODY_EXCEPTIONS_RESOLVE
+        if self._operator_id is None or not all_hold(
+            self._session, people, self._operator_id, needed
+        ):
+            raise Conflict("Two people have not approved this.", code="approval_needed")
+        return people
+
+
+class RidersAndPlaces:
+    def __init__(self, session: Session, now: datetime) -> None:
+        self._session = session
+        self._now = now
+
+    def exists(self, holder: Holder) -> bool:
+        if holder.kind == "RIDER":
+            return bool(rides_for(self._session, UUID(holder.id)))
+        return bool(directory(self._session, [UUID(holder.id)], self._now))

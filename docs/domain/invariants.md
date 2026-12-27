@@ -14,7 +14,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I06 | A malformed or badly signed event blocks nothing else | `QUARANTINED` state; applier continues | `test_poison_event_quarantined` (C33), `test_a_malformed_approval_refuses_that_event_and_nothing_behind_it` | P18 |
 | I07 | Custody, device, parcel and access history are never edited | No `UPDATE`/`DELETE` grant for the app role; trigger `refuse_mutation` | `test_append_only_tables_refuse_update` | P05, P17 |
 | I08 | `DELIVERED` comes only from an applied `HANDOVER` | No other transition to `DELIVERED` in the aggregate; architecture test on writers of `status` | `test_no_delivered_without_handover_event`, `test_from_the_booking_over_a_hub_and_a_point_to_the_recipient` | P21 |
-| I09 | Corrections are new events | `resolve_exception` inserts a `CORRECTIVE` custody event; no update path | `test_resolution_writes_corrective` | P37 |
+| I09 | Corrections are new events | `resolve_exception` and `Correcting.apply` insert a `CORRECTIVE` custody event; no update path | `test_a_rejected_event_leaves_the_parcel_and_is_still_on_the_chain`, `test_the_correction_is_a_new_entry_and_names_its_record` | P37 |
 
 ## Capacity
 
@@ -89,6 +89,10 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 |---|---|---|---|---|
 | I80 | A parcel for a door that is not delivered can go back after a known number of visits, and only what the recipient did uses up their tries | `Parcel.record_failed_attempt`, `FailedVisit.uses_up_a_try`, `VisitRules` | `test_after_three_days_at_a_closed_door_the_seller_can_have_it_back`, `test_a_rider_cannot_use_up_the_tries_from_one_doorstep`, `test_a_visit_that_was_not_safe_costs_the_buyer_nothing_and_has_an_end`, `test_waiting_for_the_sellers_answer_is_no_failed_visit` | P21 |
 | I81 | No route is sold that a parcel cannot come home from at a known price | `compose` | `test_a_route_that_a_parcel_cannot_come_home_from_is_not_sold`, `test_no_route_is_sold_that_a_parcel_cannot_come_home_from` | P15 |
+| I83 | No delivery and no return to the seller is recorded without a checked code unless two people of support agreed to exactly that one | `SupportCommands._require_two_people`, `Correction`, `Approval.use` | `test_one_person_cannot_turn_a_refused_hand_over_into_a_delivery`, `test_an_approval_of_one_hand_over_does_not_fit_another`, `test_what_was_approved_is_what_is_done`, `test_a_correction_never_gets_round_a_payment` | P37 |
+| I84 | A parcel that somebody took in is counted where it is, also when its seller had cancelled it | `Parcel.collect_after_cancel`; the consumer that frees the place looks again | `test_a_box_taken_in_while_its_seller_cancelled_is_counted_and_comes_home_free` | P18 |
+| I85 | A record that was honest applies however late the one before it comes, unless a person decided | `Applier._recheck` | `test_honest_records_settle_by_themselves_however_late_the_missing_one_comes`, `test_what_a_person_has_decided_is_not_judged_again` | P18 |
+| I86 | Whoever registered a seller does not let it in | `Organisation.decide` | `test_whoever_registered_a_seller_does_not_also_let_it_in` | P09 |
 | I82 | A parcel on its way back never waits for its recipient | `is_arrival` and `_landed` look at the open return leg | `test_a_parcel_going_back_is_not_announced_to_the_buyer_when_it_reaches_the_shop` | P18 |
 
 ## Pilot rules
