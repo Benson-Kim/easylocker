@@ -58,7 +58,8 @@ export function resolveInPreview(selection: DemoSelection, path: string): string
   const target = screenAt(path);
   if (target && (!target.isSellersOnly || isSeller(selection))) {
     const { id } = target;
-    const wasOffline = selection.screen?.state === "offline" && "offline" in demoScreens[id].states;
+    const from = selection.screen?.state ?? selection.scenario;
+    const wasOffline = from === "offline" && "offline" in demoScreens[id].states;
     const state = screenState(id, wasOffline ? "offline" : (target.state ?? "ready"));
     return previewHref({ ...selection, screen: { id, state }, place: null });
   }

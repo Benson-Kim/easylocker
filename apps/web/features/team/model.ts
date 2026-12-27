@@ -105,7 +105,7 @@ export function teamRows(
       status: active ? "active" : "invited",
       invited: active ? "" : words.t("team.invitedOn", { date: format.date(since) }),
       isYou,
-      isOnlyAdministrator: isOnly,
+      isOnlyAdministrator: canManage && isOnly,
       // Nobody raises their own role. An administrator can only step down.
       canChangeRole:
         canManage && active && !isOnly && role !== null && !(isYou && role === "seller_staff"),

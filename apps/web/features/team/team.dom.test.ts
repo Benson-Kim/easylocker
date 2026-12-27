@@ -102,6 +102,17 @@ describe("the list", () => {
     expect(button("Remove Mary Akoth")).toBeTruthy();
   });
 
+  test("the only administrator cannot be removed by anyone else either", async () => {
+    const me = person("you", "Grace Njeri", held("m1", "seller_staff"));
+    list.mockResolvedValue(
+      team(me, person("s", "Samuel Njoroge", held("m3", "seller_admin")), mary),
+    );
+    open();
+    expect(await screen.findByText(/^The only administrator, so/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove Samuel Njoroge" })).toBeNull();
+    expect(button("Remove Mary Akoth")).toBeTruthy();
+  });
+
   test("on one page of several nobody is called the only administrator", async () => {
     list.mockResolvedValue({ ...team(mary, you), nextCursor: "more" });
     open();
