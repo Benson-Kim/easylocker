@@ -1,6 +1,7 @@
 """Messages about parcels, from the event that causes them to the report that they arrived."""
 
 import json
+import re
 from datetime import timedelta
 
 import pytest
@@ -8,7 +9,9 @@ from devdb.identity import done, refusal
 from devdb.post import REPORT_SECRET, Post
 
 from app.features.messages.domain.failure import Failure
+from app.features.messages.domain.kinds import Kind, Language
 from app.features.messages.domain.message import Accepted, NoAnswer, Refused, Report
+from app.features.messages.ports import Preference
 
 BUYER = "5678"
 STATUS = "SELECT kind, status FROM message ORDER BY created_at, kind"
@@ -382,7 +385,7 @@ def test_staff_see_what_was_sent_and_each_look_is_recorded(trip, post, waiting, 
     assert (there["kind"], there["text"], there["status"]) == ("code_at_shop", None, "delivered")
     assert "is on its way" in coming["text"]
     [attempt] = there["attempts"]
-    assert (attempt["provider"], attempt["number_ends_in"]) == ("one", "78")
+    assert (attempt["provider"], attempt["sent_to"]) == ("one", "recipient")
     assert query("SELECT count(*) FROM audit_entry WHERE action = 'messages.listed'") == [(1,)]
     for path in (f"/parcels/{waiting}/messages", "/messages", "/messages/summary"):
         assert trip.seller.get(path).status_code == 403
@@ -391,50 +394,69 @@ def test_staff_see_what_was_sent_and_each_look_is_recorded(trip, post, waiting, 
     assert page["next_cursor"]
 
 
-def test_a_buyer_can_check_that_a_message_was_ours(trip, post, waiting) -> None:
-    service = trip.market.service
-    number = trip.road.parcel(waiting)["tracking_number"]
-    post.arrive()
+UUID_OR_TIME = re.compile(r"[0-9a-f]{8}-|\d{4}-\d\d-\d\dT")
 
-    def ask(tracking: str, digits: str):
-        body = {"tracking_number": tracking, "phone_ends_in": digits}
-        return service.send("POST", "/recipient/sent-messages", body)
 
-    items = done(ask(number, BUYER))["items"]
-    assert [item["kind"] for item in items] == ["code_at_shop", "coming"]
-    assert set(items[0]) == {"kind", "sent_at"}
-    wrong = [ask(number, "5679"), ask("4821709344156", BUYER), ask("0" * 13, BUYER)]
-    assert {response.text.split('"reference"')[0] for response in wrong} == {
-        wrong[0].text.split('"reference"')[0]
+def everything_in(value) -> list[str]:
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in everything_in(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in everything_in(item)]
+    return [str(value)]
+
+
+def test_staff_read_whose_number_it_was_and_no_digit_of_it(trip, post, query) -> None:
+    trip.take_pay_on_delivery()
+    parcel = trip.at_hub(trip.book(pay_on_delivery="1500"))
+    trip.clock.advance(timedelta(minutes=1))
+    post.correct_phone(parcel, "0799 040 111")
+    to_the_shop(trip, parcel)
+    support = trip.support()
+    listed = post.rows(support, f"/parcels/{parcel}/messages")
+    told = {(item["kind"], attempt["sent_to"]) for item in listed for attempt in item["attempts"]}
+    assert told == {
+        ("code_for_pick_up", "seller"),
+        ("coming", "earlier_recipient"),
+        ("code_at_shop", "recipient"),
+        ("pay_seller", "recipient"),
     }
-    assert {response.status_code for response in wrong} == {404}
+    tasks = done(support.get("/custody-exceptions"))["items"]
+    [(number,)] = query("SELECT tracking_number FROM parcel")
+    grouped = f"{number[:4]} {number[4:8]} {number[8:]}"
+    for page in (listed, post.rows(support), tasks):
+        words = " ".join(text for text in everything_in(page) if not UUID_OR_TIME.match(text))
+        words = words.replace(grouped, "").replace(number, "")
+        assert not re.search(r"712345678|799040111|\b(?:5678|78|0111|11)\b", words)
+        assert "ends_in" not in str(page)
 
 
-def test_guessing_digits_is_stopped_after_ten_wrong_ones(trip, post, waiting) -> None:
-    trip.market.with_real_limits()
-    service = trip.market.service
+def test_a_buyer_can_check_that_a_message_was_ours(trip, post, waiting) -> None:
+    post.arrive()
+    assert post.sent(waiting) == ["code_at_shop", "coming"]
+
+
+def test_a_corrected_phone_is_shown_only_what_came_to_it(trip, post) -> None:
+    parcel = trip.at_hub(trip.book())
+    assert post.sent(parcel) == ["coming"]
+    trip.clock.advance(timedelta(minutes=1))
+    post.correct_phone(parcel, "0799 040 111")
+    assert post.sent(parcel) == []
+    to_the_shop(trip, parcel)
+    assert post.sent(parcel) == ["code_at_shop"]
+
+
+def test_a_parcel_number_and_digits_of_a_phone_open_nothing_here(trip, waiting) -> None:
     number = trip.road.parcel(waiting)["tracking_number"]
-    codes = [
-        service.send(
-            "POST",
-            "/recipient/sent-messages",
-            {"tracking_number": number, "phone_ends_in": f"{digits:04d}"},
-        ).status_code
-        for digits in range(12)
-    ]
-    assert codes == [404] * 10 + [429] * 2
-
-
-def choose(trip, parcel, **wanted):
-    number = trip.road.parcel(parcel)["tracking_number"]
-    body = {"tracking_number": number, "phone_ends_in": BUYER, **wanted}
-    path = "/recipient/message-preferences"
-    return done(trip.market.service.send("PUT", path, body))
+    key = {"tracking_number": number, "phone_ends_in": BUYER}
+    service = trip.market.service
+    wanted = {**key, "language": "sw", "stopped": []}
+    assert service.send("POST", "/recipient/sent-messages", key).status_code == 404
+    assert service.send("PUT", "/recipient/message-preferences", wanted).status_code == 404
 
 
 def test_a_chosen_language_holds_for_every_later_message(trip, post) -> None:
     first = trip.at_hub(trip.book())
-    assert choose(trip, first, language="sw") == {"language": "sw", "stopped": []}
+    assert post.choose(first, Language.SWAHILI) == Preference(Language.SWAHILI, frozenset())
     post.clear()
     to_the_shop(trip, first)
     [text] = post.to(BUYER)
@@ -443,8 +465,8 @@ def test_a_chosen_language_holds_for_every_later_message(trip, post) -> None:
 
 def test_who_stops_messages_still_gets_the_code(trip, post, query) -> None:
     first = trip.at_hub(trip.book())
-    chosen = choose(trip, first, language="en", stopped=["coming", "code_at_shop", "late"])
-    assert chosen["stopped"] == ["coming", "late"]
+    chosen = post.choose(first, Language.ENGLISH, Kind.COMING, Kind.CODE_AT_SHOP, Kind.LATE)
+    assert chosen.stopped == {Kind.COMING, Kind.LATE}
     post.clear()
     parcel = trip.at_hub(trip.book())
     assert post.to(BUYER) == []

@@ -15,12 +15,22 @@ from app.features.identity.queries import staff_hold
 from app.features.locations.consumers import location_consumers
 from app.features.messages.consumers import message_consumers
 from app.features.messages.domain.failure import Failure
+from app.features.messages.domain.kinds import Kind, Language
 from app.features.messages.domain.message import Report
 from app.features.messages.events import NOT_TOLD
 from app.features.messages.fakes import ScriptedProvider, Taken
-from app.features.messages.wiring import MessageDesk, message_jobs, take_report
+from app.features.messages.ports import Preference
+from app.features.messages.wiring import (
+    MessageDesk,
+    choose_for_recipient,
+    message_jobs,
+    show_sent_to_recipient,
+    take_report,
+)
 from app.features.parcels.consumers import parcel_consumers, recipient_consumers
+from app.features.parcels.domain.values import ConfirmedPhone
 from app.features.parcels.events import PARCEL_CHANGED
+from app.features.parcels.wiring import journal, parcels
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
 from app.partners.messages import (
     PaymentMessages,
@@ -130,6 +140,34 @@ class Post:
         context = RequestContext(Actor.provider(provider.name), "report", self.service.clock)
         with self.service.kernel.transactions.begin(context) as uow:
             return take_report(uow, provider.name, Report(reference, because))
+
+    def _with(self, work: Callable[[UnitOfWork, Any], Any]) -> Any:
+        """What the pages of a recipient do once they let them in."""
+        context = RequestContext(Actor.system(), "recipient", self.service.clock)
+        with self.service.kernel.transactions.begin(context) as uow:
+            return work(uow, self.service.app.state.message_partners)
+
+    def sent(self, parcel: str) -> list[str]:
+        found = self._with(lambda uow, with_: show_sent_to_recipient(uow, with_, UUID(parcel)))
+        return [item.kind for item in found]
+
+    def choose(self, parcel: str, language: Language, *stopped: Kind) -> Preference:
+        chosen: Preference = self._with(
+            lambda uow, with_: choose_for_recipient(uow, with_, UUID(parcel), language, stopped)
+        )
+        return chosen
+
+    def correct_phone(self, parcel: str, number: str) -> None:
+        def work(uow: UnitOfWork, _: Any) -> None:
+            saved = parcels(uow)
+            found = saved.get_for_custody(UUID(parcel))
+            assert found is not None  # noqa: S101
+            phone = ConfirmedPhone.from_entries(number, number, "KE")
+            found.correct_recipient_phone(phone, uow.context.now())
+            saved.save(found)
+            journal(uow).record("parcel.phone_corrected", found)
+
+        self._with(work)
 
     def arrive(self, provider: ScriptedProvider | None = None) -> None:
         """Whatever was taken so far reaches its phone, and the provider says so."""

@@ -209,7 +209,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 ## 9. Messaging
 
 **message** — `key text` **U** (what caused it), `kind text`, `parcel_id →?`, `also_about uuid[]` (more parcels in the same text), `seller_id →?`, `person_id →?` (empty for a recipient), `grant_id uuid?`, `language text`, `template_version int?`, `fields json`, `text text?` (never when it holds a code), `status text` (waiting, accepted, delivered, not_delivered, unknown, withdrawn), `unsent text?`, `not_before ts`, `stuck_since ts?`, `delivered_at ts?`. It never holds a phone number.
-**message_attempt** — `message_id →`, `number int` (**U** with message), `provider text`, `reference text?` (**U** with provider), `number_ends_in text?` (two digits), `parts int?`, `status text` (sending, accepted, refused, delivered, failed, unknown), `because text?`, `started_at ts`, `answered_at ts?`, `reported_at ts?`.
+**message_attempt** — `message_id →`, `number int` (**U** with message), `provider text`, `reference text?` (**U** with provider), `parts int?`, `status text` (sending, accepted, refused, delivered, failed, unknown), `because text?`, `started_at ts`, `answered_at ts?`, `reported_at ts?`.
 **message_early_report** — a report that overtook the provider's answer; removed after 3 days. **message_route** — `provider text` **U**, `faults int`, `rests_until ts?`, `distrusted_until ts?`. **message_outage** — `began_at ts`, `ended_at ts?`; one goes on at most.
 
 **ussd_session** — `session_ref text U`, `phone text I`, `flow text`, `step int`, `state json`, `committed bool`, `expires_at ts`.

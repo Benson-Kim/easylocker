@@ -45,7 +45,7 @@ def new(kind: Kind = Kind.CODE_AT_SHOP) -> OutgoingMessage:
 
 
 def tried(message: OutgoingMessage, provider: str, answer, now: datetime = NOW):
-    attempt = message.begin(provider, "78", now, named_by_us=True)
+    attempt = message.begin(provider, now, named_by_us=True)
     message.answered(attempt.id, answer, now)
     return attempt
 
@@ -88,7 +88,7 @@ def test_delivered_after_failed_wins_also_when_we_had_given_up() -> None:
 
 def test_a_report_can_come_before_the_answer() -> None:
     message = new()
-    attempt = message.begin("one", "78", NOW, named_by_us=True)
+    attempt = message.begin("one", NOW, named_by_us=True)
     assert message.reported(attempt.id, arrived(attempt), NOW)
     message.answered(attempt.id, Accepted("r", 1), NOW)
     assert message.status is MessageStatus.DELIVERED
@@ -132,9 +132,9 @@ def test_a_text_with_a_code_is_never_kept() -> None:
 
 def test_two_tries_never_run_at_once() -> None:
     message = new()
-    message.begin("one", "78", NOW, named_by_us=True)
+    message.begin("one", NOW, named_by_us=True)
     with pytest.raises(MessageStateError):
-        message.begin("two", "78", NOW, named_by_us=True)
+        message.begin("two", NOW, named_by_us=True)
 
 
 @pytest.mark.parametrize(

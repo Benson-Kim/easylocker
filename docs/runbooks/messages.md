@@ -44,7 +44,7 @@ No text says where to type the number, because phones make a link of an address.
 
 ## "I got no message"
 
-Open the parcel's messages. Each try shows the provider, the last two digits of the number, and why it failed. Never read a code to anybody. Send it again from the parcel's codes, or let two people release the parcel.
+Open the parcel's messages. Each try shows the provider, whose number it went to (the buyer's, the one before it was corrected, the seller's), and why it failed. It never shows digits of the number: beside a parcel number they are half of the way into the buyer's page. Never read a code to anybody. Send it again from the parcel's codes, or let two people release the parcel.
 
 | Because | What it means | Do |
 |---|---|---|
@@ -63,7 +63,7 @@ To take a provider out, remove it from `SMS_PROVIDERS` and restart the worker.
 
 ## A message in our name that is not ours
 
-Ask for the last five digits of the parcel. `POST /recipient/sent-messages` answers the same question for the person: when we wrote, and what kind of message it was.
+Ask for the last five digits of the parcel. The buyer's own page answers the same question once they are let in: when we wrote to the number the parcel has now, and what kind of message it was. This feature has no way in of its own. The page calls `show_sent_to_recipient` and `choose_for_recipient` in `messages/wiring.py` with the id of the parcel.
 
 ## Many at once
 

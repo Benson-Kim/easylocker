@@ -946,16 +946,10 @@ def parcels_on_their_way(session: Session, left_before: datetime) -> list[OnItsW
     ]
 
 
-def recipient_with(
-    session: Session, tracking_number: str, phone_ends_in: str
-) -> tuple[UUID, Secret] | None:
-    """For a person who has the number of a parcel and says how their phone number ends."""
-    number = parse_tracking_number(tracking_number)
-    if number is None:
-        return None
-    row = ParcelRow
-    theirs = and_(
-        row.tracking_number == number, func.right(row.recipient_phone, 4) == phone_ends_in
-    )
-    found = session.execute(within(select(row.id, row.recipient_phone), row, theirs)).one_or_none()
-    return (found.id, Secret(found.recipient_phone)) if found else None
+def phones_corrected_at(session: Session, parcel_ids: Collection[UUID]) -> dict[UUID, datetime]:
+    """When the recipient's number was last corrected, for the parcels where it was."""
+    row = ParcelEventRow
+    theirs = and_(row.parcel_id.in_(parcel_ids), row.type == "RecipientPhoneCorrected")
+    statement = within(select(row.parcel_id, func.max(row.occurred_at)), row, theirs)
+    found = session.execute(statement.group_by(row.parcel_id))
+    return {parcel_id: at for parcel_id, at in found}

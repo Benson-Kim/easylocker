@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -16,7 +16,7 @@ from app.features.messages.adapters.storage import (
     SqlPreferences,
     SqlRoutes,
 )
-from app.features.messages.commands.choosing import Choosing, Door, Proof
+from app.features.messages.commands.choosing import Choosing
 from app.features.messages.commands.outcomes import Outcomes
 from app.features.messages.commands.planning import Planning
 from app.features.messages.commands.reporting import Reporting
@@ -53,7 +53,6 @@ from app.shared.clock import Clock
 from app.shared.consumers import Work
 from app.shared.errors import NotFound
 from app.shared.jobs import Job, job_context
-from app.shared.limits import RateLimiter
 from app.shared.logs import log_event
 from app.shared.pagination import Page, PageRequest
 from app.shared.ports import AuditRecord, Subject
@@ -208,7 +207,7 @@ def show_messages_of_parcel(
     uow: UnitOfWork, partners: MessagePartners, parcel_id: UUID, paging: PageRequest
 ) -> Page[MessageCard]:
     """For staff. The record of who looked commits before the page is sent."""
-    page = _queries(uow.session).of_parcel(uow.context.actor, parcel_id, paging)
+    page = _queries(uow, partners).of_parcel(uow.context.actor, parcel_id, paging)
     if not page.items and partners.parcels(uow).news(parcel_id) is None:
         raise NotFound("Parcel not found.")
     _record(uow, Subject("parcel", parcel_id), {"shown": len(page.items)})
@@ -216,9 +215,13 @@ def show_messages_of_parcel(
 
 
 def show_messages(
-    uow: UnitOfWork, status: MessageStatus | None, kind: Kind | None, paging: PageRequest
+    uow: UnitOfWork,
+    partners: MessagePartners,
+    status: MessageStatus | None,
+    kind: Kind | None,
+    paging: PageRequest,
 ) -> Page[MessageCard]:
-    page = _queries(uow.session).page(uow.context.actor, status, kind, paging)
+    page = _queries(uow, partners).page(uow.context.actor, status, kind, paging)
     if page.items:
         seen = [str(item.id) for item in page.items]
         _record(uow, Subject("message", page.items[0].id), {"messages": seen})
@@ -232,36 +235,35 @@ def _record(uow: UnitOfWork, subject: Subject, snapshot: dict[str, Any]) -> None
 def summary(
     session: Session, actor: Any, since: datetime, now: datetime, providers: Sequence[str]
 ) -> MessageSummary:
-    return _queries(session).summary(actor, since, now, providers)
+    queries = MessageQueries(session, MessagePolicy(), lambda parcel_ids: {})
+    return queries.summary(actor, since, now, providers)
 
 
-def _queries(session: Session) -> MessageQueries:
-    return MessageQueries(session, MessagePolicy())
+def _queries(uow: UnitOfWork, partners: MessagePartners) -> MessageQueries:
+    return MessageQueries(uow.session, MessagePolicy(), partners.recipients(uow).corrected_at)
 
 
-@dataclass(frozen=True)
-class SentToRecipient:
-    items: Sequence[SentCard]
+def show_sent_to_recipient(
+    uow: UnitOfWork, partners: MessagePartners, parcel_id: UUID
+) -> Sequence[SentCard]:
+    """For "is this SMS real?": when we wrote to the number the parcel has now, and what kind of
+    message it was. Never what it said. The caller has let this recipient in."""
+    since = partners.recipients(uow).corrected_at([parcel_id]).get(parcel_id)
+    return sent_to_recipient(uow.session, parcel_id, since=since)
 
 
-def show_sent(
-    uow: UnitOfWork, partners: MessagePartners, limiter: RateLimiter, proof: Proof
-) -> SentToRecipient:
-    parcel_id, _ = Door(partners.recipients(uow), limiter).open(proof)
-    return SentToRecipient(sent_to_recipient(uow.session, parcel_id))
-
-
-def choose(
+def choose_for_recipient(
     uow: UnitOfWork,
     partners: MessagePartners,
-    limiter: RateLimiter,
-    proof: Proof,
+    parcel_id: UUID,
     language: Language,
-    stopped: Sequence[Kind],
+    stopped: Collection[Kind],
 ) -> Preference:
-    door = Door(partners.recipients(uow), limiter)
-    choosing = Choosing(uow.context, door, SqlPreferences(uow.session), uow.audit)
-    return choosing.choose(proof, language, stopped)
+    """The caller has let this recipient in."""
+    recipients, preferences = partners.recipients(uow), SqlPreferences(uow.session)
+    return Choosing(uow.context, recipients, preferences, uow.audit).choose(
+        parcel_id, language, stopped
+    )
 
 
 @dataclass(frozen=True)

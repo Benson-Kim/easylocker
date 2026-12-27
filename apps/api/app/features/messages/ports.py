@@ -226,5 +226,8 @@ class ToldDays(Protocol):
 
 
 class Recipients(Protocol):
-    def proven(self, tracking_number: str, phone_ends_in: str) -> tuple[UUID, Secret] | None:
-        """The parcel and its recipient's number, when both fit. None says no more than that."""
+    def phone_of(self, parcel_id: UUID) -> Secret | None: ...
+
+    def corrected_at(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, datetime]:
+        """When the recipient's number was last corrected. Whatever was sent before went to
+        another phone. A parcel that was never corrected is not in it."""

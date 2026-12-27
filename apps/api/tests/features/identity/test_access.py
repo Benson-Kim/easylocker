@@ -153,8 +153,6 @@ ROUTES = {
     "GET /messages": "messages.read",
     "GET /messages/summary": "messages.read",
     "POST /message-reports/{provider}/{secret}": PROVIDER,
-    "POST /recipient/sent-messages": PUBLIC,
-    "PUT /recipient/message-preferences": PUBLIC,
     "GET /recipient/contact": PUBLIC,
 }
 """Who may call each route. A new route is added here, so its rule is a decision someone made."""

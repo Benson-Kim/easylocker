@@ -148,6 +148,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I116 | A late parcel is announced once for each new day, to its buyer and its seller | `Planning.announce_late` counts from the last day that was told | `test_twice_in_a_day_is_once`, `test_a_buyer_and_a_seller_with_many_get_one_message_each` | P24 |
 | I117 | A server that can send nothing says so and does not pretend | `providers_from` when the worker starts; the API starts, logs an error and shows `has_a_provider` | `test_the_worker_does_not_start_when_it_could_send_nothing`, `test_the_web_server_starts_and_says_so_loudly` | P24 |
 | I118 | A recipient has the whole number of their parcel from the first text that reached them, and no text holds a link or a name with a dot that a phone makes one of | `ParcelNumber.is_new` from `given_whole_numbers`; `render`; `safe_name` | `test_whichever_text_is_the_first_holds_the_whole_number`, `test_when_the_first_failed_the_next_makes_up_for_it`, `test_no_text_holds_anything_that_a_phone_turns_into_a_link` | P24 |
+| I119 | No list of messages, task or notice shows digits of a phone beside a parcel, and messages have no way in for people without an account | `SentTo`; `message_attempt` holds no digits; `show_sent_to_recipient` and `choose_for_recipient` take the id of a parcel | `test_staff_read_whose_number_it_was_and_no_digit_of_it`, `test_a_corrected_phone_is_shown_only_what_came_to_it`, `test_a_parcel_number_and_digits_of_a_phone_open_nothing_here` | P24 |
 
 ## Structure
 

@@ -32,7 +32,7 @@ from app.partners.devices import (
     sender_of,
     speaks_for,
 )
-from app.partners.messages import ParcelStories, ProvenRecipients, WhatIsTrue
+from app.partners.messages import ParcelStories, RecipientsOfParcels, WhatIsTrue
 from app.partners.not_built import NoCompartments, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
@@ -134,7 +134,7 @@ def message_partners(
     return MessagePartners(
         facts=lambda uow: WhatIsTrue(uow, tools(), codes()),
         parcels=ParcelStories,
-        recipients=ProvenRecipients,
+        recipients=RecipientsOfParcels,
     )
 
 

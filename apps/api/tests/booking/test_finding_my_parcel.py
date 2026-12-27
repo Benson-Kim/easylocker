@@ -8,7 +8,9 @@ from devdb.identity import done
 from devdb.post import Post
 
 from app.features.messages.domain.failure import Failure
+from app.features.messages.domain.kinds import Kind, Language
 from app.features.messages.domain.message import Refused
+from easylocker_rules import parse_tracking_number
 
 BUYER = "5678"
 NO_LINKS = "We never send payment links."
@@ -58,13 +60,11 @@ def test_the_first_text_has_it_and_so_has_the_code_after_it(trip, post, query) -
     assert NO_LINKS not in code
 
 
-def test_the_page_finds_the_parcel_with_what_the_text_says(trip, post) -> None:
-    trip.at_hub(trip.book())
+def test_the_page_reads_the_number_as_the_text_writes_it(trip, post, query) -> None:
+    parcel = trip.at_hub(trip.book())
     [coming] = post.to(BUYER)
     copied = coming.split("parcel ")[1].split(" for you")[0]
-    body = {"tracking_number": copied, "phone_ends_in": BUYER}
-    path = "/recipient/sent-messages"
-    assert done(trip.market.service.send("POST", path, body))["items"][0]["kind"] == "coming"
+    assert parse_tracking_number(copied) == digits(query, parcel)
 
 
 def test_goods_that_stay_sealed_are_announced_with_it(trip, post, query) -> None:
@@ -111,13 +111,7 @@ def test_a_first_text_that_was_reported_lost_does_not_count(trip, post, query) -
 
 def test_who_muted_the_first_text_gets_it_with_the_code(trip, post, query) -> None:
     earlier = trip.at_hub(trip.book())
-    wanted = {
-        "tracking_number": digits(query, earlier),
-        "phone_ends_in": BUYER,
-        "language": "en",
-        "stopped": ["coming"],
-    }
-    done(trip.market.service.send("PUT", "/recipient/message-preferences", wanted))
+    post.choose(earlier, Language.ENGLISH, Kind.COMING)
     post.clear()
     parcel = trip.at_hub(trip.book())
     assert post.to(BUYER) == []
@@ -141,13 +135,14 @@ def test_a_payment_text_can_be_the_first(trip, post, query) -> None:
     assert digits(query, parcel)[-5:] in priced
 
 
-def test_a_new_phone_gets_it_although_the_old_one_had_it(trip, post, query, database) -> None:
+def test_a_new_phone_gets_it_although_the_old_one_had_it(trip, post, query) -> None:
     parcel = trip.at_hub(trip.book())
     post.clear()
-    with database.cluster.connect_admin(database.name) as connection:
-        connection.execute("UPDATE parcel SET recipient_phone = '+254799000111'")
+    trip.clock.advance(timedelta(minutes=1))
+    post.correct_phone(parcel, "0799 040 111")
     to_the_shop(trip, parcel)
     [text] = post.to("0111")
+    assert post.to(BUYER) == []
     assert whole(query, parcel) in text
     assert NO_LINKS in text
 

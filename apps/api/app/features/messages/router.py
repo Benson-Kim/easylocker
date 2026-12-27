@@ -7,19 +7,16 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.features.messages.commands.choosing import Proof
 from app.features.messages.domain.failure import Failure, Unsent
 from app.features.messages.domain.kinds import Kind, Language
-from app.features.messages.domain.message import AttemptStatus, MessageStatus
+from app.features.messages.domain.message import AttemptStatus, MessageStatus, SentTo
 from app.features.messages.wiring import (
     MessageDesk,
     MessagePartners,
     UnreadableReport,
-    choose,
     contact_now,
     show_messages,
     show_messages_of_parcel,
-    show_sent,
     summary,
     take_report,
 )
@@ -27,13 +24,12 @@ from app.shared.access import Permission
 from app.shared.errors import NotFound, TooLarge, ValidationFailed
 from app.shared.http.access import called_by_a_provider, open_to_everyone, requires
 from app.shared.http.client_address import CurrentAddress
-from app.shared.http.dependencies import Paging, RawBody, RequestModel
+from app.shared.http.dependencies import Paging, RawBody
 from app.shared.http.reads import AnonymousReads, SignedInReads
 from app.shared.http.views import ReadView
-from app.shared.http.writes import AnonymousWrites, EventIntake, event_intake_from
+from app.shared.http.writes import EventIntake, event_intake_from
 from app.shared.limits import Limit, RateLimiter, count_attempt
 from app.shared.request_context import Actor
-from app.shared.uow import UnitOfWork
 
 router = APIRouter(tags=["messages"])
 
@@ -69,7 +65,10 @@ class AttemptItem(BaseModel):
     provider: str
     status: AttemptStatus
     because: Failure | None
-    number_ends_in: str | None = Field(description="The last two digits of the number it went to.")
+    sent_to: SentTo = Field(
+        description="Whose number it went to, never which. earlier_recipient is the number the"
+        " parcel had before it was corrected."
+    )
     parts: int | None
     started_at: datetime
     answered_at: datetime | None
@@ -161,12 +160,13 @@ def list_messages_of_parcel(
 )
 def list_messages(
     reads: SignedInReads,
+    partners: Partners,
     paging: Paging,
     status: MessageStatus | None = None,
     kind: Kind | None = None,
 ) -> Any:
     return reads.run_recorded(
-        lambda uow: show_messages(uow, status, kind, paging), view=MessagePage
+        lambda uow: show_messages(uow, partners, status, kind, paging), view=MessagePage
     )
 
 
@@ -239,83 +239,6 @@ def take_reports(
     for report in reports:
         intake.apply(partial(take_report, provider=provider, report=report))
     return intake.answer({"taken": len(reports)}, view=ReportTaken)
-
-
-class OwnParcel(RequestModel):
-    """What a recipient without an account knows: the number in our message and the end of the
-    phone number it came to."""
-
-    tracking_number: Annotated[str, Field(min_length=13, max_length=20)]
-    phone_ends_in: Annotated[str, Field(pattern=r"^[0-9]{4}$")]
-
-
-class SentItem(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    kind: Kind
-    sent_at: datetime
-
-
-class SentMessages(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    items: list[SentItem]
-
-
-@router.post(
-    "/recipient/sent-messages",
-    response_model=SentMessages,
-    dependencies=[open_to_everyone()],
-)
-def list_sent_to_me(
-    sent: OwnParcel,
-    writes: AnonymousWrites,
-    partners: Partners,
-    limiter: Limiter,
-    address: CurrentAddress,
-) -> Any:
-    """For "is this SMS real?": when we wrote about this parcel and what kind of message it was.
-    Never what it said. At most the last twenty."""
-    proof = Proof(sent.tracking_number, sent.phone_ends_in, address)
-    return writes.run(lambda uow: show_sent(uow, partners, limiter, proof), view=SentMessages)
-
-
-class PreferenceRequest(OwnParcel):
-    language: Language
-    stopped: Annotated[list[Kind], Field(max_length=10)] = Field(
-        default_factory=list,
-        description="coming, last_day and late can be stopped. What is needed to get the parcel"
-        " is sent all the same.",
-    )
-
-
-class PreferenceChosen(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    language: Language
-    stopped: list[Kind]
-
-
-@router.put(
-    "/recipient/message-preferences",
-    response_model=PreferenceChosen,
-    dependencies=[open_to_everyone()],
-)
-def choose_messages(
-    sent: PreferenceRequest,
-    writes: AnonymousWrites,
-    partners: Partners,
-    limiter: Limiter,
-    address: CurrentAddress,
-) -> Any:
-    """For every later message to the number of this parcel."""
-    proof = Proof(sent.tracking_number, sent.phone_ends_in, address)
-
-    def work(uow: UnitOfWork) -> Any:
-        chosen = choose(uow, partners, limiter, proof, sent.language, sent.stopped)
-        return {"language": chosen.language, "stopped": sorted(chosen.stopped)}
-
-    return writes.run(work, view=PreferenceChosen)
 
 
 class ContactView(ReadView):

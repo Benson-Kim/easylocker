@@ -182,7 +182,6 @@ class SqlMessages:
                 message_id=message.id,
                 number=attempt.number,
                 provider=attempt.provider,
-                number_ends_in=attempt.number_ends_in,
                 started_at=attempt.started_at,
                 **values,
             )
@@ -273,7 +272,6 @@ def to_attempt(row: MessageAttemptRow) -> Attempt:
         started_at=row.started_at,
         status=AttemptStatus(row.status),
         reference=row.reference,
-        number_ends_in=row.number_ends_in,
         parts=row.parts,
         because=Failure(row.because) if row.because else None,
         answered_at=row.answered_at,

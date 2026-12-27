@@ -1,4 +1,4 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.features.messages.domain.failure import Unsent
 from app.features.messages.domain.kinds import CODES, FOR_THE_RECIPIENT, Kind
-from app.features.messages.domain.message import GIVEN_WHOLE, AttemptStatus, MessageStatus
+from app.features.messages.domain.message import GIVEN_WHOLE, AttemptStatus, MessageStatus, SentTo
 from app.features.messages.policy import MessagePolicy
 from app.features.messages.tables import (
     MessageAttemptRow,
@@ -32,7 +32,7 @@ class AttemptCard:
     provider: str
     status: str
     because: str | None
-    number_ends_in: str | None
+    sent_to: SentTo
     parts: int | None
     started_at: datetime
     answered_at: datetime | None
@@ -98,10 +98,15 @@ def _about(parcel_id: UUID) -> ColumnElement[bool]:
     return or_(MessageRow.parcel_id == parcel_id, MessageRow.also_about.contains([parcel_id]))
 
 
+CorrectedAt = Callable[[Collection[UUID]], Mapping[UUID, datetime]]
+"""When the number of the recipient of each parcel was last corrected, if it was."""
+
+
 class MessageQueries:
-    def __init__(self, session: Session, policy: MessagePolicy) -> None:
+    def __init__(self, session: Session, policy: MessagePolicy, corrected_at: CorrectedAt) -> None:
         self._session = session
         self._policy = policy
+        self._corrected_at = corrected_at
 
     def of_parcel(self, actor: Actor, parcel_id: UUID, request: PageRequest) -> Page[MessageCard]:
         self._policy.read(actor)
@@ -127,14 +132,18 @@ class MessageQueries:
             row_id=MessageRow.id,
         )
         tried = MessageAttemptRow.message_id.in_([row.id for row in found.items])
-        attempts: dict[UUID, list[AttemptCard]] = {}
+        attempts: dict[UUID, list[MessageAttemptRow]] = {}
         for row in self._session.scalars(
             within(select(MessageAttemptRow), MessageAttemptRow, tried).order_by(
                 MessageAttemptRow.number
             )
         ):
-            attempts.setdefault(row.message_id, []).append(_attempt_card(row))
-        cards = [_card(row, attempts.get(row.id, [])) for row in found.items]
+            attempts.setdefault(row.message_id, []).append(row)
+        corrected = self._corrected_at({row.parcel_id for row in found.items if row.parcel_id})
+        cards = [
+            _card(row, attempts.get(row.id, []), corrected.get(row.parcel_id or row.id))
+            for row in found.items
+        ]
         return Page(cards, found.next_cursor)
 
     def summary(
@@ -215,7 +224,9 @@ class MessageQueries:
         return cards
 
 
-def _card(row: MessageRow, attempts: Sequence[AttemptCard]) -> MessageCard:
+def _card(
+    row: MessageRow, attempts: Sequence[MessageAttemptRow], corrected_at: datetime | None
+) -> MessageCard:
     return MessageCard(
         id=row.id,
         kind=row.kind,
@@ -229,16 +240,26 @@ def _card(row: MessageRow, attempts: Sequence[AttemptCard]) -> MessageCard:
         created_at=row.created_at,
         not_before=row.not_before,
         delivered_at=row.delivered_at,
-        attempts=attempts,
+        attempts=[_attempt_card(item, _sent_to(row, item, corrected_at)) for item in attempts],
     )
 
 
-def _attempt_card(row: MessageAttemptRow) -> AttemptCard:
+def _sent_to(
+    message: MessageRow, attempt: MessageAttemptRow, corrected_at: datetime | None
+) -> SentTo:
+    """In words. Digits of a phone beside a parcel number are half of the key to its page."""
+    if message.kind in _RECIPIENTS:
+        is_earlier = corrected_at is not None and attempt.started_at < corrected_at
+        return SentTo.EARLIER_RECIPIENT if is_earlier else SentTo.RECIPIENT
+    return SentTo.SELLER if message.seller_id else SentTo.PERSON
+
+
+def _attempt_card(row: MessageAttemptRow, sent_to: SentTo) -> AttemptCard:
     return AttemptCard(
         provider=row.provider,
         status=row.status,
         because=row.because,
-        number_ends_in=row.number_ends_in,
+        sent_to=sent_to,
         parts=row.parts,
         started_at=row.started_at,
         answered_at=row.answered_at,
@@ -246,16 +267,18 @@ def _attempt_card(row: MessageAttemptRow) -> AttemptCard:
     )
 
 
-def sent_to_recipient(session: Session, parcel_id: UUID) -> list[SentCard]:
-    """What really went out to the recipient of this parcel, the newest first. The caller has
-    checked that it is theirs."""
+def sent_to_recipient(
+    session: Session, parcel_id: UUID, *, since: datetime | None = None
+) -> list[SentCard]:
+    """What really went out to the recipient of this parcel, the newest first. `since` leaves out
+    what an earlier number got. The caller has checked that the parcel is theirs."""
     row, attempt = MessageRow, MessageAttemptRow
     left = attempt.status.not_in([AttemptStatus.REFUSED.value, AttemptStatus.SENDING.value])
     sent = func.max(attempt.started_at)
     statement = (
         select(row.kind, sent.label("sent_at"))
         .join(attempt, attempt.message_id == row.id)
-        .where(row.kind.in_(_RECIPIENTS), left)
+        .where(row.kind.in_(_RECIPIENTS), left, _started_since(since))
         .group_by(row.id, row.kind)
         .order_by(sent.desc(), row.id)
         .limit(SHOWN_TO_A_RECIPIENT)
@@ -277,22 +300,31 @@ def was_sent_a_code(session: Session, parcel_id: UUID, *, besides: UUID) -> bool
 
 
 def given_whole_numbers(
-    session: Session, parcel_ids: Collection[UUID], phone_ends_in: str
+    session: Session, parcel_ids: Collection[UUID], corrected_at: Mapping[UUID, datetime]
 ) -> set[UUID]:
-    """The parcels whose whole number this phone was sent, as far as anybody knows. A message that
-    failed, or that nobody reported on in time, does not count."""
+    """The parcels whose whole number their recipient was sent, as far as anybody knows. A message
+    that failed, that nobody reported on in time or that went to an earlier number does not
+    count."""
     row, attempt = MessageRow, MessageAttemptRow
     came = [AttemptStatus.ACCEPTED.value, AttemptStatus.DELIVERED.value]
     statement = (
-        select(row.fields[GIVEN_WHOLE])
+        select(row.fields[GIVEN_WHOLE], attempt.started_at)
         .join(attempt, attempt.message_id == row.id)
-        .where(row.kind.in_(_RECIPIENTS), attempt.number_ends_in == phone_ends_in)
-        .where(attempt.status.in_(came))
+        .where(row.kind.in_(_RECIPIENTS), attempt.status.in_(came))
     )
     about = or_(*(_about(parcel_id) for parcel_id in parcel_ids), false())
-    found = session.scalars(within(within(statement, row, about), attempt, true()))
-    given = {UUID(parcel_id) for ids in found for parcel_id in ids or ()}
+    found = session.execute(within(within(statement, row, about), attempt, true()))
+    given = {
+        parcel_id
+        for ids, sent_at in found
+        for parcel_id in map(UUID, ids or ())
+        if parcel_id not in corrected_at or sent_at >= corrected_at[parcel_id]
+    }
     return given & set(parcel_ids)
+
+
+def _started_since(since: datetime | None) -> ColumnElement[bool]:
+    return true() if since is None else MessageAttemptRow.started_at >= since
 
 
 def was_told(session: Session, parcel_id: UUID) -> bool:

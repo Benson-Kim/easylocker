@@ -166,7 +166,6 @@ class Sending:
         message.fields = {**message.fields, **standing.fields, GIVEN_WHOLE: whole}
         attempt = message.begin(
             provider.name,
-            phone.reveal()[-2:],
             now,
             named_by_us=not provider.names_attempts_itself,
         )

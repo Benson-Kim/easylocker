@@ -2,7 +2,7 @@
 sending, and which code goes into a text."""
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from types import MappingProxyType
@@ -51,7 +51,7 @@ from app.features.parcels.queries import (
     ParcelToTellAbout,
     parcels_on_their_way,
     parcels_to_tell_about,
-    recipient_with,
+    phones_corrected_at,
     waits_that_end,
 )
 from app.features.parcels.wiring import hold_parcel
@@ -116,18 +116,21 @@ class WhatIsTrue:
         parcels = extra.pop("late", None) or ([parcel] if parcel else [])
         fields = {"help": contact_now(self._session, self._now).phone, **extra}
         if message.is_for_the_recipient and parcel is not None:
-            numbers = self._numbers(parcels, parcel.phone)
+            numbers = self._numbers(parcels, to_recipient=True)
             fields = {"shop": self._shop(parcel), **fields}
             return Standing(parcel.phone, code, fields, numbers=numbers)
         phone = phone_of(self._uow, about.person_id) if about.person_id else None
         return Standing(phone, code, fields, numbers=self._numbers(parcels))
 
     def _numbers(
-        self, parcels: Sequence[ParcelToTellAbout], phone: Secret | None = None
+        self, parcels: Sequence[ParcelToTellAbout], *, to_recipient: bool = False
     ) -> Sequence[ParcelNumber]:
-        """`phone` is that of the recipient, who may not have the whole number yet."""
+        """A recipient may not have the whole number yet. A corrected phone starts again."""
         ids = [parcel.id for parcel in parcels]
-        known = given_whole_numbers(self._session, ids, phone.reveal()[-2:]) if phone else set(ids)
+        known = set(ids)
+        if to_recipient:
+            corrected = phones_corrected_at(self._session, ids)
+            known = given_whole_numbers(self._session, ids, corrected)
         return [
             ParcelNumber(parcel.id, parcel.tracking_number, parcel.id not in known)
             for parcel in parcels
@@ -308,12 +311,16 @@ NOBODY: Sequence[UUID | None] = (None,)
 """A message for nobody reaches nobody, and that becomes a task for support instead of silence."""
 
 
-class ProvenRecipients:
+class RecipientsOfParcels:
     def __init__(self, uow: UnitOfWork) -> None:
         self._session = uow.session
 
-    def proven(self, tracking_number: str, phone_ends_in: str) -> tuple[UUID, Secret] | None:
-        return recipient_with(self._session, tracking_number, phone_ends_in)
+    def phone_of(self, parcel_id: UUID) -> Secret | None:
+        parcel = parcels_to_tell_about(self._session, [parcel_id]).get(parcel_id)
+        return parcel.phone if parcel else None
+
+    def corrected_at(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, datetime]:
+        return phones_corrected_at(self._session, parcel_ids)
 
 
 SELLERS_CODES = {

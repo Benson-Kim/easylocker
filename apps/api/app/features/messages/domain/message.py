@@ -33,6 +33,13 @@ class AttemptStatus(str, Enum):
     UNKNOWN = "unknown"
 
 
+class SentTo(str, Enum):
+    RECIPIENT = "recipient"
+    EARLIER_RECIPIENT = "earlier_recipient"
+    SELLER = "seller"
+    PERSON = "person"
+
+
 class MessageStateError(Exception):
     """A programming error: this step does not fit the state the message is in."""
 
@@ -78,7 +85,6 @@ class Attempt:
     started_at: datetime
     status: AttemptStatus = AttemptStatus.SENDING
     reference: str | None = None
-    number_ends_in: str | None = field(default=None, repr=False)
     parts: int | None = None
     because: Failure | None = None
     answered_at: datetime | None = None
@@ -217,15 +223,11 @@ class OutgoingMessage:
             raise MessageStateError("a text with a code is never kept")
         self.template_version, self.text = template_version, text
 
-    def begin(
-        self, provider: str, number_ends_in: str, now: datetime, *, named_by_us: bool
-    ) -> Attempt:
+    def begin(self, provider: str, now: datetime, *, named_by_us: bool) -> Attempt:
         """`named_by_us` is for a provider that uses our name for the attempt in its reports."""
         if not self.is_waiting or self.being_sent:
             raise MessageStateError("only a waiting message is sent")
-        attempt = Attempt(
-            uuid4(), len(self.attempts) + 1, provider, now, number_ends_in=number_ends_in
-        )
+        attempt = Attempt(uuid4(), len(self.attempts) + 1, provider, now)
         attempt.reference = str(attempt.id) if named_by_us else None
         self.attempts.append(attempt)
         self._saved(now)

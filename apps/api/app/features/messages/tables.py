@@ -65,7 +65,6 @@ class MessageAttemptRow(Identified, Guarded, Base):
         UniqueConstraint("provider", "reference"),
         one_of("status", *(status.value for status in AttemptStatus), name="status"),
         one_of("because", *(failure.value for failure in Failure), name="because"),
-        CheckConstraint("number_ends_in ~ '^[0-9]{2}$'", name="number_ends_in"),
         Index(None, "provider", "started_at"),
     )
 
@@ -73,7 +72,6 @@ class MessageAttemptRow(Identified, Guarded, Base):
     number: Mapped[int]
     provider: Mapped[str] = mapped_column(Text)
     reference: Mapped[str | None] = mapped_column(Text)
-    number_ends_in: Mapped[str | None] = mapped_column(Text)
     parts: Mapped[int | None]
     status: Mapped[str] = mapped_column(Text)
     because: Mapped[str | None] = mapped_column(Text)
