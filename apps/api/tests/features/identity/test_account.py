@@ -1,8 +1,8 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from devdb.identity import ADMIN_EMAIL, ADMIN_PHONE, GOOD_PASSWORD, Person, done, refusal
+from devdb.identity import ADMIN_EMAIL, ADMIN_PHONE, GOOD_PASSWORD, Person, done, moment, refusal
 
 NOT_SIGNED_IN = (401, "unauthenticated")
 NEW_PASSWORD = "a different long one"  # noqa: S105
@@ -90,7 +90,7 @@ def test_signing_out_everywhere_ends_every_session(service, admin, seller, membe
 
 def ends_after(service, person, length: timedelta) -> None:
     ends = person.session()["expires_at"]
-    assert datetime.fromisoformat(ends) == service.clock.now() + length
+    assert moment(ends) == service.clock.now() + length
     service.clock.advance(length - timedelta(seconds=1))
     person.session()
     service.clock.advance(timedelta(seconds=1))
