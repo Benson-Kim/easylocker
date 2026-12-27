@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import pytest
 from devdb.identity import done, moment
+from devdb.written import without_random
 
 APPLIED = ("APPLIED", None)
 
@@ -42,7 +43,7 @@ def test_everyone_who_can_answer_is_asked_at_once_with_what_they_need(counter) -
     for needed in (tracking, "KES 500.00", "ending 01", "your own M-Pesa first"):
         assert needed in text
     for never in ("http", "www", "55501", "712345678", "offline"):
-        assert never not in text
+        assert never not in without_random(text)
 
 
 def test_a_repeat_asks_nobody_and_a_new_claim_after_a_no_asks_again(counter) -> None:
@@ -142,4 +143,4 @@ def test_a_question_does_not_print_what_is_in_it(counter, query, secret) -> None
     kept = str(query("SELECT payload FROM outbox WHERE topic LIKE 'pay_on_delivery.%'"))
     counter.messages()
 
-    assert secret not in kept + repr(counter.asked)
+    assert secret not in without_random(kept + repr(counter.asked))

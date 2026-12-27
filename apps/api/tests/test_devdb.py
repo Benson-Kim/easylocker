@@ -4,10 +4,12 @@ import sys
 import threading
 import time
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from devdb import cluster as cluster_module
 from devdb.cluster import SYSTEM_CLUSTER_PORTS, Cluster, Passwords
+from devdb.written import without_random
 
 PASSWORDS = Passwords("a", "o", "p")
 
@@ -72,3 +74,10 @@ def test_a_killed_test_run_leaves_no_server_behind(ending: signal.Signals) -> No
         time.sleep(0.1)
     assert not root.exists()
     assert not Path(f"/proc/{server}").exists()
+
+
+def test_only_what_is_random_is_left_out_of_a_text() -> None:
+    ids = f"{uuid4()} {uuid4().hex} \\x{'5678' * 16} 8844575678494 10:00:00.567812+00:00"
+    assert "5678" not in without_random(ids)
+    for told in ("+254712345678", "0712345678", "code 5678", "a5678b", "482915678", "5678."):
+        assert told in without_random(f"{ids} {told}, {ids}")
