@@ -18,6 +18,7 @@ import { approvalScreen, approvalsScreen } from "../staff/approvals";
 import { dashboardScreen } from "../staff/dashboard";
 import { findScreen, staffParcelScreen } from "../staff/parcels";
 import { problemScreen, problemsScreen } from "../staff/problems";
+import { sellerScreen, sellersScreen } from "../staff/sellers";
 import type { DemoScreen, DemoState } from "./types";
 
 export const demoScreens = {
@@ -44,6 +45,8 @@ export const demoScreens = {
   approvals: approvalsScreen,
   approval: approvalScreen,
   dashboard: dashboardScreen,
+  sellers: sellersScreen,
+  seller: sellerScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -71,6 +74,8 @@ interface Target {
 const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/problems$/, { id: "problems" }],
   [/^\/find$/, { id: "find" }],
+  [/^\/sellers$/, { id: "sellers" }],
+  [/^\/sellers\/[^/]+$/, { id: "seller" }],
   [/^\/dashboard$/, { id: "dashboard" }],
   [/^\/parcels\/[^/]+$/, { id: "staffParcel", isStaffOnly: true }],
   [/^\/approvals$/, { id: "approvals" }],

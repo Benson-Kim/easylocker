@@ -95,7 +95,9 @@ export function CodeDialogs({
           stays: [t("story.again.stay")],
           told: [
             t(
-              code.heldBy === "recipient" ? "story.again.told.recipient" : "story.again.told.other",
+              code.heldBy === "recipient"
+                ? "story.again.told.recipient"
+                : "story.again.told.holder",
             ),
           ],
         }}
@@ -125,7 +127,9 @@ export function CodeDialogs({
           stays: [t("story.replace.stay")],
           told: [
             t(
-              code.heldBy === "recipient" ? "story.again.told.recipient" : "story.again.told.other",
+              code.heldBy === "recipient"
+                ? "story.again.told.recipient"
+                : "story.again.told.holder",
             ),
           ],
         }}

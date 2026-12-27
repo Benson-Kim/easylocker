@@ -46,7 +46,7 @@ function handoffEvent(one: Handoff, index: number, words: Words, format: TimeFor
     title: t(
       Object.hasOwn(movements, one.movement)
         ? movements[one.movement as keyof typeof movements]
-        : "story.move.other",
+        : "story.move.unknown",
     ),
     lines: [
       t("parcel.handoff", {
