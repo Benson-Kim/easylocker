@@ -149,6 +149,20 @@ def test_nobody_invents_a_holder(trip, desk, holder, refused) -> None:
         assert desk.write(other, parcel, trip.rider.holder).status_code == 403
 
 
+def test_a_correction_starts_from_whoever_can_have_given_it_away(trip, desk) -> None:
+    booked, person = trip.book(), desk.person()
+    never_left = desk.write(person, booked, recipient(booked), recipient_agrees=True)
+    assert refusal(never_left) == (409, "holder_not_correctable")
+    done(desk.correct(booked, trip.hub_desk.holder))
+    assert trip.road.status(booked) == "IN_TRANSIT"
+
+    parcel = trip.at_point(trip.book())
+    trip.shop.enter(parcel, trip.road.code(parcel, "handover"))
+    assert trip.shop.sync() == [APPLIED]
+    undone = desk.write(desk.person(), parcel, trip.shop.holder)
+    assert refusal(undone) == (409, "holder_not_correctable")
+
+
 def put_back(trip) -> str:
     parcel = trip.at_point(trip.book())
     trip.shop.enter(parcel, trip.road.code(parcel, "handover"))

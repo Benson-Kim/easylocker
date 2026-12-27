@@ -1,14 +1,23 @@
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from types import MappingProxyType
 from typing import Any
 from uuid import UUID, uuid4
 
 from app.shared.errors import Conflict, StaleVersion, ValidationFailed
 from easylocker_rules import CustodyEvent, Holder
-from easylocker_rules.custody import MovementKind
+from easylocker_rules.custody import HolderKind, MovementKind
 
-CORRECTED_BETWEEN = frozenset({"SELLER", "RIDER", "LOCATION", "RECIPIENT"})
-"""Goods in our own care change hands in their own way, and no locker is fitted yet."""
+CORRECTED_BETWEEN: Mapping[HolderKind, frozenset[HolderKind]] = MappingProxyType(
+    {
+        "SELLER": frozenset({"RIDER", "LOCATION"}),
+        "RIDER": frozenset({"SELLER", "RIDER", "LOCATION", "RECIPIENT"}),
+        "LOCATION": frozenset({"SELLER", "RIDER", "LOCATION", "RECIPIENT"}),
+    }
+)
+"""A delivery is not undone here. Goods in our own care change hands in their own way, and no locker
+is fitted yet."""
 
 
 @dataclass
@@ -46,7 +55,7 @@ class Correction:
     ) -> "Correction":
         if to_holder == from_holder:
             raise Conflict("The parcel is recorded there already.", code="holder_is_right")
-        if not {from_holder.kind, to_holder.kind} <= CORRECTED_BETWEEN:
+        if to_holder.kind not in CORRECTED_BETWEEN.get(from_holder.kind, ()):
             raise Conflict("This holder cannot be corrected here.", code="holder_not_correctable")
         if happened_at > now:
             raise ValidationFailed("That is in the future.", code="time_in_the_future")
