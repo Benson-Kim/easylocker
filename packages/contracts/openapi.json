@@ -19970,7 +19970,7 @@
     },
     "/my-parcel/open": {
       "post": {
-        "description": "429 `too_many_tries` comes after 5 tries on a number in 15 minutes from one place, or 10 in\na day from all places, whether or not the number exists. 422 `invalid_number` costs no try.",
+        "description": "429 `too_many_tries` comes after 5 wrong tries on a number in 15 minutes from one address, 6\nin a day, or 10 in a day from everywhere, whether or not the number exists. An address with\nmany wrong tries has one look at each number. A right try costs nothing, and neither does 422\n`invalid_number`.",
         "operationId": "open_my_parcel_my_parcel_open_post",
         "parameters": [
           {

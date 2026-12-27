@@ -29,6 +29,9 @@ class RateLimiter(Protocol):
     def left(self, limit: Limit, who: str) -> int:
         """How many more attempts the limit allows now. Counts nothing."""
 
+    def give_back(self, limit: Limit, who: str) -> None:
+        """Takes the newest attempt back, for one that should not have counted."""
+
 
 def count_attempt(limiter: RateLimiter, limit: Limit, who: str) -> None:
     """Counts one attempt, or raises TooManyRequests."""

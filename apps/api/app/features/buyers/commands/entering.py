@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from hmac import compare_digest
@@ -16,6 +17,7 @@ from app.features.buyers.domain.visit import (
 from app.features.buyers.policy import BuyerPolicy
 from app.features.buyers.ports import AuditTrail, KnownParcel, Links, Parcels, Tokens, Visits
 from app.shared.errors import NotFound
+from app.shared.outcomes import Refused
 from app.shared.ports import AuditRecord, Subject
 from app.shared.request_context import RequestContext
 from app.shared.secret import Secret
@@ -97,6 +99,7 @@ class Entering:
         doorkeeper: Doorkeeper,
         audit: AuditTrail,
         policy: BuyerPolicy,
+        tell_staff: Callable[[], None],
     ) -> None:
         self._context = context
         self._parcels = parcels
@@ -106,20 +109,23 @@ class Entering:
         self._doorkeeper = doorkeeper
         self._audit = audit
         self._policy = policy
+        self._tell_staff = tell_staff
 
     def with_number(
-        self, number: Secret, digits: Secret, tries: Tries, current: Secret | None
-    ) -> Entered | NotMatched:
+        self, number: Secret, digits: Secret, throttle: WayInThrottle, current: Secret | None
+    ) -> Entered | NotMatched | Refused:
+        tries = throttle.on(number)
         tries.spend()
         parcel = self._doorkeeper.known(self._parcels.with_number(number))
         if not _match(parcel, digits) or parcel is None:
-            return NotMatched(tries.after_a_wrong_one())
+            return self._not_matched(tries, throttle)
+        tries.was_right()
         self.leave(current)
         return self._enter(parcel, uuid4(), Standing.OWNER)
 
     def with_digits(
         self, token: Secret | None, digits: Secret, throttle: WayInThrottle
-    ) -> Entered | NotMatched:
+    ) -> Entered | NotMatched | Refused:
         found = self._doorkeeper.find(token)
         if found is None:
             raise nothing_open()
@@ -128,7 +134,8 @@ class Entering:
         tries = (throttle.by_first_opener if is_first else throttle.on)(parcel.number)
         tries.spend()
         if not _match(parcel, digits):
-            return NotMatched(tries.after_a_wrong_one())
+            return self._not_matched(tries, throttle)
+        tries.was_right()
         visit.prove(self._context.now())
         self._visits.save(visit)
         return Entered(visit.standing)
@@ -176,6 +183,12 @@ class Entering:
         self._links.add(link)
         self._audit.record(AuditRecord("buyer_link.made", Subject("parcel", parcel.id), {}))
         return MadeLink(token, link.expires_at)
+
+    def _not_matched(self, tries: Tries, throttle: WayInThrottle) -> NotMatched | Refused:
+        left = tries.was_wrong()
+        if throttle.is_time_to_tell_staff():
+            self._tell_staff()
+        return NotMatched(left) if isinstance(left, int) else Refused(left)
 
     def _enter(self, parcel: KnownParcel, visit_id: UUID, standing: Standing) -> Entered:
         token, now = self._tokens.new(), self._context.now()

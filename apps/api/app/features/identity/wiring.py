@@ -287,6 +287,14 @@ def _tell_approvers(uow: UnitOfWork, about: UUID, notice: Notice) -> None:
             uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
 
 
+def tell_staff_of_a_search(uow: UnitOfWork) -> None:
+    """Whoever can do something about somebody who tries parcel numbers one after the other."""
+    roles = (Role.SYSTEM_ADMIN, Role.OPERATIONS)
+    for person_id in holders_of_staff_role(uow.session, roles):
+        payload = {"notice": Notice.WAY_IN_SEARCHED.value}
+        uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
+
+
 def tell_till_changed(uow: UnitOfWork, seller_id: UUID) -> int:
     """Every administrator of the seller, whoever made the change."""
     role = ADMINISTRATORS[OrganisationKind.SELLER]

@@ -7882,7 +7882,7 @@ export namespace MyParcel {
   }
 
   /**
-   * @description 429 `too_many_tries` comes after 5 tries on a number in 15 minutes from one place, or 10 in a day from all places, whether or not the number exists. 422 `invalid_number` costs no try.
+   * @description 429 `too_many_tries` comes after 5 wrong tries on a number in 15 minutes from one address, 6 in a day, or 10 in a day from everywhere, whether or not the number exists. An address with many wrong tries has one look at each number. A right try costs nothing, and neither does 422 `invalid_number`.
    * @tags my-parcel
    * @name OpenMyParcelMyParcelOpenPost
    * @summary Open My Parcel

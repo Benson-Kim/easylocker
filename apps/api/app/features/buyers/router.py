@@ -22,6 +22,7 @@ from app.shared.http.kernel import context_for
 from app.shared.http.reads import AnonymousReads
 from app.shared.http.views import ReadView
 from app.shared.http.writes import AnonymousWrites, Replay, SignedInWrites, replays
+from app.shared.outcomes import Refused
 from app.shared.request_context import Actor
 from app.shared.secret import Secret
 from app.shared.uow import UnitOfWork
@@ -118,7 +119,9 @@ class BuyerLinkView(BaseModel):
     expires_at: datetime
 
 
-def _shown(result: Entered | NotMatched) -> EnteredView:
+def _shown(result: Entered | NotMatched | Refused) -> EnteredView | Refused:
+    if isinstance(result, Refused):
+        return result
     if isinstance(result, NotMatched):
         return EnteredView(result="no_match", tries_left=result.tries_left)
     token = result.visit_token.reveal() if result.visit_token else None
@@ -130,16 +133,17 @@ def _shown(result: Entered | NotMatched) -> EnteredView:
 def open_my_parcel(
     sent: NumberAndDigits, writes: AnonymousWrites, token: VisitToken, throttle: Throttle
 ) -> Any:
-    """429 `too_many_tries` comes after 5 tries on a number in 15 minutes from one place, or 10 in
-    a day from all places, whether or not the number exists. 422 `invalid_number` costs no try."""
+    """429 `too_many_tries` comes after 5 wrong tries on a number in 15 minutes from one address, 6
+    in a day, or 10 in a day from everywhere, whether or not the number exists. An address with
+    many wrong tries has one look at each number. A right try costs nothing, and neither does 422
+    `invalid_number`."""
     throttle.arrive()
     typed = find_tracking_number(sent.number)
     if typed is None:
         raise no_number()
     number, digits = Secret(typed), Secret(sent.digits.get_secret_value())
-    tries = throttle.on(number)
     return writes.run(
-        lambda uow: _shown(entering(uow).with_number(number, digits, tries, token)),
+        lambda uow: _shown(entering(uow).with_number(number, digits, throttle, token)),
         view=EnteredView,
     )
 

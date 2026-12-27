@@ -162,3 +162,19 @@ def test_redis_tells_what_is_left_too(redis_server) -> None:
     assert left_after(limiter) == [3, 2, 1, 0, 0]
     clock.advance(timedelta(minutes=2))
     assert limiter.left(THREE, "someone") == 3
+
+
+def given_back(limiter) -> list[int]:
+    tries(limiter, count=3)
+    limiter.give_back(THREE, "someone")
+    seen = [limiter.left(THREE, "someone")]
+    for _ in range(4):
+        limiter.give_back(THREE, "someone")
+    return [*seen, limiter.left(THREE, "someone")]
+
+
+def test_an_attempt_can_be_given_back_and_never_more_than_were_made(redis_server) -> None:
+    redis, _, _ = redis_server
+    redis.flushall()
+    assert given_back(LocalRateLimiter(FrozenClock())) == [1, 3]
+    assert given_back(SharedRateLimiter(redis, FrozenClock(), KEY)) == [1, 3]

@@ -52,6 +52,8 @@ redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[1]) - tonumber(ARG
 return redis.call('ZCARD', KEYS[1])
 """
 
+FORGET_NEWEST = "return #redis.call('ZPOPMAX', KEYS[1])"
+
 
 def connect(url: str) -> Redis:
     """Opens nothing yet. A slow Redis costs a request at most one short wait."""
@@ -91,6 +93,13 @@ class LocalRateLimiter:
         with self._guard:
             return max(0, limit.count - len(self._recent(limit, who, now)))
 
+    def give_back(self, limit: Limit, who: str) -> None:
+        now = self._clock.now()
+        with self._guard:
+            seen = self._recent(limit, who, now)
+            if seen:
+                seen.pop()
+
     def _recent(self, limit: Limit, who: str, now: datetime) -> deque[datetime]:
         seen = self._attempts.setdefault((limit.name, who), deque())
         self._attempts.move_to_end((limit.name, who))
@@ -121,6 +130,7 @@ class SharedRateLimiter:
         self._count = redis.register_script(COUNT_ATTEMPT)
         self._look = redis.register_script(READ_ATTEMPTS)
         self._recent = redis.register_script(COUNT_RECENT)
+        self._forget = redis.register_script(FORGET_NEWEST)
         self._redis_rests_until: datetime | None = None
 
     def wait_for(self, limit: Limit, who: str) -> timedelta | None:
@@ -133,6 +143,9 @@ class SharedRateLimiter:
         return self._answer(
             limit, who, self._recent, lambda seen: max(0, limit.count - seen), self._alone.left
         )
+
+    def give_back(self, limit: Limit, who: str) -> None:
+        self._answer(limit, who, self._forget, lambda _: None, self._alone.give_back)
 
     def _answer(
         self,
