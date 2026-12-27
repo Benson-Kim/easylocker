@@ -21,6 +21,7 @@ from app.features.custody.commands.applier import Applier, Tools
 from app.features.custody.commands.correcting import Correcting
 from app.features.custody.commands.intake import Placed, ReceiveBatch
 from app.features.custody.commands.movements import Movements
+from app.features.custody.commands.reviewers import ReviewersWhoLeft
 from app.features.custody.commands.support import SupportCommands
 from app.features.custody.domain.exception import ExceptionKind
 from app.features.custody.domain.log import Entry
@@ -29,7 +30,9 @@ from app.features.custody.ports import (
     ApplyFaultError,
     Compartments,
     CustodyRules,
+    Faults,
     Grants,
+    HolderNames,
     KnownHolders,
     PaperCodes,
     Parcels,
@@ -77,6 +80,8 @@ class CustodyPartners:
     compartments: Callable[[Session], Compartments]
     two_people: Callable[[UnitOfWork], TwoPeople]
     holders: Callable[[Session, datetime], KnownHolders]
+    faults: Callable[[Session], Faults]
+    names: Callable[[Session, datetime], HolderNames]
     watched: Callable[[Session, datetime], Watched]
     people: Callable[[UnitOfWork], WatchedPeople]
 
@@ -151,6 +156,7 @@ def applier(
             outcomes=SqlOutcomes(session),
             chain=SqlChain(session),
             exceptions=SqlExceptions(session),
+            faults=partners.faults(session),
             movements=_movements(uow, partners),
             rules=rules or _rules(uow),
             savepoint=session.begin_nested,
@@ -196,6 +202,10 @@ def correcting(uow: UnitOfWork, partners: CustodyPartners) -> Correcting:
     )
 
 
+def reviewers_who_left(uow: UnitOfWork) -> ReviewersWhoLeft:
+    return ReviewersWhoLeft(uow.context, SqlExceptions(uow.session), uow.audit)
+
+
 def alerts(uow: UnitOfWork, partners: CustodyPartners) -> Alerts:
     session = uow.session
     return Alerts(
@@ -227,8 +237,10 @@ def whom_to_call(
     return partners.people(uow).to_call(found.person_id)
 
 
-def exception_queries(session: Session) -> ExceptionQueries:
-    return ExceptionQueries(session, CustodyPolicy())
+def exception_queries(
+    session: Session, partners: CustodyPartners, now: datetime
+) -> ExceptionQueries:
+    return ExceptionQueries(session, CustodyPolicy(), partners.names(session, now))
 
 
 def sync(

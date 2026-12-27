@@ -50,6 +50,10 @@ erDiagram
 
 **user** **v** — `phone text? U` (E.164), `email text? U`, `password_hash text?` (argon2id), `full_name text`, `status text` (active, locked, disabled), `failed_logins int` and `locked_until ts?` (no longer used, to be dropped), `last_login_at ts?`. Check: phone or email present. **emergency_contact** — `user_id → U`, `name text?`, `phone text?`: whom to call when this person falls silent at work, and for nothing else. Empty once taken back.
 
+**staff_request** **v** — how a staff role came about: `organisation_id →`, `full_name text?` and `phone text?` for a new person, or `member_version int?` for a change, `member_id →?` (the membership that came of it), `role →`, `reason text`, `requested_by →?` (none in an emergency), `status open|approved|declined|lapsed|alone|emergency`, `expires_at ts`, `decided_by →?`, `decided_at ts?`. One open for a person.
+
+**staff_notice** **v** — what somebody else of the platform has to see: `kind text` (emergency_admin, first_colleague, many_parcels), `person_id →` (whom it is about), `request_id →?`, `seen_by →?` (never that person), `seen_at ts?`.
+
 **session** — `user_id →`, `token_hash bytes U`, `organisation_id →?` (the one the person acts for), `method text` (password, code, password_and_code; staff roles count only in the last), `created_ip inet?`, `expires_at ts I` (12 hours for staff, 7 days for sellers and dispatchers, 30 days for riders and point staff; the shortest of a person's roles), `first_used_at ts?`, `last_used_at ts?` (written once a minute, for sessions with a staff role, which end after `staff.idle_minutes` without use), `revoked_at ts?`. A `device_id →?` is added with the device table.
 
 **login_code** — `user_id →`, `code_hmac bytes`, `expires_at ts`, `attempts int`, `consumed_at ts?`. One live code per user (partial **U** where unconsumed).
@@ -90,7 +94,7 @@ erDiagram
 
 **location_activation_request** **v** — `organisation_id →` (host), `location_id →` (**U** where open), `location_version int`, `waived json` (the records known to be missing), `reason text`, `requested_by →`, `status text` (open, approved, declined, lapsed), `decided_by →?` (never the requester when approved), `decided_at ts?`.
 
-**location_outage** — `location_id → I`, `started_at ts`, `ended_at ts?`, `people_told bool`, `time_returned_at ts?` (once the parcels waiting there had it added). One open at a time.
+**location_outage** — `location_id → I`, `started_at ts`, `ended_at ts?`, `people_told bool`, `time_returned_at ts?` (once the parcels waiting there had it added), `fault_from ts?`, `fault_until ts?`. One open at a time.
 
 **point_terms** **v** — `location_id → U`, `commission_per_parcel num`, `currency`, `max_parcels int`, `max_hold_days int`, `effective_from date`; `next_commission num?`, `next_max_parcels int?`, `next_max_hold_days int?`, `next_effective_from date?`, `next_proposed_by →?`, `next_approved_by →?` (another person).
 
@@ -148,7 +152,7 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **custody_correction** **v** — `parcel_id → I`, `from_kind`, `from_id`, `to_kind`, `to_id`, `happened_at ts`, `evidence text`, `recipient_agrees bool`, `written_by →`, `applied_at ts?`, `applied_by →?`. Check: a recipient has it only when they agree.
 
-**custody_exception** **v** — `parcel_id uuid? I`, `device_id →? I`, `kind text` (not_holder, grant_reused, bad_grant, revoked_device, device_not_active, wrong_device, after_terminal, wrong_state, bad_time, quarantined, unconfirmed, contents_unknown, sequence_gap, missing_events, put_back, collected_after_cancel, code_locked, standing_still, phone_on_hold, left_with_parcels, rider_silent, not_found_at_shop, shop_problem), `person_id →?` (the last three), `device_event_ids uuid[]`, `stray_event_id →?`, `first_missing bigint?`, `last_missing bigint?`, `detail text?`, `status text` (open, in_review, escalated, resolved), `case_id uuid?`, `reviewer_id →?`, `ruling text?` (accepted, rejected, noted, resumed, sent_back, settled), `resolution text?`, `resolved_by →?` (empty when settled), `resolved_at ts?`, `due_at ts?`. Partial **U** so that one gap or one unconfirmed hand-off is raised once.
+**custody_exception** **v** — `parcel_id uuid? I`, `device_id →? I`, `kind text` (not_holder, grant_reused, bad_grant, revoked_device, device_not_active, wrong_device, after_terminal, wrong_state, bad_time, quarantined, unconfirmed, contents_unknown, sequence_gap, missing_events, put_back, collected_after_cancel, code_locked, standing_still, phone_on_hold, left_with_parcels, rider_silent, released_in_fault, not_found_at_shop, shop_problem), `person_id →?` (phone_on_hold, left_with_parcels, rider_silent), `device_event_ids uuid[]`, `stray_event_id →?`, `first_missing bigint?`, `last_missing bigint?`, `detail text?`, `status text` (open, in_review, escalated, resolved), `case_id uuid?`, `reviewer_id →?`, `ruling text?` (accepted, rejected, noted, resumed, sent_back, settled), `resolution text?`, `resolved_by →?` (empty when settled), `resolved_at ts?`, `due_at ts?`. Partial **U** so that one gap or one unconfirmed hand-off is raised once.
 
 **capacity_hold** — `parcel_id →`, `location_id →`, `compartment_id →?`, `kind text` (reserved, occupied, evidence), `size_class text`, `expires_at ts?` (only on a reservation; empty while a carrier has the parcel), `released_at ts?`. Partial **U** `(compartment_id) where released_at is null`; partial **U** `(parcel_id) where released_at is null`.
 

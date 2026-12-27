@@ -7,7 +7,7 @@ from app.features.locations.commands.readiness import Readiness, local_date
 from app.features.locations.domain.location import Location
 from app.features.locations.domain.schedule import Schedule
 from app.features.locations.domain.terms import AgreedTerms, PointTerms, TermsNotice
-from app.features.locations.domain.values import LocationDetails, LocationKind
+from app.features.locations.domain.values import LocationDetails, LocationKind, LocationStatus
 from app.features.locations.events import BACK_IN_SERVICE, OUT_OF_SERVICE, TERMS_WILL_CHANGE
 from app.features.locations.policy import LocationPolicy
 from app.features.locations.ports import (
@@ -296,7 +296,8 @@ class LocationCommands:
     def _follow_outage(self, location: Location) -> None:
         now, told = self._context.now(), location.people_are_told
         if location.time_stands_still:
-            outage_id, topic = self._outages.keep_open(location.id, now, told=told), OUT_OF_SERVICE
+            faulty, topic = location.status is LocationStatus.FAULT, OUT_OF_SERVICE
+            outage_id = self._outages.keep_open(location.id, now, told=told, faulty=faulty)
         else:
             outage_id, topic = self._outages.close(location.id, now), BACK_IN_SERVICE
         if outage_id is not None:

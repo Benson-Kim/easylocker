@@ -21,6 +21,8 @@ from app.features.identity.domain.membership import MemberStatus
 from app.features.identity.domain.organisation import Decision, LegalType, OrganisationStatus
 from app.features.identity.domain.roles import OrganisationKind, Role
 from app.features.identity.domain.session import Method
+from app.features.identity.domain.staff_notice import StaffNoticeKind
+from app.features.identity.domain.staff_request import StaffRequestStatus
 from app.features.identity.domain.user import UserStatus
 from app.shared.database import APPEND_ONLY, REFERENCE, Base, Created, Identified, Updated, one_of
 from app.shared.tenancy import Guarded, OrganisationOwned
@@ -211,6 +213,74 @@ class MemberRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     status: Mapped[str] = mapped_column(Text)
     invited_name: Mapped[str | None] = mapped_column(Text)
     invited_phone: Mapped[str | None] = mapped_column(Text)
+
+
+class StaffRequestRow(Identified, Versioned, OrganisationOwned, Updated, Base):
+    """How every staff role came about: who asked and who agreed, or that nobody did."""
+
+    __tablename__ = "staff_request"
+    __table_args__ = (
+        one_of("status", *(status.value for status in StaffRequestStatus), name="status"),
+        CheckConstraint("reason <> ''", name="reason"),
+        CheckConstraint(
+            "(full_name IS NULL) = (phone IS NULL)"
+            " AND (phone IS NULL) = (member_version IS NOT NULL)"
+            " AND (member_version IS NULL OR member_id IS NOT NULL)",
+            name="about_one_person",
+        ),
+        CheckConstraint(
+            "(status IN ('approved', 'declined')) = (decided_by IS NOT NULL)"
+            " AND (decided_by IS NULL) = (decided_at IS NULL)",
+            name="decided",
+        ),
+        CheckConstraint("status <> 'approved' OR decided_by <> requested_by", name="two_people"),
+        CheckConstraint("(status = 'emergency') = (requested_by IS NULL)", name="asked"),
+        CheckConstraint("status <> 'approved' OR member_id IS NOT NULL", name="given"),
+        Index(
+            "uq_staff_request_open",
+            "organisation_id",
+            text("coalesce(phone, member_id::text)"),
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+        ),
+        Index(None, "organisation_id", "created_at", "id"),
+        Index(None, "member_id"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"))
+    full_name: Mapped[str | None] = mapped_column(Text)
+    phone: Mapped[str | None] = mapped_column(Text)
+    member_id: Mapped[UUID | None] = mapped_column(ForeignKey("organisation_member.id"))
+    member_version: Mapped[int | None]
+    role: Mapped[str] = mapped_column(ForeignKey("role.key"))
+    reason: Mapped[str] = mapped_column(Text)
+    requested_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    status: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime]
+    decided_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    decided_at: Mapped[datetime | None]
+
+
+class StaffNoticeRow(Identified, Versioned, Guarded, Updated, Base):
+    __tablename__ = "staff_notice"
+    __table_args__ = (
+        one_of("kind", *(kind.value for kind in StaffNoticeKind), name="kind"),
+        CheckConstraint("(seen_by IS NULL) = (seen_at IS NULL)", name="seen"),
+        CheckConstraint("seen_by <> person_id", name="somebody_else"),
+        Index(None, "created_at", "id"),
+        Index(
+            "ix_staff_notice_waiting",
+            "created_at",
+            "id",
+            postgresql_where=text("seen_at IS NULL"),
+        ),
+    )
+
+    kind: Mapped[str] = mapped_column(Text)
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("user.id"))
+    request_id: Mapped[UUID | None] = mapped_column(ForeignKey("staff_request.id"))
+    seen_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    seen_at: Mapped[datetime | None]
 
 
 class SessionRow(Identified, Guarded, Updated, Base):

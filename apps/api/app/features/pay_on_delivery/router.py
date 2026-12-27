@@ -33,6 +33,7 @@ from app.shared.errors import Unauthenticated
 from app.shared.http.access import requires, signed_by_a_device
 from app.shared.http.actor import PresentedToken
 from app.shared.http.dependencies import CurrentKernel, Paging, RawBody, RequestModel
+from app.shared.http.looks import COUNTED_LIST, COUNTED_PARCEL
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
 from app.shared.http.writes import (
@@ -280,7 +281,11 @@ def set_till(
     )
 
 
-@router.get("", response_model=PaymentPage, dependencies=[requires(Permission.PARCELS_READ)])
+@router.get(
+    "",
+    response_model=PaymentPage,
+    dependencies=[requires(Permission.PARCELS_READ), COUNTED_LIST],
+)
 def list_payments(
     reads: SignedInReads,
     paging: Paging,
@@ -305,7 +310,9 @@ def list_payments(
 
 
 @router.get(
-    "/{parcel_id}", response_model=PaymentView, dependencies=[requires(Permission.PARCELS_READ)]
+    "/{parcel_id}",
+    response_model=PaymentView,
+    dependencies=[requires(Permission.PARCELS_READ), COUNTED_PARCEL],
 )
 def read_payment(parcel_id: UUID, reads: SignedInReads) -> Any:
     return reads.run_recorded(lambda uow: show_payment(uow, parcel_id), view=PaymentView)

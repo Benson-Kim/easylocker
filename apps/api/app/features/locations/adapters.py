@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 from zoneinfo import available_timezones
 
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
-from sqlalchemy import ColumnElement, and_, select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -48,13 +48,19 @@ class SqlOutages:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def keep_open(self, location_id: UUID, now: datetime, *, told: bool) -> UUID | None:
+    def keep_open(
+        self, location_id: UUID, now: datetime, *, told: bool, faulty: bool
+    ) -> UUID | None:
         row = self._open(location_id)
         if row is None:
             row = OutageRow(id=uuid4(), location_id=location_id, started_at=now, people_told=False)
             self._session.add(row)
         is_news = told and not row.people_told
         row.people_told = row.people_told or told
+        if faulty:
+            row.fault_from, row.fault_until = row.fault_from or now, None
+        elif row.fault_from is not None and row.fault_until is None:
+            row.fault_until = now
         self._session.flush()
         return row.id if is_news else None
 
@@ -63,6 +69,8 @@ class SqlOutages:
         if row is None:
             return None
         row.ended_at = now
+        if row.fault_from is not None and row.fault_until is None:
+            row.fault_until = now
         self._session.flush()
         return row.id
 
@@ -71,6 +79,16 @@ class SqlOutages:
         owed = and_(OutageRow.location_id == location_id, OutageRow.time_returned_at.is_(None))
         found = select(OutageRow.id).where(owed).limit(1)
         return self._session.scalar(within(found, OutageRow, EVERY_LOCATION)) is not None
+
+    def was_in_fault(self, location_id: UUID, moment: datetime) -> bool:
+        row = OutageRow
+        then = and_(
+            row.location_id == location_id,
+            row.fault_from <= moment,
+            or_(row.fault_until.is_(None), row.fault_until > moment),
+        )
+        found = within(select(row.id), row, EVERY_LOCATION).where(then).limit(1)
+        return self._session.scalar(found) is not None
 
     def take(self, outage_id: UUID) -> OutageRow | None:
         """Holds it. None when it goes on, or when the time was given back."""

@@ -134,6 +134,8 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
         "approvals.valid_hours",
         "staff.fresh_minutes",
         "staff.idle_minutes",
+        "staff.looks_at_most",
+        "staff.looks_told_after",
         "delivery.attempt_limit",
         "delivery.refused_goes_back_minutes",
         "delivery.hours_between_attempts",

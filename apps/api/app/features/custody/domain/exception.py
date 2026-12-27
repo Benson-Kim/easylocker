@@ -29,6 +29,7 @@ class ExceptionKind(str, Enum):
     PHONE_ON_HOLD = "phone_on_hold"
     LEFT_WITH_PARCELS = "left_with_parcels"
     RIDER_SILENT = "rider_silent"
+    RELEASED_IN_FAULT = "released_in_fault"
     NOT_FOUND_AT_SHOP = "not_found_at_shop"
     SHOP_PROBLEM = "shop_problem"
 
@@ -109,6 +110,14 @@ class CustodyException:
             raise Conflict("Someone is already looking at this.", code="exception_status")
         self.status = ExceptionStatus.IN_REVIEW
         self.reviewer_id = reviewer_id
+        self._saved(now)
+
+    def put_down(self, now: datetime) -> None:
+        """Whoever looked at it does not work here any more, so somebody else can take it up."""
+        if self.status is not ExceptionStatus.IN_REVIEW:
+            raise Conflict("Nobody is looking at this.", code="exception_status")
+        self.status = ExceptionStatus.OPEN
+        self.reviewer_id = None
         self._saved(now)
 
     def escalate(self, now: datetime) -> None:

@@ -6,6 +6,8 @@ from datetime import timedelta
 import pytest
 from devdb.identity import done, refusal
 
+from app.shared.rate_limits import LocalRateLimiter
+
 APPLIED = ("APPLIED", None)
 BUYER = "Achieng Otieno"
 
@@ -318,3 +320,18 @@ def test_who_may_read_what_a_shop_said(counter) -> None:
     done(counter.report(parcel, "NOT_FOUND"))
     for person in (counter.keeper, trip.seller):
         assert person.get(f"/counter-reports?parcel_id={parcel}").status_code == 403
+
+
+def test_staff_who_look_at_very_many_lists_are_stopped_and_a_shop_never_is(counter) -> None:
+    trip = counter.trip
+    trip.market.set("staff.looks_told_after", 20)
+    trip.market.set("staff.looks_at_most", 50)
+    support, operations = counter.support(), trip.market.operations
+    trip.market.service.app.state.rate_limiter = LocalRateLimiter(trip.clock)
+
+    assert {counter.list().status_code for _ in range(60)} == {200}
+    for _ in range(50):
+        assert counter.list(person=operations).status_code == 200
+        assert support.get("/counter-reports").status_code == 200
+    assert refusal(counter.list(person=operations)) == (429, "too_many_parcels")
+    assert refusal(support.get("/counter-reports")) == (429, "too_many_parcels")

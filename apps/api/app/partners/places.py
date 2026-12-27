@@ -23,7 +23,7 @@ from app.features.settings.queries import (
     SqlSettingValues,
 )
 from app.shared.errors import Conflict, NotFound, Unavailable
-from easylocker_rules import ParcelSize
+from easylocker_rules import Holder, ParcelSize
 
 KINDS: dict[LocationKind, Literal["POINT", "LOCKER", "DESK", "HUB"]] = {
     LocationKind.POINT: "POINT",
@@ -143,6 +143,17 @@ class OutagesOfPlaces:
 
     def settle(self, outage_id: UUID, now: datetime) -> None:
         self._outages.settle(outage_id, now)
+
+
+class FaultsOfPlaces:
+    def __init__(self, session: Session) -> None:
+        self._outages = outages(session)
+
+    def was_in_fault(self, holder: Holder, moment: datetime) -> bool:
+        """A locker's compartments are not built yet, so only the place itself is asked."""
+        if holder.kind != "LOCATION":
+            return False
+        return self._outages.was_in_fault(UUID(holder.id), moment)
 
 
 class DirectoryOfPlaces:

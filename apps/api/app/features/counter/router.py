@@ -18,6 +18,7 @@ from app.features.counter.wiring import (
 from app.shared.access import Permission
 from app.shared.http.access import requires
 from app.shared.http.dependencies import Paging, RequestModel
+from app.shared.http.looks import COUNTED_LIST
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
 from app.shared.http.writes import SignedInWrites
@@ -166,7 +167,9 @@ SERVES = [requires(Permission.LOCATIONS_OPERATE)]
 
 
 @router.get(
-    "/locations/{location_id}/parcels", response_model=CounterParcelPage, dependencies=SERVES
+    "/locations/{location_id}/parcels",
+    response_model=CounterParcelPage,
+    dependencies=[*SERVES, COUNTED_LIST],
 )
 def list_parcels_at_place(
     location_id: UUID, place: CounterPlace, reads: SignedInReads, paging: Paging, peers: Peers
@@ -245,7 +248,7 @@ def say_found(
 @router.get(
     "/counter-reports",
     response_model=CounterReportPage,
-    dependencies=[requires(Permission.CUSTODY_EXCEPTIONS_READ)],
+    dependencies=[requires(Permission.CUSTODY_EXCEPTIONS_READ), COUNTED_LIST],
 )
 def list_counter_reports(
     reads: SignedInReads,

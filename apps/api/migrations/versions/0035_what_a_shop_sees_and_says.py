@@ -1,7 +1,7 @@
 """The shelf of a parcel, and what the people of a shop say about one
 
-Revision ID: 0032
-Revises: 0031
+Revision ID: 0035
+Revises: 0034
 """
 
 import sqlalchemy as sa
@@ -9,8 +9,8 @@ from alembic import op
 
 from app.shared.table_access import allow_insert_update, make_append_only
 
-revision = "0032"
-down_revision = "0031"
+revision = "0035"
+down_revision = "0034"
 branch_labels = None
 depends_on = None
 
@@ -20,7 +20,8 @@ KINDS = (
     "'not_holder', 'grant_reused', 'bad_grant', 'revoked_device', 'device_not_active',"
     " 'wrong_device', 'after_terminal', 'wrong_state', 'bad_time', 'quarantined', 'unconfirmed',"
     " 'contents_unknown', 'sequence_gap', 'missing_events', 'put_back', 'collected_after_cancel',"
-    " 'code_locked', 'standing_still', 'phone_on_hold', 'left_with_parcels', 'rider_silent'"
+    " 'code_locked', 'standing_still', 'phone_on_hold', 'left_with_parcels', 'rider_silent',"
+    " 'released_in_fault'"
 )
 ONE_TASK = "'code_locked', 'standing_still'"
 NEW_KINDS = "'not_found_at_shop', 'shop_problem'"

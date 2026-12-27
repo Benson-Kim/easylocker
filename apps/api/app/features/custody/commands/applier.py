@@ -26,6 +26,7 @@ from app.features.custody.ports import (
     CustodyRules,
     EventLog,
     Exceptions,
+    Faults,
     LockedParcel,
     Outcomes,
     Parcels,
@@ -67,6 +68,7 @@ class Tools:
     outcomes: Outcomes
     chain: Chain
     exceptions: Exceptions
+    faults: Faults
     movements: Movements
     rules: RulesInForce
     savepoint: Callable[[], AbstractContextManager[object]]
@@ -205,7 +207,22 @@ class Applier:
             self._give_to_support(ExceptionKind.COLLECTED_AFTER_CANCEL, stored, waiting, now)
         elif applied and decision.movement == "PUT_BACK":
             self._give_to_support(ExceptionKind.PUT_BACK, stored, waiting, now)
+        elif applied and self._left_a_faulty_place(report, waiting):
+            self._give_to_support(ExceptionKind.RELEASED_IN_FAULT, stored, waiting, now)
         return applied
+
+    def _left_a_faulty_place(self, report: CustodyReport, waiting: EventOutcome) -> bool:
+        """The record says where the parcel is, so it stands. The place should have given nothing
+        out, so somebody makes sure that the right person has it. Taking parcels to another place
+        is what is meant to happen then."""
+        giver, taker, moment = (
+            report.event.from_holder,
+            report.event.to_holder,
+            waiting.effective_at,
+        )
+        if taker.kind not in ("RECIPIENT", "SELLER") or moment is None:
+            return False
+        return self._tools.faults.was_in_fault(giver, moment)
 
     def _give_to_support(
         self, kind: ExceptionKind, stored: StoredEvent, waiting: EventOutcome, now: datetime

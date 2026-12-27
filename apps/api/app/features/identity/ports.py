@@ -12,6 +12,12 @@ from app.features.identity.domain.notices import Notice
 from app.features.identity.domain.organisation import Decision, Organisation, SealedTaxId
 from app.features.identity.domain.roles import Role
 from app.features.identity.domain.session import Session
+from app.features.identity.domain.staff_notice import StaffNotice, StaffNoticeKind
+from app.features.identity.domain.staff_request import (
+    NewColleague,
+    PresentRole,
+    StaffRequest,
+)
 from app.features.identity.domain.user import User
 from app.shared.scope import Scope
 from app.shared.secret import Secret
@@ -88,6 +94,8 @@ class LoginCodes(Protocol):
 
 class Organisations(Protocol):
     def has_operator(self) -> bool: ...
+
+    def operator_locked(self) -> Organisation | None: ...
 
     def add(self, organisation: Organisation) -> None: ...
 
@@ -166,6 +174,9 @@ class Memberships(Protocol):
     def person_of(self, scope: Scope, organisation_id: UUID, member_id: UUID) -> UUID | None:
         """Whose membership it is. It takes no lock, so that the person can be locked first."""
 
+    def had_another_approver(self, organisation_id: UUID, besides: UUID) -> bool:
+        """Whether anybody else ever held, or is invited to, a role that can approve a colleague."""
+
     def holders_of(self, organisation_id: UUID, role: Role, *, besides: UUID | None = None) -> int:
         """How many people hold the role. The caller holds the organisation's lock."""
 
@@ -173,6 +184,45 @@ class Memberships(Protocol):
         """Who they are."""
 
     def save(self, membership: Membership, expected_version: int) -> None: ...
+
+
+class StaffRequests(Protocol):
+    """Every read locks the row until the transaction ends."""
+
+    def add(self, request: StaffRequest) -> None:
+        """Raises Conflict when someone else just asked about the same person."""
+
+    def find_locked(self, scope: Scope, request_id: UUID) -> StaffRequest | None: ...
+
+    def open_about(
+        self, organisation_id: UUID, about: NewColleague | PresentRole
+    ) -> StaffRequest | None: ...
+
+    def was_agreed(self, member_id: UUID, role: Role) -> bool:
+        """Whether this role was given to this member by two people, or is on record as given
+        without a second."""
+
+    def save(self, request: StaffRequest, expected_version: int) -> None: ...
+
+
+class StaffNotices(Protocol):
+    def add(self, notice: StaffNotice) -> None: ...
+
+    def find_locked(self, notice_id: UUID) -> StaffNotice | None: ...
+
+    def was_told(self, kind: StaffNoticeKind, person_id: UUID, since: datetime) -> bool:
+        """Whether there was one of this kind about the person after that moment."""
+
+    def save(self, notice: StaffNotice, expected_version: int) -> None: ...
+
+
+class StaffRules(Protocol):
+    def fresh_for(self, now: datetime) -> timedelta: ...
+
+    def request_valid_for(self, now: datetime) -> timedelta: ...
+
+    def still_manages(self, person_id: UUID) -> bool:
+        """Whether this person may still ask for staff roles."""
 
 
 class Passwords(Protocol):

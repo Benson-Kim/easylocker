@@ -6,6 +6,7 @@ from uuid import UUID
 
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import RequestContext
+from app.shared.scope import Scope
 
 Records = Literal["parcels", "saved_recipients"]
 
@@ -29,6 +30,20 @@ class DisclosureLog:
 
     def listed(self, records: Records, shown: Iterable[Shown], search_by: str | None) -> None:
         self._write(records, shown, {"view": "list", "search_by": search_by})
+
+    def searched_in_vain(self, records: Records, scope: Scope, search_by: str | None) -> None:
+        """Somebody who may look through every organisation and tries one number after another
+        leaves a trace each time, not only when one is right."""
+        person_id = self._context.actor.id
+        if search_by is None or person_id is None or not scope.everything:
+            return
+        self._audit.record(
+            AuditRecord(
+                f"{records}.searched",
+                Subject("user", person_id),
+                {"view": "list", "search_by": search_by, "records": []},
+            )
+        )
 
     def _write(self, records: Records, shown: Iterable[Shown], how: dict[str, str | None]) -> None:
         by_owner: dict[UUID, list[str]] = defaultdict(list)

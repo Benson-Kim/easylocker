@@ -125,6 +125,9 @@ class HandoffView(_Shown):
     recorded_at: datetime
     unconfirmed: bool
     on_paper: bool
+    correction_id: UUID | None = Field(
+        description="Set when no device reported this: two people of support wrote it down later."
+    )
 
 
 class LiabilityCap(BaseModel):

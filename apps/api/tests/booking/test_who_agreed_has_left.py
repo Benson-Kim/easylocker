@@ -13,10 +13,10 @@ def leaves(market, person) -> None:
     done(market.admin.send("POST", path, {"version": held["version"]}))
 
 
-def moves_to_finance(market, person) -> None:
+def only_rides_now(market, person) -> None:
     held = _membership(market, person)
     path = f"{market.admin.members}/{held['id']}/role"
-    done(market.admin.send("PUT", path, {"version": held["version"], "role": "finance"}))
+    done(market.admin.send("PUT", path, {"version": held["version"], "role": "rider"}))
 
 
 def _membership(market, person):
@@ -59,7 +59,7 @@ def correct_holder(trip, desk, first, second):
 
 
 @pytest.mark.parametrize("kind", [extra_code, accept_hand_over, correct_holder])
-@pytest.mark.parametrize("goes", [leaves, moves_to_finance])
+@pytest.mark.parametrize("goes", [leaves, only_rides_now])
 @pytest.mark.parametrize("who", ["asker", "approver"])
 def test_no_step_is_taken_once_one_of_the_two_is_gone(trip, desk, kind, goes, who) -> None:
     trip.market.set("grants.max_codes", 1)
@@ -141,3 +141,44 @@ def test_a_sign_in_of_this_morning_changes_no_such_setting(market) -> None:
     path = f"/setting-requests/{asked['id']}"
     assert refusal(second.send("POST", f"{path}/approve", {"version": 1})) == (403, "proof_needed")
     done(market.service.sign_in_again(second).send("POST", f"{path}/approve", {"version": 1}))
+
+
+@pytest.mark.parametrize("goes", [leaves, only_rides_now])
+def test_a_task_that_somebody_had_taken_up_goes_back_to_the_others(trip, desk, goes) -> None:
+    first, second = trip.support(), trip.support()
+    parcel = trip.at_point(trip.book())
+    [grant] = trip.shop.armed
+    stranger = trip.road.second_desk(trip.point)
+    stranger.give(parcel, grant.to_holder, "HANDOVER", grant_id=grant.grant_id)
+    stranger.sync()
+    item = desk.found(parcel, "bad_grant")
+    path = f"/custody-exceptions/{item['id']}"
+    done(first.send("POST", f"{path}/review", {"version": item["version"]}))
+    seen = done(second.get(path))
+    taken = second.send("POST", f"{path}/review", {"version": seen["version"]})
+    assert refusal(taken) == (409, "exception_status")
+
+    trip.sign_staff_in()
+    goes(trip.market, first)
+    trip.road.work()
+
+    seen = done(second.get(path))
+    assert (seen["status"], seen["reviewer_id"]) == ("open", None)
+    done(second.send("POST", f"{path}/review", {"version": seen["version"]}))
+
+
+def test_who_only_gives_up_another_role_keeps_what_they_took_up(trip, desk) -> None:
+    market, first = trip.market, trip.support()
+    given = {"full_name": "New Person", "phone": first.phone, "role": "rider"}
+    ride = done(market.admin.send("POST", market.admin.members, given))
+    parcel = trip.at_point(trip.book())
+    [grant] = trip.shop.armed
+    stranger = trip.road.second_desk(trip.point)
+    stranger.give(parcel, grant.to_holder, "HANDOVER", grant_id=grant.grant_id)
+    stranger.sync()
+    path = f"/custody-exceptions/{desk.found(parcel, 'bad_grant')['id']}"
+    done(first.send("POST", f"{path}/review", {"version": 1}))
+    removal = {"version": ride["version"]}
+    done(market.admin.send("POST", f"{market.admin.members}/{ride['id']}/remove", removal))
+    trip.road.work()
+    assert done(first.get(path))["status"] == "in_review"
