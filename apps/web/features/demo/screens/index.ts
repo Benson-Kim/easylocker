@@ -1,9 +1,11 @@
+import { accountScreen } from "./account";
 import { bookingScreen } from "./booking";
 import { casesScreen } from "./cases";
 import { draftsScreen } from "./drafts";
 import { firstHomeScreen } from "./firstHome";
 import { homeScreen } from "./home";
 import { labelScreen } from "./label";
+import { notificationChoicesScreen } from "./notificationChoices";
 import { notificationsScreen } from "./notifications";
 import { organisationScreen } from "./organisation";
 import { parcelDetailScreen } from "./parcelDetail";
@@ -14,6 +16,7 @@ import { registrationScreen } from "./registration";
 import { registrationStatusScreen } from "./registrationStatus";
 import { returnsScreen } from "./returns";
 import { signInScreen } from "./signIn";
+import { teamScreen } from "./team";
 import type { DemoScreen, DemoState } from "./types";
 
 export const demoScreens = {
@@ -33,6 +36,9 @@ export const demoScreens = {
   C7: notificationsScreen,
   D3: payOnDeliveryScreen,
   E1: organisationScreen,
+  E2: teamScreen,
+  E3: notificationChoicesScreen,
+  E4: accountScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -71,6 +77,10 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/pay-on-delivery$/, { id: "D3" }],
   [/^\/organisation$/, { isSellersOnly: true, id: "E1" }],
   [/^\/organisation\/till$/, { isSellersOnly: true, id: "E1", state: "changeTill" }],
+  [/^\/organisation\/edit$/, { isSellersOnly: true, id: "E1", state: "editDetails" }],
+  [/^\/team$/, { isSellersOnly: true, id: "E2" }],
+  [/^\/account$/, { id: "E4" }],
+  [/^\/account\/password$/, { id: "E4", state: "password" }],
   [/^\/drafts$/, { id: "C2" }],
   [/^\/recipients$/, { id: "C3" }],
   [/^\/recipients\/new$/, { id: "C3", state: "add" }],

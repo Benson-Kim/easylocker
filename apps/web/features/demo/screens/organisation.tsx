@@ -1,11 +1,19 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 
+import { useResolveHref } from "../../../components/RouteLink";
 import { pages } from "../../../lib/navigation/entries";
 import { canOpen } from "../../../lib/navigation/menu";
 import { Organisation } from "../../organisation/Organisation";
-import type { OrganisationDetails, OrganisationPort } from "../../organisation/port";
+import type { ContactForm } from "../../organisation/model";
+import { OrganisationForm } from "../../organisation/OrganisationForm";
+import type {
+  OrganisationDetails,
+  OrganisationDocument,
+  OrganisationPort,
+} from "../../organisation/port";
 import { currentOrganisation } from "../../shell/model";
 import { NoPermission } from "../../shell/NoPermission";
 import type { Till, TillPort } from "../../till/port";
@@ -13,11 +21,20 @@ import { TillForm } from "../../till/TillForm";
 import { TillSection } from "../../till/TillSection";
 import { answerFor, noAnswer, refusal } from "../outcomes";
 import { DEMO_NOW } from "../sampleData";
-import { useAnsweredYes } from "../usePressed";
+import { useAnsweredYes, usePressed } from "../usePressed";
 import { demoScreen, type DemoScreenProps } from "./types";
 
 const states = {
   ready: { label: "demo.state.ready" },
+  pending: { label: "demo.state.pending" },
+  suspended: { label: "demo.state.suspended" },
+  closed: { label: "demo.state.closed" },
+  editDetails: { label: "demo.state.editDetails" },
+  editPhone: { label: "demo.state.editPhone" },
+  detailsClash: { label: "demo.state.detailsClash" },
+  detailsUnknown: { label: "demo.state.detailsUnknown" },
+  detailsSaved: { label: "demo.state.detailsSaved" },
+  longName: { label: "demo.state.longName" },
   noTill: { label: "demo.state.noTill" },
   setTill: { label: "demo.state.setTill" },
   changeTill: { label: "demo.state.changeTill" },
@@ -38,8 +55,18 @@ type State = keyof typeof states;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
+const DAY = 24 * HOUR;
+const documents: readonly OrganisationDocument[] = [
+  { kind: "REGISTRATION", review: "ACCEPTED", endsAt: null, hasEnded: false },
+  { kind: "TAX", review: "ACCEPTED", endsAt: null, hasEnded: false },
+  { kind: "PERMIT", review: "ACCEPTED", endsAt: DEMO_NOW + 7 * DAY, hasEnded: false },
+];
+
 const njeri: OrganisationDetails = {
   asOf: DEMO_NOW,
+  version: 3,
+  stoppedBecause: null,
+  documents,
   name: "Njeri Fabrics Limited",
   status: "active",
   legalType: "business",
@@ -48,6 +75,64 @@ const njeri: OrganisationDetails = {
   email: "grace@example.com",
   address: "River Road, Nairobi",
 };
+const variants: Partial<Record<State, Partial<OrganisationDetails>>> = {
+  stale: { asOf: DEMO_NOW - 6 * HOUR },
+  offline: { asOf: DEMO_NOW - 40 * MINUTE },
+  pending: { status: "pending" },
+  closed: { status: "closed", documents: null },
+  suspended: {
+    status: "suspended",
+    stoppedBecause: "the business permit ended on 17 December.",
+    documents: documents.map((one) =>
+      one.kind === "PERMIT" ? { ...one, endsAt: DEMO_NOW - 7 * DAY, hasEnded: true } : one,
+    ),
+  },
+  longName: {
+    name: "Njeri, Wanjiku and Daughters Handmade Fabrics, Tailoring and General Merchandise Supplies (Kariobangi South) Limited",
+    email: "accounts.and.deliveries.of.the.fabric.department@very-long-shop-name.example.com",
+    address:
+      "Shop 214, second floor, Umoja Shopping Centre, behind the old post office, River Road, next to the stage for Kariobangi South, Nairobi",
+  },
+};
+const newerDetails: OrganisationDetails = {
+  ...njeri,
+  version: 4,
+  phone: "+254700000409",
+  email: "shop@example.com",
+};
+
+function detailsPort(state: State): OrganisationPort {
+  const details = { ...njeri, ...variants[state] };
+  return {
+    read: () => answerFor(state, details),
+    change: (change) =>
+      state === "detailsUnknown"
+        ? Promise.reject(noAnswer())
+        : state === "detailsClash"
+          ? Promise.reject(
+              refusal(409, "stale_version", {
+                clash: {
+                  version: 4,
+                  values: {},
+                  saved_at: new Date(DEMO_NOW - 3 * MINUTE).toISOString(),
+                  saved_by: null,
+                },
+              }),
+            )
+          : Promise.resolve({ ...details, ...change, version: details.version + 1 }),
+    inClash: () => newerDetails,
+    sendDocument: () => Promise.resolve({}),
+  };
+}
+
+const EDITING: Partial<Record<State, Partial<ContactForm>>> = {
+  editDetails: {},
+  editPhone: { phone: "0700 000 412", phoneAgain: "0700 000 421" },
+  detailsClash: { phone: "0700 000 412", phoneAgain: "0700 000 412" },
+  detailsUnknown: { address: "Moi Avenue, Nairobi" },
+};
+const SENDS_DETAILS: readonly State[] = ["editPhone", "detailsClash", "detailsUnknown"];
+
 const till: Till = {
   asOf: DEMO_NOW,
   version: 1,
@@ -93,16 +178,26 @@ const ANSWERED: readonly State[] = FORMS.slice(3);
 function Screen({ state, session, online }: DemoScreenProps<State>) {
   const organisation = currentOrganisation(session);
   const port = useMemo(() => samplePort(state), [state]);
-  const details = useMemo<OrganisationPort>(
-    () => ({
-      read: () =>
-        answerFor(state, state === "stale" ? { ...njeri, asOf: DEMO_NOW - 3 * HOUR } : njeri),
-    }),
-    [state],
-  );
+  const details = useMemo(() => detailsPort(state), [state]);
+  const router = useRouter();
+  const toOrganisation = useResolveHref()(pages.organisation.path);
+  usePressed(SENDS_DETAILS.includes(state));
   useAnsweredYes(ANSWERED.includes(state));
   if (state === "noPermission" || !canOpen("organisation", organisation.permissions)) {
     return <NoPermission page="organisation" organisationName={organisation.name} goTo="parcels" />;
+  }
+  const startsWith = EDITING[state];
+  if (startsWith) {
+    return (
+      <OrganisationForm
+        port={details}
+        organisationId="njeri-fabrics"
+        online={online}
+        signInHref="/sign-in"
+        onDone={() => router.push(toOrganisation)}
+        startsWith={startsWith}
+      />
+    );
   }
   if (FORMS.includes(state)) {
     const isAsking = ASKING.includes(state);
@@ -123,6 +218,7 @@ function Screen({ state, session, online }: DemoScreenProps<State>) {
       port={details}
       organisationId="njeri-fabrics"
       online={online}
+      isJustSaved={state === "detailsSaved"}
       till={<TillSection port={port} />}
     />
   );

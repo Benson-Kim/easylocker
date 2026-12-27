@@ -10,6 +10,7 @@ import { useOnline } from "../../lib/useOnline";
 import { registrationAdapter } from "../registration/adapter";
 import { Register } from "../registration/Register";
 import { sessionAdapter } from "../session/adapter";
+import { announceSessionChange } from "../session/sessionChannel";
 import { SessionGate } from "../session/SessionGate";
 import { useSession } from "../session/useSession";
 import { ClearDevice } from "../shell/ClearDevice";
@@ -42,14 +43,12 @@ export function Portal({ children }: { children: ReactNode }) {
   const registration = useMemo(() => registrationAdapter(api), [api]);
   const online = useOnline();
 
-  const session = useSession({
-    port,
-    onSignedOut: () => {
-      if (person.current) store.removeAllOf(person.current);
-      forgetCollectionAreas();
-      router.replace(SIGN_IN_PATH);
-    },
-  });
+  const forgetAndLeave = useCallback(() => {
+    if (person.current) store.removeAllOf(person.current);
+    forgetCollectionAreas();
+    router.replace(SIGN_IN_PATH);
+  }, [store, router]);
+  const session = useSession({ port, onSignedOut: forgetAndLeave });
   const { state, reload: reloadSession } = session;
   const personId = state.kind === "ready" ? state.value.personId : null;
   useEffect(() => {
@@ -67,6 +66,8 @@ export function Portal({ children }: { children: ReactNode }) {
   return (
     <SessionGate
       session={session}
+      port={port}
+      online={online}
       onSignedOut={goToSignIn}
       clearDevice={
         <ClearDevice
@@ -97,6 +98,11 @@ export function Portal({ children }: { children: ReactNode }) {
           store={store}
           current={current}
           session={session}
+          sessionPort={port}
+          onSignedOutEverywhere={() => {
+            forgetAndLeave();
+            announceSessionChange();
+          }}
           notice={notice}
         >
           {children}

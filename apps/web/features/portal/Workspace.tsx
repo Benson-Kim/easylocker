@@ -5,9 +5,10 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import type { ApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
-import { type PageId, pages, TILL_PATH } from "../../lib/navigation/entries";
+import { closedPages, type PageId, pages, TILL_PATH } from "../../lib/navigation/entries";
 import { canOpen } from "../../lib/navigation/menu";
 import { useOnline } from "../../lib/useOnline";
+import { accountAdapter } from "../account/adapter";
 import { bookingAdapter } from "../booking/adapter";
 import type { DraftStore } from "../booking/drafts";
 import { useOutbox } from "../booking/useOutbox";
@@ -23,8 +24,10 @@ import { registrationAdapter } from "../registration/adapter";
 import { returnsAdapter } from "../returns/adapter";
 import { sellerHomeAdapter } from "../seller-home/adapter";
 import type { CurrentSession } from "../session/SessionGate";
+import type { SessionPort } from "../session/port";
 import type { useSession } from "../session/useSession";
 import { AppShell } from "../shell/AppShell";
+import { teamAdapter } from "../team/adapter";
 import { tillAdapter } from "../till/adapter";
 import { deviceCollectionArea } from "./collectionArea";
 import { draftHref, firstRefused, syncState } from "./model";
@@ -35,6 +38,8 @@ export interface WorkspaceProps {
   store: DraftStore;
   current: CurrentSession;
   session: ReturnType<typeof useSession>;
+  sessionPort: SessionPort;
+  onSignedOutEverywhere: () => void;
   notice: ReactNode;
   children: ReactNode;
 }
@@ -47,6 +52,7 @@ function pageOf(pathname: string): PageId | null {
 
 export function Workspace(props: WorkspaceProps) {
   const { api, store, current, session, notice, children } = props;
+  const { sessionPort, onSignedOutEverywhere } = props;
   const clock = useClock();
   const router = useRouter();
   const pathname = usePathname();
@@ -82,9 +88,12 @@ export function Workspace(props: WorkspaceProps) {
   const returns = useMemo(() => returnsAdapter(api), [api]);
   const label = useMemo(() => labelAdapter(api), [api]);
   const registration = useMemo(() => registrationAdapter(api), [api]);
+  const team = useMemo(() => teamAdapter(api, organisationId), [api, organisationId]);
+  const account = useMemo(() => accountAdapter(api), [api]);
   const outbox = useOutbox({ store, book: booking.book, owner, online });
   const [filters, setFilters] = useState(noFilters);
   const [recipientDone, setRecipientDone] = useState<RecipientDone | null>(null);
+  const [isOrganisationSaved, setIsOrganisationSaved] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(current.asOf);
   const onSynced = useCallback(
     (asOf: number) => setLastSyncedAt((before) => Math.max(before, asOf)),
@@ -105,6 +114,14 @@ export function Workspace(props: WorkspaceProps) {
     payOnDelivery,
     till,
     organisationDetails,
+    isOrganisationSaved,
+    setIsOrganisationSaved,
+    personId,
+    team,
+    account,
+    session: sessionPort,
+    invitations: current.invitations,
+    onSignedOutEverywhere,
     tillHref: seesTill ? TILL_PATH : null,
     label,
     registration,
@@ -131,6 +148,7 @@ export function Workspace(props: WorkspaceProps) {
         sync={sync}
         holdings={outbox.holdings}
         currentPage={pageOf(pathname)}
+        closedPages={closedPages}
         onOpenRefused={() => {
           const refused = firstRefused(drafts);
           if (refused) router.push(draftHref(refused.id));

@@ -46,7 +46,38 @@ export function usePressed(isWanted: boolean): void {
   useSteps(isWanted ? pressOnly : nothing);
 }
 
+/** Fills in the fields of the open question, in their order, as a person would. */
+export function useDialogTyped(values: readonly string[] | null): void {
+  useEffect(() => {
+    if (!values) return;
+    const timer = setInterval(() => {
+      const fields = document.querySelectorAll<HTMLInputElement>("[role=dialog] input.ant-input");
+      if (fields.length < values.length) return;
+      clearInterval(timer);
+      values.forEach((value, index) => {
+        const field = fields[index];
+        if (field) typeInto(field, value);
+      });
+    }, WAIT_MS / 2);
+    return () => clearInterval(timer);
+  }, [values]);
+}
+
 const DIALOG_BUTTON = "[role=dialog] button.ant-btn-primary";
+
+/** Presses the first thing that matches, once it can be pressed, as a person would. */
+export function useClicked(selector: string | null): void {
+  useEffect(() => {
+    if (!selector) return;
+    const timer = setInterval(() => {
+      const target = document.querySelector<HTMLButtonElement>(selector);
+      if (!target || target.disabled) return;
+      clearInterval(timer);
+      setTimeout(() => target.click());
+    }, WAIT_MS);
+    return () => clearInterval(timer);
+  }, [selector]);
+}
 
 /** Says yes in the open question, once, as a person would. */
 export function useAnsweredYes(isWanted: boolean): void {

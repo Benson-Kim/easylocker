@@ -9,6 +9,7 @@ import { button, press, setScreen, showPage, type } from "../../lib/testing/page
 import { newDraft } from "../booking/drafts";
 import { deviceDrafts } from "../booking/draftStorage";
 import { doorForm } from "../booking/testing";
+import AnyPage from "../../app/(portal)/[page]/page";
 import { BookPage } from "./BookPage";
 import { HomePage } from "./HomePage";
 import { OtherPage } from "./OtherPage";
@@ -17,7 +18,10 @@ import { ParcelPage } from "./ParcelPage";
 import { ParcelsPage } from "./ParcelsPage";
 import { PayOnDeliveryPage } from "./PayOnDeliveryPage";
 import { Portal } from "./Portal";
+import { MyAccountPage } from "./MyAccountPage";
+import { PasswordPage } from "./PasswordPage";
 import { SignInPage } from "./SignInPage";
+import { TeamPage } from "./TeamPage";
 import { TillPage } from "./TillPage";
 
 const router = { push: vi.fn(), replace: vi.fn() };
@@ -25,6 +29,9 @@ vi.mock("next/navigation", () => ({
   useServerInsertedHTML: () => undefined,
   useRouter: () => router,
   usePathname: () => "/parcels",
+  notFound: () => {
+    throw new Error("404");
+  },
 }));
 
 /**
@@ -62,6 +69,8 @@ interface Server {
   status: string;
   organisations: { id: string; name: string }[];
   till: { version: number; number: string | null; needsProof: boolean };
+  invitations: { id: string; organisation_id: string; organisation_name: string; role: string }[];
+  password: string;
 }
 let server: Server;
 let answers: Response[];
@@ -78,7 +87,13 @@ function sessionView() {
   return {
     as_of: new Date().toISOString(),
     expires_at: "2027-01-24T00:00:00Z",
-    person: { id: "person-1", full_name: "Grace Njeri", email: null, phone: null },
+    person: {
+      id: "person-1",
+      full_name: "Grace Njeri",
+      email: "grace@example.com",
+      phone: null,
+      has_password: true,
+    },
     active_organisation_id: server.active,
     organisations: server.organisations.map((one) => ({
       ...one,
@@ -86,7 +101,7 @@ function sessionView() {
       status: server.status,
       roles: ["seller_admin"],
     })),
-    invitations: [],
+    invitations: server.invitations,
     permissions: server.permissions,
   };
 }
@@ -107,7 +122,24 @@ const api = vi.fn<typeof fetch>(async (input, init) => {
     server.active = (JSON.parse(String(init?.body)) as { organisation_id: string }).organisation_id;
     return json(200, sessionView());
   }
-  if (pathname === "/session/sign-out") {
+  if (pathname.startsWith("/invitations/")) {
+    const [invited] = server.invitations;
+    server.invitations = [];
+    if (pathname.endsWith("/accept") && invited) {
+      server.organisations = [
+        ...server.organisations,
+        { id: invited.organisation_id, name: invited.organisation_name },
+      ];
+    }
+    return json(200, {});
+  }
+  if (pathname === "/account/password-sign-in") {
+    const sent = JSON.parse(String(init?.body)) as { current_password: string };
+    if (sent.current_password !== server.password) return problem(401, "sign_in_failed");
+    server.signedIn = false;
+    return json(200, { sign_ins_ended: 3 });
+  }
+  if (pathname === "/session/sign-out" || pathname === "/session/sign-out-everywhere") {
     server.signedIn = false;
     return json(200, {});
   }
@@ -246,6 +278,8 @@ beforeEach(() => {
     status: "active",
     organisations: [seller, other],
     till: { version: 1, number: "000012", needsProof: false },
+    invitations: [],
+    password: "old password here",
   };
   answers = [];
   cookies.jar = `__Host-session=${TOKEN}`;
@@ -267,7 +301,7 @@ describe("the session", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     );
-    const all = ["Home", "Parcels", "Book", "Money", "Drafts"];
+    const all = ["Home", "Parcels", "Book", "Drafts", "My account"];
     expect(names).toEqual([all, all.slice(0, 3)]);
     expect(button(/Njeri Fabrics/)).toBeTruthy();
     expect(screen.getByText("Grace Njeri")).toBeTruthy();
@@ -275,8 +309,8 @@ describe("the session", () => {
 
   test("a page without permission is refused before it asks for anything", async () => {
     server.permissions = ["parcels.read"];
-    open(createElement(OtherPage, { page: "money" }));
-    expect(await screen.findByText("You cannot open Money")).toBeTruthy();
+    open(createElement(TeamPage));
+    expect(await screen.findByText("You cannot open Team")).toBeTruthy();
     cleanup();
     open(createElement(BookPage, { draftId: null }));
     expect(await screen.findByText("You cannot open Book")).toBeTruthy();
@@ -303,9 +337,9 @@ describe("the session", () => {
     }
   });
 
-  test("a page that has no screen yet says so", async () => {
-    open(createElement(OtherPage, { page: "money" }));
-    expect(await screen.findByText("Money is not ready yet")).toBeTruthy();
+  test("a page about money that nothing stands behind has no address", async () => {
+    await expect(AnyPage({ params: Promise.resolve({ page: "money" }) })).rejects.toThrow("404");
+    await expect(AnyPage({ params: Promise.resolve({ page: "claims" }) })).resolves.toBeTruthy();
   });
 
   test("a page without a route in the API says so, and never shows sample data", async () => {
@@ -387,6 +421,73 @@ describe("the session", () => {
     await press(await screen.findByRole("button", { name: seller.name }));
     expect(await screen.findByRole("heading", { name: "No parcels yet" })).toBeTruthy();
   });
+});
+
+describe("invitations", () => {
+  const invitation = {
+    id: "44444444-4444-4444-8444-444444444444",
+    organisation_id: other.id,
+    organisation_name: other.name,
+    role: "seller_staff",
+  };
+
+  test("somebody in no organisation accepts and then works there", async () => {
+    server = { ...server, active: null, organisations: [], invitations: [invitation] };
+    open(parcels());
+    await press(
+      await screen.findByRole("button", { name: `Accept the invitation from ${other.name}` }),
+    );
+    expect(await screen.findByRole("heading", { name: "No parcels yet" })).toBeTruthy();
+    expect(server.active).toBe(other.id);
+  });
+
+  test("somebody who already works elsewhere hears of it at home and stays where they are", async () => {
+    server = { ...server, organisations: [seller], invitations: [invitation] };
+    open(createElement(HomePage));
+    expect(await screen.findByText(`${other.name} has invited you`)).toBeTruthy();
+    cleanup();
+    open(createElement(MyAccountPage));
+    await press(
+      await screen.findByRole("button", { name: `Accept the invitation from ${other.name}` }),
+    );
+    expect(await screen.findByText(`You now work with ${other.name}`)).toBeTruthy();
+    expect(server.active).toBe(seller.id);
+  });
+});
+
+describe("the password", () => {
+  const change = async (current: string) => {
+    open(createElement(PasswordPage));
+    await screen.findByLabelText("Password now");
+    type("Password now", current);
+    type("New password", "four short words here");
+    await press(button("Save the new password"));
+  };
+
+  test("a wrong one neither signs the person out nor leaves the page", async () => {
+    await change("not it");
+    expect(await screen.findByText(/^This is not your password now/)).toBeTruthy();
+    expect(cookies.jar).not.toBe("");
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  test("changing it ends the session here and keeps the drafts of the person", async () => {
+    saveDraft(seller.id);
+    await change("old password here");
+    expect(await screen.findByText("You are signed out everywhere")).toBeTruthy();
+    expect(cookies.jar).toBe("");
+    expect(drafts().holdings("person-1").drafts).toBe(1);
+  });
+});
+
+test("signing out everywhere clears this device and leads to signing in", async () => {
+  saveDraft(seller.id);
+  open(createElement(MyAccountPage));
+  await press(await screen.findByRole("button", { name: "Sign out everywhere" }));
+  await press(await screen.findByRole("button", { name: "Sign out everywhere and delete" }));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/sign-in"));
+  expect(cookies.jar).toBe("");
+  expect(drafts().holdings("person-1").drafts).toBe(0);
 });
 
 describe("signing out", () => {
