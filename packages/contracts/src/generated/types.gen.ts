@@ -5531,7 +5531,7 @@ export namespace AccessGrants {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -5566,7 +5566,7 @@ export namespace AccessGrants {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -5587,7 +5587,13 @@ export namespace Account {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = EmergencyContactView;
   }
 
@@ -5613,7 +5619,7 @@ export namespace Account {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -5642,7 +5648,7 @@ export namespace Account {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -5677,7 +5683,13 @@ export namespace ActivationRequests {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ActivationRequestPage;
   }
 
@@ -5699,7 +5711,13 @@ export namespace ActivationRequests {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ActivationRequestView;
   }
 
@@ -5731,7 +5749,7 @@ export namespace ActivationRequests {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -5766,7 +5784,7 @@ export namespace ActivationRequests {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -5797,7 +5815,7 @@ export namespace Addresses {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -5832,7 +5850,13 @@ export namespace Approvals {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ApprovalPage;
   }
 
@@ -5858,7 +5882,7 @@ export namespace Approvals {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -5883,7 +5907,13 @@ export namespace Approvals {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ApprovalView;
   }
 
@@ -5915,7 +5945,7 @@ export namespace Approvals {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -5950,7 +5980,7 @@ export namespace Approvals {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -5971,7 +6001,13 @@ export namespace Areas {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = AreaList;
   }
 }
@@ -5989,7 +6025,13 @@ export namespace CollectionAddress {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = CollectionAddressView;
   }
 
@@ -6015,7 +6057,7 @@ export namespace CollectionAddress {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6046,7 +6088,7 @@ export namespace CustodyCorrections {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6071,7 +6113,13 @@ export namespace CustodyCorrections {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = CorrectionView;
   }
 
@@ -6103,7 +6151,7 @@ export namespace CustodyCorrections {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6142,7 +6190,13 @@ export namespace CustodyExceptions {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ExceptionPageView;
   }
 
@@ -6164,7 +6218,13 @@ export namespace CustodyExceptions {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ExceptionView;
   }
 
@@ -6186,7 +6246,13 @@ export namespace CustodyExceptions {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = CallsView;
   }
 
@@ -6218,7 +6284,7 @@ export namespace CustodyExceptions {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6253,7 +6319,7 @@ export namespace CustodyExceptions {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6288,7 +6354,7 @@ export namespace CustodyExceptions {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6347,7 +6413,13 @@ export namespace Destinations {
       radius_m?: number;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = DestinationList;
   }
 }
@@ -6513,7 +6585,13 @@ export namespace Devices {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = DevicePageView;
   }
 
@@ -6544,7 +6622,7 @@ export namespace Devices {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6569,7 +6647,13 @@ export namespace Devices {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = DeviceView;
   }
 
@@ -6601,7 +6685,7 @@ export namespace Devices {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6636,7 +6720,7 @@ export namespace Devices {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6671,7 +6755,7 @@ export namespace Devices {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6706,7 +6790,7 @@ export namespace Devices {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6741,7 +6825,7 @@ export namespace Devices {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6810,7 +6894,7 @@ export namespace Invitations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6845,7 +6929,7 @@ export namespace Invitations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6895,7 +6979,13 @@ export namespace Locations {
       weight_g?: number | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = LocationPage;
   }
 
@@ -6921,7 +7011,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -6946,7 +7036,13 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
 
@@ -6978,7 +7074,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7013,7 +7109,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7048,7 +7144,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7083,7 +7179,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7118,7 +7214,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7153,7 +7249,13 @@ export namespace Locations {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = HoldPage;
   }
 
@@ -7175,7 +7277,13 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = OccupancyView;
   }
 
@@ -7197,7 +7305,13 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ScheduleView;
   }
 
@@ -7229,7 +7343,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7264,7 +7378,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7289,7 +7403,13 @@ export namespace Locations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = PointTermsView;
   }
 
@@ -7321,7 +7441,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7356,7 +7476,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7391,7 +7511,7 @@ export namespace Locations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7422,7 +7542,7 @@ export namespace Organisations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7447,7 +7567,13 @@ export namespace Organisations {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = OrganisationView;
   }
 
@@ -7479,7 +7605,7 @@ export namespace Organisations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7514,7 +7640,13 @@ export namespace Organisations {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = MemberPageView;
   }
 
@@ -7546,7 +7678,7 @@ export namespace Organisations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7586,7 +7718,7 @@ export namespace Organisations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7626,7 +7758,7 @@ export namespace Organisations {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7703,7 +7835,13 @@ export namespace Parcels {
       held_by_rider?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ParcelPage;
   }
 
@@ -7729,7 +7867,7 @@ export namespace Parcels {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7754,7 +7892,13 @@ export namespace Parcels {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = ParcelView;
   }
 
@@ -7786,7 +7930,13 @@ export namespace Parcels {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = GrantPage;
   }
 
@@ -7818,7 +7968,7 @@ export namespace Parcels {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7853,7 +8003,7 @@ export namespace Parcels {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7888,7 +8038,7 @@ export namespace Parcels {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7923,7 +8073,7 @@ export namespace Parcels {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7958,7 +8108,7 @@ export namespace Parcels {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -7993,7 +8143,7 @@ export namespace Parcels {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8040,7 +8190,13 @@ export namespace PayOnDelivery {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = PaymentPage;
   }
 
@@ -8088,7 +8244,13 @@ export namespace PayOnDelivery {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = TillView;
   }
 
@@ -8114,7 +8276,7 @@ export namespace PayOnDelivery {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8139,7 +8301,13 @@ export namespace PayOnDelivery {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = PaymentView;
   }
 
@@ -8171,7 +8339,7 @@ export namespace PayOnDelivery {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8206,7 +8374,7 @@ export namespace PayOnDelivery {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8241,7 +8409,7 @@ export namespace PayOnDelivery {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8276,7 +8444,7 @@ export namespace PayOnDelivery {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8311,7 +8479,7 @@ export namespace PayOnDelivery {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8351,7 +8519,13 @@ export namespace Quotes {
       weight_g?: number | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = QuoteView;
   }
 }
@@ -8383,7 +8557,13 @@ export namespace RateCards {
       kind?: CardKind | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = RateCardPage;
   }
 
@@ -8409,7 +8589,7 @@ export namespace RateCards {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8438,7 +8618,13 @@ export namespace RateCards {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = PublishedRateCardPage;
   }
 
@@ -8460,7 +8646,13 @@ export namespace RateCards {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = PublishedRateCardView;
   }
 
@@ -8482,7 +8674,13 @@ export namespace RateCards {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = RateCardView;
   }
 
@@ -8514,7 +8712,7 @@ export namespace RateCards {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8549,7 +8747,7 @@ export namespace RateCards {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8584,7 +8782,7 @@ export namespace RateCards {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8617,7 +8815,13 @@ export namespace Recipients {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = RecipientPage;
   }
 
@@ -8643,7 +8847,7 @@ export namespace Recipients {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8668,7 +8872,13 @@ export namespace Recipients {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = RecipientView;
   }
 
@@ -8700,7 +8910,7 @@ export namespace Recipients {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8721,7 +8931,13 @@ export namespace RefusedGoods {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = RefusedGoodsView;
   }
 }
@@ -8745,7 +8961,13 @@ export namespace SellerLimits {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SellerLimitsView;
   }
 
@@ -8777,7 +8999,7 @@ export namespace SellerLimits {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8810,7 +9032,13 @@ export namespace Sellers {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SellerPage;
   }
 
@@ -8832,7 +9060,13 @@ export namespace Sellers {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SellerView;
   }
 
@@ -8864,7 +9098,7 @@ export namespace Sellers {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8904,7 +9138,7 @@ export namespace Sellers {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8944,7 +9178,7 @@ export namespace Sellers {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -8979,7 +9213,7 @@ export namespace Sellers {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9014,7 +9248,7 @@ export namespace Sellers {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9049,7 +9283,7 @@ export namespace Sellers {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9070,7 +9304,13 @@ export namespace Session {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SessionView;
   }
 
@@ -9096,7 +9336,7 @@ export namespace Session {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9125,7 +9365,7 @@ export namespace Session {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9154,7 +9394,7 @@ export namespace Session {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9187,7 +9427,13 @@ export namespace SettingRequests {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SettingRequestPage;
   }
 
@@ -9213,7 +9459,7 @@ export namespace SettingRequests {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9238,7 +9484,13 @@ export namespace SettingRequests {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SettingRequestView;
   }
 
@@ -9270,7 +9522,7 @@ export namespace SettingRequests {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9305,7 +9557,7 @@ export namespace SettingRequests {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9331,7 +9583,13 @@ export namespace Settings {
       location_id?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SettingList;
   }
 
@@ -9359,7 +9617,13 @@ export namespace Settings {
       location_id?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SettingView;
   }
 
@@ -9392,7 +9656,7 @@ export namespace Settings {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9432,7 +9696,13 @@ export namespace Settings {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = SettingChangePage;
   }
 }
@@ -9537,7 +9807,13 @@ export namespace Staff {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = StaffPageView;
   }
 
@@ -9559,7 +9835,13 @@ export namespace Staff {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = StaffPersonView;
   }
 
@@ -9591,7 +9873,13 @@ export namespace Staff {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = StaffHistoryView;
   }
 }
@@ -9619,7 +9907,13 @@ export namespace StaffConflicts {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = StaffConflictPageView;
   }
 }
@@ -9649,7 +9943,13 @@ export namespace StaffRequests {
       cursor?: string | null;
     };
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = StaffRequestPageView;
   }
 
@@ -9675,7 +9975,7 @@ export namespace StaffRequests {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9700,7 +10000,13 @@ export namespace StaffRequests {
     };
     export type RequestQuery = {};
     export type RequestBody = never;
-    export type RequestHeaders = {};
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
     export type ResponseBody = StaffRequestView;
   }
 
@@ -9732,7 +10038,7 @@ export namespace StaffRequests {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };
@@ -9767,7 +10073,7 @@ export namespace StaffRequests {
       "idempotency-key": string;
       /**
        * X-Expected-Organisation
-       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
        */
       "x-expected-organisation"?: string | null;
     };

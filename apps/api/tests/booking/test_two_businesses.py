@@ -30,6 +30,12 @@ class Windows:
             headers["X-Expected-Organisation"] = shown
         return self.market.service.client.request(method, path, json=body, headers=headers)
 
+    def read(self, path, shown=None):
+        headers = {"Authorization": f"Bearer {self.person.token}"}
+        if shown is not None:
+            headers["X-Expected-Organisation"] = shown
+        return self.market.service.client.get(path, headers=headers)
+
 
 @pytest.fixture
 def windows(market) -> Windows:
@@ -77,13 +83,20 @@ def test_the_way_back_is_never_refused(windows) -> None:
     done(windows.send("PUT", "/session/organisation", choice, shown=windows.shoes))
 
 
-def test_a_read_is_never_refused(windows) -> None:
-    client = windows.market.service.client
-    headers = {
-        "Authorization": f"Bearer {windows.person.token}",
-        "X-Expected-Organisation": windows.shoes,
-    }
-    assert client.get(TILL, headers=headers).status_code == 200
+def test_a_page_never_gets_the_rows_of_the_other_business(windows) -> None:
+    done(windows.send("PUT", TILL, {"version": 0, "till": "55501"}))
+    for path in (TILL, "/parcels", "/recipients", f"/organisations/{windows.books}"):
+        refused = windows.read(path, windows.shoes)
+        assert refusal(refused) == (409, "organisation_changed"), path
+        assert windows.read(path, windows.books).status_code == 200, path
+        assert windows.read(path).status_code == 200, path
+    assert refusal(windows.read(TILL, "shoes")) == (422, "validation_failed")
+
+
+def test_where_the_person_stands_can_always_be_read(windows) -> None:
+    session = done(windows.read("/session", windows.shoes))
+    assert session["active_organisation_id"] == windows.books
+    assert windows.read("/areas", windows.shoes).status_code == 200
 
 
 def test_a_person_without_an_organisation_is_not_taken_for_one_with(market) -> None:

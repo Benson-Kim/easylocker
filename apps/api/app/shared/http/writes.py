@@ -3,7 +3,6 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any, TypeVar
-from uuid import UUID
 
 from fastapi import Depends, Header, Request
 from fastapi.dependencies.models import Dependant
@@ -25,7 +24,7 @@ from app.shared.errors import (
 )
 from app.shared.failures import database_facts
 from app.shared.http.batches import Apply, Event, EventOutcome, EventResult, Quarantine, outcome_of
-from app.shared.http.dependencies import CurrentContext, CurrentKernel
+from app.shared.http.dependencies import CurrentContext, CurrentKernel, ExpectedOrganisation
 from app.shared.http.errors import (
     Clash,
     SavedBy,
@@ -61,17 +60,6 @@ Permit = Callable[[UnitOfWork], object]
 Reload = Callable[[UnitOfWork, Mapping[str, Any]], Any]
 
 IdempotencyKey = Annotated[str, Header(min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")]
-
-
-ExpectedOrganisation = Annotated[
-    UUID | None,
-    Header(
-        description="The organisation your page shows. When the person works for another one by"
-        " now, the write is refused with `organisation_changed` and leaves no trace, so the same"
-        " idempotency key works after switching back. Send it with every write. It is not looked at"
-        " where people change their own account or choose an organisation."
-    ),
-]
 
 
 @dataclass(frozen=True)
