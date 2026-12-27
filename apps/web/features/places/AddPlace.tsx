@@ -205,7 +205,7 @@ export function AddPlace({ port, owner, onAdded }: AddPlaceProps) {
           disabled={!online}
           onClick={() => {
             setIsAsked(true);
-            if (place) adding.open();
+            if (place) adding.openAbout(JSON.stringify(place));
           }}
         >
           {t("staff.save")}
@@ -221,6 +221,7 @@ export function AddPlace({ port, owner, onAdded }: AddPlaceProps) {
         }}
         safe={t("place.add.safe")}
         confirm={t("places.add")}
+        lookAt="/places"
         onConfirm={() => {
           if (place) adding.send(place);
         }}

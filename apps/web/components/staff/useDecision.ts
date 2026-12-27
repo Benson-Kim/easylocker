@@ -13,13 +13,16 @@ export interface DecisionOptions<Input, Answer> {
   write: (input: Input, key: string) => Promise<Answer>;
   /** What the decision is about. Null for making something new, which has nothing to look up. */
   record: RecordState<{ asOf: number; version: number }> | null;
-  /** What changes when the decision was made, for a decision that leaves the record's own version. */
+  /**
+   * What changes when the decision was made, for a decision that leaves the record's own version.
+   * Null when nothing here can tell.
+   */
   version?: number | null;
   onDone?: (answer: Answer, input: Input) => void;
 }
 
-/** What the record says after an answer was lost: it moved, it is as it was, or nobody can tell. */
-export type LostOutcome = "moved" | "same" | "stillUnknown";
+/** What the record says after an answer was lost: it moved, it is as it was, or it cannot tell. */
+export type LostOutcome = "moved" | "same" | "notShown" | "stillUnknown";
 
 /**
  * One decision about one record: asked in a dialog, sent once, and never taken as done or as not
@@ -30,7 +33,9 @@ export function useDecision<Input, Answer>(options: DecisionOptions<Input, Answe
   const { onRightsLost } = useStaff();
   const [isOpen, setIsOpen] = useState(false);
   const [isDone, setIsDone] = useState(false);
-  const [lostAt, setLostAt] = useState<number | null>(null);
+  const [looked, setLooked] = useState<{ version: number | null } | null>(null);
+  const [asked, setAsked] = useState<{ input: Input } | null>(null);
+  const [about, setAbout] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const news = useRef<HTMLDivElement>(null);
 
@@ -54,10 +59,33 @@ export function useDecision<Input, Answer>(options: DecisionOptions<Input, Answe
 
   const known = record?.state.kind === "ready" ? record.state : null;
   const version = options.version === undefined ? (known?.value.version ?? null) : options.version;
-  const lost = (): LostOutcome | null => {
-    if (lostAt === null || record?.isLoading) return null;
-    if (version === null || known?.isRefreshFailed) return "stillUnknown";
-    return version === lostAt ? "same" : "moved";
+  const outcome = (): LostOutcome | null => {
+    if (looked === null || record?.isLoading) return null;
+    if (!known || known.isRefreshFailed) return "stillUnknown";
+    if (looked.version === null) return "notShown";
+    if (version === null) return "stillUnknown";
+    return version === looked.version ? "same" : "moved";
+  };
+  const lost = outcome();
+  const isUnknown = trouble?.kind === "unknown";
+
+  const lookAgain = record
+    ? () => {
+        setLooked({ version });
+        setIsOpen(false);
+        record.reload();
+      }
+    : null;
+
+  /** While nobody knows what became of the last one about the same thing, that comes first. */
+  const begin = (subject: string | null) => {
+    opener.current = document.activeElement as HTMLElement | null;
+    const isSettled = lost === "same" || lost === "moved";
+    if (!isUnknown || isSettled || subject !== about) sending.reset();
+    setAbout(subject);
+    setIsDone(false);
+    setLooked(null);
+    setIsOpen(true);
   };
 
   return {
@@ -68,27 +96,20 @@ export function useDecision<Input, Answer>(options: DecisionOptions<Input, Answe
     problem: isOver ? null : trouble,
     /** Shown on the page, because the question itself has gone. */
     moved: isOver ? trouble : null,
-    lost: lost(),
+    lost,
     news,
-    open: () => {
-      opener.current = document.activeElement as HTMLElement | null;
-      sending.reset();
-      setIsDone(false);
-      setLostAt(null);
-      setIsOpen(true);
+    open: () => begin(null),
+    /** The same, for one of several things that this decision can be about. */
+    openAbout: begin,
+    close: () => (isUnknown && lookAgain ? lookAgain() : setIsOpen(false)),
+    send: (input: Input) => {
+      setAsked({ input });
+      void sending.run(input);
     },
-    close: () => setIsOpen(false),
-    send: (input: Input) => void sending.run(input),
     /** Reads the record again, which is how to find out. Null when there is no record yet. */
-    lookAgain:
-      record && version !== null
-        ? () => {
-            setLostAt(version);
-            sending.reset();
-            setIsOpen(false);
-            record.reload();
-          }
-        : null,
+    lookAgain,
+    /** The same request with the same key, for when nothing on the record can tell. */
+    repeat: version === null && asked ? () => void sending.run(asked.input) : null,
     onClosed: () => {
       if (news.current) return moveTo(news.current);
       if (opener.current?.isConnected) opener.current.focus();

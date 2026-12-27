@@ -72,6 +72,9 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.lost.same.title": "Halijatokea hadi sasa",
   "staff.lost.same.body":
     "Rekodi iko kama ilivyokuwa. Unaweza kuamua tena: uamuzi uleule hufanyika mara moja tu.",
+  "staff.lost.notShown.title": "Bado hatujui",
+  "staff.lost.notShown.body":
+    "Ukurasa huu hauwezi kuonyesha kama lilifanyika. Fungua hatua hiyo hiyo tena ili kuirudia. Hufanyika mara moja tu.",
   "staff.lost.stillUnknown.title": "Bado hatujui",
   "staff.lost.stillUnknown.body":
     "Hatukuweza kufikia mfumo wetu. Angalia tena kabla ya kufanya kingine.",

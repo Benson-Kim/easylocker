@@ -24,6 +24,7 @@ import { StatusTag } from "../../components/StatusTag";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { sizeWords, weightWords } from "../../lib/format/parcel";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import { placeLine } from "../../lib/format/place";
 import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { openingHref, parcelHref, placeHref } from "../../lib/navigation/staffPaths";
@@ -151,7 +152,8 @@ function Opening({
   const opening = useDecision<PlaceStep, unknown>({ write: port.open, record });
   const asking = useDecision({
     write: port.askToOpen,
-    record: null,
+    record,
+    version: place.waitingRequestId === null ? 0 : 1,
     onDone: ({ requestId: made }: { requestId: string }) => setRequestId(made),
   });
   const { id: placeId, version, schedule, terms, kind } = place;
@@ -191,6 +193,12 @@ function Opening({
         decision={opening}
         done={{ title: t("place.open.done.title"), body: t("place.open.done.body") }}
       />
+      {asking.lost ? (
+        <DecisionNews
+          decision={asking}
+          done={{ title: t("place.open.waiting.title"), body: t("place.open.waiting.body") }}
+        />
+      ) : null}
       {waiting ? (
         <Notice
           tone="attention"
@@ -217,6 +225,7 @@ function Opening({
         title={t("place.open.ask", { name: place.name })}
         consequence={onlyRecords ? toAsk : toOpen}
         safe={t("place.open.safe")}
+        isNextStep={onlyRecords}
         confirm={t(onlyRecords ? "story.ask.confirm" : "place.open")}
         onConfirm={() => {
           if (onlyRecords) {
@@ -351,9 +360,7 @@ export function PlacePage({ port, placeId }: PlacePageProps) {
                     items={[
                       {
                         label: t("approval.evidence.address"),
-                        value: [place.address, place.landmark, place.area]
-                          .filter(Boolean)
-                          .join(", "),
+                        value: placeLine(place.address, place.landmark, place.area),
                       },
                       {
                         label: t("place.position"),

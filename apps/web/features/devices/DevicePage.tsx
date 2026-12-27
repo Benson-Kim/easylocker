@@ -15,6 +15,7 @@ import { OffWhy } from "../../components/staff/OffWhy";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
+import { isRefusedAs } from "../../components/staff/trouble";
 import { useDecision } from "../../components/staff/useDecision";
 import { useRecord } from "../../components/staff/useRecord";
 import type { Consequence } from "../../components/staff/WillHappen";
@@ -213,11 +214,18 @@ function useDecisions(port: DevicesPort, record: ReturnType<typeof useRecord<Dev
   };
 }
 
-function Steps({ device, onAsk }: { device: DeviceDetails; onAsk: (act: DeviceAct) => void }) {
+interface StepsProps {
+  device: DeviceDetails;
+  /** The server knows who paired a device. Here that only shows once it refuses. */
+  isRefusedAsOwn: boolean;
+  onAsk: (act: DeviceAct) => void;
+}
+
+function Steps({ device, isRefusedAsOwn, onAsk }: StepsProps) {
   const { t } = useLanguage();
   const { online, may, isMe } = useStaff();
   const { status, userId } = device;
-  const isOwn = isMe(userId);
+  const isOwn = isMe(userId) || isRefusedAsOwn;
   if (status === "revoked") return null;
   if (!may("devices.manage")) return <OffWhy>{t("device.noRight")}</OffWhy>;
   const possible = possibleActs(device, isOwn);
@@ -364,7 +372,11 @@ function Shown({ device, port, record }: ShownProps) {
           <Facts device={device} />
         </div>
         <div className={styles.aside}>
-          <Steps device={device} onAsk={ask} />
+          <Steps
+            device={device}
+            isRefusedAsOwn={ACTS.some((act) => isRefusedAs(decisions[act].problem, "own_device"))}
+            onAsk={ask}
+          />
         </div>
       </div>
       {PLAIN_ACTS.map((act) => (

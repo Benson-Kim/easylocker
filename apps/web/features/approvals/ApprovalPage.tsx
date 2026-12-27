@@ -14,12 +14,14 @@ import { OffWhy } from "../../components/staff/OffWhy";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
+import { isRefusedAs } from "../../components/staff/trouble";
 import { useDecision } from "../../components/staff/useDecision";
 import { useRecord } from "../../components/staff/useRecord";
 import { momentWords } from "../../components/staff/words";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { openingHoursLines } from "../../lib/format/openingHours";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import { placeLine } from "../../lib/format/place";
 import { formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { parcelHref, placeHref } from "../../lib/navigation/staffPaths";
@@ -73,7 +75,7 @@ function PlaceEvidence({ place, missing }: { place: PlaceFacts; missing: readonl
         items={[
           {
             label: t("approval.evidence.address"),
-            value: [place.address, place.landmark, place.area].filter(Boolean).join(", "),
+            value: placeLine(place.address, place.landmark, place.area),
           },
           {
             label: t("approval.evidence.hours"),
@@ -135,7 +137,8 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
       {(request) => {
         const { id, version, about, status, evidence, endsAt, askedAt } = request;
         const isMine = isMe(request.askedBy);
-        const off = whyNotApprove(request, isMine, now);
+        const isRefused = isRefusedAs(approve.problem, "second_person_needed");
+        const off = whyNotApprove(request, isMine || isRefused, now);
         const isOpen = status === "open" && off !== "over";
         const answer = { id, version };
         return (

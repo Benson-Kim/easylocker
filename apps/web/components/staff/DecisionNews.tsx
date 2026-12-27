@@ -11,6 +11,7 @@ import type { ShownDecision } from "./useDecision";
 const lostLooks = {
   moved: { tone: "attention", Icon: SyncOutlined },
   same: { tone: "neutral", Icon: SyncOutlined },
+  notShown: { tone: "unknown", Icon: QuestionCircleOutlined },
   stillUnknown: { tone: "unknown", Icon: QuestionCircleOutlined },
 } as const;
 

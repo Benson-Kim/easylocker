@@ -50,6 +50,27 @@ export function troubleOf(
   return { kind: "broken", reference };
 }
 
+/** Refusals that the person can answer inside the same question. */
+const ANSWERED_HERE: ReadonlySet<string> = new Set<KnownRefusal>(["too_many_codes"]);
+
+/** Whether asking the same again would only be refused again. */
+export function isRefusedForGood(trouble: Trouble | null, now: number): boolean {
+  switch (trouble?.kind) {
+    case "refused":
+      return !ANSWERED_HERE.has(trouble.code);
+    case "tooMany":
+      return trouble.until === null || trouble.until > now;
+    case "noPermission":
+    case "signInAgain":
+      return true;
+    default:
+      return false;
+  }
+}
+
+export const isRefusedAs = (trouble: Trouble | null, code: KnownRefusal): boolean =>
+  trouble?.kind === "refused" && trouble.code === code;
+
 export function hasMovedOn(trouble: Trouble | null): boolean {
   return (
     trouble?.kind === "changed" ||

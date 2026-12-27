@@ -21,6 +21,7 @@ import { Options } from "../../components/staff/Options";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
+import { isRefusedAs } from "../../components/staff/trouble";
 import { useDecision } from "../../components/staff/useDecision";
 import { useNote } from "../../components/staff/useNote";
 import { useRecord } from "../../components/staff/useRecord";
@@ -475,7 +476,9 @@ function Content({ problem, steps }: PartProps & { steps: Steps }) {
   const { kind, status, device } = problem;
   const isOpen = status !== "resolved";
   const mayDecide = may("custody_exceptions.resolve");
-  const isOwn = device?.userId != null && isMe(device.userId);
+  const isOwn =
+    (device?.userId != null && isMe(device.userId)) ||
+    isRefusedAs(steps.settle.problem, "own_device");
   const canDecide = isOpen && mayDecide && status !== "open" && !isGap(problem);
   const news = (["take", "passUp", "settle", "closeGap"] as const).map((step) => {
     const words = { take: "take", passUp: "passUp", settle: "settled", closeGap: "gap" } as const;

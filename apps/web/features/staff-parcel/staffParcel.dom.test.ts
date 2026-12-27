@@ -52,9 +52,9 @@ describe("reading a parcel", () => {
   test("a phone number is hidden until it is asked for", async () => {
     await open();
     expect(document.body.textContent).toContain("Ends in 412");
-    expect(document.body.textContent).not.toContain("0700 000 412");
+    expect(document.body.textContent).not.toMatch(/0700\s000\s412/);
     await press(button("Show the number"));
-    expect(document.body.textContent).toContain("0700 000 412");
+    expect(document.body.textContent).toMatch(/0700\s000\s412/);
   });
 
   test("a record that waits for a decision is said first and keeps its place in the story", async () => {
@@ -172,6 +172,45 @@ describe("codes", () => {
     });
     await press(asked.getByRole("button", { name: "See what happened" }));
     expect(await screen.findByText("The record changed after you asked")).toBeTruthy();
+  });
+
+  test("a lost message is looked for first, and repeating it is the same request", async () => {
+    await open();
+    port.sendAgain.mockRejectedValue(lost());
+    await press(button("Send this code again"));
+    const asked = await dialog();
+    fireEvent.click(asked.getByRole("radio", { name: "It never arrived" }));
+    await press(asked.getByRole("button", { name: "Send it again" }));
+    expect(asked.getAllByRole("button").map((one) => one.textContent)).toEqual([
+      "See what happened",
+      "Ask again. It happens once at most",
+      "Close",
+    ]);
+    await press(asked.getByRole("button", { name: "Close" }));
+    expect(await screen.findByText(/This page cannot show whether it happened/)).toBeTruthy();
+
+    await press(button("Send this code again"));
+    const again = await dialog();
+    expect(again.getAllByRole("button")[0]?.textContent).toBe("See what happened");
+    port.sendAgain.mockResolvedValue(null);
+    await press(again.getByRole("button", { name: "Ask again. It happens once at most" }));
+    const [first, second] = port.sendAgain.mock.calls;
+    expect(second).toEqual(first);
+    expect(port.sendAgain).toHaveBeenCalledTimes(2);
+  });
+
+  test("a second person who may already be asked is looked for in the approvals", async () => {
+    const failed = { ...story, parcel: { ...parcel, status: "RETURNING" } };
+    await open(failed, { role: "operations" });
+    port.askSecond.mockRejectedValue(lost());
+    await press(button("Ask to take it into our care"));
+    const asked = await dialog();
+    fireEvent.change(asked.getByRole("textbox"), { target: { value: "The seller is gone." } });
+    await press(asked.getByRole("button", { name: "Ask a second person" }));
+    expect(asked.getByRole("link", { name: "See what happened" }).getAttribute("href")).toBe(
+      "/approvals",
+    );
+    expect(asked.queryByRole("button", { name: "Ask a second person" })).toBeNull();
   });
 
   test("an approval from the address is sent with the code, for the server to judge", async () => {

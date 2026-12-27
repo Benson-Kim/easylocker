@@ -22,6 +22,7 @@ import { useRecord } from "../../components/staff/useRecord";
 import { momentWords, type Words } from "../../components/staff/words";
 import { StatusTag } from "../../components/StatusTag";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import { placeLine } from "../../lib/format/place";
 import { formatMoney, formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { FIND_PATH } from "../../lib/navigation/entries";
@@ -47,7 +48,7 @@ function destinationWords({ parcel }: ParcelStory, { t }: Words): string {
     POINT: "destination.point",
     LOCKER: "destination.locker",
   } as const;
-  return [t(kinds[kind]), ...parts].filter(Boolean).join(", ");
+  return placeLine(t(kinds[kind]), ...parts);
 }
 
 /** What this parcel is. Also shown to whoever has to approve something about it. */
@@ -166,7 +167,7 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
   const { online, onLoaded, may } = useStaff();
   const load = useCallback((signal: AbortSignal) => port.load(parcelId, signal), [port, parcelId]);
   const record = useRecord({ load, online, onLoaded });
-  const { state, reload } = record;
+  const { state } = record;
   const story = state.kind === "ready" ? state.value : null;
   const events = useMemo(
     () => (story ? storyEvents(story, messages, format) : []),
@@ -176,10 +177,20 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
   const [asked, setAsked] = useState<string | null>(null);
   const note = useNote();
   const onAsked = ({ approvalId: id }: { approvalId: string }) => setAsked(id);
-  const sendAgain = useDecision({ write: port.sendAgain, record: null, onDone: reload });
+  const sendAgain = useDecision({ write: port.sendAgain, record, version: null });
   const replace = useDecision({ write: port.replace, record, version: codesPrint(story) });
-  const askTwo = useDecision({ write: port.askSecond, record: null, onDone: onAsked });
-  const takeIn = useDecision({ write: port.askSecond, record: null, onDone: onAsked });
+  const askTwo = useDecision({
+    write: port.askSecond,
+    record,
+    version: null,
+    onDone: onAsked,
+  });
+  const takeIn = useDecision({
+    write: port.askSecond,
+    record,
+    version: null,
+    onDone: onAsked,
+  });
   const decisions: CodeDecisions = {
     chosen,
     choose: setChosen,
@@ -222,6 +233,15 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
               decision={replace}
               done={{ title: t("story.replace.done.title"), body: t("story.replace.done.body") }}
             />
+            {[askTwo, takeIn].map((decision, index) =>
+              decision.lost ? (
+                <DecisionNews
+                  key={index === 0 ? "code" : "care"}
+                  decision={decision}
+                  done={{ title: t("story.asked.title"), body: t("story.asked.body") }}
+                />
+              ) : null,
+            )}
             {open[0] ? (
               <Notice
                 tone="attention"
@@ -281,6 +301,7 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
               }}
               safe={t("story.ask.safe")}
               confirm={t("story.ask.confirm")}
+              lookAt="/approvals"
               onConfirm={() => {
                 const reason = note.checked();
                 if (reason !== null) {

@@ -106,6 +106,12 @@ describe("answering a request", () => {
     const dialog = within(await screen.findByRole("dialog"));
     await press(dialog.getByRole("button", { name: "Approve" }));
     expect(dialog.getByText("Someone else has to answer")).toBeTruthy();
+    expect(dialog.getAllByRole("button").map((one) => one.textContent)).toEqual(["Close"]);
+    expect(dialog.queryByRole("group", { name: "What will happen" })).toBeNull();
+    await press(dialog.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(approveButton()).toBeNull();
+    expect(screen.getByText(/^You asked for this, so someone else has to answer/)).toBeTruthy();
     expect(
       screen.queryByText("It is on the record with both names. Tell whoever asked."),
     ).toBeNull();
@@ -134,7 +140,35 @@ describe("answering a request", () => {
     await press(button("Approve"));
     const dialog = within(await screen.findByRole("dialog"));
     await press(dialog.getByRole("button", { name: "Approve" }));
-    expect(dialog.getByRole("button", { name: "See what happened" })).toBeTruthy();
+    expect(dialog.getAllByRole("button").map((one) => one.textContent)).toEqual([
+      "See what happened",
+      "Close",
+    ]);
+  });
+
+  test("closing the question after a lost answer looks at the record as well", async () => {
+    await open();
+    port.approve.mockRejectedValue(lost());
+    await press(button("Approve"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Approve" }));
+    const reads = port.load.mock.calls.length;
+    await press(dialog.getByRole("button", { name: "Close" }));
+    expect(port.load.mock.calls.length).toBe(reads + 1);
+    expect(await screen.findByText("It has not happened so far")).toBeTruthy();
+  });
+
+  test.each([
+    [refused(403, "missing_permission"), "You may no longer do this"],
+    [refused(401, "sign_in_again"), "Show that it is you first"],
+    [refused(429, "too_many", { retryAt: Date.now() + 60_000 }), "Too many steps in a short time"],
+  ])("a refusal that would only come again takes the button away: %s", async (failure, title) => {
+    await open();
+    port.approve.mockRejectedValue(failure);
+    await press(button("Approve"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Approve" }));
+    expect(dialog.getByText(title)).toBeTruthy();
     expect(dialog.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 });

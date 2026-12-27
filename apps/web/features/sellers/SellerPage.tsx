@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import { DetailList } from "../../components/DetailList";
 import { Notice } from "../../components/Notice";
 import { Section } from "../../components/Section";
+import { BigValue } from "../../components/staff/BigValue";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
 import { HiddenPhone } from "../../components/staff/HiddenPhone";
@@ -15,6 +16,7 @@ import { OffWhy } from "../../components/staff/OffWhy";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
+import { isRefusedAs } from "../../components/staff/trouble";
 import { useDecision } from "../../components/staff/useDecision";
 import { useNote } from "../../components/staff/useNote";
 import { useRecord } from "../../components/staff/useRecord";
@@ -184,15 +186,13 @@ function MayDo({ seller }: { seller: SellerDetails }) {
       <div className={styles.oldNew}>
         <div className={styles.value}>
           <span className={styles.quiet}>{t("seller.may.now")}</span>
-          <span className={styles.big}>
-            {t(status === "active" ? "seller.may.book" : "seller.may.nothing")}
-          </span>
+          <BigValue>{t(status === "active" ? "seller.may.book" : "seller.may.nothing")}</BigValue>
           {status === "active" ? <span>{inWords}</span> : null}
         </div>
         {status === "pending" || status === "suspended" ? (
           <div className={`${styles.value} ${styles.valueNew}`}>
             <span className={styles.quiet}>{t(`seller.may.after.${status}`)}</span>
-            <span className={styles.big}>{t("seller.may.book")}</span>
+            <BigValue>{t("seller.may.book")}</BigValue>
             <span>{inWords}</span>
           </div>
         ) : null}
@@ -228,7 +228,8 @@ export function SellerPage({ port, sellerId }: SellerPageProps) {
     >
       {(seller) => {
         const { id, version, status, papers, decisions } = seller;
-        const choices = offered[status].filter((one) => may(needs[one]));
+        const isOwn = isRefusedAs(deciding.problem, "own_organisation");
+        const choices = isOwn ? [] : offered[status].filter((one) => may(needs[one]));
         return (
           <>
             <DecisionNews
@@ -267,6 +268,7 @@ export function SellerPage({ port, sellerId }: SellerPageProps) {
               </div>
               <div className={styles.aside}>
                 <MayDo seller={seller} />
+                {isOwn ? <OffWhy>{t("staff.refused.own_organisation.body")}</OffWhy> : null}
                 {choices.length > 0 ? (
                   <Section title={t("seller.decide")}>
                     {status === "pending" && papers.length === 0 ? (

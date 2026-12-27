@@ -47,7 +47,7 @@ export function CodeButtons({ code, decisions }: { code: CodeRecord; decisions: 
           disabled={!online}
           onClick={() => {
             choose(code);
-            sendAgain.open();
+            sendAgain.openAbout(code.id);
           }}
         >
           {t("story.again")}
@@ -57,7 +57,7 @@ export function CodeButtons({ code, decisions }: { code: CodeRecord; decisions: 
         disabled={!online}
         onClick={() => {
           choose(code);
-          replace.open();
+          replace.openAbout(code.id);
         }}
       >
         {t("story.replace")}
@@ -134,11 +134,12 @@ export function CodeDialogs({
           ],
         }}
         safe={t("story.replace.safe")}
+        isNextStep={needsTwo}
         confirm={t(needsTwo ? "story.ask.confirm" : "story.replace.confirm")}
         onConfirm={() => {
           if (needsTwo) {
             replace.close();
-            askTwo.open();
+            askTwo.openAbout(code.id);
             return;
           }
           setIsMissing(why === null);
@@ -193,6 +194,7 @@ export function CodeDialogs({
         }}
         safe={t("story.ask.safe")}
         confirm={t("story.ask.confirm")}
+        lookAt="/approvals"
         onConfirm={() => {
           const typed = note.checked();
           if (typed === null) return;

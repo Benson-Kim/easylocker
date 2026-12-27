@@ -75,6 +75,9 @@ export const staffEn = {
   "staff.lost.same.title": "It has not happened so far",
   "staff.lost.same.body":
     "The record is as it was. You can decide again: the same decision is only ever made once.",
+  "staff.lost.notShown.title": "We still do not know",
+  "staff.lost.notShown.body":
+    "This page cannot show whether it happened. Open the same step again to repeat it. It happens once at most.",
   "staff.lost.stillUnknown.title": "We still do not know",
   "staff.lost.stillUnknown.body":
     "We could not reach our system. Look again before you do anything else.",
