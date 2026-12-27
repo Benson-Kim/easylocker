@@ -116,3 +116,9 @@ test("a person who leaves the shop goes off the phone, and what they recorded st
   expect(world.device.keys.values.has(`session.${MARY.id}`)).toBe(false);
   expect(app.text()).toContain("Rose Akinyi");
 });
+
+test("the badge is the shop's, whoever is on duty", async () => {
+  const app = onScreen(await sampleWorld({ shop: [MARY, ROSE] }));
+  await app.see("Here now");
+  expect(app.text()).toContain("MNMama Njeri Shop");
+});

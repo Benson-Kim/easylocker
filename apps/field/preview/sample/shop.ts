@@ -28,7 +28,7 @@ export const KEVIN = { kind: "RIDER", id: "rider-1", name: "Kevin Otieno" } as c
 
 export const PLACE_STATE: PlaceState = {
   status: "active",
-  space: { most: 60, used: 34, promised: 6, evidence: 1 },
+  space: { most: 60, used: 4, promised: 6, evidence: 1 },
   week: [0, 1, 2, 3, 4, 5].map(() => ({ opens: 480, closes: 1_200 })),
   special: [],
 };
@@ -111,7 +111,7 @@ export async function placeServer(address: string): Promise<Response> {
   if (path === "/locations") return Response.json({ items: [item], next_cursor: null });
   if (path === `/locations/${SHOP.id}`) return Response.json(item);
   if (path.endsWith("/occupancy")) {
-    const counts = { max_parcels: 60, occupied: 34, reserved: 6, evidence: 1 };
+    const counts = { max_parcels: 60, occupied: 4, reserved: 6, evidence: 1 };
     return Response.json({ status: "active", ...counts });
   }
   if (path.endsWith("/opening-hours")) {

@@ -11,6 +11,14 @@ export function inGroups(trackingNumber: string): string {
   return trackingNumber.replace(/^(\d{4})(\d{4})(\d{5})$/, "$1 $2 $3");
 }
 
+/** The badge on the first pages: the rider's, or the shop's whoever is on duty. */
+export const initialsOf = (name: string) =>
+  name
+    .split(" ")
+    .map((part) => part.charAt(0))
+    .slice(0, 2)
+    .join("");
+
 export function useWhen() {
   const { times } = useText();
   const { now } = Shell.use();

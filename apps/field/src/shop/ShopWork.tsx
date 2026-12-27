@@ -10,6 +10,7 @@ import { RoleContext, useText } from "../i18n/translate";
 import { type WhyAsk, WhoIsHere } from "../screens/shop/people";
 import type { Session } from "../server/session";
 import { SHOP_TABS, type ShopTab } from "../ui/field";
+import { initialsOf } from "../ui/parts";
 import type { ShellState } from "../ui/shell";
 import { ShopBattery, ShopPage } from "./flows/Pages";
 import { isSameDay } from "./closing";
@@ -55,7 +56,7 @@ function Counter(props: Props) {
   return (
     <Frame
       {...props}
-      shell={{ ...props.shell, tabs: SHOP_TABS }}
+      shell={{ ...props.shell, tabs: SHOP_TABS, initials: initialsOf(desk.place.name) }}
       duty={{ words, route: { name: "duty" } }}
       home={HOME}
       routes={ROUTES}

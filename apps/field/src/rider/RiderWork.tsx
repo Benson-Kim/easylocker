@@ -5,6 +5,7 @@ import type { Route } from "../navigation/stack";
 import type { RiderTab } from "../ui/field";
 import type { ShellState } from "../ui/shell";
 import { BatteryPage, Page } from "./flows/Pages";
+import { initialsOf } from "../ui/parts";
 import type { RiderDesk } from "./riderDesk";
 
 const HOME: Route = { name: "today" };
@@ -52,10 +53,3 @@ export function RiderWork(
     />
   );
 }
-
-export const initialsOf = (name: string) =>
-  name
-    .split(" ")
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join("");

@@ -12,6 +12,7 @@ import { EVIDENCE } from "../src/shop/shelves";
 import type { Translate } from "../src/i18n/translate";
 import { Button } from "../src/ui/basics";
 import { Square } from "../src/ui/square";
+import { initialsOf } from "../src/ui/parts";
 import { SHOP_TABS } from "../src/ui/field";
 import { answered, NOT_AVAILABLE } from "../src/work/answer";
 import type { Custody } from "../src/work/parcelBook";
@@ -83,12 +84,12 @@ const place = answered(PLACE_STATE, NOW);
 
 const today: counter.ShopTodayProps = {
   name: SHOP.name,
-  here: 34,
+  here: all.length,
   noShelf: 0,
   expected: 6,
   holds: [],
   late: 1,
-  lastDay: 2,
+  lastDay: 1,
   unconfirmed: 0,
   refused: [],
   notFound: [],
@@ -183,6 +184,7 @@ const passing = {
 /** What the frame has on a shop's phone and not on a rider's. */
 export const shopShell = (t: Translate) => ({
   tabs: SHOP_TABS,
+  initials: initialsOf(SHOP.name),
   duty: { words: t("duty.serving", { name: MARY.name }), onChange: no },
 });
 
@@ -484,7 +486,7 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
     <closing.DayClosed
       atMs={at(19, 55)}
       by={MARY.name}
-      here={33}
+      here={all.length}
       unconfirmed={4}
       lost={1}
       notSent={2}
