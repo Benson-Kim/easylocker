@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -306,6 +306,18 @@ describe("what the person may do", () => {
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.queryByText(/refund|back, the same way/i) !== null).toBe(words !== null);
     if (words) expect(dialog.getByText(words)).toBeTruthy();
+  });
+
+  test("a note that is too long is kept, said to be so, and not sent", async () => {
+    const dialog = await openCancel();
+    await press(dialog.getAllByRole("radio")[0] as HTMLElement);
+    const note = dialog.getByRole<HTMLTextAreaElement>("textbox");
+    fireEvent.change(note, { target: { value: "x".repeat(503) } });
+    expect(note.value).toHaveLength(503);
+    expect(dialog.getByText("3 characters too many")).toBeTruthy();
+    await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
+    expect(port.cancel).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(note);
   });
 
   test("cancelling states the consequence before anything is sent", async () => {

@@ -1,3 +1,4 @@
+import { isTooLong, LONGEST } from "../../lib/format/limits";
 import { normalisePhone } from "@easylocker/rules";
 
 import type { DetailItem } from "../../components/DetailList";
@@ -100,6 +101,9 @@ export function problemsIn(form: ContactForm, base: OrganisationDetails): Contac
   const email = form.email.trim();
   if (changed.includes("email") && email !== "" && !EMAIL.test(email)) {
     problems.email = "signIn.problem.email";
+  }
+  if (changed.includes("address") && isTooLong(form.address, LONGEST.address)) {
+    problems.address = "field.tooLong";
   }
   return problems;
 }

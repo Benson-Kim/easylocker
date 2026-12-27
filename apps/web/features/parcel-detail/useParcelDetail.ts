@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "../../lib/api/useMutation";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatMoney } from "../../lib/format/values";
+import { isTooLong, LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useLoad } from "../../lib/useLoad";
 import { actionProblem, needsReload, parcelScreen } from "./model";
@@ -138,6 +139,7 @@ export function useParcelDetail(options: ParcelDetailOptions) {
         const { id, version } = parcel;
         if (open === "return") void giveBack.run({ parcelId: id, version });
         else if (reason === null) setIsReasonMissing(true);
+        else if (isTooLong(note, LONGEST.note)) return;
         else void cancel.run({ parcelId: id, version, reason, note: note.trim() });
       },
     },

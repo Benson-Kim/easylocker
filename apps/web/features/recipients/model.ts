@@ -1,3 +1,4 @@
+import { isTooLong, LONGEST } from "../../lib/format/limits";
 import { normalisePhone } from "@easylocker/rules";
 
 import type { MutationState } from "../../lib/api/useMutation";
@@ -90,6 +91,7 @@ const hasAddress = ({ area, address, landmark }: RecipientForm) =>
 export function problemsIn(form: RecipientForm, areas: readonly string[] | null): FormProblems {
   const problems: FormProblems = {};
   if (form.name.trim() === "") problems.name = "book.problem.name";
+  else if (isTooLong(form.name, LONGEST.recipientName)) problems.name = "field.tooLong";
   const phone = phoneOf(form.phone);
   if (phone === null) problems.phone = "book.problem.phone";
   else if (phoneOf(form.phoneAgain) !== phone) problems.phoneAgain = "book.problem.phoneAgain";
@@ -99,6 +101,8 @@ export function problemsIn(form: RecipientForm, areas: readonly string[] | null)
     if (form.area.trim() === "") problems.area = "book.problem.toArea";
     else if (listedArea(form.area, areas) === null) problems.area = "book.problem.unknownArea";
     if (form.address.trim().length < SHORTEST_ADDRESS) problems.address = "book.problem.address";
+    else if (isTooLong(form.address, LONGEST.address)) problems.address = "field.tooLong";
+    if (isTooLong(form.landmark, LONGEST.landmark)) problems.landmark = "field.tooLong";
   }
   return problems;
 }

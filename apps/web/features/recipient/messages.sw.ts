@@ -834,6 +834,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "report.what.missing": "Tuambie kwa maneno machache nini kilitokea.",
   photos: "Picha",
   "photos.optional": "(si lazima, hadi {count})",
+  tooLong: "Isizidi herufi {longest}. Zimezidi {more}, na hakuna kilichokatwa.",
   "photos.large": "Picha hii ni kubwa mno kutumwa",
   "photos.large.body": "{name} haikuongezwa. Chagua ndogo zaidi, au tuma bila hiyo.",
   "photos.many": "Unaweza kutuma hadi picha {count}",

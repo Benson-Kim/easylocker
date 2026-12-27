@@ -373,6 +373,9 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "signIn.forgotten.action": "Tumia msimbo",
   "signIn.help":
     "Ukikosea mara kadhaa, kuingia kunasimama kwa muda. Kama bado huwezi kuingia, mwulize msimamizi wa shirika lako.",
+  "field.tooLong": "Isizidi herufi {longest}. Fupisha ili uendelee.",
+  "field.tooMany.one": "Herufi {count} imezidi",
+  "field.tooMany.other": "Herufi {count} zimezidi",
   "signIn.problem.email": "Andika barua pepe, kama vile name@example.com.",
   "signIn.problem.password": "Andika nenosiri lako.",
   "signIn.problem.phone":

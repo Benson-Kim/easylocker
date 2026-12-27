@@ -14,6 +14,7 @@ import { BackLink, PageHeader } from "../../components/PageHeader";
 import { SignInAgain } from "../../components/SignInAgain";
 import { WriteProblem } from "../../components/WriteProblem";
 import { phoneInField } from "../../lib/format/phone";
+import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
 import { type ContactForm, formOf, partLabels, partWords } from "./model";
@@ -89,12 +90,16 @@ function Inputs({ workflow }: { workflow: Workflow }) {
           />
         )}
       </Field>
-      <Field label={t("recipients.address")} hint={t("register.address.hint")}>
+      <Field
+        label={t("recipients.address")}
+        hint={t("register.address.hint")}
+        problem={problems.address && t(problems.address)}
+        limit={{ value: form.address, longest: LONGEST.address }}
+      >
         {(control) => (
           <Input.TextArea
             {...control}
             rows={3}
-            maxLength={500}
             disabled={isBusy}
             value={form.address}
             onChange={(event) => change("address", event.target.value)}

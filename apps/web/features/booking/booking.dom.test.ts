@@ -294,6 +294,26 @@ describe("the browser's own Back and Forward", () => {
     expect(field("Recipient’s name").value).toBe(doorForm.name);
   });
 
+  test.each([
+    ["Address", { address: `Kapsoya, ${"past the church, ".repeat(40)}green gate` }, 500],
+    ["What is inside", { contents: `${"2 dresses, ".repeat(30)}belt` }, 200],
+  ])("keep every word that was pasted into %s, and wait until it fits", async (_, form, most) => {
+    const [name, value = ""] = Object.entries(form)[0] ?? [];
+    open(draftOf({ ...doorForm, ...form }));
+    const box = screen.getByDisplayValue(value);
+    expect(box.getAttribute("maxlength")).toBeNull();
+    expect(screen.getByText(`Keep this to ${most} characters. Shorten it to go on.`)).toBeTruthy();
+    const more = value.trim().length - most;
+    expect(screen.getByText(`${more} characters too many`)).toBeTruthy();
+    await screen.findByRole("radio", { name: /Next day/ });
+    await press(button("Check the booking"));
+    expect(screen.queryByRole("heading", { name: "Check and confirm" })).toBeNull();
+    expect(box.getAttribute("aria-invalid"), name).toBe("true");
+    fireEvent.change(box, { target: { value: "Short enough now" } });
+    expect(screen.queryByText(/too many/)).toBeNull();
+    await toReview();
+  });
+
   test("lead from the review back to the form on a wide screen", async () => {
     open();
     await toReview();

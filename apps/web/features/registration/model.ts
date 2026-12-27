@@ -1,3 +1,4 @@
+import { isTooLong, LONGEST } from "../../lib/format/limits";
 import { normaliseIdentifier, normalisePhone } from "@easylocker/rules";
 
 import type { MutationState } from "../../lib/api/useMutation";
@@ -41,6 +42,7 @@ export function problemsIn(form: SellerForm): SellerProblems {
   const problems: SellerProblems = {};
   const isBusiness = form.legalType === "business";
   if (isBlank(form.name)) problems.name = "register.problem.name";
+  else if (isTooLong(form.name, LONGEST.organisationName)) problems.name = "field.tooLong";
   if (normalisePhone(form.phone, DEFAULT_COUNTRY) === null) {
     problems.phone = "signIn.problem.phone";
   }
@@ -52,6 +54,9 @@ export function problemsIn(form: SellerForm): SellerProblems {
     problems.taxNumber = "register.problem.taxNumber";
   }
   if (isBusiness && isBlank(form.address)) problems.address = "register.problem.address";
+  else if (isBusiness && isTooLong(form.address, LONGEST.address)) {
+    problems.address = "field.tooLong";
+  }
   return problems;
 }
 

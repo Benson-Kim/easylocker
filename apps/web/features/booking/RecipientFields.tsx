@@ -10,6 +10,7 @@ import { PartFailed } from "../../components/PartFailed";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { formatPhone, phoneInField } from "../../lib/format/phone";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useIsWide } from "../../theme/useIsWide";
 import styles from "./Booking.module.css";
@@ -175,7 +176,13 @@ export interface RecipientSectionProps {
 }
 
 const fields = [
-  { name: "name", label: "book.name", type: "text", autoComplete: "off", maxLength: 120 },
+  {
+    name: "name",
+    label: "book.name",
+    type: "text",
+    autoComplete: "off",
+    longest: LONGEST.recipientName,
+  },
   {
     name: "phone",
     label: "book.phone",
@@ -212,7 +219,7 @@ export function RecipientFields({ workflow, port, access }: RecipientSectionProp
           <Picker port={port} onPick={(recipient) => setForm(withRecipient(form, recipient))} />
         </div>
       ) : null}
-      {fields.map(({ name, label, type, autoComplete, maxLength, ...rest }) => {
+      {fields.map(({ name, label, type, autoComplete, ...rest }) => {
         const problem = problems[name];
         return (
           <Field
@@ -220,13 +227,14 @@ export function RecipientFields({ workflow, port, access }: RecipientSectionProp
             label={t(label)}
             hint={"hint" in rest ? t(rest.hint) : undefined}
             problem={problem && t(problem)}
+            {...("longest" in rest ? { limit: { value: form[name], longest: rest.longest } } : {})}
           >
             {(control) => (
               <Input
                 {...control}
                 type={type}
                 autoComplete={autoComplete}
-                maxLength={maxLength}
+                maxLength={"maxLength" in rest ? rest.maxLength : undefined}
                 value={type === "tel" ? phoneInField(form[name]) : form[name]}
                 onChange={(event) => change({ [name]: event.target.value })}
               />

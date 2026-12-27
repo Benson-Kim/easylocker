@@ -10,6 +10,7 @@ import { Notice } from "../../components/Notice";
 import { OfflineNote } from "../../components/OfflineNote";
 import { StepBack, StepHeader } from "../../components/StepHeader";
 import { WriteProblem } from "../../components/WriteProblem";
+import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { PublicPage } from "../shell/PublicPage";
 import type { SellerField } from "./model";
@@ -59,12 +60,18 @@ interface TextField {
   type?: string;
   /** These are the person's own details, which their phone already knows. */
   autoComplete: string;
-  maxLength: number;
+  maxLength?: number;
+  longest?: number;
 }
 
 const fields: Record<LegalType, readonly TextField[]> = {
   individual: [
-    { name: "name", label: "register.name.individual", autoComplete: "name", maxLength: 200 },
+    {
+      name: "name",
+      label: "register.name.individual",
+      autoComplete: "name",
+      longest: LONGEST.organisationName,
+    },
     {
       name: "phone",
       label: "signIn.phone",
@@ -83,7 +90,12 @@ const fields: Record<LegalType, readonly TextField[]> = {
     { name: "taxNumber", label: "register.taxNumber.optional", autoComplete: "off", maxLength: 30 },
   ],
   business: [
-    { name: "name", label: "register.name.business", autoComplete: "organization", maxLength: 200 },
+    {
+      name: "name",
+      label: "register.name.business",
+      autoComplete: "organization",
+      longest: LONGEST.organisationName,
+    },
     { name: "taxNumber", label: "register.taxNumber", autoComplete: "off", maxLength: 30 },
     {
       name: "phone",
@@ -105,7 +117,7 @@ const fields: Record<LegalType, readonly TextField[]> = {
       label: "book.address",
       hint: "register.address.hint",
       autoComplete: "street-address",
-      maxLength: 500,
+      longest: LONGEST.address,
     },
   ],
 };
@@ -114,10 +126,16 @@ function DetailFields({ workflow }: { workflow: RegisterWorkflow }) {
   const { form, problems, isBusy, change } = workflow;
   const { t } = useLanguage();
   return fields[form.legalType].map(
-    ({ name, label, hint, type = "text", autoComplete, maxLength }) => {
+    ({ name, label, hint, type = "text", autoComplete, maxLength, longest }) => {
       const problem = problems[name];
       return (
-        <Field key={name} label={t(label)} hint={hint && t(hint)} problem={problem && t(problem)}>
+        <Field
+          key={name}
+          label={t(label)}
+          hint={hint && t(hint)}
+          problem={problem && t(problem)}
+          {...(longest ? { limit: { value: form[name], longest } } : {})}
+        >
           {(control) => (
             <Input
               {...control}

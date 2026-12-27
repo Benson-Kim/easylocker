@@ -131,3 +131,9 @@
 .finished:focus {
   outline: none;
 }
+
+.dialogFields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-sm);
+}

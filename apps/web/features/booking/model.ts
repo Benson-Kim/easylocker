@@ -1,3 +1,4 @@
+import { isTooLong, LONGEST } from "../../lib/format/limits";
 import { type FitProblem, fitProblems, normalisePhone, type ParcelSize } from "@easylocker/rules";
 
 import { typedAmount, typedMeasure } from "../../lib/format/amount";
@@ -240,10 +241,13 @@ function typedSide(form: BookingForm, name: keyof Sides): MessageKey | null {
   return hasTypedSize(form) && side(form[name]) === null ? "book.problem.side" : null;
 }
 
+const tooLong = (text: string, longest: number): MessageKey | null =>
+  isTooLong(text, longest) ? "field.tooLong" : null;
+
 type Check = (form: BookingForm, rules: BookingRules) => MessageKey | null;
 
 const checks: Record<Field, Check> = {
-  name: ({ name }) => (isBlank(name) ? "book.problem.name" : null),
+  name: ({ name }) => (isBlank(name) ? "book.problem.name" : tooLong(name, LONGEST.recipientName)),
   phone: ({ phone }) => (phoneOf(phone) === null ? "book.problem.phone" : null),
   phoneAgain: ({ phone, phoneAgain }) =>
     phoneOf(phoneAgain) !== phoneOf(phone) ? "book.problem.phoneAgain" : null,
@@ -260,7 +264,10 @@ const checks: Record<Field, Check> = {
     if ((typedMeasure(weightKg, G_PER_KG) ?? 0) > HEAVIEST_G) return "book.problem.tooHeavy";
     return weight(weightKg) === null ? "book.problem.weight" : null;
   },
-  contents: ({ contents }) => (isBlank(contents) ? "book.problem.contents" : null),
+  contents: ({ contents }) => {
+    if (isBlank(contents)) return "book.problem.contents";
+    return tooLong(contents, LONGEST.contents);
+  },
   declaredValue: ({ declaredValue }) => {
     if (isBlank(declaredValue)) return "book.problem.declaredValue";
     return typedAmount(declaredValue) === null ? "book.problem.amount" : null;
@@ -279,9 +286,12 @@ const checks: Record<Field, Check> = {
     if (isBlank(toArea)) return "book.problem.toArea";
     return isKnownArea(toArea, rules) ? null : "book.problem.unknownArea";
   },
-  address: ({ kind, address }) =>
-    kind === "DOOR" && address.trim().length < SHORTEST_ADDRESS ? "book.problem.address" : null,
-  landmark: () => null,
+  address: ({ kind, address }) => {
+    if (kind !== "DOOR") return null;
+    if (address.trim().length < SHORTEST_ADDRESS) return "book.problem.address";
+    return tooLong(address, LONGEST.address);
+  },
+  landmark: ({ kind, landmark }) => (kind === "DOOR" ? tooLong(landmark, LONGEST.landmark) : null),
   place: (form) => {
     if (form.kind === "DOOR") return null;
     if (!form.place) return "book.problem.place";
@@ -313,11 +323,13 @@ export function problemsIn(
 export type AddressValues = Record<"area" | "text" | "landmark", string>;
 export type AddressProblems = Partial<Record<keyof AddressValues, MessageKey>>;
 
-export function addressProblems({ area, text }: AddressValues, rules: BookingRules) {
+export function addressProblems({ area, text, landmark }: AddressValues, rules: BookingRules) {
   const problems: AddressProblems = {};
   if (isBlank(area)) problems.area = "book.problem.fromArea";
   else if (!isKnownArea(area, rules)) problems.area = "book.problem.unknownArea";
   if (text.trim().length < SHORTEST_ADDRESS) problems.text = "book.problem.address";
+  else if (isTooLong(text, LONGEST.address)) problems.text = "field.tooLong";
+  if (isTooLong(landmark, LONGEST.landmark)) problems.landmark = "field.tooLong";
   return problems;
 }
 

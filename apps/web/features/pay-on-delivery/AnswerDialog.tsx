@@ -8,6 +8,7 @@ import { ProblemText } from "../../components/ProblemText";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { WriteProblem } from "../../components/WriteProblem";
 import { formatMoney, formatTrackingNumber } from "../../lib/format/values";
+import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { tillWords } from "./model";
 import styles from "./PayOnDelivery.module.css";
@@ -52,11 +53,11 @@ function WaiveFields(props: Dialog) {
           <Field
             label={t(reason === "OTHER" ? "payOnDelivery.waive.why" : "payOnDelivery.waive.note")}
             problem={missing === "note" ? t("payOnDelivery.waive.noteNeeded") : null}
+            limit={{ value: note, longest: LONGEST.note }}
           >
             {(control) => (
               <Input.TextArea
                 {...control}
-                maxLength={500}
                 rows={2}
                 disabled={isFixed}
                 value={note}

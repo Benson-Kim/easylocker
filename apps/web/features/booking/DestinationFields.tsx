@@ -6,6 +6,7 @@ import { useId } from "react";
 import { Choice } from "../../components/Choice";
 import { Field } from "../../components/Field";
 import { ProblemText } from "../../components/ProblemText";
+import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
 import { CollectionAddressFields } from "./CollectionAddressFields";
@@ -23,24 +24,29 @@ const KINDS = [
 ] as const;
 
 const doorFields = [
-  { name: "toArea", label: "book.toArea", hint: "book.toArea.hint", maxLength: 120 },
-  { name: "address", label: "book.address", hint: "book.address.hint", maxLength: 500 },
-  { name: "landmark", label: "book.landmark", hint: undefined, maxLength: 200 },
+  { name: "toArea", label: "book.toArea", hint: "book.toArea.hint", longest: 200 },
+  { name: "address", label: "book.address", hint: "book.address.hint", longest: LONGEST.address },
+  { name: "landmark", label: "book.landmark", hint: undefined, longest: LONGEST.landmark },
 ] as const;
 
 function DoorFields({ workflow, areaList }: { workflow: BookingWorkflow; areaList: string }) {
   const { form, problems, change } = workflow;
   const { t } = useLanguage();
-  return doorFields.map(({ name, label, hint, maxLength }) => {
+  return doorFields.map(({ name, label, hint, longest }) => {
     const problem = problems[name];
     return (
-      <Field key={name} label={t(label)} hint={hint && t(hint)} problem={problem && t(problem)}>
+      <Field
+        key={name}
+        label={t(label)}
+        hint={hint && t(hint)}
+        problem={problem && t(problem)}
+        limit={{ value: form[name], longest }}
+      >
         {(control) => (
           <Input
             {...control}
             {...(name === "toArea" ? { list: areaList } : {})}
             autoComplete="off"
-            maxLength={maxLength}
             value={form[name]}
             onChange={(event) => change({ [name]: event.target.value })}
           />

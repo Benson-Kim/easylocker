@@ -16,6 +16,7 @@ import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { WriteProblem } from "../../components/WriteProblem";
 import { phoneInField } from "../../lib/format/phone";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
 import { formOf, partOf, type RecipientForm } from "./model";
@@ -23,7 +24,7 @@ import styles from "./Recipients.module.css";
 import type { RecipientClash, RecipientFormWorkflow } from "./useRecipientForm";
 
 const fields = [
-  { name: "name", label: "parcel.recipient.name", type: "text", maxLength: 120 },
+  { name: "name", label: "parcel.recipient.name", type: "text", longest: LONGEST.recipientName },
   {
     name: "phone",
     label: "signIn.phone",
@@ -36,9 +37,9 @@ const fields = [
 ] as const;
 
 const addressFields = [
-  { name: "area", label: "book.place.area", maxLength: 120, hint: "book.toArea.hint" },
-  { name: "address", label: "book.address", maxLength: 500, hint: "book.address.hint" },
-  { name: "landmark", label: "recipients.landmark", maxLength: 200 },
+  { name: "area", label: "book.place.area", longest: 200, hint: "book.toArea.hint" },
+  { name: "address", label: "book.address", longest: LONGEST.address, hint: "book.address.hint" },
+  { name: "landmark", label: "recipients.landmark", longest: LONGEST.landmark },
 ] as const;
 
 type Workflow = RecipientFormWorkflow & { form: RecipientForm };
@@ -55,7 +56,7 @@ function Inputs({ workflow }: { workflow: Workflow }) {
           <option key={area} value={area} />
         ))}
       </datalist>
-      {shown.map(({ name, label, type, maxLength, ...rest }) => {
+      {shown.map(({ name, label, type, ...rest }) => {
         const problem = problems[name];
         return (
           <Field
@@ -63,13 +64,14 @@ function Inputs({ workflow }: { workflow: Workflow }) {
             label={t(label)}
             hint={"hint" in rest ? t(rest.hint) : undefined}
             problem={problem && t(problem)}
+            {...("longest" in rest ? { limit: { value: form[name], longest: rest.longest } } : {})}
           >
             {(control) => (
               <Input
                 {...control}
                 type={type}
                 autoComplete="off"
-                maxLength={maxLength}
+                maxLength={"maxLength" in rest ? rest.maxLength : undefined}
                 disabled={isBusy}
                 value={type === "tel" ? phoneInField(form[name]) : form[name]}
                 onChange={(event) => change(name, event.target.value)}
@@ -80,7 +82,7 @@ function Inputs({ workflow }: { workflow: Workflow }) {
       })}
       <fieldset className={styles.group} disabled={isBusy}>
         <legend className={styles.legend}>{t("recipients.addressOptional")}</legend>
-        {addressFields.map(({ name, label, maxLength, ...rest }) => {
+        {addressFields.map(({ name, label, longest, ...rest }) => {
           const problem = problems[name];
           return (
             <Field
@@ -88,13 +90,13 @@ function Inputs({ workflow }: { workflow: Workflow }) {
               label={t(label)}
               hint={"hint" in rest ? t(rest.hint) : undefined}
               problem={problem && t(problem)}
+              limit={{ value: form[name], longest }}
             >
               {(control) => (
                 <Input
                   {...control}
                   {...(name === "area" ? { list: areaList } : {})}
                   autoComplete="off"
-                  maxLength={maxLength}
                   value={form[name]}
                   onChange={(event) => change(name, event.target.value)}
                 />

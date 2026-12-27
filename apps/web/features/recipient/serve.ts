@@ -1,6 +1,7 @@
+import { excess } from "../../lib/format/limits";
 import type { Language } from "../../lib/i18n/translate";
 import { failurePage } from "./failures";
-import type { AnyPage, Form, Outcome, Shown } from "./page";
+import { type AnyPage, type Form, type Outcome, type Shown, wrong } from "./page";
 import { pages } from "./pages";
 import { lockedPage, prove } from "./pages/find";
 import { checkPage, otherPhonePage } from "./pages/otherPhone";
@@ -42,6 +43,10 @@ export type Answer =
 const STANDINGS: readonly Standing[] = ["nobody", "link", "reader", "owner"];
 const isEnough = (has: Standing, needs: Standing) =>
   STANDINGS.indexOf(has) >= STANDINGS.indexOf(needs);
+
+/** The boxes people write or paste into. What is too long comes back whole, to be shortened. */
+const LONG_TEXTS = ["words", "near", "spot"];
+export const LONGEST_TEXT = 1_000;
 
 const PROOFS = ["show", "goOn"];
 
@@ -100,6 +105,11 @@ async function act(page: AnyPage, posted: Posted, view: View, port: RecipientPor
   const { action, form, key } = posted;
   const asked = { port, form, key, view };
   if (PROOFS.includes(action)) return prove(asked, page.id);
+  const { words } = view;
+  for (const name of LONG_TEXTS) {
+    const more = excess(form.text(name).replaceAll("\r\n", "\n"), LONGEST_TEXT);
+    if (more > 0) return wrong(name, words.t("tooLong", { longest: LONGEST_TEXT, more }));
+  }
   const run = page.acts?.[action];
   return run ? await run(asked) : ({ go: page.id } satisfies Outcome);
 }

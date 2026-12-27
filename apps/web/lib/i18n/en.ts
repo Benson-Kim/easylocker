@@ -368,6 +368,9 @@ export const en = {
   "signIn.forgotten.action": "Use a code",
   "signIn.help":
     "After several wrong tries, sign-in stops for a while. If you still cannot get in, ask an administrator of your organisation.",
+  "field.tooLong": "Keep this to {longest} characters. Shorten it to go on.",
+  "field.tooMany.one": "{count} character too many",
+  "field.tooMany.other": "{count} characters too many",
   "signIn.problem.email": "Type an email address, such as name@example.com.",
   "signIn.problem.password": "Type your password.",
   "signIn.problem.phone": "Type a mobile number, such as 0712 345 678. We send an SMS to it.",

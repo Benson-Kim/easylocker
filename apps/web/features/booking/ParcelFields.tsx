@@ -7,6 +7,7 @@ import { useId, useState } from "react";
 import { Field } from "../../components/Field";
 import { ProblemText } from "../../components/ProblemText";
 import { formatSides, formatWeight, sizeWords, weightWords } from "../../lib/format/parcel";
+import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { MessageKey } from "../../lib/i18n/translate";
 import {
@@ -232,11 +233,14 @@ export function ParcelFields({ workflow }: { workflow: BookingWorkflow }) {
   return (
     <div className={styles.fields}>
       <SizeFields workflow={workflow} />
-      <Field label={t("book.contents")} problem={problems.contents && t(problems.contents)}>
+      <Field
+        label={t("book.contents")}
+        problem={problems.contents && t(problems.contents)}
+        limit={{ value: form.contents, longest: LONGEST.contents }}
+      >
         {(control) => (
           <Input
             {...control}
-            maxLength={200}
             value={form.contents}
             onChange={(event) => change({ contents: event.target.value })}
           />

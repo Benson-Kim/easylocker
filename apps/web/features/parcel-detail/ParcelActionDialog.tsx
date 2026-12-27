@@ -6,6 +6,7 @@ import { useEffect, useId, useRef } from "react";
 import { Field } from "../../components/Field";
 import { ProblemText } from "../../components/ProblemText";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
+import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { ProblemNotice } from "./ProblemNotice";
 import styles from "./ParcelDetail.module.css";
@@ -42,11 +43,10 @@ function CancelFields(props: Dialog) {
           <ProblemText id={problemId}>{t("cancel.problem.reason")}</ProblemText>
         ) : null}
       </fieldset>
-      <Field label={t("cancel.note")}>
+      <Field label={t("cancel.note")} limit={{ value: note, longest: LONGEST.note }}>
         {(control) => (
           <Input.TextArea
             {...control}
-            maxLength={500}
             rows={2}
             disabled={isBusy}
             value={note}
@@ -67,6 +67,11 @@ export interface ParcelActionDialogProps {
 export function ParcelActionDialog({ dialog, action, onClosed }: ParcelActionDialogProps) {
   const { t } = useLanguage();
   const keep = useRef<HTMLButtonElement>(null);
+  const fields = useRef<HTMLDivElement>(null);
+  const confirm = () => {
+    dialog.confirm();
+    fields.current?.querySelector<HTMLElement>("textarea[aria-invalid=true]")?.focus();
+  };
   const { problem, isBusy, isStillPossible, refund } = dialog;
   return (
     <ResponsiveDialog
@@ -81,13 +86,17 @@ export function ParcelActionDialog({ dialog, action, onClosed }: ParcelActionDia
         <p>{t("cancel.refund", { amount: refund })}</p>
       ) : null}
       {problem ? <ProblemNotice problem={problem} /> : null}
-      {action === "cancel" && isStillPossible ? <CancelFields {...dialog} /> : null}
+      {action === "cancel" && isStillPossible ? (
+        <div ref={fields} className={styles.dialogFields}>
+          <CancelFields {...dialog} />
+        </div>
+      ) : null}
       <div className={styles.dialogActions}>
         <Button ref={keep} type="primary" onClick={dialog.close}>
           {t(isStillPossible ? `${action}.keep` : "action.close")}
         </Button>
         {isStillPossible ? (
-          <Button danger loading={isBusy} onClick={dialog.confirm}>
+          <Button danger loading={isBusy} onClick={confirm}>
             {t(problem?.kind === "unknown" ? "parcel.action.checkAgain" : `${action}.confirm`)}
           </Button>
         ) : null}

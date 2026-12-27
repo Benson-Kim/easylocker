@@ -398,6 +398,26 @@ describe("a picture of the rider", () => {
   });
 });
 
+test("words that are too long come back whole, with how many are too many", async () => {
+  const sendReport = vi.fn<RecipientPort["sendReport"]>();
+  const reporting = () =>
+    Promise.resolve({
+      open: null,
+      seller: "Njeri Fabrics",
+      handedOver: null,
+      daysSinceCollected: null,
+    });
+  const said = `${"torn ".repeat(200)}at the end`;
+  const { html } = await open("report", {
+    port: as("owner", { reporting, sendReport }),
+    fields: { do: "send", key: "k", kind: "OTHER", words: said },
+  });
+  expect(sendReport).not.toHaveBeenCalled();
+  expect(html).toContain(`${said}</textarea>`);
+  expect(html).not.toContain("maxLength");
+  expect(words(html)).toContain("Keep this to 1000 characters. It has 10 too many");
+});
+
 describe("every answer", () => {
   test("is kept by no cache and listed by no search engine", async () => {
     const drawn = await open("find");

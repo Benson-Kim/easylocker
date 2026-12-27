@@ -822,6 +822,7 @@ export const messagesEn = {
   "report.what.missing": "Tell us in a few words what happened.",
   photos: "Photos",
   "photos.optional": "(optional, up to {count})",
+  tooLong: "Keep this to {longest} characters. It has {more} too many, and nothing was cut.",
   "photos.large": "This photo is too large to send",
   "photos.large.body": "{name} was not added. Choose a smaller one, or send without it.",
   "photos.many": "You can send up to {count} photos",

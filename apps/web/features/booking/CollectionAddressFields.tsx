@@ -5,6 +5,7 @@ import { useId } from "react";
 
 import { Field } from "../../components/Field";
 import { ProblemText } from "../../components/ProblemText";
+import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
 import type { BookingPort } from "./port";
@@ -12,9 +13,19 @@ import type { BookingWorkflow } from "./useBooking";
 import { useCollectionAddress } from "./useCollectionAddress";
 
 const fields = [
-  { name: "area", label: "book.collection.area", hint: "book.fromArea.hint", maxLength: 120 },
-  { name: "text", label: "book.collection.text", hint: "book.address.hint", maxLength: 500 },
-  { name: "landmark", label: "book.collection.landmark", hint: undefined, maxLength: 200 },
+  { name: "area", label: "book.collection.area", hint: "book.fromArea.hint", longest: 200 },
+  {
+    name: "text",
+    label: "book.collection.text",
+    hint: "book.address.hint",
+    longest: LONGEST.address,
+  },
+  {
+    name: "landmark",
+    label: "book.collection.landmark",
+    hint: undefined,
+    longest: LONGEST.landmark,
+  },
 ] as const;
 
 export interface CollectionAddressFieldsProps {
@@ -39,16 +50,21 @@ function Form({ editor, areaList }: { editor: Editor; areaList: string }) {
         save();
       }}
     >
-      {fields.map(({ name, label, hint, maxLength }) => {
+      {fields.map(({ name, label, hint, longest }) => {
         const problem = problems[name];
         return (
-          <Field key={name} label={t(label)} hint={hint && t(hint)} problem={problem && t(problem)}>
+          <Field
+            key={name}
+            label={t(label)}
+            hint={hint && t(hint)}
+            problem={problem && t(problem)}
+            limit={{ value: values?.[name] ?? "", longest }}
+          >
             {(control) => (
               <Input
                 {...control}
                 {...(name === "area" ? { list: areaList } : {})}
                 autoComplete="off"
-                maxLength={maxLength}
                 value={values?.[name] ?? ""}
                 onChange={(event) => change({ [name]: event.target.value })}
               />

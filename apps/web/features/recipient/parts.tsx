@@ -315,12 +315,10 @@ export function TextBox(field: FieldProps) {
   const { wrong, value, control } = describe(field);
   return (
     <FieldFrame {...field} wrong={wrong}>
-      <textarea {...control} rows={3} maxLength={LONGEST_TEXT} defaultValue={value} />
+      <textarea {...control} rows={3} defaultValue={value} />
     </FieldFrame>
   );
 }
-
-export const LONGEST_TEXT = 1_000;
 
 /** The four digits that show whose parcel it is. Not a code, so no phone offers to fill one in. */
 export function LastDigits(field: Omit<FieldProps, "name">) {

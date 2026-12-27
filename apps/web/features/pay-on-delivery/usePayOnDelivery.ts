@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "../../lib/api/useMutation";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import { isTooLong, LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useKeptPlace } from "../../lib/listPlace";
 import { usePaged } from "../../lib/usePaged";
@@ -155,6 +156,9 @@ export function usePayOnDelivery(options: PayOnDeliveryOptions) {
         const answer = answerOf(kind);
         if (!answer) return setMissing("reason");
         if (answer.kind === "waive" && answer.reason === "OTHER" && answer.note === "") {
+          return setMissing("note");
+        }
+        if (answer.kind === "waive" && isTooLong(answer.note, LONGEST.note)) {
           return setMissing("note");
         }
         const { parcelId, version } = payment;
