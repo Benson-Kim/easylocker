@@ -5200,7 +5200,7 @@ export namespace ActivationRequests {
   }
 
   /**
-   * No description
+   * @description Refused for whoever asked (`second_person_needed`), and once that person has left (`asker_left`).
    * @tags locations
    * @name ApproveActivationActivationRequestsRequestIdApprovePost
    * @summary Approve Activation
@@ -6825,7 +6825,7 @@ export namespace Locations {
   }
 
   /**
-   * @description Never by whoever proposed them (`second_person_needed`). The people of the shop are told.
+   * @description Never by whoever proposed them (`second_person_needed`), and not once that person has left (`asker_left`). The people of the shop are told.
    * @tags locations
    * @name ApproveTermsLocationsLocationIdTermsApprovePost
    * @summary Approve Terms

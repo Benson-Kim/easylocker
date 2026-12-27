@@ -11986,6 +11986,7 @@
     },
     "/activation-requests/{request_id}/approve": {
       "post": {
+        "description": "Refused for whoever asked (`second_person_needed`), and once that person has left\n(`asker_left`).",
         "operationId": "approve_activation_activation_requests__request_id__approve_post",
         "parameters": [
           {
@@ -17234,7 +17235,7 @@
     },
     "/locations/{location_id}/terms/approve": {
       "post": {
-        "description": "Never by whoever proposed them (`second_person_needed`). The people of the shop are told.",
+        "description": "Never by whoever proposed them (`second_person_needed`), and not once that person has left\n(`asker_left`). The people of the shop are told.",
         "operationId": "approve_terms_locations__location_id__terms_approve_post",
         "parameters": [
           {

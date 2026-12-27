@@ -7,6 +7,7 @@ from app.features.locations.domain.bookable import BookableLocation
 from app.features.locations.domain.location import Location
 from app.features.locations.domain.schedule import Schedule
 from app.features.locations.domain.terms import PointTerms
+from app.shared.access import Permission
 from app.shared.scope import Scope
 
 
@@ -73,6 +74,11 @@ class ActivationRequests(Protocol):
     def open_for(self, location_id: UUID) -> ActivationRequest | None: ...
 
     def save(self, request: ActivationRequest, expected_version: int) -> None: ...
+
+
+class Standing(Protocol):
+    def still_may(self, person_id: UUID, permission: Permission) -> bool:
+        """Whether this person is still staff and holds the permission now."""
 
 
 class InterimActivation(Protocol):

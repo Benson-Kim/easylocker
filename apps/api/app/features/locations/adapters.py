@@ -32,8 +32,10 @@ from app.features.settings.queries import (
     POINTS_TERMS_NOTICE_DAYS,
     SqlSettingValues,
 )
+from app.shared.access import Permission
 from app.shared.errors import Conflict, NotFound, StaleVersion
 from app.shared.scope import Scope
+from app.shared.standing import StillHold
 from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
 
@@ -318,6 +320,15 @@ class SqlActivationRequests:
                 "updated_at": request.updated_at,
             },
         )
+
+
+class StandingNow:
+    def __init__(self, session: Session, still_hold: StillHold) -> None:
+        self._session = session
+        self._still_hold = still_hold
+
+    def still_may(self, person_id: UUID, permission: Permission) -> bool:
+        return self._still_hold(self._session, [person_id], permission)
 
 
 class InterimActivationFromSettings:

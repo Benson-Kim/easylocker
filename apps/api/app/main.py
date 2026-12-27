@@ -13,6 +13,7 @@ from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.router import router as devices_router
 from app.features.devices.wiring import build_registry
+from app.features.identity.queries import staff_hold
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
 from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
@@ -41,6 +42,7 @@ from app.shared.limits import RateLimiter
 from app.shared.logs import configure_logging, log_event
 from app.shared.rate_limits import build_rate_limiter
 from app.shared.settings import Settings, get_settings
+from app.shared.standing import StillHold
 from app.shared.uow import Transactions
 
 logger = logging.getLogger(__name__)
@@ -70,6 +72,7 @@ def create_app(
     custody: CustodyPartners | None = None,
     payees: PayeePartners = PAYEE_PARTNERS,
     authenticate: Authenticate | None = None,
+    still_hold: StillHold = staff_hold,
     rate_limiter: RateLimiter | None = None,
 ) -> FastAPI:
     @asynccontextmanager
@@ -93,8 +96,9 @@ def create_app(
             clock=time,
             hasher=active.request_hasher,
             authenticate=authenticate or identity.authenticator(transactions, time),
+            still_hold=still_hold,
         )
-        grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring))
+        grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring), still_hold=still_hold)
         app.state.access_grant_tools = grant_tools
         app.state.parcel_partners = partners or PARCEL_PARTNERS
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)

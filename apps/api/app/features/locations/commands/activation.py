@@ -5,8 +5,9 @@ from app.features.locations.commands.readiness import Readiness
 from app.features.locations.domain.activation import ActivationRequest
 from app.features.locations.domain.location import Location
 from app.features.locations.policy import LocationPolicy
-from app.features.locations.ports import ActivationRequests, InterimActivation, Locations
-from app.shared.errors import Conflict, Forbidden, NotFound
+from app.features.locations.ports import ActivationRequests, InterimActivation, Locations, Standing
+from app.shared.access import Permission
+from app.shared.errors import AskerLeft, Conflict, Forbidden, NotFound
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import ActorKind, RequestContext
 
@@ -35,6 +36,7 @@ class InterimActivationCommands:
         locations: Locations,
         readiness: Readiness,
         interim: InterimActivation,
+        standing: Standing,
         audit: AuditTrail,
         policy: LocationPolicy,
     ) -> None:
@@ -43,6 +45,7 @@ class InterimActivationCommands:
         self._locations = locations
         self._readiness = readiness
         self._interim = interim
+        self._standing = standing
         self._audit = audit
         self._policy = policy
 
@@ -72,6 +75,8 @@ class InterimActivationCommands:
         now, person = self._context.now(), self._person()
         request, location = self._both(command)
         request.approve(location, person, now)
+        if not self._standing.still_may(request.requested_by, Permission.LOCATIONS_ACTIVATE):
+            raise AskerLeft
         self._requests.save(request, command.version)
         before = location.version
         still_missing = self._readiness.missing(location) - set(request.waived)

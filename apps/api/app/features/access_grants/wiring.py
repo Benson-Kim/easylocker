@@ -51,6 +51,7 @@ from app.shared.limits import RateLimiter
 from app.shared.pagination import Page, PageRequest
 from app.shared.ports import AuditRecord, Subject
 from app.shared.request_context import Actor
+from app.shared.standing import StillHold, nobody_known
 from app.shared.uow import Transactions, UnitOfWork
 
 __all__ = ["AccessGrantTools", "GrantKeys", "PlatformSigner", "SupplyPartners"]
@@ -67,6 +68,7 @@ class AccessGrantTools:
 
     keys: GrantKeys
     codes: CodeGenerator = field(default_factory=RandomCodes)
+    still_hold: StillHold = nobody_known
 
 
 @dataclass(frozen=True)
@@ -127,7 +129,7 @@ def sending(uow: UnitOfWork, tools: AccessGrantTools, limiter: RateLimiter) -> S
         _journal(uow),
         SendingThrottle(limiter),
         _rules(uow),
-        ApprovedByTwo(approvals_in_use(uow)),
+        ApprovedByTwo(approvals_in_use(uow, tools.still_hold)),
     )
 
 

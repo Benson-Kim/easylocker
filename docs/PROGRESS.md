@@ -47,3 +47,4 @@ One line per finished prompt.
 - The most we pay for a lost parcel is in the quote, and a booking keeps it (2026-12-27). Revision 0028.
 - Two windows, two businesses (2026-12-27): a write may name the organisation its page shows (`X-Expected-Organisation`), and is refused with `organisation_changed`, leaving no trace, when the person works for another one by now. No migration.
 - Staff or seller, never both (2026-12-27): every way to become the second is refused, also at the same moment, and says what to end first. Whoever is both already keeps both and is listed for system administrators at `GET /staff-conflicts`. No migration.
+- An approval counts only while both people still work here (2026-12-27), for every kind of approval, for opening a place and for new terms of a shop. No migration.

@@ -49,7 +49,7 @@ from app.features.locations.wiring import (
 from app.shared.access import Permission
 from app.shared.areas import AREAS
 from app.shared.http.access import for_anyone_signed_in, requires
-from app.shared.http.dependencies import Paging, RequestModel
+from app.shared.http.dependencies import CurrentKernel, Paging, RequestModel
 from app.shared.http.parcel_size import FitsParcel, Size
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
@@ -57,6 +57,7 @@ from app.shared.http.writes import Latest, Permit, Replay, SignedInWrites, Write
 from app.shared.money import Money
 from app.shared.ports import Subject
 from app.shared.request_context import Actor
+from app.shared.standing import StillHold, nobody_known
 from app.shared.uow import UnitOfWork
 
 router = APIRouter(prefix="/locations", tags=["locations"])
@@ -566,10 +567,11 @@ def _change_terms(
     location_id: UUID,
     writes: Writes,
     change: Callable[[LocationCommands], PointTerms],
+    still_hold: StillHold = nobody_known,
 ) -> Any:
     actor = writes.context.actor
     return writes.run(
-        lambda uow: change(location_commands(uow)),
+        lambda uow: change(location_commands(uow, still_hold=still_hold)),
         permit=lambda uow: location_commands(uow).permit_terms(location_id),
         view=PointTermsView,
         latest=Latest(
@@ -584,10 +586,13 @@ def _change_terms(
     response_model=PointTermsView,
     dependencies=[requires(Permission.POINT_TERMS_MANAGE)],
 )
-def approve_terms(location_id: UUID, sent: TermsVersion, writes: SignedInWrites) -> Any:
-    """Never by whoever proposed them (`second_person_needed`). The people of the shop are told."""
+def approve_terms(
+    location_id: UUID, sent: TermsVersion, writes: SignedInWrites, kernel: CurrentKernel
+) -> Any:
+    """Never by whoever proposed them (`second_person_needed`), and not once that person has left
+    (`asker_left`). The people of the shop are told."""
     step = LocationStep(location_id, sent.version)
-    return _change_terms(location_id, writes, lambda it: it.approve_terms(step))
+    return _change_terms(location_id, writes, lambda it: it.approve_terms(step), kernel.still_hold)
 
 
 @router.post(
@@ -716,10 +721,17 @@ def latest_request(actor: Actor, request_id: UUID) -> Latest:
     response_model=ActivationRequestView,
     dependencies=[requires(Permission.LOCATIONS_ACTIVATE)],
 )
-def approve_activation(request_id: UUID, sent: LocationVersion, writes: SignedInWrites) -> Any:
+def approve_activation(
+    request_id: UUID, sent: LocationVersion, writes: SignedInWrites, kernel: CurrentKernel
+) -> Any:
+    """Refused for whoever asked (`second_person_needed`), and once that person has left
+    (`asker_left`)."""
     command = ActivationDecision(request_id, sent.version)
+    still_hold = kernel.still_hold
     return writes.run(
-        lambda uow: request_as_stored(uow, interim_activation(uow).approve(command).id),
+        lambda uow: request_as_stored(
+            uow, interim_activation(uow, still_hold=still_hold).approve(command).id
+        ),
         permit=lambda uow: interim_activation(uow).permit_decide(request_id),
         view=ActivationRequestView,
         latest=latest_request(writes.context.actor, request_id),

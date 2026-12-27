@@ -25,6 +25,7 @@ from app.shared.uow import Transactions, UnitOfWork
 from devdb.callers import Caller, settings_for, stub_sign_in
 from devdb.clock import FrozenClock
 from devdb.fixtures import Database
+from devdb.standing import everybody_stays
 
 T = TypeVar("T")
 
@@ -247,7 +248,12 @@ def rule(leg_kind: str, price: str, **changes: Any) -> dict[str, Any]:
 
 def places_on(database: Database, clock: FrozenClock) -> Iterator[Places]:
     directory = Directory()
-    app = create_app(settings_for(database), clock, authenticate=directory.authenticate)
+    app = create_app(
+        settings_for(database),
+        clock,
+        authenticate=directory.authenticate,
+        still_hold=everybody_stays,
+    )
     engine = build_engine(database.app_url, pool_size=20, max_overflow=0)
     sessions: sessionmaker[Any] = build_sessions(engine)
     with TestClient(app) as client:
