@@ -142,7 +142,7 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **device_gap** **A** — `device_id →`, `first_missing bigint` (**U** with device), `last_missing bigint`, `reason text`, `decided_by →`. Support's decision to give up on missing numbers.
 
-**custody_event** **A** — `chain_order bigint U`, `device_event_id →? U`, `parcel_id → I`, `leg_id uuid?`, `kind text`, `from_kind`, `from_id`, `to_kind`, `to_id`, `handover_id uuid I`, `grant_id uuid?`, `occurred_at ts` (the effective time), `stated_at ts?` (the time on the paper), `lat_e7 int?`, `lon_e7 int?`, `accuracy_m int?`, `distance_m int?`, `manual bool`, `corrects uuid[]` (for `CORRECTIVE`), `resolver_user_id →?`, `correction_id →?`.
+**custody_event** **A** — `chain_order bigint U`, `device_event_id →? U`, `parcel_id → I`, `leg_id uuid?`, `kind text`, `from_kind`, `from_id`, `to_kind`, `to_id`, `handover_id uuid I`, `grant_id uuid?`, `occurred_at ts` (the effective time), `stated_at ts?` (the time on the paper), `lat_e7 int?`, `lon_e7 int?`, `accuracy_m int?`, `distance_m int?`, `manual bool`, `corrects uuid[]` (for `CORRECTIVE`: the device events it settles, or the correction it was written from), `resolver_user_id →?`, `correction_id →?`.
 
 **custody_correction** **v** — `parcel_id → I`, `from_kind`, `from_id`, `to_kind`, `to_id`, `happened_at ts`, `evidence text`, `recipient_agrees bool`, `written_by →`, `applied_at ts?`, `applied_by →?`. Check: a recipient has it only when they agree.
 

@@ -26,11 +26,6 @@ RULINGS = "'accepted', 'rejected', 'noted'"
 NEW_RULINGS = "'resumed', 'sent_back', 'settled'"
 APPROVALS = "'extra_code', 'take_custody'"
 NEW_APPROVALS = "'accept_hand_over', 'correct_holder'"
-CORRECTIVE = (
-    "(kind = 'CORRECTIVE') = (resolver_user_id IS NOT NULL)"
-    " AND (kind = 'CORRECTIVE') = (device_event_id IS NULL)"
-    " AND (kind = 'CORRECTIVE') = "
-)
 
 
 def _replace(table: str, name: str, rule: str) -> None:
@@ -48,11 +43,6 @@ def upgrade() -> None:
         "custody_correction",
         ["correction_id"],
         ["id"],
-    )
-    _replace(
-        "custody_event",
-        "corrective",
-        CORRECTIVE + "(cardinality(corrects) > 0 OR correction_id IS NOT NULL)",
     )
     op.add_column("custody_exception", sa.Column("due_at", MOMENT, nullable=True))
     _replace("custody_exception", "kind", f"kind IN ({KINDS}, {NEW_KINDS})")
@@ -158,19 +148,5 @@ def downgrade() -> None:
     _replace("custody_exception", "ruling", f"ruling IN ({RULINGS})")
     _replace("custody_exception", "kind", f"kind IN ({KINDS})")
     op.drop_column("custody_exception", "due_at")
-    _drop_correction_rule()
     op.drop_column("custody_event", "correction_id")
     op.drop_table("custody_correction")
-
-
-def _drop_correction_rule() -> None:
-    """The chain is never edited, so entries that name a correction stay as they are. The older
-    rule holds for new ones only."""
-    constraint = op.f("ck_custody_event_corrective")
-    op.drop_constraint(constraint, "custody_event", type_="check")
-    op.create_check_constraint(
-        constraint,
-        "custody_event",
-        CORRECTIVE + "(cardinality(corrects) > 0)",
-        postgresql_not_valid=True,
-    )

@@ -136,7 +136,7 @@ class Correcting:
                         correction.parcel_id,
                         correction.from_holder,
                         correction.to_holder,
-                        (),
+                        (correction.id,),
                         person,
                         now,
                         handover_id=correction.id,

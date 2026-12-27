@@ -174,8 +174,7 @@ class CustodyEventRow(Identified, Created, Guarded, Base):
         CheckConstraint(
             "(kind = 'CORRECTIVE') = (resolver_user_id IS NOT NULL)"
             " AND (kind = 'CORRECTIVE') = (device_event_id IS NULL)"
-            " AND (kind = 'CORRECTIVE')"
-            " = (cardinality(corrects) > 0 OR correction_id IS NOT NULL)",
+            " AND (kind = 'CORRECTIVE') = (cardinality(corrects) > 0)",
             name="corrective",
         ),
         CheckConstraint("num_nonnulls(lat_e7, lon_e7, accuracy_m) IN (0, 3)", name="position"),
