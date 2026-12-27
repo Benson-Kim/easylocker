@@ -100,7 +100,7 @@ describe("my account", () => {
     await press(await screen.findByRole("button", { name: "Sign out everywhere" }));
     const box = within(await screen.findByRole("dialog"));
     await press(box.getByRole("button", { name: "Sign out everywhere" }));
-    expect(await screen.findByText("We do not know if this was saved")).toBeTruthy();
+    expect(await screen.findByText("We do not know if this went through")).toBeTruthy();
     expect(onSignedOut).not.toHaveBeenCalled();
     await press(box.getByRole("button", { name: "Check again" }));
     const keys = signOutEverywhere.mock.calls.map(([, key]) => key);

@@ -34,7 +34,7 @@ export function useAccount(options: AccountOptions) {
   const trouble: WriteTrouble | null = failure
     ? failure.isRefusal
       ? { kind: "broken", reference: failure.problem.reference }
-      : { kind: "unknown" }
+      : { kind: "unknown", isAction: true }
     : null;
   return {
     state,

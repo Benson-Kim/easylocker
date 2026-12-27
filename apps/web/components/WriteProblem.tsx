@@ -18,7 +18,7 @@ export type WriteTrouble =
   | { kind: "gone" }
   | { kind: "noPermission" }
   | { kind: "tooMany"; until: number | null }
-  | { kind: "unknown" }
+  | { kind: "unknown"; isAction?: boolean }
   | { kind: "broken"; reference: string | null }
   | { kind: "notFetched"; reference: string | null };
 
@@ -37,6 +37,8 @@ export function WriteProblem({ problem }: { problem: WriteTrouble }) {
   const { t } = useLanguage();
   const format = useTimeFormat();
   const { kind } = problem;
+  /** Nothing is saved by signing out, so the words speak of what was done. */
+  const isAction = problem.kind === "unknown" && problem.isAction === true;
   const more =
     "reference" in problem && problem.reference
       ? t("sync.refused.reference", { reference: formatReference(problem.reference) })
@@ -46,8 +48,10 @@ export function WriteProblem({ problem }: { problem: WriteTrouble }) {
   return (
     <Notice
       {...looks[kind]}
-      title={t(`write.${kind}.title`)}
-      body={`${t(`write.${kind}.body`)} ${more}`.trim()}
+      title={t(isAction ? "parcel.action.unknown.title" : `write.${kind}.title`)}
+      body={
+        isAction ? t("parcel.action.unknown.body") : `${t(`write.${kind}.body`)} ${more}`.trim()
+      }
     />
   );
 }
