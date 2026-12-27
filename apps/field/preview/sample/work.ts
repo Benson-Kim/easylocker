@@ -1,12 +1,20 @@
 import type { Position } from "../../src/offline/wire/payloads";
+import { notYetAvailable } from "../../src/work/notYetAvailable";
 import { answered, NOT_AVAILABLE } from "../../src/work/answer";
+import type { Person } from "../../src/server/session";
 import type { Job, JobParcel, Notice, Offer, ServerWork, Shift } from "../../src/work/ports";
 
 /** Thursday 24 December 2026, 14:12 in Nairobi. */
 export const NOW = Date.UTC(2026, 11, 24, 11, 12);
 export const at = (hour: number, minute = 0) => Date.UTC(2026, 11, 24, hour - 3, minute);
 
-export const RIDER = { id: "rider-1", name: "Kevin Otieno", worksFor: "Mwendo Carriers" };
+export const RIDER: Person = {
+  id: "rider-1",
+  name: "Kevin Otieno",
+  worksFor: "Mwendo Carriers",
+  role: "RIDER",
+  ending: "471",
+};
 
 const small = {
   name: "Small",
@@ -147,5 +155,6 @@ export function sampleServer(nowMs: () => number): ServerWork {
     },
     codes: { resend: async () => answered(true, nowMs()) },
     calls: { numberFor: async () => NOT_AVAILABLE },
+    shop: notYetAvailable.shop,
   };
 }

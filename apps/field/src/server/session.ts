@@ -4,10 +4,14 @@ import { normalisePhone } from "@easylocker/rules";
 import type { Clock, SecureKeyStore } from "../offline/ports";
 import { type ApiClient, bytesOf } from "./apiClient";
 
-export interface Rider {
+export interface Person {
   readonly id: string;
   readonly name: string;
   readonly worksFor: string | null;
+  /** Whether they carry parcels or serve at a counter. It decides what a new phone is paired to. */
+  readonly role: "RIDER" | "SHOP";
+  /** The end of the number they signed in with. It tells two people with one name apart. */
+  readonly ending: string;
 }
 
 interface StoredSession {
@@ -25,12 +29,16 @@ export type SignInProblem =
 
 export type SignInAnswer = "DONE" | SignInProblem;
 
-const SESSION = "session";
-const RIDER = "rider";
+const PERSON = "person";
+const tokenOf = (personId: string) => `session.${personId}`;
+const COUNTER_ROLE = "point_staff";
 const COUNTRY = "KE";
 const DEFAULT_WAIT_MS = 5 * 60_000;
 
-/** The session token lives in secure storage and in the header of a request, and nowhere else. */
+/**
+ * Session tokens live in secure storage and in the header of a request, and nowhere else. A shop's
+ * phone holds one for each person who signed in on it, and uses that of the person on duty.
+ */
 export class Session {
   constructor(
     private readonly api: ApiClient,
@@ -39,13 +47,20 @@ export class Session {
   ) {}
 
   static async tokenIn(keys: SecureKeyStore, clock: Clock): Promise<string | null> {
-    const stored = parse<StoredSession>(await keys.read(SESSION));
+    const person = parse<Person>(await keys.read(PERSON));
+    if (person === null) return null;
+    const stored = parse<StoredSession>(await keys.read(tokenOf(person.id)));
     return stored !== null && stored.expiresAtMs > clock.nowMs() ? stored.token : null;
   }
 
-  /** Who this phone was last signed in as. It is known without network and after a token ends. */
-  async rider(): Promise<Rider | null> {
-    return parse<Rider>(await this.keys.read(RIDER));
+  /** Who uses this phone now. It is known without network and after a token ends. */
+  async person(): Promise<Person | null> {
+    return parse<Person>(await this.keys.read(PERSON));
+  }
+
+  /** Someone who signed in here before takes over. */
+  become(person: Person): Promise<void> {
+    return this.keys.write(PERSON, JSON.stringify(person));
   }
 
   async requestCode(phone: string, key: string): Promise<SignInAnswer> {
@@ -65,27 +80,20 @@ export class Session {
     if (result.state !== "OK") return this.problemOf(result);
     const { token, expires_at } = result.body as SignInView;
     const session: StoredSession = { token, expiresAtMs: Date.parse(expires_at) };
-    await this.keys.write(SESSION, JSON.stringify(session));
-    return this.refresh();
-  }
-
-  /** Reads the person's name and carrier again. The token stays when there is no answer. */
-  async refresh(): Promise<SignInAnswer> {
-    const result = await this.api.send({ method: "GET", path: "/session" });
-    if (result.state !== "OK") return this.problemOf(result);
-    const { person, organisations, active_organisation_id } = result.body as SessionView;
-    const active =
-      organisations.find(({ id }) => id === active_organisation_id) ?? organisations[0] ?? null;
-    const rider: Rider = { id: person.id, name: person.full_name, worksFor: active?.name ?? null };
-    await this.keys.write(RIDER, JSON.stringify(rider));
+    const who = await this.api.send({ method: "GET", path: "/session", token });
+    if (who.state !== "OK") return this.problemOf(who);
+    const person = personIn(who.body as SessionView, number.slice(-3));
+    await this.keys.write(tokenOf(person.id), JSON.stringify(session));
+    await this.become(person);
     return "DONE";
   }
 
   /** The phone forgets the session even when the server cannot be told. */
   async signOut(key: string): Promise<void> {
     await this.api.send({ method: "POST", path: "/session/sign-out", idempotencyKey: key });
-    await this.keys.remove(SESSION);
-    await this.keys.remove(RIDER);
+    const person = await this.person();
+    if (person !== null) await this.keys.remove(tokenOf(person.id));
+    await this.keys.remove(PERSON);
   }
 
   private problemOf(result: Awaited<ReturnType<ApiClient["send"]>>): SignInAnswer {
@@ -101,6 +109,19 @@ export class Session {
     if (problem.code === "invalid_phone") return { kind: "BAD_PHONE" };
     return { kind: "BROKEN", reference: problem.reference };
   }
+}
+
+function personIn(session: SessionView, ending: string): Person {
+  const { person, organisations, active_organisation_id: active } = session;
+  const held = organisations.find(({ id }) => id === active) ?? organisations[0] ?? null;
+  const isAtCounter = held?.roles.some((role) => role === COUNTER_ROLE) ?? false;
+  return {
+    id: person.id,
+    name: person.full_name,
+    worksFor: held?.name ?? null,
+    role: isAtCounter ? "SHOP" : "RIDER",
+    ending,
+  };
 }
 
 function parse<Value>(text: string | null): Value | null {

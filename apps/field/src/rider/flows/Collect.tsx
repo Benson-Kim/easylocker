@@ -15,8 +15,8 @@ import {
 } from "../../screens/collect";
 import { Button } from "../../ui/basics";
 import { useApp, useDesk, useFeel, useStatus } from "../useApp";
-import { Proof } from "./Proof";
-import { Scan } from "./Scan";
+import { Proof } from "../../app/flows/Proof";
+import { Scan } from "../../app/flows/Scan";
 
 type Step =
   | { readonly at: "SCAN" | "CANNOT_RECORD" }

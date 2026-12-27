@@ -4,8 +4,8 @@ import type { Circumstances } from "../../offline/wire/payloads";
 import { NO_CIRCUMSTANCES } from "../../offline/wire/payloads";
 import { Keep, NotMatched, type Obstacle, TypeProof } from "../../screens/handover";
 import { afterCheck, afterFailure } from "../codeOutcome";
-import type { Grant } from "../riderDesk";
-import { useApp, useFeel, useKey } from "../useApp";
+import type { Grant } from "../desk";
+import { useWork, useFeel, useKey } from "../useWork";
 
 type Step =
   | { readonly at: "DIGITS" }
@@ -31,7 +31,7 @@ export interface ProofProps {
  * screen cannot be photographed meanwhile.
  */
 export function Proof(props: ProofProps) {
-  const { desk, phone } = useApp();
+  const { desk, phone } = useWork();
   const feel = useFeel();
   const { key, renew } = useKey();
   const isDelivery = props.purpose === "DELIVER";

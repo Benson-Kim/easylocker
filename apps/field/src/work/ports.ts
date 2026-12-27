@@ -2,6 +2,7 @@ import type { ParcelSize } from "@easylocker/rules";
 
 import type { Position } from "../offline/wire/payloads";
 import type { Answer } from "./answer";
+import type { ShopPort } from "./shopPorts";
 
 export interface Place {
   readonly name: string;
@@ -134,4 +135,5 @@ export interface ServerWork {
   readonly tell: TellPort;
   readonly codes: CodesPort;
   readonly calls: CallsPort;
+  readonly shop: ShopPort;
 }

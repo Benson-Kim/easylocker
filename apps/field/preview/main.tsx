@@ -3,12 +3,14 @@ import { createRoot } from "react-dom/client";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { type Language, LanguageContext, useText } from "../src/i18n/translate";
-import { type Environment, Root } from "../src/rider/Root";
+import { type Language, LanguageContext, RoleContext, useText } from "../src/i18n/translate";
+import { type Environment, Root } from "../src/app/Root";
 import { DrawnScale } from "../src/ui/basics";
 import { Shell } from "../src/ui/shell";
 import { syncWords } from "../src/ui/syncWords";
 import { type State, states, WELL } from "./states";
+import { shopShell } from "./shopStates";
+import { MARY, ROSE, squareOf } from "./sample/shop";
 import { CODE, DIGITS, sampleWorld } from "./sample/world";
 import { NOW } from "./sample/work";
 
@@ -40,19 +42,29 @@ function OneState(props: { readonly state: State; readonly language: Language })
     hasSupport: true,
     otherLanguage: { name: props.language === "en" ? "Kiswahili" : "English", choose: no },
   };
-  return <Shell.Provider value={shell}>{show()}</Shell.Provider>;
+  const own = props.state.isShop ? shopShell(words.t) : {};
+  return <Shell.Provider value={{ ...shell, ...own }}>{show()}</Shell.Provider>;
 }
 
-function Walk() {
+function Walk(props: { readonly isShop: boolean }) {
+  const { isShop } = props;
   const [environment, setEnvironment] = useState<Environment | null>(null);
   useEffect(() => {
-    void sampleWorld().then(({ environment: made, phone, restarted }) => {
-      Object.assign(window, {
-        field: { phone, restart: () => setEnvironment(restarted()), DIGITS, CODE },
-      });
-      setEnvironment(made);
-    });
-  }, []);
+    void sampleWorld(isShop ? { shop: [MARY, ROSE] } : {}).then(
+      ({ environment: made, phone, restarted }) => {
+        Object.assign(window, {
+          field: {
+            phone,
+            restart: () => setEnvironment(restarted()),
+            DIGITS,
+            CODE,
+            square: squareOf(),
+          },
+        });
+        setEnvironment(made);
+      },
+    );
+  }, [isShop]);
   return environment && <Root key={environment.openStore.toString()} environment={environment} />;
 }
 
@@ -61,7 +73,8 @@ function List() {
     <div style={{ font: "16px sans-serif", padding: 16, overflow: "auto" }}>
       <h1>Field app preview</h1>
       <p>
-        <a href="?state=walk">Walk through the app</a> with sample work. In the console{" "}
+        <a href="?state=walk">Walk through the app</a> with sample work, or{" "}
+        <a href="?state=walk-shop">as a shop</a>. In the console{" "}
         <code>field.phone.show(&quot;4820552831074&quot;)</code> shows a label to the scanner and{" "}
         <code>field.phone.setOnline(false)</code> takes the network away. Digits {DIGITS}, code{" "}
         {CODE}.
@@ -92,7 +105,13 @@ function Preview() {
       <DrawnScale.Provider value={scale}>
         <LanguageContext.Provider value={language}>
           <View style={{ flex: 1 }}>
-            {state ? <OneState key={name} state={state} language={language} /> : <Walk />}
+            {state ? (
+              <RoleContext.Provider value={state.isShop ? "SHOP" : "RIDER"}>
+                <OneState key={name} state={state} language={language} />
+              </RoleContext.Provider>
+            ) : (
+              <Walk isShop={name === "walk-shop"} />
+            )}
           </View>
         </LanguageContext.Provider>
       </DrawnScale.Provider>

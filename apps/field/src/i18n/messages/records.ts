@@ -200,4 +200,5 @@ export const records = {
     "The app cannot send it yet. Call support and say it.",
     "Programu haiwezi kuituma bado. Piga simu ya huduma na uiseme.",
   ),
+  "record.by": m("On duty", "Aliyekuwa zamu"),
 } as const;

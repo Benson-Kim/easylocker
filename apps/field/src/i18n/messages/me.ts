@@ -84,10 +84,6 @@ export const me = {
   "end.answerFor.one": m("You still answer for {n} parcel", "Bado una jukumu la kifurushi {n}"),
   "end.answerFor.other": m("You still answer for {n} parcels", "Bado una jukumu la vifurushi {n}"),
   "end.handIn": m("I hand it in now", "Ninakikabidhi kituoni sasa"),
-  "end.handIn.missing": m(
-    "Handing in at a shop or hub comes with the next version. Use the paper list there, and keep a photo of it.",
-    "Kukabidhi dukani au kituoni kutakuja na toleo lijalo. Tumia orodha ya karatasi huko, na upige picha yake.",
-  ),
   "end.tonight": m("It stays with me tonight", "Kinabaki nami usiku huu"),
   "end.stays": m("Stays with you tonight", "Kinabaki nawe usiku huu"),
   "end.opens": m(

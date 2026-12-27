@@ -198,4 +198,16 @@ export const start = {
     "It names no server that it may use. Install the app from the place you were given.",
     "Halina seva inayoruhusiwa. Sakinisha programu kutoka mahali ulipoelekezwa.",
   ),
+  "pair.shop.keeps": m(
+    "The phone keeps the shop’s records, also without network.",
+    "Simu inahifadhi rekodi za duka, hata bila mtandao.",
+  ),
+  "pair.shop.signs": m(
+    "Each record says it comes from this shop, and who served.",
+    "Kila rekodi inasema imetoka duka hili, na nani alihudumu.",
+  ),
+  "pair.shop.belongs": m(
+    "The phone belongs to the shop, not to you. Everyone who works here signs in with their own number.",
+    "Simu ni ya duka, si yako. Kila anayefanya kazi hapa anaingia kwa namba yake mwenyewe.",
+  ),
 } as const;

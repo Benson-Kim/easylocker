@@ -15,6 +15,7 @@ import * as not from "../src/screens/waiting";
 import { answered, NOT_AVAILABLE } from "../src/work/answer";
 import type { Custody } from "../src/work/parcelBook";
 import type { Visit } from "../src/work/visits";
+import { shopStates } from "./shopStates";
 import { at, brian, njeri, NOW, notices, offer, peter, RIDER, shift } from "./sample/work";
 
 const no = () => undefined;
@@ -189,6 +190,8 @@ const today: home.TodayProps = {
   onRetry: no,
 };
 const holding = {
+  onHandIn: no,
+  onTake: no,
   held: bag,
   unconfirmed: [],
   isOnline: true,
@@ -335,6 +338,7 @@ export interface State {
   readonly show: () => ReactNode;
   readonly status?: FieldStatus;
   readonly isOffline?: boolean;
+  readonly isShop?: boolean;
 }
 const s = (frame: string, show: () => ReactNode, more: Partial<State> = {}): State => ({
   frame,
@@ -1325,4 +1329,12 @@ export const states: Readonly<Record<string, State>> = {
   "help-breakdown": s("new", () => (
     <me.Help kind="BREAKDOWN" held={bag} onKind={no} on999={no} onBack={no} />
   )),
+  ...forShop(shopStates),
 };
+
+/** The same frame as on a shop's phone: its words, its tabs and who is on duty. */
+function forShop(given: typeof shopStates): Readonly<Record<string, State>> {
+  return Object.fromEntries(
+    Object.entries(given).map(([id, state]) => [id, { ...state, isShop: true }]),
+  );
+}

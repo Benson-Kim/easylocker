@@ -46,7 +46,7 @@ jobs:
       - name: The normal app holds none of the demo
         run: |
           npx expo export --platform android --output-dir "$RUNNER_TEMP/app"
-          for words in "demo-rider" "DEMO. Sample data" "Peter Kiprono" "easylocker field demo"; do
+          for words in "demo-rider" "DEMO. Sample data" "Peter Kiprono" "Mary Akoth" "easylocker field demo"; do
             if grep -rqF "$words" "$RUNNER_TEMP/app"; then
               echo "::error::the normal app contains: $words"
               exit 1

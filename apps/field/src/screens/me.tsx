@@ -552,12 +552,14 @@ export function Help(props: {
   /** Null for what nobody is told about by itself. */
   readonly told?: ToldState | null;
   readonly held: readonly Held[];
+  readonly kinds?: readonly HelpKind[];
   readonly onKind: (kind: HelpKind) => void;
   readonly on999: () => void;
   readonly onBack: () => void;
 }) {
   const { t } = useText();
-  const { kind, held } = props;
+  const { kind, held, kinds } = props;
+  const shown = helpKinds.filter((one) => kinds?.includes(one.kind) ?? true);
   const isDanger = kind === null || kind === "ACCIDENT" || kind === "ROBBED" || kind === "ILL";
   const footer = (
     <>
@@ -573,7 +575,7 @@ export function Help(props: {
         <Words kind="heading" isHeading>
           {t("help.youFirst")}
         </Words>
-        {helpKinds.map(({ kind: value, icon }) => (
+        {shown.map(({ kind: value, icon }) => (
           <Row
             key={value}
             icon={icon}

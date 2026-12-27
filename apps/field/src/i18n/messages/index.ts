@@ -1,12 +1,16 @@
+import { closing } from "./closing";
 import { collect } from "./collect";
 import { common } from "./common";
 import { handover } from "./handover";
+import { handOut } from "./handOut";
 import { home } from "./home";
 import { jobs } from "./jobs";
 import { me } from "./me";
 import { payment } from "./payment";
 import { records } from "./records";
 import { scan } from "./scan";
+import { shop } from "./shop";
+import { shopHandOffs } from "./shopHandOffs";
 import { start } from "./start";
 import { waiting } from "./waiting";
 
@@ -23,6 +27,10 @@ export const messages = {
   ...jobs,
   ...records,
   ...me,
+  ...shop,
+  ...handOut,
+  ...closing,
+  ...shopHandOffs,
 } as const;
 
 export type MessageKey = keyof typeof messages;

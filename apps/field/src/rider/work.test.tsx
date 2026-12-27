@@ -342,7 +342,7 @@ test("signing out is not possible while a record is only on this phone", async (
   await app.see("Sign out anyway");
   await app.press("Sign out anyway");
   await app.see("Your phone number");
-  expect(world.device.keys.values.has("session")).toBe(false);
+  expect(world.device.keys.values.has("session.rider-1")).toBe(false);
 });
 
 test("a nearly empty battery shows the list to write down, once, and not in the middle of a job", async () => {
@@ -536,8 +536,14 @@ test("a phone that lost its key says so, pairs again, and keeps both the bag and
 
 test("a second person cannot work on a phone that signs for someone else", async () => {
   const world = await sampleWorld();
-  const other = { id: "rider-2", name: "Someone Else", worksFor: null };
-  await world.device.keys.write("rider", JSON.stringify(other));
+  const other = {
+    id: "rider-2",
+    name: "Someone Else",
+    worksFor: null,
+    role: "RIDER",
+    ending: "002",
+  };
+  await world.device.keys.write("person", JSON.stringify(other));
   const app = onScreen(world);
   await app.see("This is someone else’s work phone");
 });

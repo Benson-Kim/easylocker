@@ -1,3 +1,7 @@
+import { DETAILS, KEVIN, MARY, ROSE } from "../preview/sample/shop";
+import type { Person } from "../src/server/session";
+import type { ParcelDetail } from "../src/work/shopPorts";
+import { writeTicket } from "../src/work/ticket";
 import type { Job, JobParcel, Notice, Shift, Work } from "../src/work/ports";
 import * as sample from "../preview/sample/work";
 
@@ -52,3 +56,20 @@ export const LABELS = HERS.map(({ parcelId, trackingNumber }, index) => ({
 }));
 
 export const PAYS_SELLER: ReadonlySet<string> = new Set([one(sample.brian).parcelId]);
+
+/** Whoever signs in with one of these numbers works at the shop. Everyone else is the rider. */
+export const SHOP_NUMBERS = { "118": "0700 000 118", "402": "0700 000 402" } as const;
+export const atShop = (ending: string): Person | null =>
+  [MARY, ROSE].find((person) => person.ending === ending) ?? null;
+
+/** What the shop is told about the sample parcels that have not reached their buyers. */
+export const demoDetails = (nowMs: number, { ended }: Progress): readonly ParcelDetail[] =>
+  moved(DETAILS, byDays(nowMs)).filter(({ parcelId }) => !ended.has(parcelId));
+
+/** The square of a rider who brings both parcels, for someone who tries the shop with one phone. */
+export const RIDERS_SQUARE = writeTicket({
+  step: "GIVING",
+  handoverId: "11111111-1111-4111-8111-111111111111",
+  from: KEVIN,
+  parcels: LABELS.map(({ parcelId, trackingNumber }) => ({ parcelId, trackingNumber })),
+});

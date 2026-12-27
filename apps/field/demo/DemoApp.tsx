@@ -10,7 +10,7 @@ import { systemClock, systemTimer } from "../src/offline/adapters/system";
 import type { DurableStore } from "../src/offline/ports";
 import { softwareSigningKeys } from "../src/offline/softwareSigningKeys";
 import { expoPhone } from "../src/phone/expo/expoPhone";
-import { type Environment, Root } from "../src/rider/Root";
+import { type Environment, Root } from "../src/app/Root";
 import { Mark } from "./Mark";
 import { demoPhone } from "./phone";
 import { DemoServer } from "./server";

@@ -578,12 +578,25 @@ export function Given(props: {
   readonly gaveAtMs: number;
   readonly isSent: boolean;
   readonly onNext: () => void;
+  /** Shown while the parcel can still be taken back on record. */
+  readonly onProblem?: () => void;
+  readonly children?: ReactNode;
 }) {
   const { t } = useText();
   const when = useWhen();
   const { delivery, isSent } = props;
   return (
-    <Screen title={t("door.title")} footer={<Button label={t("nextJob")} onPress={props.onNext} />}>
+    <Screen
+      title={t("door.title")}
+      footer={
+        <>
+          <Button label={t("nextJob")} onPress={props.onNext} />
+          {props.onProblem && (
+            <Button kind="second" label={t("after.wrong")} onPress={props.onProblem} />
+          )}
+        </>
+      }
+    >
       <Result
         tone={isSent ? "done" : "attention"}
         icon={isSent ? "right" : "upload"}
@@ -603,6 +616,7 @@ export function Given(props: {
           ]}
         />
       </Card>
+      {props.children}
       <Words>{t(isSent ? "given.done" : "given.proof")}</Words>
     </Screen>
   );
@@ -694,6 +708,8 @@ export function NoCode(props: {
   readonly onResend: () => unknown;
   readonly onHasIt: () => void;
   readonly onBack: () => void;
+  /** At a counter the next customer is served meanwhile. */
+  readonly onHold?: () => unknown;
 }) {
   const { t } = useText();
   const { state } = props;
@@ -709,6 +725,9 @@ export function NoCode(props: {
             <Button label={t("keep.typeNew")} onPress={props.onHasIt} />
           )}
           <CallSupport />
+          {props.onHold && (
+            <Button kind="link" icon="pause" label={t("out.hold")} onPress={props.onHold} />
+          )}
         </>
       }
     >

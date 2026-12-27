@@ -1,12 +1,16 @@
 import { createContext, type ReactNode, useContext } from "react";
 
-import type { Tab } from "./field";
+import type { Tab, TabItem } from "./field";
 import type { SyncWords } from "./syncWords";
 
 export interface ShellState {
   readonly mark?: ReactNode;
   readonly now: () => number;
   readonly initials: string;
+  /** Left out for a rider, who has the usual four. */
+  readonly tabs?: readonly TabItem[];
+  /** Whose name records carry on a phone that several people share. It is on every page. */
+  readonly duty?: { readonly words: string; readonly onChange: () => void };
   readonly sync: SyncWords;
   readonly newNotices: number;
   readonly openTab: (tab: Tab) => void;

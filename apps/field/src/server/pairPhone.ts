@@ -21,6 +21,8 @@ export type PairAnswer =
 export interface PhoneFacts {
   readonly appVersion: string;
   readonly model: string | null;
+  /** The shop this phone will speak for. Left out for a rider. */
+  readonly locationId?: string;
 }
 
 /**

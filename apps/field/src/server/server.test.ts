@@ -43,7 +43,7 @@ const signedIn: Handler = (url) =>
     : Response.json({
         person: { id: "rider-1", full_name: "Kevin Otieno", phone: "+254700000471" },
         active_organisation_id: "o",
-        organisations: [{ id: "o", name: "Mwendo Carriers" }],
+        organisations: [{ id: "o", name: "Mwendo Carriers", roles: ["rider"] }],
       });
 
 test.each([
@@ -62,8 +62,14 @@ test.each([
 test("signing in keeps the token in secure storage only, and never the phone number", async () => {
   const { session, keys, calls } = setUp(signedIn);
   expect(await session.signIn("0700 000 471", "123456", "k")).toBe("DONE");
-  const rider = { id: "rider-1", name: "Kevin Otieno", worksFor: "Mwendo Carriers" };
-  expect(await session.rider()).toEqual(rider);
+  const rider = {
+    id: "rider-1",
+    name: "Kevin Otieno",
+    worksFor: "Mwendo Carriers",
+    role: "RIDER",
+    ending: "471",
+  };
+  expect(await session.person()).toEqual(rider);
   expect(calls[1]?.init.headers).toMatchObject({ Authorization: "Bearer secret" });
   const kept = [...keys.values.values()].join(" ");
   expect(kept).toContain("secret");
@@ -75,7 +81,7 @@ test("an ended session is not sent, and the rider is still known", async () => {
   await session.signIn("0700000471", "123456", "k");
   clock.now = Date.parse("2027-02-02T00:00:00Z");
   expect(await Session.tokenIn(keys, clock)).toBeNull();
-  expect((await session.rider())?.name).toBe("Kevin Otieno");
+  expect((await session.person())?.name).toBe("Kevin Otieno");
 });
 
 const reference = "E9TR 4K7M";
@@ -106,8 +112,8 @@ test("a server that never answers is given up once, and not asked again", async 
 
 test("signing out forgets the session also when the server cannot be told", async () => {
   const { session, keys } = setUp(() => Promise.reject(new TypeError("network")));
-  keys.values.set("session", JSON.stringify({ token: "t", expiresAtMs: 9e15 }));
-  keys.values.set("rider", "{}");
+  keys.values.set("session.rider-1", JSON.stringify({ token: "t", expiresAtMs: 9e15 }));
+  keys.values.set("person", JSON.stringify({ id: "rider-1" }));
   await session.signOut("k");
   expect([...keys.values.keys()]).toEqual([]);
 });

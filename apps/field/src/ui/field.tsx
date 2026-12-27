@@ -19,12 +19,27 @@ import { Shell } from "./shell";
 import type { SyncWords } from "./syncWords";
 import { useHardwareBack } from "./useHardwareBack";
 
-export type Tab = "today" | "holding" | "jobs" | "more";
+export type RiderTab = "today" | "holding" | "jobs" | "more";
+export type ShopTab = "today" | "parcels" | "riders" | "more";
+export type Tab = RiderTab | ShopTab;
 
-const tabs: readonly { tab: Tab; icon: IconName; label: PlainKey }[] = [
+export interface TabItem {
+  readonly tab: Tab;
+  readonly icon: IconName;
+  readonly label: PlainKey;
+}
+
+const riderTabs: readonly TabItem[] = [
   { tab: "today", icon: "home", label: "tab.today" },
   { tab: "holding", icon: "box", label: "tab.holding" },
   { tab: "jobs", icon: "list", label: "tab.jobs" },
+  { tab: "more", icon: "menu", label: "tab.more" },
+];
+
+export const SHOP_TABS: readonly TabItem[] = [
+  { tab: "today", icon: "home", label: "tab.today" },
+  { tab: "parcels", icon: "box", label: "tab.parcels" },
+  { tab: "riders", icon: "vehicle", label: "tab.riders" },
   { tab: "more", icon: "menu", label: "tab.more" },
 ];
 
@@ -161,6 +176,7 @@ export function Screen(props: ScreenProps) {
           </Pressable>
         )}
       </View>
+      {shell.duty && hasSync && !isCrowded && <DutyLine {...shell.duty} />}
       {hasSync && !isCrowded && <SyncLine words={shell.sync} onPress={shell.openRecords} />}
       <ScrollView
         style={{ flex: 1, backgroundColor: color.page }}
@@ -220,6 +236,31 @@ function BarButton(props: {
   );
 }
 
+function DutyLine(props: { readonly words: string; readonly onChange: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={props.onChange}
+      style={{
+        minHeight: size.touch,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        paddingHorizontal: space.md,
+        backgroundColor: color.brandSoft,
+        borderBottomWidth: 1,
+        borderBottomColor: color.brand,
+      }}
+    >
+      <Icon name="person" />
+      <Words kind="strong" style={{ flex: 1 }} most={1.4}>
+        {props.words}
+      </Words>
+      <Icon name="next" px={14} />
+    </Pressable>
+  );
+}
+
 export function SyncLine(props: { readonly words: SyncWords; readonly onPress: () => void }) {
   const { tone: name, icon, words } = props.words;
   const look = name === null ? null : tone[name];
@@ -255,6 +296,7 @@ export function SyncLine(props: { readonly words: SyncWords; readonly onPress: (
 
 function BottomNav(props: { readonly current: Tab; readonly onOpen: (tab: Tab) => void }) {
   const { t } = useText();
+  const { tabs = riderTabs } = Shell.use();
   return (
     <View
       accessibilityRole="tablist"

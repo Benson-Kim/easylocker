@@ -1,6 +1,6 @@
-# Rider screens: what can go wrong, and what the person sees
+# Rider and shop screens: what can go wrong, and what the person sees
 
-One line per case that is not the normal path. The last column names the test or the state in the preview (`npm run preview`, then the name). Tests are in `src/rider/*.test.tsx` unless another file is named.
+One line per case that is not the normal path. The last column names the test or the state in the preview (`npm run preview`, then the name). Tests are in `src/rider/*.test.tsx`, and those of a shop in `src/shop/*.test.tsx`, unless another file is named.
 
 ## Every screen
 
@@ -82,7 +82,7 @@ One line per case that is not the normal path. The last column names the test or
 
 ## What a task costs
 
-Presses and typed digits, counted from Today until the next task can start. The digits of the other person are included: 6 for a code, 4 for the end of a phone number. `src/rider/effort.test.tsx` fails when a task needs more than the last column.
+Presses and typed digits, counted from Today until the next task can start. The digits of the other person are included: 6 for a code, 4 for the end of a phone number. `src/rider/effort.test.tsx` fails when a task needs more than the last column, and so do the tests of the three tasks of a shop.
 
 | Task                                             | Before           | Now              | What went away                                                                                       |
 | ------------------------------------------------ | ---------------- | ---------------- | ---------------------------------------------------------------------------------------------------- |
@@ -93,25 +93,108 @@ Presses and typed digits, counted from Today until the next task can start. The 
 | Nobody answers                                   | 17               | 8                | Three calls that could only reach support                                                            |
 | End the day with nothing left                    | 5                | 5                | Nothing                                                                                              |
 
+The tasks of a shop, against the steps on the drawings:
+
+| Task                                               | Drawn                      | Now                      | Why                                                                                                                    |
+| -------------------------------------------------- | -------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Take three parcels in and put them on one shelf    | 8, 3 scans                 | 4, 4 scans               | The rider's square is a scan more and says who gives. No page to check what was just scanned, and one shelf for all    |
+| Hand over a parcel that was scanned on its shelf   | 5, 10 digits, 1 scan       | 7, 10 digits, 1 scan     | Two more on purpose: "Next" after the digits, as at the door, and "Peter has it", because a right code moves no parcel |
+| The same, found by the last five digits            | 5, 15 digits, no scan      | 8, 15 digits, 1 scan     | The same two, and the scan that keeps the wrong box from going out with the right code                                 |
+| End the day when one shelf changed and it is right | Every shelf, every evening | 5, 1 digit for the shelf | Shelves where nothing happened are left alone                                                                          |
+
 The scan before the code stays. It is what keeps the wrong box from being given with the right code.
+
+## At a shop: who is on duty
+
+One phone, several people. The name decides whose press a record was. It stays on the phone, because the server has no place for it yet.
+
+| Case                                                  | What the person sees                                                                                          | Proof                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Nobody touched the phone for half an hour             | "Who serves now?" They tap a name. There is no button that only says "still me", because it is pressed unread | after half an hour without a touch     |
+| The person went home and the next one takes the phone | The same question, also between the right code and the hand. Then "Does Peter have the parcel?"               | the same test                          |
+| A new day, or a clock that was moved                  | The same question. Nobody inherits yesterday's name                                                           | nobody inherits the name               |
+| Two people with one name                              | The end of the number they signed in with stands beside the name                                              | two people with one name               |
+| Someone only wants to look                            | "I only look": everything can be read, and the first step that makes a record asks for a name                 | who only looks                         |
+| A new person without network                          | Those from before can take over. A new one needs network                                                      | without network nobody new             |
+| Someone who does not work at this shop signs in       | "You are not on this shop's list", and nobody is on duty in their name                                        | someone who does not work at this shop |
+| Someone leaves the job                                | They take their name off the phone. What they recorded stays                                                  | a person who leaves the shop           |
+| A wrong person taps a right name on purpose           | Nothing stops it: a PIN for each change is a decision for the owner                                           |                                        |
+
+## At a shop: parcels that come and go
+
+A rider and a shop show each other a square code. It holds who they are, a number for the hand-off and the parcels. It proves nothing: it saves typing, and gives both records the same number, so that the server can put the two halves together.
+
+| Case                                                   | What the person sees                                                                      | Proof                              |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------- |
+| The rider offers three and brings two                  | Only what was scanned is on record. The third stays with the rider                        | only what was scanned              |
+| A parcel for another shop                              | "Do not take it", and where it goes                                                       | the same test                      |
+| One is damaged                                         | It is taken off before the press. The app cannot record damage: call support first        | one parcel is taken off            |
+| Scanned twice, or already here                         | "You have this one already". Nothing changes                                              | only what was scanned              |
+| The rider's phone is off                               | Someone met before is chosen by name. A stranger cannot be named: paper and support       | without the rider's phone          |
+| Killed after the record and before the shelf           | The parcel is here, with "No shelf yet"                                                   | closed between the record          |
+| The phone is full in the middle                        | "The phone is full". The same press goes on where it stopped, and writes each parcel once | a full phone takes nothing in      |
+| The shop shows its square and the rider walks away     | Nothing is on record, and the page says so                                                | a rider takes a parcel             |
+| The rider took fewer than were offered                 | Their square says which. The rest stays here                                              | `pb3-given`                        |
+| Given while the rider's phone is off                   | "Given, not confirmed". Until their record comes the parcels are on record with the shop  | with the rider's phone off         |
+| A parcel that a customer waits for is given to a rider | It is asked about first                                                                   | a parcel that a customer waits for |
+| Two riders want to pass a parcel on                    | Not possible yet, and where it can be done                                                | two riders are told                |
+| A label on the shelf that is on no list                | Keep it apart and call, never "receive it now"                                            | a label that is on no list         |
+| Two phones at one shop                                 | "Parcels taken in on another phone can be missing here"                                   | `pa5-own`                          |
+
+## At a shop: customers
+
+| Case                                                | What the person sees                                                                                        | Proof                               |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| The customer looks for an SMS and others wait       | On hold, from every step. The first moment counts. What was typed is not kept                               | a customer who looks for the code   |
+| The customer walks away                             | One press puts the parcel back on the shelf. Nothing is recorded                                            | a customer on hold who walked away  |
+| The wrong parcel is taken from the shelf            | Seen by the scan, before any code                                                                           | another parcel in the hand          |
+| It is not on its shelf                              | Where to look, then "noted on this phone". It is asked about again tonight. The shop still has it on record | a parcel that is not on its shelf   |
+| Someone else collects                               | With the digits and the code it is fine. Without them never. Whom the buyer named needs the server          | `pb1-else`, `pb1-named`             |
+| The buyer pays the seller and the answer takes long | On hold. Only the seller's answer brings the code's check                                                   | the buyer pays the seller           |
+| They do not want it                                 | Their reason, no delivery, and the shelf "Leaves"                                                           | they do not want it                 |
+| Something is wrong after the hand-over              | Within half an hour it is scanned back in, and is on record here again. Kept apart from the others          | something is wrong after            |
+| Later than that                                     | This phone cannot do it. Support can                                                                        | half an hour later                  |
+| No case can be opened from here                     | "Call support now, while they are here". Nobody is told that a case is open                                 | where the server cannot open a case |
+
+## At a shop: the end of the day
+
+Only shelves where something came, went or was missing are looked at. Every shelf is asked for about once a week, on a quiet day, and that can be refused. The rules are in `src/shop/closing.ts`.
+
+| Case                                              | What the person sees                                                     | Proof                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------- |
+| The number is not the one on the list             | "Count once more", without saying what the list has                      | one fewer                             |
+| Still fewer                                       | The last five digits of each. What is not ticked is missing              | one fewer                             |
+| Still more                                        | Scan them. One from another shelf is put right, a stranger is kept apart | one more                              |
+| The number is right and a parcel is the wrong one | One parcel is looked at by its number, another one each day              | the number is right                   |
+| A parcel without a shelf                          | "Not on a shelf yet" is counted like a shelf                             | a parcel that nobody has put anywhere |
+| Nothing changed                                   | There is nothing to count                                                | `pe-none`                             |
+| Killed while counting                             | The day is not closed. The count begins again                            | closed in the middle of counting      |
 
 ## Differences from the drawings
 
-| Drawing                                                        | Built                                                         | Why                                                              |
-| -------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Arrival and visit "Sent"                                       | "Saved on this phone"                                         | The server cannot take a visit                                   |
-| "3 tries left" at sign-in                                      | Left out                                                      | The server does not say how many                                 |
-| The full phone number at sign-in                               | Its last three digits                                         | A full number is not shown                                       |
-| "13 numbers under the bars"                                    | "Under the square"                                            | The printed label has a square code                              |
-| The line about sending above the number pad                    | Left out while typing on a small screen or with large letters | The keys need the room, and the next page says it again          |
-| The fourth digit opens the next step                           | "Next", like "Check" after the sixth                          | A drop of rain could use up a try                                |
-| "Hold the phone, they type" in the bar                         | Above the number pad, larger                                  | It was the smallest text and the most important one              |
-| Copy button beside a reference                                 | Left out                                                      | It is read out by phone; one package less                        |
-| Free space, name of the phone                                  | Left out                                                      | Nothing is done with them                                        |
-| "Not a failed try by anyone"                                   | Every try counts                                              | The server counts each one                                       |
-| "In the order we suggest", ambulance number, months of keeping | Left out or "ask support"                                     | Not decided yet                                                  |
-| Measuring first, for each parcel                               | A picture to compare with; a tape only in doubt               | Measuring is unpaid work, and most parcels are what was booked   |
-| "Call Peter" and three calls                                   | Only with a number from the server                            | Until then every call would reach the same few people at support |
-| "This try does not count" when it rains                        | "Kept on this phone", and nothing recorded                    | The server knows no such reason                                  |
-| Paying before the parcel is seen                               | Looking, then paying, then the code                           | Decided by the owner on 27 December 2026                         |
-| Photos                                                         | "The app cannot send photos yet"                              | There is no way to send one                                      |
+| Drawing                                                        | Built                                                         | Why                                                                                                              |
+| -------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Arrival and visit "Sent"                                       | "Saved on this phone"                                         | The server cannot take a visit                                                                                   |
+| "3 tries left" at sign-in                                      | Left out                                                      | The server does not say how many                                                                                 |
+| The full phone number at sign-in                               | Its last three digits                                         | A full number is not shown                                                                                       |
+| "13 numbers under the bars"                                    | "Under the square"                                            | The printed label has a square code                                                                              |
+| The line about sending above the number pad                    | Left out while typing on a small screen or with large letters | The keys need the room, and the next page says it again                                                          |
+| The fourth digit opens the next step                           | "Next", like "Check" after the sixth                          | A drop of rain could use up a try                                                                                |
+| "Hold the phone, they type" in the bar                         | Above the number pad, larger                                  | It was the smallest text and the most important one                                                              |
+| Copy button beside a reference                                 | Left out                                                      | It is read out by phone; one package less                                                                        |
+| Free space, name of the phone                                  | Left out                                                      | Nothing is done with them                                                                                        |
+| "Not a failed try by anyone"                                   | Every try counts                                              | The server counts each one                                                                                       |
+| "In the order we suggest", ambulance number, months of keeping | Left out or "ask support"                                     | Not decided yet                                                                                                  |
+| Measuring first, for each parcel                               | A picture to compare with; a tape only in doubt               | Measuring is unpaid work, and most parcels are what was booked                                                   |
+| "Call Peter" and three calls                                   | Only with a number from the server                            | Until then every call would reach the same few people at support                                                 |
+| "This try does not count" when it rains                        | "Kept on this phone", and nothing recorded                    | The server knows no such reason                                                                                  |
+| Paying before the parcel is seen                               | Looking, then paying, then the code                           | Decided by the owner on 27 December 2026                                                                         |
+| Photos                                                         | "The app cannot send photos yet"                              | There is no way to send one                                                                                      |
+| "The shop answers for them"                                    | "On record they are at this shop", and whom to call           | What the words mean is not decided yet                                                                           |
+| "Stay as Mary Akoth" as the main button                        | Everyone taps a name, also the one from before                | A button that only confirms is pressed without reading                                                           |
+| Change with a PIN                                              | Left out                                                      | Not decided yet                                                                                                  |
+| The rider's code, typed at the shop                            | Two square codes                                              | The server gives no such code. The squares need no typing and no network                                         |
+| "Receive it now" for a parcel found on a shelf                 | Keep it apart and call                                        | Without its number for the server no record is possible                                                          |
+| Find a customer by name                                        | By the last five digits, or by scanning                       | Names come only from the server, which does not give them to a shop yet. A name said aloud is heard by the queue |
+| Every shelf, every evening                                     | Only where something changed                                  | Minutes that nobody pays, and counting where nothing happened finds little                                       |
+| "33 parcels, step 2 of 3"                                      | The number on the list is not shown before counting           | A number that is known is written down without counting                                                          |

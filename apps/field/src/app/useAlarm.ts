@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react";
 
 import type { ToldState } from "../screens/told";
 import type { AlarmKind } from "../work/ports";
-import { useApp, useKey, useOnline } from "./useApp";
+import { useKey, useOnline, useWork } from "./useWork";
 
 /**
  * Tells a person at once, and sends every record that waits without a pause: the phone may be gone
  * in a minute. It asks again when the network is back. Null while there is nothing to tell.
  */
 export function useAlarm(kind: AlarmKind | null): ToldState {
-  const { desk } = useApp();
+  const { desk } = useWork();
   const isOnline = useOnline();
   const { key } = useKey();
   const [told, setTold] = useState<ToldState>("TELLING");

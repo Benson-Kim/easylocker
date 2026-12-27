@@ -1,7 +1,7 @@
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import app from "./app.json";
-import { Root } from "./src/rider/Root";
+import { Root } from "./src/app/Root";
 import { expoKeyStore } from "./src/offline/adapters/expoKeyStore";
 import { expoPairingMarker } from "./src/offline/adapters/expoFiles";
 import { expoRandom } from "./src/offline/adapters/expoRandom";

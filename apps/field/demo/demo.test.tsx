@@ -133,6 +133,40 @@ test("the seller of the demo answers a little later, also when the app was close
   await handOver(again, 1, "Brian");
 });
 
+test("the demo is a shop for whoever signs in with one of its numbers", async () => {
+  const { run, device } = await newPhone();
+  const app = run();
+  await app.write("Your phone number", "0700 000 118");
+  await app.press("Send me a code");
+  await app.see("If the number ending 118");
+  await app.type(SIGN_IN_CODE);
+  await app.press("Check");
+  await app.press("Yes, this is our shop");
+  await app.press("Use this phone");
+  await app.press("Next");
+  await app.press("I have read this");
+  await app.press("Someone else");
+  await app.write("Your phone number", "0700 000 402");
+  await app.press("Send me a code");
+  await app.see("If the number ending 402");
+  await app.type(SIGN_IN_CODE);
+  await app.press("Check");
+  await app.see("Rose Akinyi on duty");
+  await app.press("Scan");
+  await app.press(/Show the sample codes/);
+  await app.press("Show this square to the scanner");
+  await app.see("From Kevin Otieno");
+  await showLabel(app, 0);
+  await app.press("I have this parcel");
+  await app.press("A");
+  await app.press("It is on the shelf");
+  await app.press("A customer is here");
+  await app.type("31074");
+  await app.press("Hand it to the customer");
+  await handOver(app, 0, "Peter");
+  expect((await device.provenEvents()).map(({ kind }) => kind)).toEqual(["TRANSFER", "HANDOVER"]);
+});
+
 test("starting again leaves nothing of the round before", async () => {
   const { run, device } = await newPhone();
   const app = await started(run);

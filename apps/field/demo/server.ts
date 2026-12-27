@@ -4,15 +4,25 @@ import { FakeServer } from "../src/offline/testing/server";
 import type { EventBatch } from "../src/offline/wire/batch";
 import { type GrantRecord, signGrantBatch } from "../src/offline/wire/grantBatch";
 import { PLATFORM, sampleGrant, type SamplePurpose } from "../preview/sample/grants";
+import { placeServer, SHOP } from "../preview/sample/shop";
 import { sampleServer } from "../preview/sample/work";
 import { answered } from "../src/work/answer";
 import type { ServerWork } from "../src/work/ports";
-import { demoNotices, demoShift, demoWork, LABELS, PAYS_SELLER } from "./world";
+import {
+  atShop,
+  demoDetails,
+  demoNotices,
+  demoShift,
+  demoWork,
+  LABELS,
+  PAYS_SELLER,
+} from "./world";
 
 export const SIGN_IN_CODE = "123456";
 export const SELLER_ANSWERS_AFTER_MS = 20_000;
 
-const ME = { kind: "RIDER", id: "demo-rider" } as const;
+const RIDER = { kind: "RIDER", id: "demo-rider" } as const;
+const COUNTER = { kind: "LOCATION", id: SHOP.id } as const;
 const VERIFIER_KEY = sha256Hex(new TextEncoder().encode("easylocker field demo"));
 const DAY = 86_400_000;
 
@@ -21,6 +31,8 @@ interface Remembered {
   readonly claimedAtMs: Readonly<Record<string, number>>;
   readonly collected: readonly string[];
   readonly ended: readonly string[];
+  /** The phone was paired for the shop. */
+  readonly isShop?: boolean;
 }
 const NOTHING: Remembered = { claimedAtMs: {}, collected: [], ended: [] };
 
@@ -58,12 +70,18 @@ export class DemoServer {
 
   readonly fetch: typeof globalThis.fetch = async (address, request) => {
     const path = new URL(String(address)).pathname;
-    const { body } = request ?? {};
+    const { body, headers } = request ?? {};
     const sent = body instanceof Uint8Array ? new TextDecoder().decode(body) : "null";
-    return this.answer(path, JSON.parse(sent) as Record<string, unknown> | null);
+    if (path.startsWith("/locations")) return placeServer(String(address));
+    const who = new Headers(headers).get("authorization")?.replace("Bearer ", "") ?? "";
+    return this.answer(path, JSON.parse(sent) as Record<string, unknown> | null, who);
   };
 
-  private async answer(path: string, sent: Record<string, unknown> | null): Promise<Response> {
+  private async answer(
+    path: string,
+    sent: Record<string, unknown> | null,
+    who: string,
+  ): Promise<Response> {
     switch (path) {
       case "/sign-in/code-requests":
       case "/session/sign-out":
@@ -71,17 +89,20 @@ export class DemoServer {
       case "/sign-in/code":
         if (sent?.["code"] !== SIGN_IN_CODE) return this.say({ code: "sign_in_failed" }, 401);
         return this.say({
-          token: "demo",
+          token: String(sent["phone"]).slice(-3),
           expires_at: new Date(this.clock.nowMs() + 30 * DAY).toISOString(),
         });
       case "/session":
-        return this.say({
-          person: { id: ME.id, full_name: "Kevin Otieno" },
-          organisations: [{ id: "demo-carrier", name: "Mwendo Carriers" }],
-          active_organisation_id: "demo-carrier",
-        });
+        return this.say(
+          sessionOf(who) ?? {
+            person: { id: RIDER.id, full_name: "Kevin Otieno" },
+            organisations: [{ id: "demo-carrier", name: "Mwendo Carriers", roles: ["rider"] }],
+            active_organisation_id: "demo-carrier",
+          },
+        );
       case "/devices": {
         const { publicKey } = sent?.["key"] as { readonly publicKey: string };
+        await this.keep({ isShop: sent?.["locationId"] !== undefined });
         const { alg, publicKey: platform } = PLATFORM;
         return this.say({
           deviceId: idFrom(publicKey),
@@ -112,14 +133,19 @@ export class DemoServer {
       if (kind === "PAYMENT_CLAIMED") claims[parcelId] ??= this.clock.nowMs();
     }
     const next = { claimedAtMs: claims, collected: [...taken], ended: [...done] };
-    this.kept = Promise.resolve(next);
-    await this.file.write(JSON.stringify(next));
+    await this.keep(next);
     const results = batch.events.map(({ sequence }) => ({
       sequence,
       outcome: "applied",
       reason: null,
     }));
     return this.say({ ...(body as object), server_time_ms: this.clock.nowMs(), results });
+  }
+
+  private async keep(change: Partial<Remembered>): Promise<void> {
+    const next = { ...(await this.kept), ...change };
+    this.kept = Promise.resolve(next);
+    await this.file.write(JSON.stringify(next));
   }
 
   /** After a restart the same codes are sent once more, which changes nothing on the phone. */
@@ -130,11 +156,12 @@ export class DemoServer {
     if (due.length === 0) {
       return this.say({ device_id: deviceId, device_status: "ACTIVE", batches: [], parcels: [] });
     }
+    const me = (await this.kept).isShop ? COUNTER : RIDER;
     const arm: GrantRecord[] = [];
     for (const wanted of due) {
       const untilMs = this.clock.nowMs() + 3 * DAY;
       const window = { fromMs: this.clock.nowMs() - DAY, untilMs };
-      arm.push(await sampleGrant({ ...wanted, ...window, me: ME, verifierKey: VERIFIER_KEY }));
+      arm.push(await sampleGrant({ ...wanted, ...window, me, verifierKey: VERIFIER_KEY }));
       sent.add(wanted.number);
     }
     const batch = { device_id: deviceId, batch_sequence: heldThrough + 1, arm, revoke: [] };
@@ -151,14 +178,15 @@ export class DemoServer {
 
   /** The code of a buyer who pays the seller comes only after the seller has answered. */
   private async wanted(): Promise<readonly Wanted[]> {
-    const { claimedAtMs } = await this.kept;
+    const { claimedAtMs, isShop = false } = await this.kept;
     const now = this.clock.nowMs();
     return LABELS.flatMap(({ parcelId }, index): Wanted[] => {
       const collect = { number: 2 * index + 1, purpose: "COLLECT", parcelId } as const;
       const handOver = { number: 2 * index + 2, purpose: "HANDOVER", parcelId } as const;
       const claimed = claimedAtMs[parcelId];
       const isAnswered = claimed !== undefined && now >= claimed + SELLER_ANSWERS_AFTER_MS;
-      return PAYS_SELLER.has(parcelId) && !isAnswered ? [collect] : [collect, handOver];
+      const isOpen = !PAYS_SELLER.has(parcelId) || isAnswered;
+      return [...(isShop ? [] : [collect]), ...(isOpen ? [handOver] : [])];
     });
   }
 
@@ -188,9 +216,28 @@ export class DemoServer {
         read: async () => answered(demoShift(now()), now()),
         step: async () => answered(demoShift(now()), now()),
       },
+      shop: {
+        ...sample.shop,
+        parcels: async () => {
+          const { collected, ended } = await this.kept;
+          const progress = { collected: new Set(collected), ended: new Set(ended) };
+          return answered(demoDetails(now(), progress), now());
+        },
+        leaving: async () => answered([], now()),
+      },
       notices: { list: async () => answered(demoNotices(now()), now()) },
     };
   })();
+}
+
+function sessionOf(ending: string) {
+  const person = atShop(ending);
+  if (person === null) return null;
+  return {
+    person: { id: person.id, full_name: person.name },
+    organisations: [{ id: "demo-shop", name: SHOP.name, roles: ["point_staff"] }],
+    active_organisation_id: "demo-shop",
+  };
 }
 
 function idFrom(publicKey: string): string {

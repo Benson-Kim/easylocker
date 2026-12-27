@@ -1,9 +1,10 @@
 import { configure, fireEvent, screen } from "@testing-library/dom";
+import decodeQR from "qr/decode.js";
 import { act } from "react";
 import { createRoot, type Root as Drawn } from "react-dom/client";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { type Environment, Root } from "../src/rider/Root";
+import { type Environment, Root } from "../src/app/Root";
 import { BackHandler } from "./reactNative.mjs";
 import type { World } from "./sample/world";
 
@@ -56,6 +57,25 @@ function named(role: string, name: string | RegExp): HTMLElement {
 }
 
 const soon = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
+
+const DOTS = 4;
+
+/** Reads the square on the screen from its drawing, as the camera of another phone would. */
+export function squareOn(label: string): string {
+  const drawing = document.querySelector(`[aria-label="${label}"] svg`);
+  const cells = Number(drawing?.getAttribute("viewBox")?.split(" ")[2] ?? 0);
+  const size = cells * DOTS;
+  const data = new Uint8Array(size * size * 4).fill(255);
+  const path = drawing?.querySelector("path")?.getAttribute("d") ?? "";
+  for (const [, x, y] of path.matchAll(/M(\d+) (\d+)/g)) {
+    for (let row = Number(y) * DOTS; row < (Number(y) + 1) * DOTS; row += 1) {
+      for (let column = Number(x) * DOTS; column < (Number(x) + 1) * DOTS; column += 1) {
+        data.fill(0, (row * size + column) * 4, (row * size + column) * 4 + 3);
+      }
+    }
+  }
+  return decodeQR({ width: size, height: size, data });
+}
 
 /** The whole app on a phone made of switches, as a person would use it. */
 export function onScreen(world: World, environment: Environment = world.environment) {

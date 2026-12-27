@@ -11,4 +11,12 @@ export const notYetAvailable: ServerWork = {
   tell: { mySide: none, missing: none, alarm: none, copyOfMyRecords: none },
   codes: { resend: none },
   calls: { numberFor: none },
+  shop: {
+    parcels: none,
+    leaving: none,
+    shelve: none,
+    notFound: none,
+    problem: none,
+    notWanted: none,
+  },
 };

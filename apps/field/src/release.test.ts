@@ -45,7 +45,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 test("nothing of the demo, the preview, their made-up data or the fakes is part of the app", () => {
   const files = [...filesOfTheApp()].map((file) => relative(APP, file));
-  expect(files).toContain("src/rider/Root.tsx");
+  expect(files).toContain("src/app/Root.tsx");
   expect(files).toContain("src/work/notYetAvailable.ts");
   expect(files.filter((file) => /^(preview|demo)\/|testing\/|\.test\./.test(file))).toEqual([]);
 });
@@ -72,7 +72,7 @@ test("Metro uses that rule, and it does not hide the app itself", () => {
 test("the demo starts from its own file and cannot open the way into the real app", () => {
   const files = [...filesFrom("demo/index.ts")];
   const names = files.map((file) => relative(APP, file));
-  expect(names).toContain("src/rider/Root.tsx");
+  expect(names).toContain("src/app/Root.tsx");
   expect(names).toContain("src/phone/expo/expoPhone.tsx");
   expect(names).not.toContain("App.tsx");
   expect(files.filter((file) => notInTheDemo.test(file))).toEqual([]);

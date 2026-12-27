@@ -4,10 +4,11 @@ import { createRoot } from "react-dom/client";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { type Language, LanguageContext, useText } from "../src/i18n/translate";
+import { type Language, LanguageContext, RoleContext, useText } from "../src/i18n/translate";
 import { Shell } from "../src/ui/shell";
 import { syncWords } from "../src/ui/syncWords";
 import { NOW } from "./sample/work";
+import { shopShell } from "./shopStates";
 import { type State, states, WELL } from "./states";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -43,6 +44,7 @@ function Shown({ state }: { readonly state: State }) {
       callSupport: no,
       hasSupport: true,
       otherLanguage: null,
+      ...(state.isShop ? shopShell(words.t) : {}),
     }),
     [state, words],
   );
@@ -55,7 +57,9 @@ function draw(state: State, language: Language): HTMLElement {
     createRoot(place).render(
       <LanguageContext.Provider value={language}>
         <SafeAreaProvider initialMetrics={AREA}>
-          <Shown state={state} />
+          <RoleContext.Provider value={state.isShop ? "SHOP" : "RIDER"}>
+            <Shown state={state} />
+          </RoleContext.Provider>
         </SafeAreaProvider>
       </LanguageContext.Provider>,
     ),

@@ -21,6 +21,8 @@ export interface ApiRequest {
   readonly body?: Uint8Array;
   readonly idempotencyKey?: string;
   readonly headers?: Readonly<Record<string, string>>;
+  /** For the first question after a sign-in, before the token has an owner. */
+  readonly token?: string;
   /** Requests that a device signs carry no session. */
   readonly isAnonymous?: boolean;
 }
@@ -44,7 +46,7 @@ export class ApiClient {
       stop.signal.addEventListener("abort", () => resolve({ state: "NO_ANSWER" }));
     });
     try {
-      const session = request.isAnonymous ? null : await token();
+      const session = request.isAnonymous ? null : (request.token ?? (await token()));
       const { body, idempotencyKey, headers } = request;
       const answer = fetch(`${address}${request.path}`, {
         method: request.method,

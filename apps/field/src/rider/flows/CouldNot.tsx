@@ -15,9 +15,9 @@ import {
 import { useTick } from "../../ui/field";
 import { type EarlyReason, WaitMeter } from "../../work/visits";
 import { callOnRecord } from "../actions";
-import { useAlarm } from "../useAlarm";
+import { useAlarm } from "../../app/useAlarm";
 import { useApp, useDesk, useFeel, useKey, useNumberToCall, useStatus, useStop } from "../useApp";
-import { Loading } from "./Small";
+import { Loading } from "../../app/flows/Small";
 
 type Step =
   | { readonly at: "WHY" | "NOBODY" | "EARLY" | "REFUSED" | "SAVED" | "UNSAFE" }

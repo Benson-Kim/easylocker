@@ -16,7 +16,9 @@ export function SignInPhone(props: {
   readonly state: PhoneState;
   readonly start?: string;
   readonly onSend: (phone: string) => unknown;
-  readonly onPhoneTaken: () => void;
+  /** Null for one more person on a shop's phone: the phone is there, and only a person is new. */
+  readonly onPhoneTaken: (() => void) | null;
+  readonly onBack?: (() => void) | null;
 }) {
   const { t } = useText();
   const when = useWhen();
@@ -27,6 +29,7 @@ export function SignInPhone(props: {
       <Screen
         title={t("app.name")}
         hasSync={false}
+        onBack={props.onBack ?? null}
         footer={
           <>
             <Button label={t("again")} icon="again" onPress={() => props.onSend(phone)} />
@@ -48,6 +51,7 @@ export function SignInPhone(props: {
     <Screen
       title={t("app.name")}
       hasSync={false}
+      onBack={props.onBack ?? null}
       footer={
         <>
           <Button
@@ -85,7 +89,9 @@ export function SignInPhone(props: {
         problem={state.kind === "READY" && state.isBad ? t("signIn.phone.bad") : null}
       />
       <Words>{t("signIn.sms")}</Words>
-      <Button kind="link" label={t("signIn.taken")} onPress={props.onPhoneTaken} />
+      {props.onPhoneTaken && (
+        <Button kind="link" label={t("signIn.taken")} onPress={props.onPhoneTaken} />
+      )}
     </Screen>
   );
 }
@@ -199,9 +205,13 @@ export type PairState =
   | { readonly kind: "FULL" }
   | { readonly kind: "BROKEN"; readonly reference: string | null };
 
+const riderPairing = ["pair.keeps", "pair.signs", "pair.one"] as const;
+const shopPairing = ["pair.shop.keeps", "pair.shop.signs", "pair.shop.belongs"] as const;
+
 export function PairPhone(props: {
   readonly state: PairState;
   readonly name: string;
+  readonly isShop?: boolean;
   readonly isAgain: boolean;
   readonly onPair: () => unknown;
   readonly onNotThis: () => unknown;
@@ -244,7 +254,7 @@ export function PairPhone(props: {
         </>
       )}
       <Card title={t("pair.means")}>
-        <Points items={[t("pair.keeps"), t("pair.signs"), t("pair.one")]} />
+        <Points items={(props.isShop ? shopPairing : riderPairing).map((key) => t(key))} />
       </Card>
       <Card>
         <Facts rows={[[t("pair.for"), props.name]]} />

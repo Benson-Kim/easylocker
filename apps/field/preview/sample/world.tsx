@@ -4,11 +4,13 @@ import { FakeServer } from "../../src/offline/testing/server";
 import { signGrantBatch } from "../../src/offline/wire/grantBatch";
 import { NO_CIRCUMSTANCES, type Position } from "../../src/offline/wire/payloads";
 import type { Battery, Feeling, Permission, Phone } from "../../src/phone/ports";
-import type { Environment } from "../../src/rider/Root";
-import { NOTICE_VERSION } from "../../src/rider/preferences";
+import type { Environment } from "../../src/app/Root";
+import { NOTICE_VERSION } from "../../src/app/preferences";
+import type { Person } from "../../src/server/session";
 import { AppRecords } from "../../src/work/appRecords";
 import type { ServerWork } from "../../src/work/ports";
 import { PLATFORM, sampleGrant, type SamplePurpose } from "./grants";
+import { KEVIN, placeServer, sampleShopServer, SHOP } from "./shop";
 import { at, NOW, RIDER, sampleServer } from "./work";
 
 const HERE: Position = { lat_e7: -10_333_300, lon_e7: 370_693_000, accuracy_m: 12 };
@@ -92,12 +94,18 @@ export interface World {
   readonly device: TestPhone;
   readonly phone: SamplePhone;
   readonly sync: FakeServer;
+  readonly records: AppRecords;
   readonly environment: Environment;
   readonly arm: (purpose: SamplePurpose, parcelId: string) => Promise<void>;
   readonly restarted: () => Environment;
 }
 
-const ME = { kind: "RIDER", id: RIDER.id } as const;
+const HUB = { kind: "LOCATION", id: "hub-1" } as const;
+
+const NUMBERS = [
+  ["p-peter", "4820552831074"],
+  ["p-brian", "4821664055237"],
+] as const;
 
 /** A paired phone in the middle of a day: two parcels to deliver and one to collect. */
 export async function sampleWorld(
@@ -105,8 +113,16 @@ export async function sampleWorld(
     readonly server?: ServerWork;
     readonly hasRead?: boolean;
     readonly holds?: readonly string[];
+    /** A shop's phone instead of a rider's, with these people known to it. The first one serves. */
+    readonly shop?: readonly Person[];
+    readonly arms?: readonly (readonly [SamplePurpose, string])[];
   } = {},
 ): Promise<World> {
+  const { shop } = options;
+  const me = shop
+    ? ({ kind: "LOCATION", id: SHOP.id } as const)
+    : ({ kind: "RIDER", id: RIDER.id } as const);
+  const giver = shop ? ({ kind: "RIDER", id: KEVIN.id } as const) : HUB;
   const device = await TestPhone.paired();
   const phone = new SamplePhone();
   const sync = new FakeServer();
@@ -119,7 +135,7 @@ export async function sampleWorld(
     grants += 1;
     const { verifierKey } = REGISTRATION;
     const window = { fromMs: at(0), untilMs: at(72) };
-    return sampleGrant({ number: grants, purpose, parcelId, me: ME, verifierKey, ...window });
+    return sampleGrant({ number: grants, purpose, parcelId, me, verifierKey, ...window });
   };
   const core = await device.open();
   const arm: World["arm"] = async (purpose, parcelId) => {
@@ -146,22 +162,38 @@ export async function sampleWorld(
         ...NO_CIRCUMSTANCES,
         parcel_id: parcelId,
         leg_id: null,
-        from_holder: { kind: "LOCATION", id: "hub-1" },
-        to_holder: ME,
+        from_holder: giver,
+        to_holder: me,
         handover_id: `took-${parcelId}`,
         grant_id: null,
       },
     });
   }
   device.clock.now = NOW;
-  await arm("HANDOVER", "p-peter");
-  await arm("COLLECT", "p-dress");
+  const arms = options.arms ?? [
+    ["HANDOVER", "p-peter"],
+    ["COLLECT", "p-dress"],
+  ];
+  for (const [purpose, parcelId] of arms) await arm(purpose, parcelId);
   await core.sync();
-  await device.keys.write("rider", JSON.stringify(RIDER));
-  await device.keys.write("phone_owner", RIDER.id);
-  await device.keys.write("session", JSON.stringify({ token: "sample", expiresAtMs: at(9_000) }));
+  const person = shop?.[0] ?? RIDER;
+  await device.keys.write("person", JSON.stringify(person));
+  if (shop) {
+    await device.keys.write("place", JSON.stringify(SHOP));
+    await records.write("app_state", "people", { people: shop });
+    const duty = { kind: "SERVING", person, sinceMs: at(8, 2), lastActMs: NOW };
+    await records.write("app_state", "duty", { duty: shop.length > 0 ? duty : null });
+    for (const [parcelId, trackingNumber] of NUMBERS) {
+      await records.write("app_parcels", parcelId, { parcelId, trackingNumber });
+    }
+  } else await device.keys.write("phone_owner", RIDER.id);
+  await device.keys.write(
+    `session.${person.id}`,
+    JSON.stringify({ token: "sample", expiresAtMs: at(9_000) }),
+  );
 
-  const server = options.server ?? sampleServer(() => device.clock.nowMs());
+  const server =
+    options.server ?? (shop ? sampleShopServer : sampleServer)(() => device.clock.nowMs());
   const makeEnvironment = (): Environment => ({
     phone,
     keys: device.keys,
@@ -172,7 +204,8 @@ export async function sampleWorld(
     timer: new InstantTimer(new Set([20_000, 30_000])),
     random: device.random,
     address: "https://preview.invalid",
-    fetch: async () => new Response("{}", { status: 404 }),
+    fetch: async (address) =>
+      shop && phone.isOnline() ? placeServer(String(address)) : new Response("{}", { status: 404 }),
     server,
     version: "0.0.0",
     supportNumber: "0700 000 000",
@@ -180,7 +213,15 @@ export async function sampleWorld(
       exchange: (batch, signal) => (phone.isOnline() ? sync.exchange(batch) : offline(signal)),
     },
   });
-  return { device, phone, sync, environment: makeEnvironment(), arm, restarted: makeEnvironment };
+  return {
+    device,
+    phone,
+    sync,
+    records,
+    environment: makeEnvironment(),
+    arm,
+    restarted: makeEnvironment,
+  };
 }
 
 function offline(signal: AbortSignal): Promise<never> {

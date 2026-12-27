@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useText } from "../../i18n/translate";
 import {
@@ -25,9 +25,8 @@ import {
   WillNotPay,
 } from "../../screens/payment";
 import { RightParcel, WrongParcel } from "../../screens/scan";
-import { useTick } from "../../ui/field";
 import { Shell } from "../../ui/shell";
-import { metresBetween, type Visit, WaitMeter } from "../../work/visits";
+import { metresBetween } from "../../work/visits";
 import { arrive, callOnRecord } from "../actions";
 import {
   positionNow,
@@ -40,9 +39,10 @@ import {
   useStatus,
   useStop,
 } from "../useApp";
-import { Loading, NotSaved } from "./Small";
-import { Proof } from "./Proof";
-import { Scan } from "./Scan";
+import { Loading, NotSaved } from "../../app/flows/Small";
+import { Proof } from "../../app/flows/Proof";
+import { Scan } from "../../app/flows/Scan";
+import { SellerClock } from "../../app/flows/SellerClock";
 
 type Step =
   | { readonly at: "HERE" | "DOOR" | "SCAN" | "RIGHT" | "PROOF" | "GIVE" | "ELSE" | "DIED" }
@@ -366,7 +366,7 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
       );
     case "WAIT_SELLER":
       return (
-        <SellerClock visit={visit}>
+        <SellerClock sinceMs={visit.claimedPaidAtMs ?? visit.arrivedAtMs}>
           {(waitedMs) => (
             <WaitForSeller
               saidAtMs={visit.claimedPaidAtMs ?? visit.arrivedAtMs}
@@ -428,17 +428,4 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
       () => setStep({ at: "WAIT_SELLER" }),
     );
   }
-}
-
-function SellerClock(props: {
-  readonly visit: Visit;
-  readonly children: (waitedMs: number) => ReactNode;
-}) {
-  const { phone, clock } = useApp();
-  const since = props.visit.claimedPaidAtMs ?? props.visit.arrivedAtMs;
-  const read = useMemo(() => {
-    const meter = new WaitMeter(since, clock.nowMs(), phone.elapsedMs);
-    return () => meter.read();
-  }, [since, clock, phone]);
-  return <>{props.children(useTick(read, 1_000))}</>;
 }

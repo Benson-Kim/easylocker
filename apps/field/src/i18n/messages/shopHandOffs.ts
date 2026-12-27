@@ -1,0 +1,162 @@
+import { m } from "../message";
+
+/** Between a rider and a shop. Both sides see the same words. */
+export const shopHandOffs = {
+  "take.title": m("Take parcels in", "Pokea vifurushi"),
+  "take.scanSquare": m("Point at the square on their phone", "Elekeza kwenye mraba wa simu yao"),
+  "take.scanParcel": m("Now scan each parcel", "Sasa skani kila kifurushi"),
+  "riders.takeFrom": m("Take parcels at a shop or hub", "Chukua vifurushi dukani au kituoni"),
+  "take.askSquare.SHOP": m(
+    "The rider opens the app and taps “Hand in at a shop”. A square comes up.",
+    "Mwendeshaji anafungua programu na kugusa “Kabidhi dukani”. Mraba unatokea.",
+  ),
+  "take.askSquare.RIDER": m(
+    "The shop opens the app and taps “Give to a rider”. A square comes up.",
+    "Duka linafungua programu na kugusa “Mpe mwendeshaji”. Mraba unatokea.",
+  ),
+  "take.phoneOff": m("Their phone is off", "Simu yao imezimwa"),
+  "take.from": m("From {name}", "Kutoka kwa {name}"),
+  "take.scanned": m("{n} of {of} scanned", "{n} kati ya {of} vimeskaniwa"),
+  "take.notYet": m("Not scanned yet", "Bado hakijaskaniwa"),
+  "take.isScanned": m("Scanned", "Kimeskaniwa"),
+  "take.have.one": m("I have this parcel", "Nina kifurushi hiki"),
+  "take.have.other": m("I have these {n} parcels", "Nina vifurushi hivi {n}"),
+  "take.off": m("Take one off: damaged, or not ours", "Ondoa kimoja: kimeharibika, au si chetu"),
+  "take.off.which": m("Which one do you not take?", "Kipi hukichukui?"),
+  "take.off.line": m(
+    "It stays with {name}, and nothing is recorded about it.",
+    "Kinabaki kwa {name}, na hakuna kinachorekodiwa kukihusu.",
+  ),
+  "take.off.damaged": m(
+    "Damaged, but they want you to take it? Call support first. The app cannot record damage yet.",
+    "Kimeharibika, lakini wanataka ukichukue? Piga simu ya huduma kwanza. Programu haiwezi kurekodi uharibifu bado.",
+  ),
+  "take.already": m("You have this one already", "Hiki unacho tayari"),
+  "take.already.line": m(
+    "{ending} is on record here. Nothing has changed.",
+    "{ending} kiko kwenye rekodi hapa. Hakuna kilichobadilika.",
+  ),
+  "take.notOffered": m("Not one of theirs", "Si kimoja cha hivi"),
+  "take.notOffered.line": m(
+    "{ending} is not in their square. They put it in, or they keep it.",
+    "{ending} hakimo kwenye mraba wao. Wakiweke, au wabaki nacho.",
+  ),
+  "take.elsewhere": m("Do not take it", "Usikichukue"),
+  "take.elsewhere.line": m(
+    "{ending} goes to {place}. They keep it. Nothing is recorded.",
+    "{ending} kinaenda {place}. Wabaki nacho. Hakuna kinachorekodiwa.",
+  ),
+  "take.unknown": m("This phone does not know {ending}", "Simu hii haikijui {ending}"),
+  "take.unknown.line": m(
+    "It needs the square of their phone, or network. Without them we cannot say which parcel it is.",
+    "Inahitaji mraba wa simu yao, au mtandao. Bila hivyo hatuwezi kusema ni kifurushi gani.",
+  ),
+  "take.notSquare": m("This square is not from our app", "Mraba huu si wa programu yetu"),
+  "take.takenSquare": m(
+    "This square says that parcels were taken",
+    "Mraba huu unasema vifurushi vimechukuliwa",
+  ),
+  "take.takenSquare.line": m(
+    "They need the one that gives. It is under “Give” or “Hand in”.",
+    "Wanahitaji ule wa kutoa. Uko chini ya “Mpe” au “Kabidhi”.",
+  ),
+  "take.ownSquare": m("This is your own square", "Huu ni mraba wako mwenyewe"),
+  "take.sameKind": m(
+    "Two riders cannot do this yet",
+    "Waendeshaji wawili hawawezi kufanya hivi bado",
+  ),
+  "take.sameKind.line": m(
+    "A parcel can only change riders at a shop or a hub. Until then it stays on the first rider’s record.",
+    "Kifurushi kinaweza kubadilisha mwendeshaji dukani au kituoni tu. Hadi hapo kinabaki kwenye rekodi ya wa kwanza.",
+  ),
+  "take.who": m("Who brings them?", "Nani anavileta?"),
+  "take.who.line": m(
+    "You can choose someone who was here before. Someone new needs a phone that is on.",
+    "Unaweza kuchagua aliyewahi kuja hapa. Mgeni anahitaji simu iliyo wazi.",
+  ),
+  "take.who.none": m(
+    "This phone has met nobody yet. Write the numbers on paper and call support.",
+    "Simu hii haijakutana na mtu bado. Andika namba kwenye karatasi na upige simu ya huduma.",
+  ),
+  "take.done.one": m("You have {n} parcel", "Una kifurushi {n}"),
+  "take.done.other": m("You have {n} parcels", "Una vifurushi {n}"),
+  "take.done.SHOP": m(
+    "On record they are at this shop now. Something wrong with one? Call support.",
+    "Kwenye rekodi sasa viko katika duka hili. Kuna tatizo na kimoja? Piga simu ya huduma.",
+  ),
+  "take.done.RIDER": m(
+    "On record they are with you now. Something wrong with one? Call support.",
+    "Kwenye rekodi sasa viko nawe. Kuna tatizo na kimoja? Piga simu ya huduma.",
+  ),
+  "take.show": m("Show them this square", "Waonyeshe mraba huu"),
+  "take.show.line": m(
+    "They scan it, and both records say the same. Their phone is off? Your record is enough.",
+    "Wakiuskani, rekodi zote mbili zinasema sawa. Simu yao imezimwa? Rekodi yako inatosha.",
+  ),
+  "pass.title.SHOP": m("Give to a rider", "Mpe mwendeshaji"),
+  "pass.title.RIDER": m("Hand in at a shop", "Kabidhi dukani"),
+  "pass.which": m("Which parcels?", "Vifurushi vipi?"),
+  "pass.which.line": m(
+    "Tap or scan them. Up to {n} at a time.",
+    "Gusa au uskani. Hadi {n} kwa mara moja.",
+  ),
+  "pass.scan": m("Scan them", "Viskani"),
+  "pass.square.one": m("Show the square for {n} parcel", "Onyesha mraba wa kifurushi {n}"),
+  "pass.square.other": m("Show the square for {n} parcels", "Onyesha mraba wa vifurushi {n}"),
+  "pass.none": m("There is nothing to give", "Hakuna cha kutoa"),
+  "pass.none.line": m("No parcel is on record here.", "Hakuna kifurushi kwenye rekodi hapa."),
+  "pass.waits": m("Someone waits for this one", "Kuna anayesubiri hiki"),
+  "pass.waits.line": m(
+    "{ending} is here for a customer. Give it only if the rider’s own list has it.",
+    "{ending} kiko hapa kwa mteja. Kitoe tu kama kiko kwenye orodha ya mwendeshaji.",
+  ),
+  "pass.waits.yes": m("The rider’s list has it", "Kiko kwenye orodha ya mwendeshaji"),
+  "pass.waits.no": m("Leave it here", "Kiache hapa"),
+  "pass.evidence": m("This one stays here", "Hiki kinabaki hapa"),
+  "pass.show": m("They scan this square", "Waskani mraba huu"),
+  "pass.show.line": m(
+    "Then they scan each parcel and tap. After that their phone shows a square for you.",
+    "Kisha wanaskani kila kifurushi na kugusa. Baadaye simu yao inakuonyesha mraba.",
+  ),
+  "pass.nothingYet": m("Nothing is on record yet", "Hakuna kilichorekodiwa bado"),
+  "pass.scanTheirs": m("Scan their square", "Skani mraba wao"),
+  "pass.phoneOff": m("Their phone is off", "Simu yao imezimwa"),
+  "pass.phoneOff.line": m(
+    "You can record that you gave them. It counts when their phone has recorded it too. Until then they are on record with you.",
+    "Unaweza kurekodi kwamba umewapa. Itahesabika simu yao ikirekodi pia. Hadi hapo viko kwenye rekodi yako.",
+  ),
+  "pass.who": m("Who takes them?", "Nani anavichukua?"),
+  "pass.wrongSquare": m("Not the square for these", "Si mraba wa hivi"),
+  "pass.wrongSquare.line": m(
+    "Ask for the square that came up after they tapped “I have these”.",
+    "Omba mraba uliotokea baada ya kugusa “Nina vifurushi hivi”.",
+  ),
+  "pass.given": m("{name} has them", "{name} anavyo"),
+  "pass.given.line": m("{n} parcels, {time}", "Vifurushi {n}, {time}"),
+  "pass.given.both": m(
+    "Both phones have it. It is complete when both have sent.",
+    "Simu zote mbili zimerekodi. Inakamilika zikituma zote.",
+  ),
+  "pass.given.open": m("Given, not confirmed", "Vimetolewa, havijathibitishwa"),
+  "pass.given.open.line": m(
+    "Until {name}’s phone sends its record, they are on record with you. Not settled tomorrow? Call support.",
+    "Hadi simu ya {name} itume rekodi yake, viko kwenye rekodi yako. Haijakamilika kesho? Piga simu ya huduma.",
+  ),
+  "pass.left.one": m("{n} was not taken and stays with you", "{n} hakikuchukuliwa, kinabaki nawe"),
+  "pass.left.other": m(
+    "{n} were not taken and stay with you",
+    "{n} havikuchukuliwa, vinabaki nawe",
+  ),
+  "riders.title": m("Riders", "Waendeshaji"),
+  "riders.arrives": m("A rider brings parcels", "Mwendeshaji analeta vifurushi"),
+  "riders.takes": m("A rider takes parcels", "Mwendeshaji anachukua vifurushi"),
+  "riders.leaves": m("Leaves today", "Vinavyotoka leo"),
+  "riders.leaves.missing": m(
+    "Our system cannot tell this app who comes for what yet. Look at the rider’s own list.",
+    "Mfumo wetu hauwezi kuiambia programu hii nani anakuja kwa nini bado. Angalia orodha ya mwendeshaji.",
+  ),
+  "riders.nothing": m("Nothing leaves today", "Hakuna kinachotoka leo"),
+  "riders.any": m("Any rider of {name}", "Mwendeshaji yeyote wa {name}"),
+  "riders.comes": m("{n} parcels. Comes about {time}", "Vifurushi {n}. Anakuja karibu {time}"),
+  "riders.parcels": m("{n} parcels", "Vifurushi {n}"),
+} as const;

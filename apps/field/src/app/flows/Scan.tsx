@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useText } from "../../i18n/translate";
 import { type CameraState, ScanLabel, TypeNumber } from "../../screens/scan";
 import { Notice } from "../../ui/basics";
-import { useApp, useFeel } from "../useApp";
+import { useWork, useFeel } from "../useWork";
 
 /** The same label stays in view for a while. It counts once until it has been away this long. */
 const SAME_LABEL_MS = 2_500;
@@ -18,12 +18,14 @@ export interface ScanProps {
   readonly children?: ReactNode;
   readonly footer?: ReactNode;
   readonly onNumber: (trackingNumber: string) => void;
+  /** Something that is no label, such as the square on another phone. True when it was that. */
+  readonly onText?: (text: string) => boolean;
   readonly onBack: () => void;
 }
 
 /** One way to read a label, by camera or by hand, for every step that needs one. */
 export function Scan(props: ScanProps) {
-  const { phone } = useApp();
+  const { phone } = useWork();
   const { t } = useText();
   const feel = useFeel();
   const [isTyping, setTyping] = useState(false);
@@ -63,6 +65,10 @@ export function Scan(props: ScanProps) {
     last.current = { text, at };
     if (isSame) return;
     const number = parseTrackingNumber(text);
+    if (number === null && props.onText?.(text)) {
+      isDone.current = true;
+      return;
+    }
     if (number === null) {
       feel("WRONG");
       setOther(true);

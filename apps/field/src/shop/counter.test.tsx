@@ -1,0 +1,316 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, test, vi } from "vitest";
+
+import { cleanup, onScreen } from "../../preview/onScreen";
+import { MARY, OTHER_MARY, PETERS, ROSE, sampleShopServer, SHOP } from "../../preview/sample/shop";
+import { at, NOW } from "../../preview/sample/work";
+import { CODE, DIGITS, sampleWorld, type World } from "../../preview/sample/world";
+import { answered } from "../work/answer";
+import { notYetAvailable } from "../work/notYetAvailable";
+import type { Actor } from "./people";
+
+vi.mock("@noble/curves/ed25519.js", () => import("../offline/testing/nativeEd25519"));
+afterEach(cleanup);
+
+type App = ReturnType<typeof onScreen>;
+const PETER = "4820552831074";
+const MINUTE = 60_000;
+
+const shopWorld = (options: Parameters<typeof sampleWorld>[0] = {}) =>
+  sampleWorld({ shop: [MARY, ROSE], ...options });
+const made = async ({ device }: World) =>
+  (await device.provenEvents()).filter(({ idempotency_key: key }) => !key.startsWith("took"));
+const kinds = async (world: World) => (await made(world)).map(({ kind }) => kind);
+
+async function find(app: App, digits: string) {
+  await app.press("A customer is here");
+  await app.type(digits);
+}
+
+async function typeProof(app: App, code = CODE) {
+  await app.type(DIGITS);
+  await app.press("Next");
+  await app.see("The code from the SMS");
+  await app.type(code);
+  await app.press("Check");
+}
+
+async function atTheCode(app: App) {
+  await find(app, "31074");
+  await app.press("Hand it to the customer");
+  await app.press("Scan the parcel");
+  await app.show(PETER);
+  await app.press("Peter types the digits");
+}
+
+async function handedOver(app: App) {
+  await atTheCode(app);
+  await typeProof(app);
+  await app.press("Peter has it");
+  await app.see("Handed over");
+}
+
+test("a customer comes: five digits, the shelf, one scan, the code, and the next one", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await handedOver(app);
+  await app.press("Next customer");
+  await app.see("Here now");
+  expect(app.effort).toEqual({ presses: 8, digits: 15, scans: 1 });
+  expect(await kinds(world)).toEqual(["HANDOVER"]);
+});
+
+test("a parcel scanned on its shelf needs no digits of the label and no second scan", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await app.press("Scan");
+  await app.show(PETER);
+  await app.press("Hand it to the customer");
+  await app.press("Peter types the digits");
+  await typeProof(app);
+  await app.press("Peter has it");
+  await app.press("Next customer");
+  expect(app.effort).toEqual({ presses: 7, digits: 10, scans: 1 });
+});
+
+test("each record keeps whose press it was, and the server is never told a name", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await app.press("Mary Akoth on duty");
+  await app.press(/^Rose Akinyi/);
+  await app.see("Rose Akinyi on duty");
+  await handedOver(app);
+  const [event] = await made(world);
+  const actor = await world.records.read<Actor>("app_by", event?.idempotency_key ?? "");
+  expect(actor).toMatchObject({ personId: ROSE.id, name: ROSE.name });
+  expect(JSON.stringify(event)).not.toMatch(/Rose|rose-1/);
+});
+
+test("after half an hour without a touch the app asks who is there, also between code and hand", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await atTheCode(app);
+  await typeProof(app);
+  await app.see("Now give it to Peter");
+  world.device.clock.now += 31 * MINUTE;
+  world.phone.comeToFront();
+  await app.see("It may be in another hand now");
+  await app.press(/^Rose Akinyi/);
+  await app.see("Peter");
+  await app.see(/Does Peter have the parcel|Now give it to Peter/);
+  await app.see("Rose Akinyi on duty");
+});
+
+test("nobody inherits the name from yesterday", async () => {
+  const world = await shopWorld();
+  world.device.clock.now = at(24 + 7, 30);
+  const app = onScreen(world);
+  await app.see("A new day. Who is here?");
+});
+
+test("two people with one name are told apart by the end of their numbers", async () => {
+  const world = await shopWorld({ shop: [MARY, OTHER_MARY] });
+  const app = onScreen(world);
+  await app.press("Mary Akoth on duty");
+  await app.see("Number ending 118");
+  await app.see("Number ending 907");
+});
+
+test("who only looks can read everything and record nothing until a name is chosen", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await app.press("Mary Akoth on duty");
+  await app.press("I only look");
+  await app.see("Nobody on duty. Looking only");
+  await find(app, "31074");
+  await app.see("This parcel is here for a customer");
+  await app.press("Hand it to the customer");
+  await app.see("Choose your name first");
+  await app.press(/^Mary Akoth/);
+  await app.see("Fetch it from the shelf");
+});
+
+test("without network nobody new can sign in, and those from before can take over", async () => {
+  const world = await shopWorld();
+  world.phone.setOnline(false);
+  const app = onScreen(world);
+  await app.press("Mary Akoth on duty");
+  await app.see("New people need network");
+  expect(app.text()).not.toContain("Someone else");
+  await app.press(/^Rose Akinyi/);
+  await app.see("Rose Akinyi on duty");
+});
+
+test("a customer who looks for the code is put on hold, keeps their time, and is served again", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await atTheCode(app);
+  await app.press("They have no code");
+  await app.press("On hold: serve someone else");
+  await app.see("1 customer on hold");
+  world.device.clock.now += 5 * MINUTE;
+  await app.press(/customer on hold/);
+  await app.see("Looks for the code. 14:12");
+  await app.press(/^Peter Kiprono/);
+  await app.see("Fetch it from the shelf");
+  await app.press("Scan the parcel");
+  await app.show(PETER);
+  await app.press("Peter types the digits");
+  await typeProof(app);
+  await app.press("Peter has it");
+  await app.press("Next customer");
+  expect(app.text()).not.toContain("on hold");
+});
+
+test("a customer on hold who walked away leaves the list, and the parcel stays", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await find(app, "31074");
+  await app.press("Hand it to the customer");
+  await app.press("On hold: serve someone else");
+  await app.press(/customer on hold/);
+  await app.press("They left. Put it back on the shelf");
+  await app.see("Nobody is on hold");
+  expect(await kinds(world)).toEqual([]);
+});
+
+test("another parcel in the hand is seen before any code is typed", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await find(app, "31074");
+  await app.press("Hand it to the customer");
+  await app.press("Scan the parcel");
+  await app.show("4821664055237");
+  await app.see("back on its shelf");
+  await app.press("The right one is not on its shelf");
+  await app.see("Look here first");
+});
+
+test("the buyer pays the seller, goes on hold, and is served when the seller has answered", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await find(app, "55237");
+  await app.press("Hand it to the customer");
+  await app.press("Scan the parcel");
+  await app.show("4821664055237");
+  await app.press("Next: they pay the seller");
+  await app.press("The buyer says they have paid");
+  await app.press(/^On hold: serve someone else/);
+  await app.press(/customer on hold/);
+  await app.press(/^Brian Mutua/);
+  await world.arm("HANDOVER", "p-brian");
+  await app.press("Look for the answer again");
+  await app.see("The seller says you may hand over");
+  await app.press("Scan the parcel");
+  await app.show("4821664055237");
+  await app.press("Brian types the digits");
+  await typeProof(app);
+  await app.press("Brian has it");
+  await app.see("Handed over");
+  expect(await kinds(world)).toEqual(["PAYMENT_CLAIMED", "HANDOVER"]);
+});
+
+test("they do not want it: a record, no delivery, and it leaves with the next rider", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await find(app, "31074");
+  await app.press("Hand it to the customer");
+  await app.press("Scan the parcel");
+  await app.show(PETER);
+  await app.press("Not what they ordered");
+  await app.choose("It is not what I ordered");
+  await app.press("Next");
+  await app.see("It goes back to the seller");
+  const [event] = await made(world);
+  expect(event).toMatchObject({ kind: "ATTEMPT_FAILED", payload: { reason: "REFUSED" } });
+  await app.press("Next customer");
+  await app.pressTab("Parcels");
+  await app.see("Shelf Leaves");
+});
+
+test("something is wrong after the hand-over: it comes back on record, apart from the others", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await handedOver(app);
+  await app.press("They say something is wrong");
+  await app.choose("It is empty, or something is missing");
+  await app.press("They leave it here");
+  await app.show(PETER);
+  await app.see("It is back in the shop");
+  await app.see("C7WT 34NP");
+  const events = await made(world);
+  expect(events.at(-1)).toMatchObject({
+    kind: "PUT_BACK",
+    payload: { item_inside: true, to_holder: { kind: "LOCATION", id: SHOP.id } },
+  });
+  await app.press("Next customer");
+  await app.pressTab("Parcels");
+  await app.see("Shelf Kept apart");
+});
+
+test("half an hour later this phone cannot take it back, and says who can help", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await handedOver(app);
+  world.device.clock.now += 30 * MINUTE + 1;
+  await app.press("They say something is wrong");
+  await app.see("This phone cannot take it back now");
+  expect(app.text()).not.toContain("They leave it here");
+});
+
+test("where the server cannot open a case, nobody is told that one is open", async () => {
+  const server = { ...sampleShopServer(() => NOW), shop: notYetAvailable.shop };
+  const world = await shopWorld({ server });
+  const app = onScreen(world);
+  await find(app, "31074");
+  await app.see("This parcel is here for a customer");
+  await app.press("Hand it to the customer");
+  await app.press("Scan the parcel");
+  await app.show(PETER);
+  await app.press("the buyer types the digits");
+  await typeProof(app);
+  await app.press("the buyer has it");
+  await app.press("They say something is wrong");
+  await app.choose("It is damaged");
+  await app.press("They keep it");
+  await app.see("This app cannot open a case yet");
+  expect(app.text()).not.toContain("A case is open");
+});
+
+test("a parcel that is not on its shelf stays on record and is asked about again", async () => {
+  const world = await shopWorld({
+    server: { ...sampleShopServer(() => NOW), shop: notYetAvailable.shop },
+  });
+  const app = onScreen(world);
+  await find(app, "31074");
+  await app.press("I cannot find it");
+  await app.press("I still cannot find it");
+  await app.see("Noted on this phone");
+  await app.press("Done");
+  await app.press(/^Look again for 31074/);
+  await app.see("Not found on its shelf");
+  await app.press("I found it");
+  await app.see("Hand it to the customer");
+});
+
+test("a label that is on no list is not taken for one of ours", async () => {
+  const app = onScreen(await shopWorld());
+  await app.press("Scan");
+  await app.show("4819883402760");
+  await app.see("This phone does not know it");
+});
+
+test("digits that no parcel here has are answered with what to do", async () => {
+  const app = onScreen(await shopWorld());
+  await find(app, "00000");
+  await app.see("No parcel here with these digits");
+});
+
+test("a parcel kept as evidence can go to nobody", async () => {
+  const details = answered([{ ...PETERS, isKeptAsEvidence: true }], NOW);
+  const server = sampleShopServer(() => NOW, { parcels: async () => details });
+  const app = onScreen(await shopWorld({ server }));
+  await find(app, "31074");
+  await app.see("Nobody may have it or open it");
+  expect(app.text()).not.toContain("Hand it to the customer");
+});

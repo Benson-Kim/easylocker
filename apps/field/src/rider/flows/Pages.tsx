@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 
 import { useText } from "../../i18n/translate";
 import type { Route } from "../../navigation/stack";
@@ -19,37 +19,30 @@ import {
   type OfferState,
   OneOffer,
 } from "../../screens/jobs";
-import {
-  DayEnded,
-  EndDay,
-  Help,
-  More,
-  MyShift,
-  type NoticePage,
-  Notices,
-  type PositionUse,
-  Settings,
-  SignOut,
-  WhatWeRecord,
-} from "../../screens/me";
-import {
-  MyRecord,
-  MySide,
-  OneRecord,
-  Records,
-  type ShownRecord,
-  WrongClock,
-} from "../../screens/records";
+import { DayEnded, EndDay, Help, More, MyShift, SignOut } from "../../screens/me";
 import { KnownParcel, NotMine } from "../../screens/scan";
 import type { Offer } from "../../work/ports";
-import { type NoticeRead, NOTICE_VERSION } from "../preferences";
-import { useAlarm } from "../useAlarm";
+import { useAlarm } from "../../app/useAlarm";
 import { useApp, useDesk, useFeel, useOnline, useStatus, useStop } from "../useApp";
+import {
+  ClockPage,
+  MyRecordPage,
+  NoticesPage,
+  OneRecordPage,
+  RecordsPage,
+  SettingsPage,
+  usePositionUse,
+  useSaving,
+  WhatPage,
+} from "../../app/flows/CommonPages";
+import { Scan } from "../../app/flows/Scan";
+import { PassOn } from "../../app/flows/PassOn";
+import { Loading } from "../../app/flows/Small";
+import { offerIn, TakeOver } from "../../app/flows/TakeOver";
+import { Button } from "../../ui/basics";
 import { Collect } from "./Collect";
 import { CouldNot } from "./CouldNot";
 import { Deliver } from "./Deliver";
-import { Loading, NotSaved } from "./Small";
-import { Scan } from "./Scan";
 
 const HOUR = 3_600_000;
 const STALE_MS = 12 * HOUR;
@@ -57,6 +50,7 @@ const LONG_PAST_MS = HOUR;
 
 export function Page(props: { readonly route: Route }) {
   const { route } = props;
+  const { go } = useApp();
   switch (route.name) {
     case "today":
       return <TodayPage />;
@@ -89,7 +83,7 @@ export function Page(props: { readonly route: Route }) {
     case "record":
       return <OneRecordPage sequence={route.sequence} />;
     case "notices":
-      return <NoticesPage />;
+      return <NoticesPage onParcel={(parcelId) => go.open({ name: "parcel", parcelId })} />;
     case "settings":
       return <SettingsPage />;
     case "signOut":
@@ -102,6 +96,10 @@ export function Page(props: { readonly route: Route }) {
       return <WhatPage isFirstTime={false} />;
     case "missing":
       return <MissingPage />;
+    case "handIn":
+      return <HandInPage />;
+    case "takeFrom":
+      return <TakePage {...route} />;
     case "help":
       return <HelpPage kind={route.kind} />;
     case "soon":
@@ -178,6 +176,8 @@ function HoldingPage() {
       onStillHere={({ custody }) => go.open({ name: "deliver", parcelId: custody.parcelId })}
       onScan={() => go.open({ name: "scan" })}
       onMissing={() => go.open({ name: "missing" })}
+      onHandIn={() => go.open({ name: "handIn" })}
+      onTake={() => go.open({ name: "takeFrom" })}
     />
   );
 }
@@ -342,11 +342,36 @@ function MorePage() {
 function SoonPage(props: { readonly title: Extract<Route, { name: "soon" }>["title"] }) {
   const { go } = useApp();
   const { t } = useText();
+  return <NotAvailable title={t(props.title)} line={t("more.missing")} onBack={go.back} />;
+}
+
+/** Gives what the rider holds to a shop or a hub. */
+function HandInPage() {
+  const { desk } = useApp();
+  const { held } = useDesk();
+  const parcels = held.flatMap(({ custody, delivery }) =>
+    delivery.number === null
+      ? []
+      : [
+          {
+            parcelId: custody.parcelId,
+            trackingNumber: delivery.number,
+            line: delivery.person,
+          },
+        ],
+  );
+  return <PassOn side="RIDER" myName={desk.rider.name} parcels={parcels} />;
+}
+
+function TakePage(props: { readonly ticket?: string }) {
+  const { desk, go } = useApp();
+  const { t } = useText();
   return (
-    <NotAvailable
-      title={t(props.title)}
-      line={t(props.title === "end.handIn" ? "end.handIn.missing" : "more.missing")}
-      onBack={go.back}
+    <TakeOver
+      side="RIDER"
+      myName={desk.rider.name}
+      {...(props.ticket === undefined ? {} : { ticket: props.ticket })}
+      then={() => ({ footer: <Button label={t("done")} onPress={go.home} /> })}
     />
   );
 }
@@ -377,6 +402,11 @@ function ScanPage() {
     <Scan
       title={t("scan.title")}
       onBack={go.back}
+      onText={(ticket) => {
+        if (offerIn(ticket, "RIDER", desk.me.id) === null) return false;
+        go.swap({ name: "takeFrom", ticket });
+        return true;
+      }}
       onNumber={(number) => {
         const parcelId = desk.parcelIdOf(number);
         feel(parcelId === null ? "WRONG" : "RIGHT");
@@ -446,181 +476,6 @@ function useWhenOf() {
   return (ms: number) => times.said(ms, clock.nowMs());
 }
 
-/** Runs what a press stores. When the phone cannot, the page says so and the same press works later. */
-function useSaving(onBack: () => void) {
-  const [failed, setFailed] = useState<{ error: unknown; again: () => Promise<void> } | null>(null);
-  const save = async (action: () => Promise<void>): Promise<void> => {
-    try {
-      await action();
-      setFailed(null);
-    } catch (error) {
-      setFailed({ error, again: () => save(action) });
-    }
-  };
-  const page = failed && (
-    <NotSaved
-      error={failed.error}
-      onAgain={failed.again}
-      onBack={() => (setFailed(null), onBack())}
-    />
-  );
-  return { page, save };
-}
-
-const PAGE = 30;
-
-function useLines(limit: number) {
-  const { desk } = useApp();
-  const view = useDesk();
-  const status = useStatus();
-  const [found, setFound] = useState<{ lines: readonly ShownRecord[]; hasOlder: boolean } | null>(
-    null,
-  );
-  useEffect(() => {
-    let isHere = true;
-    void desk
-      .lines(limit)
-      .then((lines) => isHere && setFound(lines))
-      .catch(() => isHere && setFound({ lines: [], hasOlder: false }));
-    return () => {
-      isHere = false;
-    };
-  }, [desk, limit, view, status]);
-  return found;
-}
-
-function RecordsPage() {
-  const { desk, go } = useApp();
-  const { handIn } = useDesk();
-  const status = useStatus();
-  const isOnline = useOnline();
-  const found = useLines(PAGE);
-  const waiting = (found?.lines ?? []).filter(({ state }) => state === "WAITING").reverse();
-  return (
-    <Records
-      status={status}
-      isOnline={isOnline}
-      waiting={waiting}
-      handIn={handIn}
-      onSend={() => desk.wake()}
-      onRecord={() => go.open({ name: "myRecord" })}
-      onClock={() => go.open({ name: "clock" })}
-      onBack={go.back}
-    />
-  );
-}
-
-function ClockPage() {
-  const { phone, desk, go } = useApp();
-  const { clockOffsetMs } = useStatus();
-  const isRight = clockOffsetMs === null;
-  useEffect(() => {
-    if (isRight) go.back();
-  }, [isRight, go]);
-  useEffect(() => phone.onFront(() => void desk.wake()), [phone, desk]);
-  return (
-    <WrongClock
-      offsetMs={clockOffsetMs ?? 0}
-      onSettings={() => phone.open.clockSettings()}
-      onGoOn={go.home}
-      onBack={go.back}
-    />
-  );
-}
-
-function MyRecordPage() {
-  const { go } = useApp();
-  const { lastSync } = useStatus();
-  const [limit, setLimit] = useState(PAGE);
-  const found = useLines(limit);
-  const { t } = useText();
-  if (found === null) return <Loading title={t("record.title")} />;
-  return (
-    <MyRecord
-      lines={found.lines}
-      hasOlder={found.hasOlder}
-      asOfMs={lastSync?.outcome === "IN_SYNC" ? lastSync.atMs : null}
-      onOpen={({ event }) => go.open({ name: "record", sequence: event.sequence })}
-      onOlder={() => setLimit(limit + PAGE)}
-      onBack={go.back}
-    />
-  );
-}
-
-const EVERY = 2_000;
-
-function OneRecordPage(props: { readonly sequence: number }) {
-  const { desk, go } = useApp();
-  const { t } = useText();
-  const found = useLines(EVERY);
-  const [isTelling, setTelling] = useState(false);
-  const [told, setTold] = useState<"ASK" | "SENT" | "NOT_AVAILABLE" | "NO_ANSWER">("ASK");
-  const [key] = useState(() => desk.newKey());
-  const line = found?.lines.find(({ event }) => event.sequence === props.sequence);
-  if (line === undefined) {
-    return found === null ? (
-      <Loading title={t("record.title")} />
-    ) : (
-      <NotAvailable title={t("record.title")} line={t("record.tooOld")} onBack={go.back} />
-    );
-  }
-  if (isTelling) {
-    return (
-      <MySide
-        state={told}
-        onBack={() => setTelling(false)}
-        onSend={async (what, words) => {
-          const { state } = await desk.server.tell.mySide(props.sequence, what, words, key);
-          setTold(
-            state === "OK" ? "SENT" : state === "NOT_AVAILABLE" ? "NOT_AVAILABLE" : "NO_ANSWER",
-          );
-        }}
-      />
-    );
-  }
-  return (
-    <OneRecord
-      line={line}
-      onSide={() => setTelling(true)}
-      onClock={() => go.open({ name: "clock" })}
-      onBack={go.back}
-    />
-  );
-}
-
-function NoticesPage() {
-  const { desk, go } = useApp();
-  const [notices, setNotices] = useState<Awaited<
-    ReturnType<typeof desk.server.notices.list>
-  > | null>(null);
-  const load = useMemo(() => async () => setNotices(await desk.server.notices.list()), [desk]);
-  useEffect(() => void load(), [load]);
-  return (
-    <Notices
-      notices={notices}
-      onOpen={({ parcelId }) =>
-        parcelId === null ? undefined : go.open({ name: "parcel", parcelId })
-      }
-      onRetry={load}
-      onBack={go.back}
-    />
-  );
-}
-
-function SettingsPage() {
-  const { preferences, changePreferences, version, go } = useApp();
-  return (
-    <Settings
-      preferences={preferences}
-      version={version}
-      onChange={changePreferences}
-      onWhatWeRecord={() => go.open({ name: "what" })}
-      onSignOut={() => go.open({ name: "signOut" })}
-      onBack={go.back}
-    />
-  );
-}
-
 function SignOutPage() {
   const { desk, signOut, go } = useApp();
   const { pendingCount } = useStatus();
@@ -634,23 +489,6 @@ function SignOutPage() {
       onStay={go.back}
     />
   );
-}
-
-export function usePositionUse(): readonly [PositionUse, () => Promise<void>] {
-  const { phone } = useApp();
-  const [use, setUse] = useState<PositionUse>("OFF");
-  const read = useMemo(
-    () => async () => {
-      const permission = await phone.position.permission();
-      setUse(permission === "ALLOWED" ? "ON" : permission === "BLOCKED" ? "REFUSED" : "OFF");
-    },
-    [phone],
-  );
-  useEffect(() => {
-    void read();
-    return phone.onFront(() => void read());
-  }, [phone, read]);
-  return [use, read];
 }
 
 function ShiftPage() {
@@ -723,7 +561,7 @@ function EndDayPage() {
       held={held}
       unconfirmed={unconfirmed}
       waiting={pendingCount}
-      onHandIn={() => go.open({ name: "soon", title: "end.handIn" })}
+      onHandIn={() => go.open({ name: "handIn" })}
       onBack={go.back}
       onEnd={() =>
         saving.save(async () => {
@@ -735,40 +573,6 @@ function EndDayPage() {
           void desk.wake();
         })
       }
-    />
-  );
-}
-
-export function WhatPage(props: {
-  readonly isFirstTime: boolean;
-  readonly onRead?: (read: NoticeRead) => Promise<void>;
-}) {
-  const { phone, clock, go, noticeReadAtMs } = useApp();
-  const [page, setPage] = useState<NoticePage>("WHAT");
-  const saving = useSaving(() => setPage("RIGHTS"));
-  const { onRead } = props;
-  const finish = async () => {
-    if (onRead) await saving.save(() => onRead({ atMs: clock.nowMs(), version: NOTICE_VERSION }));
-    else go.back();
-  };
-  if (saving.page) return saving.page;
-  return (
-    <WhatWeRecord
-      page={page}
-      isFirstTime={props.isFirstTime}
-      readAtMs={noticeReadAtMs}
-      onPage={setPage}
-      onRead={async () => {
-        if ((await phone.position.permission()) === "ALLOWED") return finish();
-        setPage("POSITION");
-      }}
-      onAskPosition={async () => {
-        const answer = await phone.position.ask();
-        if (answer === "BLOCKED" && !props.isFirstTime) await phone.open.appSettings();
-        await finish();
-      }}
-      onWithoutPosition={finish}
-      onBack={props.isFirstTime ? null : go.back}
     />
   );
 }

@@ -1,6 +1,6 @@
 # Field app
 
-The Android app of riders, shops and pickup points. It records every hand-over offline and sends it later. The rider's screens are built; those of shops and pickup points are not. The design of the offline core is in [DESIGN.md](DESIGN.md), and what every rider's screen does when something goes wrong is in [SCREENS.md](SCREENS.md).
+The Android app of riders, shops and pickup points. It records every hand-over offline and sends it later. The same app is a rider's or a shop's: the first person who signs in decides it, and a shop's phone then speaks for the shop. The design of the offline core is in [DESIGN.md](DESIGN.md), and what every screen does when something goes wrong is in [SCREENS.md](SCREENS.md).
 
 | Folder           | What is there                                                                                 |
 | ---------------- | --------------------------------------------------------------------------------------------- |
@@ -9,6 +9,8 @@ The Android app of riders, shops and pickup points. It records every hand-over o
 | `src/server`     | Sign-in, pairing and fetching codes over HTTPS                                                |
 | `src/phone`      | Camera, position, sound, battery and network, behind one port. `expo/` is the real one        |
 | `src/screens`    | Pages that only show what they are given. No rules                                            |
+| `src/app`        | What riders and shops share: the start, the frame, sign-in, records, scanning, and passing parcels on |
+| `src/shop`       | A shop's phone: who is on duty, shelves, customers on hold, the end of the day               |
 | `src/rider`      | Joins all of it: which page comes next, and what a press records                              |
 | `src/ui`, `src/theme`, `src/i18n`, `src/navigation` | Parts, sizes and colours, words in two languages, the stack of pages |
 | `demo`           | The app for trying out: the real screens, store, keys and camera, with a made-up server in it |
@@ -80,6 +82,17 @@ Try these by hand:
 11. Set the letters to the largest size and the language to Swahili. Look for words that are cut off.
 12. Turn on TalkBack and hand a parcel over with your eyes closed. Try to take a screenshot while typing a code: it must not work.
 
+And as a shop, with a second phone as the rider's:
+
+1. Sign in with a number of the shop, choose the shop and make it the shop's phone. No question about the position comes.
+2. On the rider's phone choose "Hand in at a shop". Scan its square, in the shade and in the sun, with the screen half dark. Scan the parcels and choose a shelf.
+3. Let the rider scan the square of the shop. Both phones say who has the parcels.
+4. Do the same with both phones in aeroplane mode, and then with the rider's phone switched off.
+5. A customer comes: type the five digits, fetch the parcel, scan it, and turn the phone round for the code. Put them on hold in the middle and serve another one.
+6. Hand a parcel over, and take it back within half an hour.
+7. Leave the phone for half an hour. It asks who is there.
+8. End the day. Take one parcel from a shelf before you count.
+
 ## Starting
 
 `startField` is the only way into the core. It returns one of four states, and `startNotice` names the page of the last three.
@@ -107,7 +120,7 @@ const start = await startField({
 });
 ```
 
-`src/rider/Root.tsx` does this, and `startNotice` says which page each state gets.
+`src/app/Root.tsx` does this, and `startNotice` says which page each state gets.
 
 ## When the signing key or the pairing is lost
 

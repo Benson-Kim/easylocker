@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo } from "react";
 
 import { type MessageKey, messages } from "./messages";
+import { shopWords } from "./shopWords";
 
 export type Language = "en" | "sw";
 
@@ -25,9 +26,13 @@ export interface Translate {
   <Key extends MessageKey>(key: Key, ...values: Args<Key>): string;
 }
 
-export function translator(language: Language): Translate {
+/** Pages that riders and shops share say some things in other words behind a counter. */
+export type Role = "RIDER" | "SHOP";
+
+export function translator(language: Language, role: Role = "RIDER"): Translate {
+  const own: typeof shopWords | null = role === "SHOP" ? shopWords : null;
   return (key, ...[values]) =>
-    messages[key][language].replace(/\{(\w+)\}/g, (_, name: string) =>
+    (own?.[key] ?? messages[key])[language].replace(/\{(\w+)\}/g, (_, name: string) =>
       String((values as Record<string, string | number> | undefined)?.[name] ?? ""),
     );
 }
@@ -43,13 +48,16 @@ export function counted(t: Translate, key: CountedKey, n: number, more: object =
 
 export const LanguageContext = createContext<Language>("en");
 
+export const RoleContext = createContext<Role>("RIDER");
+
 export function useText() {
   const language = useContext(LanguageContext);
+  const role = useContext(RoleContext);
   return useMemo(() => {
-    const t = translator(language);
+    const t = translator(language, role);
     const count = (key: CountedKey, n: number, more?: object) => counted(t, key, n, more);
     return { t, count, language, times: timesIn(language) };
-  }, [language]);
+  }, [language, role]);
 }
 
 const ZONE = "Africa/Nairobi";

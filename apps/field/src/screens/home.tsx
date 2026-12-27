@@ -190,10 +190,13 @@ export function Holding(props: {
   readonly onStillHere: (held: Held) => void;
   readonly onScan: () => void;
   readonly onMissing: () => void;
+  readonly onHandIn: () => void;
+  readonly onTake: () => void;
 }) {
   const { t, count } = useText();
   const when = useWhen();
   const { held, unconfirmed } = props;
+  const take = <Row icon="scan" title={t("riders.takeFrom")} onPress={props.onTake} />;
   if (held.length + unconfirmed.length === 0) {
     return (
       <Screen
@@ -205,6 +208,7 @@ export function Holding(props: {
           {t("hold.none")}
         </Words>
         <Notice tone="done" icon="right" title={t("hold.none.line")} />
+        {take}
       </Screen>
     );
   }
@@ -219,6 +223,10 @@ export function Holding(props: {
       </Words>
       <AsOf words={t("hold.source")} />
       <Words>{t("hold.answer")}</Words>
+      {held.length > 0 && (
+        <Row icon="shop" title={t("pass.title.RIDER")} onPress={props.onHandIn} />
+      )}
+      {take}
       {unconfirmed.length > 0 && (
         <Card title={t("hold.unconfirmed")}>
           {unconfirmed.map(({ custody, delivery }) => (

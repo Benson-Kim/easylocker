@@ -6,5 +6,7 @@ import type { Clock } from "../src/offline/ports";
 export async function startAgain(parts: Omit<PairingParts, "clock">, clock: Clock): Promise<void> {
   const unsentEvents = await parts.store.transaction(countUnsent);
   await unpair({ ...parts, clock }, { unsentEvents });
-  for (const name of ["session", "rider", "phone_owner"]) await parts.keys.remove(name);
+  const person = JSON.parse((await parts.keys.read("person")) ?? "null") as { id: string } | null;
+  const names = [`session.${person?.id ?? ""}`, "person", "place", "phone_owner"];
+  for (const name of names) await parts.keys.remove(name);
 }

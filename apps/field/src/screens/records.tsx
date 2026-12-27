@@ -32,6 +32,8 @@ import { PhoneNumberOfDevice } from "./start";
 export interface ShownRecord extends RecordLine {
   readonly number: string | null;
   readonly person: string | null;
+  /** Whose press it was, on a phone that several people share. */
+  readonly by?: string | null;
 }
 
 const kindWords: Readonly<Record<string, PlainKey>> = {
@@ -375,6 +377,7 @@ export function OneRecord(props: {
           rows={[
             [t("record.when"), when(event.occurred_at_ms)],
             [t("record.number"), String(event.sequence)],
+            line.by ? [t("record.by"), line.by] : null,
           ]}
         />
       </Card>

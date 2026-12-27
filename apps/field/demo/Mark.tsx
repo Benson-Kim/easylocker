@@ -7,7 +7,7 @@ import { color, size, space } from "../src/theme/tokens";
 import { Button, Card, Facts, Notice, Words } from "../src/ui/basics";
 import { inGroups } from "../src/ui/parts";
 import { SELLER_ANSWERS_AFTER_MS, SIGN_IN_CODE } from "./server";
-import { LABELS } from "./world";
+import { LABELS, RIDERS_SQUARE, SHOP_NUMBERS } from "./world";
 
 /** On top of every page, so that nobody takes the demo for the real app, or its parcels for real. */
 export function Mark(props: {
@@ -50,7 +50,8 @@ export function Mark(props: {
             <Card title="To sign in">
               <Facts
                 rows={[
-                  ["Number", "Any Kenyan mobile number"],
+                  ["A rider", "Any other Kenyan mobile number"],
+                  ["The shop", Object.values(SHOP_NUMBERS).join(" or ")],
                   ["Code", SIGN_IN_CODE],
                 ]}
               />
@@ -63,6 +64,21 @@ export function Mark(props: {
                 ]}
               />
               <Words>The seller, the buyer and the return all use the same code here.</Words>
+            </Card>
+            <Card title="A rider’s square">
+              <Words>
+                For the shop. With a second phone you can show a real one: sign in there as a rider
+                and hand in at a shop.
+              </Words>
+              <Button
+                kind="second"
+                icon="scan"
+                label="Show this square to the scanner"
+                onPress={() => {
+                  setOpen(false);
+                  props.onShow(RIDERS_SQUARE);
+                }}
+              />
             </Card>
             {LABELS.map(({ trackingNumber, person }) => (
               <Card key={trackingNumber} title={inGroups(trackingNumber)}>

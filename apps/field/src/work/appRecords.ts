@@ -10,6 +10,9 @@ export const APP_COLLECTIONS = [
   "app_outcomes",
   "app_visits",
   "app_state",
+  "app_shelves",
+  "app_holds",
+  "app_by",
 ] as const;
 export type AppCollection = (typeof APP_COLLECTIONS)[number];
 
