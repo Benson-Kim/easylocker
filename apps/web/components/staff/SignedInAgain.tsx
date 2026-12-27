@@ -26,14 +26,16 @@ export function SignedInAgain({ version }: { version: number | null }) {
     setUnplaced(left.flatMap(([step, text]) => (step.endsWith(WRITTEN) ? [String(text)] : [])));
   }, [isMoved, personId, clock]);
   if (!back) return null;
-  const part = back.isPart ? ` ${t("staff.back.part")}` : "";
+  const isGone = back.isPart && Object.keys(back.steps).length === 0;
+  const said = isMoved ? t("staff.back.moved.body") : isGone ? "" : t("staff.back.body");
+  const part = back.isPart ? t("staff.back.part") : "";
   return (
     <>
       <Notice
         tone={isMoved ? "attention" : "neutral"}
         Icon={isMoved ? SyncOutlined : LoginOutlined}
         title={t(isMoved ? "staff.back.moved.title" : "staff.back.title")}
-        body={`${t(isMoved ? "staff.back.moved.body" : "staff.back.body")}${part}`}
+        body={`${said} ${part}`.trim()}
       />
       {unplaced.map((text) => (
         <div key={text} className={styles.stack}>

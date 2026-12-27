@@ -75,6 +75,15 @@ describe("what somebody typed", () => {
     });
   });
 
+  test("is not promised when nothing of it is left", async () => {
+    const before = await fresh();
+    before.noteTyped("me", "problem:1:note", "Call them on 0712 345 678");
+    expect(before.holdTyped(NOW)).toBe(true);
+    const after = await fresh();
+    expect(after.holdTyped(NOW)).toBe(false);
+    expect(after.heldFor("me", NOW)).toMatchObject({ isPart: true, steps: {} });
+  });
+
   test("goes when they sign out themselves", async () => {
     const kept = await fresh();
     kept.noteTyped("me", "problem:1:note", "Asked both of them.");

@@ -85,7 +85,7 @@ export function holdTyped(now: number): boolean {
     }
   }
   typed = null;
-  return (held ?? stored()) !== null;
+  return Object.keys((held ?? stored())?.steps ?? {}).length > 0;
 }
 
 export interface Returned {
