@@ -147,10 +147,15 @@ function Opening({
   const messages = useLanguage();
   const { t } = messages;
   const { online, may } = useStaff();
-  const note = useNote();
+  const note = useNote(`place:${place.id}:why`);
   const [requestId, setRequestId] = useState(place.waitingRequestId);
-  const opening = useDecision<PlaceStep, unknown>({ write: port.open, record });
+  const opening = useDecision<PlaceStep, unknown>({
+    step: `place:${place.id}:open`,
+    write: port.open,
+    record,
+  });
   const asking = useDecision({
+    step: `place:${place.id}:askToOpen`,
     write: port.askToOpen,
     record,
     version: place.waitingRequestId === null ? 0 : 1,
@@ -270,9 +275,21 @@ export function PlacePage({ port, placeId }: PlacePageProps) {
   const load = useCallback((signal: AbortSignal) => port.load(placeId, signal), [port, placeId]);
   const record = useRecord<PlaceDetails>({ load, online, onLoaded });
   const decisions = {
-    close: useDecision<PlaceStep, unknown>({ write: port.close, record }),
-    reportFault: useDecision<PlaceStep, unknown>({ write: port.reportFault, record }),
-    clearFault: useDecision<PlaceStep, unknown>({ write: port.clearFault, record }),
+    close: useDecision<PlaceStep, unknown>({
+      step: `place:${placeId}:close`,
+      write: port.close,
+      record,
+    }),
+    reportFault: useDecision<PlaceStep, unknown>({
+      step: `place:${placeId}:reportFault`,
+      write: port.reportFault,
+      record,
+    }),
+    clearFault: useDecision<PlaceStep, unknown>({
+      step: `place:${placeId}:clearFault`,
+      write: port.clearFault,
+      record,
+    }),
   };
   return (
     <RecordPage

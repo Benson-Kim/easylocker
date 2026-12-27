@@ -10,6 +10,7 @@ import { Options } from "../../components/staff/Options";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
 import type { Decision } from "../../components/staff/useDecision";
+import { useKept } from "../../components/staff/useKept";
 import { useNote } from "../../components/staff/useNote";
 import { TeamOutlined } from "@ant-design/icons";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -76,11 +77,12 @@ export function CodeDialogs({
 }) {
   const { t } = useLanguage();
   const { chosen: code, sendAgain, replace, askTwo, approvalId } = decisions;
-  const [again, setAgain] = useState<ResendReason | null>(null);
-  const [why, setWhy] = useState<ReplaceReason | null>(null);
+  const chosenId = code?.id ?? "none";
+  const [again, setAgain] = useKept<ResendReason | null>(`code:${chosenId}:again`, null);
+  const [why, setWhy] = useKept<ReplaceReason | null>(`code:${chosenId}:why`, null);
   const [isChecked, setIsChecked] = useState(false);
   const [isMissing, setIsMissing] = useState(false);
-  const note = useNote();
+  const note = useNote(`code:${chosenId}:two`);
   if (!code) return null;
   const missing = isMissing ? t("story.choose") : null;
   const needsTwo =

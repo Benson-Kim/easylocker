@@ -24,6 +24,7 @@ import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
 import { isRefusedAs } from "../../components/staff/trouble";
 import { useDecision } from "../../components/staff/useDecision";
+import { useKept } from "../../components/staff/useKept";
 import { useNote } from "../../components/staff/useNote";
 import { useRecord } from "../../components/staff/useRecord";
 import { Versus } from "../../components/staff/Versus";
@@ -203,16 +204,18 @@ function Settled({ problem }: PartProps) {
 
 type RecordOf = ReturnType<typeof useRecord<ProblemDetails>>;
 
-function useSteps(port: ProblemsPort, record: RecordOf) {
+function useSteps(port: ProblemsPort, record: RecordOf, here: string) {
   const second = record.state.kind === "ready" ? record.state.value.second : null;
   return {
-    take: useDecision<Step, unknown>({ write: port.take, record }),
-    passUp: useDecision<Step, unknown>({ write: port.passUp, record }),
+    take: useDecision<Step, unknown>({ step: `${here}:take`, write: port.take, record }),
+    passUp: useDecision<Step, unknown>({ step: `${here}:passUp`, write: port.passUp, record }),
     settle: useDecision<Parameters<ProblemsPort["settle"]>[0], unknown>({
+      step: `${here}:settle`,
       write: port.settle,
       record,
     }),
     askSecond: useDecision<Parameters<ProblemsPort["askSecond"]>[0], unknown>({
+      step: `${here}:askSecond`,
       write: port.askSecond,
       record,
       version: second ? 1 : 0,
@@ -220,7 +223,7 @@ function useSteps(port: ProblemsPort, record: RecordOf) {
     closeGap: useDecision<
       { deviceId: string; first: number; last: number; reason: string },
       unknown
-    >({ write: port.closeGap, record }),
+    >({ step: `${here}:closeGap`, write: port.closeGap, record }),
   };
 }
 type Steps = ReturnType<typeof useSteps>;
@@ -314,8 +317,8 @@ function SecondPerson({ problem }: PartProps) {
 function Decide({ problem, steps }: PartProps & { steps: Steps }) {
   const { t } = useLanguage();
   const { online } = useStaff();
-  const note = useNote();
-  const [choice, setChoice] = useState<Ruling | null>(null);
+  const note = useNote(`problem:${problem.id}:note`);
+  const [choice, setChoice] = useKept<Ruling | null>(`problem:${problem.id}:choice`, null);
   const [isMissing, setIsMissing] = useState(false);
   const { id, version, second } = problem;
   const ways = waysToEnd(problem);
@@ -396,7 +399,7 @@ function Decide({ problem, steps }: PartProps & { steps: Steps }) {
 function Gap({ problem, steps }: PartProps & { steps: Steps }) {
   const { t } = useLanguage();
   const { may, online } = useStaff();
-  const note = useNote();
+  const note = useNote(`problem:${problem.id}:gap`);
   const gap = gapView(problem);
   const { deviceId } = problem;
   if (!gap || deviceId === null) return null;
@@ -625,7 +628,7 @@ export function ProblemPage({ port, problemId }: ProblemPageProps) {
     [port, problemId],
   );
   const record = useRecord({ load, online, onLoaded });
-  const steps = useSteps(port, record);
+  const steps = useSteps(port, record, `problem:${problemId}`);
   return (
     <RecordPage
       record={record}

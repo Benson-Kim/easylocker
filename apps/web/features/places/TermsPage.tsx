@@ -14,6 +14,7 @@ import { useStaff } from "../../components/staff/StaffContext";
 import { isTenfold } from "../../components/staff/tenfold";
 import { amountFrom, wholeFrom } from "../../components/staff/typed";
 import { useDecision } from "../../components/staff/useDecision";
+import { useKept } from "../../components/staff/useKept";
 import { useRecord } from "../../components/staff/useRecord";
 import { DetailList } from "../../components/DetailList";
 import { useNow } from "../../lib/clock/ClockProvider";
@@ -45,12 +46,13 @@ export function TermsPage({ port, placeId }: { port: PlacesPort; placeId: string
   const now = useNow();
   const load = useCallback((signal: AbortSignal) => port.load(placeId, signal), [port, placeId]);
   const record = useRecord<PlaceDetails>({ load, online, onLoaded });
-  const [draft, setDraft] = useState<Partial<Typed>>({});
+  const [draft, setDraft] = useKept<Partial<Typed>>(`place:${placeId}:terms`, {});
   const [again, setAgain] = useState<Partial<Record<FieldName, string>>>({});
   const [isAsked, setIsAsked] = useState(false);
   const found = record.state.kind === "ready" ? record.state.value.terms : null;
   const termsVersion = found?.state === "agreed" ? found.version : 0;
   const saving = useDecision<Sent, unknown>({
+    step: `place:${placeId}:saveTerms`,
     write: port.setTerms,
     record,
     version: found ? termsVersion : null,

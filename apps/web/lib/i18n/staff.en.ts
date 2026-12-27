@@ -1336,4 +1336,12 @@ export const staffEn = {
   "staff.refused.registered_by_you.title": "A colleague has to decide this",
   "staff.refused.registered_by_you.body":
     "You registered this seller, so someone else has to look at them.",
+  "staff.back.title": "You are signed in again",
+  "staff.back.body":
+    "What you typed is still here. Check it, then take the step again. Ticks and numbers typed twice are asked for anew.",
+  "staff.back.moved.title": "This changed while you were away",
+  "staff.back.moved.body": "Read what it says now before you do anything else.",
+  "staff.back.part":
+    "A part with a long number in it was not kept, because it could be a code or somebody’s number.",
+  "staff.back.wrote": "You had written:",
 } as const;

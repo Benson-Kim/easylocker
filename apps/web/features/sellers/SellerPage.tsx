@@ -72,6 +72,7 @@ function Papers({
   const [isMissing, setIsMissing] = useState(false);
   const print = seller.papers.reduce((sum, { version }) => sum + 1_000 + version, 0);
   const answer = useDecision<PaperAnswer, unknown>({
+    step: `seller:${seller.id}:paper`,
     write: port.answerPaper,
     record,
     version: print,
@@ -211,8 +212,12 @@ export function SellerPage({ port, sellerId }: SellerPageProps) {
   const load = useCallback((signal: AbortSignal) => port.load(sellerId, signal), [port, sellerId]);
   const record = useRecord<SellerDetails>({ load, online, onLoaded });
   const [decision, setDecision] = useState<Decision>("approve");
-  const deciding = useDecision<Decided, unknown>({ write: port.decide, record });
-  const note = useNote();
+  const deciding = useDecision<Decided, unknown>({
+    step: `seller:${sellerId}:decide`,
+    write: port.decide,
+    record,
+  });
+  const note = useNote(`seller:${sellerId}:note`);
   return (
     <RecordPage
       record={record}

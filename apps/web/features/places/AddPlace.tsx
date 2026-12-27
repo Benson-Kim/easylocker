@@ -13,7 +13,9 @@ import { Options } from "../../components/staff/Options";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
 import { wholeFrom } from "../../components/staff/typed";
+import { SignedInAgain } from "../../components/staff/SignedInAgain";
 import { useDecision } from "../../components/staff/useDecision";
+import { useKept } from "../../components/staff/useKept";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useLoad } from "../../lib/useLoad";
 import { positionFrom } from "./model";
@@ -52,12 +54,13 @@ export function AddPlace({ port, owner, onAdded }: AddPlaceProps) {
   const { state: areas } = useLoad(
     useCallback((signal: AbortSignal) => port.areas(signal), [port]),
   );
-  const [kind, setKind] = useState<NewPlace["kind"] | null>(null);
-  const [text, setText] = useState(noText);
-  const [area, setArea] = useState<string | null>(null);
-  const [can, setCan] = useState(noAbility);
+  const [kind, setKind] = useKept<NewPlace["kind"] | null>("place:new:kind", null);
+  const [text, setText] = useKept("place:new:text", noText);
+  const [area, setArea] = useKept<string | null>("place:new:area", null);
+  const [can, setCan] = useKept("place:new:can", noAbility);
   const [isAsked, setIsAsked] = useState(false);
   const adding = useDecision({
+    step: "place:new:add",
     write: port.add,
     record: null,
     onDone: ({ placeId }: { placeId: string }) => onAdded(placeId),
@@ -133,6 +136,7 @@ export function AddPlace({ port, owner, onAdded }: AddPlaceProps) {
         back={{ href: "/places", label: t("nav.places") }}
         detail={<p className={styles.quiet}>{t("place.add.intro")}</p>}
       />
+      <SignedInAgain version={null} />
       {online ? null : <OfflineNote>{t("staff.offline")}</OfflineNote>}
       <Section title={t("place.add.what")}>
         <Options

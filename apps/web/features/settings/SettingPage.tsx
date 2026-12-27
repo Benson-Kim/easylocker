@@ -17,6 +17,7 @@ import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
 import { isTenfold } from "../../components/staff/tenfold";
 import { type Decision, useDecision } from "../../components/staff/useDecision";
+import { useKept } from "../../components/staff/useKept";
 import { useRecord } from "../../components/staff/useRecord";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { startOfDay } from "../../lib/format/days";
@@ -50,21 +51,23 @@ type Start = (typeof STARTS)[number];
 
 interface Draft {
   text: string;
-  again: string;
   start: Start;
   day: string;
 }
-const empty: Draft = { text: "", again: "", start: "now", day: "" };
+const empty: Draft = { text: "", start: "now", day: "" };
 
 interface FormProps {
   setting: SettingDetails;
   placeId: string | null;
   draft: Draft;
   onDraft: (change: Partial<Draft>) => void;
+  /** An unlikely value typed a second time. */
+  again: string;
+  onAgain: (again: string) => void;
   decision: Decision<SettingChange>;
 }
 
-function ChangeForm({ setting, placeId, draft, onDraft, decision }: FormProps) {
+function ChangeForm({ setting, placeId, draft, onDraft, again, onAgain, decision }: FormProps) {
   const messages = useLanguage();
   const { t, language } = messages;
   const { online } = useStaff();
@@ -85,7 +88,7 @@ function ChangeForm({ setting, placeId, draft, onDraft, decision }: FormProps) {
   ];
   const isUnlikely = sizeNext !== null && isTenfold(sizeBefore, sizeNext);
   const isRepeated =
-    !isUnlikely && kind !== "currency" ? true : typedValue(setting, draft.again) === next;
+    !isUnlikely && kind !== "currency" ? true : typedValue(setting, again) === next;
 
   const range = {
     least: (least ?? 0).toLocaleString("en-KE"),
@@ -141,7 +144,10 @@ function ChangeForm({ setting, placeId, draft, onDraft, decision }: FormProps) {
               inputMode={kind === "currency" ? "text" : "decimal"}
               autoComplete="off"
               value={draft.text}
-              onChange={(event) => onDraft({ text: event.target.value, again: "" })}
+              onChange={(event) => {
+                onDraft({ text: event.target.value });
+                onAgain("");
+              }}
             />
           )}
         </Field>
@@ -151,9 +157,9 @@ function ChangeForm({ setting, placeId, draft, onDraft, decision }: FormProps) {
           next={words(next)}
           before={words(before)}
           isMore={(sizeNext ?? 0) > (sizeBefore ?? 0)}
-          value={draft.again}
+          value={again}
           isWrong={isAsked && !isRepeated}
-          onChange={(again) => onDraft({ again })}
+          onChange={onAgain}
         />
       ) : null}
       {kind === "currency" && next !== null && !isSame ? (
@@ -165,9 +171,9 @@ function ChangeForm({ setting, placeId, draft, onDraft, decision }: FormProps) {
             <Input
               {...control}
               autoComplete="off"
-              value={draft.again}
+              value={again}
               onPaste={(event) => event.preventDefault()}
-              onChange={(event) => onDraft({ again: event.target.value })}
+              onChange={(event) => onAgain(event.target.value)}
             />
           )}
         </Field>
@@ -261,14 +267,24 @@ export function SettingPage({ port, name, placeId }: SettingPageProps) {
     [port, name, placeId],
   );
   const record = useRecord<SettingDetails>({ load, online, onLoaded });
-  const [draft, setDraft] = useState(empty);
+  const here = `setting:${name}:${placeId ?? "everywhere"}`;
+  const [draft, setDraft] = useKept(`${here}:draft`, empty);
+  const [again, setAgain] = useState("");
   const [plan, setPlan] = useState<PastValue | null>(null);
   const saving = useDecision<SettingChange, unknown>({
+    step: `${here}:save`,
     write: port.change,
     record,
-    onDone: () => setDraft(empty),
+    onDone: () => {
+      setDraft(empty);
+      setAgain("");
+    },
   });
-  const takingBack = useDecision<SettingChange, unknown>({ write: port.change, record });
+  const takingBack = useDecision<SettingChange, unknown>({
+    step: `${here}:takeBack`,
+    write: port.change,
+    record,
+  });
   return (
     <RecordPage
       record={record}
@@ -316,6 +332,8 @@ export function SettingPage({ port, name, placeId }: SettingPageProps) {
                     placeId={placeId}
                     draft={draft}
                     onDraft={(change) => setDraft((one) => ({ ...one, ...change }))}
+                    again={again}
+                    onAgain={setAgain}
                     decision={saving}
                   />
                 ) : (

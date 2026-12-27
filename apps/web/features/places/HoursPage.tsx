@@ -12,6 +12,7 @@ import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
 import { useDecision } from "../../components/staff/useDecision";
+import { useKept } from "../../components/staff/useKept";
 import { useRecord } from "../../components/staff/useRecord";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { Language } from "../../lib/i18n/translate";
@@ -187,9 +188,10 @@ export function HoursPage({ port, placeId }: { port: PlacesPort; placeId: string
   const load = useCallback((signal: AbortSignal) => port.load(placeId, signal), [port, placeId]);
   const record = useRecord<PlaceDetails>({ load, online, onLoaded });
   /** What the person made of the hours. Null until they change something. */
-  const [draft, setDraft] = useState<Schedule | null>(null);
+  const [draft, setDraft] = useKept<Schedule | null>(`place:${placeId}:hours`, null);
   const [isAsked, setIsAsked] = useState(false);
   const saving = useDecision<Sent, unknown>({
+    step: `place:${placeId}:saveHours`,
     write: port.setHours,
     record,
     onDone: () => {

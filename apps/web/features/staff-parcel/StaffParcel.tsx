@@ -177,17 +177,29 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
   );
   const [chosen, setChosen] = useState<CodeRecord | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
-  const note = useNote();
+  const note = useNote(`parcel:${parcelId}:care`);
   const onAsked = ({ approvalId: id }: { approvalId: string }) => setAsked(id);
-  const sendAgain = useDecision({ write: port.sendAgain, record, version: null });
-  const replace = useDecision({ write: port.replace, record, version: codesPrint(story) });
+  const sendAgain = useDecision({
+    step: `parcel:${parcelId}:sendAgain`,
+    write: port.sendAgain,
+    record,
+    version: null,
+  });
+  const replace = useDecision({
+    step: `parcel:${parcelId}:replace`,
+    write: port.replace,
+    record,
+    version: codesPrint(story),
+  });
   const askTwo = useDecision({
+    step: `parcel:${parcelId}:askTwo`,
     write: port.askSecond,
     record,
     version: null,
     onDone: onAsked,
   });
   const takeIn = useDecision({
+    step: `parcel:${parcelId}:takeIn`,
     write: port.askSecond,
     record,
     version: null,

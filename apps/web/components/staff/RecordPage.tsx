@@ -15,6 +15,7 @@ import { Notice } from "../Notice";
 import { OfflineNote } from "../OfflineNote";
 import { BackLink, PageHeader } from "../PageHeader";
 import { StateMessage } from "../StateMessage";
+import { SignedInAgain } from "./SignedInAgain";
 import styles from "./Staff.module.css";
 import type { RecordState } from "./useRecord";
 
@@ -26,7 +27,7 @@ export interface RecordHead {
   detail?: ReactNode;
 }
 
-export interface RecordPageProps<Value extends { asOf: number }> {
+export interface RecordPageProps<Value extends { asOf: number; version?: number }> {
   record: RecordState<Value>;
   /** The page this one was opened from. A page of the menu has none. */
   back?: { href: string; label: string };
@@ -38,7 +39,9 @@ export interface RecordPageProps<Value extends { asOf: number }> {
 }
 
 /** Every state one record can be in, so that each page only draws what the record says. */
-export function RecordPage<Value extends { asOf: number }>(props: RecordPageProps<Value>) {
+export function RecordPage<Value extends { asOf: number; version?: number }>(
+  props: RecordPageProps<Value>,
+) {
   const { record, back, name, head, headingRef, children } = props;
   const { state, online, reload } = record;
   const { t } = useLanguage();
@@ -113,6 +116,7 @@ export function RecordPage<Value extends { asOf: number }>(props: RecordPageProp
           action={<Button onClick={reload}>{t("action.tryAgain")}</Button>}
         />
       ) : null}
+      <SignedInAgain version={value.version ?? null} />
       <div className={styles.page}>{children(value)}</div>
     </>
   );

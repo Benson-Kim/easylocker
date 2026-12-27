@@ -5,6 +5,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { createApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
+import { arrive, forgetTyped } from "../../lib/kept/typed";
 import { HOME_PATH, SIGN_IN_PATH, signInHref } from "../../lib/navigation/returnPath";
 import { useOnline } from "../../lib/useOnline";
 import { registrationAdapter } from "../registration/adapter";
@@ -47,8 +48,10 @@ export function Portal({ children }: { children: ReactNode }) {
     onSignedOut: () => {
       if (person.current) store.removeAllOf(person.current);
       forgetCollectionAreas();
+      forgetTyped();
       router.replace(SIGN_IN_PATH);
     },
+    onLeftElsewhere: forgetTyped,
   });
   const { state, reload: reloadSession } = session;
   const personId = state.kind === "ready" ? state.value.personId : null;
@@ -61,8 +64,17 @@ export function Portal({ children }: { children: ReactNode }) {
     if (!personId) return;
     store.arrive(personId);
     forgetCollectionAreas(personId);
-  }, [store, personId]);
-  const goToSignIn = useCallback(() => router.replace(signInHref(pathname)), [router, pathname]);
+    arrive(personId, clock());
+  }, [store, personId, clock]);
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current !== pathname && pathname !== SIGN_IN_PATH) forgetTyped();
+    lastPath.current = pathname;
+  }, [pathname]);
+  const goToSignIn = useCallback(
+    () => router.replace(signInHref(`${pathname}${window.location.search}`)),
+    [router, pathname],
+  );
 
   return (
     <SessionGate
@@ -74,6 +86,7 @@ export function Portal({ children }: { children: ReactNode }) {
           onClear={() => {
             if (personId) store.removeAllOf(personId);
             forgetCollectionAreas();
+            forgetTyped();
             router.replace(HOME_PATH);
           }}
         />

@@ -1355,4 +1355,12 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.refused.registered_by_you.title": "Mwenzako anahitaji kuamua hili",
   "staff.refused.registered_by_you.body":
     "Wewe ulimsajili muuzaji huyu, kwa hivyo mtu mwingine anapaswa kumwangalia.",
+  "staff.back.title": "Umeingia tena",
+  "staff.back.body":
+    "Ulichoandika bado kipo. Kikague, kisha chukua hatua hiyo tena. Alama na nambari zinazoandikwa mara mbili zinaombwa upya.",
+  "staff.back.moved.title": "Hii ilibadilika ulipokuwa haupo",
+  "staff.back.moved.body": "Soma inavyosema sasa kabla ya kufanya kingine.",
+  "staff.back.part":
+    "Sehemu yenye nambari ndefu haikuhifadhiwa, kwa sababu inaweza kuwa msimbo au nambari ya mtu.",
+  "staff.back.wrote": "Ulikuwa umeandika:",
 };

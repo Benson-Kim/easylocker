@@ -2,14 +2,18 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-import { useMutation } from "../../lib/api/useMutation";
+import { type Unsettled, useMutation } from "../../lib/api/useMutation";
+import { useClock } from "../../lib/clock/ClockProvider";
 import { hasMessage } from "../../lib/i18n/translate";
+import { heldFor, noteTyped, takeHeld } from "../../lib/kept/typed";
 import { moveTo } from "../moveTo";
 import { useStaff } from "./StaffContext";
 import { hasMovedOn, troubleOf } from "./trouble";
 import type { RecordState } from "./useRecord";
 
 export interface DecisionOptions<Input, Answer> {
+  /** Names the step and its record, so that one without an answer is known again after signing in. */
+  step: string;
   write: (input: Input, key: string) => Promise<Answer>;
   /** What the decision is about. Null for making something new, which has nothing to look up. */
   record: RecordState<{ asOf: number; version: number }> | null;
@@ -21,6 +25,11 @@ export interface DecisionOptions<Input, Answer> {
   onDone?: (answer: Answer, input: Input) => void;
 }
 
+interface Sent<Input> extends Unsettled<Input> {
+  version: number | null;
+  about: string | null;
+}
+
 /** What the record says after an answer was lost: it moved, it is as it was, or it cannot tell. */
 export type LostOutcome = "moved" | "same" | "notShown" | "stillUnknown";
 
@@ -29,24 +38,50 @@ export type LostOutcome = "moved" | "same" | "notShown" | "stillUnknown";
  * done when the answer is lost. What the person typed is theirs until the decision is made.
  */
 export function useDecision<Input, Answer>(options: DecisionOptions<Input, Answer>) {
-  const { write, record, onDone } = options;
-  const { onRightsLost } = useStaff();
+  const { step, write, record, onDone } = options;
+  const { onRightsLost, personId } = useStaff();
+  const clock = useClock();
+  const sentStep = `${step}:sent`;
+  const [resumed] = useState(
+    () => (heldFor(personId, clock())?.steps[sentStep] as Sent<Input> | undefined) ?? null,
+  );
   const id = useId();
   const isLatest = !record || record.latest === id;
   const [isOpen, setIsOpen] = useState(false);
   const [isDone, setIsDone] = useState(false);
-  const [looked, setLooked] = useState<{ version: number | null } | null>(null);
-  const [asked, setAsked] = useState<{ input: Input } | null>(null);
-  const [about, setAbout] = useState<string | null>(null);
+  const [looked, setLooked] = useState<{ version: number | null } | null>(
+    resumed && { version: resumed.version },
+  );
+  const [asked, setAsked] = useState<{ input: Input } | null>(resumed);
+  const [about, setAbout] = useState<string | null>(resumed?.about ?? null);
   const opener = useRef<HTMLElement | null>(null);
   const news = useRef<HTMLDivElement>(null);
 
-  const sending = useMutation(write, (answer, input) => {
-    setIsOpen(false);
-    setIsDone(true);
-    record?.reload();
-    onDone?.(answer, input);
-  });
+  const known = record?.state.kind === "ready" ? record.state : null;
+  const version = options.version === undefined ? (known?.value.version ?? null) : options.version;
+
+  const setLatest = record?.setLatest;
+  useEffect(() => {
+    if (!resumed) return;
+    takeHeld(personId, sentStep, clock());
+    noteTyped(personId, sentStep, resumed);
+    setLatest?.(id);
+  }, [resumed, personId, sentStep, clock, setLatest, id]);
+
+  const sending = useMutation(
+    write,
+    (answer, input) => {
+      setIsOpen(false);
+      setIsDone(true);
+      record?.reload();
+      onDone?.(answer, input);
+    },
+    {
+      resumed,
+      onUnsettled: (unsettled) =>
+        noteTyped(personId, sentStep, unsettled ? { ...unsettled, version, about } : undefined),
+    },
+  );
   const trouble =
     sending.state.kind === "failed" ? troubleOf(sending.state.failure, hasMessage) : null;
   const isOver = hasMovedOn(trouble);
@@ -59,8 +94,6 @@ export function useDecision<Input, Answer>(options: DecisionOptions<Input, Answe
     if (isRightsLost) onRightsLost();
   }, [isRightsLost, onRightsLost]);
 
-  const known = record?.state.kind === "ready" ? record.state : null;
-  const version = options.version === undefined ? (known?.value.version ?? null) : options.version;
   const outcome = (): LostOutcome | null => {
     if (looked === null || record?.isLoading) return null;
     if (!known || known.isRefreshFailed) return "stillUnknown";

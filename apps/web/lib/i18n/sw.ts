@@ -378,6 +378,8 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "notReady.body": "Ukurasa huu bado unajengwa.",
 
   "signIn.title": "Ingia",
+  "signIn.kept.title": "Ulichokuwa unaandika kimehifadhiwa",
+  "signIn.kept.body": "Kitarudi ukishaingia. Mtu mwingine akiingia hapa, kitaondolewa.",
   "signIn.method": "Jinsi ya kuingia",
   "signIn.method.password": "Barua pepe na nenosiri",
   "signIn.method.phone": "Simu na msimbo",

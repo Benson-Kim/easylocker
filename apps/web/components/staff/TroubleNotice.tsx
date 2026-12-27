@@ -35,7 +35,7 @@ function SignInLink() {
   const { t } = useLanguage();
   const pathname = usePathname();
   return (
-    <ButtonLink type="primary" href={signInHref(pathname)}>
+    <ButtonLink type="primary" href={signInHref(`${pathname}${window.location.search}`)}>
       {t("staff.trouble.signInAgain.open")}
     </ButtonLink>
   );

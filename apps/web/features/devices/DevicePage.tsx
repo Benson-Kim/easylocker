@@ -200,17 +200,34 @@ function useConsequences(device: Device): Record<PlainAct, Consequence> {
   };
 }
 
-function useDecisions(port: DevicesPort, record: ReturnType<typeof useRecord<DeviceDetails>>) {
+function useDecisions(
+  port: DevicesPort,
+  record: ReturnType<typeof useRecord<DeviceDetails>>,
+  here: string,
+) {
   return {
-    approve: useDecision<DeviceStep, unknown>({ write: port.approve, record }),
+    approve: useDecision<DeviceStep, unknown>({
+      step: `${here}:approve`,
+      write: port.approve,
+      record,
+    }),
     // A device that waits is turned down by blocking it. The server then keeps its own reason.
     reject: useDecision<DeviceStep, unknown>({
+      step: `${here}:reject`,
       write: (step, key) => port.block({ ...step, reason: "RETIRED", trusted: null }, key),
       record,
     }),
-    hold: useDecision<DeviceStep, unknown>({ write: port.hold, record }),
-    release: useDecision<DeviceStep, unknown>({ write: port.release, record }),
-    block: useDecision({ write: port.block, record }),
+    hold: useDecision<DeviceStep, unknown>({
+      step: `${here}:hold`,
+      write: port.hold,
+      record,
+    }),
+    release: useDecision<DeviceStep, unknown>({
+      step: `${here}:release`,
+      write: port.release,
+      record,
+    }),
+    block: useDecision({ step: `${here}:block`, write: port.block, record }),
   };
 }
 
@@ -322,7 +339,7 @@ function Shown({ device, port, record }: ShownProps) {
   const messages = useLanguage();
   const { t } = messages;
   const now = useNow();
-  const decisions = useDecisions(port, record);
+  const decisions = useDecisions(port, record, `device:${device.id}`);
   const consequences = useConsequences(device);
   const [hasSpoken, setHasSpoken] = useState(false);
   const [isMissing, setIsMissing] = useState(false);

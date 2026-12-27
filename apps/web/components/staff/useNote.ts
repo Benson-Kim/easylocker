@@ -3,10 +3,14 @@
 import { useState } from "react";
 
 import { type NoteProblem, noteProblem } from "./note";
+import { useKept } from "./useKept";
+
+/** Ends the name of every step that holds words somebody wrote. */
+export const WRITTEN = ":text";
 
 /** The typed reason and what is wrong with it, said only once the person has tried to use it. */
-export function useNote() {
-  const [value, setValue] = useState("");
+export function useNote(step: string) {
+  const [value, setValue] = useKept(`${step}${WRITTEN}`, "");
   const [problem, setProblem] = useState<NoteProblem | null>(null);
   return {
     value,

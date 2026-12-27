@@ -144,10 +144,12 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
   );
   const record = useRecord<RequestDetails>({ load, online, onLoaded });
   const approve = useDecision<Asked, unknown>({
+    step: `request:${requestId}:approve`,
     write: (answer, key) => port.approve(group, answer, key),
     record,
   });
   const decline = useDecision<Asked, unknown>({
+    step: `request:${requestId}:decline`,
     write: (answer, key) => port.decline(group, answer, key),
     record,
   });

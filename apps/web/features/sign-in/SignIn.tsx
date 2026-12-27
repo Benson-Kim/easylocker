@@ -3,6 +3,7 @@
 import { SignInView } from "./SignInView";
 import { type SignInOptions, useSignIn } from "./useSignIn";
 
-export function SignIn(props: SignInOptions) {
-  return <SignInView {...useSignIn(props)} />;
+/** `isTextKept` when the session ended while something was being typed. */
+export function SignIn({ isTextKept, ...options }: SignInOptions & { isTextKept?: boolean }) {
+  return <SignInView {...useSignIn(options)} {...(isTextKept ? { isTextKept } : {})} />;
 }

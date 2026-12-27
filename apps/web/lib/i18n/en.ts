@@ -373,6 +373,9 @@ export const en = {
   "notReady.body": "This page is still being built.",
 
   "signIn.title": "Sign in",
+  "signIn.kept.title": "What you were typing is kept",
+  "signIn.kept.body":
+    "It comes back once you have signed in. If someone else signs in here, it is removed.",
   "signIn.method": "How to sign in",
   "signIn.method.password": "Email and password",
   "signIn.method.phone": "Phone and code",

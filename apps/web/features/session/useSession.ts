@@ -14,9 +14,11 @@ export interface SessionOptions {
   port: SessionPort;
   /** Called once the server has ended the session, before anything else changes. */
   onSignedOut: () => void;
+  /** Called when the person signed out in another tab, before this one finds out. */
+  onLeftElsewhere: () => void;
 }
 
-export function useSession({ port, onSignedOut }: SessionOptions) {
+export function useSession({ port, onSignedOut, onLeftElsewhere }: SessionOptions) {
   const clock = useClock();
   const { state: loaded, reload } = useLoad(port.load);
   const [switched, setSwitched] = useState<SignedInSession | null>(null);
@@ -28,7 +30,9 @@ export function useSession({ port, onSignedOut }: SessionOptions) {
 
   const asOf = state.kind === "ready" ? state.value.asOf : null;
   const lastAsOf = useRef(asOf);
+  const leftElsewhere = useRef(onLeftElsewhere);
   useEffect(() => {
+    leftElsewhere.current = onLeftElsewhere;
     lastAsOf.current = asOf;
   });
   useEffect(() => {
@@ -37,7 +41,10 @@ export function useSession({ port, onSignedOut }: SessionOptions) {
       if (document.visibilityState === "visible" && isOld) reload();
     };
     document.addEventListener("visibilitychange", onVisible);
-    const stop = onSessionChange(reload);
+    const stop = onSessionChange((news) => {
+      if (news === "signedOut") leftElsewhere.current();
+      reload();
+    });
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       stop();
@@ -51,7 +58,7 @@ export function useSession({ port, onSignedOut }: SessionOptions) {
   const leave = useCallback((_: null, key: string) => port.signOut(key), [port]);
   const signingOut = useMutation(leave, () => {
     onSignedOut();
-    announceSessionChange();
+    announceSessionChange("signedOut");
   });
 
   return {

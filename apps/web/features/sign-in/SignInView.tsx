@@ -4,6 +4,7 @@ import {
   ClockCircleOutlined,
   CloseCircleFilled,
   DisconnectOutlined,
+  EditOutlined,
   EyeInvisibleOutlined,
   EyeOutlined,
   LockOutlined,
@@ -207,7 +208,10 @@ function CodeField({ workflow }: { workflow: SignInWorkflow }) {
 
 const METHODS = ["phone", "password"] as const;
 
-export function SignInView(workflow: SignInWorkflow) {
+export function SignInView({
+  isTextKept = false,
+  ...workflow
+}: SignInWorkflow & { isTextKept?: boolean }) {
   const {
     method,
     proof,
@@ -269,6 +273,14 @@ export function SignInView(workflow: SignInWorkflow) {
         />
       ) : null}
       <PageHeader title={t(isCodeStep ? "signIn.codeTitle" : "signIn.title")} />
+      {isTextKept ? (
+        <Notice
+          tone="neutral"
+          Icon={EditOutlined}
+          title={t("signIn.kept.title")}
+          body={t("signIn.kept.body")}
+        />
+      ) : null}
       {isCodeStep ? null : (
         <Choice
           label={t("signIn.method")}

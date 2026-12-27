@@ -6,6 +6,7 @@ import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { OffWhy } from "../../components/staff/OffWhy";
 import { Options } from "../../components/staff/Options";
 import type { Decision } from "../../components/staff/useDecision";
+import { useKept } from "../../components/staff/useKept";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { hasMissing } from "./model";
 import type { Block, BlockReason, Device } from "./port";
@@ -19,8 +20,8 @@ const LATE = ["check", "trust"] as const;
  */
 export function BlockDevice({ device, decision }: { device: Device; decision: Decision<Block> }) {
   const { t } = useLanguage();
-  const [reason, setReason] = useState<BlockReason | null>(null);
-  const [late, setLate] = useState<(typeof LATE)[number] | null>(null);
+  const [reason, setReason] = useKept<BlockReason | null>(`device:${device.id}:why`, null);
+  const [late, setLate] = useKept<(typeof LATE)[number] | null>(`device:${device.id}:late`, null);
   const [isChecked, setIsChecked] = useState(false);
   const isAsked = hasMissing(device);
   const { lastNumber } = device;
