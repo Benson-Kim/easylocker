@@ -11,6 +11,7 @@ import { ApiClient } from "./apiClient";
 import { fetchCodes } from "./fetchCodes";
 import { handInLeft } from "./handInLeft";
 import { pairPhone } from "./pairPhone";
+import { readPlace } from "./places";
 import { Session } from "./session";
 
 const PATIENCE = 20_000;
@@ -116,6 +117,23 @@ test("signing out forgets the session also when the server cannot be told", asyn
   keys.values.set("person", JSON.stringify({ id: "rider-1" }));
   await session.signOut("k");
   expect([...keys.values.keys()]).toEqual([]);
+});
+
+test.each([
+  ["00:00", 1_440],
+  ["20:00", 1_200],
+])("a shop that closes at %s is open until then", async (closes, minute) => {
+  const occupancy = { status: "active", max_parcels: null, occupied: 0, reserved: 0, evidence: 0 };
+  const weekly = [{ weekday: 0, hours: { opens: "08:00", closes } }];
+  const { api } = setUp((url) =>
+    Response.json(
+      url.endsWith("/occupancy") ? occupancy : { schedule: { weekly, exceptions: [] } },
+    ),
+  );
+  const place = await readPlace(api, "shop-1", 0);
+  if (place.state !== "OK") throw new Error(place.state);
+  expect(place.value.week[0]).toEqual({ opens: 480, closes: minute });
+  expect(place.value.week[1]).toBeNull();
 });
 
 const FACTS = { appVersion: "1.0.0", model: "Tecno" };

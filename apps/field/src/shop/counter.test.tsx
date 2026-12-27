@@ -235,6 +235,11 @@ test("something is wrong after the hand-over: it comes back on record, apart fro
   await app.press("They say something is wrong");
   await app.choose("It is empty, or something is missing");
   await app.press("They leave it here");
+  await app.show("4821664055237");
+  await app.see("What do they say?");
+  expect(await kinds(world)).toEqual(["HANDOVER"]);
+  await app.choose("It is empty, or something is missing");
+  await app.press("They leave it here");
   await app.show(PETER);
   await app.see("It is back in the shop");
   await app.see("C7WT 34NP");

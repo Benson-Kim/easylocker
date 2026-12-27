@@ -17,6 +17,7 @@ import {
 import { NOW, RIDER } from "../../preview/sample/work";
 import { sampleWorld, type World } from "../../preview/sample/world";
 import { answered } from "../work/answer";
+import type { Actor } from "./people";
 import { readTicket, type Ticket, writeTicket } from "../work/ticket";
 
 vi.mock("@noble/curves/ed25519.js", () => import("../offline/testing/nativeEd25519"));
@@ -69,6 +70,11 @@ test("a shop takes three parcels in: one square, three labels, one press, one sh
       handover_id: HANDOVER,
     });
   }
+  const [event] = (await world.device.provenEvents()).filter(
+    ({ payload }) => payload["parcel_id"] === "p-dress",
+  );
+  const actor = await world.records.read<Actor>("app_by", event?.idempotency_key ?? "");
+  expect(actor?.personId).toBe(MARY.id);
   await app.pressTab("Parcels");
   await app.see("5 parcels here");
   await app.press(/4821 7093 64412/);
@@ -191,6 +197,10 @@ test("a rider takes a parcel: the shop's half is written when their phone says w
   await app.press("Scan their square");
   await app.show(squareOf({ step: "TAKEN" }));
   await app.see("Not the square for these");
+  const older = "33333333-3333-4333-8333-333333333333";
+  await app.show(takenFrom(shown && { ...shown, handoverId: older }, KEVIN));
+  await app.see("Not the square for these");
+  expect(await transfers(world)).toHaveLength(0);
   await app.show(takenFrom(shown, KEVIN));
   await app.see("Kevin Otieno has them");
   expect(await transfers(world)).toEqual([
