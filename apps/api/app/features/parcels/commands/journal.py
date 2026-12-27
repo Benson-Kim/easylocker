@@ -14,6 +14,9 @@ ANNOUNCED: Mapping[type[ParcelEvent], Topic] = MappingProxyType({ParcelCancelled
 together with the first feature that listens."""
 
 
+NOTHING_MORE: Mapping[str, str | None] = MappingProxyType({})
+
+
 class ParcelJournal:
     """Writes down what a command did, in its transaction: history, audit and outbox. Every
     command that saves a parcel ends here, holding the parcel's lock."""
@@ -23,7 +26,15 @@ class ParcelJournal:
         self._audit = audit
         self._outbox = outbox
 
-    def record(self, action: str, parcel: Parcel, *, cause_id: UUID | None = None) -> None:
+    def record(
+        self,
+        action: str,
+        parcel: Parcel,
+        *,
+        cause_id: UUID | None = None,
+        facts: Mapping[str, str | None] = NOTHING_MORE,
+    ) -> None:
+        """facts are ids and reason codes from closed lists. They stay in the audit trail."""
         events = parcel.pull_events()
         subject = Subject("parcel", UUID(parcel.id))
         self._history.append(events, cause_id=cause_id)
@@ -31,7 +42,11 @@ class ParcelJournal:
             AuditRecord(
                 action,
                 subject,
-                {"status": parcel.status, "events": [type(event).__name__ for event in events]},
+                {
+                    "status": parcel.status,
+                    "events": [type(event).__name__ for event in events],
+                    **facts,
+                },
                 version=parcel.version,
             )
         )

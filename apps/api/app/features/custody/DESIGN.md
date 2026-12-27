@@ -81,5 +81,4 @@ I01 to I07, I09, I41, I65 and I66, each by the test that `docs/domain/invariants
 
 ## Left for later
 
-- `ATTEMPT_FAILED` is stored and changes nothing.
 - The dispute window is a constant of 30 minutes.

@@ -276,9 +276,7 @@ class SqlParcelQuotes:
     def _rates(
         self, areas: set[str], weight_g: int, currency: str, only: LegKind | None = None
     ) -> Sequence[Rate]:
-        """Every rule in force that could price this parcel between these areas. A return is not
-        part of what a seller is quoted, so it has to be asked for."""
-        kind = RateRuleRow.leg_kind
+        """Every rule in force that could price this parcel between these areas."""
         statement = (
             select(RateRuleRow)
             .join(
@@ -290,7 +288,7 @@ class SqlParcelQuotes:
             )
             .where(
                 RateCardRow.currency == currency,
-                kind == only.value if only else kind != LegKind.RETURN.value,
+                RateRuleRow.leg_kind == only.value if only else true(),
                 RateRuleRow.weight_from_g < weight_g,
                 RateRuleRow.weight_to_g >= weight_g,
                 or_(RateRuleRow.zone_from_key.is_(None), RateRuleRow.zone_from_key.in_(areas)),

@@ -10,7 +10,7 @@ from app.shared.request_context import RequestContext
 from easylocker_rules.custody import TERMINAL_STATES
 
 WAITING = ("AT_POINT", "IN_LOCKER")
-OUT_OF_ORDER = ("offline", "fault")
+OUT_OF_ORDER = ("OFFLINE", "FAULT")
 """A location in one of these states cannot hand anything over, so no time runs out there."""
 
 

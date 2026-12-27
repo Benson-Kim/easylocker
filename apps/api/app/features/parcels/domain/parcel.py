@@ -31,7 +31,6 @@ from app.features.parcels.domain.facts import (
     AcceptedCustody,
     ApprovedClaim,
     Arrival,
-    AttemptFailure,
     CancelReason,
     ConfirmedPair,
     CustodyFacts,
@@ -39,6 +38,7 @@ from app.features.parcels.domain.facts import (
     DualApproval,
     ExpiryCheck,
     ExtensionTerms,
+    FailedVisit,
     FeeSettlement,
     PaymentFacts,
     RecipientConsent,
@@ -46,6 +46,7 @@ from app.features.parcels.domain.facts import (
     ReportedProblem,
     Resumption,
     ReturnReason,
+    VisitRules,
 )
 from app.features.parcels.domain.leg_history import leg_events, moved_leg_id
 from app.features.parcels.domain.legs import Carrier, LegFailure, Route
@@ -95,6 +96,7 @@ RETURN_REASONS: Mapping[ReturnReason, frozenset[ParcelState]] = MappingProxyType
         "UNCLAIMED": frozenset({"EXPIRED"}),
         "REPLANNED": frozenset({"RETURNING"}),
         "RECLAIMED_BY_SELLER": frozenset({"IN_CUSTODY"}),
+        "NOT_DELIVERABLE": _ON_THE_WAY,
     }
 )
 
@@ -359,19 +361,36 @@ class Parcel:
             partial(events.ParcelOutForDelivery, leg_id=leg_id),
         )
 
-    def record_failed_attempt(self, reason: AttemptFailure, now: datetime) -> None:
+    def record_failed_attempt(self, visit: FailedVisit, rules: VisitRules, now: datetime) -> None:
+        """A rider was at the door, or tried to be, and has the parcel still."""
         self._require("record_failed_attempt", now)
-        require_member(reason, AttemptFailure, "a failed-attempt reason")
-        attempts = self._record.failed_attempts + 1
+        record = self._record
+        if record.destination.kind != "DOOR" or record.holder.kind != "RIDER":
+            raise GuardRefusedError("no rider is taking the parcel to a door")
+        if record.route.open_return_leg is not None:
+            raise GuardRefusedError("the parcel is already going back to the seller")
+        same_visit = (
+            record.last_visit_at is not None and visit.at < record.last_visit_at + rules.between
+        )
+        counts = visit.uses_up_a_try and not same_visit
+        excused = not visit.uses_up_a_try and not same_visit
+        attempts = record.failed_attempts + counts
         self._commit(
             now,
             replace(
-                self._record,
+                record,
                 status="IN_TRANSIT",
                 failed_attempts=attempts,
-                door_refusal=DoorRefusal(now) if reason == "REFUSED" else None,
+                uncounted_visits=record.uncounted_visits + excused,
+                last_visit_at=record.last_visit_at if same_visit else visit.at,
+                door_refusal=DoorRefusal(now) if visit.reason == "REFUSED" else record.door_refusal,
             ),
-            partial(events.DeliveryAttemptFailed, reason=reason, attempts=attempts),
+            partial(
+                events.DeliveryAttemptFailed,
+                reason=visit.reason,
+                attempts=attempts,
+                uses_up_a_try=counts,
+            ),
         )
 
     def accept_redelivery(self, consent: RecipientConsent, now: datetime) -> None:
@@ -397,9 +416,13 @@ class Parcel:
         now: datetime,
         arrival: Arrival | None = None,
     ) -> None:
-        """`arrival` is needed only when the parcel already lies at the new destination."""
-        self._require("redirect", now)
+        """`arrival` is needed only when the parcel already lies at the new destination. That is
+        also possible at a hub, where any other redirect waits until it is on its way again."""
         record = self._record
+        already_there = self._held_at == offer.destination.place
+        require_aware(now)
+        if record.status != "AT_HUB" or not already_there:
+            self._require("redirect", now)
         if record.route.open_return_leg is not None:
             raise GuardRefusedError("the parcel is already going back to the seller")
         self._require_newer_than_refusal(consent)
@@ -410,7 +433,6 @@ class Parcel:
         self._require_own_currency(offer.final_leg)
         if not record.acceptance.may_be_redirected_to(offer.destination):
             raise ContentsNotSeenError("a first parcel goes to a staffed point")
-        already_there = self._held_at == offer.destination.place
         if not already_there:
             record.route.require_final_leg_from(offer.final_leg, self._held_at)
         after = replace(
@@ -631,6 +653,8 @@ class Parcel:
             raise ReturnNotAllowedError(f"{reason} is no reason while {self._record.status}")
         if reason == "ATTEMPTS_EXHAUSTED" and self._record.failed_attempts < attempt_limit:
             raise ReturnNotAllowedError("delivery attempts remain")
+        if reason == "NOT_DELIVERABLE" and self._record.uncounted_visits < attempt_limit:
+            raise ReturnNotAllowedError("the door was not tried often enough")
         if reason == "DESTINATION_UNAVAILABLE" and self._record.destination.kind == "DOOR":
             raise ReturnNotAllowedError("only a point or a locker can be unavailable")
         self._commit(

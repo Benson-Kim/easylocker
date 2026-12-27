@@ -29,7 +29,7 @@ COMMANDS = {
     "reassign_leg": same(*LEGS_CHANGE),
     "fail_leg": same(*LEGS_CHANGE),
     "start_final_leg": {"IN_TRANSIT": "OUT_FOR_DELIVERY"},
-    "record_failed_attempt": {"OUT_FOR_DELIVERY": "IN_TRANSIT"},
+    "record_failed_attempt": {"OUT_FOR_DELIVERY": "IN_TRANSIT", "IN_TRANSIT": "IN_TRANSIT"},
     "accept_redelivery": same("IN_TRANSIT", "AT_HUB"),
     "redirect": same("IN_TRANSIT"),
     "open_dispute": dict.fromkeys(("AT_POINT", "IN_LOCKER", "OUT_FOR_DELIVERY"), "DISPUTED"),
@@ -99,6 +99,7 @@ def test_every_state_and_command(world, attempts, state, command):
     if state != "AT_POINT":
         destination = {
             "start_final_leg": world.door_destination,
+            "record_failed_attempt": world.door_destination,
             "DEPOSIT": world.locker_destination,
         }.get(command)
     special = {
@@ -108,6 +109,8 @@ def test_every_state_and_command(world, attempts, state, command):
     if state != "DISPUTED":
         special.pop("dispute", None)
     route = ROUTES.get(command, "outbound")
+    if command == "record_failed_attempt" and state == "IN_TRANSIT":
+        route = "assigned"
     parcel = Parcel(world.record(state, destination, route, failed_attempts=1, **special))
     before = parcel.record
 

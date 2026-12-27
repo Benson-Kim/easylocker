@@ -168,7 +168,10 @@ def market(database, clock):
         market = Market(service, admin, service.join(admin, "operations"))
         market.publish(rule("platform_fee", "10.00"), kind="platform")
         market.publish(
-            rule("collect", "100.00"), rule("line_haul", "70.00"), rule("door", "150.00")
+            rule("collect", "100.00"),
+            rule("line_haul", "70.00"),
+            rule("door", "150.00"),
+            rule("return", "80.00"),
         )
         yield market
 
@@ -278,15 +281,6 @@ class Counter:
         service = self.market.service
         return service.join(service.sign_in_again(self.market.admin), role)
 
-    def price_ways_back(self) -> None:
-        self.market.service.sign_in_again(self.market.operations)
-        self.market.publish(
-            rule("return", "80.00"),
-            rule("collect", "100.00"),
-            rule("line_haul", "70.00"),
-            rule("door", "150.00"),
-        )
-
 
 @pytest.fixture
 def counter(market, clock) -> Counter:
@@ -372,13 +366,12 @@ class Trip:
         version = done(staff.get(f"/locations/{location}"))["version"]
         done(staff.send("POST", f"/locations/{location}/drain", {"version": version}))
 
-    def price_ways_back(self) -> None:
-        self.market.publish(
-            rule("return", "80.00"),
-            rule("collect", "100.00"),
-            rule("line_haul", "70.00"),
-            rule("door", "150.00"),
-        )
+    def sign_staff_in(self) -> None:
+        """They are signed out after 12 hours."""
+        market = self.market
+        market.admin = market.service.sign_in_again(market.admin)
+        market.operations = market.service.sign_in_again(market.operations)
+        self.road.admin, self.road.operations = market.admin, market.operations
 
     def take_pay_on_delivery(self) -> None:
         till = {"version": 0, "till": "55501"}

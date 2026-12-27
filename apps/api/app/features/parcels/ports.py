@@ -8,7 +8,13 @@ from uuid import UUID
 from app.features.parcels.domain.address import Address
 from app.features.parcels.domain.collection_address import CollectionAddress
 from app.features.parcels.domain.events import ParcelEvent
-from app.features.parcels.domain.facts import CustodyFacts, PaymentFacts, PayOnDeliveryStatus
+from app.features.parcels.domain.facts import (
+    Arrival,
+    CustodyFacts,
+    PaymentFacts,
+    PayOnDeliveryStatus,
+    VisitRules,
+)
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan
@@ -296,6 +302,16 @@ class Parties(Protocol):
     def organisation_names(self, organisation_ids: Collection[str]) -> Mapping[str, str]: ...
 
     def riders(self, rider_ids: Collection[str]) -> Mapping[str, RiderCard]: ...
+
+
+class VisitRulesInForce(Protocol):
+    def visits(self) -> VisitRules: ...
+
+
+class Arrivals(Protocol):
+    def arrive(self, parcel_id: UUID, location_id: UUID, at: datetime) -> Arrival | None:
+        """The parcel stays where it is, and waits for its recipient there from now on. None when
+        there is no such location."""
 
 
 class ReturnLegs(Protocol):

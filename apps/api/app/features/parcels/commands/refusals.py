@@ -215,7 +215,25 @@ def return_already_planned() -> Conflict:
 
 def return_not_priced() -> Conflict:
     return Conflict(
-        "Nobody has set a price for this way back yet. Contact support.", code="return_not_priced"
+        "Nobody has set a price for this way back. Operations has to do that first.",
+        code="return_not_priced",
+    )
+
+
+def staff_reason_needed() -> ValidationFailed:
+    return ValidationFailed("Say why you send it back.", code="reason_required")
+
+
+def answer_awaited() -> Conflict:
+    return Conflict(
+        "The recipient says that they paid, and the seller is still being asked.",
+        code="answer_awaited",
+    )
+
+
+def not_at_a_point() -> Conflict:
+    return Conflict(
+        "The parcel is not at a place where its recipient can collect it.", code="not_at_a_point"
     )
 
 

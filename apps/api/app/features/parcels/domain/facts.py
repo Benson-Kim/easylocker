@@ -22,7 +22,9 @@ from easylocker_rules import CustodyEvent, Decision, ParcelSize
 from easylocker_rules.custody import MovementKind
 
 PayOnDeliveryStatus = Literal["EXPECTED", "CLAIMED_PAID", "CONFIRMED", "DISPUTED", "WAIVED"]
-AttemptFailure = Literal["NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED"]
+AttemptFailure = Literal[
+    "NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED", "PAYMENT_NOT_ANSWERED"
+]
 ReportedProblem = Literal["WRONG", "EMPTY", "DAMAGED"]
 DisputeReason = ReportedProblem | Literal["PUT_BACK"]
 CancelReason = Literal["CHANGED_MIND", "BOOKED_BY_MISTAKE", "NOT_PAID", "SOLD_ELSEWHERE", "OTHER"]
@@ -34,7 +36,10 @@ ReturnReason = Literal[
     "UNCLAIMED",
     "REPLANNED",
     "RECLAIMED_BY_SELLER",
+    "NOT_DELIVERABLE",
 ]
+StaffReason = Literal["SELLER_ASKED", "SELLER_NOT_REACHED", "PLACE_CLOSES", "NOT_DELIVERABLE"]
+"""Why our own staff send a parcel back. The grounds still come from the parcel."""
 ClaimKind = Literal["LOST", "DAMAGED"]
 
 
@@ -64,6 +69,8 @@ class PaymentFacts:
     pay_on_delivery: PayOnDeliveryStatus | None
     answer_overdue: bool = False
     """The recipient says they paid, was told to wait, and the seller has not answered."""
+    claimed_before: bool = False
+    """The recipient once said that they paid, whatever the seller answered."""
 
     def __post_init__(self) -> None:
         if self.pay_on_delivery is not None:
@@ -185,6 +192,41 @@ class ConfirmedPair:
     def __post_init__(self) -> None:
         if self.decision.outcome != "DUPLICATE" or "CONFIRMS_PAIR" not in self.decision.flags:
             raise DecisionMismatchError("the custody rule did not confirm a hand-off")
+
+
+@dataclass(frozen=True)
+class VisitRules:
+    """`attempt_limit` is how many failed visits use up the recipient's tries. Visits less than
+    `between` apart are one visit, so nobody uses them up from one doorstep."""
+
+    attempt_limit: int
+    between: timedelta
+
+    def __post_init__(self) -> None:
+        if self.attempt_limit < 1:
+            raise InvalidParcelDataError("an attempt limit starts at 1")
+        _require_not_negative(self.between)
+
+
+@dataclass(frozen=True)
+class FailedVisit:
+    """`paid_by_word` says that the recipient told us before that they paid."""
+
+    reason: AttemptFailure
+    at: datetime
+    paid_by_word: bool = False
+
+    def __post_init__(self) -> None:
+        require_member(self.reason, AttemptFailure, "a failed-attempt reason")
+        require_aware(self.at)
+
+    @property
+    def uses_up_a_try(self) -> bool:
+        """Not when it was unsafe to go there, and not when the recipient paid and the seller kept
+        them waiting. A rider who says that without any claim is not believed."""
+        if self.reason == "PAYMENT_NOT_ANSWERED":
+            return not self.paid_by_word
+        return self.reason != "UNSAFE"
 
 
 @dataclass(frozen=True)

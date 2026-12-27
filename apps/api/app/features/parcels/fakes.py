@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID, uuid4, uuid5
 
-from app.features.parcels.domain.facts import PayOnDeliveryStatus
+from app.features.parcels.domain.facts import Arrival, PayOnDeliveryStatus, VisitRules
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.quote import ChosenOption, LegPlan, PriceLine, RuleVersion
 from app.features.parcels.domain.record import ParcelRecord
@@ -237,8 +237,20 @@ class FakePayments:
         return self.statuses.get(parcel_id) == "CONFIRMED"
 
 
+class FakeVisits:
+    def visits(self) -> VisitRules:
+        return VisitRules(3, timedelta(0))
+
+
+class FakeArrivals:
+    def arrive(self, parcel_id: UUID, location_id: UUID, at: datetime) -> Arrival | None:
+        return Arrival(at + timedelta(hours=48), capacity_reserved=True)
+
+
 @dataclass(frozen=True)
 class FakePartners:
+    visit_rules: FakeVisits = field(default_factory=FakeVisits)
+    arrivals: FakeArrivals = field(default_factory=FakeArrivals)
     quotes: FakeQuotes = field(default_factory=FakeQuotes)
     capacity: FakeCapacity = field(default_factory=FakeCapacity)
     locations: FakeLocations = field(default_factory=FakeLocations)

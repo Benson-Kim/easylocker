@@ -224,7 +224,7 @@ def test_door_delivery_with_a_failed_attempt(world):
     world.move(parcel, "TRANSFER", world.hub)
     world.move(parcel, "TRANSFER", world.other_rider)
     parcel.start_final_leg(world.now)
-    parcel.record_failed_attempt("NOT_ANSWERING", world.now)
+    world.visit(parcel, "NOT_ANSWERING")
     assert parcel.record.failed_attempts == 1
     parcel.start_final_leg(world.now)
     world.move(parcel, "HANDOVER", world.recipient)

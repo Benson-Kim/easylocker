@@ -83,6 +83,14 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I54 | No overlapping shifts or vehicle use | Exclusion constraints | `test_overlap_refused_by_db` | P46 |
 | I55 | A point never holds more than its terms allow | I12 with limits from `point_terms` | `test_point_limit_stops_offers`, `test_parcels_on_their_way_through_count_against_the_agreed_limit` | P14 |
 
+## Ways on and ways back
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I80 | A parcel for a door that is not delivered can go back after a known number of visits, and only what the recipient did uses up their tries | `Parcel.record_failed_attempt`, `FailedVisit.uses_up_a_try`, `VisitRules` | `test_after_three_days_at_a_closed_door_the_seller_can_have_it_back`, `test_a_rider_cannot_use_up_the_tries_from_one_doorstep`, `test_a_visit_that_was_not_safe_costs_the_buyer_nothing_and_has_an_end`, `test_waiting_for_the_sellers_answer_is_no_failed_visit` | P21 |
+| I81 | No route is sold that a parcel cannot come home from at a known price | `compose` | `test_a_route_that_a_parcel_cannot_come_home_from_is_not_sold`, `test_no_route_is_sold_that_a_parcel_cannot_come_home_from` | P15 |
+| I82 | A parcel on its way back never waits for its recipient | `is_arrival` and `_landed` look at the open return leg | `test_a_parcel_going_back_is_not_announced_to_the_buyer_when_it_reaches_the_shop` | P18 |
+
 ## Pilot rules
 
 | # | Invariant | Enforced by | Proved by | Prompt |

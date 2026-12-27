@@ -11,6 +11,7 @@ from app.features.custody.domain.exception import CustodyException, ExceptionKin
 from app.features.custody.domain.log import Held, StoredEvent, from_ms, to_ms
 from app.features.custody.domain.outcome import AppliedState, EventOutcome, ServerFlag
 from app.features.custody.domain.payloads import (
+    HEARD_BY_THE_HOLDER,
     PAYMENT_CLAIMED,
     CustodyReport,
     Observation,
@@ -120,8 +121,8 @@ class Applier:
             decision = judge_envelope(receipt, _standing(stored)) or Decision("APPLY")
             if decision.outcome != "QUARANTINED":
                 waiting = replace(waiting, effective_at=effective_at)
-            if decision.outcome == "APPLY" and payload.kind == PAYMENT_CLAIMED:
-                self._hear_claim(device, stored, payload, waiting)
+            if decision.outcome == "APPLY" and payload.kind in HEARD_BY_THE_HOLDER:
+                self._hear(device, stored, payload, waiting)
                 return waiting.effective_at
             self._finish(device, stored, waiting, decision, None, now)
             if decision.outcome == "APPLY":
@@ -243,13 +244,13 @@ class Applier:
         event = stored.entry.event
         report = read_payload(event.kind, event.payload, event.occurred_at_ms) if event else None
         device = self._tools.known_devices(stored.device_id)
-        if isinstance(report, Observation) and report.kind == PAYMENT_CLAIMED:
+        if isinstance(report, Observation) and report.kind in HEARD_BY_THE_HOLDER:
             window = timedelta(milliseconds=rules.rule.pending_window_ms)
             is_over = self._context.now() >= stored.received_at + window
-            settled = self._settle_claim(device, stored, outcome, parcel, is_over=is_over)
+            settled = self._settle_heard(device, stored, report, outcome, parcel, is_over=is_over)
             return False if settled else None
         if not isinstance(report, CustodyReport):
-            raise ApplyFaultError("only hand-offs and claims wait")
+            raise ApplyFaultError("only hand-offs, claims and visits wait")
         previous = outcome.previous_effective_at
         receipt = Receipt(
             sequence=stored.sequence,
@@ -312,34 +313,42 @@ class Applier:
                 flags.append("STATED_TIME_SUSPECT")
         return tuple(flags)
 
-    def _hear_claim(
-        self, device: Device, stored: StoredEvent, claim: Observation, waiting: EventOutcome
+    def _hear(
+        self, device: Device, stored: StoredEvent, heard: Observation, waiting: EventOutcome
     ) -> None:
-        parcel_id = UUID(claim.fields["parcel_id"])
+        parcel_id = UUID(heard.fields["parcel_id"])
         self._tools.outcomes.lock_parcel(parcel_id)
         parcel = self._tools.parcels.lock(parcel_id)
         waiting = replace(waiting, parcel_id=parcel_id)
-        self._settle_claim(device, stored, waiting, parcel, is_over=False)
+        self._settle_heard(device, stored, heard, waiting, parcel, is_over=False)
 
-    def _settle_claim(
+    def _settle_heard(
         self,
         device: Device,
         stored: StoredEvent,
+        heard: Observation,
         waiting: EventOutcome,
         parcel: LockedParcel | None,
         *,
         is_over: bool,
     ) -> bool:
-        """Only what was said to the holder of the parcel counts. A claim can arrive before the
-        hand-off that made this device the holder, so it waits for that as a hand-off would. When
-        it waited in vain nobody has to look at it: the seller can answer without it."""
+        """Only what was said to the holder of the parcel counts, and only their visits. Either can
+        arrive before the hand-off that made this device the holder, so it waits for that as a
+        hand-off would. When it waited in vain nobody has to look at it: the seller can answer
+        without a claim, and a rider who never had the parcel visited nobody."""
+        is_claim = heard.kind == PAYMENT_CLAIMED
+        in_vain: ServerFlag = "CLAIM_NOT_COUNTED" if is_claim else "VISIT_NOT_COUNTED"
         ended = parcel is not None and parcel.for_rule().state in TERMINAL_STATES
         counts = parcel is not None and not ended and _speaks_for(device, parcel.holder)
         decision = Decision("APPLY")
-        if parcel is not None and counts:
+        if parcel is not None and counts and is_claim:
             parcel.payment_claimed(stored.id)
+        elif parcel is not None and counts:
+            at = waiting.effective_at or stored.received_at
+            if not parcel.visit_failed(heard.fields["reason"], at, stored.id):
+                waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))
         elif ended or is_over:
-            waiting = replace(waiting, own_flags=(*waiting.own_flags, "CLAIM_NOT_COUNTED"))
+            waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))
         else:
             decision = Decision("PENDING")
         self._tools.outcomes.save(

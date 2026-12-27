@@ -117,6 +117,8 @@ Two devices can be offline for different lengths of time, so a later hand-off ca
 - The pending window starts at server receipt.
 - A pending event still unresolved after `custody.pending_window_hours` (default 48) becomes `CONFLICT: NOT_HOLDER` and opens a custody exception.
 
+What a recipient told the holder (`PAYMENT_CLAIMED`) and a visit to a door in vain (`ATTEMPT_FAILED`) count only from a device of the parcel's holder. They wait in the same way for the hand-off that made it the holder. After the window they are kept, flagged as not counted, and need nobody.
+
 ## 7. Conflicts
 
 A conflict never overwrites anything. Both events are kept, the parcel keeps its last applied holder, and a `custody_exception` is opened for a person in support (P37).

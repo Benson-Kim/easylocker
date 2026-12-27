@@ -37,7 +37,7 @@ from app.partners.payments import (
 )
 from app.partners.places import DirectoryOfPlaces, HeldPlaces, OccupiedPlaces
 from app.partners.returns import PricedReturns
-from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings
+from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
 from app.shared.settings import CodeSettings
 
 PARCEL_PARTNERS = ParcelPartners(
@@ -55,6 +55,8 @@ PARCEL_PARTNERS = ParcelPartners(
     ),
     pay_on_delivery=PaymentsOnDelivery,
     payment_standings=StandingOfPayments,
+    visit_rules=VisitsFromSettings,
+    arrivals=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
 )
 TILL_PARTNERS = TillPartners(administrators=AdministratorsOfSellers)
 
@@ -64,6 +66,7 @@ PARCEL_FACTS = ParcelFacts(
     places=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     sites=lambda session: NoCompartments(),
     approvals=ApprovedCustody,
+    visits=VisitsFromSettings,
 )
 
 

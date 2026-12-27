@@ -26,10 +26,12 @@ from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.commands.new_sellers import NewSellerLimits
 from app.features.parcels.commands.places import PlaceKeeper, SecurePlaceHandler
 from app.features.parcels.commands.recipients import AddAddressHandler, RecipientHandler
+from app.features.parcels.commands.redirecting import CollectHereHandler
 from app.features.parcels.commands.seller_limits import SellerLimitsHandler
 from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
+    Arrivals,
     Capacity,
     LimitChanges,
     Locations,
@@ -44,6 +46,7 @@ from app.features.parcels.ports import (
     RulesOfSellers,
     Sellers,
     TrackingNumbers,
+    VisitRulesInForce,
 )
 from app.features.parcels.queries import (
     CollectionAddressQueries,
@@ -65,7 +68,6 @@ from app.shared.uow import Transactions, UnitOfWork
 COUNTRY = "KE"
 ZONE = ZoneInfo("Africa/Nairobi")
 """Whose midnight starts a new day of bookings."""
-DELIVERY_ATTEMPT_LIMIT = 3
 
 
 @dataclass(frozen=True)
@@ -85,6 +87,8 @@ class ParcelPartners:
     limit_changes: Callable[[UnitOfWork], LimitChanges]
     pay_on_delivery: Callable[[UnitOfWork], PayOnDelivery]
     payment_standings: Callable[[Session], PaymentStandings]
+    visit_rules: Callable[[Session, datetime], VisitRulesInForce]
+    arrivals: Callable[[UnitOfWork], Arrivals]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -176,7 +180,18 @@ def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHa
         partners.return_legs(uow.session, uow.context.now()),
         partners.payment_standings(uow.session),
         journal(uow),
-        attempt_limit=DELIVERY_ATTEMPT_LIMIT,
+        visits=partners.visit_rules(uow.session, uow.context.now()).visits(),
+    )
+
+
+def collect_here(uow: UnitOfWork, partners: ParcelPartners) -> CollectHereHandler:
+    return CollectHereHandler(
+        uow.context,
+        ParcelPolicy(),
+        parcels(uow),
+        partners.locations(uow.session, uow.context.now()),
+        partners.arrivals(uow),
+        journal(uow),
     )
 
 
@@ -243,7 +258,7 @@ def parcel_queries(session: Session, partners: ParcelPartners, now: datetime) ->
         partners.parties(session),
         partners.payment_standings(session),
         country=COUNTRY,
-        attempt_limit=DELIVERY_ATTEMPT_LIMIT,
+        attempt_limit=partners.visit_rules(session, now).visits().attempt_limit,
     )
 
 

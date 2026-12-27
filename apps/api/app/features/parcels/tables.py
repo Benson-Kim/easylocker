@@ -243,6 +243,8 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     holder_id: Mapped[UUID]
     unconfirmed_handoffs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     failed_attempts: Mapped[int]
+    uncounted_visits: Mapped[int] = mapped_column(server_default=text("0"))
+    last_visit_at: Mapped[datetime | None]
     door_refused_at: Mapped[datetime | None]
     redirect_consent_at: Mapped[datetime | None]
     cancel_reason: Mapped[str | None] = mapped_column(Text)

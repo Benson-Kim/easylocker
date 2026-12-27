@@ -5,7 +5,7 @@ from app.features.parcels.commands import refusals
 from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.commands.loading import load_at_version
 from app.features.parcels.commands.refusals import telling_the_person
-from app.features.parcels.domain.facts import CancelReason
+from app.features.parcels.domain.facts import CancelReason, StaffReason, VisitRules
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.return_request import ReturnGrounds
@@ -31,9 +31,12 @@ class CancelParcel:
 
 @dataclass(frozen=True)
 class RequestReturn:
+    """staff_reason is why our own staff ask, and only they give one."""
+
     parcel_id: UUID
     version: int
     will_pay_back: bool = False
+    staff_reason: StaffReason | None = None
 
 
 class CancelParcelHandler:
@@ -80,7 +83,7 @@ class RequestReturnHandler:
         payments: PaymentStandings,
         journal: ParcelJournal,
         *,
-        attempt_limit: int,
+        visits: VisitRules,
     ) -> None:
         self._context = context
         self._policy = policy
@@ -89,7 +92,7 @@ class RequestReturnHandler:
         self._return_legs = return_legs
         self._payments = payments
         self._journal = journal
-        self._attempt_limit = attempt_limit
+        self._attempt_limit = visits.attempt_limit
 
     def permit(self, parcel_id: UUID) -> None:
         if not self._parcels.is_owned(self._policy.request_return(self._context.actor), parcel_id):
@@ -98,13 +101,18 @@ class RequestReturnHandler:
     def handle(self, command: RequestReturn) -> Parcel:
         scope = self._policy.request_return(self._context.actor)
         parcel = load_at_version(self._parcels, scope, command.parcel_id, command.version)
-        grounds = self._grounds(parcel.record)
+        by_staff = scope.organisation_id is None
+        if by_staff and command.staff_reason is None:
+            raise refusals.staff_reason_needed()
+        grounds = self._grounds(parcel.record, by_staff=by_staff)
         if grounds.already_planned:
             raise refusals.return_already_planned()
         reason = grounds.reason()
         if reason is None:
             raise refusals.return_not_possible()
-        if scope.organisation_id is not None:
+        if by_staff and self._payments.waits_for_answer(command.parcel_id):
+            raise refusals.answer_awaited()
+        if not by_staff:
             _require_honest_seller(self._payments, parcel, will_pay_back=command.will_pay_back)
         try:
             leg = self._return_legs.plan(parcel.record)
@@ -113,10 +121,11 @@ class RequestReturnHandler:
         with telling_the_person():
             parcel.plan_return(leg, reason, self._attempt_limit, self._context.now())
         self._parcels.save(parcel)
-        self._journal.record("parcel.return_requested", parcel)
+        why = {"staff_reason": command.staff_reason} if by_staff else {}
+        self._journal.record("parcel.return_requested", parcel, facts=why)
         return parcel
 
-    def _grounds(self, record: ParcelRecord) -> ReturnGrounds:
+    def _grounds(self, record: ParcelRecord, *, by_staff: bool) -> ReturnGrounds:
         location_id = record.destination.location_id
         card = self._locations.cards([location_id]).get(location_id) if location_id else None
         return ReturnGrounds(
@@ -126,6 +135,8 @@ class RequestReturnHandler:
             failed_attempts=record.failed_attempts,
             attempt_limit=self._attempt_limit,
             destination_unavailable=card is not None and not card.accepts_parcels,
+            uncounted_visits=record.uncounted_visits,
+            by_our_staff=by_staff,
         )
 
 

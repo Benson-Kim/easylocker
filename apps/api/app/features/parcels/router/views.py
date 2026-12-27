@@ -152,6 +152,10 @@ class ParcelView(ReadView):
     )
     refused_goods_version: int | None
     failed_attempts: int
+    uncounted_visits: int = Field(
+        description="Visits to the door that failed and were not the recipient's doing: it was not"
+        " safe, or they had paid and the seller did not answer. They use up no try."
+    )
     pickup_deadline: datetime | None
     deadline_paused_since: datetime | None = Field(
         description="Set while the time to collect stands still, because the recipient says they"
@@ -212,7 +216,8 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
     row = detail.row
     same = (
         "id version created_at tracking_number status booked_via service contents declared_value"
-        " failed_attempts pickup_deadline deadline_paused_since delivered_at returned_at"
+        " failed_attempts uncounted_visits pickup_deadline deadline_paused_since delivered_at"
+        " returned_at"
         " cancel_reason cancel_note pickup_area drop_off_location_id"
         " contents_check_required refused_goods_version"
     )

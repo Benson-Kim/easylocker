@@ -153,6 +153,8 @@ class ParcelRecord:
     acceptance: Acceptance = field(default_factory=Acceptance)
     unconfirmed: tuple[UnconfirmedHandoff, ...] = ()
     failed_attempts: int = 0
+    uncounted_visits: int = 0
+    last_visit_at: datetime | None = None
     door_refusal: DoorRefusal | None = None
     cancellation: Cancellation | None = None
     pickup_deadline: datetime | None = None

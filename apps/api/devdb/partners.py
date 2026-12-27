@@ -29,6 +29,8 @@ def stand_ins(fakes: FakePartners) -> ParcelPartners:
         limit_changes=PARCEL_PARTNERS.limit_changes,
         pay_on_delivery=_always(fakes.payments),
         payment_standings=_always(fakes.payments),
+        visit_rules=_always(fakes.visit_rules),
+        arrivals=_always(fakes.arrivals),
     )
 
 

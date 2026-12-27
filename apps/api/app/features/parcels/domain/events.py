@@ -174,8 +174,12 @@ class ParcelInLocker(ParcelEvent):
 
 @dataclass(frozen=True, kw_only=True)
 class DeliveryAttemptFailed(ParcelEvent):
+    """`uses_up_a_try` is false for a visit that was not the recipient's doing, and for one that
+    came right after another."""
+
     reason: AttemptFailure
     attempts: int
+    uses_up_a_try: bool = True
 
 
 @dataclass(frozen=True, kw_only=True)

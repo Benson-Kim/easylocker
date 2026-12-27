@@ -2,9 +2,10 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import Row, and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.features.parcels.queries import parcel_labels, parcels_going_on
@@ -82,6 +83,7 @@ class PaymentStanding:
     waits_for_answer: bool
     answer_overdue: bool
     was_received: bool
+    claimed_before: bool
 
 
 class PayOnDeliveryQueries:
@@ -192,21 +194,27 @@ def payments_of(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID,
     """For whoever may already read these parcels, or holds their locks."""
     row = CodRecordRow
     wanted = select(
-        row.parcel_id, row.status, row.recipient_told_at, row.wait_ended_at, row.waive_reason
+        row.parcel_id,
+        row.status,
+        row.claimed_at,
+        row.recipient_told_at,
+        row.wait_ended_at,
+        row.waive_reason,
     )
     found = session.execute(within(wanted, row, row.parcel_id.in_(parcel_ids)))
-    return {
-        parcel_id: _standing(status, told_at, ended_at, reason)
-        for parcel_id, status, told_at, ended_at, reason in found
-    }
+    return {item.parcel_id: _standing(item) for item in found}
 
 
-def _standing(
-    status: str, told_at: datetime | None, ended_at: datetime | None, reason: str | None
-) -> PaymentStanding:
-    waits = status == CodStatus.CLAIMED_PAID.value and ended_at is None
-    received = status == CodStatus.CONFIRMED.value or reason == WaiveReason.PAID_ANOTHER_WAY.value
-    return PaymentStanding(CodStatus(status), waits, waits and told_at is not None, received)
+def _standing(item: Row[Any]) -> PaymentStanding:
+    elsewhere = item.waive_reason == WaiveReason.PAID_ANOTHER_WAY.value
+    waits = item.status == CodStatus.CLAIMED_PAID.value and item.wait_ended_at is None
+    return PaymentStanding(
+        CodStatus(item.status),
+        waits_for_answer=waits,
+        answer_overdue=waits and item.recipient_told_at is not None,
+        was_received=item.status == CodStatus.CONFIRMED.value or elsewhere,
+        claimed_before=item.claimed_at is not None,
+    )
 
 
 def till_of(session: Session, seller_id: UUID) -> str | None:

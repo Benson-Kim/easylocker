@@ -34,6 +34,7 @@ class KnownPayments:
             release_fee_outstanding=False,
             pay_on_delivery=found.status.value if found else None,
             answer_overdue=found is not None and found.answer_overdue,
+            claimed_before=found is not None and found.claimed_before,
         )
 
 

@@ -291,7 +291,7 @@ class ParcelQueries:
             has_earlier_handoffs=has_earlier,
             can_cancel=self._policy.may_cancel(actor) and row.status in ALLOWED_STATES["cancel"],
             can_request_return=self._policy.may_request_return(actor)
-            and self._grounds(row, legs, destination).reason() is not None,
+            and self._grounds(actor, row, legs, destination).reason() is not None,
         )
 
     def takes_pay_on_delivery(self, actor: Actor) -> bool:
@@ -300,7 +300,11 @@ class ParcelQueries:
         return seller_id is not None and self._payments.is_available(seller_id)
 
     def _grounds(
-        self, row: ParcelRow, legs: Sequence[ParcelLegRow], destination: DestinationCard
+        self,
+        actor: Actor,
+        row: ParcelRow,
+        legs: Sequence[ParcelLegRow],
+        destination: DestinationCard,
     ) -> ReturnGrounds:
         location = destination.location
         return ReturnGrounds(
@@ -312,6 +316,8 @@ class ParcelQueries:
             failed_attempts=row.failed_attempts,
             attempt_limit=self._attempt_limit,
             destination_unavailable=location is not None and not location.accepts_parcels,
+            uncounted_visits=row.uncounted_visits,
+            by_our_staff=self._policy.request_return(actor).everything,
         )
 
     def _destinations(

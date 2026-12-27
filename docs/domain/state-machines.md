@@ -19,11 +19,12 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `IN_TRANSIT` | apply `TRANSFER` to hub or desk that is not the destination | Custody checks | `AT_HUB` | Custody applier | `ParcelAtHub` |
 | `AT_HUB` | apply `TRANSFER` out | Custody checks | `IN_TRANSIT` | Custody applier | `ParcelInTransit` |
 | `IN_TRANSIT` | `start_final_leg` (door) | Rider holds the parcel and accepted the delivery job. After a failed attempt with reason `REFUSED`: only once the parcel is redirected or `accept_redelivery` is recorded | `OUT_FOR_DELIVERY` | Rider | `ParcelOutForDelivery` |
-| `IN_TRANSIT` | apply `TRANSFER` to destination point | Capacity hold exists at that location | `AT_POINT` | Custody applier | `ParcelAtPoint`, sets `pickup_deadline` |
+| `IN_TRANSIT` | apply `TRANSFER` to destination point | Capacity hold exists at that location | `AT_POINT`; `RETURNING` when a return leg is open, with no `pickup_deadline` | Custody applier | `ParcelAtPoint`, sets `pickup_deadline`; `ParcelReturning` |
 | `IN_TRANSIT` | apply `DEPOSIT` | Reserved compartment; door events present | `IN_LOCKER` | Custody applier | `ParcelInLocker`, sets `pickup_deadline` |
-| `OUT_FOR_DELIVERY` | `record_failed_attempt` | Reason from the closed list | `IN_TRANSIT` | Rider | `DeliveryAttemptFailed` |
+| `OUT_FOR_DELIVERY`, `IN_TRANSIT` | `record_failed_attempt` | The destination is a door, a rider has the parcel, no return leg is open. Reason from the closed list below | `IN_TRANSIT` | Rider, through their device (`ATTEMPT_FAILED`) | `DeliveryAttemptFailed` |
 | `IN_TRANSIT`, `AT_HUB` | `accept_redelivery` | The last attempt was refused; recipient consent recorded at or after the refusal | same | Recipient, support with consent | `RedeliveryAccepted` |
 | `IN_TRANSIT` | `redirect` | Recipient consent recorded; new destination has capacity; no return leg open; a first parcel nobody has seen goes to a point | `IN_TRANSIT` (final leg replaced), or `AT_POINT` at once if that point already holds the parcel | Recipient, support with consent | `ParcelRedirected`; `ParcelAtPoint` on arrival |
+| `AT_HUB` | `redirect` to the place that has the parcel | The same. That place is a point or a desk and is open for parcels | `AT_POINT` | Support, who asked the recipient (`POST /parcels/{id}/collect-here`) | `ParcelRedirected`, `ParcelAtPoint` |
 | `OUT_FOR_DELIVERY`, `AT_POINT`, `IN_LOCKER`; `IN_TRANSIT`, `AT_HUB`, `EXPIRED` when the server lags behind an offline handover | apply `HANDOVER` | Custody checks; the recipient is this parcel's; if a fee or pay-on-delivery is due, it is confirmed; one of a seller's first parcels passed its staffed point | `DELIVERED` | Custody applier | `ParcelDelivered` |
 | `DELIVERED` | apply `PUT_BACK` | Inside dispute window; same device | `DISPUTED` | Custody applier | `ParcelDisputed` |
 | `AT_POINT`, `IN_LOCKER`, `OUT_FOR_DELIVERY` | `open_dispute` | Case opened at handover ("wrong, empty, damaged") | `DISPUTED` | Recipient via device, support | `ParcelDisputed` |
@@ -34,8 +35,8 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `AT_POINT`, `IN_LOCKER` | `leave_time_to_collect` | The seller confirmed or waived the payment, and less than `pay_on_delivery.collect_after_answer_hours` is left. It never shortens the time and is no extension | same | The seller's answer | `DeadlineExtended` |
 | `AT_POINT`, `IN_LOCKER`, `DISPUTED` | `pause_deadline` | The recipient waits for the seller's answer about a payment; not paused yet | same; `expire` is refused | Worker | `DeadlinePaused` |
 | any with a paused deadline | `resume_deadline` | — | same; `pickup_deadline` moves by the time it was paused | The seller's answer; the worker when the seller was not reached in time (section 9) | `DeadlineResumed` |
-| `IN_TRANSIT`, `AT_HUB` | `plan_return` | Attempts exhausted, the destination point or locker is unavailable, or the recipient refuses | same (return leg added) | Support, return job | `ReturnPlanned` |
-| `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `plan_return` | Unclaimed; replanned; reclaimed by the seller (one reason per state) | same (return leg added) | Support, return job | `ReturnPlanned` |
+| `IN_TRANSIT`, `AT_HUB` | `plan_return` | Attempts exhausted, the destination point or locker is unavailable, or the recipient refuses. Our staff also when the door could not be tried `delivery.attempt_limit` times, and not while the seller is still asked about a claim (section 9) | same (return leg added) | Seller, support, operations | `ReturnPlanned` |
+| `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `plan_return` | Unclaimed; replanned; reclaimed by the seller (one reason per state) | same (return leg added) | Seller, support, operations | `ReturnPlanned` |
 | any non-terminal state after collection | apply `RETURN` | A return leg is open. The event may name an earlier return leg that was replaced while the rider was offline; the open one moves | `RETURNING` | Custody applier | `ParcelReturning`; `DisputeOvertakenByReturn` from `DISPUTED` |
 | `RETURNING`; `IN_TRANSIT`, `AT_HUB`, `AT_POINT`, `EXPIRED` | apply `RETURN_HANDOVER` | Custody checks; a return leg is open; the parcel's own seller | `RETURNED` | Custody applier | `ParcelReturned` |
 | `RETURNING`, `EXPIRED` | apply `TAKE_CUSTODY` | Return failed or seller unreachable; an approval of two people (section 19), used once | `IN_CUSTODY` | Operations | `ParcelInCustody` |
@@ -44,6 +45,18 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `EXPIRED`, `DISPUTED`, `RETURNING` | apply `TRANSFER` | Custody checks | same; only the holder moves | Custody applier | `CustodyChanged` |
 | `READY`, `IN_TRANSIT`, `AT_HUB`, `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `assign_leg`, `reassign_leg`, `fail_leg` | See section 2 | same | Job handler, dispatcher | `LegAssigned`, `LegReplaced` |
 | any non-terminal | `decide_claim` | Claim approved as lost or damaged | `LOST` or `DAMAGED` | Claim approvers | `ParcelLost`, `ParcelDamaged` |
+
+A failed visit has one of these reasons:
+
+| Reason | Uses up a try |
+|---|---|
+| `NOT_FOUND`, `NOT_ANSWERING`, `CLOSED`, `REFUSED` | Yes. After `REFUSED` the seller can have it back at once |
+| `UNSAFE` | No |
+| `PAYMENT_NOT_ANSWERED` | No, when the recipient said before that they paid. Else yes |
+
+`delivery.attempt_limit` (3) tries are all. Visits less than `delivery.hours_between_attempts` (4) apart are one visit. Visits that used up no try are counted apart (`uncounted_visits`). After as many of them our staff may send the parcel back; the seller cannot, because nothing says that the recipient failed.
+
+Our own staff give a reason when they send a parcel back. The grounds still come from the parcel. A route is not sold when nobody has a price for the way back from each of its two areas.
 
 Notes:
 - A reservation runs out only while the seller still has the parcel. It changes nothing on the parcel, and the seller is told. The seller can take a place again, or hears `no_capacity` or `location_unavailable`. A drop-off or a collection takes one again as well; without room the parcel goes on and the seller is told. From then on the place is kept until the parcel arrives.

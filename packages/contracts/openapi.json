@@ -1237,6 +1237,29 @@
         "title": "CollectionAddressView",
         "type": "object"
       },
+      "CollectionHere": {
+        "additionalProperties": false,
+        "properties": {
+          "recipient_agreed": {
+            "const": true,
+            "description": "You asked the recipient on the number we have, and they said yes.",
+            "title": "Recipient Agreed",
+            "type": "boolean"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "recipient_agreed"
+        ],
+        "title": "CollectionHere",
+        "type": "object"
+      },
       "ConfirmedBy": {
         "description": "Where a confirmation came from. A field device is not among them.",
         "enum": [
@@ -4686,7 +4709,8 @@
           "no_rate",
           "no_route",
           "location_unavailable",
-          "parcel_too_big"
+          "parcel_too_big",
+          "no_way_back"
         ],
         "title": "NotOffered",
         "type": "string"
@@ -5599,6 +5623,11 @@
             "title": "Tracking Number",
             "type": "string"
           },
+          "uncounted_visits": {
+            "description": "Visits to the door that failed and were not the recipient's doing: it was not safe, or they had paid and the seller did not answer. They use up no try.",
+            "title": "Uncounted Visits",
+            "type": "integer"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -5627,6 +5656,7 @@
           "contents_check_required",
           "refused_goods_version",
           "failed_attempts",
+          "uncounted_visits",
           "pickup_deadline",
           "deadline_paused_since",
           "delivered_at",
@@ -6618,6 +6648,7 @@
           "parcels.cancel",
           "parcels.dispatch",
           "parcels.read",
+          "parcels.redirect",
           "parcels.return",
           "pay_on_delivery.answer",
           "pay_on_delivery.settle",
@@ -8127,6 +8158,24 @@
       "ReturnRequest": {
         "additionalProperties": false,
         "properties": {
+          "staff_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SELLER_ASKED",
+                  "SELLER_NOT_REACHED",
+                  "PLACE_CLOSES",
+                  "NOT_DELIVERABLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why our own staff send it back. They have to give one.",
+            "title": "Staff Reason"
+          },
           "version": {
             "maximum": 2147483646.0,
             "minimum": 1.0,
@@ -15994,6 +16043,97 @@
         ]
       }
     },
+    "/parcels/{parcel_id}/collect-here": {
+      "post": {
+        "description": "For support. The parcel is at a shop that is not its destination, for example because nobody\nwas at the door. The recipient agreed to collect it there, and gets a new code. Refused with\n`not_at_a_point` when nobody can collect where it is.",
+        "operationId": "let_recipient_collect_here_parcels__parcel_id__collect_here_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionHere"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelStanding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Let Recipient Collect Here",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
     "/parcels/{parcel_id}/place": {
       "post": {
         "description": "Takes the place at the pickup point or locker again after its reservation ran out.\nHarmless while it is still kept. Refused with `no_capacity` when the place is full.",
@@ -16077,7 +16217,7 @@
     },
     "/parcels/{parcel_id}/return": {
       "post": {
-        "description": "The server decides from its own facts whether a return is possible, and why. A seller hears\n`answer_payment_first` while the recipient says that they paid and nobody answered, and\n`pay_back_first` when the money came and `will_pay_back` is not set.",
+        "description": "The server decides from its own facts whether a return is possible, and why. A seller hears\n`answer_payment_first` while the recipient says that they paid and nobody answered, and\n`pay_back_first` when the money came and `will_pay_back` is not set. Our own staff give\n`staff_reason`, and hear `answer_awaited` while the seller is still being asked.",
         "operationId": "ask_for_return_parcels__parcel_id__return_post",
         "parameters": [
           {

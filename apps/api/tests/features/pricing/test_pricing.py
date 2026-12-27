@@ -34,6 +34,7 @@ def send(owner: Caller, card: Any, step: str, **body: Any) -> Any:
 
 def with_fee(places: Places, price: str = "10.00") -> None:
     places.publish(places.operations(), [rule("platform_fee", price)], kind="platform")
+    places.publish(places.host(), [rule("return", "80.00")])
 
 
 def total(places: Places, query: str = DOOR) -> list[str]:

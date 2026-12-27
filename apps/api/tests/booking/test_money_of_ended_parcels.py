@@ -12,7 +12,6 @@ WITH_SUPPORT = f"{TO_SETTLE}&with_support=true"
 
 @pytest.fixture
 def trip(trip):
-    trip.price_ways_back()
     trip.take_pay_on_delivery()
     return trip
 

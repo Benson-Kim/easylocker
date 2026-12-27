@@ -85,6 +85,10 @@ class LockedParcel(Protocol):
         """The recipient told its holder that they paid the seller. This moves nothing and
         releases nothing. Harmless when it was said before or nothing is owed."""
 
+    def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
+        """The rider who has the parcel was at the door in vain. False when the parcel was not on
+        its way to a door with them."""
+
 
 class Parcels(Protocol):
     def lock(self, parcel_id: UUID) -> LockedParcel | None:

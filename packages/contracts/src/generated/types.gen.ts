@@ -101,6 +101,7 @@ export type Permission =
   | "parcels.cancel"
   | "parcels.dispatch"
   | "parcels.read"
+  | "parcels.redirect"
   | "parcels.return"
   | "pay_on_delivery.answer"
   | "pay_on_delivery.settle"
@@ -139,7 +140,8 @@ export type NotOffered =
   | "no_rate"
   | "no_route"
   | "location_unavailable"
-  | "parcel_too_big";
+  | "parcel_too_big"
+  | "no_way_back";
 
 /** MemberStatus */
 export type MemberStatus = "invited" | "active" | "removed";
@@ -896,6 +898,21 @@ export interface CollectionAddressView {
    */
   updated_at: string;
   /** Version */
+  version: number;
+}
+
+/** CollectionHere */
+export interface CollectionHere {
+  /**
+   * Recipient Agreed
+   * You asked the recipient on the number we have, and they said yes.
+   */
+  recipient_agreed: true;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
   version: number;
 }
 
@@ -2593,6 +2610,11 @@ export interface ParcelView {
     | "DISPOSED";
   /** Tracking Number */
   tracking_number: string;
+  /**
+   * Uncounted Visits
+   * Visits to the door that failed and were not the recipient's doing: it was not safe, or they had paid and the seller did not answer. They use up no try.
+   */
+  uncounted_visits: number;
   /** Version */
   version: number;
 }
@@ -3555,6 +3577,16 @@ export interface Resolution {
 
 /** ReturnRequest */
 export interface ReturnRequest {
+  /**
+   * Staff Reason
+   * Why our own staff send it back. They have to give one.
+   */
+  staff_reason?:
+    | "SELLER_ASKED"
+    | "SELLER_NOT_REACHED"
+    | "PLACE_CLOSES"
+    | "NOT_DELIVERABLE"
+    | null;
   /**
    * Version
    * @min 1
@@ -6307,6 +6339,36 @@ export namespace Parcels {
   }
 
   /**
+   * @description For support. The parcel is at a shop that is not its destination, for example because nobody was at the door. The recipient agreed to collect it there, and gets a new code. Refused with `not_at_a_point` when nobody can collect where it is.
+   * @tags parcels
+   * @name LetRecipientCollectHereParcelsParcelIdCollectHerePost
+   * @summary Let Recipient Collect Here
+   * @request POST:/parcels/{parcel_id}/collect-here
+   * @secure
+   */
+  export namespace LetRecipientCollectHereParcelsParcelIdCollectHerePost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = CollectionHere;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = ParcelStanding;
+  }
+
+  /**
    * @description Takes the place at the pickup point or locker again after its reservation ran out. Harmless while it is still kept. Refused with `no_capacity` when the place is full.
    * @tags parcels
    * @name KeepPlaceParcelsParcelIdPlacePost
@@ -6337,7 +6399,7 @@ export namespace Parcels {
   }
 
   /**
-   * @description The server decides from its own facts whether a return is possible, and why. A seller hears `answer_payment_first` while the recipient says that they paid and nobody answered, and `pay_back_first` when the money came and `will_pay_back` is not set.
+   * @description The server decides from its own facts whether a return is possible, and why. A seller hears `answer_payment_first` while the recipient says that they paid and nobody answered, and `pay_back_first` when the money came and `will_pay_back` is not set. Our own staff give `staff_reason`, and hear `answer_awaited` while the seller is still being asked.
    * @tags parcels
    * @name AskForReturnParcelsParcelIdReturnPost
    * @summary Ask For Return

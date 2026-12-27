@@ -1,4 +1,4 @@
-from typing import Annotated, Any, get_args
+from typing import Annotated, Any, Literal, get_args
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -7,8 +7,9 @@ from pydantic import AwareDatetime, Field, model_validator
 from app.features.parcels.commands.booking import BookParcel
 from app.features.parcels.commands.changes import CancelParcel, RequestReturn
 from app.features.parcels.commands.dispatching import GiveToRider
+from app.features.parcels.commands.redirecting import CollectHere
 from app.features.parcels.commands.throttle import BookingThrottle
-from app.features.parcels.domain.facts import CancelReason
+from app.features.parcels.domain.facts import CancelReason, StaffReason
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.refused_goods import RefusedGoods, RefusedGoodsAnswer
 from app.features.parcels.domain.values import Destination, DestinationKind
@@ -40,6 +41,7 @@ from app.features.parcels.wiring import (
     book_parcel,
     booking_throttle,
     cancel_parcel,
+    collect_here,
     dispatch,
     parcel_queries,
     request_return,
@@ -167,6 +169,16 @@ class Cancellation(RequestModel):
 class ReturnRequest(RequestModel):
     version: Version
     will_pay_back: WillPayBack = False
+    staff_reason: StaffReason | None = Field(
+        default=None, description="Why our own staff send it back. They have to give one."
+    )
+
+
+class CollectionHere(RequestModel):
+    version: Version
+    recipient_agreed: Literal[True] = Field(
+        description="You asked the recipient on the number we have, and they said yes."
+    )
 
 
 class RiderChoice(RequestModel):
@@ -303,11 +315,37 @@ def ask_for_return(
 ) -> Any:
     """The server decides from its own facts whether a return is possible, and why. A seller hears
     `answer_payment_first` while the recipient says that they paid and nobody answered, and
-    `pay_back_first` when the money came and `will_pay_back` is not set."""
-    command = RequestReturn(parcel_id, sent.version, sent.will_pay_back)
+    `pay_back_first` when the money came and `will_pay_back` is not set. Our own staff give
+    `staff_reason`, and hear `answer_awaited` while the seller is still being asked."""
+    command = RequestReturn(
+        parcel_id,
+        sent.version,
+        sent.will_pay_back,
+        sent.staff_reason,
+    )
     return writes.run(
         lambda uow: _standing(uow, partners, request_return(uow, partners).handle(command)),
         permit=lambda uow: request_return(uow, partners).permit(parcel_id),
+        view=ParcelStanding,
+        latest=_latest(writes, partners, parcel_id),
+    )
+
+
+@router.post(
+    "/{parcel_id}/collect-here",
+    response_model=ParcelStanding,
+    dependencies=[requires(Permission.PARCELS_REDIRECT)],
+)
+def let_recipient_collect_here(
+    parcel_id: UUID, sent: CollectionHere, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """For support. The parcel is at a shop that is not its destination, for example because nobody
+    was at the door. The recipient agreed to collect it there, and gets a new code. Refused with
+    `not_at_a_point` when nobody can collect where it is."""
+    command = CollectHere(parcel_id, sent.version)
+    return writes.run(
+        lambda uow: _standing(uow, partners, collect_here(uow, partners).handle(command)),
+        permit=lambda uow: collect_here(uow, partners).permit(parcel_id),
         view=ParcelStanding,
         latest=_latest(writes, partners, parcel_id),
     )

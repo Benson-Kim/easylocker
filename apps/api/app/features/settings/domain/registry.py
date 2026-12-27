@@ -116,6 +116,20 @@ CUSTODY_UNCONFIRMED_ALERT_HOURS = SettingKey(
     24,
     in_use=True,
 )
+DELIVERY_ATTEMPT_LIMIT = SettingKey(
+    "delivery.attempt_limit",
+    "How many failed visits to a door use up the recipient's tries. The parcel can then go back.",
+    WholeNumber(1, 10),
+    3,
+    in_use=True,
+)
+DELIVERY_HOURS_BETWEEN_ATTEMPTS = SettingKey(
+    "delivery.hours_between_attempts",
+    "Failed visits less than this apart count as one.",
+    WholeNumber(0, 72),
+    4,
+    in_use=True,
+)
 LOCATIONS_INTERIM_ACTIVATION = SettingKey(
     "locations.interim_activation",
     "Whether two people may open a location before its contract and compliance are on record.",
@@ -316,6 +330,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     BOOKINGS_PER_SELLER_PER_MINUTE,
     BOOKINGS_PREPAY_REFUSALS_PER_DAY,
     CAPACITY_RESERVATION_HOURS,
+    DELIVERY_ATTEMPT_LIMIT,
+    DELIVERY_HOURS_BETWEEN_ATTEMPTS,
     LOCATIONS_INTERIM_ACTIVATION,
     SELLERS_MAX_DECLARED_VALUE,
     SELLERS_PARCELS_PER_DAY,

@@ -126,13 +126,27 @@ PAYMENT_CLAIMED = "PAYMENT_CLAIMED"
 """A recipient told whoever holds the parcel that they paid the seller. It is what they said, not
 a payment."""
 
+ATTEMPT_FAILED = "ATTEMPT_FAILED"
+"""A rider could not hand the parcel over at the door, and says why."""
+
+HEARD_BY_THE_HOLDER = frozenset({PAYMENT_CLAIMED, ATTEMPT_FAILED})
+"""What counts only when it comes from whoever has the parcel, and waits until the hand-off that
+gave it to them is known."""
+
 OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
     {
         PAYMENT_CLAIMED: {"parcel_id": _id},
-        "ATTEMPT_FAILED": {
+        ATTEMPT_FAILED: {
             "parcel_id": _id,
             "leg_id": _maybe(_id),
-            "reason": _among("NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED"),
+            "reason": _among(
+                "NOT_FOUND",
+                "NOT_ANSWERING",
+                "REFUSED",
+                "UNSAFE",
+                "CLOSED",
+                "PAYMENT_NOT_ANSWERED",
+            ),
         },
         "DOOR_OPENED": {
             "compartment_id": _id,

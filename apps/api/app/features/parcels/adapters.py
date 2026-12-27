@@ -150,6 +150,8 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "holder_id": UUID(record.holder.id),
         "unconfirmed_handoffs": [_handoff_values(item) for item in record.unconfirmed],
         "failed_attempts": record.failed_attempts,
+        "uncounted_visits": record.uncounted_visits,
+        "last_visit_at": record.last_visit_at,
         "door_refused_at": record.door_refusal.refused_at if record.door_refusal else None,
         "redirect_consent_at": record.redirect_consent_at,
         "cancel_reason": cancellation.reason if cancellation else None,
@@ -278,6 +280,8 @@ def to_record(row: ParcelRow, legs: Collection[ParcelLegRow]) -> ParcelRecord:
             for item in row.unconfirmed_handoffs
         ),
         failed_attempts=row.failed_attempts,
+        uncounted_visits=row.uncounted_visits,
+        last_visit_at=row.last_visit_at,
         door_refusal=DoorRefusal(row.door_refused_at) if row.door_refused_at else None,
         cancellation=Cancellation(stored.cancel_reason, row.cancel_note or "")
         if row.cancel_reason

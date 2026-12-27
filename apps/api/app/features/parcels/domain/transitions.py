@@ -50,7 +50,7 @@ ALLOWED_STATES: Mapping[Command, frozenset[ParcelState]] = MappingProxyType(
         "reassign_leg": _LEGS_CAN_CHANGE,
         "fail_leg": _LEGS_CAN_CHANGE,
         "start_final_leg": frozenset({"IN_TRANSIT"}),
-        "record_failed_attempt": frozenset({"OUT_FOR_DELIVERY"}),
+        "record_failed_attempt": frozenset({"OUT_FOR_DELIVERY", "IN_TRANSIT"}),
         "accept_redelivery": _ON_THE_WAY,
         "redirect": frozenset({"IN_TRANSIT"}),
         "open_dispute": _WAITING | {"OUT_FOR_DELIVERY"},

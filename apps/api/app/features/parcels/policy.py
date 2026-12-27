@@ -20,6 +20,9 @@ class ParcelPolicy:
     def request_return(self, actor: Actor) -> Scope:
         return actor.scope_for(Permission.PARCELS_RETURN)
 
+    def redirect(self, actor: Actor) -> Scope:
+        return actor.scope_for(Permission.PARCELS_REDIRECT)
+
     def dispatch(self, actor: Actor) -> Scope:
         return actor.scope_for(Permission.PARCELS_DISPATCH)
 

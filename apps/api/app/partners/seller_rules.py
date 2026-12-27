@@ -1,16 +1,19 @@
 """What each seller may do, kept as settings that can differ by seller."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.features.parcels.domain.facts import VisitRules
 from app.features.parcels.ports import NewLimits, SellerRules
 from app.features.settings.commands import ChangeSetting, SettingCommands
 from app.features.settings.queries import (
     BOOKINGS_PER_PERSON_PER_MINUTE,
     BOOKINGS_PER_SELLER_PER_MINUTE,
     BOOKINGS_PREPAY_REFUSALS_PER_DAY,
+    DELIVERY_ATTEMPT_LIMIT,
+    DELIVERY_HOURS_BETWEEN_ATTEMPTS,
     SELLERS_MAX_DECLARED_VALUE,
     SELLERS_PARCELS_PER_DAY,
     SELLERS_STAFFED_FIRST_PARCELS,
@@ -75,3 +78,15 @@ class LimitsAsSettings:
         for name, value in wanted.items():
             self._commands.change(ChangeSetting(name, scope, value, revisions[name], reason=reason))
         return version + len(wanted)
+
+
+class VisitsFromSettings:
+    def __init__(self, session: Session, now: datetime) -> None:
+        self._values = SqlSettingValues(session)
+        self._now = now
+
+    def visits(self) -> VisitRules:
+        return VisitRules(
+            self._values.value(DELIVERY_ATTEMPT_LIMIT, self._now),
+            timedelta(hours=self._values.value(DELIVERY_HOURS_BETWEEN_ATTEMPTS, self._now)),
+        )

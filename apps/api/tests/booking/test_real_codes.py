@@ -344,7 +344,10 @@ def test_a_return_ends_with_the_sellers_own_code(trip) -> None:
     trip.close(trip.point)
     asked = {"version": trip.road.parcel(parcel)["version"]}
     path = f"/parcels/{parcel}/return"
+    trip.clock.advance(timedelta(seconds=1))
+    trip.market.publish(rule("collect", "100.00"))
     assert refusal(trip.seller.send("POST", path, asked)) == (409, "return_not_priced")
+    trip.clock.advance(timedelta(seconds=1))
     trip.market.publish(rule("return", "80.00"), rule("collect", "100.00"))
 
     done(trip.seller.send("POST", path, asked))

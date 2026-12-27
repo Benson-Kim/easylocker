@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.features.custody.ports import ApplyFaultError, Evidence, MovementRefusedError
 from app.features.parcels.domain.custody_failures import StoreConflict, after_failure
-from app.features.parcels.domain.errors import ParcelError
+from app.features.parcels.domain.errors import ParcelError, RefusedError
 from app.features.parcels.domain.facts import (
     AcceptedCustody,
     ApprovalReason,
@@ -19,11 +19,12 @@ from app.features.parcels.domain.facts import (
     CustodyFacts,
     DoorReport,
     DualApproval,
+    FailedVisit,
     PaymentFacts,
 )
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.record import ParcelRecord
-from app.features.parcels.ports import ParcelRepository
+from app.features.parcels.ports import ParcelRepository, VisitRulesInForce
 from app.features.parcels.wiring import journal, parcels
 from app.shared.uow import UnitOfWork
 from easylocker_rules import CustodyEvent, Decision, Holder, ParcelSize
@@ -93,6 +94,7 @@ class ParcelFacts:
     places: Callable[[UnitOfWork], Places]
     sites: Callable[[Session], CompartmentSites]
     approvals: Callable[[UnitOfWork], Approvals]
+    visits: Callable[[Session, datetime], VisitRulesInForce]
 
 
 class ParcelsForCustody:
@@ -177,6 +179,17 @@ class ParcelInHand:
 
     def payment_claimed(self, event_id: UUID) -> None:
         self._facts.claims(self._uow).paid(UUID(self._parcel.id), event_id)
+
+    def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
+        now, said_paid = self._uow.context.now(), self._payments.claimed_before
+        rules = self._facts.visits(self._uow.session, now).visits()
+        try:
+            visit = FailedVisit(reason, at, said_paid)  # type: ignore[arg-type]
+            self._parcel.record_failed_attempt(visit, rules, now)
+        except RefusedError:
+            return False
+        self._record("parcel.visit_failed", event_id)
+        return True
 
     def _record(self, action: str, cause_id: UUID) -> None:
         self._saved.save(self._parcel)

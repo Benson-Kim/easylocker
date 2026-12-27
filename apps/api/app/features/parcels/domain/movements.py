@@ -74,6 +74,8 @@ def is_arrival(record: ParcelRecord, movement: MovementKind, to: Holder) -> bool
         return True
     if movement not in ("COLLECT", "TRANSFER") or not _is_destination_point(record, to):
         return False
+    if record.route.open_return_leg is not None:
+        return False
     state = record.dispute.resume_status if record.dispute else record.status
     return state not in ("EXPIRED", "RETURNING")
 
@@ -144,6 +146,9 @@ def _transfer(move: Movement) -> Change:
 def _landed(move: Movement) -> Change:
     moved, to = move.moved, move.to
     if _is_destination_point(moved, to):
+        if moved.route.open_return_leg is not None:
+            back = replace(moved, status="RETURNING", pickup_deadline=None)
+            return Change(back, (partial(events.ParcelReturning),))
         return arrived_at_point(moved, to.id, move.facts.arrival)
     left = replace(moved, pickup_deadline=None)
     if to.kind == "RIDER":

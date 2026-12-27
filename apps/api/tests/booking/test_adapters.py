@@ -106,8 +106,11 @@ def test_the_way_back_costs_what_a_rate_card_says_and_is_never_free_by_accident(
         now = market.service.clock.now()
         return PARCEL_PARTNERS.return_legs(session, now).plan(there)
 
+    market.service.clock.advance(timedelta(seconds=1))
+    market.publish(rule("collect", "100.00"))
     with pytest.raises(ReturnNotPricedError):
         planned()
+    session.rollback()
     market.service.clock.advance(timedelta(seconds=1))
     from_there = {"zone_from": WESTLANDS, "zone_to": CBD}
     market.publish(
