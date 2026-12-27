@@ -1,0 +1,130 @@
+import type { Position } from "../offline/wire/payloads";
+import { type AppRecords, allIn, readIn } from "./appRecords";
+
+/** What the phone can honestly say about a call. */
+export type CallResult = "CONNECTED" | "NO_ANSWER" | "OFF" | "DIALLER";
+
+export interface Call {
+  readonly atMs: number;
+  readonly result: CallResult;
+}
+
+/**
+ * One stop at one place, kept from arrival to leaving. It survives the app being killed at any
+ * step. The server cannot take a visit yet, so no screen may call it sent.
+ */
+export interface Visit {
+  readonly id: string;
+  readonly parcelId: string;
+  readonly arrivedAtMs: number;
+  readonly position: Position | null;
+  readonly distanceM: number | null;
+  readonly calls: readonly Call[];
+  readonly claimedPaidAtMs: number | null;
+  /** Kept until the record of this step is on disk, so that a repeat cannot write it twice. */
+  readonly recordKey: string;
+  readonly leftAtMs: number | null;
+}
+
+/** Until the server sends its own numbers. They are evidence for a person, never a verdict. */
+export const VISIT_RULES = { waitMs: 8 * 60_000, calls: 3, sellerAnswerMs: 15 * 60_000 } as const;
+
+export class Visits {
+  constructor(private readonly records: AppRecords) {}
+
+  /** The first arrival counts. Pressing twice, or coming back after a restart, changes nothing. */
+  arrive(
+    parcelId: string,
+    seen: Pick<Visit, "arrivedAtMs" | "position" | "distanceM">,
+    recordKey: string,
+  ): Promise<Visit> {
+    return this.records.within(async (tx) => {
+      const open = await readIn<Visit>(tx, "app_visits", parcelId);
+      if (open !== null && open.leftAtMs === null) return open;
+      const visit: Visit = {
+        id: recordKey,
+        parcelId,
+        ...seen,
+        calls: [],
+        claimedPaidAtMs: null,
+        recordKey,
+        leftAtMs: null,
+      };
+      await tx.put("app_visits", parcelId, JSON.stringify(visit));
+      return visit;
+    });
+  }
+
+  async open(parcelId: string): Promise<Visit | null> {
+    const visit = await this.records.read<Visit>("app_visits", parcelId);
+    return visit?.leftAtMs === null ? visit : null;
+  }
+
+  async allOpen(): Promise<readonly Visit[]> {
+    const visits = await this.records.within((tx) => allIn<Visit>(tx, "app_visits"));
+    return visits.filter(({ leftAtMs }) => leftAtMs === null);
+  }
+
+  called(parcelId: string, call: Call): Promise<Visit | null> {
+    return this.change(parcelId, (visit) => ({ ...visit, calls: [...visit.calls, call] }));
+  }
+
+  /** The first time counts, because the seller's fifteen minutes run from it. */
+  claimedPaid(parcelId: string, atMs: number): Promise<Visit | null> {
+    return this.change(parcelId, (visit) => ({
+      ...visit,
+      claimedPaidAtMs: visit.claimedPaidAtMs ?? atMs,
+    }));
+  }
+
+  /** `undo` takes back an arrival at the wrong place. */
+  leave(parcelId: string, atMs: number): Promise<Visit | null> {
+    return this.change(parcelId, (visit) => ({ ...visit, leftAtMs: atMs }));
+  }
+
+  private change(parcelId: string, how: (visit: Visit) => Visit): Promise<Visit | null> {
+    return this.records.within(async (tx) => {
+      const visit = await readIn<Visit>(tx, "app_visits", parcelId);
+      if (visit === null || visit.leftAtMs !== null) return null;
+      const next = how(visit);
+      await tx.put("app_visits", parcelId, JSON.stringify(next));
+      return next;
+    });
+  }
+}
+
+/**
+ * How long the rider has waited. The wall clock is read once, when the screen opens; after that
+ * only elapsed time counts, so midnight and a corrected clock change nothing.
+ */
+export class WaitMeter {
+  private readonly beforeMs: number;
+
+  constructor(
+    sinceMs: number,
+    nowMs: number,
+    private readonly elapsedMs: () => number,
+    private readonly startedAt = elapsedMs(),
+  ) {
+    this.beforeMs = Math.max(0, nowMs - sinceMs);
+  }
+
+  read(): number {
+    return this.beforeMs + Math.max(0, this.elapsedMs() - this.startedAt);
+  }
+}
+
+export function mayRecordNobodyAnswered(waitedMs: number, calls: readonly Call[]): boolean {
+  return waitedMs >= VISIT_RULES.waitMs && calls.length >= VISIT_RULES.calls;
+}
+
+const EARTH_M = 6_371_000;
+const radians = (e7: number) => (e7 / 10_000_000) * (Math.PI / 180);
+
+export function metresBetween(a: Position, b: Position): number {
+  const [lat1, lat2] = [radians(a.lat_e7), radians(b.lat_e7)];
+  const dLat = lat2 - lat1;
+  const dLon = radians(b.lon_e7 - a.lon_e7);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return Math.round(2 * EARTH_M * Math.asin(Math.min(1, Math.sqrt(h))));
+}

@@ -1,0 +1,130 @@
+import type { ParcelSize } from "@easylocker/rules";
+
+import type { Position } from "../offline/wire/payloads";
+import type { Answer } from "./answer";
+
+export interface Place {
+  readonly name: string;
+  readonly directions: string | null;
+  readonly pin: { readonly position: Position; readonly checkedBy: string | null } | null;
+  readonly opensAtMs: number | null;
+}
+
+/** Where the recipient pays. The money never passes through the rider or the platform. */
+export interface PayToSeller {
+  readonly amount: string;
+  readonly till: string;
+  readonly tillName: string;
+}
+
+export interface JobParcel {
+  readonly parcelId: string;
+  readonly trackingNumber: string;
+  readonly contents: string | null;
+  readonly booked: { readonly name: string; readonly size: ParcelSize } | null;
+  readonly blockedBy: "FEE" | "FIRST_PARCEL" | null;
+}
+
+export interface Job {
+  readonly id: string;
+  readonly kind: "COLLECT" | "DELIVER";
+  readonly person: string;
+  readonly place: Place;
+  readonly parcels: readonly JobParcel[];
+  readonly byMs: number | null;
+  readonly payToSeller: PayToSeller | null;
+  readonly change:
+    | { readonly kind: "MOVED"; readonly to: Place; readonly atMs: number }
+    | { readonly kind: "CANCELLED"; readonly takeTo: string; readonly atMs: number }
+    | null;
+}
+
+export interface Offer {
+  readonly id: string;
+  readonly job: Job;
+  readonly from: string;
+  readonly distanceKm: number | null;
+  /** Null for a rider who is paid by the shift. */
+  readonly pay: string | null;
+  readonly payWhenNobodyAnswers: string | null;
+  readonly answerByMs: number;
+  readonly isGiven: boolean;
+}
+
+export type OfferAnswer = "YOURS" | "TAKEN" | "TOO_LATE";
+export type DeclineReason = "VEHICLE" | "ILL" | "TOO_FAR" | "DOES_NOT_FIT" | "OTHER";
+
+export interface Work {
+  readonly jobs: readonly Job[];
+  readonly offers: readonly Offer[];
+  /** Why no new job may be taken, such as a paper that ran out. */
+  readonly blocked: { readonly paper: string; readonly sinceMs: number } | null;
+}
+
+export interface JobsPort {
+  work(): Promise<Answer<Work>>;
+  accept(offerId: string, idempotencyKey: string): Promise<Answer<OfferAnswer>>;
+  decline(offerId: string, idempotencyKey: string): Promise<Answer<true>>;
+  giveBack(jobId: string, reason: DeclineReason, idempotencyKey: string): Promise<Answer<true>>;
+}
+
+export interface Shift {
+  readonly state: "OFF" | "ON" | "BREAK" | "ELSEWHERE" | "NOT_ENDED";
+  readonly startedAtMs: number | null;
+  readonly plannedEndMs: number | null;
+  readonly jobs: number;
+  readonly area: string;
+  readonly delivered: number;
+  readonly handedIn: number;
+  readonly notDelivered: number;
+}
+
+export type ShiftStep = "START" | "BREAK" | "RESUME" | "END";
+
+export interface ShiftPort {
+  read(): Promise<Answer<Shift>>;
+  step(step: ShiftStep, idempotencyKey: string, statedEndMs?: number): Promise<Answer<Shift>>;
+}
+
+export interface Notice {
+  readonly id: string;
+  readonly kind: "MONEY" | "PLACE" | "RECORD" | "PAPER" | "JOB";
+  readonly title: string;
+  readonly line: string;
+  readonly atMs: number;
+  readonly isNew: boolean;
+  readonly parcelId: string | null;
+}
+
+export interface NoticesPort {
+  list(): Promise<Answer<readonly Notice[]>>;
+}
+
+export type Told = "GAVE_WITH_CODE" | "LEFT_AT_SHOP" | "STILL_HAVE_IT" | "DO_NOT_KNOW";
+
+/** Things a rider tells support. None of them moves a parcel. */
+export interface TellPort {
+  mySide(sequence: number, told: Told, words: string, key: string): Promise<Answer<true>>;
+  missing(parcelId: string, lastSeen: string, key: string): Promise<Answer<string>>;
+  help(kind: "ACCIDENT" | "ROBBED" | "ILL" | "POLICE", key: string): Promise<Answer<true>>;
+  copyOfMyRecords(key: string): Promise<Answer<true>>;
+}
+
+export interface CodesPort {
+  /** Sends the code again to the phone on the parcel, never to another number. */
+  resend(parcelId: string, key: string): Promise<Answer<true>>;
+}
+
+export interface CallsPort {
+  /** A number that hides both sides. */
+  numberFor(jobId: string): Promise<Answer<string>>;
+}
+
+export interface ServerWork {
+  readonly jobs: JobsPort;
+  readonly shift: ShiftPort;
+  readonly notices: NoticesPort;
+  readonly tell: TellPort;
+  readonly codes: CodesPort;
+  readonly calls: CallsPort;
+}

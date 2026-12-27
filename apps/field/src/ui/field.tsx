@@ -1,0 +1,571 @@
+import { type ReactNode, useEffect, useState } from "react";
+import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import type { MessageKey } from "../i18n/messages";
+import { type Language, type PlainKey, translator, useText } from "../i18n/translate";
+import { color, font, radius, size, space, text, type Tone, tone } from "../theme/tokens";
+import { Button, Card, Icon, Tag, useOnePress, useTextScale, Words } from "./basics";
+import type { IconName } from "./icons";
+import { Shell } from "./shell";
+import type { SyncWords } from "./syncWords";
+
+export type Tab = "today" | "holding" | "jobs" | "more";
+
+const tabs: readonly { tab: Tab; icon: IconName; label: PlainKey }[] = [
+  { tab: "today", icon: "home", label: "tab.today" },
+  { tab: "holding", icon: "box", label: "tab.holding" },
+  { tab: "jobs", icon: "list", label: "tab.jobs" },
+  { tab: "more", icon: "menu", label: "tab.more" },
+];
+
+export interface ScreenProps {
+  readonly title: string;
+  readonly step?: string | null;
+  readonly children: ReactNode;
+  readonly footer?: ReactNode;
+  /** Null where leaving by the arrow would lose something: the buttons say what is possible. */
+  readonly onBack?: (() => void) | null;
+  readonly tab?: Tab;
+  /** Before sign-in there is nothing to say about sending. */
+  readonly hasSync?: boolean;
+  /** The help page itself. Every other screen of a rider leads to it. */
+  readonly isHelp?: boolean;
+}
+
+const underlined = { textDecorationLine: "underline" } as const;
+
+/** The frame of every screen: where I am, whether my work is sent, the work, and what to press. */
+export function Screen(props: ScreenProps) {
+  const { title, step, children, footer, onBack, tab, hasSync = true, isHelp = false } = props;
+  const shell = Shell.use();
+  const { t } = useText();
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: color.ink }}>
+      <View
+        style={{
+          minHeight: size.topBar,
+          backgroundColor: color.ink,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: space.xs,
+          paddingVertical: 6,
+          paddingLeft: onBack ? space.xxs : space.md,
+          paddingRight: space.xs,
+        }}
+      >
+        {onBack && <BarButton icon="back" label={t("bar.back")} onPress={onBack} />}
+        {tab && shell.initials !== "" && (
+          <View
+            aria-hidden
+            style={{
+              minWidth: 36,
+              height: 36,
+              borderRadius: 6,
+              backgroundColor: color.brand,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Words kind="strong" most={1.2}>
+              {shell.initials}
+            </Words>
+          </View>
+        )}
+        <View style={{ flex: 1 }}>
+          <Words kind="strong" tint={color.onDark} isHeading={!tab} most={1.6}>
+            {title}
+          </Words>
+          {step ? (
+            <Words tint={color.onDark} most={1.6}>
+              {step}
+            </Words>
+          ) : null}
+        </View>
+        {hasSync && !isHelp && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={shell.openHelp}
+            style={{
+              minHeight: size.touch,
+              justifyContent: "center",
+              paddingHorizontal: space.sm,
+              borderWidth: 1,
+              borderColor: color.onDark,
+              borderRadius: radius.control,
+            }}
+          >
+            <Words kind="strong" tint={color.onDark} most={1.4}>
+              {t("bar.help")}
+            </Words>
+          </Pressable>
+        )}
+        {tab && (
+          <BarButton
+            icon="bell"
+            label={t("bar.notices", { n: shell.newNotices })}
+            onPress={shell.openNotices}
+          />
+        )}
+        {!hasSync && shell.otherLanguage && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={shell.otherLanguage.choose}
+            style={{ minHeight: size.touch, justifyContent: "center", padding: space.xs }}
+          >
+            <Words tint={color.onDark} style={underlined} most={1.6}>
+              {shell.otherLanguage.name}
+            </Words>
+          </Pressable>
+        )}
+      </View>
+      {hasSync && <SyncLine words={shell.sync} onPress={shell.openRecords} />}
+      <ScrollView
+        style={{ flex: 1, backgroundColor: color.page }}
+        contentContainerStyle={{ padding: space.md, gap: 14 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {children}
+      </ScrollView>
+      {footer !== undefined && footer !== null && (
+        <View
+          style={{
+            backgroundColor: color.surface,
+            borderTopWidth: 1,
+            borderTopColor: color.divider,
+            padding: space.sm,
+            paddingHorizontal: space.md,
+            gap: space.xs,
+          }}
+        >
+          {footer}
+        </View>
+      )}
+      {tab && <BottomNav current={tab} onOpen={shell.openTab} />}
+    </SafeAreaView>
+  );
+}
+
+function BarButton(props: {
+  readonly icon: IconName;
+  readonly label: string;
+  readonly onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.label}
+      onPress={props.onPress}
+      style={{
+        width: size.touch,
+        height: size.touch,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Icon name={props.icon} tint={color.onDark} px={size.iconLarge} />
+    </Pressable>
+  );
+}
+
+export function SyncLine(props: { readonly words: SyncWords; readonly onPress: () => void }) {
+  const { tone: name, icon, words } = props.words;
+  const look = name === null ? null : tone[name];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={props.onPress}
+      style={{
+        minHeight: size.touch,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        paddingVertical: space.xs,
+        paddingHorizontal: space.md,
+        backgroundColor: look?.fill ?? color.surface,
+        borderBottomWidth: 1,
+        borderBottomColor: look?.edge ?? color.divider,
+      }}
+    >
+      <Icon name={icon} tint={look?.mark ?? color.text} />
+      <Words
+        kind={look ? "strong" : "body"}
+        tint={look?.text ?? color.text}
+        style={{ flex: 1 }}
+        most={1.6}
+      >
+        {words}
+      </Words>
+      <Icon name="next" px={14} />
+    </Pressable>
+  );
+}
+
+function BottomNav(props: { readonly current: Tab; readonly onOpen: (tab: Tab) => void }) {
+  const { t } = useText();
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={{
+        flexDirection: "row",
+        backgroundColor: color.surface,
+        borderTopWidth: 1,
+        borderTopColor: color.divider,
+      }}
+    >
+      {tabs.map(({ tab, icon, label }) => {
+        const isCurrent = tab === props.current;
+        return (
+          <Pressable
+            key={tab}
+            accessibilityRole="tab"
+            accessibilityLabel={t(label)}
+            accessibilityState={{ selected: isCurrent }}
+            onPress={() => props.onOpen(tab)}
+            style={{
+              flex: 1,
+              minHeight: 64,
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 2,
+            }}
+          >
+            <View
+              style={{
+                width: 56,
+                height: 28,
+                borderRadius: 14,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: isCurrent ? color.brand : "transparent",
+              }}
+            >
+              <Icon name={icon} px={22} />
+            </View>
+            <Words kind={isCurrent ? "strong" : "body"} most={1.25}>
+              {t(label)}
+            </Words>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The result of what was just done. The word is always there; sound and colour only help. */
+export function Result(props: {
+  readonly tone: Tone;
+  readonly icon: IconName;
+  readonly title: string;
+  readonly line?: string | null;
+  readonly isSaved?: "SENT" | "WAITING" | null;
+}) {
+  const look = tone[props.tone];
+  const { t } = useText();
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        gap: space.xs,
+        padding: space.md,
+        backgroundColor: look.fill,
+        borderWidth: 2,
+        borderColor: look.edge,
+        borderStyle: look.isDashed ? "dashed" : "solid",
+        borderRadius: radius.card,
+      }}
+    >
+      <Icon name={props.icon} tint={look.mark} px={size.iconResult} />
+      <Words kind="result" isCentred isHeading isAnnounced>
+        {props.title}
+      </Words>
+      {props.line ? <Words isCentred>{props.line}</Words> : null}
+      {props.isSaved === "SENT" && <Tag tone="sent" icon="tick" label={t("record.sent")} />}
+      {props.isSaved === "WAITING" && (
+        <Tag tone="attention" icon="upload" label={t("record.waiting")} />
+      )}
+    </View>
+  );
+}
+
+/** Words for the other person. They can be shown in both languages to someone who cannot hear. */
+export function Say(props: {
+  readonly to: "customer" | "seller";
+  readonly words: (language: Language) => string;
+}) {
+  const { t, language } = useText();
+  const [isShown, setShown] = useState(false);
+  return (
+    <View
+      style={{
+        padding: space.sm,
+        paddingLeft: space.md,
+        gap: space.xs,
+        backgroundColor: color.brandSoft,
+        borderLeftWidth: 4,
+        borderLeftColor: color.brand,
+      }}
+    >
+      <View style={{ flexDirection: "row", gap: space.xs, alignItems: "center" }}>
+        <Icon name="say" />
+        <Words kind="strong">{t(props.to === "seller" ? "say.seller" : "say.customer")}</Words>
+      </View>
+      <Words kind="say">{`“${props.words(language)}”`}</Words>
+      <Button kind="link" icon="eye" label={t("say.show")} onPress={() => setShown(true)} />
+      <Modal visible={isShown} onRequestClose={() => setShown(false)} animationType="none">
+        <SafeAreaView style={{ flex: 1, backgroundColor: color.brandSoft }}>
+          <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.xxl }}>
+            <Words kind="number">{props.words("sw")}</Words>
+            <Words kind="number">{props.words("en")}</Words>
+          </ScrollView>
+          <View style={{ padding: space.md }}>
+            <Button label={t("say.close")} onPress={() => setShown(false)} />
+          </View>
+        </SafeAreaView>
+      </Modal>
+    </View>
+  );
+}
+
+export function sayIn<Key extends MessageKey>(key: Key, values?: object) {
+  return (language: Language) =>
+    (translator(language) as (key: MessageKey, values?: object) => string)(key, values);
+}
+
+export interface DigitPadProps {
+  readonly length: number;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly isBad?: boolean;
+  readonly isChecking?: boolean;
+  /** Dots for anything that proves who someone is. */
+  readonly isHidden?: boolean;
+}
+
+const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
+
+/** The app's own keys: large, and no keyboard that could remember or suggest a code. */
+export function DigitPad(props: DigitPadProps) {
+  const { length, value, onChange, isBad = false, isChecking = false, isHidden = true } = props;
+  const { t } = useText();
+  const add = (digit: string) => value.length < length && onChange(value + digit);
+  return (
+    <View style={{ gap: space.sm }}>
+      {isHidden && (
+        <View
+          accessible
+          accessibilityLabel={t("pad.typed", { n: value.length, of: length })}
+          style={{ flexDirection: "row", justifyContent: "center", gap: 6 }}
+        >
+          {Array.from({ length }, (_, index) => {
+            const isNext = index === value.length;
+            const edge = isBad ? tone.failed.edge : isNext ? color.ink : color.controlBorder;
+            return (
+              <View
+                key={index}
+                style={{
+                  width: 40,
+                  height: 52,
+                  borderRadius: radius.control,
+                  borderWidth: isNext ? 2 : 1,
+                  borderColor: edge,
+                  backgroundColor: color.surface,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {index < value.length && (
+                  <View
+                    style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: color.ink }}
+                  />
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
+      <Words isCentred isAnnounced tint={color.textSecondary}>
+        {isChecking ? t("pad.checking") : t("pad.typed", { n: value.length, of: length })}
+      </Words>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {KEYS.map((digit) => (
+          <Key key={digit} label={digit} isDisabled={isChecking} onPress={() => add(digit)} />
+        ))}
+        <Key label={t("pad.clear")} isWord isDisabled={isChecking} onPress={() => onChange("")} />
+        <Key label="0" isDisabled={isChecking} onPress={() => add("0")} />
+        <Key
+          label={t("pad.back")}
+          icon="erase"
+          isDisabled={isChecking}
+          onPress={() => onChange(value.slice(0, -1))}
+        />
+      </View>
+    </View>
+  );
+}
+
+function Key(props: {
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly icon?: IconName;
+  readonly isWord?: boolean;
+  readonly isDisabled: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ disabled: props.isDisabled }}
+      disabled={props.isDisabled}
+      onPress={props.onPress}
+      style={({ pressed }) => ({
+        flexBasis: "31%",
+        flexGrow: 1,
+        minHeight: size.key,
+        borderRadius: radius.control,
+        borderWidth: 1,
+        borderColor: color.controlBorder,
+        backgroundColor: pressed ? color.surfaceSunk : color.surface,
+        alignItems: "center",
+        justifyContent: "center",
+        opacity: props.isDisabled ? 0.5 : 1,
+      })}
+    >
+      {props.icon ? (
+        <Icon name={props.icon} px={size.iconLarge} />
+      ) : (
+        <Words kind={props.isWord ? "strong" : "result"} most={1.4}>
+          {props.label}
+        </Words>
+      )}
+    </Pressable>
+  );
+}
+
+export function BigFact(props: { readonly label: string; readonly value: string }) {
+  return (
+    <Card edge={color.ink} isStrong>
+      <Words isCentred>{props.label}</Words>
+      <Words kind="number" isCentred>
+        {props.value}
+      </Words>
+    </Card>
+  );
+}
+
+export function Reference(props: {
+  readonly label?: string;
+  readonly code: string;
+  readonly line: string;
+}) {
+  const { t } = useText();
+  return (
+    <Card>
+      <Words>{props.label ?? t("reference.label")}</Words>
+      <Words kind="heading">{props.code}</Words>
+      <Words tint={color.textSecondary}>{props.line}</Words>
+    </Card>
+  );
+}
+
+export function AsOf(props: { readonly words: string }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <Icon name="clock" tint={color.textSecondary} px={16} />
+      <Words tint={color.textSecondary}>{props.words}</Words>
+    </View>
+  );
+}
+
+export function Field(props: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly hint?: string;
+  readonly problem?: string | null;
+  readonly keyboard?: "phone-pad" | "decimal-pad" | "default";
+  readonly isLong?: boolean;
+  readonly isDisabled?: boolean;
+}) {
+  const scale = useTextScale();
+  const edge = props.problem ? tone.failed.edge : color.controlBorder;
+  return (
+    <View style={{ gap: space.xxs }}>
+      <Words kind="strong">{props.label}</Words>
+      <TextInput
+        accessibilityLabel={props.label}
+        value={props.value}
+        onChangeText={props.onChange}
+        editable={!props.isDisabled}
+        keyboardType={props.keyboard ?? "default"}
+        multiline={props.isLong ?? false}
+        autoCorrect={false}
+        style={{
+          minHeight: props.isLong ? 96 : size.button,
+          borderWidth: props.problem ? 2 : 1,
+          borderColor: edge,
+          borderRadius: radius.control,
+          backgroundColor: color.surface,
+          paddingHorizontal: space.sm,
+          paddingVertical: space.xs,
+          color: color.text,
+          fontFamily: font.regular,
+          fontSize: text.say.size * Math.min(scale, 1),
+          textAlignVertical: props.isLong ? "top" : "center",
+        }}
+      />
+      {props.problem ? (
+        <Words tint={tone.failed.text} isAnnounced>
+          {props.problem}
+        </Words>
+      ) : (
+        props.hint !== undefined && <Words tint={color.textSecondary}>{props.hint}</Words>
+      )}
+    </View>
+  );
+}
+
+/** Reads again now and then, so that a time on the screen does not stand still. */
+export function useTick<Value>(read: () => Value, everyMs: number): Value {
+  const [value, setValue] = useState(read);
+  useEffect(() => {
+    const handle = setInterval(() => setValue(read()), everyMs);
+    return () => clearInterval(handle);
+  }, [read, everyMs]);
+  return value;
+}
+
+export function CountCard(props: {
+  readonly count: number;
+  readonly title: string;
+  readonly line: string;
+  readonly onPress: () => void;
+}) {
+  const { press } = useOnePress(props.onPress);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={press}
+      style={{
+        minHeight: 88,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: space.md,
+        padding: space.md,
+        backgroundColor: color.surface,
+        borderWidth: 2,
+        borderColor: color.ink,
+        borderRadius: radius.card,
+      }}
+    >
+      <Words kind="fact" most={1.4}>
+        {props.count}
+      </Words>
+      <View style={{ flex: 1 }}>
+        <Words kind="title">{props.title}</Words>
+        <Words>{props.line}</Words>
+      </View>
+      <Icon name="next" px={16} />
+    </Pressable>
+  );
+}

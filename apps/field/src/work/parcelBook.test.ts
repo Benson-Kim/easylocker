@@ -1,0 +1,162 @@
+import { expect, test, vi } from "vitest";
+
+import { TransportError } from "../offline/errors";
+import type { FieldRecord } from "../offline/recorder";
+import { GRANT_ID, movement, RIGHT_CODE, TestPhone, WRONG_CODE } from "../offline/testing/phone";
+import { FakeServer } from "../offline/testing/server";
+import { AppRecords } from "./appRecords";
+import { keepingOutcomes } from "./outcomes";
+import { ParcelBook, recordLines } from "./parcelBook";
+
+vi.mock("@noble/curves/ed25519.js", () => import("../offline/testing/nativeEd25519"));
+
+const ME = { kind: "RIDER", id: "rider-1" } as const;
+const OTHER_RIDER = { kind: "RIDER", id: "rider-2" } as const;
+const SHOP = { kind: "LOCATION", id: "shop-1" } as const;
+
+type Transfer = FieldRecord<"TRANSFER">;
+const take = (parcelId: string): Transfer => ({
+  kind: "TRANSFER",
+  payload: { ...movement, parcel_id: parcelId, from_holder: SHOP, to_holder: ME },
+  idempotencyKey: `take ${parcelId}`,
+});
+const give = (parcelId: string, to: typeof SHOP | typeof OTHER_RIDER = SHOP): Transfer => ({
+  kind: "TRANSFER",
+  payload: { ...movement, parcel_id: parcelId, from_holder: ME, to_holder: to },
+  idempotencyKey: `give ${parcelId}`,
+});
+
+/** Says about each event what the test decides, as the real server does in `results`. */
+class JudgingServer extends FakeServer {
+  readonly says = new Map<number, readonly [string, string | null]>();
+
+  override async exchange(...args: Parameters<FakeServer["exchange"]>) {
+    const answer = await super.exchange(...args);
+    const results = args[0].events.map(({ sequence }) => {
+      const [outcome, reason] = this.says.get(sequence) ?? ["applied", null];
+      return { sequence, outcome, reason };
+    });
+    return { ...answer, body: { ...(answer.body as object), results } };
+  }
+}
+
+async function riderPhone() {
+  const phone = await TestPhone.paired();
+  const server = new JudgingServer();
+  const records = new AppRecords(phone.store);
+  phone.transport = keepingOutcomes(server, () => records);
+  const core = await phone.open();
+  return { phone, server, core, records, book: new ParcelBook(records, core.log, ME.id) };
+}
+
+const ids = (items: readonly { readonly parcelId: string }[]) => items.map((i) => i.parcelId);
+
+test("a parcel is with the rider from the record that took it to the one that gave it", async () => {
+  const { core, book } = await riderPhone();
+  await core.record(take("a"));
+  await core.record(take("b"));
+  expect(ids((await book.read()).held)).toEqual(["a", "b"]);
+  await core.record(give("a"));
+  const after = await book.read();
+  expect(ids(after.held)).toEqual(["b"]);
+  expect(after.unconfirmed[0]?.release).toMatchObject({ recordState: "WAITING", isProven: false });
+});
+
+test("a hand-in stays the rider's until the other side has recorded it", async () => {
+  const { core, book, server } = await riderPhone();
+  await core.record(take("a"));
+  await core.record(give("a"));
+  await core.sync();
+  expect((await book.read()).unconfirmed[0]?.release?.recordState).toBe("UNCONFIRMED");
+  server.says.set(4, ["duplicate", null]);
+  await core.record(take("b"));
+  await core.record(give("b"));
+  await core.sync();
+  expect(ids((await book.read()).unconfirmed)).toEqual(["a"]);
+});
+
+test("a hand-in that was not accepted comes back to the rider's list, with the reason", async () => {
+  const { core, book, server, records } = await riderPhone();
+  server.says.set(2, ["conflict", "NOT_HOLDER"]);
+  await core.record(take("a"));
+  await core.record(give("a"));
+  await core.sync();
+  const { held, refused, unconfirmed } = await book.read();
+  expect([ids(held), ids(refused), ids(unconfirmed)]).toEqual([["a"], ["a"], []]);
+  const { lines } = await recordLines(core.log, records, 1);
+  expect(lines).toMatchObject([{ state: "REFUSED", reason: "NOT_HOLDER" }]);
+});
+
+test("another rider on the other side is not this rider", async () => {
+  const { core, book } = await riderPhone();
+  await core.record(take("a"));
+  await core.record(give("a", OTHER_RIDER));
+  expect(ids((await book.read()).held)).toEqual([]);
+});
+
+async function withCode() {
+  const all = await riderPhone();
+  const grant = await all.phone.grant({ grantId: GRANT_ID });
+  await all.core.grants.accept(await all.phone.grantBatch([{ ...grant, from_holder: ME }]));
+  await all.core.record(take(grant.parcel_id));
+  const check = (entry: typeof RIGHT_CODE, key: string) =>
+    all.core.checkCode({ grantId: GRANT_ID, entry, idempotencyKey: key });
+  return { ...all, check, parcelId: grant.parcel_id };
+}
+
+test("a right code leaves one thing to do, giving the parcel, and that survives a restart", async () => {
+  const { check, book, phone, parcelId, records } = await withCode();
+  await check(RIGHT_CODE, "code");
+  expect(ids((await book.read()).toGive)).toEqual([parcelId]);
+  const again = new ParcelBook(records, (await phone.restart()).log, ME.id);
+  expect(ids((await again.read()).toGive)).toEqual([parcelId]);
+  await again.gave(parcelId, 5);
+  await again.gave(parcelId, 9);
+  const after = await again.read();
+  expect([ids(after.toGive), ids(after.held)]).toEqual([[], []]);
+});
+
+test("a used code and a parcel still in the hand is a state of its own, until it is given", async () => {
+  const { check, book, parcelId } = await withCode();
+  await check(RIGHT_CODE, "code");
+  await book.stillHave(parcelId, 7);
+  const kept = await book.read();
+  expect([ids(kept.toGive), ids(kept.stillHere), ids(kept.held)]).toEqual([
+    [],
+    [parcelId],
+    [parcelId],
+  ]);
+  await book.gave(parcelId, 9);
+  const after = await book.read();
+  expect([ids(after.stillHere), ids(after.held)]).toEqual([[], []]);
+});
+
+test("wrong codes count down and move nothing", async () => {
+  const { check, book, core, parcelId } = await withCode();
+  expect(await core.grants.triesLeft(GRANT_ID)).toBe(5);
+  await check(WRONG_CODE, "try 1");
+  await check(WRONG_CODE, "try 1");
+  expect(await core.grants.triesLeft(GRANT_ID)).toBe(4);
+  expect(ids((await book.read()).held)).toEqual([parcelId]);
+  expect(await core.grants.triesLeft("00000000-0000-4000-8000-000000000000")).toBeNull();
+});
+
+test("a sync that fails keeps every record as waiting", async () => {
+  const { core, phone, records, book } = await riderPhone();
+  phone.transport = { exchange: () => Promise.reject(new TransportError("NO_ANSWER")) };
+  const offline = await phone.open();
+  await offline.record(take("a"));
+  await offline.sync();
+  expect((await book.read()).held[0]?.takeState).toBe("WAITING");
+  expect((await recordLines(core.log, records, 9)).lines).toMatchObject([{ state: "WAITING" }]);
+});
+
+test("the server's words are kept only when they are about a numbered record", async () => {
+  const { records } = await riderPhone();
+  const kept = { sequence: 3, outcome: "applied", reason: null };
+  const results = [null, { sequence: "1", outcome: "applied" }, { sequence: 2 }, kept];
+  const inner = { exchange: async () => ({ body: { results }, serverTimeMs: null }) };
+  const batch = { batch_id: "b", device_id: "d", sent_at_ms: 1, events: [] };
+  await keepingOutcomes(inner, () => records).exchange(batch, new AbortController().signal);
+  expect(await records.all("app_outcomes")).toEqual([kept]);
+});
