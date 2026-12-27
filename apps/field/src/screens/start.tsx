@@ -398,3 +398,25 @@ export function NoServer() {
     </Screen>
   );
 }
+
+/** Each phone signs for one person, so a second one may not work on it under that name. */
+export function PhoneOfAnother(props: { readonly onOther: () => unknown }) {
+  const { t } = useText();
+  return (
+    <Screen
+      title={t("app.name")}
+      hasSync={false}
+      footer={
+        <>
+          <Button label={t("another.back")} onPress={props.onOther} />
+          <CallSupport />
+        </>
+      }
+    >
+      <Notice tone="attention" icon="device" title={t("another.title")}>
+        {t("another.line")}
+      </Notice>
+      <Words>{t("another.records")}</Words>
+    </Screen>
+  );
+}

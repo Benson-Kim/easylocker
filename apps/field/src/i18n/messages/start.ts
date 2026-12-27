@@ -189,6 +189,16 @@ export const start = {
     "Its safe storage is busy. Nothing is lost. Try again, or restart the phone.",
     "Hifadhi yake salama ina shughuli. Hakuna kilichopotea. Jaribu tena, au washa simu upya.",
   ),
+  "another.title": m("This is someone else’s work phone", "Hii ni simu ya kazi ya mtu mwingine"),
+  "another.line": m(
+    "Each work phone signs for one person. Use your own, or ask support to change this one.",
+    "Kila simu ya kazi hutia sahihi kwa mtu mmoja. Tumia yako, au iombe huduma ibadilishe hii.",
+  ),
+  "another.records": m(
+    "Their records stay on this phone.",
+    "Rekodi zake zinabaki kwenye simu hii.",
+  ),
+  "another.back": m("Sign in as someone else", "Ingia kama mtu mwingine"),
   "noServer.title": m("This build is not set up", "Toleo hili halijawekwa tayari"),
   "noServer.line": m(
     "It names no server that it may use. Install the app from the place you were given.",

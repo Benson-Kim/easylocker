@@ -16,7 +16,7 @@ let project: string;
 /** The Android project that Expo generates from the real `app.json`. */
 beforeAll(() => {
   project = mkdtempSync(join(tmpdir(), "field-prebuild-"));
-  for (const name of ["app.json", "package.json", "index.ts", "App.tsx", "plugins"]) {
+  for (const name of ["app.json", "package.json", "index.ts", "App.tsx", "plugins", "assets"]) {
     cpSync(join(APP, name), join(project, name), { recursive: true });
   }
   symlinkSync(MODULES, join(project, "node_modules"));
@@ -49,4 +49,34 @@ test.each(["cloud-backup", "device-transfer"])("nothing leaves the phone by %s",
   const rules = rulesNamedBy("dataExtractionRules");
   const body = new RegExp(`<${section}>([^]*)</${section}>`).exec(rules)?.[1];
   requireNothingLeaves(body ?? "");
+});
+
+const manifest = () => readFileSync(join(project, MAIN, "AndroidManifest.xml"), "utf8");
+const asked = () =>
+  [...manifest().matchAll(/<uses-permission [^>]*android:name="([^"]+)"([^>]*)\/>/g)]
+    .filter(([, , rest]) => !rest?.includes('tools:node="remove"'))
+    .map(([, name]) => name?.split(".").at(-1))
+    .sort();
+
+test("the app asks for what a shift needs, and never for location in the background", () => {
+  expect(asked()).toEqual([
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "CAMERA",
+    "FOREGROUND_SERVICE",
+    "FOREGROUND_SERVICE_LOCATION",
+    "INTERNET",
+    "MODIFY_AUDIO_SETTINGS",
+    "POST_NOTIFICATIONS",
+    "VIBRATE",
+  ]);
+  for (const name of ["ACCESS_BACKGROUND_LOCATION", "RECORD_AUDIO", "READ_MEDIA_IMAGES"]) {
+    expect(manifest()).toMatch(new RegExp(`permission\\.${name}" tools:node="remove"`));
+  }
+});
+
+test("the letters are inside the app", () => {
+  for (const weight of ["Regular", "Bold"]) {
+    readFileSync(join(project, MAIN, `assets/fonts/AtkinsonHyperlegible-${weight}.ttf`));
+  }
 });

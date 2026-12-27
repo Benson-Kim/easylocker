@@ -1,0 +1,379 @@
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { useText } from "../../i18n/translate";
+import {
+  AtDoor,
+  type Delivery,
+  GiveIt,
+  Given,
+  NoCode,
+  PersonDied,
+  type ResendState,
+  SomeoneElse,
+  StillWithMe,
+  WasItGiven,
+} from "../../screens/handover";
+import { Here } from "../../screens/jobs";
+import {
+  DoNotPayYet,
+  LeftUnpaid,
+  SellerAnswered,
+  ShowTill,
+  TillNotSame,
+  WaitForSeller,
+  WillNotPay,
+} from "../../screens/payment";
+import { RightParcel, WrongParcel } from "../../screens/scan";
+import { useTick } from "../../ui/field";
+import { type Visit, WaitMeter } from "../../work/visits";
+import { arrive, callFor } from "../actions";
+import { useApp, useDesk, useFeel, useKey, useOnline, useStatus } from "../useApp";
+import { Loading, NotSaved } from "./Small";
+import { Proof } from "./Proof";
+import { Scan } from "./Scan";
+
+type Step =
+  | { readonly at: "HERE" | "DOOR" | "SCAN" | "RIGHT" | "PROOF" | "GIVE" | "ELSE" | "DIED" }
+  | { readonly at: "WRONG"; readonly scanned: string }
+  | { readonly at: "NO_CODE"; readonly state: ResendState }
+  | { readonly at: "TILL" | "NOT_SAME" | "WILL_NOT" | "WAIT_SELLER" | "ANSWERED" | "LEFT" };
+
+const ANSWER_POLL_MS = 30_000;
+const NOBODY: Delivery = { person: null, place: null, directions: null, number: null };
+
+/** One parcel at one door, from arrival to the hand. Every step it can resume at is on the disk. */
+export function Deliver(props: { readonly parcelId: string }) {
+  const { parcelId } = props;
+  const app = useApp();
+  const { desk, clock, go } = app;
+  const { t } = useText();
+  const feel = useFeel();
+  const view = useDesk();
+  const isOnline = useOnline();
+  const { pendingCount } = useStatus();
+  const arrival = useKey();
+  const claim = useKey();
+  const [step, setStep] = useState<Step>({ at: "HERE" });
+  const [wasHere] = useState(() =>
+    view.toGive.some(({ custody }) => custody.parcelId === parcelId),
+  );
+  const [error, setError] = useState<{
+    readonly error: unknown;
+    readonly again: () => void;
+  } | null>(null);
+  const [answeredAtMs, setAnsweredAt] = useState<number | null>(null);
+
+  const visit = view.visits.find((one) => one.parcelId === parcelId) ?? null;
+  const known = [view.held, view.toGive, view.stillHere, view.unconfirmed]
+    .flat()
+    .find(({ custody }) => custody.parcelId === parcelId);
+  const [last, setLast] = useState(known ?? null);
+  useEffect(() => {
+    if (known !== undefined) setLast(known);
+  }, [known]);
+  const delivery = (known ?? last)?.delivery ?? { ...NOBODY, number: desk.numberOf(parcelId) };
+  const job = desk.jobOf(parcelId);
+  const pay = job?.payToSeller ?? null;
+  const grant = useCallback(() => desk.grantFor(parcelId, "HANDOVER"), [desk, parcelId]);
+  const isPaid =
+    pay === null ||
+    view.grants.some((one) => one.parcel_id === parcelId && one.purpose === "HANDOVER");
+
+  const begin = useCallback(async () => {
+    try {
+      await arrive(app, parcelId, arrival.key());
+      setError(null);
+    } catch (failure) {
+      setError({ error: failure, again: () => void begin() });
+    }
+  }, [app, arrival, parcelId]);
+
+  const needsArrival = view.isRead && visit === null && known?.custody.release === null;
+  const hasBegun = useRef(false);
+  useEffect(() => {
+    if (!needsArrival || hasBegun.current) return;
+    hasBegun.current = true;
+    void begin();
+  }, [needsArrival, begin]);
+
+  const isWaiting = step.at === "WAIT_SELLER";
+  useEffect(() => {
+    if (!isWaiting) return;
+    if (isPaid) {
+      feel("RIGHT");
+      setAnsweredAt(clock.nowMs());
+      return setStep({ at: "ANSWERED" });
+    }
+    const handle = setInterval(() => void desk.wake(), ANSWER_POLL_MS);
+    return () => clearInterval(handle);
+  }, [isWaiting, isPaid, desk, clock, feel]);
+
+  const keep = async <Value,>(action: () => Promise<Value>, then: () => void) => {
+    try {
+      await action();
+      setError(null);
+      then();
+    } catch (failure) {
+      setError({ error: failure, again: () => void keep(action, then) });
+    }
+  };
+  const leave = () => keep(() => desk.visits.leave(parcelId, clock.nowMs()), go.home);
+  const couldNot = (start: "ASK" | "NOBODY" | "UNSAFE" = "ASK") =>
+    go.swap({ name: "couldNot", parcelId, start });
+
+  if (error !== null)
+    return <NotSaved error={error.error} onAgain={error.again} onBack={go.home} />;
+
+  const release = (known ?? last)?.custody.release ?? null;
+  const waiting = release === null || release.recordState === "WAITING";
+  if (release?.isProven) {
+    const gave = () =>
+      keep(
+        () => desk.gave(parcelId).then(() => desk.visits.leave(parcelId, clock.nowMs())),
+        () => setStep({ at: "GIVE" }),
+      );
+    const still = () =>
+      keep(
+        () => desk.stillHave(parcelId),
+        () => setStep({ at: "GIVE" }),
+      );
+    if (release.gaveAtMs !== null) {
+      return (
+        <Given
+          delivery={delivery}
+          takenAtMs={(known ?? last)?.custody.takenAtMs ?? release.atMs}
+          gaveAtMs={release.gaveAtMs}
+          isSent={!waiting}
+          onNext={go.home}
+        />
+      );
+    }
+    if (release.stillHereAtMs !== null) {
+      return (
+        <StillWithMe
+          delivery={delivery}
+          codeAtMs={release.atMs}
+          saidAtMs={release.stillHereAtMs}
+          onGave={gave}
+          onBack={go.home}
+        />
+      );
+    }
+    return wasHere ? (
+      <WasItGiven delivery={delivery} atMs={release.atMs} onGave={gave} onStillHere={still} />
+    ) : (
+      <GiveIt
+        delivery={delivery}
+        atMs={release.atMs}
+        isSent={!waiting}
+        onGave={gave}
+        onStillHere={still}
+      />
+    );
+  }
+  if (step.at === "LEFT") {
+    return <LeftUnpaid delivery={delivery} isSent={pendingCount === 0} onNext={go.home} />;
+  }
+  if (visit === null || step.at === "GIVE") return <Loading title={t("door.title")} />;
+  const stepWords = t("door.step", { n: 2, of: 5 });
+
+  switch (step.at) {
+    case "HERE":
+      return (
+        <Here
+          job={job}
+          visit={visit}
+          opensAtMs={job?.place.opensAtMs ?? null}
+          onStart={() => setStep({ at: "DOOR" })}
+          onUndo={() => keep(() => desk.visits.leave(parcelId, clock.nowMs()), go.back)}
+        />
+      );
+    case "DOOR":
+      return (
+        <AtDoor
+          delivery={delivery}
+          arrivedAtMs={visit.arrivedAtMs}
+          pay={pay}
+          isPaid={isPaid}
+          onScan={() => setStep({ at: "SCAN" })}
+          onPay={() => setStep({ at: visit.claimedPaidAtMs === null ? "TILL" : "WAIT_SELLER" })}
+          onSomeoneElse={() => setStep({ at: "ELSE" })}
+          onNobody={() => couldNot("NOBODY")}
+          onNotSafe={() => couldNot("UNSAFE")}
+          onBack={() => setStep({ at: "HERE" })}
+        />
+      );
+    case "SCAN":
+      return (
+        <Scan
+          title={t("door.title")}
+          step={stepWords}
+          onNumber={(number) => {
+            const isRight = number === delivery.number;
+            feel(isRight ? "RIGHT" : "WRONG");
+            setStep(isRight ? { at: "RIGHT" } : { at: "WRONG", scanned: number });
+          }}
+          onBack={() => setStep({ at: "DOOR" })}
+        />
+      );
+    case "WRONG":
+      return (
+        <WrongParcel
+          scanned={step.scanned}
+          wanted={delivery.number}
+          onAgain={() => setStep({ at: "SCAN" })}
+          onNotInBag={() => go.open({ name: "missing" })}
+        />
+      );
+    case "RIGHT":
+      return (
+        <RightParcel
+          delivery={delivery}
+          onNext={() => setStep({ at: "PROOF" })}
+          onDamaged={() => couldNot()}
+          onBack={() => setStep({ at: "DOOR" })}
+        />
+      );
+    case "PROOF":
+      return (
+        <Proof
+          purpose="DELIVER"
+          parcelId={parcelId}
+          grant={grant}
+          circumstances={{
+            position: visit.position,
+            distance_to_place_m: visit.distanceM,
+            evidence_refs: [],
+          }}
+          onAccepted={() => setStep({ at: "GIVE" })}
+          onNoCode={() => setStep({ at: "NO_CODE", state: "READY" })}
+          onGoOn={leave}
+          onBack={() => setStep({ at: "RIGHT" })}
+        />
+      );
+    case "NO_CODE":
+      return (
+        <NoCode
+          state={step.state}
+          onHasIt={() => setStep({ at: "SCAN" })}
+          onBack={() => setStep({ at: "DOOR" })}
+          onResend={async () => {
+            const { state } = await desk.server.codes.resend(parcelId, desk.newKey());
+            const next: ResendState =
+              state === "OK"
+                ? "SENT"
+                : state === "NOT_AVAILABLE" || state === "NO_NETWORK"
+                  ? state
+                  : "UNKNOWN";
+            setStep({ at: "NO_CODE", state: next });
+          }}
+        />
+      );
+    case "ELSE":
+      return (
+        <SomeoneElse
+          delivery={delivery}
+          onHasCode={() => setStep({ at: "SCAN" })}
+          onCall={() => callFor(app, parcelId)}
+          onNotHere={() => couldNot()}
+          onDied={() => setStep({ at: "DIED" })}
+          onKeep={leave}
+          onBack={() => setStep({ at: "DOOR" })}
+        />
+      );
+    case "DIED":
+      return <PersonDied onKeep={leave} onBack={() => setStep({ at: "ELSE" })} />;
+    case "TILL":
+      return pay === null || isPaid ? (
+        <SellerAnswered
+          how="ANSWERED"
+          atMs={clock.nowMs()}
+          onNext={() => setStep({ at: "SCAN" })}
+        />
+      ) : isOnline ? (
+        <ShowTill
+          person={delivery.person}
+          pay={pay}
+          onSaysPaid={saysPaid}
+          onNotSame={() => setStep({ at: "NOT_SAME" })}
+          onWillNot={() => setStep({ at: "WILL_NOT" })}
+          onBack={() => setStep({ at: "DOOR" })}
+        />
+      ) : (
+        <DoNotPayYet
+          person={delivery.person}
+          onLook={() => desk.wake()}
+          onKeep={leave}
+          onPaidAlready={saysPaid}
+          onBack={() => setStep({ at: "DOOR" })}
+        />
+      );
+    case "NOT_SAME":
+      return <TillNotSame onKeep={leave} onBack={() => setStep({ at: "TILL" })} />;
+    case "WILL_NOT":
+      return (
+        <WillNotPay
+          onNoMoney={leave}
+          onRefuses={() => couldNot()}
+          onThoughtPaid={saysPaid}
+          onBack={() => setStep({ at: "TILL" })}
+        />
+      );
+    case "WAIT_SELLER":
+      return (
+        <SellerClock visit={visit}>
+          {(waitedMs) => (
+            <WaitForSeller
+              saidAtMs={visit.claimedPaidAtMs ?? visit.arrivedAtMs}
+              waitedMs={waitedMs}
+              isOnline={isOnline}
+              answer="NONE"
+              onCheck={() => desk.wake()}
+              onLeave={() =>
+                keep(
+                  () => desk.visits.leave(parcelId, clock.nowMs()),
+                  () => setStep({ at: "LEFT" }),
+                )
+              }
+            />
+          )}
+        </SellerClock>
+      );
+    case "ANSWERED":
+      return (
+        <SellerAnswered
+          how="ANSWERED"
+          atMs={answeredAtMs ?? clock.nowMs()}
+          onNext={() => setStep({ at: "SCAN" })}
+        />
+      );
+  }
+
+  function saysPaid() {
+    return keep(
+      async () => {
+        await desk.record({
+          kind: "PAYMENT_CLAIMED",
+          payload: { parcel_id: parcelId },
+          idempotencyKey: claim.key(),
+        });
+        await desk.visits.claimedPaid(parcelId, clock.nowMs());
+        await desk.refresh();
+      },
+      () => setStep({ at: "WAIT_SELLER" }),
+    );
+  }
+}
+
+function SellerClock(props: {
+  readonly visit: Visit;
+  readonly children: (waitedMs: number) => ReactNode;
+}) {
+  const { phone, clock } = useApp();
+  const since = props.visit.claimedPaidAtMs ?? props.visit.arrivedAtMs;
+  const read = useMemo(() => {
+    const meter = new WaitMeter(since, clock.nowMs(), phone.elapsedMs);
+    return () => meter.read();
+  }, [since, clock, phone]);
+  return <>{props.children(useTick(read, 1_000))}</>;
+}

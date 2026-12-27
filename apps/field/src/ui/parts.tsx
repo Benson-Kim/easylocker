@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Answer } from "../work/answer";
 import { useText } from "../i18n/translate";
 import { AsOf, Reference } from "./field";
-import { Button, Notice } from "./basics";
+import { Button, Notice, Words } from "./basics";
 import { Shell } from "./shell";
 
 /** A number can be read in groups: 4, 4 and 5. */
@@ -19,7 +19,8 @@ export function useWhen() {
 
 export function CallSupport(props: { readonly kind?: "main" | "second" | "link" }) {
   const { t } = useText();
-  const { callSupport } = Shell.use();
+  const { callSupport, hasSupport } = Shell.use();
+  if (!hasSupport) return <Words>{t("support.noNumber")}</Words>;
   return (
     <Button
       kind={props.kind ?? "second"}

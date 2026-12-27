@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -9,6 +9,7 @@ import { Button, Card, Icon, Tag, useOnePress, useTextScale, Words } from "./bas
 import type { IconName } from "./icons";
 import { Shell } from "./shell";
 import type { SyncWords } from "./syncWords";
+import { useHardwareBack } from "./useHardwareBack";
 
 export type Tab = "today" | "holding" | "jobs" | "more";
 
@@ -40,6 +41,17 @@ export function Screen(props: ScreenProps) {
   const { title, step, children, footer, onBack, tab, hasSync = true, isHelp = false } = props;
   const shell = Shell.use();
   const { t } = useText();
+  const { leaveTab } = shell;
+  const hardwareBack = useMemo(() => {
+    if (onBack) {
+      return () => {
+        onBack();
+        return true;
+      };
+    }
+    return tab ? () => leaveTab(tab) : null;
+  }, [onBack, tab, leaveTab]);
+  useHardwareBack(hardwareBack);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.ink }}>
       <View

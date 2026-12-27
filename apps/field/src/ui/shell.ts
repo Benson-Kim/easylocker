@@ -9,10 +9,14 @@ export interface ShellState {
   readonly sync: SyncWords;
   readonly newNotices: number;
   readonly openTab: (tab: Tab) => void;
+  /** Back from a tab. False lets the phone close the app. */
+  readonly leaveTab: (tab: Tab) => boolean;
   readonly openRecords: () => void;
   readonly openNotices: () => void;
   readonly openHelp: () => void;
   readonly callSupport: () => void;
+  /** False when this build was given no number. Then no button pretends to call. */
+  readonly hasSupport: boolean;
   readonly otherLanguage: { readonly name: string; readonly choose: () => void } | null;
 }
 
@@ -24,10 +28,12 @@ const Context = createContext<ShellState>({
   sync: { tone: null, icon: "dash", words: "" },
   newNotices: 0,
   openTab: nothing,
+  leaveTab: () => false,
   openRecords: nothing,
   openNotices: nothing,
   openHelp: nothing,
   callSupport: nothing,
+  hasSupport: true,
   otherLanguage: null,
 });
 

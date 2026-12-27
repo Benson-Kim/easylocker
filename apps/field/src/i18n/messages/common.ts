@@ -19,6 +19,10 @@ export const common = {
   "time.minutes": m("{m} min", "dakika {m}"),
   "time.hours": m("{h} h {m} min", "saa {h} dakika {m}"),
   "support.call": m("Call support", "Piga simu ya huduma"),
+  "support.noNumber": m(
+    "Call the support number on your paper list.",
+    "Piga namba ya huduma iliyo kwenye orodha yako ya karatasi.",
+  ),
   "support.never": m(
     "We never ask you for a customer’s code, and never ask you to give a parcel by phone. If someone does, hang up and call the number in this app.",
     "Hatukuombi kamwe msimbo wa mteja, wala kutoa kifurushi kwa simu. Mtu akikuomba, kata simu na upige namba iliyo kwenye programu hii.",
