@@ -32,7 +32,8 @@
         "rejudge_pending_event",
         "canonical_json",
         "sign_event",
-        "read_event"
+        "read_event",
+        "judge_visit"
       ]
     },
     "runtimes": {
@@ -1290,6 +1291,57 @@
                     "alg": {},
                     "public_key": {},
                     "event_json": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "judge_visit"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["reason", "facts", "said_paid", "terms"],
+                  "properties": {
+                    "reason": {},
+                    "facts": {
+                      "type": ["object", "null"],
+                      "additionalProperties": false,
+                      "required": ["waited_ms", "calls", "has_number", "distance_m", "accuracy_m"],
+                      "properties": {
+                        "waited_ms": {},
+                        "calls": {},
+                        "has_number": {},
+                        "distance_m": {},
+                        "accuracy_m": {}
+                      }
+                    },
+                    "said_paid": {},
+                    "terms": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["wait_ms", "calls", "seller_answer_ms", "near_m"],
+                      "properties": {
+                        "wait_ms": {},
+                        "calls": {},
+                        "seller_answer_ms": {},
+                        "near_m": {}
+                      }
+                    }
                   }
                 }
               }

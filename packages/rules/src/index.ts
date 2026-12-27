@@ -6,3 +6,4 @@ export * from "./identifiers";
 export * from "./parcelFit";
 export * from "./phone";
 export * from "./trackingNumber";
+export * from "./visit";

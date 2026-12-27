@@ -33,6 +33,11 @@ To change a rule, change its vector first, watch both suites fail, then change b
 - On a runtime without Web Crypto (React Native), pass an `HmacSha256` implementation.
 - Never log a `CodeEntry`, a verifier or a device key.
 
+**Visits in vain**
+- `judge_visit` never says no to a rider for what is missing: `UNCLEAR` is for a person. Pass `null` for a distance nobody could measure, never 0.
+- `waited_ms` comes from the phone's running time, not from its clock.
+- `said_paid` is a payment claim of the recipient that the server or the phone recorded.
+
 **Custody**
 - Validate each payload before building the event, and pass `null` when it does not parse. Both languages take `1.0` as `1`, because JavaScript cannot tell them apart.
 - Present one device's events in sequence order and hold back anything after a gap.

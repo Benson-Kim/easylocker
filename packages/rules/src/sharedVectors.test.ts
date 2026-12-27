@@ -136,6 +136,12 @@ const RUNNERS: Record<string, (input: unknown) => Promise<unknown>> = {
   }>((input) =>
     rules.rejudgePendingEvent(input.event, input.receipt, toContext(input.context), input.nowMs),
   ),
+  judge_visit: runner<{
+    reason: rules.VisitReason;
+    facts: rules.VisitFacts | null;
+    saidPaid: boolean;
+    terms: rules.VisitTerms;
+  }>((input) => rules.judgeVisit(input.reason, input.facts, input.saidPaid, input.terms)),
 };
 
 const files = readdirSync(vectorDir, { recursive: true, encoding: "utf8" })

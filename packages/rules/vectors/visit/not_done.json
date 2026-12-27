@@ -1,0 +1,74 @@
+{
+  "format_version": 1,
+  "description": "The rider broke the visit off.",
+  "rule": "judge_visit",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "left early",
+      "input": {
+        "reason": "LEFT_EARLY",
+        "facts": {
+          "waited_ms": 60000,
+          "calls": 1,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "NOT_DONE",
+        "missing": ["LEFT_EARLY"]
+      }
+    },
+    {
+      "name": "left early after a long wait",
+      "input": {
+        "reason": "LEFT_EARLY",
+        "facts": {
+          "waited_ms": 480000,
+          "calls": 3,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "NOT_DONE",
+        "missing": ["LEFT_EARLY"]
+      }
+    },
+    {
+      "name": "left early, from an app that says no more",
+      "input": {
+        "reason": "LEFT_EARLY",
+        "facts": null,
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "NOT_DONE",
+        "missing": ["LEFT_EARLY"]
+      }
+    }
+  ]
+}

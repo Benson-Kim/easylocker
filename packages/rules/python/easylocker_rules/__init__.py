@@ -45,6 +45,12 @@ from easylocker_rules.signed_event import (
     read_json,
 )
 from easylocker_rules.tracking_number import generate_tracking_number, parse_tracking_number
+from easylocker_rules.visit import (
+    VisitFacts,
+    VisitJudgement,
+    VisitTerms,
+    judge_visit,
+)
 
 __all__ = [
     "GENESIS_HASH",
@@ -76,6 +82,9 @@ __all__ = [
     "Verification",
     "VerifierState",
     "VerifierStateStore",
+    "VisitFacts",
+    "VisitJudgement",
+    "VisitTerms",
     "canonical_json",
     "credential_for",
     "effective_time_ms",
@@ -84,6 +93,7 @@ __all__ = [
     "identifier_kinds",
     "judge_envelope",
     "judge_event",
+    "judge_visit",
     "make_verifier",
     "normalise_identifier",
     "normalise_phone",
