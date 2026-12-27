@@ -82,6 +82,8 @@ function useChoices({ port, online, startsWith }: NotificationChoicesProps) {
     theirs,
     picks,
     isBusy: saving.state.kind === "running",
+    /** Asking again has to be about the very same choices, or they clash with themselves. */
+    isFixed: saving.state.kind === "running" || (failure !== null && !failure.isRefusal),
     pick: (event: ChoiceEvent, choice: ConflictChoice) =>
       setPicks((before) => ({ ...before, [event]: choice })),
     keepMine: () => takeOver((event) => picks[event] !== "theirs", "edit.reloaded"),
@@ -102,7 +104,7 @@ function useChoices({ port, online, startsWith }: NotificationChoicesProps) {
 type Workflow = ReturnType<typeof useChoices>;
 
 function Rows({ workflow, online }: { workflow: Workflow; online: boolean }) {
-  const { base, mine, isBusy, set } = workflow;
+  const { base, mine, isFixed, set } = workflow;
   const { t } = useLanguage();
   if (!base || !mine) return null;
   const reachable: Record<Channel, boolean> = {
@@ -125,7 +127,7 @@ function Rows({ workflow, online }: { workflow: Workflow; online: boolean }) {
                     className={styles.channel ?? ""}
                     aria-label={t("choices.of", { channel: label, event: name })}
                     checked={mine[event][channel] && reachable[channel]}
-                    disabled={!online || isBusy || !reachable[channel]}
+                    disabled={!online || isFixed || !reachable[channel]}
                     onChange={(change) => set(event, channel, change.target.checked)}
                   >
                     {label}

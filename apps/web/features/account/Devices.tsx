@@ -48,6 +48,7 @@ export default function Devices({ port, online }: DevicesProps) {
       : format.date(lastUsedAt);
     return t("account.devices.last", { date });
   };
+  const isEnding = ending.state.kind === "running";
   const failure = ending.state.kind === "failed" ? ending.state.failure : null;
   return (
     <>
@@ -66,8 +67,8 @@ export default function Devices({ port, online }: DevicesProps) {
             </div>
             {device.isThisOne ? null : (
               <Button
-                disabled={!online}
-                loading={ending.state.kind === "running" && asked === device.id}
+                disabled={!online || (isEnding && asked !== device.id)}
+                loading={isEnding && asked === device.id}
                 aria-label={t("account.devices.signOut", { name: device.name })}
                 onClick={() => {
                   setAsked(device.id);

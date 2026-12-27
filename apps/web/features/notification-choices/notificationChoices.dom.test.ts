@@ -95,10 +95,13 @@ test("a change from another device is taken over, and one's own is kept", async 
 });
 
 test("without an answer nobody is told that it is saved", async () => {
-  save.mockRejectedValue(lost());
+  save.mockRejectedValueOnce(lost());
   open();
   await press(await box("SMS: A parcel is delivered"));
   await press(button("Save"));
   expect(await screen.findByText("We do not know if this was saved")).toBeTruthy();
   expect(screen.queryByText("Your choices are saved.")).toBeNull();
+  expect(await box("SMS: A parcel is delivered")).toHaveProperty("disabled", true);
+  await press(button("Check again"));
+  expect(save.mock.calls[1]).toEqual(save.mock.calls[0]);
 });

@@ -34,6 +34,8 @@ export default function DetailsForm({ port, account, online, startsWith }: Detai
   );
   const saving = useMutation(port.save, () => setSaid("account.saved"));
   const failure = saving.state.kind === "failed" ? saving.state.failure : null;
+  const isUnknown = failure !== null && !failure.isRefusal;
+  const isBusy = saving.state.kind === "running";
   const theirs = failure?.problem.code === "stale_version" ? port.inClash(failure.problem) : null;
   const takeOver = (keepsMine: (detail: Detail) => boolean, isKept: boolean) => {
     if (!theirs) return;
@@ -96,7 +98,7 @@ export default function DetailsForm({ port, account, online, startsWith }: Detai
               {...control}
               type={types[detail]}
               autoComplete={known[detail]}
-              disabled={!online}
+              disabled={!online || isBusy || isUnknown}
               value={detail === "phone" ? phoneInField(form.phone) : form[detail]}
               onChange={(event) => {
                 setForm((before) => ({ ...before, [detail]: event.target.value }));
@@ -115,13 +117,8 @@ export default function DetailsForm({ port, account, online, startsWith }: Detai
           }
         />
       ) : null}
-      <Button
-        type="primary"
-        htmlType="submit"
-        disabled={!online}
-        loading={saving.state.kind === "running"}
-      >
-        {t("recipients.save")}
+      <Button type="primary" htmlType="submit" disabled={!online} loading={isBusy}>
+        {t(isUnknown ? "parcel.action.checkAgain" : "recipients.save")}
       </Button>
     </form>
   );

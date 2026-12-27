@@ -115,8 +115,16 @@ export function Invitations({ port, invitations, online, onAnswered }: Invitatio
               const { id, organisationName: organisation, role } = invitation;
               const isThis = asked?.invitation.id === id;
               /** Asking again has to be about the very same answer. */
+              const isAskedAgain = (accepts: boolean) =>
+                isUnknown && isThis && asked.accepts === accepts;
               const isFixed = (accepts: boolean) =>
-                !online || isBusy || (isUnknown && !(isThis && asked.accepts === accepts));
+                !online || isBusy || (isUnknown && !isAskedAgain(accepts));
+              const named = (accepts: boolean) =>
+                isAskedAgain(accepts)
+                  ? undefined
+                  : t(accepts ? "invitation.accept.named" : "invitation.decline.named", {
+                      organisation,
+                    });
               return (
                 <li key={id} className={styles.invitation}>
                   <p className={styles.words}>
@@ -128,18 +136,19 @@ export function Invitations({ port, invitations, online, onAnswered }: Invitatio
                       type="primary"
                       disabled={isFixed(true)}
                       loading={isBusy && isThis && asked.accepts}
-                      aria-label={t("invitation.accept.named", { organisation })}
+                      aria-label={named(true)}
                       onClick={() => answer(invitation, true)}
                     >
-                      {t("invitation.accept")}
+                      {t(isAskedAgain(true) ? "parcel.action.checkAgain" : "invitation.accept")}
                     </Button>
                     <Button
+                      type={isAskedAgain(false) ? "primary" : "default"}
                       disabled={isFixed(false)}
                       loading={isBusy && isThis && !asked.accepts}
-                      aria-label={t("invitation.decline.named", { organisation })}
+                      aria-label={named(false)}
                       onClick={() => answer(invitation, false)}
                     >
-                      {t("invitation.decline")}
+                      {t(isAskedAgain(false) ? "parcel.action.checkAgain" : "invitation.decline")}
                     </Button>
                   </div>
                 </li>
