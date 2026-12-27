@@ -962,6 +962,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "declared_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared Value"
+          },
           "destination_kind": {
             "enum": [
               "DOOR",
@@ -987,6 +998,16 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "liability_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__features__parcels__router__views__LiabilityCap"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pay_on_delivery": {
             "title": "Pay On Delivery",
@@ -1086,9 +1107,77 @@
           "pay_on_delivery_available",
           "pickup_area",
           "drop_off_location_id",
-          "contents_check_required"
+          "contents_check_required",
+          "declared_value",
+          "liability_cap"
         ],
         "title": "BookingReceipt",
+        "type": "object"
+      },
+      "CallView": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nobody gave one. Go on to the next.",
+            "title": "Phone"
+          },
+          "who": {
+            "enum": [
+              "RIDER",
+              "NAMED_PERSON",
+              "CARRIER",
+              "EMERGENCY"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "name",
+          "phone"
+        ],
+        "title": "CallView",
+        "type": "object"
+      },
+      "CallsView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/CallView"
+            },
+            "title": "Calls",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "calls"
+        ],
+        "title": "CallsView",
         "type": "object"
       },
       "Cancellation": {
@@ -1330,6 +1419,30 @@
           "parcels"
         ],
         "title": "CodesForDevice",
+        "type": "object"
+      },
+      "ColleagueAsked": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "colleague_name": {
+            "title": "Colleague Name",
+            "type": "string"
+          },
+          "parcels": {
+            "title": "Parcels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "colleague_name",
+          "parcels"
+        ],
+        "title": "ColleagueAsked",
         "type": "object"
       },
       "CollectionAddressView": {
@@ -2211,6 +2324,52 @@
           "status": {
             "$ref": "#/components/schemas/DeviceStatus"
           },
+          "suspended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended At"
+          },
+          "suspended_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the server did it.",
+            "title": "Suspended By"
+          },
+          "suspension_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspension Note"
+          },
+          "suspension_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuspensionReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "user_id": {
             "anyOf": [
               {
@@ -2259,6 +2418,10 @@
           "revoked_at",
           "revocation_reason",
           "revoked_at_sequence",
+          "suspended_at",
+          "suspension_reason",
+          "suspension_note",
+          "suspended_by",
           "flagged_at",
           "flag_reason",
           "created_at"
@@ -2510,6 +2673,52 @@
           "status": {
             "$ref": "#/components/schemas/DeviceStatus"
           },
+          "suspended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended At"
+          },
+          "suspended_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the server did it.",
+            "title": "Suspended By"
+          },
+          "suspension_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspension Note"
+          },
+          "suspension_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuspensionReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "user_id": {
             "anyOf": [
               {
@@ -2559,6 +2768,10 @@
           "revoked_at",
           "revocation_reason",
           "revoked_at_sequence",
+          "suspended_at",
+          "suspension_reason",
+          "suspension_note",
+          "suspended_by",
           "flagged_at",
           "flag_reason",
           "created_at"
@@ -2738,6 +2951,89 @@
         "title": "DocumentView",
         "type": "object"
       },
+      "EmergencyContact": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ],
+        "title": "EmergencyContact",
+        "type": "object"
+      },
+      "EmergencyContactChange": {
+        "additionalProperties": false,
+        "properties": {
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmergencyContact"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null takes it back."
+          }
+        },
+        "required": [
+          "contact"
+        ],
+        "title": "EmergencyContactChange",
+        "type": "object"
+      },
+      "EmergencyContactView": {
+        "description": "What the person typed about somebody else. Nobody but them sees it here.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "as_of",
+          "name",
+          "phone"
+        ],
+        "title": "EmergencyContactView",
+        "type": "object"
+      },
       "ErrorBody": {
         "properties": {
           "error": {
@@ -2904,6 +3200,19 @@
             ],
             "title": "Parcel Id"
           },
+          "person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whom it is about: hear them, fetch what they have, or find them. What they have by the record is in `GET /parcels?held_by_rider=`.",
+            "title": "Person Id"
+          },
           "resolution": {
             "anyOf": [
               {
@@ -2985,6 +3294,7 @@
           "resolved_by",
           "resolved_at",
           "due_at",
+          "person_id",
           "created_at"
         ],
         "title": "ExceptionItem",
@@ -3010,7 +3320,10 @@
           "collected_after_cancel",
           "code_locked",
           "standing_still",
-          "message_not_delivered"
+          "message_not_delivered",
+          "phone_on_hold",
+          "left_with_parcels",
+          "rider_silent"
         ],
         "title": "ExceptionKind",
         "type": "string"
@@ -3173,6 +3486,19 @@
             ],
             "title": "Parcel Id"
           },
+          "person_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whom it is about: hear them, fetch what they have, or find them. What they have by the record is in `GET /parcels?held_by_rider=`.",
+            "title": "Person Id"
+          },
           "resolution": {
             "anyOf": [
               {
@@ -3255,6 +3581,7 @@
           "resolved_by",
           "resolved_at",
           "due_at",
+          "person_id",
           "created_at",
           "events"
         ],
@@ -3819,6 +4146,7 @@
           "place_back",
           "code_for_pick_up",
           "code_for_return",
+          "code_for_hand_on",
           "late_to_buyers",
           "payment_asked",
           "payment_reminder",
@@ -3828,7 +4156,9 @@
           "sign_in_code",
           "password_changed",
           "email_not_accepted",
-          "till_changed"
+          "till_changed",
+          "phone_on_hold",
+          "terms_will_change"
         ],
         "title": "Kind",
         "type": "string"
@@ -5373,6 +5703,37 @@
         "title": "NewTill",
         "type": "object"
       },
+      "NextTermsItem": {
+        "properties": {
+          "agreed": {
+            "$ref": "#/components/schemas/AgreedTermsItem"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "proposed_by": {
+            "format": "uuid",
+            "title": "Proposed By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agreed",
+          "proposed_by",
+          "approved_by"
+        ],
+        "title": "NextTermsItem",
+        "type": "object"
+      },
       "NotOffered": {
         "enum": [
           "no_rate",
@@ -6195,6 +6556,17 @@
             "title": "Id",
             "type": "string"
           },
+          "liability_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__features__parcels__router__views__LiabilityCap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As the quote said. Null on a parcel booked before this was kept."
+          },
           "pay_on_delivery": {
             "title": "Pay On Delivery",
             "type": "string"
@@ -6387,6 +6759,7 @@
           "declared_value",
           "destination",
           "price",
+          "liability_cap",
           "pay_on_delivery",
           "pay_on_delivery_status",
           "pay_on_delivery_available",
@@ -7860,6 +8233,17 @@
             "title": "Location Id",
             "type": "string"
           },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextTermsItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was proposed. It starts on its day once a second person approved it."
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -7870,7 +8254,8 @@
           "id",
           "location_id",
           "version",
-          "agreed"
+          "agreed",
+          "next"
         ],
         "title": "PointTermsView",
         "type": "object"
@@ -8250,6 +8635,10 @@
             "title": "As Of",
             "type": "string"
           },
+          "liability_cap": {
+            "$ref": "#/components/schemas/app__features__pricing__router__LiabilityCap",
+            "description": "The most we pay for one lost or damaged parcel. A booking made with this quote keeps it."
+          },
           "missing": {
             "items": {
               "$ref": "#/components/schemas/MissingOptionItem"
@@ -8275,7 +8664,8 @@
           "as_of",
           "quote_id",
           "options",
-          "missing"
+          "missing",
+          "liability_cap"
         ],
         "title": "QuoteView",
         "type": "object"
@@ -10837,6 +11227,11 @@
             "title": "Delivered",
             "type": "integer"
           },
+          "has_a_provider": {
+            "description": "False when this server was given none: then nothing is sent and no report is taken.",
+            "title": "Has A Provider",
+            "type": "boolean"
+          },
           "judged": {
             "title": "Judged",
             "type": "integer"
@@ -10897,11 +11292,65 @@
           "judged",
           "slow",
           "nothing_gets_out_since",
+          "has_a_provider",
           "support_phone_is_set",
           "routes"
         ],
         "title": "SummaryView",
         "type": "object"
+      },
+      "SuspendDevice": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "description": "What happened. The person can ask.",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "LOST",
+              "STOLEN",
+              "THEFT",
+              "WRONG_RECORDS",
+              "COMPLAINT",
+              "SAFETY",
+              "OTHER"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason",
+          "note"
+        ],
+        "title": "SuspendDevice",
+        "type": "object"
+      },
+      "SuspensionReason": {
+        "description": "Why a device is on hold. LEFT is what the server writes when its person's work ended.",
+        "enum": [
+          "LOST",
+          "STOLEN",
+          "THEFT",
+          "WRONG_RECORDS",
+          "COMPLAINT",
+          "SAFETY",
+          "OTHER",
+          "LEFT"
+        ],
+        "title": "SuspensionReason",
+        "type": "string"
       },
       "TaxNumber": {
         "additionalProperties": false,
@@ -10986,6 +11435,22 @@
           "effective_from"
         ],
         "title": "TermsReplacement",
+        "type": "object"
+      },
+      "TermsVersion": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "TermsVersion",
         "type": "object"
       },
       "TillView": {
@@ -11295,6 +11760,25 @@
         "title": "LocationView",
         "type": "object"
       },
+      "app__features__parcels__router__views__LiabilityCap": {
+        "description": "The most we pay when the parcel is lost or damaged, also when a higher value was declared.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "LiabilityCap",
+        "type": "object"
+      },
       "app__features__parcels__router__views__LocationView": {
         "properties": {
           "accepts_parcels": {
@@ -11346,6 +11830,24 @@
           "opening_hours"
         ],
         "title": "LocationView",
+        "type": "object"
+      },
+      "app__features__pricing__router__LiabilityCap": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "LiabilityCap",
         "type": "object"
       }
     },
@@ -11541,6 +12043,141 @@
         "summary": "Resend",
         "tags": [
           "access grants"
+        ]
+      }
+    },
+    "/account/emergency-contact": {
+      "get": {
+        "operationId": "read_emergency_contact_account_emergency_contact_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyContactView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Emergency Contact",
+        "tags": [
+          "account"
+        ]
+      },
+      "put": {
+        "description": "Whom we call when you fall silent at work and do not answer. It is used for nothing else,\nand only shown to who looks for you then. Tell them that you named them.",
+        "operationId": "set_emergency_contact_account_emergency_contact_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmergencyContactChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyContactView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Set Emergency Contact",
+        "tags": [
+          "account"
         ]
       }
     },
@@ -13175,6 +13812,75 @@
         ]
       }
     },
+    "/custody-exceptions/{exception_id}/calls": {
+      "get": {
+        "description": "For a rider who fell silent: whom to call, in this order, until somebody has heard of them.\nThe person they named is for this and nothing else. Who read it is written down.",
+        "operationId": "read_whom_to_call_custody_exceptions__exception_id__calls_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exception_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exception Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Whom To Call",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
     "/custody-exceptions/{exception_id}/escalate": {
       "post": {
         "operationId": "escalate_exception_custody_exceptions__exception_id__escalate_post",
@@ -13916,6 +14622,118 @@
         ]
       }
     },
+    "/device-hand-ons": {
+      "post": {
+        "description": "A rider gives parcels to a colleague of the same organisation. The colleague is sent one\ncode, and how many parcels it is for. They count them and say the code. The giver's phone gets\nwhat it checks the code with from `/device-grants`, and records a hand-off for each parcel.\nAsking again ends the code from before. `not_a_colleague` for every other number.",
+        "operationId": "ask_colleague_device_hand_ons_post",
+        "parameters": [
+          {
+            "description": "Over 'easylocker/device-request/v1', a new line, 'hand-on', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+            "in": "header",
+            "name": "device-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Over 'easylocker/device-request/v1', a new line, 'hand-on', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+              "title": "Device-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "colleague_phone": {
+                    "maxLength": 30,
+                    "minLength": 1,
+                    "title": "Colleague Phone",
+                    "type": "string"
+                  },
+                  "device_id": {
+                    "format": "uuid",
+                    "title": "Device Id",
+                    "type": "string"
+                  },
+                  "parcel_ids": {
+                    "items": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "title": "Parcel Ids",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "device_id",
+                  "colleague_phone",
+                  "parcel_ids"
+                ],
+                "title": "HandOnAsked",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ColleagueAsked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Ask Colleague",
+        "tags": [
+          "access grants"
+        ]
+      }
+    },
     "/devices": {
       "get": {
         "operationId": "list_devices_devices_get",
@@ -14406,6 +15224,7 @@
     },
     "/devices/{device_id}/reactivate": {
       "post": {
+        "description": "By one person, who is recorded, and never by whoever uses the phone. After `STOLEN` and\n`THEFT` it takes somebody else than who put it on hold (`second_person_needed`). Refused with\n`work_ended` when the person has no role there any more.",
         "operationId": "reactivate_device_devices__device_id__reactivate_post",
         "parameters": [
           {
@@ -14587,6 +15406,7 @@
     },
     "/devices/{device_id}/suspend": {
       "post": {
+        "description": "One person can do it. The person who uses it is told, and has to be heard within a day. A\nphone in the wrong hands also loses its codes. What it recorded and sends later is kept for\nsupport to look at.",
         "operationId": "suspend_device_devices__device_id__suspend_post",
         "parameters": [
           {
@@ -14616,7 +15436,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeviceStep"
+                "$ref": "#/components/schemas/SuspendDevice"
               }
             }
           },
@@ -16238,6 +17058,7 @@
         ]
       },
       "put": {
+        "description": "Before a location opens, these are its terms at once. Later they are only proposed, as\n`next`, until somebody else approves them. Terms that are worse for the shop start\n`points.terms_notice_days` after that at the earliest, else `terms_notice_too_short`. A new\nproposal takes the place of the one before.",
         "operationId": "replace_terms_locations__location_id__terms_put",
         "parameters": [
           {
@@ -16321,6 +17142,188 @@
           }
         ],
         "summary": "Replace Terms",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/locations/{location_id}/terms/approve": {
+      "post": {
+        "description": "Never by whoever proposed them (`second_person_needed`). The people of the shop are told.",
+        "operationId": "approve_terms_locations__location_id__terms_approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointTermsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Approve Terms",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/locations/{location_id}/terms/withdraw": {
+      "post": {
+        "description": "The terms in force stay as they are.",
+        "operationId": "withdraw_terms_locations__location_id__terms_withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointTermsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Withdraw Terms",
         "tags": [
           "locations"
         ]
@@ -17285,6 +18288,25 @@
               "default": false,
               "title": "Needs Attention",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "What this rider has now, by the record.",
+            "in": "query",
+            "name": "held_by_rider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What this rider has now, by the record.",
+              "title": "Held By Rider"
             }
           }
         ],

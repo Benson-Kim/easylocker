@@ -22,6 +22,7 @@ from app.features.custody.commands.correcting import Correcting
 from app.features.custody.commands.intake import Placed, ReceiveBatch
 from app.features.custody.commands.movements import Movements
 from app.features.custody.commands.support import SupportCommands
+from app.features.custody.domain.exception import ExceptionKind
 from app.features.custody.domain.log import Entry
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import (
@@ -33,13 +34,16 @@ from app.features.custody.ports import (
     PaperCodes,
     Parcels,
     RulesInForce,
+    ToCall,
     TwoPeople,
     Watched,
+    WatchedPeople,
 )
 from app.features.custody.queries import (
     ExceptionQueries,
     SyncQueries,
     open_tasks_about_parcels,
+    open_tasks_about_people,
     parcels_to_recheck,
     unconfirmed_since,
 )
@@ -48,8 +52,10 @@ from app.features.devices.queries import KnownDevices
 from app.features.devices.wiring import device_logs
 from app.features.settings.queries import SqlSettingValues
 from app.shared.clock import Clock
+from app.shared.errors import NotFound
 from app.shared.jobs import Job, job_context
 from app.shared.logs import log_event
+from app.shared.ports import AuditRecord, Subject
 from app.shared.uow import Transactions, UnitOfWork
 
 logger = logging.getLogger(__name__)
@@ -72,6 +78,7 @@ class CustodyPartners:
     two_people: Callable[[UnitOfWork], TwoPeople]
     holders: Callable[[Session, datetime], KnownHolders]
     watched: Callable[[Session, datetime], Watched]
+    people: Callable[[UnitOfWork], WatchedPeople]
 
 
 @dataclass(frozen=True)
@@ -199,8 +206,25 @@ def alerts(uow: UnitOfWork, partners: CustodyPartners) -> Alerts:
         SqlExceptions(session),
         partners.grants(uow),
         partners.watched(session, uow.context.now()),
+        partners.people(uow),
         _rules(uow),
     )
+
+
+def whom_to_call(
+    uow: UnitOfWork, partners: CustodyPartners, exception_id: UUID
+) -> Sequence[ToCall]:
+    """Private numbers, so it is written down who saw them, and only while the rider is missed."""
+    CustodyPolicy().resolve_exceptions(uow.context.actor)
+    found = SqlExceptions(uow.session).lock(exception_id)
+    is_open = found is not None and found.resolved_at is None
+    if found is None or not is_open or found.kind is not ExceptionKind.RIDER_SILENT:
+        raise NotFound("There is nobody to call for this.")
+    if found.person_id is None:
+        raise NotFound("There is nobody to call for this.")
+    subject = Subject("custody_exception", exception_id)
+    uow.audit.record(AuditRecord("custody_exception.numbers_shown", subject, {}))
+    return partners.people(uow).to_call(found.person_id)
 
 
 def exception_queries(session: Session) -> ExceptionQueries:
@@ -258,6 +282,21 @@ def judge_waiting(in_one: InOneTransaction, partners: CustodyPartners, device_id
     return JUDGED_AT_ONCE
 
 
+def _tasks_about_people(uow: UnitOfWork) -> list[UUID]:
+    found: list[UUID] = []
+    while page := open_tasks_about_people(uow.session, found[-1] if found else None, DUE_AT_ONCE):
+        found += page
+    return found
+
+
+def _look_at_person(partners: CustodyPartners, exception_id: UUID, uow: UnitOfWork) -> int:
+    return alerts(uow, partners).look_at_person(exception_id)
+
+
+def _miss(partners: CustodyPartners, person_id: UUID, uow: UnitOfWork) -> int:
+    return alerts(uow, partners).rider_silent(person_id)
+
+
 def custody_jobs(partners: CustodyPartners) -> list[Job]:
 
     def judge(transactions: Transactions, clock: Clock) -> int:
@@ -307,6 +346,10 @@ def custody_jobs(partners: CustodyPartners) -> list[Job]:
             still = list(partners.watched(session, clock.now()).standing_still())
         for exception_id in open_now:
             settled += in_one(partial(_settle, partners, exception_id))
+        for exception_id in in_one(_tasks_about_people):
+            settled += in_one(partial(_look_at_person, partners, exception_id))
+        for person_id in in_one(lambda uow: list(partners.people(uow).silent())):
+            settled += in_one(partial(_miss, partners, person_id))
         for parcel_id, status in still:
             settled += in_one(partial(_raise, partners, parcel_id, status))
         return settled

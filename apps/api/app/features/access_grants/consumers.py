@@ -1,7 +1,12 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from app.features.access_grants.events import CODE_LOCKED, CODE_READY, GRANTS_NEEDED
+from app.features.access_grants.events import (
+    CODE_LOCKED,
+    CODE_READY,
+    GRANTS_NEEDED,
+    HAND_ON_READY,
+)
 from app.features.access_grants.ports import CodeNotifier
 from app.features.access_grants.queries import locked_since
 from app.features.access_grants.wiring import AccessGrantTools, issuing
@@ -29,6 +34,12 @@ def access_grant_consumers(delivery: Callable[[], GrantDelivery]) -> list[Consum
         with work.unit_of_work() as uow:
             delivery().notifier(uow).code_ready(message.subject.id, event_id=message.id)
 
+    def send_bundle(message: Message, work: Work) -> None:
+        if message.subject is None:
+            raise PermanentFailure("parcels to hand on are named")
+        with work.unit_of_work() as uow:
+            delivery().notifier(uow).bundle_ready(message.subject.id, event_id=message.id)
+
     def tell_locked(message: Message, work: Work) -> None:
         """Nothing is said once another code was made."""
         if message.subject is None:
@@ -46,5 +57,6 @@ def access_grant_consumers(delivery: Callable[[], GrantDelivery]) -> list[Consum
             prepare=delivery,
         ),
         Consumer("access_grants.send_code", (CODE_READY,), send_code, lane=Lane.CODE),
+        Consumer("access_grants.send_bundle", (HAND_ON_READY,), send_bundle, lane=Lane.CODE),
         Consumer("access_grants.tell_locked", (CODE_LOCKED,), tell_locked, lane=Lane.MESSAGE),
     ]

@@ -34,6 +34,7 @@ class Kind(str, Enum):
 
     CODE_FOR_PICK_UP = "code_for_pick_up"
     CODE_FOR_RETURN = "code_for_return"
+    CODE_FOR_HAND_ON = "code_for_hand_on"
     LATE_TO_BUYERS = "late_to_buyers"
     PAYMENT_ASKED = "payment_asked"
     PAYMENT_REMINDER = "payment_reminder"
@@ -45,6 +46,8 @@ class Kind(str, Enum):
     PASSWORD_CHANGED = "password_changed"  # noqa: S105
     EMAIL_NOT_ACCEPTED = "email_not_accepted"
     TILL_CHANGED = "till_changed"
+    PHONE_ON_HOLD = "phone_on_hold"
+    TERMS_WILL_CHANGE = "terms_will_change"
 
 
 CODES = frozenset(
@@ -54,6 +57,7 @@ CODES = frozenset(
         Kind.CODE_REPLACED,
         Kind.CODE_FOR_PICK_UP,
         Kind.CODE_FOR_RETURN,
+        Kind.CODE_FOR_HAND_ON,
         Kind.SIGN_IN_CODE,
     }
 )
@@ -74,6 +78,7 @@ CAN_WAIT = frozenset(
         Kind.PLACE_BACK,
         Kind.SEALED,
         Kind.REFUSED_BY_BUYER,
+        Kind.TERMS_WILL_CHANGE,
     }
 )
 """Nobody stands at a counter for these, so they do not wake anybody."""

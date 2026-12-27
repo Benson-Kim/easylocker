@@ -13,7 +13,7 @@ from app.partners.organisations import (
     RegisteredSellers,
     RidersAndPlaces,
 )
-from app.partners.watching import WatchedParcels
+from app.partners.watching import WatchedParcels, WatchedRiders
 
 
 def _always(partner: Any) -> Any:
@@ -53,4 +53,5 @@ def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
         two_people=ApprovedDecisions,
         holders=RidersAndPlaces,
         watched=WatchedParcels,
+        people=WatchedRiders,
     )

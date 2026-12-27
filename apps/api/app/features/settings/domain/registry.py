@@ -133,6 +133,14 @@ DELIVERY_ATTEMPT_LIMIT = SettingKey(
     3,
     in_use=True,
 )
+DELIVERY_LEFT_EARLY_COUNTS = SettingKey(
+    "delivery.left_early_counts",
+    "Whether a visit that the rider broke off, for rain or for want of time, uses up a try of the"
+    " recipient.",
+    Switch(),
+    False,
+    in_use=True,
+)
 DELIVERY_HOURS_BETWEEN_ATTEMPTS = SettingKey(
     "delivery.hours_between_attempts",
     "Failed visits less than this apart count as one.",
@@ -146,6 +154,14 @@ DELIVERY_REFUSED_GOES_BACK_MINUTES = SettingKey(
     " never refused it. Then its way back is planned.",
     WholeNumber(0, 1440),
     60,
+    in_use=True,
+)
+LIABILITY_CAP_AMOUNT = SettingKey(
+    "liability.cap_amount",
+    "The most paid for one lost or damaged parcel, in the quote currency. A parcel keeps the limit"
+    " its quote named.",
+    Amount(),
+    "5000.00",
     in_use=True,
 )
 LOCATIONS_INTERIM_ACTIVATION = SettingKey(
@@ -341,6 +357,13 @@ SELLERS_STAFFED_FIRST_PARCELS = SettingKey(
     PER_ORGANISATION,
     in_use=True,
 )
+GRANTS_HAND_ON_MINUTES = SettingKey(
+    "grants.hand_on_minutes",
+    "How long a rider's code to take parcels over from a colleague works.",
+    WholeNumber(5, 24 * 60),
+    120,
+    in_use=True,
+)
 GRANTS_LOCKED_ANSWER_MINUTES = SettingKey(
     "grants.locked_answer_minutes",
     "How long support has to call a recipient whose code was locked by wrong tries.",
@@ -355,11 +378,54 @@ GRANTS_LOCKED_HOLDS_HOURS = SettingKey(
     72,
     in_use=True,
 )
-WATCH_ON_THE_WAY_HOURS = SettingKey(
-    "watch.on_the_way_hours",
-    "How long nothing may happen to a parcel with a rider before somebody gets it as a task.",
-    WholeNumber(1, 24 * 90),
-    48,
+POINTS_TERMS_NOTICE_DAYS = SettingKey(
+    "points.terms_notice_days",
+    "How long before a shop hears of new terms that are worse for it.",
+    WholeNumber(0, 365),
+    30,
+    in_use=True,
+)
+RIDERS_EXPECTED_HAND_OFF_HOURS = SettingKey(
+    "riders.expected_hand_off_hours",
+    "By when a rider is expected to hand on what they took last. It stands in for a planned time"
+    " until routes are planned.",
+    WholeNumber(1, 72),
+    6,
+    in_use=True,
+)
+RIDERS_CALL_AFTER_MINUTES = SettingKey(
+    "riders.call_after_minutes",
+    "How long after the last expected hand-off a rider who has not been heard of is called.",
+    WholeNumber(5, 24 * 60),
+    45,
+    in_use=True,
+)
+RIDERS_CALL_WITHIN_MINUTES = SettingKey(
+    "riders.call_within_minutes",
+    "How long somebody has to take up a silent rider before it is escalated.",
+    WholeNumber(1, 24 * 60),
+    15,
+    in_use=True,
+)
+RIDERS_EMERGENCY_NUMBER = SettingKey(
+    "riders.emergency_number",
+    "The public emergency number to call last for a silent rider.",
+    WholeNumber(100, 999_999),
+    999,
+    in_use=True,
+)
+DEVICES_HEAR_WITHIN_HOURS = SettingKey(
+    "devices.hear_within_hours",
+    "How soon a person whose phone was put on hold has to be heard.",
+    WholeNumber(1, 24 * 7),
+    24,
+    in_use=True,
+)
+WATCH_LATE_HOURS = SettingKey(
+    "watch.late_hours",
+    "How long after the expected hand-off a parcel with a rider becomes a task.",
+    WholeNumber(0, 24 * 30),
+    4,
     in_use=True,
 )
 WATCH_AT_HUB_HOURS = SettingKey(
@@ -514,6 +580,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     BOOKINGS_PREPAY_REFUSALS_PER_DAY,
     CAPACITY_RESERVATION_HOURS,
     DELIVERY_ATTEMPT_LIMIT,
+    DELIVERY_LEFT_EARLY_COUNTS,
     DELIVERY_REFUSED_GOES_BACK_MINUTES,
     DELIVERY_HOURS_BETWEEN_ATTEMPTS,
     LOCATIONS_INTERIM_ACTIVATION,
@@ -545,9 +612,16 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         6,
     ),
     GRANTS_LOCATION_WRONG_TRIES,
+    GRANTS_HAND_ON_MINUTES,
     GRANTS_LOCKED_ANSWER_MINUTES,
     GRANTS_LOCKED_HOLDS_HOURS,
-    WATCH_ON_THE_WAY_HOURS,
+    DEVICES_HEAR_WITHIN_HOURS,
+    POINTS_TERMS_NOTICE_DAYS,
+    RIDERS_CALL_AFTER_MINUTES,
+    RIDERS_CALL_WITHIN_MINUTES,
+    RIDERS_EMERGENCY_NUMBER,
+    RIDERS_EXPECTED_HAND_OFF_HOURS,
+    WATCH_LATE_HOURS,
     WATCH_AT_HUB_HOURS,
     WATCH_EXPIRED_HOURS,
     WATCH_RETURNING_HOURS,
@@ -561,12 +635,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     GRANTS_SECOND_PERSON_ABOVE_VALUE,
     GRANTS_SOURCE_WRONG_TRIES,
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
-    SettingKey(
-        "liability.cap_amount",
-        "The most paid for one lost or damaged parcel, in the quote currency.",
-        Amount(),
-        "5000.00",
-    ),
+    LIABILITY_CAP_AMOUNT,
     SettingKey(
         "locations.offline_after_minutes",
         "How long after its last contact a location is shown as offline.",

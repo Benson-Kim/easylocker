@@ -31,6 +31,11 @@ class OpenedCodes:
         if ready is not None:
             self._inbox.send(ready, message_id=event_id)
 
+    def bundle_ready(self, bundle: UUID, *, event_id: UUID) -> None:
+        ready = delivering(self._uow, self._tools).message_for_bundle(bundle)
+        if ready is not None:
+            self._inbox.send(ready, message_id=event_id)
+
     def locked(self, parcel_id: UUID, *, event_id: UUID) -> None:
         self._inbox.tell_locked(parcel_id, message_id=event_id)
 

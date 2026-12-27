@@ -59,7 +59,7 @@ class Telling:
         send_due(self._outbox, message, now + CALLER_TRIES_FOR if caller_sends else None)
         return message.id
 
-    def tell_code(self, kind: Kind, about: About, event_id: UUID, *, first_only: bool) -> bool:
+    def tell_code(self, kind: Kind, about: About, event_id: UUID) -> bool:
         """The first message with this code has a key of its own, so two causes at once send it
         once. A later wish is one more message with the same code."""
         if about.grant_id is None:
@@ -68,7 +68,7 @@ class Telling:
         key = f"code:{about.grant_id}:{about.person_id or 'recipient'}"
         if before is not None:
             soon = self._context.now() - before.created_at < SAME_REQUEST
-            if first_only or before.is_waiting or (soon and not before.has_failed):
+            if before.is_waiting or (soon and not before.has_failed):
                 return False
             key = f"{key}:{event_id}"
         return self.tell(Draft(key, kind, about)) is not None

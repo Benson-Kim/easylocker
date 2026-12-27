@@ -1,5 +1,5 @@
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, TypeVar
 from uuid import UUID
@@ -35,6 +35,7 @@ from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.secret import Secret
 from app.shared.tenancy import Reach, within
+from easylocker_rules import normalise_phone
 
 MOST_SHOWN = 50
 Owned = TypeVar("Owned", DocumentRow, OrganisationDecisionRow)
@@ -473,3 +474,50 @@ def seller_standing(database: Database, organisation_id: UUID) -> SellerStanding
     newest = select(func.max(OrganisationDecisionRow.created_at))
     since = database.scalar(within(newest, OrganisationDecisionRow, allowed))
     return SellerStanding(since if status == OrganisationStatus.ACTIVE.value else None)
+
+
+@dataclass(frozen=True)
+class ContactCard:
+    name: str = field(repr=False)
+    phone: str | None = field(repr=False)
+
+
+def person_card(database: Database, user_id: UUID) -> ContactCard | None:
+    found = database.execute(
+        within(select(UserRow.full_name, UserRow.phone), UserRow, UserRow.id == user_id)
+    ).one_or_none()
+    return ContactCard(found.full_name, found.phone) if found else None
+
+
+def organisation_card(database: Database, organisation_id: UUID) -> ContactCard | None:
+    row = OrganisationRow
+    found = database.execute(
+        within(select(row.name, row.phone), row, row.id == organisation_id)
+    ).one_or_none()
+    return ContactCard(found.name, found.phone) if found else None
+
+
+def rider_with_phone(
+    database: Database, organisation_id: UUID, phone: str
+) -> tuple[UUID, str] | None:
+    """Only a rider who works for this organisation now."""
+    number = normalise_phone(phone, "KE")
+    if number is None:
+        return None
+    mine = within(select(UserRow.id, UserRow.full_name), UserRow, UserRow.phone == number)
+    found = database.execute(mine).one_or_none()
+    if found is None:
+        return None
+    riders = (
+        select(MemberRow.id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .where(
+            RoleRow.key == Role.RIDER.value,
+            MemberRow.status == MemberStatus.ACTIVE.value,
+            MemberRow.user_id == found.id,
+        )
+    )
+    works_here = within(riders, MemberRow, Scope.organisation(organisation_id))
+    if database.scalar(works_here.limit(1)) is None:
+        return None
+    return found.id, found.full_name

@@ -1,7 +1,7 @@
 from collections.abc import Collection, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID
 
 from app.features.custody.domain.chain import AccessRecord, ChainLink
@@ -34,6 +34,8 @@ class CustodyRules:
     unconfirmed_alert: timedelta
     decide_within: timedelta
     answer_locked_within: timedelta
+    hear_within: timedelta
+    call_rider_within: timedelta
 
 
 @dataclass(frozen=True)
@@ -167,6 +169,33 @@ class Watched(Protocol):
         did."""
 
 
+@dataclass(frozen=True)
+class ToCall:
+    """In the order in which to call. A name or a number that nobody gave is None."""
+
+    who: Literal["RIDER", "NAMED_PERSON", "CARRIER", "EMERGENCY"]
+    name: str | None = field(repr=False)
+    phone: str | None = field(repr=False)
+
+
+class WatchedPeople(Protocol):
+    """Riders, and what they have by the record."""
+
+    def silent(self) -> Iterator[UUID]:
+        """Riders with parcels, who were expected to hand them on by now, and whose phones were
+        not heard of since."""
+
+    def is_silent(self, person_id: UUID) -> bool: ...
+
+    def heard_of(self, person_id: UUID) -> datetime:
+        """The last sign of their phones, or the last time something they have moved."""
+
+    def has_parcels(self, person_id: UUID, organisation_id: UUID | None = None) -> bool:
+        """Of any carrier, or those they carry for this one."""
+
+    def to_call(self, person_id: UUID) -> Sequence[ToCall]: ...
+
+
 class PaperCodes(Protocol):
     def is_printed(self, code: str, handover_id: UUID, parcel_id: UUID) -> bool:
         """Whether a manifest carries this code for this parcel on this hand-off."""
@@ -242,6 +271,12 @@ class Exceptions(Protocol):
 
     def raised_since(self, parcel_id: UUID, kind: ExceptionKind, moment: datetime) -> bool:
         """Whether there was one of this kind about the parcel, resolved or not."""
+
+    def raised_about(self, person_id: UUID, kind: ExceptionKind, moment: datetime) -> bool:
+        """Whether there was one of this kind about the person, resolved or not."""
+
+    def open_about_device(self, device_id: UUID, kind: ExceptionKind) -> CustodyException | None:
+        """Locks it."""
 
     def lock_gap(self, device_id: UUID, first_missing: int) -> CustodyException | None: ...
 

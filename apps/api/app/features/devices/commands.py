@@ -5,6 +5,7 @@ from uuid import UUID
 
 from app.features.devices.domain import (
     CHOSEN_REASONS,
+    IN_WRONG_HANDS,
     Device,
     DeviceKey,
     DeviceKind,
@@ -13,11 +14,18 @@ from app.features.devices.domain import (
     Purpose,
     Replacement,
     RevocationReason,
+    Suspension,
+    SuspensionReason,
     request_message,
 )
-from app.features.devices.events import DEVICE_KEY_LOST, DEVICE_REVOKED
+from app.features.devices.events import (
+    DEVICE_KEY_LOST,
+    DEVICE_REACTIVATED,
+    DEVICE_REVOKED,
+    DEVICE_SUSPENDED,
+)
 from app.features.devices.policy import DevicePolicy
-from app.features.devices.ports import Devices, Sites, VerifierKeys
+from app.features.devices.ports import Devices, People, Sites, VerifierKeys
 from app.shared.errors import (
     Conflict,
     NotFound,
@@ -29,6 +37,8 @@ from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
 from app.shared.secret import Secret
+
+WORK_ENDED = "Their work here ended."
 
 __all__ = [
     "Device",
@@ -77,6 +87,36 @@ class Paired:
     verifier: Secret
 
 
+class DeviceJournal:
+    """Keeps a changed device and writes down what was done to it."""
+
+    def __init__(self, devices: Devices, audit: AuditTrail, outbox: Outbox) -> None:
+        self._devices = devices
+        self._audit = audit
+        self._outbox = outbox
+
+    def saved(self, action: str, device: Device, before: int) -> None:
+        self._devices.save(device, before)
+        self.record(action, device)
+        held = device.suspension
+        if action == "device.suspended" and held is not None:
+            person = device.owner.user_id or device.registered_by
+            self._outbox.enqueue(
+                DEVICE_SUSPENDED,
+                {
+                    "reason": held.reason.value,
+                    "person_id": str(person),
+                    "organisation_id": str(device.owner.organisation_id),
+                    "in_wrong_hands": held.reason in IN_WRONG_HANDS,
+                },
+                subject=Subject("device", device.id),
+            )
+
+    def record(self, action: str, device: Device) -> None:
+        subject = Subject("device", device.id)
+        self._audit.record(AuditRecord(action, subject, device.snapshot(), version=device.version))
+
+
 class DeviceCommands:
     def __init__(
         self,
@@ -84,6 +124,7 @@ class DeviceCommands:
         devices: Devices,
         verifiers: VerifierKeys,
         sites: Sites,
+        people: People,
         audit: AuditTrail,
         outbox: Outbox,
         policy: DevicePolicy,
@@ -92,7 +133,8 @@ class DeviceCommands:
         self._devices = devices
         self._verifiers = verifiers
         self._sites = sites
-        self._audit = audit
+        self._people = people
+        self._journal = DeviceJournal(devices, audit, outbox)
         self._outbox = outbox
         self._policy = policy
 
@@ -132,16 +174,32 @@ class DeviceCommands:
         if wanted.replaces is not None:
             self._retire(wanted, approver, now)
         wanted.approve(approver, now)
-        self._saved("device.approved", wanted, version)
+        self._journal.saved("device.approved", wanted, version)
 
-    def suspend(self, device_id: UUID, version: int) -> None:
-        self._change("device.suspended", device_id, version, lambda it, now: it.suspend(now))
+    def suspend(self, device_id: UUID, version: int, reason: SuspensionReason, note: str) -> None:
+        if reason is SuspensionReason.LEFT:
+            raise ValidationFailed("Choose why the phone is put on hold.")
+        by = self._person()
+        self._change(
+            "device.suspended",
+            device_id,
+            version,
+            lambda it, now: it.suspend(Suspension(now, reason, note, by), now),
+        )
 
     def reactivate(self, device_id: UUID, version: int) -> None:
         person = self._person()
-        self._change(
-            "device.reactivated", device_id, version, lambda it, now: it.reactivate(person, now)
-        )
+
+        def lift(device: Device, now: datetime) -> None:
+            owner = device.owner
+            if owner.user_id and not self._people.work_with_a_phone(
+                owner.user_id, owner.organisation_id
+            ):
+                raise Conflict("This person does not work there any more.", code="work_ended")
+            device.reactivate(person, now)
+
+        self._change("device.reactivated", device_id, version, lift)
+        self._outbox.enqueue(DEVICE_REACTIVATED, {}, subject=Subject("device", device_id))
 
     def revoke(
         self,
@@ -198,7 +256,7 @@ class DeviceCommands:
             device.activate_as_first(now)
         verifier = self._verifiers.new()
         self._devices.add(device, self._verifiers.seal(device.id, verifier))
-        self._record("device.registered", device)
+        self._journal.record("device.registered", device)
         return Paired(device.id, verifier)
 
     def _old_device(self, named: OldDevice, owner: Owner) -> Replacement:
@@ -217,7 +275,7 @@ class DeviceCommands:
         old = self._devices.lock(scope, [claim.device_id])[claim.device_id]
         before = old.version
         lost = old.retire_for(successor, approver, now)
-        self._saved("device.retired", old, before)
+        self._journal.saved("device.retired", old, before)
         self._outbox.enqueue(
             DEVICE_KEY_LOST,
             {
@@ -237,26 +295,56 @@ class DeviceCommands:
             raise NotFound("Device not found.")
         self._require_version(device, version)
         change(device, self._context.now())
-        self._saved(action, device, version)
+        self._journal.saved(action, device, version)
 
     @staticmethod
     def _require_version(device: Device, version: int) -> None:
         if device.version != version:
             raise StaleVersion
 
-    def _saved(self, action: str, device: Device, before: int) -> None:
-        self._devices.save(device, before)
-        self._record(action, device)
-
-    def _record(self, action: str, device: Device) -> None:
-        subject = Subject("device", device.id)
-        self._audit.record(AuditRecord(action, subject, device.snapshot(), version=device.version))
-
     def _person(self) -> UUID:
         actor = self._context.actor
         if actor.id is None:
             raise Unauthenticated
         return actor.id
+
+
+class EndingWork:
+    """For the server, when a person lost a role."""
+
+    def __init__(
+        self,
+        context: RequestContext,
+        devices: Devices,
+        people: People,
+        audit: AuditTrail,
+        outbox: Outbox,
+    ) -> None:
+        self._context = context
+        self._devices = devices
+        self._people = people
+        self._journal = DeviceJournal(devices, audit, outbox)
+
+    def work_ended(self, user_id: UUID, organisation_id: UUID) -> int:
+        """Their phones stop when no other role of
+        theirs there needs one. A phone nobody approved yet is turned down."""
+        if self._people.work_with_a_phone(user_id, organisation_id):
+            return 0
+        now, held = self._context.now(), 0
+        ids = self._devices.active_of(user_id, organisation_id)
+        for device in self._devices.lock(Scope.organisation(organisation_id), ids).values():
+            before = device.version
+            if device.status is DeviceStatus.REGISTERED:
+                device.turn_down(now)
+                self._journal.saved("device.revoked", device, before)
+            elif device.status is DeviceStatus.ACTIVE:
+                reason = SuspensionReason.LEFT
+                device.suspend(Suspension(now, reason, WORK_ENDED, None), now)
+                self._journal.saved("device.suspended", device, before)
+            else:
+                continue
+            held += 1
+        return held
 
 
 class DeviceLogs:

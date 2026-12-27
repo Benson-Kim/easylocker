@@ -18,6 +18,7 @@ from app.features.custody.wiring import (
     exception_queries,
     support_commands,
     sync,
+    whom_to_call,
 )
 from app.features.devices.commands import Purpose
 from app.features.devices.queries import DeviceSignatures
@@ -252,6 +253,10 @@ class ExceptionItem(BaseModel):
     resolved_by: UUID | None
     resolved_at: datetime | None
     due_at: datetime | None = Field(description="By when somebody has to decide.")
+    person_id: UUID | None = Field(
+        description="Whom it is about: hear them, fetch what they have, or find them. What they"
+        " have by the record is in `GET /parcels?held_by_rider=`."
+    )
     created_at: datetime
 
 
@@ -489,4 +494,27 @@ def apply_correction(
             Subject("custody_correction", correction_id),
             lambda db: exception_queries(db).correction(actor, correction_id),
         ),
+    )
+
+
+class CallView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    who: Literal["RIDER", "NAMED_PERSON", "CARRIER", "EMERGENCY"]
+    name: str | None
+    phone: str | None = Field(description="Null when nobody gave one. Go on to the next.")
+
+
+class CallsView(ReadView):
+    calls: list[CallView]
+
+
+@router.get(
+    "/custody-exceptions/{exception_id}/calls", response_model=CallsView, dependencies=RESOLVES
+)
+def read_whom_to_call(exception_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
+    """For a rider who fell silent: whom to call, in this order, until somebody has heard of them.
+    The person they named is for this and nothing else. Who read it is written down."""
+    return reads.run_recorded(
+        lambda uow: {"calls": whom_to_call(uow, partners, exception_id)}, view=CallsView
     )

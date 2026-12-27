@@ -16,6 +16,11 @@ def scopes_for(parcel: ParcelFacts, holder: Holder) -> Iterator[GrantScope]:
             yield need.scope
 
 
+def is_given_on_by(scope: GrantScope, parcel: ParcelFacts, holder: Holder) -> bool:
+    """The rider who has it types the code that their colleague says."""
+    return scope.purpose is GrantPurpose.TRANSFER and parcel.held_by == holder
+
+
 def hand_off_with(
     grant_id: UUID, scope: GrantScope, parcel: ParcelFacts, holder: Holder
 ) -> HandOff:
@@ -26,6 +31,7 @@ def hand_off_with(
         GrantPurpose.COLLECT: (seller, holder),
         GrantPurpose.HANDOVER: (holder, Holder("RECIPIENT", str(parcel.id))),
         GrantPurpose.RETURN: (holder, seller),
+        GrantPurpose.TRANSFER: (holder, Holder("RIDER", str(scope.bound_rider_id))),
     }[scope.purpose]
     return HandOff(uuid5(grant_id, holder.id), *ends)
 

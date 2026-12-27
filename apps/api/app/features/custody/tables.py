@@ -236,6 +236,9 @@ class CustodyCorrectionRow(Identified, Versioned, Guarded, Updated, Base):
 ONE_AT_A_TIME = (
     "status <> 'resolved' AND kind IN ('code_locked', 'standing_still', 'message_not_delivered')"
 )
+ABOUT_PEOPLE = (
+    "status <> 'resolved' AND kind IN ('phone_on_hold', 'left_with_parcels', 'rider_silent')"
+)
 ALERTS = "kind IN ('sequence_gap', 'missing_events')"
 
 
@@ -272,6 +275,14 @@ class CustodyExceptionRow(Identified, Versioned, Guarded, Updated, Base):
             unique=True,
             postgresql_where=text(ONE_AT_A_TIME),
         ),
+        Index(
+            "uq_custody_exception_person_task",
+            "person_id",
+            "kind",
+            text("coalesce(device_id, person_id)"),
+            unique=True,
+            postgresql_where=text(ABOUT_PEOPLE),
+        ),
         Index(None, "created_at", "id"),
         Index(None, "status", "created_at", "id"),
         Index(None, "parcel_id"),
@@ -294,6 +305,7 @@ class CustodyExceptionRow(Identified, Versioned, Guarded, Updated, Base):
     resolved_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
     resolved_at: Mapped[datetime | None]
     due_at: Mapped[datetime | None]
+    person_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
 
 
 class AccessLogRow(Identified, Guarded, Base):
@@ -385,6 +397,7 @@ def to_exception(row: CustodyExceptionRow) -> CustodyException:
         resolved_by=row.resolved_by,
         resolved_at=row.resolved_at,
         due_at=row.due_at,
+        person_id=row.person_id,
     )
 
 

@@ -409,6 +409,16 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 " Utoe tu ukiwa umekishika kifurushi.",
             ],
         ),
+        Kind.CODE_FOR_HAND_ON: _t(
+            [
+                "EasyLocker: code {code} to take over parcels from a colleague: {number}.",
+                " Count them first. Type or say the code only when you have all of them.",
+            ],
+            [
+                "EasyLocker: msimbo {code} wa kupokea vifurushi kutoka kwa mwenzako: {number}.",
+                " Vihesabu kwanza. Utoe msimbo tu ukiwa navyo vyote.",
+            ],
+        ),
         Kind.LATE_TO_BUYERS: _t(
             [
                 Piece("EasyLocker: sorry, your parcel {parcel} is late.", only_without="count"),
@@ -525,6 +535,30 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 "EasyLocker: barua pepe na nenosiri havikubadilishwa, kwa sababu anwani hii",
                 " haiwezi kutumika. Jaribu nyingine.",
                 _NOT_YOU_SW,
+            ],
+        ),
+        Kind.PHONE_ON_HOLD: _t(
+            [
+                "EasyLocker: your work phone is on hold and checks no codes now.",
+                " We call you within a day to hear you. Keep the parcels you have safe.",
+                Piece(" Or call {help}", 1),
+            ],
+            [
+                "EasyLocker: simu yako ya kazi imesimamishwa na haikagui misimbo sasa.",
+                " Tutakupigia ndani ya siku moja. Tunza vifurushi ulivyo navyo.",
+                Piece(" Au piga {help}", 1),
+            ],
+        ),
+        Kind.TERMS_WILL_CHANGE: _t(
+            [
+                "EasyLocker: what your shop is paid, or how many parcels it takes, will change.",
+                " See the new terms and their first day in EasyLocker.",
+                Piece(" You do not agree? {help}", 1),
+            ],
+            [
+                "EasyLocker: malipo ya duka lako au idadi ya vifurushi itabadilika.",
+                " Tazama masharti mapya na siku ya kuanza kwenye EasyLocker.",
+                Piece(" Hukubali? {help}", 1),
             ],
         ),
         Kind.TILL_CHANGED: _t(

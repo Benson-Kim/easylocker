@@ -37,6 +37,7 @@ LONGEST = {
     "count": 12,
     "parcels": "44156, 90215, 77340 +9",
     "sealed": None,
+    "number": 25,
     "on_the_road": None,
     "goods": {"en": "food supplements", "sw": "bidhaa za usafi"},
     "reason": {"en": "they do not want it now", "sw": "hakitaki tena"},

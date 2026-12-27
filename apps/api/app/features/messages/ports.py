@@ -195,9 +195,6 @@ class ParcelsToTellAbout(Protocol):
     def was_told(self, parcel_id: UUID) -> bool:
         """Whether its recipient was sent anything before."""
 
-    def ask_for_code(self, parcel_id: UUID) -> None:
-        """Has the recipient's code sent when one works and none was sent yet."""
-
     def last_days(self, now: datetime, until: datetime) -> Sequence[WaitingParcel]:
         """Those that wait for their recipient and whose time ends in between."""
 

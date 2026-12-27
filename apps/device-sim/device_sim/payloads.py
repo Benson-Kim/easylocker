@@ -108,7 +108,13 @@ class AttemptFailed(Payload):
     parcel_id: Text
     leg_id: Text | None
     reason: Literal[
-        "NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED", "PAYMENT_NOT_ANSWERED"
+        "NOT_FOUND",
+        "NOT_ANSWERING",
+        "REFUSED",
+        "UNSAFE",
+        "CLOSED",
+        "PAYMENT_NOT_ANSWERED",
+        "LEFT_EARLY",
     ]
 
 

@@ -200,6 +200,9 @@ def parcel_filter(
     booked_from: Annotated[AwareDatetime | None, Query()] = None,
     booked_before: Annotated[AwareDatetime | None, Query()] = None,
     needs_attention: Annotated[bool, Query()] = False,
+    held_by_rider: Annotated[
+        UUID | None, Query(description="What this rider has now, by the record.")
+    ] = None,
 ) -> ParcelFilter:
     return ParcelFilter(
         (search or "").strip() or None,
@@ -208,6 +211,7 @@ def parcel_filter(
         booked_from,
         booked_before,
         needs_attention,
+        held_by_rider,
     )
 
 

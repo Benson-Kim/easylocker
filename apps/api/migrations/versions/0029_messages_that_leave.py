@@ -1,7 +1,7 @@
 """Every message is a row before it is sent, with each try and what became of it
 
-Revision ID: 0026
-Revises: 0025
+Revision ID: 0029
+Revises: 0028
 """
 
 import sqlalchemy as sa
@@ -10,8 +10,8 @@ from sqlalchemy.dialects import postgresql
 
 from app.shared.table_access import allow_delete, allow_insert_update
 
-revision = "0026"
-down_revision = "0025"
+revision = "0029"
+down_revision = "0028"
 branch_labels = None
 depends_on = None
 
@@ -23,9 +23,10 @@ KINDS = (
     "'payment_waits', 'payment_wait_ended', 'payment_came', 'payment_not_found', "
     "'payment_waived', 'money_to_come_back', 'money_said_repaid', 'sealed', "
     "'refused', 'put_back', 'place_out', 'place_back', 'code_for_pick_up', "
-    "'code_for_return', 'late_to_buyers', 'payment_asked', 'payment_reminder', "
-    "'money_to_pay_back', 'place_lost', 'refused_by_buyer', 'sign_in_code', "
-    "'password_changed', 'email_not_accepted', 'till_changed'"
+    "'code_for_return', 'code_for_hand_on', 'late_to_buyers', 'payment_asked', "
+    "'payment_reminder', 'money_to_pay_back', 'place_lost', 'refused_by_buyer', "
+    "'sign_in_code', 'password_changed', 'email_not_accepted', 'till_changed', "
+    "'phone_on_hold', 'terms_will_change'"
     ")"
 )
 FAILURES = (
@@ -38,7 +39,8 @@ TASKS = (
     "'not_holder', 'grant_reused', 'bad_grant', 'revoked_device', 'device_not_active',"
     " 'wrong_device', 'after_terminal', 'wrong_state', 'bad_time', 'quarantined',"
     " 'unconfirmed', 'contents_unknown', 'sequence_gap', 'missing_events', 'put_back',"
-    " 'collected_after_cancel', 'code_locked', 'standing_still'"
+    " 'collected_after_cancel', 'code_locked', 'standing_still', 'phone_on_hold',"
+    " 'left_with_parcels', 'rider_silent'"
 )
 ONE_AT_A_TIME = "'code_locked', 'standing_still'"
 NEW_TASK = "'message_not_delivered'"
@@ -79,7 +81,7 @@ def _message() -> None:
     sa.Column('created_at', MOMENT, nullable=False),
     sa.CheckConstraint("(status = 'delivered') = (delivered_at IS NOT NULL)", name=op.f('ck_message_delivered')),
     sa.CheckConstraint(KINDS, name=op.f('ck_message_kind')),
-    sa.CheckConstraint("kind NOT IN ('code_at_shop', 'code_for_door', 'code_replaced', 'code_for_pick_up', 'code_for_return', 'sign_in_code') OR text IS NULL", name=op.f('ck_message_no_code_is_kept')),
+    sa.CheckConstraint("kind NOT IN ('code_at_shop', 'code_for_door', 'code_replaced', 'code_for_pick_up', 'code_for_return', 'code_for_hand_on', 'sign_in_code') OR text IS NULL", name=op.f('ck_message_no_code_is_kept')),
     sa.CheckConstraint("language IN ('en', 'sw')", name=op.f('ck_message_language')),
     sa.CheckConstraint("status IN ('waiting', 'accepted', 'delivered', 'not_delivered', 'unknown', 'withdrawn')", name=op.f('ck_message_status')),
     sa.CheckConstraint("unsent IN ('not_needed', 'stopped', 'nobody_to_tell')", name=op.f('ck_message_unsent')),

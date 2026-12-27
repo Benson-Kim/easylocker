@@ -53,10 +53,8 @@ class Planning:
         if news.goes_back:
             if self._parcels.was_told(parcel_id):
                 self._telling.tell(Draft(f"going_back:{parcel_id}", Kind.GOING_BACK, about))
-        elif news.is_there:
-            self._parcels.ask_for_code(parcel_id)
-            if news.pays_seller:
-                self._telling.tell(Draft(f"pay_seller:{parcel_id}", Kind.PAY_SELLER, about))
+        elif news.is_there and news.pays_seller:
+            self._telling.tell(Draft(f"pay_seller:{parcel_id}", Kind.PAY_SELLER, about))
         elif news.is_on_its_way:
             self._telling.tell(Draft(f"coming:{parcel_id}", Kind.COMING, about))
 

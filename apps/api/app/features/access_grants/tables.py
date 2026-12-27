@@ -87,6 +87,8 @@ class AccessGrantRow(Identified, Versioned, Guarded, Updated, Base):
 
     parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))
     leg_id: Mapped[UUID | None] = mapped_column(ForeignKey("parcel_leg.id"))
+    announced_at: Mapped[datetime | None]
+    bundle_id: Mapped[UUID | None] = mapped_column(index=True)
     purpose: Mapped[str] = mapped_column(Text)
     delivery_mode: Mapped[str] = mapped_column(Text)
     bound_rider_id: Mapped[UUID | None]

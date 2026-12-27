@@ -58,6 +58,7 @@ A failed visit has a reason:
 - `NOT_FOUND`, `NOT_ANSWERING`, `CLOSED` and `REFUSED` use up a try. After `REFUSED` the seller can have it back at once.
 - `UNSAFE` does not.
 - `PAYMENT_NOT_ANSWERED` does not, when the recipient said before that they paid. Else it does.
+- `LEFT_EARLY` is a rider who broke the visit off: rain, the next parcel, no time. It uses up a try only while `delivery.left_early_counts` is on (off).
 
 `delivery.attempt_limit` (3) tries are all. Visits less than `delivery.hours_between_attempts` (4) apart are one visit. Visits that used up no try are counted apart (`uncounted_visits`). After as many of them our staff may send the parcel back; the seller cannot, because nothing says that the recipient failed.
 
@@ -109,7 +110,7 @@ Two kinds are about a parcel and not about an event. `code_locked` is above. `st
 
 | State | Setting | Hours |
 |---|---|---|
-| `IN_TRANSIT`, `OUT_FOR_DELIVERY` | `watch.on_the_way_hours` | 48 |
+| `IN_TRANSIT`, `OUT_FOR_DELIVERY` | `riders.expected_hand_off_hours` and then `watch.late_hours` | 6 + 4 |
 | `AT_HUB` | `watch.at_hub_hours` | 24 |
 | `EXPIRED` | `watch.expired_hours` | 72 |
 | `RETURNING` | `watch.returning_hours` | 72 |
@@ -117,6 +118,14 @@ Two kinds are about a parcel and not about an event. `code_locked` is above. `st
 | `IN_CUSTODY` | `watch.in_custody_hours` | 720 |
 
 `BOOKED` and `READY` are still with their seller, and a parcel that waits for its recipient has a last day already. The number for goods in our care only says when somebody looks at them again. It is not how long they have to be kept. A task ends by itself when the parcel moved or the code was replaced. A third kind, `message_not_delivered`, comes when a message about the parcel reached nobody, and ends when a later one arrives. When somebody noted it and the parcel still stands there after the same time, it is raised again.
+
+Three kinds are about a person (`person_id`):
+
+- `phone_on_hold`: a person's phone was put on hold. They are told at once and somebody hears them within `devices.hear_within_hours` (24), because it is their income. It ends when the phone works again.
+- `left_with_parcels`: a person's work ended and they still have parcels by the record. Somebody fetches them. It ends when they have none.
+- `rider_silent`: see below.
+
+There are no planned routes yet. Until there are, a rider is expected to hand on what they took last within `riders.expected_hand_off_hours` (6). Two clocks start there. A rider who still has parcels `riders.call_after_minutes` (45) later, and whose phones were not heard of since, is called: somebody may be hurt or robbed, and that does not wait for the parcels. If nobody took the task up within `riders.call_within_minutes` (15), it is escalated. Support reads whom to call, in this order: the rider, the person they named for this and nothing else, the carrier, the public emergency number. Who read the numbers is written down. The parcels become tasks of their own `watch.late_hours` (4) after the expected hand-off, also when the rider is well.
 
 A custody correction moves `WRITTEN → APPLIED`, once, with the approval of a second person.
 
@@ -222,6 +231,8 @@ Changing where buyers pay needs one of the seller's administrators, signed in wi
 | `DRAINING` | last parcel leaves | Nothing is held there, reserved there or passing through | `INACTIVE` | Automatic |
 | `ACTIVE` | compliance record lapses | — | `SUSPENDED` (no new parcels) | Daily job |
 
+The terms of a point (commission, number of parcels, days) are written by one person before it opens. Later a change is a proposal, which a second person approves exactly as it stands. Terms that are worse for the shop in any point start `points.terms_notice_days` (30) after the approval at the earliest, better ones may start at once. The people of the shop are told when it is approved. A new proposal needs a new approval. The worker starts it on its day, by the clock of the place.
+
 An activation request moves `OPEN → APPROVED`, `DECLINED` or `LAPSED`. It lapses when someone asks again after the location changed. Only operations hold `locations.activate`, so whoever drains a point cannot reopen it.
 
 `ACTIVE` accepts new parcels. `OFFLINE`, `SUSPENDED` and `DRAINING` release and return parcels but accept none. `FAULT` does neither: its phones forget the codes they were given until it is cleared. A hand-over that happened all the same is still written down, because the record says where a parcel is, not where it should be.
@@ -249,6 +260,10 @@ Offline keypad pickups produce device events without a server command; the comma
 ## 13. Device
 
 `REGISTERED → ACTIVE` (pairing completed) `→ SUSPENDED → ACTIVE`; `ACTIVE | SUSPENDED → REVOKED` (terminal; records the last sequence seen as the revocation point).
+
+One person can put a device on hold, with a reason from a closed list and a note. The person who uses it is told. One other person can lift it, never whoever uses the phone; after `STOLEN` or `THEFT` never whoever put it on hold either. A hold for `LOST`, `STOLEN`, `THEFT` or `LEFT` also ends every code the phone was sent.
+
+When a role of a person ends, the server puts their own phones in that organisation on hold (`LEFT`), unless another role of theirs there still needs one. Phones they have for another organisation go on, and so do the phones of a place. What an honest person recorded before and sends later is not lost: it goes to support, who accepts it. The server cannot tell it from what somebody else recorded later, because a device's clock proves nothing. The phone is not given back while the person has no role there.
 
 ## 14. Contract
 

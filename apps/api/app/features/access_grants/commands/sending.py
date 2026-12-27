@@ -10,7 +10,7 @@ from app.features.access_grants.commands.throttle import SendingThrottle
 from app.features.access_grants.domain.errors import TooManyCodesError
 from app.features.access_grants.domain.grant import GrantPurpose, GrantStatus
 from app.features.access_grants.domain.holder import CodeHolder, HolderKind
-from app.features.access_grants.domain.needs import ParcelFacts
+from app.features.access_grants.domain.needs import ParcelFacts, is_told_now
 from app.features.access_grants.policy import AccessGrantPolicy
 from app.features.access_grants.ports import (
     AccessGrants,
@@ -73,6 +73,11 @@ class Sending:
     def resend(self, command: ResendCode) -> Stored:
         """The same code, to the party that holds it. The person asking cannot choose where."""
         stored, parcel = self._managed(command.grant_id)
+        if not is_told_now(parcel, stored.grant.scope):
+            raise Conflict(
+                "The parcel is not there yet. The code goes out when it arrives.",
+                code="not_there_yet",
+            )
         return self._send_again(stored, parcel.id, command.reason.value)
 
     def replace(self, command: ReplaceCode) -> Stored:

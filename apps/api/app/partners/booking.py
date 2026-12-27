@@ -73,6 +73,7 @@ class BookableQuotes:
                 )
                 for line in option.lines
             ),
+            liability_cap=parcel_money(chosen.liability_cap),
             legs=_route(chosen, Place("SELLER", seller_organisation_id), goal),
         )
 

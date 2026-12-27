@@ -10,7 +10,7 @@ from typing import Any
 from uuid import UUID
 
 from app.features.access_grants.domain.grant import GrantPurpose
-from app.features.access_grants.queries import grant_to_tell, live_handover_code, locked_since
+from app.features.access_grants.queries import bundle_holder, grant_to_tell, locked_since
 from app.features.access_grants.wiring import AccessGrantTools, delivering
 from app.features.capacity.wiring import capacity_commands
 from app.features.identity.ports import Codes
@@ -108,6 +108,8 @@ class WhatIsTrue:
     def of(self, message: Any) -> Standing:
         if message.kind is Kind.SIGN_IN_CODE:
             return self._sign_in_code(message)
+        if message.kind is Kind.CODE_FOR_HAND_ON:
+            return self._hand_on(message)
         about: About = message.about
         found = parcels_to_tell_about(self._session, [about.parcel_id]) if about.parcel_id else {}
         parcel = found.get(about.parcel_id) if about.parcel_id else None
@@ -237,6 +239,13 @@ class WhatIsTrue:
             "parcels": listed,
         }
 
+    def _hand_on(self, message: Any) -> Standing:
+        ready = delivering(self._uow, self._grant_tools).message_for_bundle(message.about.grant_id)
+        phone = phone_of(self._uow, message.about.person_id)
+        if ready is None:
+            return NOT_NEEDED
+        return Standing(phone, ready.code, {"number": ready.parcels})
+
     def _sign_in_code(self, message: Any) -> Standing:
         """Made when it is first sent. A second provider sends the same one."""
         person_id = message.about.person_id
@@ -275,11 +284,6 @@ class ParcelStories:
     def was_told(self, parcel_id: UUID) -> bool:
         return was_told(self._session, parcel_id)
 
-    def ask_for_code(self, parcel_id: UUID) -> None:
-        grant_id = live_handover_code(self._session, parcel_id, self._uow.context.now())
-        if grant_id is not None:
-            QueuedCodes(self._uow).code_ready(grant_id, event_id=grant_id, first_only=True)
-
     def last_days(self, now: datetime, until: datetime) -> Sequence[WaitingParcel]:
         return [WaitingParcel(**vars(wait)) for wait in waits_that_end(self._session, now, until)]
 
@@ -317,14 +321,13 @@ SELLERS_CODES = {
 
 
 class QueuedCodes:
-    """A recipient's code goes out when the parcel is at the shop, not before: people walked there
-    too early. ParcelStories asks for it then. For a door it goes out with the last leg."""
+    """Access grants say when a code is ready: for a shop, once the parcel is there."""
 
     def __init__(self, uow: UnitOfWork) -> None:
         self._uow = uow
         self._session = uow.session
 
-    def code_ready(self, grant_id: UUID, *, event_id: UUID, first_only: bool = False) -> None:
+    def code_ready(self, grant_id: UUID, *, event_id: UUID) -> None:
         grant = grant_to_tell(self._session, grant_id)
         parcel = (
             parcels_to_tell_about(self._session, [grant.parcel_id]).get(grant.parcel_id)
@@ -334,29 +337,31 @@ class QueuedCodes:
         if grant is None or parcel is None:
             return
         if grant.purpose is GrantPurpose.HANDOVER:
-            self._to_recipient(parcel, grant_id, event_id, first_only=first_only)
+            self._to_recipient(parcel, grant_id, event_id)
         elif grant.purpose in SELLERS_CODES:
             kind = SELLERS_CODES[grant.purpose]
             for person_id in _people_of(self._uow, parcel.seller_id) or NOBODY:
                 about = About(parcel.id, (), parcel.seller_id, person_id, grant_id)
-                telling(self._uow).tell_code(kind, about, event_id, first_only=first_only)
+                telling(self._uow).tell_code(kind, about, event_id)
         else:
             log_event(
                 logger, logging.WARNING, "message.no_text_for_purpose", purpose=grant.purpose.value
             )
 
-    def _to_recipient(
-        self, parcel: ParcelToTellAbout, grant_id: UUID, event_id: UUID, *, first_only: bool
-    ) -> None:
+    def _to_recipient(self, parcel: ParcelToTellAbout, grant_id: UUID, event_id: UUID) -> None:
         for_a_shop = parcel.destination_location_id is not None
-        if for_a_shop and not parcel.is_there:
-            return
         if was_sent_a_code(self._session, parcel.id, besides=grant_id):
             kind = Kind.CODE_REPLACED
         else:
             kind = Kind.CODE_AT_SHOP if for_a_shop else Kind.CODE_FOR_DOOR
         about = About(parcel.id, (), parcel.seller_id, None, grant_id)
-        telling(self._uow).tell_code(kind, about, event_id, first_only=first_only)
+        telling(self._uow).tell_code(kind, about, event_id)
+
+    def bundle_ready(self, bundle: UUID, *, event_id: UUID) -> None:
+        colleague = bundle_holder(self._session, bundle)
+        if colleague is not None:
+            about = About(person_id=colleague, grant_id=bundle)
+            telling(self._uow).tell_code(Kind.CODE_FOR_HAND_ON, about, event_id)
 
     def locked(self, parcel_id: UUID, *, event_id: UUID) -> None:
         telling(self._uow).tell(

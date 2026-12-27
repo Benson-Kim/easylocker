@@ -147,6 +147,7 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "destination_address_id": _optional(record.destination.address_id),
         "quote_id": UUID(price.quote_id),
         "price_total": price.total.amount,
+        "liability_cap": price.liability_cap.amount if price.liability_cap else None,
         "platform_fee": price.platform_fee.amount,
         "currency": price.total.currency,
         "price_breakdown": [_line_values(line) for line in price.lines],
@@ -268,6 +269,7 @@ def to_record(row: ParcelRow, legs: Collection[ParcelLegRow]) -> ParcelRecord:
                 )
                 for line in row.price_breakdown
             ),
+            money(row.liability_cap) if row.liability_cap is not None else None,
         ),
         destination=Destination(
             stored.destination_kind,

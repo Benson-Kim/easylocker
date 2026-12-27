@@ -103,14 +103,8 @@ def grant_to_tell(session: Session, grant_id: UUID) -> GrantToTell | None:
     return GrantToTell(found.parcel_id, GrantPurpose(found.purpose)) if found else None
 
 
-def live_handover_code(session: Session, parcel_id: UUID, now: datetime) -> UUID | None:
-    """The grant whose code the recipient can use now."""
+def bundle_holder(session: Session, bundle: UUID) -> UUID | None:
+    """The colleague who takes these parcels over."""
     row = AccessGrantRow
-    statement = select(row.id).where(
-        row.purpose == GrantPurpose.HANDOVER.value,
-        row.status.in_(LIVE_STATUSES),
-        row.expires_at > now,
-    )
-    newest = within(statement, row, row.parcel_id == parcel_id)
-    found: UUID | None = session.scalar(newest.order_by(row.generation.desc(), row.id).limit(1))
-    return found
+    statement = select(row.holder_id).distinct()
+    return session.scalars(within(statement, row, row.bundle_id == bundle)).one_or_none()

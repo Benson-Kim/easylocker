@@ -1,4 +1,5 @@
-from datetime import datetime
+from collections.abc import Sequence
+from datetime import date, datetime
 from uuid import UUID, uuid4
 from zoneinfo import available_timezones
 
@@ -19,13 +20,18 @@ from app.features.locations.tables import (
     OutageRow,
     PointTermsRow,
     details_columns,
+    next_columns,
     terms_columns,
     to_location,
     to_request,
     to_schedule,
     to_terms,
 )
-from app.features.settings.queries import LOCATIONS_INTERIM_ACTIVATION, SqlSettingValues
+from app.features.settings.queries import (
+    LOCATIONS_INTERIM_ACTIVATION,
+    POINTS_TERMS_NOTICE_DAYS,
+    SqlSettingValues,
+)
 from app.shared.errors import Conflict, NotFound, StaleVersion
 from app.shared.scope import Scope
 from app.shared.tenancy import within
@@ -232,8 +238,28 @@ class SqlTermsOfLocations:
             reach=PointTermsRow.location_id == terms.location_id,
             expected_version=expected_version,
             new_version=terms.version,
-            values={**terms_columns(terms.agreed), "updated_at": terms.updated_at},
+            values={
+                **terms_columns(terms.agreed),
+                **next_columns(terms),
+                "updated_at": terms.updated_at,
+            },
         )
+
+
+def terms_to_start(session: Session, by: date) -> Sequence[UUID]:
+    """Locations with approved terms that start by this day."""
+    row = PointTermsRow
+    due = and_(row.next_approved_by.is_not(None), row.next_effective_from <= by)
+    found = within(select(row.location_id).where(due), row, EVERY_LOCATION)
+    return session.scalars(found.order_by(row.location_id)).all()
+
+
+class NoticeFromSettings:
+    def __init__(self, values: SqlSettingValues) -> None:
+        self._values = values
+
+    def days(self, at: datetime) -> int:
+        return self._values.value(POINTS_TERMS_NOTICE_DAYS, at)
 
 
 class SqlActivationRequests:

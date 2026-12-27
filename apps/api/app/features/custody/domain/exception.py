@@ -26,6 +26,9 @@ class ExceptionKind(str, Enum):
     COLLECTED_AFTER_CANCEL = "collected_after_cancel"
     CODE_LOCKED = "code_locked"
     STANDING_STILL = "standing_still"
+    PHONE_ON_HOLD = "phone_on_hold"
+    LEFT_WITH_PARCELS = "left_with_parcels"
+    RIDER_SILENT = "rider_silent"
     MESSAGE_NOT_DELIVERED = "message_not_delivered"
 
 
@@ -44,6 +47,11 @@ CONFLICTS = frozenset(
 )
 """A refused movement, which a person may still accept. Goods that were put back go on or go back.
 The others only end with a note."""
+
+ABOUT_A_PERSON = frozenset(
+    {ExceptionKind.PHONE_ON_HOLD, ExceptionKind.LEFT_WITH_PARCELS, ExceptionKind.RIDER_SILENT}
+)
+"""Hear them, fetch what they still have, or find out whether they are well."""
 
 CODE_WAS_RIGHT = frozenset(
     {ExceptionKind.NOT_HOLDER, ExceptionKind.AFTER_TERMINAL, ExceptionKind.WRONG_STATE}
@@ -88,6 +96,7 @@ class CustodyException:
     resolved_by: UUID | None = None
     resolved_at: datetime | None = None
     due_at: datetime | None = None
+    person_id: UUID | None = None
 
     @classmethod
     def open(cls, kind: ExceptionKind, now: datetime, **about: Any) -> "CustodyException":
@@ -117,6 +126,11 @@ class CustodyException:
         if self.kind is ExceptionKind.SEQUENCE_GAP:
             raise Conflict("Close the gap instead.", code="close_the_gap")
         self._end(ruling, resolution, person, now)
+
+    def is_neglected(self, now: datetime) -> bool:
+        return (
+            self.status is ExceptionStatus.OPEN and self.due_at is not None and self.due_at <= now
+        )
 
     def settle_itself(self, now: datetime) -> None:
         """What was missing has come, or what stood still has moved, so nobody has to decide."""

@@ -15,13 +15,15 @@ It should ask after every sync, when the app opens, when the network comes back,
 | A hub | None but a return | |
 | A locker's controller, a device of operations | None yet | No compartment is fitted |
 
-The device has the hand-over code before the parcel arrives. The recipient is sent it when the parcel is reported at the shop, and for a door when the last leg is the next one.
+The recipient of a parcel to a point or a locker is sent the code when the parcel was reported there, and not before: a code that comes days early is lost, and sends people to a shop for nothing. The shop's phone has what it checks the code with ahead of time, so it works also when the shop has no network by then. Nobody can have the code sent early (`not_there_yet`). A parcel that does not arrive is a task for support, and nothing is sent. At a door the recipient hears while the parcel is on its last leg.
 
 A shop takes a parcel from its seller without a code, so it is sent none for that. With pay on delivery the recipient's code stays on the server until the seller confirmed or waived the payment. A phone without it cannot let the parcel go, also when it is offline.
 
 A device is told to forget a code when it was used, replaced, revoked, locked or has expired, and when the parcel is no longer coming to it: it was given to another rider or goes back. In the last case the code still opens elsewhere, and the device can be sent it again. Until it hears of this it can still check the code; the server then judges the event.
 
-Suspending a device stops new codes and leaves those it has. Revoking it, or approving its replacement, ends every live code it was ever sent, also one it was told to forget. The holders are sent new codes, and the other devices of the place get those the next time they ask.
+A rider gives parcels to a colleague of the same organisation with `POST /device-hand-ons`: the colleague's number and the parcels. The colleague is sent one code for all of them and how many they are, counts them and says the code. The giver's phone is armed for exactly these, and records a hand-off for each, with or without network. The code works for `grants.hand_on_minutes` (120), because whoever types it says that the colleague has the parcels. Asking again ends the code from before. A number that is no colleague's gets one answer whoever it belongs to, and can be tried ten times an hour.
+
+Suspending a device stops new codes and leaves those it has, unless it is in the wrong hands: lost, stolen, used for a theft, or with somebody whose work ended. Then it is as for a revoked one. Revoking it, or approving its replacement, ends every live code it was ever sent, also one it was told to forget. The holders are sent new codes, and the other devices of the place get those the next time they ask.
 
 ## What it holds, and the threats
 

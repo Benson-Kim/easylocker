@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -44,12 +44,14 @@ from app.features.pricing.domain.rates import (
 from app.features.pricing.policy import PricingPolicy
 from app.features.pricing.tables import RateCardRow, RateRuleRow, to_rate, to_terms
 from app.features.settings.queries import (
+    LIABILITY_CAP_AMOUNT,
     PRICING_CURRENCY,
     PRICING_QUOTE_VALID_MINUTES,
     SqlSettingValues,
 )
 from app.shared.areas import area_key, known_area
 from app.shared.errors import NotFound
+from app.shared.money import Money
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 from app.shared.tenancy import Reach, within
@@ -208,7 +210,10 @@ class SqlParcelQuotes:
     def quote(self, actor: Actor, request: QuoteRequest) -> Quote:
         self._policy.quote(actor)
         place = self._with_room(request.location_id)
-        return self._priced(request, place, expiry(self._now, self._valid_for()))
+        valid_for = self._valid_for()
+        expires_at = expiry(self._now, valid_for)
+        cap = self._liability_cap(expires_at - valid_for)
+        return replace(self._priced(request, place, expires_at), liability_cap=cap)
 
     def chosen(self, option_id: str) -> ChosenAgain:
         """Prices the choice again from what is in force now. Room is not looked at: the hold
@@ -226,6 +231,7 @@ class SqlParcelQuotes:
             option=option if stands else priced_until(expiry(self._now, valid_for)),
             stands=stands,
             quoted_total=asked.total,
+            liability_cap=self._liability_cap(asked.expires_at - valid_for),
             from_area=asked.request.from_area,
             to_area=_goal_area(asked.request, place),
             route=route_between(
@@ -244,6 +250,12 @@ class SqlParcelQuotes:
         rates = self._rates(areas, weight_g, currency, LegKind.RETURN)
         leg = Leg(LegKind.RETURN, from_area, to_area)
         return price_line(leg, best_rate(rates, leg, service, weight_g))
+
+    def _liability_cap(self, quoted_at: datetime) -> Money:
+        """What was in force when the quote was given. The client says when that was, and can
+        only name a moment that a quote of its own could still come from."""
+        amount = self._settings.value(LIABILITY_CAP_AMOUNT, quoted_at)
+        return Money(amount, self._settings.value(PRICING_CURRENCY, self._now))
 
     def _valid_for(self) -> timedelta:
         minutes = self._settings.value(PRICING_QUOTE_VALID_MINUTES, self._now)

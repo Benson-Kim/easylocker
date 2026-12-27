@@ -9,3 +9,6 @@ checked who is asking."""
 
 GRANTS_NEEDED = Topic("access_grants.needed")
 """A parcel lost a grant it may still need, because it expired or its device was lost."""
+
+HAND_ON_READY = Topic("access_grants.hand_on_ready")
+"""A rider wants to give parcels to a colleague, who is sent one code for all of them."""

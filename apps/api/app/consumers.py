@@ -4,7 +4,9 @@ from functools import lru_cache
 from app.features.access_grants.consumers import GrantDelivery, access_grant_consumers
 from app.features.access_grants.events import CODE_LOCKED
 from app.features.custody.consumers import custody_consumers
+from app.features.devices.consumers import device_consumers
 from app.features.identity.consumers import notice_consumer, sign_in_code_consumer
+from app.features.locations.consumers import location_consumers
 from app.features.messages.consumers import message_consumers
 from app.features.messages.events import NOT_TOLD
 from app.features.messages.ports import SmsProvider
@@ -40,6 +42,8 @@ CONSUMERS = Consumers(
     [
         sign_in_code_consumer(QueuedSignInMessages),
         notice_consumer(QueuedSignInMessages),
+        *device_consumers(),
+        *location_consumers(),
         *parcel_consumers(PARCEL_PARTNERS, QueuedParcelNotices),
         *recipient_consumers(PARCEL_PARTNERS, QueuedParcelNotices),
         *custody_consumers(CUSTODY_PARTNERS, code_locked=CODE_LOCKED, not_told=NOT_TOLD),

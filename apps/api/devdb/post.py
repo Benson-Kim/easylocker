@@ -8,7 +8,9 @@ from uuid import UUID
 from app.features.access_grants.consumers import GrantDelivery, access_grant_consumers
 from app.features.access_grants.events import CODE_LOCKED
 from app.features.custody.consumers import custody_consumers
+from app.features.devices.consumers import device_consumers
 from app.features.identity.consumers import notice_consumer, sign_in_code_consumer
+from app.features.locations.consumers import location_consumers
 from app.features.messages.consumers import message_consumers
 from app.features.messages.domain.failure import Failure
 from app.features.messages.domain.message import Report
@@ -48,6 +50,11 @@ class _Both:
             self._opened.code_ready(grant_id, event_id=event_id)
         self._queued.code_ready(grant_id, event_id=event_id)
 
+    def bundle_ready(self, bundle: UUID, *, event_id: UUID) -> None:
+        if self._opened:
+            self._opened.bundle_ready(bundle, event_id=event_id)
+        self._queued.bundle_ready(bundle, event_id=event_id)
+
     def locked(self, parcel_id: UUID, *, event_id: UUID) -> None:
         self._queued.locked(parcel_id, event_id=event_id)
 
@@ -69,6 +76,8 @@ class Post:
             [
                 sign_in_code_consumer(QueuedSignInMessages),
                 notice_consumer(QueuedSignInMessages),
+                *device_consumers(),
+                *location_consumers(),
                 *parcel_consumers(state.parcel_partners, QueuedParcelNotices),
                 *recipient_consumers(state.parcel_partners, QueuedParcelNotices),
                 *custody_consumers(

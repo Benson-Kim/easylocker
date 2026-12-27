@@ -8,3 +8,5 @@ class Notice(str, Enum):
     PASSWORD_CHANGED = "password_changed"  # noqa: S105
     EMAIL_NOT_ACCEPTED = "email_not_accepted"
     TILL_CHANGED = "till_changed"
+    PHONE_ON_HOLD = "phone_on_hold"
+    TERMS_WILL_CHANGE = "terms_will_change"
