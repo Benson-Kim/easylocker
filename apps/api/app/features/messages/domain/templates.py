@@ -475,12 +475,30 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         ),
         Kind.PLACE_LOST: _t(
             [
-                "EasyLocker: no place is kept for parcel {parcel} any more. It is still booked.",
-                " Choose a place again in EasyLocker before you bring it.",
+                Piece(
+                    "EasyLocker: no place is kept for parcel {parcel} any more. It is still"
+                    " booked. Choose a place again in EasyLocker before you bring it.",
+                    only_without="on_the_road",
+                ),
+                Piece(
+                    "EasyLocker: parcel {parcel} is on its way, but {place} has no free place for"
+                    " it now. It may have to wait.",
+                    only_with="on_the_road",
+                ),
+                Piece(" Questions? {help}", 1),
             ],
             [
-                "EasyLocker: nafasi ya kifurushi {parcel} haijahifadhiwa tena. Oda bado ipo.",
-                " Chagua mahali tena kwenye EasyLocker kabla ya kukileta.",
+                Piece(
+                    "EasyLocker: nafasi ya kifurushi {parcel} haijahifadhiwa tena. Oda bado ipo."
+                    " Chagua mahali tena kwenye EasyLocker kabla ya kukileta.",
+                    only_without="on_the_road",
+                ),
+                Piece(
+                    "EasyLocker: kifurushi {parcel} kiko njiani, lakini {place} haina nafasi yake"
+                    " kwa sasa. Huenda kikasubiri.",
+                    only_with="on_the_road",
+                ),
+                Piece(" Maswali? {help}", 1),
             ],
         ),
         Kind.SIGN_IN_CODE: _t(

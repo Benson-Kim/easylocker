@@ -5,6 +5,7 @@ from uuid import UUID
 
 import pytest
 from devdb.identity import done, refusal
+from devdb.post import Post
 
 from app.features.capacity.wiring import RELEASE_EXPIRED
 from app.features.parcels.consumers import parcel_consumers
@@ -141,3 +142,56 @@ def test_whoever_takes_the_parcel_in_secures_its_place_first(market) -> None:
     with pytest.raises(AppError) as refused:
         take_in()
     assert refused.value.code == "not_possible_in_this_state"
+
+
+@pytest.fixture
+def post(market) -> Post:
+    post = Post(market.service)
+    post.work()
+    post.clear()
+    return post
+
+
+def told_of_place(post) -> list[str]:
+    post.work()
+    return [message.text for message in post.taken if "place" in message.text]
+
+
+def test_the_seller_really_gets_the_message_that_a_place_is_lost(market, post) -> None:
+    seller, location = market.seller(), market.place(max_parcels=1)
+    parcel = booked(market, seller, location)
+    post.work()
+    post.clear()
+    assert run_out(market) == 1
+
+    [text] = told_of_place(post)
+    number = done(again(market, seller).get(f"/parcels/{parcel}"))["tracking_number"]
+    assert number[-5:] in text
+    assert "Choose a place again" in text
+
+
+def test_a_place_lost_on_the_road_is_told_in_other_words(market, post, database) -> None:
+    seller, location = market.seller(), market.place(max_parcels=1)
+    booked(market, seller, location)
+    run_out(market)
+    with database.cluster.connect_admin(database.name) as connection:
+        connection.execute(
+            "UPDATE parcel SET status = 'IN_TRANSIT', holder_kind = 'RIDER',"
+            " holder_id = gen_random_uuid()"
+        )
+    [text] = told_of_place(post)
+    assert "is on its way, but Mama Njeri Shop has no free place" in text
+
+
+def test_a_seller_whom_nobody_can_tell_becomes_a_task(market, post, database, query) -> None:
+    seller, location = market.seller(), market.place(max_parcels=1)
+    parcel = booked(market, seller, location)
+    with database.cluster.connect_admin(database.name) as connection:
+        connection.execute(
+            "UPDATE organisation_member SET status = 'removed' WHERE organisation_id = %s",
+            (seller.organisation_id,),
+        )
+    run_out(market)
+    assert told_of_place(post) == []
+    tasks = "SELECT parcel_id::text, kind, detail FROM custody_exception"
+    assert query(tasks) == [(parcel, "message_not_delivered", "place_lost")]

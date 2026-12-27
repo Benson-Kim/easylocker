@@ -85,7 +85,8 @@ class Planning:
         for (seller_id, _), items in by_buyer.items():
             told += self._tell_late(Kind.LATE, seller_id, items, None)
         for seller_id, items in by_seller.items():
-            for person_id in self._parcels.people_to_tell(seller_id):
+            nobody: Sequence[UUID | None] = (None,)
+            for person_id in self._parcels.people_to_tell(seller_id) or nobody:
                 told += self._tell_late(Kind.LATE_TO_BUYERS, seller_id, items, person_id)
         return told
 

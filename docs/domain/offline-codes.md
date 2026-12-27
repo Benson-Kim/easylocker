@@ -15,6 +15,8 @@ It should ask after every sync, when the app opens, when the network comes back,
 | A hub | None but a return | |
 | A locker's controller, a device of operations | None yet | No compartment is fitted |
 
+The device has the hand-over code before the parcel arrives. The recipient is sent it when the parcel is reported at the shop, and for a door when the last leg is the next one.
+
 A shop takes a parcel from its seller without a code, so it is sent none for that. With pay on delivery the recipient's code stays on the server until the seller confirmed or waived the payment. A phone without it cannot let the parcel go, also when it is offline.
 
 A device is told to forget a code when it was used, replaced, revoked, locked or has expired, and when the parcel is no longer coming to it: it was given to another rider or goes back. In the last case the code still opens elsewhere, and the device can be sent it again. Until it hears of this it can still check the code; the server then judges the event.
@@ -38,5 +40,5 @@ What a device holds: for each grant a verifier, `HMAC(device key, grant terms, c
 | **Asking for the codes of another device** | The request is signed with the device's own key; messages are made for one device and signed | |
 | **Stolen device** | Revoking it ends its grants and issues new codes | Six digits are few: with the extracted key a thief finds a code from its verifier in seconds. Only the expiry and the revocation limit that |
 | **Database read** | Codes encrypted, verifiers keyed, both under keys kept outside the database | With the keys as well, live codes are readable |
-| **Member of staff** | No route shows a code; reasons are recorded; sends are limited; the address cannot be chosen | Staff who can change a recipient's phone can redirect a code. That change is audited on the parcel |
+| **Member of staff** | No route shows a code; reasons are recorded; sends are limited; the address cannot be chosen; the list of messages shows no code | Staff who can change a recipient's phone can redirect a code. That change is audited on the parcel |
 | **Seller** | Reaches the collect and return codes only | A seller who enters their own number as the recipient's receives both |

@@ -276,13 +276,12 @@ class MessageDesk:
 
 
 def desk_from(settings: MessageSettings) -> MessageDesk:
-    """Production does not start without a provider. Elsewhere the log says that nothing goes
-    out."""
+    """The web server sends nothing itself, and phones, shops and trackers need it when no SMS
+    leaves. So it starts without a provider, and says so in its log and in the summary. The worker,
+    which sends, does not start."""
     try:
         providers = providers_from(settings)
     except NothingCanBeSentError as missing:
-        if settings.environment == "production":
-            raise
         log_event(logger, logging.ERROR, "messages.nothing_can_be_sent", failure=missing)
         providers = ()
     secret = settings.sms_report_secret

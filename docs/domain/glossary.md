@@ -34,6 +34,7 @@
 | Leg | One stage of a parcel's journey between two holders |
 | Location | A point, desk, hub or locker |
 | Manifest | A list of parcels handed from one holder to another in one go, with a count and a discrepancy list |
+| Message | One text to one person about one cause, with each try to send it and what became of it |
 | Offline cap | The longest a verifier may remain valid on a device without contact |
 | Operator | The platform company |
 | Organisation | A seller, carrier, point host, site host or the operator |

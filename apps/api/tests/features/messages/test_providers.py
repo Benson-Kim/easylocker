@@ -9,7 +9,9 @@ from uuid import uuid4
 
 import httpx2
 import pytest
+from devdb.callers import TEST_KEYS
 
+from app.consumers import CONSUMERS, providers
 from app.features.messages.adapters.africas_talking import LIVE, SANDBOX, AfricasTalking
 from app.features.messages.adapters.calls import LARGEST_ANSWER, new_client
 from app.features.messages.adapters.chosen import (
@@ -22,6 +24,8 @@ from app.features.messages.adapters.infobip import Infobip
 from app.features.messages.domain.failure import Failure
 from app.features.messages.domain.message import Accepted, NoAnswer, Refused, Report
 from app.features.messages.ports import Sms, UnreadableReport
+from app.features.messages.wiring import desk_from
+from app.shared.consumers import Lane
 from app.shared.secret import Secret
 from app.shared.settings import MessageSettings
 
@@ -308,6 +312,25 @@ def test_without_a_provider_the_server_says_that_nothing_can_be_sent(environment
         providers_from(settings(environment))
     with pytest.raises(NothingCanBeSentError, match="console"):
         providers_from(settings(environment, sms_providers="africastalking,console", **ONE))
+
+
+def test_the_worker_does_not_start_when_it_could_send_nothing(monkeypatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://a:b@localhost/x")
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    for name, value in TEST_KEYS.items():
+        monkeypatch.setenv(name.upper(), value)
+    providers.cache_clear()
+    for lane in (Lane.CODE, Lane.MESSAGE):
+        with pytest.raises(NothingCanBeSentError, match="SMS_PROVIDERS"):
+            CONSUMERS.prepare([lane])
+
+
+def test_the_web_server_starts_and_says_so_loudly(caplog) -> None:
+    """Phones, shops and trackers need it, also when no SMS leaves."""
+    desk = desk_from(settings("production"))
+    assert (list(desk.providers), desk.report_secret) == ([], None)
+    [said] = [record for record in caplog.records if "nothing_can_be_sent" in record.message]
+    assert said.levelname == "ERROR"
 
 
 def test_development_writes_to_the_console() -> None:

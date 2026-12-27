@@ -37,6 +37,7 @@ LONGEST = {
     "count": 12,
     "parcels": "44156, 90215, 77340 +9",
     "sealed": None,
+    "on_the_road": None,
     "goods": {"en": "food supplements", "sw": "bidhaa za usafi"},
     "reason": {"en": "they do not want it now", "sw": "hakitaki tena"},
 }
@@ -61,7 +62,14 @@ def test_every_message_says_what_it_has_to_when_little_is_known(kind, language) 
     assert "  " not in text
 
 
-def test_no_message_has_a_link_or_a_letter_that_providers_choke_on() -> None:
+@pytest.mark.parametrize("language", list(Language))
+def test_a_place_lost_on_the_road_is_said_in_one_part(language) -> None:
+    text = render(Kind.PLACE_LOST, language, {**LONGEST, "on_the_road": "yes"}, NAIROBI).text
+    assert parts_of(text) == 1
+    assert "Mama Njeri Supermarket A" in text
+
+
+def test_templates_have_no_links() -> None:
     for template in TEMPLATES.values():
         for pieces in template.pieces.values():
             text = "".join(piece.text for piece in pieces).lower()

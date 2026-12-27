@@ -115,13 +115,21 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 
 | # | Invariant | Enforced by | Proved by | Prompt |
 |---|---|---|---|---|
-| I60 | One notification per event, recipient and channel | Unique `dedupe_key` | `test_duplicate_event_sends_once` | P24 |
+| I60 | One message for each cause, person and kind, however often the cause is heard | Unique `message.key`, made from the cause | `test_duplicate_event_sends_once`, `test_a_code_sent_again_is_the_same_code_and_twice_at_once_is_one` | P24 |
 | I61 | Side effects leave only after commit | Outbox rows in the same transaction; no provider call in a handler | `test_rollback_sends_nothing` | P06 |
-| I62 | Messages carry no payment links | Template linter in CI | `test_templates_have_no_links` (C42) | P24 |
+| I62 | Messages carry no links, and none names a code and an amount | Templates; `safe_name` for every name somebody typed | `test_templates_have_no_links` (C42), `test_no_message_with_a_code_names_an_amount`, `test_a_typed_name_cannot_carry_a_link_or_a_number` | P24 |
 | I63 | A USSD flow commits once | `ussd_session.committed` conditional update | `test_repeated_final_step_single_effect` (C37) | P25 |
 | I64 | Unsynced events are not silently discarded | Logout and clear blocked or warned; queue caps alert | `test_logout_blocked_while_unsynced` | P20 |
 | I65 | Device time never orders events | Applier orders by sequence and receipt; clock used only for display, grant-expiry skew and the arrival, which never leaves less than the shortest notice from receipt | `test_skewed_clock_same_outcome` (C22), `test_a_clock_that_was_reset_does_not_shorten_the_time_to_collect`, `test_a_recipient_told_late_still_has_a_day_of_opening_hours` | P18 |
 | I66 | A revoked device's later events are never auto-applied | Check 4 with `revoked_at_sequence` | `test_lost_phone_events_conflict` (C31) | P18 |
+| I90 | A text with a code is never kept, logged or shown | CHECK `no_code_is_kept`; `OutgoingMessage.write`; the code is read in the transaction before the call | `test_the_code_is_never_kept_logged_or_shown`, `test_a_text_with_a_code_is_never_kept` | P24 |
+| I91 | A second provider sends the same code, and one message reaches a phone at most `messages.most_sends` times | `next_step`; the code comes from the live grant, or from the key and the id of the sign-in code | `test_without_a_report_the_second_provider_sends_the_same_code_once`, `test_a_second_provider_sends_the_same_code`, `test_the_worst_a_forged_report_can_do_is_one_more_message` | P24 |
+| I92 | That a message arrived is never taken back, in whatever order reports come | `Attempt.report`, `OutgoingMessage.reported`; early reports are kept | `test_every_order_of_reports_ends_delivered_when_one_says_so`, `test_the_report_can_come_before_the_answer` | P24 |
+| I93 | What is not true any more is not sent | `Facts.of` before each attempt, in its transaction | `test_a_code_that_was_replaced_while_it_waited_is_not_sent`, `test_nothing_is_sent_about_a_parcel_that_ended_meanwhile`, `test_a_parcel_that_came_before_the_message_left_is_not_called_late` | P24 |
+| I94 | A message about a parcel that reached nobody becomes a task with a last moment | `Outcomes.give_up`; topic `messages.not_told`; one open task of the kind for a parcel | `test_a_code_nobody_confirmed_becomes_a_task_with_a_last_moment`, `test_a_wrong_number_becomes_a_task_at_once_and_nobody_is_flooded`, `test_a_seller_whom_nobody_can_tell_becomes_a_task` | P24 |
+| I95 | A recipient's code leaves only when the parcel is at its shop | `QueuedCodes`, `WhatIsTrue` | `test_the_buyer_hears_first_that_it_comes_and_then_that_it_is_there` | P24 |
+| I96 | A late parcel is announced once for each new day, to its buyer and its seller | `Planning.announce_late` counts from the last day that was told | `test_twice_in_a_day_is_once`, `test_a_buyer_and_a_seller_with_many_get_one_message_each` | P24 |
+| I97 | A server that can send nothing says so and does not pretend | `providers_from` when the worker starts; the API starts, logs an error and shows `has_a_provider` | `test_the_worker_does_not_start_when_it_could_send_nothing`, `test_the_web_server_starts_and_says_so_loudly` | P24 |
 
 ## Structure
 

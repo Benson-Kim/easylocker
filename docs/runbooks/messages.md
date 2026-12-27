@@ -1,0 +1,84 @@
+# Runbook: messages
+
+Design: ADR 0020. States: `docs/domain/state-machines.md`, section 17. What happens when a provider is lost: `docs/domain/degraded-modes.md`, section 5.
+
+## Setting it up
+
+1. Register one sender name with each provider, 3 to 11 letters, digits, `-` or `_`, no space. Safaricom refuses names that say nothing, such as INFO.
+2. Set `SMS_PROVIDERS`, `SMS_REPORT_SECRET`, `PUBLIC_API_URL` and the values of each provider in the environment of the API and the worker (`.env.example`). The worker names what is missing and does not start. The API starts without them and logs `messages.nothing_can_be_sent`. Give both the same values: an API that does not know a provider refuses its reports, and then every message is sent twice.
+3. In the account of Africa's Talking, set the address for delivery reports to `https://<api>/message-reports/africastalking/<SMS_REPORT_SECRET>`. Infobip is told its address with each message.
+4. The secret is in the address, so the proxy in front of the API must not write the path of `/message-reports/` to its log. The API itself does not.
+5. Set `messages.support_phone`, `messages.support_opens_hour` and `messages.support_closes_hour`. Until there is a number, no message names one.
+6. Send a message to a phone of your own on Safaricom, Airtel and Telkom, and look at `/messages/summary`.
+
+To change the secret: set the new one, restart, change the address at Africa's Talking. Reports that come to the old address in between are refused, and those messages are sent once more by the other provider.
+
+## What is sent, and when
+
+| Kind | To | When |
+|---|---|---|
+| `coming` | Recipient | The parcel has left the seller. Not at booking: a seller could otherwise write to strangers through us |
+| `code_at_shop` | Recipient | It is reported at the shop. Place, landmark, hours, last day, code |
+| `code_for_door` | Recipient | The last leg to a door is the next one |
+| `code_replaced` | Recipient, seller | A new code after an earlier one was sent |
+| `pay_seller` | Recipient | With the arrival, when money is due. Never in the message with the code |
+| `last_day` | Recipient | 24 hours before the time to collect ends. Again when that moves |
+| `late`, `late_to_buyers` | Recipient, seller | From `messages.late_from_hour` on the expected day, or `messages.last_hour` when a rider is out with it. One for all parcels of a seller to one person. Again only when the new day is over, and at most `messages.most_late_notices` times |
+| `going_back`, `refused`, `refused_by_buyer`, `put_back`, `sealed`, `place_out`, `place_back` | Recipient or seller | As it happens |
+| `code_locked` | Recipient | Wrong codes locked it |
+| `payment_…`, `money_…` | Both | Pay on delivery, `docs/domain/state-machines.md` section 9 |
+| `code_for_pick_up`, `code_for_return`, `place_lost` | Everybody who runs the seller's account | As it happens |
+| `sign_in_code`, `password_changed`, `email_not_accepted`, `till_changed` | The person | As it happens |
+| `fee_returned` | | Has a text and no cause yet: refunds are not built |
+
+The expected day is `messages.expected_after_days` working days after the parcel left its seller, without Sundays and `messages.closed_days`. Easter and the days that follow the moon are not in the default: add them each year.
+
+## "I got no message"
+
+Open the parcel's messages. Each try shows the provider, the last two digits of the number, and why it failed. Never read a code to anybody. Send it again from the parcel's codes, or let two people release the parcel.
+
+| Because | What it means | Do |
+|---|---|---|
+| `phone_off` | Off or without network. Sent again after 30 minutes | Wait, or call another number the seller has |
+| `wrong_number` | The network does not know it | Ask the seller, correct the number on the parcel. A new code follows |
+| `blocked` | The person, or a register, blocks the sender | Ask them to unblock it at their network |
+| `no_route` | No provider reaches this network or country | Call them |
+| `no_report` | Nobody said what became of it | Ask whether it came |
+| `no_credit`, `not_allowed` | Our account: empty, wrong key, or the sender name is not registered | Fix it now. The other provider carries everything meanwhile |
+
+## The alarm `messages.nothing_gets_out`
+
+No provider takes anything. Look at the balance and the status page of both, then at the network of the server. Messages wait and leave by themselves, codes first. Tell sellers in your own words if it lasts longer than an hour: their buyers wait for codes.
+
+To take a provider out, remove it from `SMS_PROVIDERS` and restart the worker.
+
+## A message in our name that is not ours
+
+Ask for the last five digits of the parcel. `POST /recipient/sent-messages` answers the same question for the person: when we wrote, and what kind of message it was.
+
+## Many at once
+
+Codes have a lane of their own with 4 threads. Each message takes one call to a provider, so a worker sends about 4 codes for each call time: with half a second for a call, 1,000 codes in about two minutes. Start a second worker with `--lanes code` for more. On a test machine with 2 busy cores, 5,000 messages at once were all sent once, in 9 minutes, and the 1,000 codes among them did not wait for the others.
+
+## Not built: replies and missed calls
+
+People cannot answer a sender name. Replies need a short code or a number of our own, and missed calls need a number at a voice provider. Both then end in a request to call back, which needs the support cases. What this feature will call:
+
+```python
+class CallBackRequests(Protocol):
+    def ask(self, wish: CallBackWish) -> UUID:
+        """Joins the caller's transaction. One open request for a number: another cause is added
+        to it, and its deadline never moves later. Returns the request."""
+
+@dataclass(frozen=True)
+class CallBackWish:
+    key: str                  # provider + its id of the call or the message; a repeat changes nothing
+    phone: Secret             # as the network gave it, E.164; it proves nothing about the caller
+    cause: Literal["missed_call", "reply"]
+    parcel_ids: Sequence[UUID]  # going-on parcels of this number, newest first, at most 20
+    text: str | None          # what they wrote, at most 480 letters, cleaned; None for a call
+    happened_at: datetime
+    due_at: datetime          # one opening hour of support later, never in closed hours
+```
+
+It has to give each request an owner (the support person on duty), a deadline, a list ordered by it, an alarm before it passes, and an end with a note. This feature will then add the routes for the two callbacks, STOP, LUGHA (language) and STATUS as answers without a person, and a limit for each number.

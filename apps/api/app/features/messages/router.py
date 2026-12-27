@@ -132,6 +132,10 @@ class SummaryView(ReadView):
     judged: int
     slow: int
     nothing_gets_out_since: datetime | None
+    has_a_provider: bool = Field(
+        description="False when this server was given none: then nothing is sent and no report is"
+        " taken."
+    )
     support_phone_is_set: bool
     routes: list[RouteItem]
 
@@ -182,7 +186,7 @@ def summarise_messages(
     def load(session: Any) -> Any:
         found = summary(session, reads.context.actor, now - timedelta(hours=hours), now, names)
         is_set = contact_now(session, now).phone is not None
-        return {**vars(found), "support_phone_is_set": is_set}
+        return {**vars(found), "has_a_provider": bool(names), "support_phone_is_set": is_set}
 
     return reads.run(load, view=SummaryView)
 

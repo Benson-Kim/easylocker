@@ -286,6 +286,19 @@ def test_nothing_is_sent_about_a_parcel_that_ended_meanwhile(trip, post, query) 
     assert statuses(query, "code_at_shop") == ["withdrawn"]
 
 
+def test_duplicate_event_sends_once(trip, post, waiting, database, query) -> None:
+    """As after a crash, when the worker takes every event once more."""
+    post.arrive()
+    before = len(post.taken), query("SELECT count(*) FROM message")
+    with database.cluster.connect_admin(database.name) as connection:
+        connection.execute(
+            "UPDATE outbox SET done_at = NULL, window_attempts = 0"
+            " WHERE subject_kind IN ('parcel', 'access_grant', 'message')"
+        )
+    post.work()
+    assert (len(post.taken), query("SELECT count(*) FROM message")) == before
+
+
 def test_a_code_sent_again_is_the_same_code_and_twice_at_once_is_one(trip, post, waiting) -> None:
     post.arrive()
     support = trip.support()

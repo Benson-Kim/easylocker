@@ -12,6 +12,7 @@ from uuid import UUID
 from app.features.access_grants.domain.grant import GrantPurpose
 from app.features.access_grants.queries import grant_to_tell, live_handover_code, locked_since
 from app.features.access_grants.wiring import AccessGrantTools, delivering
+from app.features.capacity.wiring import capacity_commands
 from app.features.identity.ports import Codes
 from app.features.identity.queries import holders_of, organisation_names
 from app.features.identity.wiring import code_commands, phone_of
@@ -171,7 +172,7 @@ class WhatIsTrue:
         if kind in {Kind.PAYMENT_ASKED, Kind.PAYMENT_REMINDER, Kind.PAYMENT_WAITS}:
             return {} if paid is not None and paid.waits_for_answer else None
         if kind is Kind.PLACE_LOST:
-            return {} if parcel.is_with_the_seller else None
+            return self._place_lost(parcel)
         if kind is Kind.SEALED:
             return {} if parcel.is_with_the_seller or parcel.is_on_its_way else None
         if kind in {Kind.PLACE_OUT, Kind.PLACE_BACK}:
@@ -190,6 +191,14 @@ class WhatIsTrue:
         place = self._place(parcel) if for_a_shop else {}
         until = None if parcel.time_stands_still else parcel.pickup_deadline
         return {**place, "until": until or ready.expires_at, "code": ready.code}
+
+    def _place_lost(self, parcel: ParcelToTellAbout) -> dict[str, Any] | None:
+        """Also of a parcel on the road: its seller can still speak to the buyer."""
+        if capacity_commands(self._uow).holds_place(parcel.id):
+            return None
+        if parcel.is_with_the_seller:
+            return {}
+        return {**self._place(parcel), "on_the_road": "yes"} if parcel.is_on_its_way else None
 
     def _last_day(self, parcel: ParcelToTellAbout) -> dict[str, Any] | None:
         until = parcel.pickup_deadline
@@ -282,9 +291,15 @@ class ParcelStories:
         return _people_of(self._uow, seller_id)
 
 
-def _people_of(uow: UnitOfWork, seller_id: UUID) -> Sequence[UUID]:
-    """Those who run the seller's account."""
-    return holders_of(uow.session, seller_id, Permission.USERS_MANAGE)
+def _people_of(
+    uow: UnitOfWork, seller_id: UUID, permission: Permission = Permission.USERS_MANAGE
+) -> Sequence[UUID]:
+    """Those who run the seller's account, or who may do this for the seller."""
+    return holders_of(uow.session, seller_id, permission)
+
+
+NOBODY: Sequence[UUID | None] = (None,)
+"""A message for nobody reaches nobody, and that becomes a task for support instead of silence."""
 
 
 class ProvenRecipients:
@@ -322,8 +337,7 @@ class QueuedCodes:
             self._to_recipient(parcel, grant_id, event_id, first_only=first_only)
         elif grant.purpose in SELLERS_CODES:
             kind = SELLERS_CODES[grant.purpose]
-            nobody: Sequence[UUID | None] = [None]
-            for person_id in _people_of(self._uow, parcel.seller_id) or nobody:
+            for person_id in _people_of(self._uow, parcel.seller_id) or NOBODY:
                 about = About(parcel.id, (), parcel.seller_id, person_id, grant_id)
                 telling(self._uow).tell_code(kind, about, event_id, first_only=first_only)
         else:
@@ -423,7 +437,7 @@ class QueuedParcelNotices:
         event_id: UUID,
         fields: Mapping[str, Any] = NOTHING,
     ) -> None:
-        for person_id in _people_of(self._uow, seller_id):
+        for person_id in _people_of(self._uow, seller_id) or NOBODY:
             about = About(parcel_id, (), seller_id, person_id)
             draft = Draft(f"{kind.value}:{event_id}:{person_id}", kind, about, fields)
             telling(self._uow).tell(draft)
@@ -467,7 +481,7 @@ class PaymentMessages:
         self, notice: SellerReminder, *, message_id: UUID, timeout: timedelta
     ) -> Channel | None:
         with self._work.unit_of_work() as uow:
-            people = holders_of(uow.session, notice.seller_id, Permission.PAY_ON_DELIVERY_ANSWER)
+            people = _people_of(uow, notice.seller_id, Permission.PAY_ON_DELIVERY_ANSWER)
         amount = _money(notice.expected.amount, notice.expected.currency)
         first, others = (people[0], people[1:]) if people else (None, [])
         about = About(notice.parcel_id, (), notice.seller_id, first)
@@ -492,9 +506,8 @@ class PaymentMessages:
         amount = _money(notice.expected.amount, notice.expected.currency)
         about = About(notice.parcel_id, (), notice.seller_id)
         with self._work.unit_of_work() as uow:
-            for person_id in holders_of(
-                uow.session, notice.seller_id, Permission.PAY_ON_DELIVERY_ANSWER
-            ):
+            answers = Permission.PAY_ON_DELIVERY_ANSWER
+            for person_id in _people_of(uow, notice.seller_id, answers) or NOBODY:
                 self._tell(uow, Kind.MONEY_TO_PAY_BACK, about, message_id, person_id, amount)
 
     def tell_recipient_of_settlement(
@@ -511,7 +524,7 @@ class PaymentMessages:
         kind: Kind,
         about: About,
         event_id: UUID,
-        person_id: UUID,
+        person_id: UUID | None,
         amount: str,
     ) -> None:
         theirs = About(about.parcel_id, (), about.seller_id, person_id)
