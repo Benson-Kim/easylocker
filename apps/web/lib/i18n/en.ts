@@ -1,3 +1,4 @@
+import type { adminEn } from "./admin.en";
 import type { demoEn } from "./demo.en";
 import { sellerEn } from "./seller.en";
 
@@ -350,9 +351,8 @@ export const en = {
   "session.error.body": "You are still signed in. Try again in a moment.",
   "session.noOrganisation.title": "You are not in an organisation yet",
   "session.noOrganisation.body":
-    "Ask an administrator of your organisation to invite you with this phone number or email.",
-  "session.noOrganisation.invited":
-    "You have an invitation. Open the message you received to accept it.",
+    "Ask an administrator of your organisation to invite you with the phone number you signed in with.",
+  "session.noOrganisation.invited": "Somebody has invited you. Say yes or no below.",
   "session.switchFailed.title": "We could not change the organisation",
   "session.signOutFailed.title": "We could not sign you out",
   "session.changeFailed.body": "Nothing has changed. Check your network, then try again.",
@@ -756,6 +756,9 @@ export const en = {
 } as const;
 
 type OwnKey = keyof typeof en;
-/** The demo adds its own words when it is opened. Only its pages may use them. */
-export type MessageKey = OwnKey | keyof typeof demoEn;
+/**
+ * Some pages, and the demo, add their own words when they are opened. Only those pages may use
+ * them.
+ */
+export type MessageKey = OwnKey | keyof typeof adminEn | keyof typeof demoEn;
 export type Messages = Record<OwnKey, string>;

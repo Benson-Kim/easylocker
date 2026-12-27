@@ -10,9 +10,15 @@ const seller = [
   "notifications.read",
 ] as const;
 
-/** Stands in for the session's permission list until the identity feature sends it. */
-export const samplePermissions: Record<RoleKey, readonly MenuPermission[]> = {
-  seller_admin: [...seller, "seller_money.read", "organisations.update"],
+/** Stands in for the session's permission list. */
+export const samplePermissions: Record<RoleKey, readonly (MenuPermission | "users.manage")[]> = {
+  seller_admin: [
+    ...seller,
+    "seller_money.read",
+    "organisations.update",
+    "users.read",
+    "users.manage",
+  ],
   seller_staff: seller,
   carrier_dispatcher: [
     "manifests.dispatch",

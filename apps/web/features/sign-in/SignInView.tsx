@@ -4,17 +4,16 @@ import {
   ClockCircleOutlined,
   CloseCircleFilled,
   DisconnectOutlined,
-  EyeInvisibleOutlined,
-  EyeOutlined,
   LockOutlined,
 } from "@ant-design/icons";
 import { Button, Input } from "antd";
-import { type SyntheticEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type SyntheticEvent, useEffect, useEffectEvent, useRef } from "react";
 
 import { Choice } from "../../components/Choice";
 import { Field } from "../../components/Field";
 import { Notice } from "../../components/Notice";
 import { PageHeader } from "../../components/PageHeader";
+import { SecretInput } from "../../components/SecretInput";
 import { StepBack } from "../../components/StepHeader";
 import { formatPhone } from "../../lib/format/phone";
 import { formatReference } from "../../lib/format/reference";
@@ -101,7 +100,6 @@ function RefusalNotice({ refusal, method }: { refusal: SignInRefusal; method: Si
 
 function PasswordFields({ workflow }: { workflow: SignInWorkflow }) {
   const { t } = useLanguage();
-  const [isShown, setIsShown] = useState(false);
   const { values, problems, change } = workflow;
   return (
     <>
@@ -120,23 +118,14 @@ function PasswordFields({ workflow }: { workflow: SignInWorkflow }) {
       </Field>
       <Field label={t("signIn.password")} problem={problems.password && t(problems.password)}>
         {(control) => (
-          <div className={styles.secret}>
-            <Input
-              {...control}
-              type={isShown ? "text" : "password"}
-              name="password"
-              autoComplete="current-password"
-              maxLength={128}
-              value={values.password}
-              onChange={(event) => change("password", event.target.value)}
-            />
-            <Button
-              aria-label={t("signIn.showPassword")}
-              aria-pressed={isShown}
-              icon={isShown ? <EyeInvisibleOutlined aria-hidden /> : <EyeOutlined aria-hidden />}
-              onClick={() => setIsShown((shown) => !shown)}
-            />
-          </div>
+          <SecretInput
+            control={control}
+            name="password"
+            autoComplete="current-password"
+            showLabel={t("signIn.showPassword")}
+            value={values.password}
+            onChange={(value) => change("password", value)}
+          />
         )}
       </Field>
     </>

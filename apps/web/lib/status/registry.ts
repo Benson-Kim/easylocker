@@ -118,6 +118,17 @@ const looks = {
     WAITING: { tone: "moving", Icon: FileSearchOutlined },
     ACCEPTED: { tone: "done", Icon: CheckCircleFilled },
     REJECTED: { tone: "failed", Icon: CloseCircleFilled },
+    EXPIRED: { tone: "attention", Icon: HourglassOutlined },
+  },
+  organisation: {
+    pending: { tone: "moving", Icon: FileSearchOutlined },
+    active: { tone: "done", Icon: CheckCircleFilled },
+    suspended: { tone: "attention", Icon: StopFilled },
+    closed: { tone: "neutral", Icon: MinusCircleOutlined },
+  },
+  member: {
+    invited: { tone: "moving", Icon: SendOutlined },
+    active: { tone: "done", Icon: CheckCircleFilled },
   },
   sync: {
     NOT_SENT: { tone: "attention", Icon: CloudUploadOutlined },

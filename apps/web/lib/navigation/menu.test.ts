@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { samplePermissions } from "../../features/demo/samplePermissions";
-import { menuEntries, pages } from "./entries";
+import { closedPages, menuEntries, pages } from "./entries";
 import { canOpen, isPageId, menuFor } from "./menu";
 import { roleLabel, ROLE_KEYS, type RoleKey } from "./roles";
 
@@ -20,17 +20,27 @@ describe("menu by role, in the order the boards draw it", () => {
         "recipients",
         "notifications",
         "organisation",
+        "team",
+        "account",
       ],
     ],
-    ["carrier_dispatcher", ["manifests", "parcels", "riders"], ["vehicles", "notifications"]],
-    ["operations", ["problems", "parcels", "places"], ["dashboard", "manifests", "notifications"]],
-    ["support", ["cases", "parcels", "claims"], ["notifications"]],
+    [
+      "carrier_dispatcher",
+      ["manifests", "parcels", "riders"],
+      ["vehicles", "notifications", "account"],
+    ],
+    [
+      "operations",
+      ["problems", "parcels", "places"],
+      ["dashboard", "manifests", "notifications", "account"],
+    ],
+    ["support", ["cases", "parcels", "claims"], ["notifications", "account"]],
     [
       "finance",
       ["payments", "refunds", "invoices"],
-      ["statements", "claims", "contracts", "notifications"],
+      ["statements", "claims", "contracts", "notifications", "account"],
     ],
-    ["system_admin", ["users", "compliance", "audit"], ["settings", "notifications"]],
+    ["system_admin", ["users", "compliance", "audit"], ["settings", "notifications", "account"]],
   ] as const)("%s", (role, tabs, more) => {
     expect(menuOf(role)).toEqual({ all: [...tabs, ...more], tabs, more });
   });
@@ -49,6 +59,7 @@ describe("menu rules", () => {
       "claims",
       "contracts",
       "notifications",
+      "account",
     ]);
   });
 
@@ -74,7 +85,7 @@ describe("menu rules", () => {
 
   test("whoever may answer payments gets their page, and only a seller's own people the till's", () => {
     expect(menuFor(["parcels.read"]).all).not.toContain("payOnDelivery");
-    expect(menuFor(["pay_on_delivery.answer"]).all).toEqual(["payOnDelivery"]);
+    expect(menuFor(["pay_on_delivery.answer"]).all).toEqual(["payOnDelivery", "account"]);
     expect(menuOf("seller_staff").all).toContain("payOnDelivery");
     expect(menuOf("seller_staff").all).not.toContain("organisation");
     expect(menuOf("operations").all).not.toContain("organisation");
@@ -82,8 +93,24 @@ describe("menu rules", () => {
     expect(canOpen("organisation", ["organisations.update", "parcels.book"])).toBe(true);
   });
 
-  test("role names and unknown permissions give nothing", () => {
-    expect(menuFor(["system_admin", "everything"]).all).toEqual([]);
+  test("role names and unknown permissions give nothing but one's own account", () => {
+    expect(menuFor(["system_admin", "everything"]).all).toEqual(["account"]);
+  });
+
+  test("a seller's administrator gets the team, and our own staff the users", () => {
+    const people = ["users.read", "users.manage"];
+    expect(menuFor([...people, "parcels.book"]).all).toContain("team");
+    expect(menuFor([...people, "parcels.book"]).all).not.toContain("users");
+    expect(menuFor(people).all).toContain("users");
+    expect(menuFor(people).all).not.toContain("team");
+    expect(menuOf("seller_staff").all).not.toContain("team");
+  });
+
+  test("a page this deployment does not have is in nobody's menu", () => {
+    const { all, tabs } = menuFor(samplePermissions.seller_admin, closedPages);
+    expect(closedPages).toContain("money");
+    expect(all).not.toContain("money");
+    expect(tabs).toHaveLength(3);
   });
 
   test("every page is in the map, and no entry is there twice", () => {

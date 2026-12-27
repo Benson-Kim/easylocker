@@ -358,8 +358,8 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "session.error.body": "Bado umeingia. Jaribu tena baada ya muda mfupi.",
   "session.noOrganisation.title": "Bado hauko kwenye shirika",
   "session.noOrganisation.body":
-    "Mwombe msimamizi wa shirika lako akualike kwa namba hii ya simu au barua pepe.",
-  "session.noOrganisation.invited": "Una mwaliko. Fungua ujumbe uliopokea ili uukubali.",
+    "Mwombe msimamizi wa shirika lako akualike kwa namba ya simu uliyoingia nayo.",
+  "session.noOrganisation.invited": "Kuna aliyekualika. Kubali au ukatae hapa chini.",
   "session.switchFailed.title": "Hatukuweza kubadilisha shirika",
   "session.signOutFailed.title": "Hatukuweza kukuondoa",
   "session.changeFailed.body": "Hakuna kilichobadilika. Angalia mtandao wako, kisha jaribu tena.",

@@ -15,6 +15,8 @@ export interface ConflictFieldProps {
   /** A person in the same organisation, or only the role and organisation of someone outside it. */
   theirName: string;
   theirTime: string;
+  /** Where the two came from, when it was not typed or not saved by another person. */
+  sources?: { mine: string; theirs: string } | undefined;
   value: ConflictChoice;
   onChange: (choice: ConflictChoice) => void;
 }
@@ -25,6 +27,7 @@ export function ConflictField({
   theirs,
   theirName,
   theirTime,
+  sources,
   value,
   onChange,
 }: ConflictFieldProps) {
@@ -35,13 +38,13 @@ export function ConflictField({
       choice: "mine",
       heading: t("edit.conflict.useMine"),
       saved: mine,
-      source: t("edit.conflict.youTyped"),
+      source: sources?.mine ?? t("edit.conflict.youTyped"),
     },
     {
       choice: "theirs",
       heading: t("edit.conflict.useTheirs"),
       saved: theirs,
-      source: t("edit.conflict.savedBy", { name: theirName, time: theirTime }),
+      source: sources?.theirs ?? t("edit.conflict.savedBy", { name: theirName, time: theirTime }),
     },
   ] as const;
   return (

@@ -1,5 +1,5 @@
 export type LegalType = "individual" | "business";
-export type DocumentKind = "ID_FRONT" | "ID_BACK" | "REGISTRATION" | "TAX";
+export type DocumentKind = "ID_FRONT" | "ID_BACK" | "REGISTRATION" | "TAX" | "PERMIT";
 export type Review = "WAITING" | "ACCEPTED" | "REJECTED";
 
 export interface NewSeller {

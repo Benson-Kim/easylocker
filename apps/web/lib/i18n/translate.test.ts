@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 
+import { adminEn } from "./admin.en";
+import { adminSw } from "./admin.sw";
 import { demoEn } from "./demo.en";
 import { demoSw } from "./demo.sw";
 import { en as ownEn, type MessageKey } from "./en";
@@ -7,8 +9,9 @@ import { languageCookie, languageFrom } from "./languagePreference";
 import { sw as ownSw, swahiliReviewState } from "./sw";
 import { createTranslator, fill } from "./translate";
 
-const en = { ...ownEn, ...demoEn };
-const sw = { ...ownSw, ...demoSw };
+const parts = [ownEn, adminEn, demoEn];
+const en = { ...ownEn, ...adminEn, ...demoEn };
+const sw = { ...ownSw, ...adminSw, ...demoSw };
 const keys = Object.keys(en) as MessageKey[];
 const placeholders = (text: string) => [...text.matchAll(/\{\w+\}/g)].map(String).sort();
 
@@ -17,6 +20,10 @@ describe("catalogues", () => {
     for (const catalogue of [ownEn, ownSw]) {
       expect(Object.keys(catalogue).filter((key) => key.startsWith("demo."))).toEqual([]);
     }
+  });
+
+  test("no part says something that another part says already", () => {
+    expect(parts.flatMap((part) => Object.keys(part))).toHaveLength(keys.length);
   });
 
   test("both languages have the same keys", () => {

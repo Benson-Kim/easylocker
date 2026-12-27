@@ -31,14 +31,18 @@ export interface AppShellProps extends ShellActions {
   currentPage: PageId | null;
   onOpenRefused: () => void;
   initialDialog?: ShellDialog | null;
+  /** Pages this deployment does not have, whatever the person may open. */
+  closedPages?: readonly PageId[];
   children: ReactNode;
 }
+
+const none: readonly PageId[] = [];
 
 const MAIN_ID = "main";
 
 export function AppShell(props: AppShellProps) {
   const { session, sync, currentPage, onOpenRefused, initialDialog = null, children } = props;
-  const { switchOrganisation, signOut, holdings = () => nothingHeld } = props;
+  const { switchOrganisation, signOut, holdings = () => nothingHeld, closedPages = none } = props;
   const { t } = useLanguage();
   const device = deviceKind(useIsWide());
   const shell = useShell({
@@ -47,6 +51,7 @@ export function AppShell(props: AppShellProps) {
     actions: { switchOrganisation, signOut },
     holdings,
     initialDialog,
+    closedPages,
   });
   const changeOrganisation =
     session.organisations.length > 1 ? () => shell.open("organisations") : null;

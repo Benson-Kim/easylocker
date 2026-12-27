@@ -33,19 +33,30 @@ export const pages = {
   settings: { label: "nav.settings", path: "/settings" },
   notifications: { label: "nav.notifications", path: "/notifications" },
   organisation: { label: "nav.organisation", path: "/organisation" },
+  team: { label: "nav.team", path: "/team" },
+  account: { label: "nav.account", path: "/account" },
 } as const satisfies Record<string, NavigationPage>;
 
 export type PageId = keyof typeof pages;
 
 /** Where the seller's own till is set. It belongs to the page of the organisation. */
 export const TILL_PATH = `${pages.organisation.path}/till`;
+export const EDIT_ORGANISATION_PATH = `${pages.organisation.path}/edit`;
+export const PASSWORD_PATH = `${pages.account.path}/password`;
+
+/**
+ * Pages the server cannot fill yet. Outside the demo they have no menu entry and no address,
+ * because a page about money that leads nowhere is worse than none.
+ */
+export const closedPages: readonly PageId[] = ["money"];
 
 /**
  * The one map from menu entry to permission, in menu order. Only sellers may book, so booking also
  * opens the pages that are about booking. Manifests appears twice because
  * dispatchers work from it and operations only look things up in it; the first match wins.
  * `also` is a second permission the page needs: our own staff may change organisations too, and
- * that page is about a seller's own.
+ * that page is about a seller's own. `unless` keeps out whoever has a page of their own for it.
+ * An entry without a permission is for everyone who is signed in.
  */
 export const menuEntries = [
   { page: "home", permission: "parcels.book" },
@@ -63,7 +74,7 @@ export const menuEntries = [
   { page: "payments", permission: "payments.read" },
   { page: "refunds", permission: "refunds.read" },
   { page: "invoices", permission: "invoices.read" },
-  { page: "users", permission: "users.read" },
+  { page: "users", permission: "users.read", unless: "parcels.book" },
   { page: "compliance", permission: "compliance.read" },
   { page: "audit", permission: "audit.read" },
   { page: "recipients", permission: "recipients.read" },
@@ -76,6 +87,13 @@ export const menuEntries = [
   { page: "settings", permission: "settings.read" },
   { page: "notifications", permission: "notifications.read" },
   { page: "organisation", permission: "organisations.update", also: "parcels.book" },
-] as const satisfies readonly { page: PageId; permission: string; also?: string }[];
+  { page: "team", permission: "users.read", also: "parcels.book" },
+  { page: "account", permission: null },
+] as const satisfies readonly {
+  page: PageId;
+  permission: string | null;
+  also?: string;
+  unless?: string;
+}[];
 
-export type MenuPermission = (typeof menuEntries)[number]["permission"];
+export type MenuPermission = NonNullable<(typeof menuEntries)[number]["permission"]>;

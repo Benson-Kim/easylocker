@@ -21,6 +21,7 @@ import {
   ShopOutlined,
   TeamOutlined,
   TransactionOutlined,
+  UserOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
 import type { ComponentType } from "react";
@@ -59,4 +60,6 @@ export const pageIcons: Record<
   settings: SettingOutlined,
   notifications: BellOutlined,
   organisation: ShopOutlined,
+  team: TeamOutlined,
+  account: UserOutlined,
 };

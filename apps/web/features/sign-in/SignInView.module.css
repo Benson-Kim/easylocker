@@ -4,11 +4,6 @@
   gap: var(--el-space-md);
 }
 
-.secret {
-  display: flex;
-  gap: var(--el-space-xs);
-}
-
 .other {
   display: flex;
   flex-direction: column;
