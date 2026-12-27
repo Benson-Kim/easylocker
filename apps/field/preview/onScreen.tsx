@@ -12,7 +12,6 @@ const AREA = { insets: NONE, frame: { x: 0, y: 0, width: 360, height: 740 } };
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 configure({
-  defaultHidden: true,
   getElementError: (message) =>
     new Error(`${message?.split("\n")[0]} | ${document.body.textContent?.slice(0, 700)}`),
   asyncWrapper: async (wait) => wait(),
@@ -46,6 +45,16 @@ async function until<Found>(look: () => Found): Promise<Found> {
   }
 }
 
+/** Asking the library for a role costs a quarter of a test's time. The app writes every role itself. */
+function named(role: string, name: string | RegExp): HTMLElement {
+  for (const item of document.querySelectorAll<HTMLElement>(`[role=${role}]`)) {
+    const words = item.getAttribute("aria-label") ?? item.textContent ?? "";
+    if (typeof name === "string" ? words === name : name.test(words)) return item;
+  }
+  const shown = document.body.textContent?.slice(0, 700);
+  throw new Error(`no ${role} named ${String(name)} | ${shown}`);
+}
+
 const soon = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
 
 /** The whole app on a phone made of switches, as a person would use it. */
@@ -67,8 +76,7 @@ export function onScreen(world: World, environment: Environment = world.environm
       const isThere = typeof words === "string" ? text().includes(words) : words.test(text());
       if (!isThere) throw new Error(`not on the screen: ${String(words)}\n${text().slice(0, 600)}`);
     });
-  const button = (name: string | RegExp) =>
-    until(() => screen.getAllByRole("button", { name })[0] as HTMLElement);
+  const button = (name: string | RegExp) => until(() => named("button", name));
   const press = async (name: string | RegExp) => {
     const target = await button(name);
     await click(target);
@@ -85,15 +93,15 @@ export function onScreen(world: World, environment: Environment = world.environm
     button,
     type,
     pressTab: async (name: string | RegExp) => {
-      const tab = await until(() => screen.getByRole("tab", { name }));
+      const tab = await until(() => named("tab", name));
       await act(async () => fireEvent.click(tab));
     },
     choose: async (name: string | RegExp) => {
-      const option = await until(() => screen.getByRole("radio", { name }));
+      const option = await until(() => named("radio", name));
       await act(async () => fireEvent.click(option));
     },
     check: async (name: string | RegExp) => {
-      const box = await until(() => screen.getByRole("checkbox", { name }));
+      const box = await until(() => named("checkbox", name));
       await act(async () => fireEvent.click(box));
     },
     write: async (label: string, value: string) => {
