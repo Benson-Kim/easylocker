@@ -61,6 +61,7 @@ class Permission(str, Enum):
     SELLER_MONEY_READ = "seller_money.read"
     SETTINGS_MANAGE = "settings.manage"
     SETTINGS_READ = "settings.read"
+    STAFF_APPROVE = "staff.approve"
     STAFF_MANAGE = "staff.manage"
     STATEMENTS_READ = "statements.read"
     USERS_MANAGE = "users.manage"

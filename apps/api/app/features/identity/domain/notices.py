@@ -10,6 +10,7 @@ class Notice(str, Enum):
     TILL_CHANGED = "till_changed"
     PHONE_ON_HOLD = "phone_on_hold"
     TERMS_WILL_CHANGE = "terms_will_change"
+    EMERGENCY_ADMIN = "emergency_admin"
 
     @property
     def text(self) -> str:
@@ -32,6 +33,10 @@ _TEXTS = {
     Notice.TERMS_WILL_CHANGE: (
         "What your shop is paid for each parcel, or how many it takes, will change. Open EasyLocker"
         " to see the new terms and the day they start. Call us if you do not agree."
+    ),
+    Notice.EMERGENCY_ADMIN: (
+        "Somebody with access to the EasyLocker server made a system administrator without a"
+        " second person. If you do not know about this, call your colleagues now."
     ),
     Notice.TILL_CHANGED: (
         "The till or Pochi number your buyers pay on delivery was set or changed in EasyLocker."

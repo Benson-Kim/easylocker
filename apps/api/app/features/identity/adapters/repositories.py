@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, Select, and_, func, select, update
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as Database
 
@@ -18,7 +18,7 @@ from app.features.identity.domain.organisation import (
 )
 from app.features.identity.domain.roles import OrganisationKind, Role
 from app.features.identity.domain.session import Method, Session
-from app.features.identity.domain.staff import STAFF_ROLES
+from app.features.identity.domain.staff import APPROVERS, STAFF_ROLES
 from app.features.identity.domain.user import User, UserStatus
 from app.features.identity.tables import (
     EmergencyContactRow,
@@ -375,6 +375,10 @@ class SqlOrganisations:
         statement = within(select(OrganisationRow.id), OrganisationRow, operator)
         return self._database.scalar(statement) is not None
 
+    def operator_locked(self) -> Organisation | None:
+        operator = OrganisationRow.kind == OrganisationKind.OPERATOR.value
+        return self._load(_locked(within(select(OrganisationRow), OrganisationRow, operator)))
+
     def add(self, organisation: Organisation) -> None:
         self._database.add(
             OrganisationRow(
@@ -575,6 +579,22 @@ class SqlMemberships:
         )
         found: UUID | None = self._database.scalar(within(statement, MemberRow, scope))
         return found
+
+    def had_another_approver(self, organisation_id: UUID, besides: UUID) -> bool:
+        statement = (
+            select(MemberRow.id)
+            .join(RoleRow, RoleRow.id == MemberRow.role_id)
+            .where(
+                RoleRow.key.in_(role.value for role in APPROVERS),
+                MemberRow.user_id != besides,
+                or_(
+                    MemberRow.status != MemberStatus.REMOVED.value,
+                    MemberRow.invited_name.is_(None),
+                ),
+            )
+        )
+        here = within(statement, MemberRow, Scope.organisation(organisation_id))
+        return self._database.scalar(here.limit(1)) is not None
 
     def holders_of(self, organisation_id: UUID, role: Role, *, besides: UUID | None = None) -> int:
         statement = (

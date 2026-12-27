@@ -88,8 +88,7 @@ def test_asking_for_a_code_says_nothing_about_the_number(service) -> None:
 
 def test_no_password_opens_an_account_that_has_none(service, admin) -> None:
     phone = service.new_number()
-    invited = {"full_name": "New", "phone": phone, "role": "support"}
-    done(admin.send("POST", admin.members, invited))
+    service.give_staff(admin, phone, "support")
     assert service.sign_in(phone).session()["person"]["has_password"] is False
     for guess in ("None", "x", GOOD_PASSWORD):
         assert refusal(service.try_password(UNKNOWN_EMAIL, guess)) == REFUSED

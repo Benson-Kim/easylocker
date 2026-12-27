@@ -19,6 +19,22 @@ export type SuspensionReason =
   | "OTHER"
   | "LEFT";
 
+/** StaffState */
+export type StaffState = "active" | "invited" | "left";
+
+/**
+ * StaffRequestStatus
+ * ALONE and EMERGENCY are records of a role that nobody else agreed to: the first colleague of
+ * the first administrator, and the way in from the server itself.
+ */
+export type StaffRequestStatus =
+  | "open"
+  | "approved"
+  | "declined"
+  | "lapsed"
+  | "alone"
+  | "emergency";
+
 /**
  * Settlement
  * How support found the money of a parcel that ended without a delivery.
@@ -138,6 +154,7 @@ export type Permission =
   | "seller_money.read"
   | "settings.manage"
   | "settings.read"
+  | "staff.approve"
   | "staff.manage"
   | "statements.read"
   | "users.manage"
@@ -2523,6 +2540,33 @@ export interface NewSettingRequest {
 }
 
 /**
+ * NewStaffRequest
+ * Either `full_name` and `phone`, for somebody who gets a role, or `member`, for one whose
+ * role changes.
+ */
+export interface NewStaffRequest {
+  /** Full Name */
+  full_name?: string | null;
+  member?: PresentMember | null;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Phone */
+  phone?: string | null;
+  /**
+   * Reason
+   * Needed when platform staff change the people of another organisation. It is kept for good, so leave out names, numbers and other personal details.
+   * @minLength 5
+   * @maxLength 300
+   */
+  reason: string;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+}
+
+/**
  * NewTill
  * version is 0 when there is none yet.
  */
@@ -2633,6 +2677,11 @@ export interface OpeningHoursView {
 /** OrganisationBesides */
 export interface OrganisationBesides {
   /**
+   * Has Administrator
+   * When not, staff remove its people, with a reason. Else its administrator does.
+   */
+  has_administrator: boolean;
+  /**
    * Id
    * @format uuid
    */
@@ -2640,6 +2689,11 @@ export interface OrganisationBesides {
   kind: OrganisationKind;
   /** Name */
   name: string;
+  /**
+   * Only Administrator
+   * This person is. Somebody else needs that role before they can leave.
+   */
+  only_administrator: boolean;
   /** Roles */
   roles: Role[];
   status: OrganisationStatus;
@@ -3510,6 +3564,21 @@ export interface PositionModel {
    * @max 180
    */
   longitude: number;
+}
+
+/** PresentMember */
+export interface PresentMember {
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
 }
 
 /** PriceItem */
@@ -4904,8 +4973,8 @@ export interface StaffConflictItem {
   id: string;
   /** Organisations */
   organisations: OrganisationBesides[];
-  /** Roles */
-  roles: Role[];
+  /** Staff Roles */
+  staff_roles: StaffRoleItem[];
 }
 
 /** StaffConflictPageView */
@@ -4919,6 +4988,263 @@ export interface StaffConflictPageView {
   items: StaffConflictItem[];
   /** Next Cursor */
   next_cursor: string | null;
+}
+
+/** StaffDecisionBody */
+export interface StaffDecisionBody {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** StaffHistoryView */
+export interface StaffHistoryView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StaffStepItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** StaffPageView */
+export interface StaffPageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StaffPersonItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** StaffPersonItem */
+export interface StaffPersonItem {
+  /**
+   * Full Name
+   * For an invited person, the name the inviter typed.
+   */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Last Sign In At
+   * Null for an invited person.
+   */
+  last_sign_in_at: string | null;
+  /** Phone */
+  phone: string | null;
+  /**
+   * Roles
+   * Those that ended too.
+   */
+  roles: StaffRoleItem[];
+  state: StaffState;
+}
+
+/** StaffPersonView */
+export interface StaffPersonView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Full Name
+   * For an invited person, the name the inviter typed.
+   */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Last Sign In At
+   * Null for an invited person.
+   */
+  last_sign_in_at: string | null;
+  /** Phone */
+  phone: string | null;
+  /**
+   * Roles
+   * Those that ended too.
+   */
+  roles: StaffRoleItem[];
+  state: StaffState;
+}
+
+/** StaffRequestItem */
+export interface StaffRequestItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /** Full Name */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Member Id */
+  member_id: string | null;
+  /** Phone */
+  phone: string | null;
+  /**
+   * Present Roles
+   * What the person has with the platform now.
+   */
+  present_roles: Role[];
+  /** Reason */
+  reason: string;
+  /** Requested By */
+  requested_by: string | null;
+  /** Requested By Name */
+  requested_by_name: string | null;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+  /** `alone` and `emergency` are records of a role that nobody else agreed to. */
+  status: StaffRequestStatus;
+  /** Version */
+  version: number;
+}
+
+/** StaffRequestPageView */
+export interface StaffRequestPageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StaffRequestItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** StaffRequestView */
+export interface StaffRequestView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /** Full Name */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Member Id */
+  member_id: string | null;
+  /** Phone */
+  phone: string | null;
+  /**
+   * Present Roles
+   * What the person has with the platform now.
+   */
+  present_roles: Role[];
+  /** Reason */
+  reason: string;
+  /** Requested By */
+  requested_by: string | null;
+  /** Requested By Name */
+  requested_by_name: string | null;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+  /** `alone` and `emergency` are records of a role that nobody else agreed to. */
+  status: StaffRequestStatus;
+  /** Version */
+  version: number;
+}
+
+/** StaffRoleItem */
+export interface StaffRoleItem {
+  /**
+   * Member Id
+   * @format uuid
+   */
+  member_id: string;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
+  /**
+   * Since
+   * When it got this status.
+   * @format date-time
+   */
+  since: string;
+  status: MemberStatus;
+  /** Version */
+  version: number;
+}
+
+/** StaffStepItem */
+export interface StaffStepItem {
+  /** Action */
+  action: string;
+  /**
+   * By Id
+   * Null when it was done on the server itself.
+   */
+  by_id: string | null;
+  /** By Name */
+  by_name: string | null;
+  by_role: Role | null;
+  /**
+   * Happened At
+   * @format date-time
+   */
+  happened_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Reason */
+  reason: string | null;
+  /** In order of precedence: the first role a person holds is the one history records. */
+  role: Role;
 }
 
 /** SuspendDevice */
@@ -9182,9 +9508,97 @@ export namespace SignIn {
   }
 }
 
+export namespace Staff {
+  /**
+   * @description Everyone who works for the platform or is invited to, one item for each person. `search` looks at the name, and at the phone from four digits on. `state=left` lists those who have no staff role any more.
+   * @tags members
+   * @name ListStaffStaffGet
+   * @summary List Staff
+   * @request GET:/staff
+   * @secure
+   */
+  export namespace ListStaffStaffGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Search */
+      search?: string | null;
+      /** Role */
+      role?: Role | null;
+      /** State */
+      state?: StaffState | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = StaffPageView;
+  }
+
+  /**
+   * No description
+   * @tags members
+   * @name ReadStaffStaffPersonIdGet
+   * @summary Read Staff
+   * @request GET:/staff/{person_id}
+   * @secure
+   */
+  export namespace ReadStaffStaffPersonIdGet {
+    export type RequestParams = {
+      /**
+       * Person Id
+       * @format uuid
+       */
+      personId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = StaffPersonView;
+  }
+
+  /**
+   * @description Who gave, changed or took away their roles, newest first. Who asked is in `GET /staff-requests`.
+   * @tags members
+   * @name ReadStaffHistoryStaffPersonIdHistoryGet
+   * @summary Read Staff History
+   * @request GET:/staff/{person_id}/history
+   * @secure
+   */
+  export namespace ReadStaffHistoryStaffPersonIdHistoryGet {
+    export type RequestParams = {
+      /**
+       * Person Id
+       * @format uuid
+       */
+      personId: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = StaffHistoryView;
+  }
+}
+
 export namespace StaffConflicts {
   /**
-   * @description Staff who also belong to a seller, carrier or host. This cannot begin any more, and nobody loses a role by themselves. End one of the two: take away the staff role, or have the organisation's administrator remove them.
+   * @description Staff who also belong to a seller, carrier or host, listed in `organisations`, and those who are both administrator and operations. Neither can begin any more, and nobody loses a role by themselves. End one of the two: take away a staff role, or have the organisation's administrator remove them.
    * @tags members
    * @name ListStaffConflictsStaffConflictsGet
    * @summary List Staff Conflicts
@@ -9207,5 +9621,156 @@ export namespace StaffConflicts {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = StaffConflictPageView;
+  }
+}
+
+export namespace StaffRequests {
+  /**
+   * @description How every staff role came about, newest first.
+   * @tags members
+   * @name ListStaffRequestsStaffRequestsGet
+   * @summary List Staff Requests
+   * @request GET:/staff-requests
+   * @secure
+   */
+  export namespace ListStaffRequestsStaffRequestsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: StaffRequestStatus | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = StaffRequestPageView;
+  }
+
+  /**
+   * @description Asks for a staff role. Somebody else has to agree, who may be of operations or another administrator. Needs a sign-in of the last minutes, else `proof_needed`. Nobody asks for themselves (`not_for_yourself`).
+   * @tags members
+   * @name AskForStaffStaffRequestsPost
+   * @summary Ask For Staff
+   * @request POST:/staff-requests
+   * @secure
+   */
+  export namespace AskForStaffStaffRequestsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewStaffRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffRequestView;
+  }
+
+  /**
+   * No description
+   * @tags members
+   * @name ReadStaffRequestStaffRequestsRequestIdGet
+   * @summary Read Staff Request
+   * @request GET:/staff-requests/{request_id}
+   * @secure
+   */
+  export namespace ReadStaffRequestStaffRequestsRequestIdGet {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = StaffRequestView;
+  }
+
+  /**
+   * @description Gives the role at once to somebody who works here, and invites anybody else. Refused for whoever asked (`second_person_needed`) or is to get the role (`not_for_yourself`), and once the first person has left (`asker_left`).
+   * @tags members
+   * @name ApproveStaffStaffRequestsRequestIdApprovePost
+   * @summary Approve Staff
+   * @request POST:/staff-requests/{request_id}/approve
+   * @secure
+   */
+  export namespace ApproveStaffStaffRequestsRequestIdApprovePost {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = StaffDecisionBody;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffRequestView;
+  }
+
+  /**
+   * @description Whoever asked may take it back this way.
+   * @tags members
+   * @name DeclineStaffStaffRequestsRequestIdDeclinePost
+   * @summary Decline Staff
+   * @request POST:/staff-requests/{request_id}/decline
+   * @secure
+   */
+  export namespace DeclineStaffStaffRequestsRequestIdDeclinePost {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = StaffDecisionBody;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StaffRequestView;
   }
 }
