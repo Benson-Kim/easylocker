@@ -19,7 +19,7 @@ const settingOf = (item: SettingDto): Setting => ({
   isPerPlace: item.allowed_scopes.includes("location"),
   canDiffer: item.allowed_scopes.length > 1,
   isUsed: item.in_use,
-  needsTwo: item.needs_two_people ?? false,
+  needsTwo: item.needs_two_people,
 });
 
 const text = (value: unknown) => (typeof value === "string" ? value : null);
@@ -104,11 +104,10 @@ export function settingsAdapter(
             by: item.changed_by,
             savedAt: Date.parse(item.created_at),
             reason: item.reason,
-            approvedBy: item.approved_by ?? null,
+            approvedBy: item.approved_by,
           })),
           hasMore: history.next_cursor !== null,
         },
-        keepsReason: found.needs_two_people !== undefined,
         waiting,
       };
     },

@@ -61,8 +61,6 @@ export interface SettingDetails extends Setting {
   placeName: string | null;
   /** Newest first. Null when they could not be read. */
   history: { items: readonly PastValue[]; hasMore: boolean } | null;
-  /** Whether the server keeps the reason for a change. */
-  keepsReason: boolean;
   /** Null when none waits, or when this setting needs one person only. */
   waiting: WaitingChange | "unread" | null;
 }

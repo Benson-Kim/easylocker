@@ -4,5 +4,5 @@ import { pageTitle } from "../../../../lib/i18n/pageTitle";
 export const generateMetadata = () => pageTitle("nav.users");
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  return <OnePersonPage id={(await params).id} />;
+  return <OnePersonPage shownId={(await params).id} />;
 }

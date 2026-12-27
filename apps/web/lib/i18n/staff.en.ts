@@ -1246,8 +1246,6 @@ export const staffEn = {
   "setting.save.history": "The value before stays in the list. You can go back with a new change.",
   "setting.save.done.title": "The setting was saved",
   "setting.save.done.body": "The list below shows from when it counts.",
-  "setting.reason":
-    "Nobody is asked why, because a reason cannot be saved yet. Tell the others yourself.",
   "setting.unused.body": "No part of the service reads this yet, so changing it would do nothing.",
   "setting.noRight": "You can read this. Administrators and operations change settings.",
   "setting.notHere": "One place cannot have its own value for this.",

@@ -1263,8 +1263,6 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
     "Thamani ya awali inabaki kwenye orodha. Unaweza kurudi kwa badiliko jipya.",
   "setting.save.done.title": "Mpangilio umehifadhiwa",
   "setting.save.done.body": "Orodha hapa chini inaonyesha inaanza kuhesabika lini.",
-  "setting.reason":
-    "Hakuna anayeulizwa kwa nini, kwa sababu bado sababu haiwezi kuhifadhiwa. Waambie wengine mwenyewe.",
   "setting.unused.body":
     "Bado hakuna sehemu ya huduma inayosoma hii, kwa hiyo kuibadilisha hakutafanya chochote.",
   "setting.noRight": "Unaweza kusoma hili. Wasimamizi na uendeshaji hubadilisha mipangilio.",

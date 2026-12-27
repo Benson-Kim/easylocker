@@ -1,9 +1,10 @@
 "use client";
 
-import { WarningOutlined } from "@ant-design/icons";
+import { AlertOutlined, WarningOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 import { useCallback, useState } from "react";
 
+import { ButtonLink } from "../../components/ButtonLink";
 import { DetailList } from "../../components/DetailList";
 import { Notice } from "../../components/Notice";
 import { Section } from "../../components/Section";
@@ -19,65 +20,127 @@ import { useDecision } from "../../components/staff/useDecision";
 import { useKept } from "../../components/staff/useKept";
 import { useNote } from "../../components/staff/useNote";
 import { useRecord } from "../../components/staff/useRecord";
+import { momentWords } from "../../components/staff/words";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
 import { roleLabel, roleList } from "../../lib/navigation/roles";
+import { personRoleHref, staffRequestHref } from "../../lib/navigation/staffPaths";
 import {
   administratorsIn,
   type EndingKind,
   endingOf,
   isAdministrator,
+  marksOf,
   mayDo,
+  mayNot,
   whyNotEnd,
 } from "./model";
-import { PersonTag } from "./PersonTag";
-import type { HeldRole, People, PeoplePort, Person, Removal } from "./port";
+import { PersonHistory } from "./PersonHistory";
+import { PersonTags } from "./PersonTag";
+import type { Business, HeldRole, PeoplePort, PersonDetails, Removal } from "./port";
 
 const LONGEST_REASON = 500;
 
 interface Ending {
   role: HeldRole;
   kind: EndingKind;
-  name: string;
 }
 
-function Businesses({ person }: { person: Person }) {
+function Businesses({ businesses }: { businesses: readonly Business[] }) {
   const messages = useLanguage();
   const { t } = messages;
   return (
     <Section title={t("person.both.title")}>
-      <Notice
-        tone="attention"
-        Icon={WarningOutlined}
-        title={person.businesses
-          .map(({ name, roles }) =>
-            t("person.both.as", { business: name, roles: roleList(roles, messages) }),
-          )
-          .join("; ")}
-        body={t("person.both.body")}
-      />
-      <ul className={styles.points}>
-        <li>{t("person.both.stays")}</li>
-        <li>{t("person.both.leaves")}</li>
-      </ul>
+      <p>{t("person.both.body")}</p>
+      {businesses.map(({ id, name, roles, hasAdministrator, isOnlyAdministrator }) => (
+        <div key={id} className={styles.stack}>
+          <p className={styles.strong}>
+            {t("person.both.as", { business: name, roles: roleList(roles, messages) })}
+          </p>
+          <p>
+            {t(
+              isOnlyAdministrator
+                ? "person.both.only"
+                : hasAdministrator
+                  ? "person.both.stays"
+                  : "person.both.none",
+            )}
+          </p>
+        </div>
+      ))}
+      <p>{t("person.both.leaves")}</p>
     </Section>
   );
 }
 
+function Marks({ details }: { details: PersonDetails }) {
+  const { t } = useLanguage();
+  const { person, around, waiting } = details;
+  const marks = marksOf(person, around);
+  const businesses = around.businesses?.[person.id] ?? [];
+  const unagreed = (around.unagreed ?? []).filter(({ roleId }) =>
+    person.roles.some(({ id }) => id === roleId),
+  );
+  return (
+    <>
+      {unagreed.map(({ requestId, how }) => (
+        <Notice
+          key={requestId}
+          tone={how === "emergency" ? "failed" : "attention"}
+          Icon={how === "emergency" ? AlertOutlined : WarningOutlined}
+          title={t(`person.${how}.title`)}
+          body={t(`person.${how}.body`)}
+          action={
+            <ButtonLink href={staffRequestHref(requestId)}>{t("person.unagreed.look")}</ButtonLink>
+          }
+        />
+      ))}
+      {marks.includes("bothRoles") ? (
+        <Notice
+          tone="attention"
+          Icon={WarningOutlined}
+          title={t("person.bothRoles.title")}
+          body={t("person.bothRoles.body")}
+        />
+      ) : null}
+      {businesses.length > 0 ? <Businesses businesses={businesses} /> : null}
+      {around.businesses === null ? <OffWhy>{t("people.both.unread")}</OffWhy> : null}
+      {waiting !== null && waiting !== "unread" ? (
+        <Notice
+          tone="attention"
+          Icon={WarningOutlined}
+          title={t("person.waiting.title", {
+            role: t(roleLabel(waiting.role)),
+            who: waiting.byName ?? t("staff.colleague"),
+          })}
+          body={t("person.waiting.body")}
+          action={
+            <ButtonLink href={staffRequestHref(waiting.id)}>{t("person.waiting.look")}</ButtonLink>
+          }
+        />
+      ) : null}
+      {waiting === "unread" ? <OffWhy>{t("person.waiting.unread")}</OffWhy> : null}
+    </>
+  );
+}
+
 interface RoleProps {
-  people: People;
-  person: Person;
+  details: PersonDetails;
   role: HeldRole;
   onEnd: (ending: Ending) => void;
 }
 
-function Role({ people, person, role, onEnd }: RoleProps) {
+function RoleCard({ details, role, onEnd }: RoleProps) {
   const { t } = useLanguage();
   const { online, isMe, may } = useStaff();
-  const off = whyNotEnd(people, role, { isMe: isMe(person.id), mayManage: may("staff.manage") });
+  const { person, around, waiting } = details;
+  const viewer = { isMe: isMe(person.id), mayManage: may("staff.manage") };
+  const off = whyNotEnd(around, role, viewer);
   const kind = endingOf(person, role);
+  const canChange = viewer.mayManage && !viewer.isMe && (waiting === null || waiting === "unread");
   const lines = mayDo(role.role);
+  const limit = mayNot(role.role);
   return (
     <Section title={t(roleLabel(role.role))}>
       {lines.length > 0 ? (
@@ -85,24 +148,27 @@ function Role({ people, person, role, onEnd }: RoleProps) {
           {lines.map((line) => (
             <li key={line}>{t(line)}</li>
           ))}
+          {limit ? <li>{t(limit)}</li> : null}
         </ul>
       ) : (
         <p>{t("person.role.unknown")}</p>
       )}
       {role.isActive ? null : <OffWhy>{t("person.role.waits")}</OffWhy>}
-      {off ? (
-        <OffWhy>{t(`person.${off}`)}</OffWhy>
-      ) : (
-        <div>
-          <Button
-            danger
-            disabled={!online}
-            onClick={() => onEnd({ role, kind, name: person.name || t("people.unnamed") })}
-          >
-            {t(`person.${kind}`)}
-          </Button>
+      {off ? <OffWhy>{t(`person.${off}`)}</OffWhy> : null}
+      {off === null || canChange ? (
+        <div className={styles.line}>
+          {canChange ? (
+            <ButtonLink href={personRoleHref(person.id, role.id)}>
+              {t("person.changeRole")}
+            </ButtonLink>
+          ) : null}
+          {off === null ? (
+            <Button danger disabled={!online} onClick={() => onEnd({ role, kind })}>
+              {t(`person.${kind}`)}
+            </Button>
+          ) : null}
         </div>
-      )}
+      ) : null}
     </Section>
   );
 }
@@ -112,17 +178,18 @@ export function PersonPage({ port, personId }: { port: PeoplePort; personId: str
   const { t } = messages;
   const format = useTimeFormat();
   const { online, onLoaded, isMe, may } = useStaff();
-  const load = useCallback((signal: AbortSignal) => port.load(signal), [port]);
-  const record = useRecord<People>({ load, online, onLoaded });
+  const load = useCallback(
+    (signal: AbortSignal) => port.person(personId, signal),
+    [port, personId],
+  );
+  const record = useRecord<PersonDetails>({ load, online, onLoaded });
   const [ending, setEnding] = useState<Ending | null>(null);
-  const [sentId, setSentId] = useKept<string | null>(`person:${personId}:role`, null);
+  const [sentId, setSentId] = useKept<string | null>(`person:${personId}:ending`, null);
   const note = useNote(`person:${personId}:why`);
-  const all = record.state.kind === "ready" ? record.state.value : null;
-  const find = ({ people }: People) => people.find(({ id }) => id === personId);
-  const roles = (all && find(all)?.roles) ?? [];
+  const roles = record.state.kind === "ready" ? record.state.value.person.roles : null;
   const asked = ending?.role.id ?? sentId;
   /** Zero once the role has ended, so that a lost answer can be looked up. */
-  const version = all ? (roles.find(({ id }) => id === asked)?.version ?? 0) : null;
+  const version = roles && (roles.find(({ id }) => id === asked)?.version ?? 0);
   const decision = useDecision<Removal, unknown>({
     step: `person:${personId}:end`,
     write: port.endRole,
@@ -136,31 +203,30 @@ export function PersonPage({ port, personId }: { port: PeoplePort; personId: str
       record={record}
       name={t("person.name")}
       back={{ href: pages.users.path, label: t("people.title") }}
-      head={(people) => {
-        const person = find(people);
-        if (!person) return { title: t("person.gone.title") };
+      head={({ person, around }) => {
         const name = person.name || t("people.unnamed");
         return {
           title: isMe(personId) ? t("people.you", { name }) : name,
-          tag: <PersonTag person={person} />,
+          tag: <PersonTags person={person} around={around} />,
         };
       }}
     >
-      {(people) => {
-        const person = find(people);
+      {(details) => {
+        const { person, around, waiting } = details;
+        const name = person.name || t("people.unnamed");
         const isOneLeft =
-          ending !== null &&
-          isAdministrator(ending.role) &&
-          people.isWhole &&
-          administratorsIn(people).length === 2;
-        const left = roles.filter(({ id, isActive }) => isActive && id !== ending?.role.id);
-        const nowOnly = roleList(
-          left.map(({ role }) => role),
+          ending !== null && isAdministrator(ending.role) && administratorsIn(around) === 2;
+        const left = roleList(
+          person.roles
+            .filter(({ id, isActive }) => isActive && id !== ending?.role.id)
+            .map(({ role }) => role),
           messages,
         );
+        const canGive =
+          may("staff.manage") && !isMe(personId) && (waiting === null || waiting === "unread");
         const changes =
           ending?.kind === "takeRole"
-            ? [t("person.takeRole.change", { roles: nowOnly })]
+            ? [t("person.takeRole.change", { roles: left })]
             : ending?.kind === "withdraw"
               ? [t("person.withdraw.change")]
               : [t("person.remove.change"), t("person.remove.asked")];
@@ -169,59 +235,59 @@ export function PersonPage({ port, personId }: { port: PeoplePort; personId: str
             <DecisionNews
               decision={decision}
               done={{
-                title: t(`person.${done}.done.title`, { name: ending?.name ?? "" }),
+                title: t(`person.${done}.done.title`, { name }),
                 body: t(`person.${done}.done.body`),
               }}
             />
-            {person ? (
-              <>
-                {person.businesses.length > 0 ? <Businesses person={person} /> : null}
-                {may("staff.manage") ? <OffWhy>{t("person.changeRole")}</OffWhy> : null}
-                {person.roles.map((role) => (
-                  <Role
-                    key={role.id}
-                    people={people}
-                    person={person}
-                    role={role}
-                    onEnd={(next) => {
-                      setEnding(next);
-                      setSentId(next.role.id);
-                      decision.openAbout(next.role.id);
-                    }}
-                  />
-                ))}
-                <DetailList
-                  items={[
-                    {
-                      label: t("person.phone"),
-                      value: person.phone ? (
-                        <HiddenPhone phone={person.phone} />
-                      ) : (
-                        t("person.noPhone")
-                      ),
-                    },
-                    {
-                      label: t("person.since"),
-                      value: format.date(Math.min(...person.roles.map(({ addedAt }) => addedAt))),
-                    },
-                  ]}
-                />
-              </>
-            ) : (
-              <p>{t("person.gone.body")}</p>
-            )}
+            <Marks details={details} />
+            {person.roles.length === 0 ? <p>{t("person.left")}</p> : null}
+            {person.roles.map((role) => (
+              <RoleCard
+                key={role.id}
+                details={details}
+                role={role}
+                onEnd={(next) => {
+                  setEnding(next);
+                  setSentId(next.role.id);
+                  decision.openAbout(next.role.id);
+                }}
+              />
+            ))}
+            {canGive ? (
+              <div>
+                <ButtonLink href={personRoleHref(personId, null)}>
+                  {t(person.roles.length === 0 ? "person.giveAgain" : "person.giveMore")}
+                </ButtonLink>
+              </div>
+            ) : null}
+            <DetailList
+              items={[
+                {
+                  label: t("person.phone"),
+                  value: person.phone ? <HiddenPhone phone={person.phone} /> : t("person.noPhone"),
+                },
+                {
+                  label: t("people.column.seen"),
+                  value:
+                    person.lastSignInAt === null
+                      ? t("staff.never")
+                      : momentWords(person.lastSignInAt, format, messages),
+                },
+              ]}
+            />
+            <PersonHistory history={details.history} />
             {ending ? (
               <DecisionDialog
                 decision={decision}
                 title={t(`person.${ending.kind}.title`, {
-                  name: ending.name,
+                  name,
                   role: t(roleLabel(ending.role.role)),
                 })}
                 consequence={{
                   changes: [...(isOneLeft ? [t("person.remove.oneLeft")] : []), ...changes],
                   stays:
                     ending.kind === "remove"
-                      ? [t("person.remove.stay"), t("person.remove.work")]
+                      ? [t("person.remove.stay")]
                       : [t(`person.${ending.kind}.stay`)],
                   told: [t("staff.happen.nobody")],
                 }}

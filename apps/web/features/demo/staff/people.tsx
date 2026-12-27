@@ -2,67 +2,137 @@
 
 import "../../../lib/i18n/people";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
+import { AddPerson } from "../../people/AddPerson";
+import { ChangeRole } from "../../people/ChangeRole";
 import { PeopleList } from "../../people/PeopleList";
 import { PersonPage } from "../../people/PersonPage";
-import type { HeldRole, People, PeoplePort, Person } from "../../people/port";
-import { answerFor, noAnswer } from "../outcomes";
+import type {
+  Around,
+  HeldRole,
+  PeopleFilter,
+  PeoplePort,
+  Person,
+  PersonDetails,
+  Role,
+  Step,
+} from "../../people/port";
+import { answerFor, noAnswer, refusal } from "../outcomes";
 import { DEMO_NOW } from "../sampleData";
 import { demoScreen, type DemoScreenProps } from "../screens/types";
-import { decisionIn, type DemoAct, ME, StaffDemo, useActs } from "./StaffDemo";
+import { COLLEAGUE, decisionIn, type DemoAct, ME, StaffDemo, useActs } from "./StaffDemo";
 import { DAY, demoId, HOUR } from "./story";
 
-const role = (id: string, name: string, change: Partial<HeldRole> = {}): HeldRole => ({
+const role = (id: string, name: Role, change: Partial<HeldRole> = {}): HeldRole => ({
   id: demoId(id),
   version: 1,
   role: name,
   isActive: true,
-  addedAt: DEMO_NOW - 80 * DAY,
+  since: DEMO_NOW - 80 * DAY,
   ...change,
 });
-const person = (id: string, name: string, roles: HeldRole[]): Person => ({
+const person = (
+  id: string,
+  name: string,
+  roles: HeldRole[],
+  change: Partial<Person> = {},
+): Person => ({
   id: demoId(id),
   name,
   phone: "+254700000431",
   roles,
-  businesses: [],
+  lastSignInAt: DEMO_NOW - 3 * HOUR,
+  ...change,
 });
-const you: Person = {
-  ...person("b1000000", "Naomi Chepkemoi", [role("b2000000", "system_admin")]),
-  id: ME,
-};
-const paul = person("b1000001", "Paul Gitonga", [role("b2000001", "system_admin")]);
+const you = person("b1000000", "Naomi Chepkemoi", [role("b2000000", "system_admin")], { id: ME });
+const paul = person("b1000001", "Paul Gitonga", [role("b2000001", "system_admin")], {
+  id: COLLEAGUE,
+});
 const amina = person("b1000002", "Amina Juma", [role("b2000002", "support")]);
+const otherAmina = person("b1000007", "Amina Juma", [role("b2000009", "finance")], {
+  phone: "+254711990977",
+});
 const daniel = person("b1000003", "Daniel Kiplagat", [
   role("b2000003", "support"),
   role("b2000004", "finance"),
 ]);
-const peter = person("b1000004", "Peter Kiprono", [
-  role("b2000005", "maintenance", { isActive: false, addedAt: DEMO_NOW - HOUR }),
+const peter = person(
+  "b1000004",
+  "Peter Kiprono",
+  [role("b2000005", "maintenance", { isActive: false, since: DEMO_NOW - HOUR })],
+  { lastSignInAt: null },
+);
+const ruth = person("b1000005", "Ruth Wambui", [role("b2000006", "operations")]);
+const john = person("b1000006", "John Mwangi", [
+  role("b2000007", "system_admin"),
+  role("b2000008", "operations"),
 ]);
-const ruth: Person = {
-  ...person("b1000005", "Ruth Wambui", [role("b2000006", "operations")]),
-  businesses: [{ id: demoId("b3000001"), name: "Njeri Fabrics", roles: ["seller_admin"] }],
-};
-const john = person("b1000006", "John Mwangi", [role("b2000007", "operations")]);
-const team = [you, paul, amina, daniel, peter, john];
+const grace = person("b1000008", "Grace Njeri", [], { lastSignInAt: DEMO_NOW - 40 * DAY });
+const team = [you, paul, amina, otherAmina, daniel, peter, ruth];
 
-const all = (people: readonly Person[], change: Partial<People> = {}): People => ({
+const yours = { id: ME, name: you.name, isAdministrator: true };
+const pauls = { id: COLLEAGUE, name: paul.name, isAdministrator: true };
+const ruths = { id: ruth.id, name: ruth.name, isAdministrator: false };
+const around: Around = {
   asOf: DEMO_NOW,
-  version: 1,
-  people,
-  isWhole: true,
-  areBusinessesRead: true,
+  approvers: [yours, pauls, ruths],
+  isFirst: false,
+  businesses: {},
+  unagreed: [],
+};
+const first: Around = { ...around, approvers: [yours], isFirst: true };
+const inBusiness: Around = {
+  ...around,
+  businesses: {
+    [ruth.id]: [
+      {
+        id: demoId("b3000001"),
+        name: "Njeri Fabrics",
+        roles: ["seller_admin"],
+        hasAdministrator: true,
+        isOnlyAdministrator: true,
+      },
+    ],
+  },
+};
+const emergency: Around = {
+  ...around,
+  unagreed: [{ requestId: demoId("a9900023"), roleId: demoId("b2000001"), how: "emergency" }],
+};
+
+const step = (id: string, action: string, change: Partial<Step> = {}): Step => ({
+  id: demoId(id),
+  at: DEMO_NOW - 80 * DAY,
+  action,
+  role: "support",
+  reason: null,
+  byId: COLLEAGUE,
+  byName: paul.name,
   ...change,
 });
+const steps = [
+  step("b4000002", "member.invitation_accepted", { byId: amina.id, byName: amina.name }),
+  step("b4000001", "member.invited", { reason: "The desk in Nakuru needs a second person." }),
+];
+const nothing: PeoplePort = {
+  ask: () => Promise.reject(noAnswer()),
+  around: () => Promise.resolve(around),
+  list: () => Promise.reject(noAnswer()),
+  person: () => Promise.reject(noAnswer()),
+  endRole: () => Promise.reject(noAnswer()),
+};
+const noActs: readonly DemoAct[] = [];
 
 const listStates = {
   ready: { label: "demo.state.ready" },
   oneAdmin: { label: "demo.staff.oneAdmin" },
   bothList: { label: "demo.staff.bothList" },
+  emergencyList: { label: "demo.staff.emergencyList" },
   bothUnread: { label: "demo.staff.bothUnread" },
+  leftList: { label: "demo.staff.leftList" },
   noMatch: { label: "demo.staff.noMatch" },
+  manyPages: { label: "demo.staff.manyPages" },
   readOnly: { label: "demo.staff.readOnly" },
   loading: { label: "demo.state.loading" },
   error: { label: "demo.state.error" },
@@ -72,27 +142,41 @@ const listStates = {
 } as const;
 type ListState = keyof typeof listStates;
 
-const lists: Partial<Record<ListState, People>> = {
-  oneAdmin: all([you]),
-  bothList: all([...team, ruth]),
-  bothUnread: all(team, { areBusinessesRead: false }),
+const lists: Partial<Record<ListState, readonly Person[]>> = {
+  oneAdmin: [you],
+  bothList: [...team, john],
+  leftList: [grace],
+  noMatch: [],
 };
-const noActs: readonly DemoAct[] = [];
-const searching: readonly DemoAct[] = [{ fill: "people.find", with: "xyz" }];
+const arounds: Partial<Record<ListState, Around>> = {
+  oneAdmin: first,
+  bothList: inBusiness,
+  emergencyList: emergency,
+  bothUnread: { ...around, businesses: null },
+};
 
 function ListScreen(props: DemoScreenProps<ListState>) {
   const { state } = props;
+  const [filter, setFilter] = useState<Omit<PeopleFilter, "search">>({
+    view: state === "leftList" ? "left" : "here",
+    role: null,
+  });
   const port = useMemo<PeoplePort>(
     () => ({
-      load: () => answerFor(state, null).then(() => lists[state] ?? all(team)),
-      endRole: () => Promise.reject(noAnswer()),
+      ...nothing,
+      around: () => Promise.resolve(arounds[state] ?? around),
+      list: () =>
+        answerFor(state, null).then(() => ({
+          asOf: state === "stale" ? DEMO_NOW - 3 * HOUR : DEMO_NOW,
+          people: lists[state] ?? team,
+          nextCursor: state === "manyPages" ? "next" : null,
+        })),
     }),
     [state],
   );
-  useActs(state === "noMatch" ? searching : noActs);
   return (
     <StaffDemo {...props} without={state === "readOnly" ? ["staff.manage"] : []}>
-      <PeopleList port={port} />
+      <PeopleList port={port} filter={filter} onFilter={setFilter} />
     </StaffDemo>
   );
 }
@@ -109,7 +193,11 @@ const oneStates = {
   personOne: { label: "demo.staff.personOne" },
   personTwoRoles: { label: "demo.staff.personTwoRoles" },
   personInvited: { label: "demo.staff.personInvited" },
+  personWaiting: { label: "demo.staff.personWaiting" },
   personBoth: { label: "demo.staff.personBoth" },
+  personBothRoles: { label: "demo.staff.personBothRoles" },
+  personEmergency: { label: "demo.staff.personEmergency" },
+  personLeft: { label: "demo.staff.personLeft" },
   personOwn: { label: "demo.staff.personOwn" },
   personOwnAlone: { label: "demo.staff.personOwnAlone" },
   personLastAdmin: { label: "demo.staff.personLastAdmin" },
@@ -129,16 +217,32 @@ const oneStates = {
 } as const;
 type OneState = keyof typeof oneStates;
 
-const shown: Partial<Record<OneState, readonly [Person, People]>> = {
-  personTwoRoles: [daniel, all(team)],
-  takeRoleAsk: [daniel, all(team)],
-  personInvited: [peter, all(team)],
-  personBoth: [ruth, all([...team, ruth])],
-  personOwn: [you, all(team)],
-  personOwnAlone: [you, all([you, amina])],
-  personLastAdmin: [paul, all([paul, amina])],
-  removeLastButOne: [paul, all(team)],
-  notThere: [ruth, all(team)],
+const details = (one: Person, change: Partial<PersonDetails> = {}): PersonDetails => ({
+  asOf: DEMO_NOW,
+  version: 1,
+  person: one,
+  around,
+  history: { steps, hasMore: false },
+  waiting: null,
+  ...change,
+});
+const invitedOnly = [step("b4000003", "member.invited", { role: "maintenance" })];
+const removedLast = [step("b4000004", "member.removed", { reason: "Last day was Friday." })];
+const shown: Partial<Record<OneState, PersonDetails>> = {
+  personTwoRoles: details(daniel),
+  takeRoleAsk: details(daniel),
+  personInvited: details(peter, { history: { steps: invitedOnly, hasMore: false } }),
+  personWaiting: details(amina, {
+    waiting: { id: demoId("a9900022"), role: "operations", byName: paul.name },
+  }),
+  personBoth: details(ruth, { around: inBusiness }),
+  personBothRoles: details(john),
+  personEmergency: details(paul, { around: emergency }),
+  personLeft: details(grace, { history: { steps: [...removedLast, ...steps], hasMore: false } }),
+  personOwn: details(you),
+  personOwnAlone: details(you, { around: first }),
+  personLastAdmin: details(paul, { around: { ...around, approvers: [pauls, ruths] } }),
+  removeLastButOne: details(paul),
 };
 const removing: readonly DemoAct[] = [
   { press: "person.remove" },
@@ -157,25 +261,26 @@ const acts: Partial<Record<OneState, readonly DemoAct[]>> = {
 
 function OneScreen(props: DemoScreenProps<OneState>) {
   const { state } = props;
-  const [who, people] = shown[state] ?? [amina, all(team)];
   const port = useMemo<PeoplePort>(() => {
-    let now = people;
+    let now = shown[state] ?? details(amina);
+    const asOf = state === "stale" ? DEMO_NOW - 3 * HOUR : DEMO_NOW;
     return {
-      load: () => answerFor(state, null).then(() => now),
+      ...nothing,
+      person: () =>
+        state === "notThere"
+          ? Promise.reject(refusal(404, "not_found"))
+          : answerFor(state, null).then(() => ({ ...now, asOf })),
       endRole: async ({ roleId }) => {
         await decisionIn(state);
-        const left = now.people.map((one) => ({
-          ...one,
-          roles: one.roles.filter(({ id }) => id !== roleId),
-        }));
-        now = { ...now, people: left.filter(({ roles }) => roles.length > 0) };
+        const roles = now.person.roles.filter(({ id }) => id !== roleId);
+        now = { ...now, version: 2, person: { ...now.person, roles } };
       },
     };
-  }, [state, people]);
+  }, [state]);
   useActs(acts[state] ?? noActs);
   return (
     <StaffDemo {...props} without={state === "readOnly" ? ["staff.manage"] : []}>
-      <PersonPage port={port} personId={who.id} />
+      <PersonPage port={port} personId={(shown[state] ?? details(amina)).person.id} />
     </StaffDemo>
   );
 }
@@ -186,4 +291,103 @@ export const personScreen = demoScreen({
   person: "admin",
   states: oneStates,
   Screen: OneScreen,
+});
+
+const askStates = {
+  addEmpty: { label: "demo.staff.addEmpty" },
+  addWrong: { label: "demo.staff.addWrong" },
+  addAsk: { label: "demo.staff.addAsk" },
+  addOneOther: { label: "demo.staff.addOneOther" },
+  addNobody: { label: "demo.staff.addNobody" },
+  addAlone: { label: "demo.staff.addAlone" },
+  addAloneAsk: { label: "demo.staff.addAloneAsk" },
+  changeRole: { label: "demo.staff.changeRole" },
+  changeRoleAsk: { label: "demo.staff.changeRoleAsk" },
+  changeOwn: { label: "demo.staff.changeOwn" },
+  keptApart: { label: "demo.staff.keptApart" },
+  signInAgain: { label: "demo.staff.signInAgain" },
+  answerLost: { label: "demo.staff.answerLost" },
+  readOnly: { label: "demo.staff.readOnly" },
+  loading: { label: "demo.state.loading" },
+  error: { label: "demo.state.error" },
+  offline: { label: "demo.state.offline", sync: "offlineEmpty" },
+} as const;
+type AskState = keyof typeof askStates;
+
+const typed: readonly DemoAct[] = [
+  { fill: "ask.name", with: "Peter Kiprono" },
+  { fill: "ask.phone", with: "0700 000 455" },
+];
+const save: DemoAct = { press: "staff.save" };
+const adding: readonly DemoAct[] = [
+  ...typed,
+  { choose: "role.maintenance" },
+  { write: "Starts on Monday. Repairs the lockers in Nakuru." },
+  save,
+];
+const moving: readonly DemoAct[] = [
+  { choose: "role.operations" },
+  { write: "Moves to the operations team." },
+];
+const alone: readonly DemoAct[] = [...typed, { choose: "role.operations" }];
+const askActs: Partial<Record<AskState, readonly DemoAct[]>> = {
+  addWrong: [save],
+  addAsk: adding,
+  addOneOther: [...typed, { choose: "role.maintenance" }],
+  addAlone: alone,
+  addAloneAsk: [...alone, { write: "We start the service together." }, save],
+  changeRole: moving,
+  changeRoleAsk: [...moving, save],
+  signInAgain: [...adding, { press: "setting.ask" }],
+  answerLost: [...adding, { press: "setting.ask" }],
+};
+const askArounds: Partial<Record<AskState, Around>> = {
+  addAlone: first,
+  addAloneAsk: first,
+  addOneOther: { ...around, approvers: [yours, pauls] },
+  addNobody: { ...first, isFirst: false },
+};
+const changing: Partial<Record<AskState, { one: Person; instead: string | null }>> = {
+  changeRole: { one: amina, instead: demoId("b2000002") },
+  changeRoleAsk: { one: amina, instead: demoId("b2000002") },
+  changeOwn: { one: you, instead: demoId("b2000000") },
+  keptApart: { one: paul, instead: null },
+};
+const stay = () => undefined;
+
+function AskScreen(props: DemoScreenProps<AskState>) {
+  const { state } = props;
+  const change = changing[state];
+  const port = useMemo<PeoplePort>(
+    () => ({
+      ...nothing,
+      around: () => answerFor(state, null).then(() => askArounds[state] ?? around),
+      person: () => Promise.resolve(details(changing[state]?.one ?? amina)),
+      ask: () => decisionIn(state).then(() => ({ requestId: null })),
+    }),
+    [state],
+  );
+  useActs(askActs[state] ?? noActs);
+  return (
+    <StaffDemo {...props} without={state === "readOnly" ? ["staff.manage"] : []}>
+      {change ? (
+        <ChangeRole
+          port={port}
+          personId={change.one.id}
+          insteadId={change.instead}
+          onAsked={stay}
+        />
+      ) : (
+        <AddPerson port={port} onAsked={stay} />
+      )}
+    </StaffDemo>
+  );
+}
+
+export const askRoleScreen = demoScreen({
+  label: "demo.screen.askRole",
+  menuPage: "users",
+  person: "admin",
+  states: askStates,
+  Screen: AskScreen,
 });

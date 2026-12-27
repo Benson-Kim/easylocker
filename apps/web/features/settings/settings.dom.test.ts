@@ -38,7 +38,7 @@ const details: SettingDetails = {
   ...hours,
   ...{ asOf: Date.now(), version: 1, currency: "KES", placeName: null },
   history: { items: [past(1)], hasMore: false },
-  ...{ keepsReason: false, waiting: null },
+  waiting: null,
 };
 const port = {
   list: vi.fn<SettingsPort["list"]>(),
@@ -161,7 +161,6 @@ describe("a change that takes two people", () => {
   const two = {
     ...limit,
     needsTwo: true,
-    keepsReason: true,
     history: { items: [], hasMore: false },
   };
   const waiting: WaitingChange = {
@@ -255,7 +254,7 @@ describe("a change that takes two people", () => {
 });
 
 test("where one person is enough, a reason may be given and is kept", async () => {
-  await open({ keepsReason: true });
+  await open();
   type(NEW, "72");
   type("Why? You may leave this empty", "ab");
   await press(button("See what will happen"));
@@ -418,10 +417,10 @@ describe("what is asked of the server", () => {
     needsTwo: false,
   };
 
-  test("a server that does not say how many people it takes is asked as before", async () => {
-    const { adapter, asks, sent } = serverWith(item);
+  test("a setting that one person may change is changed at once", async () => {
+    const { adapter, asks, sent } = serverWith({ ...item, needs_two_people: false });
     const shown = await adapter.load(item.name, null, signal);
-    expect(shown).toMatchObject({ needsTwo: false, keepsReason: false, waiting: null });
+    expect(shown).toMatchObject({ needsTwo: false, waiting: null });
     expect(asks).not.toContain("/setting-requests");
     await adapter.change(change, "k");
     expect(sent).toEqual([
@@ -437,7 +436,7 @@ describe("what is asked of the server", () => {
     ];
     const two = { ...item, needs_two_people: true };
     const none = await serverWith(two, others).adapter.load(item.name, null, signal);
-    expect(none).toMatchObject({ needsTwo: true, keepsReason: true, waiting: null });
+    expect(none).toMatchObject({ needsTwo: true, waiting: null });
     const one = serverWith(two, [...others, requestFor(item.name)]);
     const shown = await one.adapter.load(item.name, null, signal);
     expect(shown.waiting).toMatchObject({ id: item.name, value: 6, by: COLLEAGUE });

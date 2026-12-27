@@ -32,7 +32,7 @@ describe("menu by role, in the order the boards draw it", () => {
       ["problems", "parcels", "places"],
       ["approvals", "sellers", "devices", "users", "dashboard", "settings", "notifications"],
     ],
-    ["support", ["problems", "parcels", "approvals"], ["devices", "users", "notifications"]],
+    ["support", ["problems", "parcels", "approvals"], ["devices", "notifications"]],
     ["maintenance", ["places", "notifications"], []],
     ["system_admin", ["places", "approvals", "users"], ["settings", "notifications"]],
     ["finance", ["notifications"], []],

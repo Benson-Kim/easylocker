@@ -90,7 +90,7 @@ export const menuEntries = [
   { page: "payments", permission: "payments.read" },
   { page: "refunds", permission: "refunds.read" },
   { page: "invoices", permission: "invoices.read" },
-  { page: "users", permission: "users.read", unless: "parcels.book" },
+  { page: "users", permission: "staff.approve" },
   { page: "compliance", permission: "compliance.read" },
   { page: "audit", permission: "audit.read" },
   { page: "recipients", permission: "recipients.read" },

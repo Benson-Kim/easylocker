@@ -12,14 +12,9 @@ import { useNow } from "../../lib/clock/ClockProvider";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { usePaged } from "../../lib/usePaged";
-import { inOrder, requestHref, requestTitle } from "./model";
-import {
-  type ApprovalsPort,
-  type Request,
-  REQUEST_STATUSES,
-  type RequestFilter,
-  type RequestGroup,
-} from "./port";
+import { inOrder, requestHref, requestTitle, viewsOf } from "./model";
+import { whoWords } from "./personWords";
+import { type ApprovalsPort, type Request, type RequestFilter, type RequestGroup } from "./port";
 import { RequestTag } from "./RequestTag";
 
 export interface ApprovalListProps {
@@ -52,7 +47,8 @@ export function ApprovalList({ port, groups, filter, onFilter }: ApprovalListPro
       {
         key: "who",
         title: t("approvals.column.who"),
-        cell: ({ request }) => t(isMe(request.askedBy) ? "staff.you" : "staff.colleague"),
+        cell: ({ request }) =>
+          whoWords({ id: request.askedBy, name: request.askedByName }, isMe, messages),
       },
       {
         key: "asked",
@@ -100,15 +96,18 @@ export function ApprovalList({ port, groups, filter, onFilter }: ApprovalListPro
                 label: t(`approvals.group.${value}`),
               }))}
               isDisabled={!online}
-              onChange={(next) => onFilter({ group: next, status })}
+              onChange={(next) =>
+                onFilter({ group: next, status: viewsOf(next).includes(status) ? status : "open" })
+              }
             />
           ) : null}
           <Chips
             label={t("approvals.view")}
             value={status}
-            options={REQUEST_STATUSES.filter(
-              (value) => group === "parcels" || value !== "used",
-            ).map((value) => ({ value, label: t(`approvals.view.${value}`) }))}
+            options={viewsOf(group).map((value) => ({
+              value,
+              label: t(`approvals.view.${value}`),
+            }))}
             isDisabled={!online}
             onChange={(next) => onFilter({ group, status: next })}
           />

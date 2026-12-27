@@ -107,16 +107,17 @@ describe("our own staff in the portal", () => {
       "Parcels",
       "Approvals2 2 wait for you",
       "Devices",
-      "People",
       "Notifications",
     ]);
   });
 
   test("an administrator answers about settings, and is asked nothing about parcels", async () => {
     permissions = samplePermissions.system_admin;
-    await open(createElement(ApprovalsPage, { query: {} }));
+    await open(createElement(ApprovalsPage, { query: { about: "settings" } }));
     expect(await screen.findAllByText("Change “Wrong tries that lock one code”")).toHaveLength(2);
-    expect(screen.queryByText("About what")).toBeNull();
+    expect(screen.getAllByRole("radio").map((one) => one.closest("label")?.textContent)).toEqual([
+      ...["People", "Settings"],
+    ]);
     expect((await screen.findAllByText("1 waits for you")).length).toBeGreaterThan(0);
     expect(asked.filter((path) => /^\/(approvals|activation-requests)/.test(path))).toEqual([]);
   });

@@ -126,7 +126,6 @@ const details: SettingDetails = {
   currency: "KES",
   placeName: null,
   history: { items: [past(2, {}), first], hasMore: false },
-  keepsReason: true,
   waiting: null,
 };
 const plan = past(3, { value: 72, from: FEBRUARY, by: ME, savedAt: DEMO_NOW - HOUR });

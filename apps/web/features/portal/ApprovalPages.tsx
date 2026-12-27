@@ -1,5 +1,7 @@
 "use client";
 
+import "../../lib/i18n/people";
+
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 
@@ -16,7 +18,10 @@ import type { Workspace } from "./WorkspaceContext";
 
 const usePort = (api: ApiClient, permissions: readonly string[]) =>
   useMemo(
-    () => approvalsAdapter(api, storyReader(permissions), problemsFor(api, permissions)),
+    () =>
+      approvalsAdapter(api, storyReader(permissions), problemsFor(api, permissions), {
+        seesStaff: permissions.includes("staff.approve"),
+      }),
     [api, permissions],
   );
 

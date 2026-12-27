@@ -123,7 +123,7 @@ function ChangeForm(props: FormProps) {
 
   const review = () => {
     setIsAsked(true);
-    const isLeftOut = !setting.keepsReason || (!needsTwo && note.value.trim() === "");
+    const isLeftOut = !needsTwo && note.value.trim() === "";
     const written = isLeftOut ? null : note.checked();
     if (!canSend || (!isLeftOut && written === null)) return;
     setReason(written);
@@ -228,17 +228,13 @@ function ChangeForm(props: FormProps) {
           )}
         </Field>
       ) : null}
-      {setting.keepsReason ? (
-        <NoteField
-          label={t(needsTwo ? "setting.reason.needed" : "setting.reason.optional")}
-          value={note.value}
-          problem={note.problem}
-          longest={LONGEST_REASON}
-          onChange={note.onChange}
-        />
-      ) : (
-        <OffWhy>{t("setting.reason")}</OffWhy>
-      )}
+      <NoteField
+        label={t(needsTwo ? "setting.reason.needed" : "setting.reason.optional")}
+        value={note.value}
+        problem={note.problem}
+        longest={LONGEST_REASON}
+        onChange={note.onChange}
+      />
       {needsTwo ? <OffWhy>{t("setting.ask.two")}</OffWhy> : null}
       {setting.waiting === "unread" ? <OffWhy>{t("setting.waiting.unread")}</OffWhy> : null}
       <div>

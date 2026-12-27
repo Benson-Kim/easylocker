@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  AlertOutlined,
   CheckCircleFilled,
   CloseCircleFilled,
   HourglassOutlined,
   StopOutlined,
   SwapOutlined,
   UserOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 
 import { ToneTag } from "../../components/staff/ToneTag";
@@ -22,6 +24,8 @@ const looks = {
   used: { tone: "neutral", Icon: CheckCircleFilled },
   declined: { tone: "failed", Icon: CloseCircleFilled },
   lapsed: { tone: "neutral", Icon: StopOutlined },
+  alone: { tone: "attention", Icon: WarningOutlined },
+  emergency: { tone: "failed", Icon: AlertOutlined },
 } as const;
 
 /** Where a request stands for whoever is looking. */
@@ -30,6 +34,12 @@ export function RequestTag({ request }: { request: Request }) {
   const { isMe } = useStaff();
   const { status, stillApplies, askedBy } = request;
   const look =
-    status !== "open" ? status : !stillApplies ? "changed" : isMe(askedBy) ? "yours" : "forYou";
+    status !== "open"
+      ? status
+      : !stillApplies
+        ? "changed"
+        : askedBy !== null && isMe(askedBy)
+          ? "yours"
+          : "forYou";
   return <ToneTag {...looks[look]}>{t(`approvals.tag.${look}`)}</ToneTag>;
 }

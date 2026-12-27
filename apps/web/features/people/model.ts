@@ -1,14 +1,29 @@
-import type { MessageKey } from "../../lib/i18n/translate";
-import { hasMessage } from "../../lib/i18n/translate";
-import type { HeldRole, People, Person } from "./port";
+import type { Role } from "@easylocker/contracts";
+
+import { hasMessage, type MessageKey, type Translator } from "../../lib/i18n/translate";
+import { type Around, type HeldRole, PEOPLE_VIEWS, type PeopleFilter, type Person } from "./port";
 
 const ADMINISTRATOR = "system_admin";
+/** The roles that two people have to agree to. */
+export const STAFF_ROLES = [
+  "system_admin",
+  "operations",
+  "support",
+  "finance",
+  "maintenance",
+] as const satisfies readonly Role[];
+/** Whoever hands out roles does not also approve sellers, places and devices. */
+const KEPT_APART: readonly Role[] = ["system_admin", "operations"];
+/** The first colleague has to be able to agree to the next ones. */
+const CAN_AGREE: readonly Role[] = ["system_admin", "operations"];
 
 export const isAdministrator = ({ role, isActive }: HeldRole): boolean =>
   role === ADMINISTRATOR && isActive;
 
-export const administratorsIn = ({ people }: People): readonly Person[] =>
-  people.filter(({ roles }) => roles.some(isAdministrator));
+/** Null when nobody could say. */
+export function administratorsIn({ approvers }: Around): number | null {
+  return approvers && approvers.filter((one) => one.isAdministrator).length;
+}
 
 /** What a role may do, in the order of the texts. Empty for one this page has never heard of. */
 export function mayDo(role: string): readonly MessageKey[] {
@@ -20,17 +35,65 @@ export function mayDo(role: string): readonly MessageKey[] {
   }
 }
 
-export const isInvited = ({ roles }: Person): boolean => roles.every(({ isActive }) => !isActive);
-
-/** Those who need something first, then by name. */
-export function inOrder(people: readonly Person[]): readonly Person[] {
-  const rank = (one: Person) => (one.businesses.length > 0 ? 0 : isInvited(one) ? 1 : 2);
-  return [...people].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+/** What people expect of a role and it does not allow. Null when there is nothing to say. */
+export function mayNot(role: string): MessageKey | null {
+  const key = `person.mayNot.${role}`;
+  return hasMessage(key) ? key : null;
 }
 
-export function named(people: readonly Person[], text: string): readonly Person[] {
-  const parts = text.toLowerCase().split(/\s+/).filter(Boolean);
-  return people.filter(({ name }) => parts.every((part) => name.toLowerCase().includes(part)));
+/** What somebody can do more and less once their roles change, in words that both share. */
+export function difference(
+  before: readonly string[],
+  after: readonly string[],
+  { t }: Pick<Translator, "t">,
+): { gained: readonly string[]; lost: readonly string[] } {
+  const linesOf = (roles: readonly string[]) => [
+    ...new Set(roles.flatMap((role) => mayDo(role).map((key) => t(key)))),
+  ];
+  const [old, next] = [linesOf(before), linesOf(after)];
+  return {
+    gained: next.filter((line) => !old.includes(line)),
+    lost: old.filter((line) => !next.includes(line)),
+  };
+}
+
+export const activeRoles = ({ roles }: Person): readonly Role[] =>
+  roles.filter(({ isActive }) => isActive).map(({ role }) => role);
+
+export type PersonMark = "emergency" | "bothRoles" | "business" | "left" | "invited" | "active";
+
+/** What stands out about somebody, the most pressing first. Never empty. */
+export function marksOf(person: Person, around: Around | null): readonly PersonMark[] {
+  const held = activeRoles(person);
+  const isEmergency = around?.unagreed?.some(
+    ({ how, roleId }) => how === "emergency" && person.roles.some(({ id }) => id === roleId),
+  );
+  const marks: PersonMark[] = [
+    ...(isEmergency ? ["emergency" as const] : []),
+    ...(KEPT_APART.every((role) => held.includes(role)) ? ["bothRoles" as const] : []),
+    ...((around?.businesses?.[person.id]?.length ?? 0) > 0 ? ["business" as const] : []),
+  ];
+  if (marks.length > 0) return marks;
+  return [held.length > 0 ? "active" : person.roles.length > 0 ? "invited" : "left"];
+}
+
+/** As much of the end of a phone number as it takes to tell this one from the others. */
+export function phoneEnd(phone: string, others: readonly string[]): string {
+  for (let digits = 3; digits < phone.length; digits += 1) {
+    const end = phone.slice(-digits);
+    if (!others.some((other) => other.endsWith(end))) return end;
+  }
+  return phone;
+}
+
+/** What to add to a name that somebody else on the same page has too. Null when it is the only one. */
+export function toldApartBy(person: Person, people: readonly Person[]): string | null {
+  const others = people.filter(({ id, name }) => id !== person.id && name === person.name);
+  if (others.length === 0 || person.phone === null) return null;
+  return phoneEnd(
+    person.phone,
+    others.flatMap(({ phone }) => phone ?? []),
+  );
 }
 
 export type EndingKind = "remove" | "withdraw" | "takeRole";
@@ -45,18 +108,53 @@ export type CannotEnd = "own" | "ownAlone" | "lastAdmin" | "readOnly";
 
 /** Why this person cannot end this role. The server decides again. */
 export function whyNotEnd(
-  people: People,
+  around: Around,
   role: HeldRole,
   viewer: { isMe: boolean; mayManage: boolean },
 ): CannotEnd | null {
   if (!viewer.mayManage) return "readOnly";
-  const isLast = isAdministrator(role) && people.isWhole && administratorsIn(people).length === 1;
+  const isLast = isAdministrator(role) && administratorsIn(around) === 1;
   if (viewer.isMe) return isLast ? "ownAlone" : "own";
   return isLast ? "lastAdmin" : null;
 }
 
-/** Names that more than one person has, so that a list has to say more about them. */
-export function sharedIn(people: readonly Person[]): ReadonlySet<string> {
-  const names = people.map(({ name }) => name);
-  return new Set(names.filter((name, index) => names.indexOf(name) !== index));
+export type CannotGive = "has" | "apart" | "cannotAgree";
+
+/** Why this role cannot be asked for. The server decides again. */
+export function whyNotGive(
+  role: Role,
+  { kept, isAlone }: { kept: readonly Role[]; isAlone: boolean },
+): CannotGive | null {
+  if (kept.includes(role)) return "has";
+  if (KEPT_APART.includes(role) && kept.some((one) => KEPT_APART.includes(one))) return "apart";
+  return isAlone && !CAN_AGREE.includes(role) ? "cannotAgree" : null;
+}
+
+const SHORTEST_NAME = 2;
+const FEWEST_DIGITS = 4;
+
+/** Whether the server can look for this. A number has to be long enough not to match everyone. */
+export function canBeLookedFor(text: string): boolean {
+  const typed = text.trim();
+  if (!/^[\d\s+()-]+$/.test(typed)) return typed.length >= SHORTEST_NAME;
+  return typed.replace(/\D/g, "").length >= FEWEST_DIGITS;
+}
+
+/** The values come from the address bar. What was searched is never there, because it is a name. */
+export function peopleFilterFrom(query: {
+  show?: unknown;
+  role?: unknown;
+}): Omit<PeopleFilter, "search"> {
+  return {
+    view: PEOPLE_VIEWS.find((one) => one === query.show) ?? "here",
+    role: STAFF_ROLES.find((one) => one === query.role) ?? null,
+  };
+}
+
+export function peopleHref({ view, role }: Omit<PeopleFilter, "search">): string {
+  const query = new URLSearchParams();
+  if (view !== "here") query.set("show", view);
+  if (role) query.set("role", role);
+  const text = query.toString();
+  return text ? `/users?${text}` : "/users";
 }

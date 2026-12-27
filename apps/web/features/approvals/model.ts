@@ -1,5 +1,11 @@
 import type { Words } from "../../components/staff/words";
-import { approvalHref, openingHref, settingRequestHref } from "../../lib/navigation/staffPaths";
+import {
+  approvalHref,
+  openingHref,
+  settingRequestHref,
+  staffRequestHref,
+} from "../../lib/navigation/staffPaths";
+import { roleLabel } from "../../lib/navigation/roles";
 import { settingName } from "../settings/model";
 import type { ParcelStory } from "../staff-parcel/port";
 import {
@@ -9,17 +15,19 @@ import {
   type RequestFilter,
   REQUEST_GROUPS,
   type RequestGroup,
-  REQUEST_STATUSES,
+  type RequestStatus,
 } from "./port";
 
 export function requestHref(group: RequestGroup, id: string): string {
   if (group === "settings") return settingRequestHref(id);
+  if (group === "people") return staffRequestHref(id);
   return group === "places" ? openingHref(id) : approvalHref(id);
 }
 
 const NEEDS = {
   parcels: "approvals.decide",
   places: "locations.activate",
+  people: "staff.approve",
   settings: "settings.manage",
 } as const satisfies Record<RequestGroup, string>;
 
@@ -29,12 +37,18 @@ export function groupsFor(permissions: readonly string[]): readonly RequestGroup
 }
 
 export function requestTitle(
-  { about, subjectId, subjectName }: Request,
+  { about, subjectId, subjectName, role }: Request,
   words: Pick<Words, "t">,
 ): string {
   if (about === "change_setting") {
     const name = settingName({ name: subjectId, description: subjectId }, words);
     return words.t("approvals.about.change_named", { name });
+  }
+  if (about === "give_role") {
+    return words.t("approvals.about.give_named", {
+      name: subjectName || words.t("people.unnamed"),
+      role: words.t(roleLabel(role ?? "")),
+    });
   }
   return subjectName === null
     ? words.t(`approvals.about.${about}`)
@@ -46,10 +60,8 @@ export function requestFilterFrom(
   query: { show?: unknown; about?: unknown },
   groups: readonly RequestGroup[],
 ): RequestFilter {
-  return {
-    group: groups.find((one) => one === query.about) ?? groups[0] ?? "parcels",
-    status: REQUEST_STATUSES.find((one) => one === query.show) ?? "open",
-  };
+  const group = groups.find((one) => one === query.about) ?? groups[0] ?? "parcels";
+  return { group, status: viewsOf(group).find((one) => one === query.show) ?? "open" };
 }
 
 export function requestsHref({ group, status }: RequestFilter): string {
@@ -88,7 +100,8 @@ export type CannotAnswer =
   | "notNamed"
   | "notShown"
   | "unread"
-  | "manyParcels";
+  | "manyParcels"
+  | "unagreed";
 
 /** Why this person cannot say yes to this request now. Null when they can. */
 export function whyNotApprove(
@@ -97,13 +110,25 @@ export function whyNotApprove(
   now: number,
 ): CannotAnswer | null {
   const { status, endsAt, stillApplies, evidence } = request;
+  if (status === "alone" || status === "emergency") return "unagreed";
   if (status === "lapsed" || (status === "open" && endsAt !== null && endsAt <= now)) return "over";
   if (status !== "open") return "answered";
   if (!stillApplies) return "changed";
   if (isMine) return "own";
   if (evidence.kind === "problem")
     return evidence.problem.status === "resolved" ? "answered" : null;
-  if (evidence.kind === "parcel" || evidence.kind === "place" || evidence.kind === "setting")
-    return null;
-  return evidence.kind;
+  const { kind } = evidence;
+  return kind === "parcel" || kind === "place" || kind === "setting" || kind === "role"
+    ? null
+    : kind;
 }
+
+const VIEWS = {
+  parcels: ["open", "approved", "used", "declined", "lapsed"],
+  places: ["open", "approved", "declined", "lapsed"],
+  people: ["open", "approved", "declined", "lapsed", "alone", "emergency"],
+  settings: ["open", "approved", "declined", "lapsed"],
+} as const satisfies Record<RequestGroup, readonly RequestStatus[]>;
+
+/** What requests of this kind can come to. */
+export const viewsOf = (group: RequestGroup): readonly RequestStatus[] => VIEWS[group];

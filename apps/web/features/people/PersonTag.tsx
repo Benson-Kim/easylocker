@@ -1,20 +1,37 @@
 "use client";
 
-import { CheckCircleFilled, HourglassOutlined, WarningOutlined } from "@ant-design/icons";
+import {
+  AlertOutlined,
+  CheckCircleFilled,
+  HourglassOutlined,
+  StopOutlined,
+  WarningOutlined,
+} from "@ant-design/icons";
 
+import styles from "../../components/staff/Staff.module.css";
 import { ToneTag } from "../../components/staff/ToneTag";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { isInvited } from "./model";
-import type { Person } from "./port";
+import { marksOf } from "./model";
+import type { Around, Person } from "./port";
 
 const looks = {
-  both: { tone: "attention", Icon: WarningOutlined },
+  emergency: { tone: "failed", Icon: AlertOutlined },
+  bothRoles: { tone: "attention", Icon: WarningOutlined },
+  business: { tone: "attention", Icon: WarningOutlined },
   invited: { tone: "neutral", Icon: HourglassOutlined },
+  left: { tone: "neutral", Icon: StopOutlined },
   active: { tone: "done", Icon: CheckCircleFilled },
 } as const;
 
-export function PersonTag({ person }: { person: Person }) {
+export function PersonTags({ person, around }: { person: Person; around: Around | null }) {
   const { t } = useLanguage();
-  const look = person.businesses.length > 0 ? "both" : isInvited(person) ? "invited" : "active";
-  return <ToneTag {...looks[look]}>{t(`people.tag.${look}`)}</ToneTag>;
+  return (
+    <span className={styles.line}>
+      {marksOf(person, around).map((mark) => (
+        <ToneTag key={mark} {...looks[mark]}>
+          {t(`people.tag.${mark}`)}
+        </ToneTag>
+      ))}
+    </span>
+  );
 }

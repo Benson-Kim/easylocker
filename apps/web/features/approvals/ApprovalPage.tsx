@@ -38,6 +38,8 @@ import type { ParcelStory } from "../staff-parcel/port";
 import { HolderNow, ParcelFacts, StoryLimits } from "../staff-parcel/StaffParcel";
 import { Story } from "../staff-parcel/Story";
 import { hasMovedSince, requestTitle, whyNotApprove } from "./model";
+import { whoWords } from "./personWords";
+import { RoleEvidence } from "./RoleEvidence";
 import type {
   Answer,
   ApprovalsPort,
@@ -218,12 +220,21 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
     >
       {(request) => {
         const { id, version, about, status, evidence, endsAt, askedAt } = request;
-        const isMine = isMe(request.askedBy);
+        const isMine = request.askedBy !== null && isMe(request.askedBy);
+        const isAboutMe = isRefusedAs(approve.problem, "not_for_yourself");
         const isRefused = isRefusedAs(approve.problem, "second_person_needed");
         const off = whyNotApprove(request, isMine || isRefused, now);
         const isOpen = status === "open" && off !== "over";
         const answer = { id, version };
-        const isDoneAtOnce = about === "open_place" || about === "change_setting";
+        const offKey = isAboutMe
+          ? "approval.off.aboutYou"
+          : off === "changed" && about === "change_setting"
+            ? "approval.off.changedSetting"
+            : off && off !== "answered"
+              ? (`approval.off.${off}` as const)
+              : null;
+        const isDoneAtOnce =
+          about !== "extra_code" && about !== "take_custody" && about !== "accept_hand_over";
         return (
           <>
             <DecisionNews
@@ -254,6 +265,9 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
               {evidence.kind === "place" ? (
                 <PlaceEvidence place={evidence.place} missing={request.missing} />
               ) : null}
+              {evidence.kind === "role" ? (
+                <RoleEvidence role={evidence.role} isOpen={isOpen} />
+              ) : null}
               {evidence.kind === "setting" ? <SettingEvidence setting={evidence.setting} /> : null}
               {evidence.kind === "otherParcel" ||
               evidence.kind === "notNamed" ||
@@ -270,14 +284,22 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                 items={[
                   {
                     label: t("approval.who"),
-                    value: t(isMine ? "staff.you" : "staff.colleague"),
+                    value: whoWords(
+                      { id: request.askedBy, name: request.askedByName },
+                      isMe,
+                      messages,
+                    ),
                   },
                   { label: t("approval.asked"), value: when(askedAt) },
                   { label: t("approval.reason"), value: request.reason },
-                  {
-                    label: t(about === "change_setting" ? "setting.waiting.ends" : "approval.ends"),
-                    value: endsAt === null ? t("approvals.noEnd") : when(endsAt),
-                  },
+                  ...(off === "unagreed"
+                    ? []
+                    : [
+                        {
+                          label: t(isDoneAtOnce ? "setting.waiting.ends" : "approval.ends"),
+                          value: endsAt === null ? t("approvals.noEnd") : when(endsAt),
+                        },
+                      ]),
                 ]}
               />
             </Section>
@@ -287,7 +309,11 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                   items={[
                     {
                       label: t("approval.answered.who"),
-                      value: t(isMe(request.answeredBy) ? "staff.you" : "staff.colleague"),
+                      value: whoWords(
+                        { id: request.answeredBy, name: request.answeredByName },
+                        isMe,
+                        messages,
+                      ),
                     },
                     {
                       label: t("approval.answered.when"),
@@ -333,22 +359,12 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                 ) : null}
               </Section>
             ) : null}
-            {status === "open" || off === "over" ? (
+            {status === "open" || off === "over" || off === "unagreed" ? (
               <Section title={t("approval.answer")}>
-                {off && off !== "answered" ? (
-                  <OffWhy>
-                    {t(
-                      off === "changed" && about === "change_setting"
-                        ? "approval.off.changedSetting"
-                        : `approval.off.${off}`,
-                    )}
-                  </OffWhy>
-                ) : (
-                  <p>{t("approval.may")}</p>
-                )}
+                {offKey ? <OffWhy>{t(offKey)}</OffWhy> : <p>{t("approval.may")}</p>}
                 {isOpen ? (
                   <div className={styles.pair}>
-                    {off === null ? (
+                    {off === null && !isAboutMe ? (
                       <Button
                         icon={<CheckOutlined aria-hidden />}
                         disabled={!online}
@@ -375,7 +391,9 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                 changes: [
                   evidence.kind === "setting"
                     ? settingChange(evidence.setting, now, messages)
-                    : t(`approval.approve.change.${about}`),
+                    : evidence.kind === "role"
+                      ? t(evidence.role.isNew ? "approval.role.invited" : "approval.role.at_once")
+                      : t(`approval.approve.change.${about}`),
                   ...(isDoneAtOnce || endsAt === null
                     ? []
                     : [t("approval.approve.once", { when: when(endsAt) })]),

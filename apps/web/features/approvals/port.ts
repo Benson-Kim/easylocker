@@ -3,7 +3,16 @@ import type { ProblemDetails } from "../problems/port";
 import type { SettingValue } from "../settings/port";
 import type { ParcelStory } from "../staff-parcel/port";
 
-export const REQUEST_STATUSES = ["open", "approved", "used", "declined", "lapsed"] as const;
+export const REQUEST_STATUSES = [
+  "open",
+  "approved",
+  "used",
+  "declined",
+  "lapsed",
+  /** Roles that nobody else agreed to. There is nothing to answer. */
+  "alone",
+  "emergency",
+] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 /** What two people agree to. Places and settings are asked for elsewhere on the server. */
 export type RequestAbout =
@@ -12,10 +21,11 @@ export type RequestAbout =
   | "accept_hand_over"
   | "open_place"
   | "change_setting"
+  | "give_role"
   /** One that a newer server has and this page cannot judge. */
   | "unknownStep";
 /** The kinds of requests that the server lists apart. */
-export const REQUEST_GROUPS = ["parcels", "places", "settings"] as const;
+export const REQUEST_GROUPS = ["parcels", "places", "people", "settings"] as const;
 export type RequestGroup = (typeof REQUEST_GROUPS)[number];
 
 export interface Request {
@@ -24,15 +34,21 @@ export interface Request {
   about: RequestAbout;
   /** The id of what it is about, or the server's name of a setting. */
   subjectId: string;
-  /** Only a place has a name here. */
+  /** The name of a place or of a person. */
   subjectName: string | null;
   reason: string;
   status: RequestStatus;
-  askedBy: string;
+  /** The role that is asked for. */
+  role: string | null;
+  /** Null when it was done on the server itself. */
+  askedBy: string | null;
+  /** Null when the server does not say it to this person. */
+  askedByName: string | null;
   askedAt: number;
   /** After this nobody can answer or use it. Null when it has no end. */
   endsAt: number | null;
   answeredBy: string | null;
+  answeredByName: string | null;
   answeredAt: number | null;
   usedAt: number | null;
   /** False once what it is about is no longer as it was when it was asked. */
@@ -65,6 +81,16 @@ export interface SettingFacts {
   from: number | null;
 }
 
+export interface RoleFacts {
+  name: string;
+  phone: string | null;
+  /** What the person has with us now. */
+  before: readonly string[];
+  /** What they would have. Null when nobody can say which role the new one replaces. */
+  after: readonly string[] | null;
+  isNew: boolean;
+}
+
 /**
  * What the answer has to rest on. The server names only the id of a code, so the parcel is taken from
  * what the asker wrote and believed only once that parcel turns out to have this very code.
@@ -74,6 +100,7 @@ export type Evidence =
   | { kind: "problem"; problem: ProblemDetails; story: ParcelStory | null }
   | { kind: "place"; place: PlaceFacts }
   | { kind: "setting"; setting: SettingFacts }
+  | { kind: "role"; role: RoleFacts }
   | { kind: "notShown" }
   | { kind: "notNamed" }
   | { kind: "otherParcel" }

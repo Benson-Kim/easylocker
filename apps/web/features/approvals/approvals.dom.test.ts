@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import "../../lib/i18n/people";
 import type { ApiClient } from "../../lib/api/client";
 import { button, lost, press, refused, setScreen } from "../../lib/testing/page";
 import { COLLEAGUE, ME, staffElement, type StaffTesting } from "../../lib/testing/staff";
@@ -21,6 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const NOW = Date.now();
+const UNNAMED = { seesStaff: false };
 const request: RequestDetails = {
   id: "r",
   version: 1,
@@ -29,6 +31,7 @@ const request: RequestDetails = {
   subjectName: null,
   reason: "Parcel 6923 2321 24075. Mixed up two messages.",
   status: "open",
+  ...{ role: null, askedByName: null, answeredByName: null },
   askedBy: COLLEAGUE,
   askedAt: NOW - 60_000,
   endsAt: NOW + 3_600_000,
@@ -276,11 +279,12 @@ describe("the parcel behind a code", () => {
       parcel: () => Promise.resolve(parcelDto),
     } as unknown as ApiClient;
     const reader = { seesCodes: true, seesProblems: false };
-    const found = await approvalsAdapter(api, reader, { load: () => Promise.reject(lost()) }).load(
-      "parcels",
-      "r",
-      new AbortController().signal,
-    );
+    const found = await approvalsAdapter(
+      api,
+      reader,
+      { load: () => Promise.reject(lost()) },
+      UNNAMED,
+    ).load("parcels", "r", new AbortController().signal);
     return { kind: found.evidence.kind, parcels };
   };
 
@@ -344,7 +348,7 @@ describe("when the one who looks has opened too many parcels", () => {
         parcel: () => Promise.reject(failure),
       } as unknown as ApiClient;
       const reader = { seesCodes: false, seesProblems: false };
-      return approvalsAdapter(api, reader, { load: () => Promise.reject(lost()) }).load(
+      return approvalsAdapter(api, reader, { load: () => Promise.reject(lost()) }, UNNAMED).load(
         ...(["parcels", "r", new AbortController().signal] as const),
       );
     };
@@ -430,7 +434,7 @@ describe("a change of a setting", () => {
       },
     } as unknown as ApiClient;
     const reader = { seesCodes: false, seesProblems: false };
-    const adapter = approvalsAdapter(api, reader, { load: () => Promise.reject(lost()) });
+    const adapter = approvalsAdapter(api, reader, { load: () => Promise.reject(lost()) }, UNNAMED);
     return adapter.load("settings", "r", new AbortController().signal);
   };
   const setting = {
@@ -448,9 +452,131 @@ describe("a change of a setting", () => {
 });
 
 test("each role answers only what the server lets it answer", () => {
-  expect(groupsFor(samplePermissions.system_admin)).toEqual(["settings"]);
+  expect(groupsFor(samplePermissions.system_admin)).toEqual(["people", "settings"]);
   expect(groupsFor(samplePermissions.support)).toEqual(["parcels"]);
-  expect(groupsFor(samplePermissions.operations)).toEqual(["parcels", "places", "settings"]);
+  expect(groupsFor(samplePermissions.operations)).toEqual([
+    "parcels",
+    "places",
+    "people",
+    "settings",
+  ]);
   expect(requestFilterFrom({}, ["settings"]).group).toBe("settings");
   expect(requestFilterFrom({ about: "parcels" }, ["settings"]).group).toBe("settings");
+});
+
+describe("a role for somebody", () => {
+  const evidence = {
+    kind: "role",
+    role: {
+      ...{ name: "Peter Kiprono", phone: "+254700000455", before: [], after: ["maintenance"] },
+      isNew: true,
+    },
+  } as const;
+  const asked: RequestDetails = {
+    ...{ ...request, about: "give_role", subjectName: "Peter Kiprono", role: "maintenance" },
+    ...{ askedByName: "Paul Gitonga", evidence },
+  };
+  const people = { role: "operations", group: "people" } as const;
+
+  test("says who gets it, who asks by name, what it lets them do and how to be sure", async () => {
+    await open(asked, people);
+    expect(screen.getByText("Peter Kiprono: Maintenance")).toBeTruthy();
+    expect(screen.getByText("Paul Gitonga")).toBeTruthy();
+    expect(screen.getByText("Reports faults at places, and clears them")).toBeTruthy();
+    expect(screen.getByText(/^Do you know this person\?/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/0700\s000\s455/);
+    port.approve.mockResolvedValue(null);
+    await press(button("Approve"));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(/^They get an invitation/)).toBeTruthy();
+    await press(dialog.getByRole("button", { name: "Approve" }));
+    expect(port.approve.mock.calls[0]?.[0]).toBe("people");
+  });
+
+  test("the one it is about cannot answer, also when only the server knows", async () => {
+    await open(asked, people);
+    port.approve.mockRejectedValue(refused(403, "not_for_yourself"));
+    await press(button("Approve"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Approve" }));
+    expect(dialog.getByText("This is about you")).toBeTruthy();
+    await press(dialog.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(approveButton()).toBeNull();
+    expect(screen.getByText(/^This is about your own role/)).toBeTruthy();
+  });
+
+  test.each([
+    ["alone", ME, "Nobody else agreed"],
+    ["emergency", null, "Emergency, nobody agreed"],
+  ] as const)(
+    "one that was given %s is a record with nothing to answer",
+    async (status, by, tag) => {
+      await open({ ...asked, status, askedBy: by, askedByName: null, endsAt: null }, people);
+      expect(screen.getByText(tag)).toBeTruthy();
+      expect(screen.getByText(by ? "You" : "Somebody on the server")).toBeTruthy();
+      expect(screen.getByText(/^This is only a record/)).toBeTruthy();
+      expect(approveButton()).toBeNull();
+      expect(screen.queryByRole("button", { name: /Decline|Take it back/ })).toBeNull();
+    },
+  );
+
+  const item = {
+    ...{ id: "r", version: 1, full_name: "Amina", phone: "+254700000431", member_id: "m" },
+    ...{ present_roles: ["support"], role: "operations", reason: "Why", status: "open" },
+    ...{ requested_by: COLLEAGUE, requested_by_name: "Paul Gitonga", decided_by: null },
+    ...{ decided_by_name: null, decided_at: null, created_at: "2026-12-24T08:00:00Z" },
+    ...{ expires_at: "2026-12-27T08:00:00Z", as_of: "2026-12-24T09:00:00Z" },
+  };
+  const { signal } = new AbortController();
+  const adapterFor = (answers: Record<string, unknown>, seesStaff: boolean) => {
+    const asks: string[] = [];
+    const api = {
+      read: (path: string) => {
+        asks.push(path);
+        return path in answers ? Promise.resolve(answers[path]) : Promise.reject(lost());
+      },
+    } as unknown as ApiClient;
+    const reader = { seesCodes: false, seesProblems: false };
+    const load = () => Promise.reject(lost());
+    return { asks, adapter: approvalsAdapter(api, reader, { load }, { seesStaff }) };
+  };
+
+  test.each([
+    [{}, ["operations"]],
+    [{ member_id: null }, ["support", "operations"]],
+    [{ present_roles: ["support", "finance"] }, null],
+    [{ status: "approved", present_roles: ["operations"] }, ["operations"]],
+  ])("what they would have after it (%j)", async (change, after) => {
+    const { adapter } = adapterFor({ "/staff-requests/r": { ...item, ...change } }, true);
+    const found = await adapter.load("people", "r", signal);
+    expect(found.evidence).toMatchObject({ kind: "role", role: { after } });
+    expect(found.askedByName).toBe("Paul Gitonga");
+  });
+
+  test("other requests are named by looking the asker up, once, and only when that is allowed", async () => {
+    const page = {
+      ...{ as_of: item.as_of, next_cursor: null },
+      items: ["a", "b"].map((id) => ({
+        ...{ id, version: 1, name: "grants.max_tries", value: 6, reason: "Why", status: "open" },
+        ...{ organisation_id: null, location_id: null, setting_version: 0, effective_from: null },
+        ...{ requested_by: COLLEAGUE, created_at: item.as_of, expires_at: item.expires_at },
+        ...{ decided_by: null, decided_at: null },
+      })),
+    };
+    const person = `/staff/${COLLEAGUE}`;
+    const answers = { "/setting-requests": page, [person]: { full_name: "Paul Gitonga" } };
+    const seeing = adapterFor(answers, true);
+    const query = { group: "settings", status: "open" } as const;
+    const { requests } = await seeing.adapter.list(query, null, signal);
+    expect(requests.map(({ askedByName }) => askedByName)).toEqual([
+      "Paul Gitonga",
+      "Paul Gitonga",
+    ]);
+    expect(seeing.asks.filter((path) => path === person)).toHaveLength(1);
+    const blind = adapterFor(answers, false);
+    const others = await blind.adapter.list(query, null, signal);
+    expect(others.requests[0]?.askedByName).toBeNull();
+    expect(blind.asks).not.toContain(person);
+  });
 });

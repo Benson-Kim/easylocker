@@ -32,10 +32,13 @@ function fromApproval(item: ApprovalDto): Request {
     subjectName: null,
     reason: item.reason,
     status: item.status,
+    role: null,
     askedBy: item.requested_by,
+    askedByName: null,
     askedAt: Date.parse(item.created_at),
     endsAt: Date.parse(item.expires_at),
     answeredBy: item.decided_by,
+    answeredByName: null,
     answeredAt: instant(item.decided_at),
     usedAt: instant(item.used_at),
     stillApplies: true,
@@ -52,10 +55,13 @@ function fromOpening(item: OpeningDto): Request {
     subjectName: item.location_name,
     reason: item.reason,
     status: item.status,
+    role: null,
     askedBy: item.requested_by,
+    askedByName: null,
     askedAt: Date.parse(item.created_at),
     endsAt: null,
     answeredBy: item.decided_by,
+    answeredByName: null,
     answeredAt: instant(item.decided_at),
     usedAt: null,
     stillApplies: item.status !== "open" || item.still_applies,
@@ -74,10 +80,13 @@ function fromSetting(item: SettingAskedDto): Request {
     subjectName: null,
     reason: item.reason,
     status: item.status,
+    role: null,
     askedBy: item.requested_by,
+    askedByName: null,
     askedAt: Date.parse(item.created_at),
     endsAt: Date.parse(item.expires_at),
     answeredBy: item.decided_by,
+    answeredByName: null,
     answeredAt: instant(item.decided_at),
     usedAt: null,
     stillApplies: true,
@@ -86,6 +95,47 @@ function fromSetting(item: SettingAskedDto): Request {
 }
 
 const NUMBER = /\d(?:[ \u00a0-]?\d){12}/g;
+
+type StaffAskedDto = Awaited<ReturnType<StaffApi["staffRequests"]>>["items"][number];
+
+function fromStaff(item: StaffAskedDto): Request {
+  const isRecord = item.status === "alone" || item.status === "emergency";
+  return {
+    id: item.id,
+    version: item.version,
+    about: "give_role",
+    subjectId: item.id,
+    subjectName: item.full_name,
+    reason: item.reason,
+    status: item.status,
+    role: item.role,
+    askedBy: item.requested_by,
+    askedByName: item.requested_by_name,
+    askedAt: Date.parse(item.created_at),
+    endsAt: isRecord ? null : Date.parse(item.expires_at),
+    answeredBy: item.decided_by,
+    answeredByName: item.decided_by_name,
+    answeredAt: instant(item.decided_at),
+    usedAt: null,
+    stillApplies: true,
+    missing: [],
+  };
+}
+
+function roleEvidence(item: StaffAskedDto): Evidence {
+  const { present_roles: before, member_id: memberId, role } = item;
+  const replaced = before.length <= 1 ? [role] : null;
+  return {
+    kind: "role",
+    role: {
+      name: item.full_name,
+      phone: item.phone,
+      before,
+      after: item.status !== "open" ? before : memberId === null ? [...before, role] : replaced,
+      isNew: before.length === 0,
+    },
+  };
+}
 
 type RequestQuery = PageQuery & { status: string };
 
@@ -104,8 +154,32 @@ export function approvalsAdapter(
   api: ApiClient,
   reader: StoryReader,
   problems: Pick<ProblemsPort, "load">,
+  { seesStaff }: { seesStaff: boolean },
 ): ApprovalsPort {
   const staff = staffApi(api);
+  const names = new Map<string, Promise<string | null>>();
+  const nameOf = (id: string | null) => {
+    if (id === null || !seesStaff) return null;
+    const found =
+      names.get(id) ??
+      staff.staffPerson(id, new AbortController().signal).then(
+        ({ full_name }) => full_name,
+        () => {
+          names.delete(id);
+          return null;
+        },
+      );
+    names.set(id, found);
+    return found;
+  };
+  /** The second person has to know who asks, and most requests name only an id. */
+  const named = async <Asked extends Request>(request: Asked): Promise<Asked> => {
+    const [askedByName, answeredByName] = await Promise.all([
+      request.askedByName ?? nameOf(request.askedBy),
+      request.answeredByName ?? nameOf(request.answeredBy),
+    ]);
+    return { ...request, askedByName, answeredByName };
+  };
   const orNull = <Value>(asked: Promise<Value>, signal: AbortSignal) =>
     asked.catch((error: unknown) => {
       signal.throwIfAborted();
@@ -224,6 +298,12 @@ export function approvalsAdapter(
       approve: staff.approveOpening,
       decline: staff.declineOpening,
     },
+    people: {
+      list: (query: RequestQuery, signal: AbortSignal) =>
+        staff.staffRequests(query, signal).then((page) => paged(page, page.items.map(fromStaff))),
+      approve: staff.approveStaff,
+      decline: staff.declineStaff,
+    },
     settings: {
       list: (query: RequestQuery, signal: AbortSignal) =>
         staff
@@ -235,15 +315,26 @@ export function approvalsAdapter(
   } as const;
 
   return {
-    list: ({ group, status }, cursor, signal) =>
-      calls[group].list({ status, limit: PAGE_SIZE, cursor }, signal),
+    list: async ({ group, status }, cursor, signal) => {
+      const page = await calls[group].list({ status, limit: PAGE_SIZE, cursor }, signal);
+      return { ...page, requests: await Promise.all(page.requests.map(named)) };
+    },
     load: async (group, id, signal) => {
-      if (group === "settings") return settingRequest(id, signal);
+      if (group === "settings") return named(await settingRequest(id, signal));
+      if (group === "people") {
+        const asked = await staff.staffRequest(id, signal);
+        const evidence = roleEvidence(asked);
+        return { ...fromStaff(asked), asOf: Date.parse(asked.as_of), evidence };
+      }
       const [request, asOf] =
         group === "places"
           ? await staff.opening(id, signal).then((one) => [fromOpening(one), one.as_of] as const)
           : await staff.approval(id, signal).then((one) => [fromApproval(one), one.as_of] as const);
-      return { ...request, asOf: Date.parse(asOf), evidence: await shownEvidence(request, signal) };
+      return named({
+        ...request,
+        asOf: Date.parse(asOf),
+        evidence: await shownEvidence(request, signal),
+      });
     },
     approve: (group, { id, version }, key) => calls[group].approve(id, { version }, key),
     decline: (group, { id, version }, key) => calls[group].decline(id, { version }, key),
