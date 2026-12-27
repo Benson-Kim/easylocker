@@ -26,6 +26,10 @@ class EmergencyContacts(Protocol):
 class Users(Protocol):
     def by_id_locked(self, user_id: UUID) -> User | None: ...
 
+    def hold(self, user_id: UUID) -> None:
+        """Lets one change to where this person belongs run at a time. Take it before the lock of
+        an organisation or a membership, as signing in does."""
+
     def by_email_locked(self, email: str) -> User | None: ...
 
     def by_phone_locked(self, phone: str) -> User | None: ...
@@ -155,6 +159,12 @@ class Memberships(Protocol):
 
     def is_staff(self, user_id: UUID) -> bool:
         """Whether the person holds a staff role of the operator."""
+
+    def names_outside(self, user_id: UUID) -> Sequence[str]:
+        """The organisations the person belongs to now, besides the operator."""
+
+    def person_of(self, scope: Scope, organisation_id: UUID, member_id: UUID) -> UUID | None:
+        """Whose membership it is. It takes no lock, so that the person can be locked first."""
 
     def holders_of(self, organisation_id: UUID, role: Role, *, besides: UUID | None = None) -> int:
         """How many people hold the role. The caller holds the organisation's lock."""

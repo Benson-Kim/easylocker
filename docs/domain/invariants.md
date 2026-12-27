@@ -73,6 +73,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I45 | The last system admin cannot be removed | Aggregate check under lock | `test_last_admin_protected` | P41 |
 | I46 | Erasure keeps custody and audit rows but unlinks the person | Anonymise snapshot fields; keep ids | `test_erasure_keeps_chain_unlinkable` | P41 |
 | I47 | A page that shows one organisation never writes to another that the same person chose in a second window | `refuse_another_organisation`, in `requires`, before the idempotency record, for a write that names its organisation in `X-Expected-Organisation` | `test_a_window_that_shows_the_other_business_changes_nothing`, `test_it_holds_for_booking_too`, `test_the_way_back_is_never_refused` | P07 |
+| I48 | Nobody becomes platform staff while they belong to another organisation, or the other way round | `IdentityPolicy.join`, `become_staff`; `Users.hold` lets one such change to a person run at a time | `test_a_member_of_a_seller_does_not_become_staff`, `test_staff_do_not_become_a_seller`, `test_both_at_the_same_moment_leave_one` | P07 |
 
 ## Parties, places and contracts
 

@@ -15,6 +15,7 @@ from app.features.identity.ports import (
     Organisations,
     TaxId,
     TaxIds,
+    Users,
 )
 from app.shared.errors import NotFound, Unauthenticated, ValidationFailed
 from app.shared.ports import AuditRecord, AuditTrail, Subject
@@ -54,6 +55,7 @@ class OrganisationCommands:
     def __init__(
         self,
         context: RequestContext,
+        users: Users,
         organisations: Organisations,
         memberships: Memberships,
         tax_ids: TaxIds,
@@ -63,6 +65,7 @@ class OrganisationCommands:
         quota: Quota,
     ) -> None:
         self._context = context
+        self._users = users
         self._organisations = organisations
         self._memberships = memberships
         self._tax_ids = tax_ids
@@ -87,6 +90,7 @@ class OrganisationCommands:
             raise Unauthenticated
         joins = not self._policy.registers_for_others(actor)
         if joins:
+            self._users.hold(actor.id)
             staff = self._memberships.is_staff(actor.id)
             self._policy.join(OrganisationKind.SELLER, person_is_staff=staff)
             self._quota.spend(str(actor.id), REGISTRATIONS_PER_PERSON)

@@ -30,6 +30,7 @@ ROUTES = {
     "POST /organisations/{organisation_id}/members": "users.manage",
     "PUT /organisations/{organisation_id}/members/{member_id}/role": "users.manage",
     "POST /organisations/{organisation_id}/members/{member_id}/remove": "users.manage",
+    "GET /staff-conflicts": "staff.manage",
     "GET /sellers": "organisations.review",
     "GET /sellers/{organisation_id}": "organisations.review",
     "POST /sellers/{organisation_id}/approve": "organisations.review",

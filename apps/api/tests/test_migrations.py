@@ -6,6 +6,7 @@ import psycopg
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from alembic.script import ScriptDirectory
 from devdb import schema
 from devdb.callers import TEST_KEYS
 from devdb.fixtures import Database
@@ -120,6 +121,11 @@ def test_constraints_and_indexes_agree_to_the_letter(
 
 def test_readiness_expects_the_newest_revision() -> None:
     assert int(schema.head_revision()) == REQUIRED_REVISION
+
+
+def test_the_migrations_have_one_head() -> None:
+    heads = ScriptDirectory(str(schema.MIGRATIONS)).get_heads()
+    assert heads == [f"{REQUIRED_REVISION:04}"]
 
 
 def test_revisions_are_numbered_in_order() -> None:
@@ -386,6 +392,39 @@ def test_a_claim_that_waits_is_closed_when_the_schema_goes_back(empty_database: 
     with empty_database.cluster.connect_admin(empty_database.name) as connection:
         left = connection.execute("SELECT applied_state, parcel_id FROM device_event_outcome")
         assert left.fetchall() == [("applied", None)]
+
+
+def test_open_tasks_survive_the_upgrade_that_brings_messages_and_the_way_back(
+    empty_database: Database,
+) -> None:
+    schema.upgrade(empty_database.owner_url, "0028")
+    old = OldRecords(empty_database)
+    parcel = old.parcel("IN_TRANSIT", "RIDER", uuid4(), uuid4())
+
+    def task(kind: str, **about: object) -> None:
+        old._add(
+            "custody_exception", version=1, kind=kind, status="open", device_event_ids=[], **about
+        )
+
+    def tasks() -> set[str]:
+        with empty_database.cluster.connect_admin(empty_database.name) as connection:
+            found = connection.execute("SELECT kind FROM custody_exception").fetchall()
+        return {kind for (kind,) in found}
+
+    kept = {"standing_still", "code_locked", "phone_on_hold"}
+    task("standing_still", parcel_id=parcel)
+    task("code_locked", parcel_id=parcel)
+    task("phone_on_hold", person_id=uuid4())
+
+    schema.upgrade(empty_database.owner_url)
+    assert tasks() == kept
+    task("message_not_delivered", parcel_id=parcel)
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        task("message_not_delivered", parcel_id=parcel)
+
+    schema.downgrade(empty_database.owner_url, "0028")
+    assert tasks() == kept
+    assert "message" not in relations(empty_database)
 
 
 def test_what_a_device_was_told_to_forget_survives_the_upgrade_and_the_way_back(

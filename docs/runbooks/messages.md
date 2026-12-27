@@ -60,7 +60,7 @@ Ask for the last five digits of the parcel. `POST /recipient/sent-messages` answ
 
 ## Many at once
 
-Codes have a lane of their own with 4 threads. Each message takes one call to a provider, so a worker sends about 4 codes for each call time: with half a second for a call, 1,000 codes in about two minutes. Start a second worker with `--lanes code` for more. On a test machine with 2 busy cores, 5,000 messages at once were all sent once, in 9 minutes, and the 1,000 codes among them did not wait for the others.
+Codes have a lane of their own with 4 threads. Each message takes one call to a provider, so a worker sends about 4 codes for each call time: with half a second for a call, 1,000 codes in about two minutes. Start a second worker with `--lanes code` for more. On a test machine with 2 busy cores and a provider that answers in 20 ms, 5,000 messages at once were all sent once, in 3 minutes and 16 seconds. The 1,000 codes among them were done after 73 seconds. A real provider is slower.
 
 ## Not built: replies and missed calls
 

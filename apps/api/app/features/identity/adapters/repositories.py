@@ -111,6 +111,10 @@ class SqlUsers:
     def by_id_locked(self, user_id: UUID) -> User | None:
         return self._one(UserRow.id == user_id)
 
+    def hold(self, user_id: UUID) -> None:
+        statement = within(select(UserRow.id), UserRow, UserRow.id == user_id)
+        self._database.execute(statement.with_for_update(key_share=True))
+
     def by_email_locked(self, email: str) -> User | None:
         return self._one(UserRow.email == email)
 
@@ -533,6 +537,7 @@ class SqlMemberships:
     def _active(self, column: Any, user_id: UUID) -> Select[Any]:
         statement = (
             select(column)
+            .select_from(MemberRow)
             .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
             .where(
                 MemberRow.status == MemberStatus.ACTIVE.value,
@@ -558,6 +563,18 @@ class SqlMemberships:
         )
         mine = MemberRow.user_id == user_id
         return self._database.scalar(within(statement, MemberRow, mine).limit(1)) is not None
+
+    def names_outside(self, user_id: UUID) -> Sequence[str]:
+        outside = OrganisationRow.kind != OrganisationKind.OPERATOR.value
+        names = self._active(OrganisationRow.name, user_id).where(outside).distinct()
+        return self._database.scalars(names.order_by(OrganisationRow.name)).all()
+
+    def person_of(self, scope: Scope, organisation_id: UUID, member_id: UUID) -> UUID | None:
+        statement = select(MemberRow.user_id).where(
+            MemberRow.id == member_id, MemberRow.organisation_id == organisation_id
+        )
+        found: UUID | None = self._database.scalar(within(statement, MemberRow, scope))
+        return found
 
     def holders_of(self, organisation_id: UUID, role: Role, *, besides: UUID | None = None) -> int:
         statement = (

@@ -2792,6 +2792,21 @@ export interface OpeningHoursView {
   weekday: number;
 }
 
+/** OrganisationBesides */
+export interface OrganisationBesides {
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: OrganisationKind;
+  /** Name */
+  name: string;
+  /** Roles */
+  roles: Role[];
+  status: OrganisationStatus;
+}
+
 /**
  * OrganisationChanges
  * Fields left out keep their values. Null clears email, address and tax_id.
@@ -4982,6 +4997,34 @@ export interface SizeView {
   weight_g: number;
   /** Width Mm */
   width_mm: number;
+}
+
+/** StaffConflictItem */
+export interface StaffConflictItem {
+  /** Full Name */
+  full_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Organisations */
+  organisations: OrganisationBesides[];
+  /** Roles */
+  roles: Role[];
+}
+
+/** StaffConflictPageView */
+export interface StaffConflictPageView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StaffConflictItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
 }
 
 /**
@@ -9285,5 +9328,33 @@ export namespace SignIn {
       "idempotency-key": string;
     };
     export type ResponseBody = SignInView;
+  }
+}
+
+export namespace StaffConflicts {
+  /**
+   * @description Staff who also belong to a seller, carrier or host. This cannot begin any more, and nobody loses a role by themselves. End one of the two: take away the staff role, or have the organisation's administrator remove them.
+   * @tags members
+   * @name ListStaffConflictsStaffConflictsGet
+   * @summary List Staff Conflicts
+   * @request GET:/staff-conflicts
+   * @secure
+   */
+  export namespace ListStaffConflictsStaffConflictsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = StaffConflictPageView;
   }
 }
