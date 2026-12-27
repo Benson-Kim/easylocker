@@ -7,7 +7,7 @@ from threading import Barrier
 from uuid import UUID, uuid4
 
 import pytest
-from devdb.identity import done, refusal
+from devdb.identity import done, moment, refusal
 
 from app.features.pay_on_delivery.adapters import LoggedPaymentNotices, SqlCodRecords
 from app.features.pay_on_delivery.consumers import NoPaymentNotices, notices_from_settings
@@ -31,7 +31,7 @@ def status_of(counter, parcel) -> str:
 
 def deadline(counter, parcel) -> tuple[datetime, str | None]:
     found = done(counter.seller.get(f"/parcels/{parcel}"))
-    return datetime.fromisoformat(found["pickup_deadline"]), found["deadline_paused_since"]
+    return moment(found["pickup_deadline"]), found["deadline_paused_since"]
 
 
 def test_from_the_booking_to_the_delivery_with_the_sellers_confirmation(counter) -> None:
@@ -139,7 +139,7 @@ def test_the_first_claim_counts_and_the_time_is_the_servers(counter) -> None:
     counter.clock.advance(timedelta(hours=6))
     assert counter.send(first) == [APPLIED]
     heard = counter.payment(parcel)
-    assert datetime.fromisoformat(heard["claimed_at"]) == counter.clock.now()
+    assert moment(heard["claimed_at"]) == counter.clock.now()
     counter.clock.advance(timedelta(minutes=1))
 
     assert counter.send(first, counter.claiming(parcel)) == [("DUPLICATE", None), APPLIED]
