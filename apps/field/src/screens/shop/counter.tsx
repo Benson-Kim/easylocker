@@ -34,6 +34,7 @@ import type { IconName } from "../../ui/icons";
 import { AsOfTime, CallSupport, inGroups, Quote, useWhen } from "../../ui/parts";
 import { Shell } from "../../ui/shell";
 import type { Answer } from "../../work/answer";
+import type { GoesTo } from "../../work/shopPorts";
 import type { Custody } from "../../work/parcelBook";
 import { ending } from "../handover";
 
@@ -89,6 +90,13 @@ export interface ShopTodayProps {
 const NOT_TAKING = new Set(["PAUSED", "SUSPENDED", "CLOSING", "CLOSED"]);
 
 /** Only what the shop has to do now, and the two things it does all day at the bottom. */
+/** Where a parcel goes that is not collected here. A place without a name is still another place. */
+export function placeWords(t: ReturnType<typeof useText>["t"], { kind, name }: GoesTo): string {
+  if (kind === "DOOR") return name === null ? t("goes.door") : t("goes.doorIn", { name });
+  if (kind === "SELLER") return name === null ? t("goes.seller") : t("goes.sellerNamed", { name });
+  return name ?? t("goes.place");
+}
+
 export function ShopToday(props: ShopTodayProps) {
   const { t, count } = useText();
   const when = useWhen();
@@ -289,7 +297,7 @@ export function ParcelTags(props: { readonly parcel: ShopParcel; readonly isLost
           label={t(stage === "LATE" ? "list.late" : "list.lastDay")}
         />
       )}
-      {detail?.payToSeller && <Tag tone="attention" icon="wallet" label={t("list.pays")} />}
+      {detail?.owes && <Tag tone="attention" icon="wallet" label={t("list.pays")} />}
       {goesBack && <Tag tone="attention" icon="turnBack" label={t("list.back")} />}
       {custody?.takeState === "WAITING" && (
         <Tag tone="attention" icon="upload" label={t("record.waiting")} />
@@ -518,7 +526,7 @@ export function OneParcel(props: OneParcelProps) {
           line={numberWords(number, t)}
         />
         <Words>{t("one.expected.line")}</Words>
-        {detail?.goesTo && <Facts rows={[[t("one.goesTo"), detail.goesTo]]} />}
+        {detail?.goesTo && <Facts rows={[[t("one.goesTo"), placeWords(t, detail.goesTo)]]} />}
       </Screen>
     );
   }
@@ -532,7 +540,11 @@ export function OneParcel(props: OneParcelProps) {
   }
   const others = (
     <>
-      <Button kind="link" label={t("shelf.change")} onPress={props.onShelf} />
+      <Button
+        kind="link"
+        label={t(parcel.shelf === null ? "shelf.put" : "shelf.change")}
+        onPress={props.onShelf}
+      />
       {!isLost && <Button kind="link" label={t("lost.title")} onPress={props.onLost} />}
     </>
   );
@@ -565,7 +577,7 @@ export function OneParcel(props: OneParcelProps) {
       <Notice tone="done" icon="right" title={t("one.here")} />
     ) : (
       <Notice tone="unknown" icon="question" title={t("one.noCheck")}>
-        {t(detail?.payToSeller ? "list.pays" : "one.noCheck.line")}
+        {t(detail?.owes ? "list.pays" : "one.noCheck.line")}
       </Notice>
     ),
   );

@@ -183,7 +183,7 @@ export class ParcelBook {
       tx.put("app_custody", parcelId, JSON.stringify(custody satisfies Custody));
     const from = payload["from_holder"] as unknown as HolderRef;
     const to = payload["to_holder"] as unknown as HolderRef;
-    if (kind === "ATTEMPT_FAILED") {
+    if (kind === "ATTEMPT_FAILED" || kind === "RECIPIENT_REFUSED") {
       if (known) await save({ ...known, lastTry: { atMs, reason: String(payload["reason"]) } });
     } else if (this.isMe(to)) {
       await save({

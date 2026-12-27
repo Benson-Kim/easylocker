@@ -11,7 +11,7 @@ import { type Place, type PlaceState, readPlace, worksAt } from "../server/place
 import type { Person, Session } from "../server/session";
 import { type Answer, answered } from "../work/answer";
 import { type Book, type Custody, isBack } from "../work/parcelBook";
-import type { Leaving, ParcelDetail } from "../work/shopPorts";
+import type { Leaving, NotWanted, ParcelDetail, ShopPort } from "../work/shopPorts";
 import { isFullCountDue, isSameDay, type ShelfToday } from "./closing";
 import { type Hold, type HoldReason, Holds } from "./holds";
 import { actorOf, type Duty, mustAskWho, People, rememberActor } from "./people";
@@ -69,6 +69,15 @@ export interface ShopView extends WorkView {
   readonly days: Days;
 }
 
+const REFUSED_AS = {
+  ordered: "NOT_ORDERED",
+  never: "NOT_ORDERED",
+  damaged: "DAMAGED",
+  mind: "CHANGED_MIND",
+  cost: "CHANGED_MIND",
+  none: "CHANGED_MIND",
+} as const satisfies Record<NotWanted, string>;
+
 const NO_DAYS: Days = { lastFullCountMs: null, closedMs: null };
 const NOTHING_YET: ShopView = {
   ...NOTHING_READ,
@@ -105,6 +114,7 @@ export interface ShopDeskOptions extends DeskOptions {
 /** One shop's phone. The shop holds the parcels, and each record remembers whose press made it. */
 export class ShopDesk extends WorkDesk<ShopView> {
   readonly place: Place;
+  readonly counter: ShopPort;
   private readonly people: People;
   private readonly shelves: Shelves;
   private readonly holds: Holds;
@@ -113,6 +123,7 @@ export class ShopDesk extends WorkDesk<ShopView> {
   constructor(private readonly shop: ShopDeskOptions) {
     super(shop, { kind: "LOCATION", id: shop.place.id }, NOTHING_YET);
     this.place = shop.place;
+    this.counter = shop.server.shop ?? shop.shopServer(shop.place.id);
     this.people = new People(shop.records);
     this.shelves = new Shelves(shop.records);
     this.holds = new Holds(shop.records);
@@ -249,12 +260,38 @@ export class ShopDesk extends WorkDesk<ShopView> {
   }
 
   async shelve(parcelIds: readonly string[], shelf: string): Promise<void> {
-    const { clock, server } = this.shop;
-    await this.shelves.put(parcelIds, shelf, clock.nowMs(), this.actor?.name ?? null);
+    const by = this.actor?.name ?? null;
+    const now = this.shop.clock.nowMs();
+    await this.shelves.put(parcelIds, shelf, now, by, () => this.newKey());
     await this.refresh();
-    for (const parcelId of parcelIds) {
-      void server.shop.shelve(parcelId, shelf, this.newKey()).catch(() => undefined);
+    void this.sendShelves();
+  }
+
+  /**
+   * The server takes a shelf only once it knows that the parcel is here, so this is tried again
+   * after each time that records were sent.
+   */
+  private async sendShelves(): Promise<void> {
+    if (!this.shop.phone.isOnline()) return;
+    for (const { parcelId, shelf, unsentKey: key } of (await this.shelves.all()).values()) {
+      if (key === undefined) continue;
+      const name = shelf === OUT || shelf === EVIDENCE || shelf === NO_SHELF ? null : shelf;
+      const answer = await this.counter.shelve(parcelId, name, key).catch(() => null);
+      if (answer?.state === "OK") await this.shelves.sent(parcelId, key).catch(() => undefined);
+      else if (answer?.state === "NO_NETWORK" || answer?.state === "NOT_AVAILABLE") return;
     }
+  }
+
+  /** The buyer saw it and does not want it. An earlier server knows only that they refused. */
+  async refused(parcelId: string, said: NotWanted, idempotencyKey: string): Promise<void> {
+    if (await this.core.serverReads("RECIPIENT_REFUSED")) {
+      const payload = { parcel_id: parcelId, reason: REFUSED_AS[said] };
+      await this.record({ kind: "RECIPIENT_REFUSED", payload, idempotencyKey });
+      return;
+    }
+    const leg_id = this.grantFor(parcelId, "HANDOVER")?.leg_id ?? null;
+    const payload = { parcel_id: parcelId, leg_id, reason: "REFUSED" } as const;
+    await this.record({ kind: "ATTEMPT_FAILED", payload, idempotencyKey });
   }
 
   async hold(parcelId: string, why: HoldReason): Promise<void> {
@@ -272,7 +309,7 @@ export class ShopDesk extends WorkDesk<ShopView> {
   async sayNotFound(parcelId: string): Promise<string | null> {
     const key = this.newKey();
     await this.keepNotFound({ parcelId, atMs: this.shop.clock.nowMs(), reference: null });
-    const answer = await this.server.shop.notFound(parcelId, key).catch(() => null);
+    const answer = await this.counter.notFound(parcelId, key).catch(() => null);
     if (answer?.state !== "OK") return null;
     const atMs = this.shop.clock.nowMs();
     await this.keepNotFound({ parcelId, atMs, reference: answer.value }).catch(() => undefined);
@@ -289,6 +326,7 @@ export class ShopDesk extends WorkDesk<ShopView> {
     const list = this.view.notFound.filter((one) => one.parcelId !== parcelId);
     await this.shop.records.write("app_state", NOT_FOUND, { list });
     await this.refresh();
+    void this.counter.found(parcelId, this.newKey()).catch(() => undefined);
   }
 
   parcel(parcelId: string): ShopParcel | null {
@@ -297,7 +335,10 @@ export class ShopDesk extends WorkDesk<ShopView> {
   }
 
   shelfOf(parcelId: string): string | null {
-    return this.onShelf.get(parcelId)?.shelf ?? this.detailOf(parcelId)?.shelf ?? null;
+    const mine = this.onShelf.get(parcelId);
+    const isApart = mine?.shelf === EVIDENCE || mine?.shelf === OUT;
+    if (mine !== undefined && (mine.unsentKey !== undefined || isApart)) return mine.shelf;
+    return this.detailOf(parcelId)?.shelf ?? mine?.shelf ?? null;
   }
 
   // The end of the day
@@ -404,11 +445,12 @@ export class ShopDesk extends WorkDesk<ShopView> {
   }
 
   protected async loadOwn(): Promise<void> {
-    const { server, api, clock } = this.shop;
+    const { api, clock } = this.shop;
+    await this.sendShelves().catch(() => undefined);
     const [place, details, leaving] = await Promise.all([
       this.orKept(readPlace(api, this.place.id, clock.nowMs()), PLACE_STATE),
-      this.orKept(server.shop.parcels(), DETAILS),
-      server.shop.leaving().catch(() => ({ state: "UNKNOWN" }) as const),
+      this.orKept(this.counter.parcels(), DETAILS),
+      this.counter.leaving().catch(() => ({ state: "UNKNOWN" }) as const),
     ]);
     this.update({ place, details, leaving });
     await this.learn(this.detailList()).catch(() => undefined);

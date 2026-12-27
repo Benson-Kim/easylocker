@@ -18,6 +18,19 @@ export const payment = {
     "The till number shows here when there is network.",
     "Namba ya till itaonekana hapa mtandao ukirudi.",
   ),
+  "pay.untold.line": m(
+    "Our system did not say whom they pay.",
+    "Mfumo wetu haukusema wamlipe nani.",
+  ),
+  "pay.untold.say": m(
+    "Please do not pay yet. I cannot see where the money goes. I am asking again.",
+    "Tafadhali usilipe bado. Sioni pesa inaenda wapi. Nauliza tena.",
+  ),
+  "pay.untold.more": m(
+    "Perhaps somebody said already that it is paid. Then only the seller can confirm it.",
+    "Labda mtu alishasema kuwa imelipwa. Basi ni muuzaji tu anayeweza kuthibitisha.",
+  ),
+  "pay.askWhom": m("Ask again", "Uliza tena"),
   "pay.lookAgain": m("Look for network again", "Tafuta mtandao tena"),
   "pay.goKeep": m("Go, and keep the parcel", "Ondoka, baki na kifurushi"),
   "pay.already": m("They have paid already", "Wameshalipa"),

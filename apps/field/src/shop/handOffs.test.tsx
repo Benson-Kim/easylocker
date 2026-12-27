@@ -83,7 +83,15 @@ test("a shop takes three parcels in: one square, three labels, one press, one sh
 
 test("only what was scanned is on record, and what comes from elsewhere is refused with its reason", async () => {
   const details = answered(
-    [...DETAILS, { ...PETERS, parcelId: "p-cloth", trackingNumber: CLOTH, goesTo: "Thika hub" }],
+    [
+      ...DETAILS,
+      {
+        ...PETERS,
+        parcelId: "p-cloth",
+        trackingNumber: CLOTH,
+        goesTo: { kind: "POINT" as const, name: "Thika hub" },
+      },
+    ],
     NOW,
   );
   const server = sampleShopServer(() => NOW, { parcels: async () => details });

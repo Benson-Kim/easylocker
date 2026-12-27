@@ -4,7 +4,7 @@ import { FakeServer } from "../src/offline/testing/server";
 import type { EventBatch } from "../src/offline/wire/batch";
 import { type GrantRecord, signGrantBatch } from "../src/offline/wire/grantBatch";
 import { PLATFORM, sampleGrant, type SamplePurpose } from "../preview/sample/grants";
-import { placeServer, SHOP } from "../preview/sample/shop";
+import { placeServer, sampleShopServer, SHOP } from "../preview/sample/shop";
 import { sampleServer } from "../preview/sample/work";
 import { answered } from "../src/work/answer";
 import type { ServerWork } from "../src/work/ports";
@@ -202,6 +202,8 @@ export class DemoServer {
   readonly work: ServerWork = (() => {
     const now = () => this.clock.nowMs();
     const sample = sampleServer(now);
+    const shop = sampleShopServer(now).shop;
+    if (shop === null) throw new Error("the sample day has a shop");
     return {
       ...sample,
       jobs: {
@@ -217,7 +219,7 @@ export class DemoServer {
         step: async () => answered(demoShift(now()), now()),
       },
       shop: {
-        ...sample.shop,
+        ...shop,
         parcels: async () => {
           const { collected, ended } = await this.kept;
           const progress = { collected: new Set(collected), ended: new Set(ended) };

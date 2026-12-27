@@ -6,6 +6,8 @@ import { MARY, OTHER_MARY, PETERS, ROSE, sampleShopServer, SHOP } from "../../pr
 import { at, NOW } from "../../preview/sample/work";
 import { CODE, DIGITS, sampleWorld, type World } from "../../preview/sample/world";
 import { answered } from "../work/answer";
+import type { Answer } from "../work/answer";
+import type { PayToSeller } from "../work/ports";
 import { notYetAvailable } from "../work/notYetAvailable";
 import type { Actor } from "./people";
 
@@ -226,6 +228,71 @@ test("they do not want it: a record, no delivery, and it leaves with the next ri
   await app.press("Next customer");
   await app.pressTab("Parcels");
   await app.see("Shelf Leaves");
+});
+
+test("a server that can read it hears why the buyer does not want it", async () => {
+  const world = await shopWorld({ accepts: ["RECIPIENT_REFUSED"] });
+  const app = onScreen(world);
+  await find(app, "31074");
+  await app.press("Hand it to the customer");
+  await app.press("Scan the parcel");
+  await app.show(PETER);
+  await app.press("Not what they ordered");
+  await app.choose("It is not what I ordered");
+  await app.press("Next");
+  await app.see("It goes back to the seller");
+  const [event] = await made(world);
+  expect(event).toMatchObject({
+    kind: "RECIPIENT_REFUSED",
+    payload: { parcel_id: "p-peter", reason: "NOT_ORDERED" },
+  });
+});
+
+test("a buyer is shown nobody to pay while the server does not say whom", async () => {
+  let answer: Answer<PayToSeller | null> = { state: "UNKNOWN" };
+  const server = sampleShopServer(() => NOW, { payTo: async () => answer });
+  const app = onScreen(await shopWorld({ server }));
+  await find(app, "55237");
+  await app.press("Hand it to the customer");
+  await app.press("Scan the parcel");
+  await app.show("4821664055237");
+  await app.press("Next: they pay the seller");
+  await app.see("Do not let them pay yet");
+  expect(app.text()).not.toContain("000 000");
+  answer = answered({ amount: "KES 500", kind: "TILL", number: "55 501", name: "Njeri" }, NOW);
+  expect(app.text()).not.toMatch(/no network/i);
+  await app.press("Ask again");
+  await app.see("55 501");
+});
+
+test("a shelf that the server could not take yet is sent again with the same key, once", async () => {
+  const sent: string[] = [];
+  let isKnown = false;
+  const shelve = async (parcelId: string, shelf: string | null, key: string) => {
+    sent.push(`${parcelId} ${shelf} ${key}`);
+    return isKnown
+      ? answered(true as const, NOW)
+      : ({ state: "REFUSED", code: "not_found", reference: null } as const);
+  };
+  const world = await shopWorld({ server: sampleShopServer(() => NOW, { shelve }) });
+  const app = onScreen(world);
+  await find(app, "31074");
+  await app.press("Put it on a shelf");
+  await app.press("B");
+  await app.press("It is on the shelf");
+  await app.settle();
+  isKnown = true;
+  world.phone.comeToFront();
+  await app.settle();
+  world.phone.comeToFront();
+  await app.settle();
+  expect(new Set(sent).size).toBe(1);
+  expect(sent[0]).toMatch(/^p-peter B /);
+  expect(sent.length).toBeGreaterThanOrEqual(2);
+  const before = sent.length;
+  world.phone.comeToFront();
+  await app.settle();
+  expect(sent).toHaveLength(before);
 });
 
 test("something is wrong after the hand-over: it comes back on record, apart from the others", async () => {

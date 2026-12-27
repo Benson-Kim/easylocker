@@ -35,6 +35,8 @@ import {
 import { shelfWords } from "../../screens/shop/counter";
 import { TheyRefuse } from "../../screens/waiting";
 import { Words } from "../../ui/basics";
+import type { Answer } from "../../work/answer";
+import type { PayToSeller } from "../../work/ports";
 import type { ShopProblem } from "../../work/shopPorts";
 import type { HoldReason } from "../holds";
 import { OUT } from "../shelves";
@@ -64,6 +66,7 @@ type Step =
   | { readonly at: "SCAN_BACK"; readonly what: ShopProblem }
   | { readonly at: "PROBLEM"; readonly isBack: boolean; readonly reference: string | null };
 
+const UNKNOWN = { state: "UNKNOWN" } as const;
 const ANSWER_POLL_MS = 30_000;
 /** After this long another parcel can lie on the counter, and it is scanned again. */
 const SCAN_COUNTS_MS = 3 * 60_000;
@@ -88,8 +91,9 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
   /** The server drops it from its list when it hears of the code. The name is needed for longer. */
   const detail = desk.detailOf(parcelId) ?? before;
   const hold = view.holds.find((one) => one.parcelId === parcelId) ?? null;
-  const pay = detail?.payToSeller ?? null;
-  const isPaid = pay === null || desk.grantFor(parcelId, "HANDOVER") !== null;
+  const owes = detail?.owes ?? null;
+  const [payTo, setPayTo] = useState<Answer<PayToSeller | null> | null>(null);
+  const isPaid = owes === null || desk.grantFor(parcelId, "HANDOVER") !== null;
   const [step, setStep] = useState<Step>(() => {
     if (hold?.why === "SELLER") return { at: "WAIT_SELLER" };
     return { at: props.scannedAt === undefined ? "FETCH" : "RIGHT" };
@@ -113,6 +117,15 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
     const handle = setInterval(() => void desk.wake(), ANSWER_POLL_MS);
     return () => clearInterval(handle);
   }, [isWaiting, isPaid, desk, clock, feel]);
+
+  const asksWhomToPay = step.at === "TILL" && !isPaid && isOnline && payTo === null;
+  useEffect(() => {
+    if (!asksWhomToPay) return;
+    void desk.counter
+      .payTo(parcelId)
+      .catch(() => UNKNOWN)
+      .then((answer) => setPayTo(answer));
+  }, [asksWhomToPay, desk, parcelId]);
 
   if (saving.page) return saving.page;
   const { save } = saving;
@@ -193,7 +206,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
   }
   if (step.at === "GIVE" || !view.isRead) return <Loading title={t("door.title")} />;
 
-  const isPayingStill = pay !== null && !isPaid;
+  const isPayingStill = !isPaid;
   const toCode = (): Step => (isInHand() ? { at: "PROOF" } : { at: "SCAN" });
   const saysPaid = () =>
     save(async () => {
@@ -302,32 +315,25 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
         <TheyRefuse
           onNext={(said, words) =>
             save(async () => {
-              await desk.record({
-                kind: "ATTEMPT_FAILED",
-                payload: {
-                  parcel_id: parcelId,
-                  leg_id: grant()?.leg_id ?? null,
-                  reason: "REFUSED",
-                },
-                idempotencyKey: refusal.key(),
-              });
+              await desk.refused(parcelId, said, refusal.key());
               await desk.shelve([parcelId], OUT);
               await desk.endHold(parcelId);
               setStep({ at: "GOES_BACK" });
-              const { notWanted } = desk.server.shop;
-              void notWanted(parcelId, said, words, refusal.key()).catch(() => undefined);
+              void desk.counter
+                .notWanted(parcelId, said, words, refusal.key())
+                .catch(() => undefined);
             })
           }
           onBack={() => setStep({ at: "RIGHT" })}
         />
       );
     case "TILL":
-      return pay === null || isPaid ? (
-        answered()
-      ) : isOnline ? (
+      if (isPaid) return answered();
+      if (isOnline && payTo === null) return <Loading title={t("pay.title")} />;
+      return isOnline && payTo?.state === "OK" && payTo.value !== null ? (
         <ShowTill
           person={delivery.person}
-          pay={pay}
+          pay={payTo.value}
           onSaysPaid={saysPaid}
           onNotSame={() => setStep({ at: "NOT_SAME" })}
           onWillNot={() => setStep({ at: "WILL_NOT" })}
@@ -335,8 +341,12 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
         />
       ) : (
         <DoNotPayYet
+          isUntold={isOnline && payTo?.state !== "NO_NETWORK"}
           person={delivery.person}
-          onLook={() => desk.wake()}
+          onLook={() => {
+            setPayTo(null);
+            return desk.wake();
+          }}
           onKeep={go.home}
           onPaidAlready={saysPaid}
           onBack={() => setStep({ at: "RIGHT" })}
@@ -385,7 +395,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
 
   function problem() {
     const open = async (what: ShopProblem, isBackHere: boolean) => {
-      const answer = await desk.server.shop
+      const answer = await desk.counter
         .problem(parcelId, what, "", putBack.key())
         .catch(() => null);
       const reference = answer?.state === "OK" ? answer.value : null;

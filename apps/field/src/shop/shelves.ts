@@ -6,6 +6,8 @@ export interface OnShelf {
   readonly shelf: string;
   readonly atMs: number;
   readonly by: string | null;
+  /** The key of a step that the server has not confirmed yet. It is sent again with the same one. */
+  readonly unsentKey?: string;
 }
 
 /** Apart from the others: a parcel that someone has a question about, or that leaves. */
@@ -27,7 +29,7 @@ const FIRST_NAMES = ["A", "B", "C"];
 
 export const shelfName = (typed: string) => typed.trim().replace(/\s+/g, " ").slice(0, LONGEST);
 
-/** Where each parcel stands. Only this phone knows it until the server can take it. */
+/** Where each parcel stands. What the server has not confirmed is this phone's own word. */
 export class Shelves {
   constructor(private readonly records: AppRecords) {}
 
@@ -37,12 +39,27 @@ export class Shelves {
     return new Map(here.map((one) => [one.parcelId, one]));
   }
 
-  put(parcelIds: readonly string[], shelf: string, atMs: number, by: string | null) {
+  put(
+    parcelIds: readonly string[],
+    shelf: string,
+    atMs: number,
+    by: string | null,
+    newKey: () => string,
+  ) {
     return this.records.within(async (tx) => {
       for (const parcelId of parcelIds) {
-        const place: OnShelf = { parcelId, shelf, atMs, by };
+        const place: OnShelf = { parcelId, shelf, atMs, by, unsentKey: newKey() };
         await tx.put("app_shelves", parcelId, JSON.stringify(place));
       }
+    });
+  }
+
+  /** Not when it was moved again in the meantime: then the newer word is still to be sent. */
+  sent(parcelId: string, key: string): Promise<void> {
+    return this.records.within(async (tx) => {
+      const place = await readIn<Left>(tx, "app_shelves", parcelId);
+      if (place?.unsentKey !== key) return;
+      await tx.put("app_shelves", parcelId, JSON.stringify({ ...place, unsentKey: undefined }));
     });
   }
 

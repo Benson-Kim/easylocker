@@ -16,7 +16,7 @@ export interface ApiClientOptions {
 }
 
 export interface ApiRequest {
-  readonly method: "GET" | "POST";
+  readonly method: "GET" | "POST" | "PUT";
   readonly path: string;
   readonly body?: Uint8Array;
   readonly idempotencyKey?: string;

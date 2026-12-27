@@ -30,9 +30,8 @@ export function AfterGiven(props: {
   const number = desk.numberOf(parcelId);
   const { canTakeBackAtDoor } = desk.server;
   const tell = async (said: ShopProblem) => {
-    const answer = await desk.server.shop
-      .problem(parcelId, said, "", report.key())
-      .catch(() => null);
+    const asked = desk.server.shop?.problem(parcelId, said, "", report.key());
+    const answer = (await asked?.catch(() => null)) ?? null;
     setReference(answer?.state === "OK" ? answer.value : null);
   };
   switch (step) {

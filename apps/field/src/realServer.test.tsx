@@ -42,7 +42,8 @@ async function step<Answer>(name: string, body: object = {}): Promise<Answer> {
 
 const fresh = { bytes: (length: number) => crypto.getRandomValues(new Uint8Array(length)) };
 
-async function newRider() {
+/** A phone that nobody has used, on the clock of the server. */
+async function newPhone() {
   const world = await sampleWorld({ server: notYetAvailable });
   const device = new TestPhone(new MemoryDisk(), fresh as never);
   const sameTime = async () => {
@@ -73,13 +74,25 @@ async function newRider() {
     world.phone.setOnline(now);
   };
 
-  const { phone } = await step<{ phone: string }>("phone");
+  return { world, device, environment, pass, setOnline };
+}
+
+type NewPhone = Awaited<ReturnType<typeof newPhone>>;
+
+async function signIn({ world, environment }: NewPhone, phone: string) {
   const app = onScreen(world, environment);
   await app.write("Your phone number", phone);
   await app.press("Send me a code");
   await app.see("may use this app");
   await app.type((await step<{ code: string }>("code")).code);
   await app.press("Check");
+  return app;
+}
+
+async function newRider() {
+  const fresh = await newPhone();
+  const { world, environment, pass, setOnline } = fresh;
+  const app = await signIn(fresh, (await step<{ phone: string }>("phone")).phone);
   await app.press("Use this phone");
   await app.press("Next");
   await app.press("I have read this");
@@ -186,6 +199,85 @@ test.skipIf(isMissing)(
       async () => expect(await step("tries", { parcel })).toEqual({ tries: [0, 1] }),
       { timeout: 20_000 },
     );
+    expect(await setAside()).toEqual([]);
+  },
+);
+
+test.skipIf(isMissing)(
+  "a real shop finds a parcel by its shelf, and says when it is missing and when it turned up",
+  { timeout: 110_000 },
+  async () => {
+    const shopPhone = await newPhone();
+    const { world, environment } = shopPhone;
+    const { phone, place } = await step<{ phone: string; place: string }>("shop");
+    let app = await signIn(shopPhone, phone);
+    await app.press("Yes, this is our shop");
+    await app.press("Use this phone");
+    await app.press("Next");
+    await app.press("I have read this");
+    await app.press(/^Duka la Kona owner/);
+    await app.see("on duty");
+    cleanup();
+
+    const coming = await step<{ parcel: string; rider: string; number: string }>("for_shop");
+    const { parcel, number } = coming;
+    const { start } = await servicesFor(environment, environment.address).start();
+    if (start.state !== "READY") throw new Error(start.state);
+    await start.core.record({
+      kind: "TRANSFER",
+      idempotencyKey: `took ${parcel}`,
+      payload: {
+        ...NO_CIRCUMSTANCES,
+        parcel_id: parcel,
+        leg_id: null,
+        from_holder: { kind: "RIDER", id: coming.rider },
+        to_holder: { kind: "LOCATION", id: place },
+        handover_id: crypto.randomUUID(),
+        grant_id: null,
+      },
+    });
+    app = onScreen(world, environment);
+    const find = async () => {
+      await app.press("Scan");
+      await app.show(number);
+      await app.see("Achieng");
+    };
+    const listed = () => {
+      expect(app.text()).toContain("Achieng");
+    };
+    await app.pressTab("Parcels");
+    await vi.waitFor(listed, { timeout: 20_000 });
+    await find();
+    expect(app.text()).not.toMatch(/Otieno|0712/);
+    await app.press("Put it on a shelf");
+    await app.press("B");
+    await app.press("It is on the shelf");
+    const shelf = async () =>
+      (await step<{ items: readonly { shelf: string | null }[] }>("list", { place: "HERE" }))
+        .items[0]?.shelf;
+    await vi.waitFor(async () => expect(await shelf()).toBe("B"), { timeout: 20_000 });
+    cleanup();
+
+    app = onScreen(world, environment);
+    await app.pressTab("Parcels");
+    await vi.waitFor(listed, { timeout: 20_000 });
+    await find();
+    await app.press("I cannot find it");
+    await app.press("I still cannot find it");
+    const cases = async () =>
+      (await step<{ items: readonly { kind: string; status: string }[] }>("cases", { parcel }))
+        .items;
+    await vi.waitFor(async () => expect(await cases()).toHaveLength(1), { timeout: 20_000 });
+    const { items: said } = await step<{ items: readonly { number: string }[] }>("reports", {
+      parcel,
+    });
+    await app.see(said[0]?.number ?? "no number");
+    await app.press("Done");
+    await app.press(/^Look again for/);
+    await app.press("I found it");
+    await vi.waitFor(async () => expect((await cases())[0]?.status).toBe("resolved"), {
+      timeout: 20_000,
+    });
     expect(await setAside()).toEqual([]);
   },
 );

@@ -7,8 +7,12 @@ import { VISIT_RULES } from "../work/visits";
 import { type Delivery, ending } from "./handover";
 import { WaitClock } from "./waiting";
 
-/** With no network no answer can arrive, so the buyer is asked not to pay. No till is shown. */
+/**
+ * With no network no answer can arrive, so the buyer is asked not to pay. No till is shown. The same
+ * when the phone asked whom to pay and was not told.
+ */
 export function DoNotPayYet(props: {
+  readonly isUntold?: boolean;
   readonly person: string | null;
   readonly onLook: () => unknown;
   readonly onKeep: () => void;
@@ -16,6 +20,7 @@ export function DoNotPayYet(props: {
   readonly onBack: () => void;
 }) {
   const { t } = useText();
+  const { isUntold = false } = props;
   return (
     <Screen
       title={t("pay.title")}
@@ -23,15 +28,24 @@ export function DoNotPayYet(props: {
       onBack={props.onBack}
       footer={
         <>
-          <Button icon="again" label={t("pay.lookAgain")} onPress={props.onLook} />
+          <Button
+            icon="again"
+            label={t(isUntold ? "pay.askWhom" : "pay.lookAgain")}
+            onPress={props.onLook}
+          />
           <Button kind="second" label={t("pay.goKeep")} onPress={props.onKeep} />
           <Button kind="link" label={t("pay.already")} onPress={props.onPaidAlready} />
         </>
       }
     >
-      <Result tone="attention" icon="offline" title={t("pay.notYet")} line={t("pay.notYet.line")} />
-      <Say to="customer" words={sayIn("pay.notYet.say")} />
-      <Words>{t("pay.tillLater")}</Words>
+      <Result
+        tone="attention"
+        icon={isUntold ? "question" : "offline"}
+        title={t("pay.notYet")}
+        line={t(isUntold ? "pay.untold.line" : "pay.notYet.line")}
+      />
+      <Say to="customer" words={sayIn(isUntold ? "pay.untold.say" : "pay.notYet.say")} />
+      <Words>{t(isUntold ? "pay.untold.more" : "pay.tillLater")}</Words>
     </Screen>
   );
 }

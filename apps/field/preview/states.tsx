@@ -908,6 +908,16 @@ export const states: Readonly<Record<string, State>> = {
   "a6-early": s("FIX-A6-Early-NotSafe", () => (
     <not.LeaveEarly visit={visit} waitedMs={5 * MINUTE} start="RAIN" onLeave={no} onStay={no} />
   )),
+  "pay-untold": s("new", () => (
+    <pay.DoNotPayYet
+      isUntold
+      person="Peter Kiprono"
+      onLook={no}
+      onKeep={no}
+      onPaidAlready={no}
+      onBack={no}
+    />
+  )),
   "a6-early-told": s("new", () => (
     <not.LeaveEarly
       isTold

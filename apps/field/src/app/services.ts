@@ -9,6 +9,7 @@ import { ApiClient } from "../server/apiClient";
 import { fetchCodes } from "../server/fetchCodes";
 import { handInLeft } from "../server/handInLeft";
 import { Session } from "../server/session";
+import { ShopServer } from "../server/shopServer";
 import { AppRecords } from "../work/appRecords";
 import { keepingOutcomes } from "../work/outcomes";
 import type { DeskOptions } from "./desk";
@@ -77,6 +78,7 @@ export function servicesFor(environment: Environment, address: string) {
         server,
         phone,
         clock,
+        shopServer: (placeId) => new ShopServer({ api, placeId, deviceId, signer, clock }),
         fetchCodes: () => fetchCodes({ api, deviceId, signer, grants: core.grants, records: kept }),
         handInLeft: () => handInLeft({ api, deviceId, signer, left: core.left, clock, random }),
       };

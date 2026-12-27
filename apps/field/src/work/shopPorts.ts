@@ -1,6 +1,12 @@
 import type { Answer } from "./answer";
 import type { PayToSeller } from "./ports";
 
+export interface GoesTo {
+  readonly kind: "POINT" | "LOCKER" | "DOOR" | "SELLER";
+  /** Of a door only its area. */
+  readonly name: string | null;
+}
+
 /** What only the server knows about a parcel that is at a shop or on its way there. */
 export interface ParcelDetail {
   readonly parcelId: string;
@@ -13,12 +19,14 @@ export interface ParcelDetail {
   /** The other phone of the shop can have put it on a shelf. */
   readonly shelf: string | null;
   readonly lastDayMs: number | null;
-  readonly payToSeller: PayToSeller | null;
+  /** What the buyer still has to pay the seller before the code. Whom to pay is asked when it is
+   * shown, and never kept. */
+  readonly owes: string | null;
   readonly isFeeDue: boolean;
   readonly isKeptAsEvidence: boolean;
   readonly isSealed: boolean;
   /** Where it goes, when that is not this shop. */
-  readonly goesTo: string | null;
+  readonly goesTo: GoesTo | null;
   /** Someone the buyer named, whose ID is looked at. */
   readonly named: string | null;
 }
@@ -35,13 +43,16 @@ export interface Leaving {
 export type ShopProblem = "NOT_ORDERED" | "EMPTY" | "DAMAGED";
 export type NotWanted = "ordered" | "never" | "mind" | "cost" | "damaged" | "none";
 
-/** What a shop needs from the server and the server cannot do yet. */
+/** What a shop needs from the server. An older one cannot do it, and then the app says so. */
 export interface ShopPort {
   parcels(): Promise<Answer<readonly ParcelDetail[]>>;
   leaving(): Promise<Answer<readonly Leaving[]>>;
   /** So that the shop's other phone finds it too. */
-  shelve(parcelId: string, shelf: string, key: string): Promise<Answer<true>>;
+  shelve(parcelId: string, shelf: string | null, key: string): Promise<Answer<true>>;
   notFound(parcelId: string, key: string): Promise<Answer<string>>;
+  found(parcelId: string, key: string): Promise<Answer<true>>;
+  /** Null once somebody said that it was paid, so that nobody pays twice. */
+  payTo(parcelId: string): Promise<Answer<PayToSeller | null>>;
   /** Opens a case. The answer is its number. */
   problem(parcelId: string, what: ShopProblem, words: string, key: string): Promise<Answer<string>>;
   notWanted(parcelId: string, why: NotWanted, words: string, key: string): Promise<Answer<true>>;

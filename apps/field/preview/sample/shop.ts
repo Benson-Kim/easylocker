@@ -42,7 +42,7 @@ const detail = (parcelId: string, trackingNumber: string, person: string): Parce
   place: "HERE",
   shelf: null,
   lastDayMs: at(20) + 4 * 86_400_000,
-  payToSeller: null,
+  owes: null,
   isFeeDue: false,
   isKeptAsEvidence: false,
   isSealed: false,
@@ -57,7 +57,7 @@ export const PETERS: ParcelDetail = {
 
 export const DETAILS: readonly ParcelDetail[] = [
   PETERS,
-  { ...detail("p-brian", "4821664055237", "Brian Mutua"), payToSeller: brian.payToSeller },
+  { ...detail("p-brian", "4821664055237", "Brian Mutua"), owes: "KES 1,500" },
 ];
 
 /** A server that can do what a shop needs. The app never sees it. */
@@ -80,6 +80,8 @@ export function sampleShopServer(nowMs: () => number, more: Partial<ShopPort> = 
           nowMs(),
         ),
       shelve: async () => answered(true, nowMs()),
+      found: async () => answered(true, nowMs()),
+      payTo: async () => answered(brian.payToSeller, nowMs()),
       notFound: async () => answered("7V3W CT43", nowMs()),
       problem: async () => answered("C7WT 34NP", nowMs()),
       notWanted: async () => answered(true, nowMs()),

@@ -26,6 +26,7 @@ import {
   type Hours,
   type LostState,
   OneParcel,
+  placeWords,
   PutOnShelf,
   ShelfPicker,
   shelfWords,
@@ -381,7 +382,10 @@ function ReceivePage(props: { readonly ticket?: string }) {
       side="SHOP"
       myName={desk.place.name}
       {...(props.ticket === undefined ? {} : { ticket: props.ticket })}
-      goesElsewhere={(parcelId) => desk.parcel(parcelId)?.detail?.goesTo ?? null}
+      goesElsewhere={(parcelId) => {
+        const goesTo = desk.parcel(parcelId)?.detail?.goesTo ?? null;
+        return goesTo === null ? null : placeWords(t, goesTo);
+      }}
       then={(parcels) => ({
         body: <ShelfPicker names={shelfNames} value={shelf} onChange={setShelf} />,
         footer: (

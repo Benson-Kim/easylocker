@@ -192,6 +192,11 @@ export const shop = {
   "one.lastDay": m("Last day", "Siku ya mwisho"),
   "one.contents": m("Contents", "Kilichomo"),
   "one.goesTo": m("Goes to", "Kinaenda"),
+  "goes.door": m("A door", "Mlangoni kwa mnunuzi"),
+  "goes.doorIn": m("A door in {name}", "Mlangoni, {name}"),
+  "goes.seller": m("Back to the seller", "Kurudi kwa muuzaji"),
+  "goes.sellerNamed": m("Back to the seller: {name}", "Kurudi kwa muuzaji: {name}"),
+  "goes.place": m("Another shop", "Duka lingine"),
   "one.evidence.line": m(
     "It stays exactly as it is until support has decided. Nobody may have it or open it.",
     "Kinabaki kilivyo hadi huduma iamue. Mtu yeyote asikichukue wala kukifungua.",

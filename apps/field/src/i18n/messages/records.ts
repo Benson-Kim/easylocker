@@ -146,6 +146,7 @@ export const records = {
   "kind.RETURN": m("On its way back", "Kinarudishwa"),
   "kind.RETURN_HANDOVER": m("Returned to the seller", "Kilirudishwa kwa muuzaji"),
   "kind.ATTEMPT_FAILED": m("Could not deliver", "Haikuwezekana kupeleka"),
+  "kind.RECIPIENT_REFUSED": m("The buyer does not want it", "Mnunuzi hakitaki"),
   "kind.CODE_REJECTED": m("A code did not match", "Msimbo haukulingana"),
   "kind.PAYMENT_CLAIMED": m("The buyer said they paid", "Mnunuzi alisema amelipa"),
   "kind.MANUAL": m("From paper", "Kutoka karatasi"),

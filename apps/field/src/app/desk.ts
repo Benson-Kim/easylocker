@@ -16,6 +16,7 @@ import type { HandInAnswer } from "../server/handInLeft";
 import type { AppRecords } from "../work/appRecords";
 import { type Book, type Custody, ParcelBook, recordLines } from "../work/parcelBook";
 import type { ServerWork } from "../work/ports";
+import type { ShopPort } from "../work/shopPorts";
 import type { Ticket } from "../work/ticket";
 
 export type Grant = Omit<GrantRecord, "verifier">;
@@ -57,6 +58,8 @@ export interface DeskOptions {
   readonly deviceId: string;
   readonly records: AppRecords;
   readonly server: ServerWork;
+  /** What the server that this build names can do for one shop. */
+  readonly shopServer: (placeId: string) => ShopPort;
   readonly phone: Pick<Phone, "battery" | "isOnline" | "onNetwork" | "onFront">;
   readonly clock: Clock;
   readonly fetchCodes: () => Promise<CodesAnswer>;

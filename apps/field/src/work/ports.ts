@@ -168,5 +168,6 @@ export interface ServerWork {
   readonly tell: TellPort;
   readonly codes: CodesPort;
   readonly calls: CallsPort;
-  readonly shop: ShopPort;
+  /** Null asks the server that this build names. */
+  readonly shop: ShopPort | null;
 }

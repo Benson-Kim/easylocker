@@ -89,6 +89,11 @@ export interface Payloads {
     readonly reason: StopReason;
     readonly visit?: ToldStop;
   };
+  /** The recipient saw the parcel, before they gave their code, and does not want it. */
+  RECIPIENT_REFUSED: {
+    readonly parcel_id: string;
+    readonly reason: "NOT_ORDERED" | "DAMAGED" | "CHANGED_MIND";
+  };
   /** What the recipient said, as evidence. Only the seller can confirm a payment. */
   PAYMENT_CLAIMED: { readonly parcel_id: string };
   CODE_REJECTED: {
@@ -174,6 +179,10 @@ const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
   }),
   ATTEMPT_FAILED: (payload) =>
     isReasonAlone(payload) || (isWholeStop(payload) && saysWhyLeft(payload)),
+  RECIPIENT_REFUSED: hasExactly({
+    parcel_id: isText,
+    reason: isOneOf("NOT_ORDERED", "DAMAGED", "CHANGED_MIND"),
+  }),
   PAYMENT_CLAIMED: hasExactly({ parcel_id: isText }),
   CODE_REJECTED: hasExactly({
     reason: isOneOf("WRONG_CODE", "ALREADY_USED", "LOCKED", "NOT_YET_VALID", "EXPIRED"),

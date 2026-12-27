@@ -35,7 +35,7 @@ export interface PlaceState {
   readonly special: readonly { readonly day: string; readonly open: OpenDay | null }[];
 }
 
-function answerOf<Value>(result: ApiResult, nowMs: number, read: (body: unknown) => Value) {
+export function answerOf<Value>(result: ApiResult, nowMs: number, read: (body: unknown) => Value) {
   switch (result.state) {
     case "OK":
       return answered(read(result.body), result.atMs ?? nowMs);
