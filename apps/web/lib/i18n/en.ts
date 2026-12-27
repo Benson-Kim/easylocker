@@ -711,6 +711,8 @@ export const en = {
     "Someone there sees the contents before it is sealed. The price stays the same.",
   "book.handOver.at": "You take it to {place}",
   "book.handOver.area": "Area to take it to",
+  "book.missing.no_way_back":
+    "We have no way back from {to} to {from} yet, in case nobody collects it, so it cannot be sent there. Choose a place in another area.",
   "book.missing.no_route":
     "We have no route from {from} to {to} yet, so there is no price. Choose a place in another area.",
   "book.refused.collectionNeeded":

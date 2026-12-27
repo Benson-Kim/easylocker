@@ -712,6 +712,8 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "book.handOver.self.hint": "Mtu wa hapo anaona kilichomo kabla hakijafungwa. Bei haibadiliki.",
   "book.handOver.at": "Unakipeleka {place}",
   "book.handOver.area": "Eneo la kukipeleka",
+  "book.missing.no_way_back":
+    "Bado hatuna njia ya kurudi kutoka {to} hadi {from}, ikiwa hakuna atakayekichukua, kwa hivyo hakiwezi kutumwa huko. Chagua mahali katika eneo lingine.",
   "book.missing.no_route":
     "Bado hatuna njia kutoka {from} hadi {to}, kwa hivyo hakuna bei. Chagua mahali katika eneo lingine.",
   "book.refused.collectionNeeded":
