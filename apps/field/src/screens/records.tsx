@@ -78,6 +78,9 @@ export function Records(props: {
       ? t("records.last", { time: when(lastSync.atMs) })
       : t("sync.never");
   const isOld = age !== null && age > OLD_MS;
+  const clock = status.clockOffsetMs !== null && (
+    <Row icon="clock" title={t("clock.title")} line={t("clock.fixFirst")} onPress={props.onClock} />
+  );
   if (n === 0) {
     const isKnown = outcome === "IN_SYNC";
     return (
@@ -99,6 +102,7 @@ export function Records(props: {
           title={t(isKnown ? "records.all" : "sync.nothing")}
           line={since}
         />
+        {clock}
       </Screen>
     );
   }
@@ -161,14 +165,7 @@ export function Records(props: {
           {t("records.storage")}
         </Notice>
       )}
-      {status.clockOffsetMs !== null && (
-        <Row
-          icon="clock"
-          title={t("clock.title")}
-          line={t("clock.fixFirst")}
-          onPress={props.onClock}
-        />
-      )}
+      {clock}
       <Card title={t("records.order")}>
         {props.waiting.map((line) => (
           <View key={line.event.sequence} style={{ gap: space.xxs }}>

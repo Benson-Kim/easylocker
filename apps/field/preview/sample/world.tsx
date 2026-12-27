@@ -1,7 +1,7 @@
 import { makeVerifier } from "@easylocker/rules";
 
 import { fromHex, nobleHmacSha256, signerOf } from "../../src/offline/crypto";
-import { seedOf } from "../../src/offline/testing/fakes";
+import { InstantTimer, seedOf } from "../../src/offline/testing/fakes";
 import { DEVICE_ID, REGISTRATION, TestPhone } from "../../src/offline/testing/phone";
 import { FakeServer } from "../../src/offline/testing/server";
 import { type GrantRecord, signGrantBatch } from "../../src/offline/wire/grantBatch";
@@ -189,7 +189,7 @@ export async function sampleWorld(
     marker: device.marker,
     openStore: async () => ({ state: "OPEN", store: device.store }),
     clock: device.clock,
-    timer: device.timer,
+    timer: new InstantTimer(new Set([20_000, 30_000])),
     random: device.random,
     address: "https://preview.invalid",
     fetch: async () => new Response("{}", { status: 404 }),

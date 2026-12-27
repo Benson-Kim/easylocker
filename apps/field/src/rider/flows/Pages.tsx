@@ -126,7 +126,7 @@ function useRefused() {
 function TodayPage() {
   const { desk, go, clock } = useApp();
   const view = useDesk();
-  const { lastSync, pendingCount } = useStatus();
+  const { lastSync, pendingCount, deviceStatus } = useStatus();
   const isOnline = useOnline();
   const askStillWorking = useIsLongPastEnd();
   const onRefused = useRefused();
@@ -146,6 +146,7 @@ function TodayPage() {
       shift={view.shift}
       isOnline={isOnline}
       isStale={lastSync !== null && pendingCount > 0 && clock.nowMs() - lastSync.atMs > STALE_MS}
+      isPaused={deviceStatus === "SUSPENDED"}
       askStillWorking={askStillWorking}
       onScan={() => go.open({ name: "scan" })}
       onHolding={() => go.open({ name: "holding" })}

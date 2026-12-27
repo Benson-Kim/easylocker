@@ -32,6 +32,8 @@ export interface TodayProps {
   readonly shift: Answer<Shift> | null;
   readonly isOnline: boolean;
   readonly isStale: boolean;
+  /** Our side has paused this phone: it still records, and checks no code. */
+  readonly isPaused: boolean;
   readonly askStillWorking: boolean;
   readonly onScan: () => void;
   readonly onHolding: () => void;
@@ -96,6 +98,14 @@ export function Today(props: TodayProps) {
           line={t("still.working.line")}
           onPress={props.onShift}
         />
+      )}
+      {props.isPaused && (
+        <Notice tone="failed" icon="pause" title={t("today.paused")}>
+          <>
+            <Words>{t("today.paused.line")}</Words>
+            <CallSupport />
+          </>
+        </Notice>
       )}
       {props.isStale && (
         <Notice tone="attention" icon="attention" title={t("today.old")}>

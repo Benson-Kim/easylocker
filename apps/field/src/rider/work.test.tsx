@@ -1,0 +1,428 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, test, vi } from "vitest";
+
+import { cleanup, onScreen } from "../../preview/onScreen";
+import { CODE, sampleWorld, type World } from "../../preview/sample/world";
+import { at, brian, NOW, peter, sampleServer } from "../../preview/sample/work";
+import { MemoryKeyStore } from "../offline/testing/fakes";
+import { REGISTRATION, TestPhone } from "../offline/testing/phone";
+import { notYetAvailable } from "../work/notYetAvailable";
+import { answered } from "../work/answer";
+
+vi.mock("@noble/curves/ed25519.js", () => import("../offline/testing/nativeEd25519"));
+afterEach(cleanup);
+
+const MINUTE = 60_000;
+const eventsOf = async ({ device }: World, kind: string) =>
+  (await device.provenEvents()).filter((event) => event.kind === kind);
+
+async function collecting(world: World) {
+  const app = onScreen(world);
+  await app.press("Scan a parcel");
+  await app.show("4821709364412");
+  await app.see("The seller still has it.");
+  await app.press("Collect it now");
+  await app.see("Measure it first");
+  await app.write("Long", "31");
+  await app.write("Wide", "24");
+  await app.write("High", "9");
+  return app;
+}
+
+test("a parcel is measured, looked at and taken with the seller's code", async () => {
+  const world = await sampleWorld();
+  const app = await collecting(world);
+  await app.write("Weight in kg", "2.4");
+  await app.press("Check it");
+  await app.see("It matches");
+  expect((await app.button("Next: the seller’s code")).getAttribute("aria-disabled")).toBe("true");
+  await app.check("Closed well, no holes or wet marks");
+  await app.check("The label is on it and can be read");
+  await app.press("Next: the seller’s code");
+  await app.see("Turn the phone to the seller");
+  await app.type("000000");
+  await app.press("Check");
+  await app.see("Tries left: 4");
+  await app.type(CODE);
+  await app.press("Check");
+  await app.see("From now on you answer for this parcel.");
+  expect(await eventsOf(world, "COLLECT")).toHaveLength(1);
+  await app.press("Done here");
+  await app.pressTab("Holding");
+  await app.see("3 parcels with you");
+});
+
+test("a parcel that is too heavy stays with the seller, and nothing is recorded", async () => {
+  const world = await sampleWorld();
+  const app = await collecting(world);
+  await app.write("Weight in kg", "7,2");
+  await app.press("Check it");
+  await app.see("Do not take it yet");
+  expect(app.text()).not.toContain("Next: the seller’s code");
+  await app.press("Leave it with the seller");
+  expect(await eventsOf(world, "COLLECT")).toHaveLength(0);
+});
+
+test("without a scale the weight is left empty, never guessed", async () => {
+  const app = await collecting(await sampleWorld());
+  await app.press("I have no scale");
+  await app.press("Check it");
+  await app.see("Not weighed");
+});
+
+test("a parcel that is on no list here is not taken and not delivered", async () => {
+  const world = await sampleWorld();
+  const app = onScreen(world);
+  await app.press("Scan a parcel");
+  await app.show("4818207193600");
+  await app.see("Not on this phone’s list");
+  await app.press("Yes, it was in my bag");
+  await app.see("Do not deliver it.");
+  await app.see("This is not on record yet");
+});
+
+test("a label that is not ours is said once, and the same label in view counts once", async () => {
+  const world = await sampleWorld();
+  const app = onScreen(world);
+  await app.press("Scan a parcel");
+  await app.show("https://evil.example/4821709364412");
+  await app.show("https://evil.example/4821709364412");
+  await app.see("That is not one of our labels");
+  expect(world.phone.felt).toEqual(["WRONG"]);
+});
+
+test("a camera that is refused, and refused for good, leaves typing the number", async () => {
+  const world = await sampleWorld();
+  world.phone.cameraPermission = "ASK";
+  world.phone.answer = "BLOCKED";
+  const app = onScreen(world);
+  await app.press("Scan a parcel");
+  await app.press("Use the camera");
+  await app.see("The app may not use the camera");
+  await app.press("Open the settings");
+  expect(world.phone.opened).toEqual(["app settings"]);
+  await app.press("Type the number");
+  await app.type("4821703964412");
+  await app.see("This number cannot be right");
+  await app.press("Clear");
+  await app.type("4821709364412");
+  await app.press("Find it");
+  await app.see("The seller still has it.");
+});
+
+test("the camera is allowed in the settings and the rider comes back", async () => {
+  const world = await sampleWorld();
+  world.phone.cameraPermission = "BLOCKED";
+  const app = onScreen(world);
+  await app.press("Scan a parcel");
+  await app.see("The app may not use the camera");
+  world.phone.cameraPermission = "ALLOWED";
+  world.phone.comeToFront();
+  await app.see("Point at the label");
+});
+
+async function nobodyAt(world: World) {
+  const app = onScreen(world);
+  await app.pressTab("Holding");
+  await app.press(/4820 5528 31074/);
+  await app.press("I am at the door");
+  await app.press("Start the hand-over");
+  await app.press("Nobody here");
+  await app.see("of 8 minutes");
+  return app;
+}
+
+test("nobody answered opens after the wait and three calls, and is written once", async () => {
+  const world = await sampleWorld();
+  const app = await nobodyAt(world);
+  expect(app.text()).not.toContain("Record: nobody answered");
+  world.phone.elapsed = 9 * MINUTE;
+  for (let n = 0; n < 3; n += 1) await app.press("Call Peter");
+  expect(world.phone.opened).toEqual(Array(3).fill("dial 0700 000 000"));
+  await app.see("The app sees that you opened the dialler.");
+  await app.press("Record: nobody answered");
+  await app.see("It counts as one try.");
+  expect(app.text()).not.toMatch(/does not count/i);
+  await app.press("Save it");
+  await app.see("You still have it");
+  const [event] = await eventsOf(world, "ATTEMPT_FAILED");
+  expect(event?.payload).toMatchObject({ parcel_id: "p-peter", reason: "NOT_ANSWERING" });
+  expect(await eventsOf(world, "ATTEMPT_FAILED")).toHaveLength(1);
+});
+
+test("the wait goes on after the app was killed, from the time of arrival", async () => {
+  const world = await sampleWorld();
+  await nobodyAt(world);
+  world.device.clock.now = NOW + 6 * MINUTE;
+  const again = onScreen(world, world.restarted());
+  await again.press(/You are at a stop/);
+  await again.press("Start the hand-over");
+  await again.press("Nobody here");
+  await again.see("6 min 00 s");
+});
+
+test("not safe is one press, is written at once and asks nothing", async () => {
+  const world = await sampleWorld();
+  const app = await nobodyAt(world);
+  await app.press("Not safe: leave now");
+  await app.see("It is saved: “not safe”");
+  const [event] = await eventsOf(world, "ATTEMPT_FAILED");
+  expect(event?.payload["reason"]).toBe("UNSAFE");
+  await app.press("Call for help: 999");
+  expect(world.phone.opened).toEqual(["dial 999"]);
+});
+
+test("not safe on a full phone still says leave now, and does not claim to be saved", async () => {
+  const world = await sampleWorld();
+  const app = await nobodyAt(world);
+  await app.settle();
+  world.device.disk.capacity = 1;
+  await app.press("Not safe: leave now");
+  await app.see("Leave now");
+  await app.see("Not saved yet. Leave first");
+  expect(app.text()).not.toContain("It is saved");
+});
+
+test("leaving early says that it counts as a try and that the reason stays here", async () => {
+  const world = await sampleWorld();
+  const app = await nobodyAt(world);
+  await app.press("I must leave");
+  await app.see("it counts as one try");
+  await app.choose("It is raining hard");
+  await app.press("Save and leave");
+  await app.see("You still have it");
+  expect(await eventsOf(world, "ATTEMPT_FAILED")).toHaveLength(1);
+});
+
+test("a shift starts and ends by the rider's own press, and so does the use of the position", async () => {
+  const world = await sampleWorld({ server: notYetAvailable });
+  const app = onScreen(world);
+  await app.pressTab("More");
+  await app.press("My shift");
+  expect(world.phone.isFollowing).toBe(false);
+  await app.press("Start my shift");
+  await app.see("You are on shift");
+  expect(world.phone.isFollowing).toBe(true);
+  await app.press("Take a break");
+  await app.see("You are on a break");
+  expect(world.phone.isFollowing).toBe(false);
+  await app.press("Go on");
+  await app.press("End my shift");
+  await app.see("You still answer for 2 parcels");
+  expect((await app.button("End my shift")).getAttribute("aria-disabled")).toBe("true");
+  for (let n = 0; n < 2; n += 1) {
+    await app.press("It stays with me tonight");
+    await app.press("Yes, it stays with me");
+  }
+  await app.press("End my shift");
+  await app.see("The day is closed on this phone");
+  expect(world.phone.isFollowing).toBe(false);
+});
+
+test("a rider who refuses the position starts the shift, and nothing follows them", async () => {
+  const world = await sampleWorld({ server: notYetAvailable });
+  world.phone.positionPermission = "BLOCKED";
+  const app = onScreen(world);
+  await app.pressTab("More");
+  await app.press("My shift");
+  await app.see("Position not recorded");
+  await app.press("Start my shift");
+  await app.see("You are on shift");
+  expect(world.phone.isFollowing).toBe(false);
+});
+
+test("signing out is not possible while a record is only on this phone", async () => {
+  const world = await sampleWorld();
+  world.phone.setOnline(false);
+  const app = await nobodyAt(world);
+  await app.press("Not safe: leave now");
+  await app.press("I am in a safe place");
+  await app.pressTab("More");
+  await app.press("Settings and help");
+  await app.press("Sign out");
+  await app.see("You cannot sign out yet");
+  expect(app.text()).not.toContain("Sign out anyway");
+  world.phone.setOnline(true);
+  await app.see("Sign out anyway");
+  await app.press("Sign out anyway");
+  await app.see("Your phone number");
+  expect(world.device.keys.values.has("session")).toBe(false);
+});
+
+test("a nearly empty battery shows the list to write down, once, and not in the middle of a job", async () => {
+  const world = await sampleWorld();
+  world.phone.charge = { percent: 7, isCharging: false };
+  const app = onScreen(world);
+  await app.see("Battery 7%");
+  await app.see("55237");
+  await app.see("31074");
+  await app.press("I have written them down");
+  await app.see("parcels with you");
+  world.phone.charge = { percent: 7, isCharging: true };
+  await onScreen(world, world.restarted()).see("Next");
+});
+
+test("a clock that is ahead is said on every page, with fix it first", async () => {
+  const world = await sampleWorld();
+  world.sync.timeMs = NOW - 3 * 60 * MINUTE;
+  const app = await nobodyAt(world);
+  await app.press("Not safe: leave now");
+  await app.press("I am in a safe place");
+  await app.see("Clock is wrong.");
+  await app.press(/Clock is wrong/);
+  await app.press(/Fix it before the next parcel/);
+  await app.see("We cannot accept a time that has not come yet.");
+  await app.press("Open the settings");
+  expect(world.phone.opened).toEqual(["clock settings"]);
+});
+
+test("a server that knows more than this phone stops it, and help still works", async () => {
+  const world = await sampleWorld();
+  const { exchange } = world.sync;
+  world.sync.exchange = async (batch) => {
+    const answer = await exchange.call(world.sync, batch);
+    return { ...answer, body: { ...(answer.body as object), acknowledged_through: 99 } };
+  };
+  const app = await nobodyAt(world);
+  await app.press("Not safe: leave now");
+  await app.see("Stop working with this phone");
+  await app.see("1111 1111");
+  await app.press("Help");
+  await app.see("You first. Parcels later.");
+});
+
+test("with a server that has no job list the app says so, makes nothing up and still works", async () => {
+  const world = await sampleWorld({ server: notYetAvailable });
+  const app = onScreen(world);
+  await app.see("Not available yet");
+  await app.see("Our system cannot send your jobs to this app yet.");
+  for (const made of ["Brian", "Peter", "Thika", "KES"]) expect(app.text()).not.toContain(made);
+  await app.press("Notifications, 0 new");
+  await app.see("Our system cannot send notifications to this app yet.");
+  await app.back();
+  await app.pressTab("Holding");
+  await app.see("2 parcels with you");
+});
+
+test("the phone's back button does what the arrow does, and leaves the app only from Today", async () => {
+  const app = onScreen(await sampleWorld());
+  await app.see("parcels with you");
+  expect(await app.back()).toBe(false);
+  await app.pressTab("More");
+  await app.press("Settings and help");
+  expect(await app.back()).toBe(true);
+  await app.see("My record");
+  expect(await app.back()).toBe(true);
+  await app.see("Scan a parcel");
+});
+
+test("the language changes at once and is kept", async () => {
+  const world = await sampleWorld();
+  const app = onScreen(world);
+  await app.pressTab("More");
+  await app.press("Settings and help");
+  await app.pressTab("Kiswahili");
+  await app.see("Mipangilio na msaada");
+  await onScreen(world, world.restarted()).see("Skani kifurushi");
+});
+
+test("an offer whose answer never came is neither yours nor lost", async () => {
+  const server = sampleServer(() => NOW);
+  const world = await sampleWorld({
+    server: { ...server, jobs: { ...server.jobs, accept: async () => ({ state: "UNKNOWN" }) } },
+  });
+  const app = onScreen(world);
+  await app.pressTab("Jobs");
+  await app.pressTab(/Offers/);
+  await app.press(/KES 180/);
+  await app.press("Take this job");
+  await app.see("We do not know yet if it is yours");
+  await app.see("Do not ride there yet.");
+});
+
+test("a job that was cancelled says who holds the parcel and where it goes", async () => {
+  const server = sampleServer(() => NOW);
+  const cancelled = {
+    ...brian,
+    change: { kind: "CANCELLED", atMs: at(13, 40), takeTo: "Thika hub" },
+  } as const;
+  const work = async () => answered({ jobs: [cancelled, peter], offers: [], blocked: null }, NOW);
+  const world = await sampleWorld({ server: { ...server, jobs: { ...server.jobs, work } } });
+  const app = onScreen(world);
+  await app.press("Open this job");
+  await app.see("Do not deliver this");
+  await app.see("Thika hub");
+  expect(app.text()).not.toContain("I have arrived");
+});
+
+test("a new phone: sign in, pair, read what is recorded, and work", async () => {
+  const world = await sampleWorld({ server: notYetAvailable });
+  const device = new TestPhone();
+  device.clock.now = NOW;
+  const answers: Record<string, () => Response> = {
+    "/sign-in/code-requests": () => Response.json({ valid_for_seconds: 300 }, { status: 202 }),
+    "/sign-in/code": () =>
+      Response.json({ sign_in_id: "s", token: "t", expires_at: "2027-02-01T00:00:00Z" }),
+    "/session": () =>
+      Response.json({
+        person: { id: "rider-1", full_name: "Kevin Otieno" },
+        active_organisation_id: null,
+        organisations: [],
+      }),
+    "/devices": () => Response.json(REGISTRATION, { status: 201 }),
+  };
+  const environment = {
+    ...world.environment,
+    keys: device.keys,
+    signingKeys: device.signingKeys,
+    marker: device.marker,
+    openStore: async () => ({ state: "OPEN", store: device.store }) as const,
+    clock: device.clock,
+    random: device.random,
+    fetch: async (url: RequestInfo | URL) =>
+      answers[new URL(String(url)).pathname]?.() ?? new Response("{}", { status: 404 }),
+  };
+  world.phone.positionPermission = "ASK";
+  world.phone.answer = "BLOCKED";
+  const app = onScreen(world, environment);
+  await app.write("Your phone number", "0700 000 471");
+  await app.press("Send me a code");
+  await app.see("If the number ending 471 may use this app");
+  expect(app.text()).not.toContain("0700 000 471");
+  await app.type("123456");
+  await app.press("Check");
+  await app.see("Make this your work phone");
+  await app.press("Use this phone");
+  await app.see("What we record about you");
+  await app.press("Next");
+  await app.press("I have read this");
+  await app.see("May we use your position during your shift?");
+  await app.press("Ask me now");
+  await app.see("You are holding nothing");
+  const again = onScreen(world, environment);
+  await again.see("You are holding nothing");
+});
+
+test("a second person cannot work on a phone that signs for someone else", async () => {
+  const world = await sampleWorld();
+  const other = { id: "rider-2", name: "Someone Else", worksFor: null };
+  await world.device.keys.write("rider", JSON.stringify(other));
+  const app = onScreen(world);
+  await app.see("This is someone else’s work phone");
+});
+
+test("secure storage that does not answer never leads to pairing", async () => {
+  const world = await sampleWorld();
+  const keys = new MemoryKeyStore();
+  keys.read = async () => {
+    throw new Error("busy");
+  };
+  const app = onScreen(world, { ...world.environment, keys });
+  await app.see("The phone did not answer");
+  expect(app.text()).not.toMatch(/work phone|Sign in/);
+});
+
+test("a build without a server it may use says so and does nothing else", async () => {
+  const world = await sampleWorld();
+  await onScreen(world, { ...world.environment, address: null }).see("This build is not set up");
+});

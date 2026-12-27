@@ -498,6 +498,11 @@ function Working(props: {
     openHelp: () => go.open({ name: "help", kind: null }),
   };
 
+  const isOnShift = view.time.startedAtMs !== null && view.time.breakSinceMs === null;
+  useEffect(() => {
+    if (view.isRead && !isOnShift) void phone.position.endShift();
+  }, [view.isRead, isOnShift, phone]);
+
   const route = top(stack);
   const notice = runningNotice(status);
   const isHelp = route.name === "help";

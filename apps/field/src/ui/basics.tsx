@@ -302,12 +302,12 @@ export function Facts(props: { readonly rows: readonly (readonly [string, string
   const isLarge = useTextScale() > 1.3;
   return (
     <View style={{ gap: space.xs }}>
-      {props.rows.flatMap((row) =>
+      {props.rows.flatMap((row, index) =>
         row === null ? (
           []
         ) : (
           <View
-            key={row[0]}
+            key={index}
             accessible
             style={{ flexDirection: isLarge ? "column" : "row", gap: isLarge ? 0 : space.sm }}
           >
@@ -332,7 +332,7 @@ export function Points(props: {
   return (
     <View style={{ gap: space.sm }}>
       {props.items.map((item, index) => (
-        <View key={item} accessible style={{ flexDirection: "row", gap: space.sm }}>
+        <View key={index} accessible style={{ flexDirection: "row", gap: space.sm }}>
           {props.isNumbered ? (
             <View
               style={{

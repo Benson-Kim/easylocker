@@ -23,6 +23,11 @@ export const home = {
     "The one ending {ending} was due {time}. Take it there next, or call support.",
     "Kinachoishia {ending} kilitakiwa {time}. Kipeleke sasa, au piga simu ya huduma.",
   ),
+  "today.paused": m("This phone is paused", "Simu hii imesitishwa"),
+  "today.paused.line": m(
+    "It cannot check codes now. Ask support for the reason. Parcels stay yours to answer for.",
+    "Haiwezi kuhakiki misimbo sasa. Iulize huduma sababu. Vifurushi bado ni jukumu lako.",
+  ),
   "today.old": m("This list is old", "Orodha hii ni ya zamani"),
   "today.old.line": m(
     "Jobs may have changed. Find a place with network, then send.",

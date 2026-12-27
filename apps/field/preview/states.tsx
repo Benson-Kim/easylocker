@@ -106,7 +106,7 @@ const bag = [
 const given = held(nobody, {}, { release: release({}) });
 const refused = held(toPeter, {}, { release: release({ recordState: "REFUSED", isProven: true }) });
 const used = held(
-  toPeter,
+  nobody,
   {},
   { release: release({ recordState: "SENT", isProven: true, stillHereAtMs: at(14, 9) }) },
 );
@@ -174,6 +174,7 @@ const today: home.TodayProps = {
   shift: answered(shift, NOW),
   isOnline: true,
   isStale: false,
+  isPaused: false,
   askStillWorking: false,
   onScan: no,
   onHolding: no,
@@ -401,6 +402,7 @@ export const states: Readonly<Record<string, State>> = {
     />
   )),
   "a2-stale": s("A2-States", () => <home.Today {...today} isStale />, { status: old }),
+  "a2-paused": s("E4-States", () => <home.Today {...today} isPaused />),
   "a2-error": s("A2-States", () => (
     <home.Today {...today} work={{ state: "FAILED", reference: "EX77 VMMF" }} />
   )),

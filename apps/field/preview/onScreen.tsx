@@ -81,7 +81,7 @@ export function onScreen(world: World, environment: Environment = world.environm
     press,
     button,
     type,
-    pressTab: async (name: string) => {
+    pressTab: async (name: string | RegExp) => {
       const tab = await until(() => screen.getByRole("tab", { name }));
       await act(async () => fireEvent.click(tab));
     },
