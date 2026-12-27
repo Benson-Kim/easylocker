@@ -118,6 +118,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I104 | Every look of staff at parcels or saved recipients is on record, a search that finds nothing too, and never what was searched for | `DisclosureLog.listed`, `opened`, `searched_in_vain` | `test_every_search_that_finds_nothing_is_on_record`, `test_a_list_without_a_search_and_a_sellers_own_search_are_not` | P07 |
 | I105 | One person of the staff opens a limited number of parcels in an hour, over all their sessions, and somebody else hears of it before anything is refused | `Looks`, counted in Redis for all servers; `ManyLooks` | `test_the_others_are_told_long_before_anything_is_refused`, `test_who_helps_a_caller_goes_on_with_what_is_open`, `test_it_is_one_count_for_a_person_with_two_sign_ins`, `test_the_message_and_the_page_reach_somebody_else` | P07 |
 | I106 | What one person did alone with roles, and who opened very many parcels, waits on a page until somebody else has seen it | `StaffNotice.see`; CHECK `somebody_else` | `test_the_first_colleague_hears_that_they_came_in_alone`, `test_it_makes_an_administrator_and_leaves_a_mark`, `test_two_who_see_it_at_once_leave_one_name` | P07 |
+| I107 | A hand-over at a place in fault is never lost and never passes unseen | `Applier._left_a_faulty_place`; `location_outage.fault_from`, `fault_until` | `test_what_a_faulty_place_gave_out_stands_and_somebody_looks_at_it`, `test_what_was_given_out_before_or_after_the_fault_is_no_task`, `test_carrying_parcels_away_from_a_faulty_place_is_no_task` | P18 |
 
 ## Pilot rules
 

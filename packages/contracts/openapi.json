@@ -3178,7 +3178,8 @@
           "standing_still",
           "phone_on_hold",
           "left_with_parcels",
-          "rider_silent"
+          "rider_silent",
+          "released_in_fault"
         ],
         "title": "ExceptionKind",
         "type": "string"

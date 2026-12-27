@@ -13,6 +13,7 @@ from app.partners.organisations import (
     RegisteredSellers,
     RidersAndPlaces,
 )
+from app.partners.places import FaultsOfPlaces
 from app.partners.watching import WatchedParcels, WatchedRiders
 
 
@@ -52,6 +53,7 @@ def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
         compartments=_always(fakes.compartments),
         two_people=ApprovedDecisions,
         holders=RidersAndPlaces,
+        faults=FaultsOfPlaces,
         watched=WatchedParcels,
         people=WatchedRiders,
     )

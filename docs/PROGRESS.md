@@ -54,3 +54,4 @@ One line per finished prompt.
 - A search of staff that finds nothing is on record too (2026-12-27), by its kind and never by its text. No migration.
 - Tasks that somebody of support had taken up open again when they leave, and the list of tasks can start with the oldest (`sort=oldest`) (2026-12-27). No migration.
 - Colleagues hear when one person of the staff opens very many parcels, and there is a most for an hour (2026-12-27). `GET /staff-notices` keeps that, an emergency administrator and a first colleague in front of the others until one of them has seen it. Revision 0032.
+- What a place gave to a recipient or a seller while it was in fault is written down as before, and somebody of support makes sure who has it (2026-12-28). Revision 0033.

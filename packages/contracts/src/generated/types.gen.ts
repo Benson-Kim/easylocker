@@ -301,7 +301,8 @@ export type ExceptionKind =
   | "standing_still"
   | "phone_on_hold"
   | "left_with_parcels"
-  | "rider_silent";
+  | "rider_silent"
+  | "released_in_fault";
 
 /** DocumentKind */
 export type DocumentKind =

@@ -148,6 +148,11 @@ class TwoPeople(Protocol):
         """The same."""
 
 
+class Faults(Protocol):
+    def was_in_fault(self, holder: Holder, moment: datetime) -> bool:
+        """Whether this is a place that should have given nothing out then."""
+
+
 class KnownHolders(Protocol):
     def exists(self, holder: Holder) -> bool:
         """Whether there is such a rider or location. The parcel knows its own two people."""
