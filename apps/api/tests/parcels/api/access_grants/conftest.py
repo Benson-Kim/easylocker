@@ -9,7 +9,7 @@ import pytest
 from devdb.callers import TEST_KEYS, Caller, settings_for, stub_sign_in
 from devdb.limits import NoLimits
 from devdb.partners import stand_ins
-from devdb.standing import everybody_stays
+from devdb.standing import ALWAYS_FRESH, everybody_stays
 from sqlalchemy import select, true
 
 from app.features.access_grants.adapters import GrantKeys, PlatformSigner
@@ -245,7 +245,7 @@ def signed_in_as_anyone(token: Secret | None) -> Actor:
     actor = stub_sign_in(token)
     role = Role(actor.role)
     kind = OrganisationKind.SELLER if "seller" in role.value else OrganisationKind.OPERATOR
-    return replace(actor, access=access_of([role], kind))
+    return replace(actor, access=access_of([role], kind), signed_in_at=ALWAYS_FRESH)
 
 
 @pytest.fixture

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import and_, select, update
@@ -29,6 +30,7 @@ class _Found:
     kind: str | None
     unused: bool
     roles: frozenset[Role]
+    signed_in_at: datetime
 
 
 class SessionAuthenticator:
@@ -95,7 +97,9 @@ class SessionAuthenticator:
         roles = roles_in_force(given, Method(method))
         if self._clock.now() >= opened_at + length_for(roles):
             return None
-        return _Found(session_id, user_id, organisation_id, kind, first_used_at is None, roles)
+        return _Found(
+            session_id, user_id, organisation_id, kind, first_used_at is None, roles, opened_at
+        )
 
     def _mark_used(self, session_id: UUID, token_hash: bytes) -> None:
         """A used token is never replaced by a repeated sign-in. If a repeat replaced it since we
@@ -122,4 +126,5 @@ def _actor(found: _Found) -> Actor:
         found.organisation_id,
         role=roles[0].value,
         access=access_of(roles, OrganisationKind(found.kind)),
+        signed_in_at=found.signed_in_at,
     )

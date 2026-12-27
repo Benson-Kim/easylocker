@@ -22,7 +22,7 @@ from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.router import router as pay_on_delivery_router
 from app.features.pay_on_delivery.wiring import PayeePartners
 from app.features.pricing.router import router as pricing_router
-from app.features.settings.router import router as settings_router
+from app.features.settings.router import ROUTERS as SETTING_ROUTERS
 from app.partners import (
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 
 FEATURE_ROUTERS: Sequence[APIRouter] = (
     identity_router,
-    settings_router,
+    *SETTING_ROUTERS,
     *LOCATION_ROUTERS,
     capacity_router,
     pricing_router,

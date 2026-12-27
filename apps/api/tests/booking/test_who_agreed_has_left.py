@@ -1,5 +1,7 @@
 """What two people agreed to counts only while both still work here and may still decide."""
 
+from datetime import timedelta
+
 import pytest
 from devdb.identity import done, refusal
 from devdb.places import EVERY_DAY, new_location, terms_of
@@ -116,3 +118,26 @@ def test_a_place_does_not_open_for_somebody_who_left(market) -> None:
     assert refusal(refused) == (409, "asker_left")
     assert done(market.operations.get(path))["status"] == "planned"
     done(market.operations.send("POST", f"{decision}/decline", {"version": 1}))
+
+
+def test_a_setting_is_not_changed_for_somebody_who_left(market) -> None:
+    first, second = market.two_of_operations()
+    body = {"name": "grants.max_tries", "value": 9, "version": 0, "reason": "Too many calls"}
+    asked = done(first.send("POST", "/setting-requests", body))
+    leaves(market, first)
+    path = f"/setting-requests/{asked['id']}"
+    assert refusal(second.send("POST", f"{path}/approve", {"version": 1})) == (409, "asker_left")
+    assert done(second.get("/settings/grants.max_tries"))["value"] == 5
+    done(second.send("POST", f"{path}/decline", {"version": 1}))
+
+
+def test_a_sign_in_of_this_morning_changes_no_such_setting(market) -> None:
+    first, second = market.two_of_operations()
+    body = {"name": "grants.max_tries", "value": 9, "version": 0, "reason": "Too many calls"}
+    market.service.clock.advance(timedelta(minutes=15))
+    assert refusal(first.send("POST", "/setting-requests", body)) == (403, "proof_needed")
+    first = market.service.sign_in_again(first)
+    asked = done(first.send("POST", "/setting-requests", body))
+    path = f"/setting-requests/{asked['id']}"
+    assert refusal(second.send("POST", f"{path}/approve", {"version": 1})) == (403, "proof_needed")
+    done(market.service.sign_in_again(second).send("POST", f"{path}/approve", {"version": 1}))

@@ -218,7 +218,9 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **maintenance_ticket** **v** — `subject_kind text` (location, compartment, device, vehicle), `subject_id uuid`, `kind text`, `status text`, `assignee_user_id →?`, `auto bool`, `opened_reason text`.
 
-**setting** **A** — `name text`, `scope_kind text?`, `scope_id uuid?`, `value json`, `effective_from ts`, `revision int` (**U** with name and scope), `changed_by →`, `reason text?`. Current value is the latest row at or before now for the narrowest scope. Known keys are a typed registry in code; unknown keys are refused.
+**setting** **A** — `name text`, `scope_kind text?`, `scope_id uuid?`, `value json`, `effective_from ts`, `revision int` (**U** with name and scope), `changed_by →`, `approved_by →?`, `reason text?`. Current value is the latest row at or before now for the narrowest scope. Known keys are a typed registry in code; unknown keys are refused.
+
+**setting_request** (**v**) — a value that takes two people: `name`, `scope_kind text?`, `scope_id uuid?`, `value json`, `setting_revision int`, `effective_from ts?`, `reason text`, `requested_by →`, `status open|approved|declined|lapsed`, `expires_at ts`, `decided_by →?`, `decided_at ts?`. One open for a setting in a scope.
 
 **country_rule** — `country char(2)`, `kind text` (identifier, retention, unclaimed_goods, message_footer), `rule json`, `effective_from date`.
 

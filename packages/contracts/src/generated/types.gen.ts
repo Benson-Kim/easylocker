@@ -2489,6 +2489,40 @@ export interface NewSeller {
 }
 
 /**
+ * NewSettingRequest
+ * version is the setting's, as it was read for the same scope. The request holds only while
+ * the setting stays as it is.
+ */
+export interface NewSettingRequest {
+  /** Effective From */
+  effective_from?: string | null;
+  /** Location Id */
+  location_id?: string | null;
+  /**
+   * Name
+   * @maxLength 80
+   * @pattern ^[a-z_]+\.[a-z_]+$
+   */
+  name: string;
+  /** Organisation Id */
+  organisation_id?: string | null;
+  /**
+   * Reason
+   * @minLength 3
+   * @maxLength 500
+   */
+  reason: string;
+  /** Value */
+  value: boolean | number | string;
+  /**
+   * Version
+   * @min 0
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/**
  * NewTill
  * version is 0 when there is none yet.
  */
@@ -4019,6 +4053,16 @@ export interface ReportedEventView {
   state: string;
 }
 
+/** RequestVersion */
+export interface RequestVersion {
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** ResendRequest */
 export interface ResendRequest {
   reason: ResendReason;
@@ -4460,6 +4504,8 @@ export interface SessionView {
 
 /** SettingChangeItem */
 export interface SettingChangeItem {
+  /** Approved By */
+  approved_by: string | null;
   /**
    * Changed By
    * @format uuid
@@ -4523,6 +4569,11 @@ export interface SettingItem {
   /** Name */
   name: string;
   /**
+   * Needs Two People
+   * A change is asked for at `/setting-requests`, and a colleague approves it.
+   */
+  needs_two_people: boolean;
+  /**
    * Source
    * default, platform, organisation or location.
    */
@@ -4545,6 +4596,123 @@ export interface SettingList {
 }
 
 /**
+ * SettingRequestItem
+ * Two people agreed once `status` is `approved`: `requested_by` and `decided_by`.
+ */
+export interface SettingRequestItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /**
+   * Effective From
+   * Null for at once.
+   */
+  effective_from: string | null;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Location Id */
+  location_id: string | null;
+  /** Name */
+  name: string;
+  /** Organisation Id */
+  organisation_id: string | null;
+  /** Reason */
+  reason: string;
+  /**
+   * Requested By
+   * @format uuid
+   */
+  requested_by: string;
+  /** Setting Version */
+  setting_version: number;
+  status: RequestStatus;
+  /** Value */
+  value: boolean | number | string;
+  /** Version */
+  version: number;
+}
+
+/** SettingRequestPage */
+export interface SettingRequestPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: SettingRequestItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** SettingRequestView */
+export interface SettingRequestView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By */
+  decided_by: string | null;
+  /**
+   * Effective From
+   * Null for at once.
+   */
+  effective_from: string | null;
+  /**
+   * Expires At
+   * @format date-time
+   */
+  expires_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Location Id */
+  location_id: string | null;
+  /** Name */
+  name: string;
+  /** Organisation Id */
+  organisation_id: string | null;
+  /** Reason */
+  reason: string;
+  /**
+   * Requested By
+   * @format uuid
+   */
+  requested_by: string;
+  /** Setting Version */
+  setting_version: number;
+  status: RequestStatus;
+  /** Value */
+  value: boolean | number | string;
+  /** Version */
+  version: number;
+}
+
+/**
  * SettingUpdate
  * version is the one read for the same scope, 0 when nothing was ever set there. Name the
  * organisation or the location to change the value only for it.
@@ -4556,6 +4724,11 @@ export interface SettingUpdate {
   location_id?: string | null;
   /** Organisation Id */
   organisation_id?: string | null;
+  /**
+   * Reason
+   * Kept with the change for good.
+   */
+  reason?: string | null;
   /** Value */
   value: boolean | number | string;
   /**
@@ -4592,6 +4765,11 @@ export interface SettingView {
   minimum: number | null;
   /** Name */
   name: string;
+  /**
+   * Needs Two People
+   * A change is asked for at `/setting-requests`, and a colleague approves it.
+   */
+  needs_two_people: boolean;
   /**
    * Source
    * default, platform, organisation or location.
@@ -8658,6 +8836,157 @@ export namespace Session {
   }
 }
 
+export namespace SettingRequests {
+  /**
+   * No description
+   * @tags settings
+   * @name ListSettingRequestsSettingRequestsGet
+   * @summary List Setting Requests
+   * @request GET:/setting-requests
+   * @secure
+   */
+  export namespace ListSettingRequestsSettingRequestsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: RequestStatus | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = SettingRequestPage;
+  }
+
+  /**
+   * @description For a setting with `needs_two_people`. Needs a sign-in of the last minutes, else `proof_needed`. One request for a setting can wait at a time.
+   * @tags settings
+   * @name AskForSettingSettingRequestsPost
+   * @summary Ask For Setting
+   * @request POST:/setting-requests
+   * @secure
+   */
+  export namespace AskForSettingSettingRequestsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewSettingRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SettingRequestView;
+  }
+
+  /**
+   * No description
+   * @tags settings
+   * @name ReadSettingRequestSettingRequestsRequestIdGet
+   * @summary Read Setting Request
+   * @request GET:/setting-requests/{request_id}
+   * @secure
+   */
+  export namespace ReadSettingRequestSettingRequestsRequestIdGet {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = SettingRequestView;
+  }
+
+  /**
+   * @description Sets the value at once, or plans it. Refused for whoever asked (`second_person_needed`), once that person has left (`asker_left`), and without a sign-in of the last minutes (`proof_needed`).
+   * @tags settings
+   * @name ApproveSettingSettingRequestsRequestIdApprovePost
+   * @summary Approve Setting
+   * @request POST:/setting-requests/{request_id}/approve
+   * @secure
+   */
+  export namespace ApproveSettingSettingRequestsRequestIdApprovePost {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RequestVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SettingRequestView;
+  }
+
+  /**
+   * @description Whoever asked may take it back this way.
+   * @tags settings
+   * @name DeclineSettingSettingRequestsRequestIdDeclinePost
+   * @summary Decline Setting
+   * @request POST:/setting-requests/{request_id}/decline
+   * @secure
+   */
+  export namespace DeclineSettingSettingRequestsRequestIdDeclinePost {
+    export type RequestParams = {
+      /**
+       * Request Id
+       * @format uuid
+       */
+      requestId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RequestVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SettingRequestView;
+  }
+}
+
 export namespace Settings {
   /**
    * No description
@@ -8709,7 +9038,7 @@ export namespace Settings {
   }
 
   /**
-   * No description
+   * @description Refused with `second_person_needed` for a setting with `needs_two_people`.
    * @tags settings
    * @name ChangeSettingSettingsNamePut
    * @summary Change Setting
