@@ -263,9 +263,12 @@ def test_two_phones_that_sync_at_the_same_moment_deliver_once(trip, query) -> No
 
 def test_a_day_without_network_that_syncs_late_twice_and_out_of_order(trip) -> None:
     """The shop takes the parcel and hands it over before the rider's phone, which is offline as
-    well, has said that it took it from the hub."""
+    well, has said that it took it from the hub. The recipient has the code from a release that
+    still sent it before the parcel arrived."""
     parcel = trip.at_hub(trip.book())
-    code = trip.road.code(parcel, "handover")
+    trip.road.work()
+    assert trip.road.inbox.codes(parcel, "handover") == []
+    code = trip.road.code_on_file(parcel, "handover")
     trip.shop.fetch()
     trip.shop.has_network = trip.rider.has_network = False
     trip.rider.take(parcel, trip.hub_desk.holder)
@@ -339,7 +342,8 @@ def test_a_rider_brings_it_to_the_door_with_a_code_fetched_before(trip) -> None:
 
 def test_a_return_ends_with_the_sellers_own_code(trip) -> None:
     parcel = trip.at_hub(trip.book())
-    recipients_code = trip.road.code(parcel, "handover")
+    trip.road.work()
+    recipients_code = trip.road.code_on_file(parcel, "handover")
     trip.shop.fetch()
     trip.close(trip.point)
     asked = {"version": trip.road.parcel(parcel)["version"]}

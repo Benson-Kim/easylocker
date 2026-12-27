@@ -8,9 +8,12 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
+from sqlalchemy import and_, select
+
 from app.features.access_grants.consumers import GrantDelivery, access_grant_consumers
 from app.features.access_grants.events import CODE_LOCKED
 from app.features.access_grants.ports import CodeMessage
+from app.features.access_grants.tables import AccessGrantRow
 from app.features.access_grants.wiring import EXPIRE_OVERDUE
 from app.features.custody.consumers import custody_consumers
 from app.features.custody.wiring import custody_jobs
@@ -20,6 +23,7 @@ from app.features.parcels.adapters import LoggedNotices
 from app.features.parcels.consumers import parcel_consumers, recipient_consumers
 from app.shared.consumers import Consumers, Lane
 from app.shared.jobs import Job
+from app.shared.tenancy import within
 from app.shared.uow import Transactions
 from devdb.custody import in_ms
 from devdb.identity import Person, Service, done
@@ -289,6 +293,20 @@ class Road:
         """The newest code that somebody was sent."""
         self.work()
         return self.inbox.codes(parcel, purpose)[-1]
+
+    def code_on_file(self, parcel: str, purpose: str) -> str:
+        """What the server made and keeps sealed, also when nobody was sent it yet. A recipient
+        can know it early only from a release that still sent it before the parcel arrived."""
+        row = AccessGrantRow
+        mine = and_(row.parcel_id == UUID(parcel), row.purpose == purpose)
+        with self.service.kernel.transactions.sessions() as session:
+            found = session.scalars(
+                within(select(row), row, mine).order_by(row.generation.desc()).limit(1)
+            ).one()
+        sealed = found.code_ciphertext
+        assert sealed is not None  # noqa: S101
+        keys = self.service.app.state.access_grant_tools.keys
+        return str(keys.open(found.id, sealed).code)
 
     def hold(self, phone: Phone, reason: str = "SAFETY", person: Person | None = None) -> Any:
         by = person or self.operations
