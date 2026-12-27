@@ -11,6 +11,7 @@ import { useEffect, useRef } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { DetailList } from "../../components/DetailList";
+import { DialogActions } from "../../components/DialogActions";
 import { FailureState } from "../../components/FailureState";
 import { Field } from "../../components/Field";
 import { moveTo } from "../../components/moveTo";
@@ -112,6 +113,7 @@ function Question({ workflow, onClosed }: QuestionProps) {
       open={isAsking}
       title={t(current?.number ? "till.ask.change" : "till.ask.first", { number })}
       safeAction={back}
+      isBusy={isBusy}
       onClose={goBack}
       onClosed={onClosed}
     >
@@ -125,16 +127,15 @@ function Question({ workflow, onClosed }: QuestionProps) {
       <p>{t("till.ask.booked")}</p>
       <p>{t("till.ask.wrong")}</p>
       {isForTheQuestion(trouble) ? <WriteProblem problem={trouble} /> : null}
-      <div className={styles.stack}>
-        <Button type="primary" loading={isBusy} onClick={confirm}>
-          {trouble?.kind === "unknown"
-            ? t("parcel.action.checkAgain")
-            : t("till.ask.yes", { number })}
-        </Button>
-        <Button ref={back} onClick={goBack}>
-          {t("payOnDelivery.goBack")}
-        </Button>
-      </div>
+      <DialogActions
+        confirm={t("till.ask.yes", { number })}
+        keep={t("payOnDelivery.goBack")}
+        isBusy={isBusy}
+        isUnknown={trouble?.kind === "unknown"}
+        safeAction={back}
+        onConfirm={confirm}
+        onClose={goBack}
+      />
     </ResponsiveDialog>
   );
 }

@@ -269,7 +269,7 @@ describe("answering", () => {
     const asked = await dialog();
     await press(asked.getByRole("button", { name: "Yes, I have the money" }));
     const before = load.mock.calls.length;
-    await press(asked.getByRole("button", { name: "Go back" }));
+    await press(asked.getByRole("button", { name: "Close" }));
     expect(load.mock.calls.length).toBe(before + 1);
   });
 

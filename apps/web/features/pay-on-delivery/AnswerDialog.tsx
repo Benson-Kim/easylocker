@@ -1,8 +1,9 @@
 "use client";
 
-import { Button, Input, Radio } from "antd";
+import { Input, Radio } from "antd";
 import { useEffect, useId, useRef } from "react";
 
+import { DialogActions } from "../../components/DialogActions";
 import { Field } from "../../components/Field";
 import { ProblemText } from "../../components/ProblemText";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
@@ -90,6 +91,7 @@ export function AnswerDialog({ dialog, onClosed }: AnswerDialogProps) {
       open={isOpen}
       title={t(`payOnDelivery.${kind}.title`, { amount })}
       safeAction={goBack}
+      isBusy={isBusy}
       onClose={close}
       onClosed={onClosed}
     >
@@ -106,14 +108,15 @@ export function AnswerDialog({ dialog, onClosed }: AnswerDialogProps) {
       <p>{t(`payOnDelivery.${kind}.consequence`)}</p>
       {trouble ? <WriteProblem problem={trouble} /> : null}
       {kind === "waive" ? <WaiveFields {...dialog} /> : null}
-      <div className={styles.dialogActions}>
-        <Button type="primary" loading={isBusy} onClick={confirm}>
-          {t(isUnknown ? "parcel.action.checkAgain" : `payOnDelivery.${kind}.yes`)}
-        </Button>
-        <Button ref={goBack} onClick={close}>
-          {t("payOnDelivery.goBack")}
-        </Button>
-      </div>
+      <DialogActions
+        confirm={t(`payOnDelivery.${kind}.yes`)}
+        keep={t("payOnDelivery.goBack")}
+        isBusy={isBusy}
+        isUnknown={isUnknown}
+        safeAction={goBack}
+        onConfirm={confirm}
+        onClose={close}
+      />
     </ResponsiveDialog>
   );
 }

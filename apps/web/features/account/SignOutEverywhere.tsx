@@ -4,12 +4,12 @@ import { LogoutOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 import { useRef } from "react";
 
+import { DialogActions } from "../../components/DialogActions";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { WriteProblem } from "../../components/WriteProblem";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useIsWide } from "../../theme/useIsWide";
 import { deviceKind } from "../shell/model";
-import styles from "./Account.module.css";
 import type { AccountWorkflow } from "./useAccount";
 
 export function SignOutEverywhere({ workflow }: { workflow: AccountWorkflow }) {
@@ -36,6 +36,7 @@ export function SignOutEverywhere({ workflow }: { workflow: AccountWorkflow }) {
         open={isAsking}
         title={t("account.everywhere.title")}
         safeAction={stay}
+        isBusy={isBusy}
         onClose={close}
         onClosed={() => opener.current?.focus()}
       >
@@ -44,20 +45,17 @@ export function SignOutEverywhere({ workflow }: { workflow: AccountWorkflow }) {
         {unfinished > 0 ? <p>{t("signOut.unfinishedToo")}</p> : null}
         {unanswered > 0 ? <p>{t("signOut.unknown")}</p> : null}
         {trouble ? <WriteProblem problem={trouble} /> : null}
-        <div className={styles.dialogActions}>
-          <Button ref={stay} type="primary" onClick={close}>
-            {t("signOut.stay")}
-          </Button>
-          <Button danger icon={<LogoutOutlined aria-hidden />} loading={isBusy} onClick={confirm}>
-            {t(
-              trouble?.kind === "unknown"
-                ? "parcel.action.checkAgain"
-                : isLosing
-                  ? "account.everywhere.delete"
-                  : "account.everywhere",
-            )}
-          </Button>
-        </div>
+        <DialogActions
+          isDanger
+          confirm={t(isLosing ? "account.everywhere.delete" : "account.everywhere")}
+          icon={<LogoutOutlined aria-hidden />}
+          keep={t("signOut.stay")}
+          isBusy={isBusy}
+          isUnknown={trouble?.kind === "unknown"}
+          safeAction={stay}
+          onConfirm={confirm}
+          onClose={close}
+        />
       </ResponsiveDialog>
     </>
   );

@@ -2,16 +2,14 @@
 .cards,
 .card,
 .cell,
-.options,
-.dialogActions {
+.options {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
 .group,
-.cards,
-.dialogActions {
+.cards {
   gap: var(--el-space-sm);
 }
 

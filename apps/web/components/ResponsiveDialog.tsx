@@ -14,6 +14,11 @@ export interface ResponsiveDialogProps {
   title: string;
   /** Focused on opening: the choice that loses nothing, or the first field of a form. */
   safeAction: RefObject<{ focus: () => void } | null>;
+  /**
+   * Something was sent and its answer is on its way. The dialog stays until then, or the answer
+   * would be taken for one about whatever is opened next, and a lost one would go unsaid.
+   */
+  isBusy?: boolean;
   onClose: () => void;
   /** After the dialog is gone, so focus can go back to whatever opened it. */
   onClosed: () => void;
@@ -35,7 +40,10 @@ function sheets(): HTMLElement {
 
 /** A dialog on wide screens and a sheet from the bottom on phones. */
 export function ResponsiveDialog(props: ResponsiveDialogProps) {
-  const { open, title, safeAction, onClose, onClosed, showCloseButton = false, children } = props;
+  const { open, title, safeAction, onClosed, showCloseButton = false, children } = props;
+  const onClose = () => {
+    if (!props.isBusy) props.onClose();
+  };
   const isWide = useIsWide();
   const { t } = useLanguage();
   const titleId = useId();

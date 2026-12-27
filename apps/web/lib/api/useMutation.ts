@@ -28,6 +28,7 @@ export function useMutation<Input, Answer>(
   const [state, setState] = useState<MutationState>(idle);
   const intent = useRef<Intent | null>(null);
   const running = useRef(false);
+  const last = useRef<{ input: Input } | null>(null);
   const mounted = useRef(true);
   const done = useRef(onDone);
   useEffect(() => {
@@ -44,6 +45,7 @@ export function useMutation<Input, Answer>(
     async (input: Input) => {
       if (running.current) return;
       running.current = true;
+      last.current = { input };
       const current = intentFor(intent.current, input, newIdempotencyKey);
       intent.current = current;
       setState({ kind: "running" });
@@ -67,5 +69,9 @@ export function useMutation<Input, Answer>(
     [write, clock],
   );
   const reset = useCallback(() => setState(idle), []);
-  return { state, run, reset };
+  /** Asks for the very same thing, whatever the page has read since. */
+  const again = useCallback(async () => {
+    if (last.current) await run(last.current.input);
+  }, [run]);
+  return { state, run, again, reset };
 }

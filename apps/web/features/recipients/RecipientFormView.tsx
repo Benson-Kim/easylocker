@@ -12,6 +12,7 @@ import { FocusOnShow } from "../../components/FocusOnShow";
 import { Notice } from "../../components/Notice";
 import { OfflineNote } from "../../components/OfflineNote";
 import { BackLink, PageHeader } from "../../components/PageHeader";
+import { DialogActions } from "../../components/DialogActions";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { WriteProblem } from "../../components/WriteProblem";
 import { phoneInField } from "../../lib/format/phone";
@@ -189,6 +190,7 @@ function Removal({ workflow }: { workflow: Workflow }) {
         open={removal.isAsking}
         title={t("recipients.delete.title", { name: form.name.trim() })}
         safeAction={keep}
+        isBusy={removal.isBusy}
         onClose={removal.close}
         onClosed={() => opener.current?.focus()}
       >
@@ -196,18 +198,16 @@ function Removal({ workflow }: { workflow: Workflow }) {
         {problem && problem.kind !== "alreadySaved" && problem.kind !== "field" ? (
           <WriteProblem problem={problem} />
         ) : null}
-        <div className={styles.stack}>
-          <Button ref={keep} type="primary" onClick={removal.close}>
-            {t("recipients.delete.keep")}
-          </Button>
-          <Button danger loading={removal.isBusy} onClick={removal.confirm}>
-            {t(
-              problem?.kind === "unknown"
-                ? "parcel.action.checkAgain"
-                : "recipients.delete.confirm",
-            )}
-          </Button>
-        </div>
+        <DialogActions
+          isDanger
+          confirm={t("recipients.delete.confirm")}
+          keep={t("recipients.delete.keep")}
+          isBusy={removal.isBusy}
+          isUnknown={problem?.kind === "unknown"}
+          safeAction={keep}
+          onConfirm={removal.confirm}
+          onClose={removal.close}
+        />
       </ResponsiveDialog>
     </div>
   );

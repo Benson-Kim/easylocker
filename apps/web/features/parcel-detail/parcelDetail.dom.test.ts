@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -400,8 +400,33 @@ describe("what the person may do", () => {
     await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
     await dialog.findByText("We do not know if this went through");
     port.load.mockResolvedValue(parcel({ status: "CANCELLED" }));
-    await press(dialog.getByRole("button", { name: "Keep the parcel" }));
+    expect(dialog.queryByRole("button", { name: "Keep the parcel" })).toBeNull();
+    await press(dialog.getByRole("button", { name: "Close" }));
     expect((await screen.findAllByText("Cancelled")).length).toBeGreaterThan(0);
+  });
+
+  test("checking again asks for the very same thing, although the parcel was read again", async () => {
+    port.cancel.mockRejectedValueOnce(lost());
+    const dialog = await openCancel();
+    await press(dialog.getByRole("radio", { name: "I changed my mind" }));
+    await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
+    await dialog.findByText("We do not know if this went through");
+    for (const choice of dialog.getAllByRole("radio"))
+      expect(choice).toHaveProperty("disabled", true);
+    port.load.mockResolvedValue(parcel({ status: "CANCELLED", version: 9, canCancel: false }));
+    const reads = port.load.mock.calls.length;
+    await act(async () => {
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      window.dispatchEvent(new Event("offline"));
+    });
+    await act(async () => {
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(port.load.mock.calls.length).toBeGreaterThanOrEqual(reads);
+    await press(dialog.getByRole("button", { name: "Check again" }));
+    const [first, second] = port.cancel.mock.calls;
+    expect(second).toEqual(first);
   });
 
   test("a return states its consequence and is sent once", async () => {

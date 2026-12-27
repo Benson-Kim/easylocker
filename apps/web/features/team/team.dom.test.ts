@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -332,5 +332,39 @@ describe("the adapter", () => {
       ["a", "key-1-a"],
       ["b", "key-1-b"],
     ]);
+  });
+});
+
+describe("while the answer is on its way", () => {
+  const removeMary = async () => {
+    open();
+    await press(await screen.findByRole("button", { name: "Remove Mary Akoth" }));
+    await press(await inDialog("Remove"));
+  };
+
+  test("nobody else can be asked about, so it is never taken for theirs", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    remove.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await removeMary();
+    expect(await inDialog("Keep in the team")).toHaveProperty("disabled", true);
+    fireEvent.keyDown(await dialog(), { key: "Escape" });
+    expect(await dialog()).toBeTruthy();
+    await act(async () => answer({}));
+    expect(await screen.findByText("Mary Akoth is no longer in the team")).toBeTruthy();
+  });
+
+  test("and lost, asking again comes first and nothing promises that they stay", async () => {
+    remove.mockRejectedValueOnce(lost());
+    await removeMary();
+    const again = await inDialog("Check again");
+    const names = within(await dialog())
+      .getAllByRole("button")
+      .map((one) => one.textContent);
+    expect(names).toEqual(["Check again", "Close"]);
+    expect(again.className).toContain("ant-btn-primary");
+    await waitFor(() => expect(document.activeElement).toBe(again));
+    const reads = list.mock.calls.length;
+    await press(await inDialog("Close"));
+    expect(list.mock.calls.length).toBe(reads + 1);
   });
 });

@@ -61,6 +61,7 @@ export function useParcelDetail(options: ParcelDetailOptions) {
 
   const current = open === "return" ? giveBack : cancel;
   const problem = actionProblem(current.state);
+  const isUnknown = problem?.kind === "unknown";
   const [keptUntil, setKeptUntil] = useState<number | null>(null);
   const keep = useMutation(port.keepPlace, (kept) => setKeptUntil(kept.keptUntil));
   const keepProblem = actionProblem(keep.state);
@@ -107,6 +108,7 @@ export function useParcelDetail(options: ParcelDetailOptions) {
     dialog: {
       open,
       problem,
+      isUnknown,
       isBusy: current.state.kind === "running",
       /** False when the newest copy says the moment for this has passed. */
       isStillPossible: open === "return" ? !!parcel?.canRequestReturn : !!parcel?.canCancel,
@@ -132,9 +134,11 @@ export function useParcelDetail(options: ParcelDetailOptions) {
       close: () => {
         setOpen(null);
         // Only the server can say whether it happened.
-        if (problem?.kind === "unknown") reload();
+        if (isUnknown) reload();
       },
       confirm: () => {
+        // The parcel may have been read again since, and be a newer version by now.
+        if (isUnknown) return void current.again();
         if (!parcel) return;
         const { id, version } = parcel;
         if (open === "return") void giveBack.run({ parcelId: id, version });

@@ -1,6 +1,5 @@
 .page,
 .form,
-.stack,
 .facts {
   display: flex;
   flex-direction: column;
@@ -16,7 +15,6 @@
   gap: var(--el-space-md);
 }
 
-.stack,
 .facts {
   gap: var(--el-space-xs);
 }

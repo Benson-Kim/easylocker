@@ -1,9 +1,10 @@
 "use client";
 
 import { DeleteOutlined, UserOutlined } from "@ant-design/icons";
-import { Button, Input, type InputRef } from "antd";
+import { Input, type InputRef } from "antd";
 import { type RefObject, useEffect, useRef } from "react";
 
+import { DialogActions } from "../../components/DialogActions";
 import { EditConflict } from "../../components/EditConflict";
 import { Field } from "../../components/Field";
 import { Notice } from "../../components/Notice";
@@ -106,12 +107,13 @@ function Invite({ workflow, firstField }: InviteProps) {
       <RoleChoice value={invitation.role} isDisabled={isFixed} onChange={dialog.setInvitedRole} />
       <p>{t("team.invite.noMessage")}</p>
       <Trouble workflow={workflow} />
-      <div className={styles.dialogActions}>
-        <Button type="primary" htmlType="submit" loading={isBusy}>
-          {t(isUnknown ? "parcel.action.checkAgain" : "team.invite.send")}
-        </Button>
-        <Button onClick={dialog.close}>{t("action.close")}</Button>
-      </div>
+      <DialogActions
+        confirm={t("team.invite.send")}
+        keep={t("action.close")}
+        isBusy={isBusy}
+        isUnknown={isUnknown}
+        onClose={dialog.close}
+      />
     </form>
   );
 }
@@ -154,14 +156,15 @@ function ChangeRole({ workflow, safeAction, row }: PartProps & { row: TeamRow })
       <RoleChoice value={role} isDisabled={isBusy || isUnknown} onChange={dialog.setRole} />
       <p>{t(`team.change.${who}.${role}`, { name: row.name })}</p>
       <Trouble workflow={workflow} />
-      <div className={styles.dialogActions}>
-        <Button type="primary" loading={isBusy} onClick={dialog.confirm}>
-          {t(isUnknown ? "parcel.action.checkAgain" : "recipients.save")}
-        </Button>
-        <Button ref={safeAction} onClick={dialog.close}>
-          {t("action.close")}
-        </Button>
-      </div>
+      <DialogActions
+        confirm={t("recipients.save")}
+        keep={t("action.close")}
+        isBusy={isBusy}
+        isUnknown={isUnknown}
+        safeAction={safeAction}
+        onConfirm={dialog.confirm}
+        onClose={dialog.close}
+      />
     </>
   );
 }
@@ -182,19 +185,17 @@ function Remove({ workflow, safeAction, row }: PartProps & { row: TeamRow }) {
         </>
       ) : null}
       <Trouble workflow={workflow} />
-      <div className={styles.dialogActions}>
-        <Button ref={safeAction} type="primary" onClick={dialog.close}>
-          {t(`team.${what}.keep`)}
-        </Button>
-        <Button
-          danger
-          icon={<DeleteOutlined aria-hidden />}
-          loading={isBusy}
-          onClick={dialog.confirm}
-        >
-          {t(isUnknown ? "parcel.action.checkAgain" : `team.${what}.confirm`)}
-        </Button>
-      </div>
+      <DialogActions
+        isDanger
+        confirm={t(`team.${what}.confirm`)}
+        icon={<DeleteOutlined aria-hidden />}
+        keep={t(`team.${what}.keep`)}
+        isBusy={isBusy}
+        isUnknown={isUnknown}
+        safeAction={safeAction}
+        onConfirm={dialog.confirm}
+        onClose={dialog.close}
+      />
     </>
   );
 }
@@ -227,6 +228,7 @@ export function TeamDialog({
       open={isOpen}
       title={title}
       safeAction={asking.kind === "invite" ? firstField : safeAction}
+      isBusy={workflow.dialog.isBusy}
       onClose={close}
       onClosed={onClosed}
     >
