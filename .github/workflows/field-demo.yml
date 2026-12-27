@@ -9,6 +9,7 @@ on:
       - package.json
       - package-lock.json
       - .github/workflows/field-demo.yml
+      - .github/scripts/walk_field_demo.py
   workflow_dispatch:
 
 permissions: {}
@@ -64,7 +65,7 @@ jobs:
       - name: Look at what was built
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
-          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)"
           "$tools/apksigner" verify --print-certs "$apk"
           "$tools/aapt2" dump badging "$apk" | tee "$RUNNER_TEMP/badging.txt" | grep -E "^(package|application-label:|native-code|sdkVersion|targetSdkVersion)"
           grep -q "name='ke.easylocker.field.demo'" "$RUNNER_TEMP/badging.txt"
@@ -80,4 +81,50 @@ jobs:
           name: easylocker-field-demo
           path: ${{ runner.temp }}/apk/easylocker-field-demo.apk
           if-no-files-found: error
+          retention-days: 14
+
+  walk:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      IMAGE: system-images;android-34;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: easylocker-field-demo
+          path: ${{ runner.temp }}/apk
+      - name: Let this user use the processor's own virtual machines
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start a phone of 360 by 640 with Android 14
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null || true
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE"
+          printf 'hw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nhw.keyboard=yes\nhw.ramSize=2048\n' >> "$HOME/.android/avd/phone.avd/config.ini"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.txt" 2>&1 &
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Sign in, pair, close the app and open it again
+        run: |
+          adb install "$RUNNER_TEMP/apk/easylocker-field-demo.apk"
+          adb logcat -c
+          python3 .github/scripts/walk_field_demo.py "$RUNNER_TEMP/pictures"
+      - name: What the phone wrote
+        if: always()
+        run: adb logcat -d -s AndroidRuntime:E ReactNativeJS:V ReactNative:W libc:F DEBUG:F | tail -200
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-of-the-walk
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
           retention-days: 14
