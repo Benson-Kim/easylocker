@@ -14,6 +14,7 @@ const BUSY: ReadonlySet<Route["name"]> = new Set([
   "couldNot",
   "handIn",
   "takeFrom",
+  "loadTrip",
 ]);
 const ROUTES: FrameProps<RiderDesk, Route>["routes"] = {
   records: { name: "records" },

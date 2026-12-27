@@ -53,7 +53,9 @@ export function PassOn(props: PassOnProps) {
   const feel = useFeel();
   const { pendingCount } = useStatus();
   const [parcels] = useState(props.parcels);
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set(props.start));
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(
+    () => new Set(props.start?.slice(0, MOST_ON_A_TICKET)),
+  );
   const [step, setStep] = useState<Step>({ at: "CHOOSE" });
   const [odd, setOdd] = useState<Odd | null>(null);
   const [handoverId] = useState(() => desk.newKey());

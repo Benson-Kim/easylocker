@@ -43,6 +43,8 @@ import { Button } from "../../ui/basics";
 import { Collect } from "./Collect";
 import { CouldNot } from "./CouldNot";
 import { Deliver } from "./Deliver";
+import { AllTrips, HubPage, LoadTripPage, NotStarted, TodaysTrips, TripPage } from "./Trips";
+import type { Day } from "../trips";
 
 const HOUR = 3_600_000;
 const STALE_MS = 12 * HOUR;
@@ -97,7 +99,13 @@ export function Page(props: { readonly route: Route }) {
     case "missing":
       return <MissingPage />;
     case "handIn":
-      return <HandInPage />;
+      return <HandInPage {...route} />;
+    case "trip":
+      return <TripPage tripId={route.tripId} />;
+    case "hub":
+      return <HubPage />;
+    case "loadTrip":
+      return <LoadTripPage {...route} />;
     case "takeFrom":
       return <TakePage {...route} />;
     case "help":
@@ -122,6 +130,12 @@ function useRefused() {
   };
 }
 
+/** With trips, the next stop is one of the trip that is ridden, and not one still at the hub. */
+function nextStopOf(day: Day | null): string | null | undefined {
+  if (day === null) return undefined;
+  return day.current?.stops.find(({ state }) => state === "OPEN")?.jobId ?? null;
+}
+
 function TodayPage() {
   const { desk, go, clock } = useApp();
   const view = useDesk();
@@ -142,6 +156,8 @@ function TodayPage() {
       openVisit={atVisit?.delivery ?? null}
       notSentInList={pendingCount}
       work={view.work}
+      trips={<TodaysTrips />}
+      nextJobId={nextStopOf(view.day)}
       shift={view.shift}
       isOnline={isOnline}
       isStale={lastSync !== null && pendingCount > 0 && clock.nowMs() - lastSync.atMs > STALE_MS}
@@ -193,6 +209,7 @@ function JobsPage() {
   return (
     <JobList
       work={work}
+      trips={<AllTrips />}
       onOpen={({ id }) => go.open({ name: "job", jobId: id })}
       onOffer={({ id }) => go.open({ name: "offer", offerId: id })}
       onRetry={() => desk.wake()}
@@ -346,7 +363,7 @@ function SoonPage(props: { readonly title: Extract<Route, { name: "soon" }>["tit
 }
 
 /** Gives what the rider holds to a shop or a hub. */
-function HandInPage() {
+function HandInPage(props: { readonly parcelIds?: readonly string[] }) {
   const { desk } = useApp();
   const { held } = useDesk();
   const parcels = held.flatMap(({ custody, delivery }) =>
@@ -360,7 +377,8 @@ function HandInPage() {
           },
         ],
   );
-  return <PassOn side="RIDER" myName={desk.rider.name} parcels={parcels} />;
+  const start = props.parcelIds === undefined ? {} : { start: props.parcelIds };
+  return <PassOn side="RIDER" myName={desk.rider.name} parcels={parcels} {...start} />;
 }
 
 function TakePage(props: { readonly ticket?: string }) {
@@ -561,6 +579,7 @@ function EndDayPage() {
       held={held}
       unconfirmed={unconfirmed}
       waiting={pendingCount}
+      trips={<NotStarted />}
       onHandIn={() => go.open({ name: "handIn" })}
       onBack={go.back}
       onEnd={() =>

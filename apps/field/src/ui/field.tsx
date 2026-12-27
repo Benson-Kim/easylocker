@@ -294,6 +294,9 @@ export function SyncLine(props: { readonly words: SyncWords; readonly onPress: (
   );
 }
 
+/** Four names share the width of the phone, and a longer one would run into the next. */
+const LONG_LABEL = 8;
+
 function BottomNav(props: { readonly current: Tab; readonly onOpen: (tab: Tab) => void }) {
   const { t } = useText();
   const { tabs = riderTabs } = Shell.use();
@@ -336,7 +339,11 @@ function BottomNav(props: { readonly current: Tab; readonly onOpen: (tab: Tab) =
             >
               <Icon name={icon} px={22} />
             </View>
-            <Words kind={isCurrent ? "strong" : "body"} most={1.25}>
+            <Words
+              kind={isCurrent ? "strong" : "body"}
+              isCentred
+              most={t(label).length > LONG_LABEL ? 1 : 1.25}
+            >
               {t(label)}
             </Words>
           </Pressable>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useText } from "../i18n/translate";
 import {
@@ -23,6 +23,7 @@ import { firstName } from "./handover";
 
 export function JobList(props: {
   readonly work: Answer<Work> | null;
+  readonly trips?: ReactNode;
   readonly start?: "MINE" | "OFFERS";
   readonly onOpen: (job: Job) => void;
   readonly onOffer: (offer: Offer) => void;
@@ -49,6 +50,7 @@ export function JobList(props: {
                 { value: "OFFERS", label: t("jobs.offers", { n: offers.length }) },
               ]}
             />
+            {side === "MINE" && props.trips}
             {side === "MINE" &&
               jobs.map((job) => (
                 <Row

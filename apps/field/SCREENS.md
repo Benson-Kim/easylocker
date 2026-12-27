@@ -104,6 +104,27 @@ The tasks of a shop, against the steps on the drawings:
 
 The scan before the code stays. It is what keeps the wrong box from being given with the right code.
 
+## Several trips in one day
+
+A trip is one load from a hub and the stops it serves. What is loaded and what is done comes from the records of this phone. No press begins or ends a trip. `src/rider/trips.ts` has the rules.
+
+| Case                                                   | What the person sees                                                                                                       | Proof                                        |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| The day begins, or a trip is under way                 | "Now: trip 1 of 3" and "Next: trip 2" with its parcels, stops, hub and time, from the first minute on                      | the trip that is ridden and the next one     |
+| Back at the hub                                        | One page. What is still in the bag comes first, then "Load trip 2". The trip begins with the first parcel                  | back at the hub                              |
+| A parcel is left over from trip one                    | Hand it in, or let it ride along. It never makes trip two look begun, and it is asked about again                          | a parcel from the first trip rides along     |
+| Not all of the load is scanned                         | How many stay at the hub, their last five digits, and the hub's next square                                                | what is not scanned stays at the hub         |
+| The load does not fit the box                          | "It fits", "it just fits" or "more than your box holds", as planned. Without a plan the app says that nobody worked it out | `trip-too-much`, `hub-load-unknown`          |
+| A trip comes while the phone is offline                | "Trip 2 is new", as soon as there is network, also after a restart, until it is read                                       | a trip that comes while the phone is offline |
+| A trip changes while the phone is offline              | How many parcels came and went. If none, look at the stops and the time                                                    | a trip that was changed                      |
+| A trip is cancelled while the phone is offline         | Do not load it. What is in the bag already goes back to the hub. A trip that is no longer sent counts as cancelled         | a trip that is cancelled                     |
+| All stops of a trip went to someone else               | There is nothing to load, and the one after it is next                                                                     | a trip that lost all its stops               |
+| No network                                             | The day as it was last heard, with its time                                                                                | without network the day is still there       |
+| The next load is taken before the first trip has ended | It is possible, and the page says how many stops are still open                                                            | `trip-next`                                  |
+| The rider stops early and trip two is not started      | "1 trip is not started", with a way to give it back. Where that is not possible: nobody has been told, call                | a rider who stops early, where a trip cannot |
+| A stop is closed on arrival                            | Three presses. It is on record, the trip goes on, and the parcel is left over at the end                                   | a stop that is closed on arrival             |
+| The server plans no trips                              | One list of jobs, as before                                                                                                | all other tests of the rider                 |
+
 ## At a shop: who is on duty
 
 One phone, several people. The name decides whose press a record was. It stays on the phone, because the server has no place for it yet.

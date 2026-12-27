@@ -9,6 +9,10 @@ import * as jobs from "../src/screens/jobs";
 import * as me from "../src/screens/me";
 import * as pay from "../src/screens/payment";
 import * as records from "../src/screens/records";
+import * as hand from "../src/screens/handOff";
+import * as trip from "../src/screens/trips";
+import { dayOf, type SeenTrip, type TripNow } from "../src/rider/trips";
+import { COMING, squareOf } from "./sample/shop";
 import * as scan from "../src/screens/scan";
 import * as start from "../src/screens/start";
 import * as not from "../src/screens/waiting";
@@ -16,7 +20,7 @@ import { answered, NOT_AVAILABLE } from "../src/work/answer";
 import type { Custody } from "../src/work/parcelBook";
 import type { Visit } from "../src/work/visits";
 import { shopStates } from "./shopStates";
-import { at, brian, njeri, NOW, notices, offer, peter, RIDER, shift } from "./sample/work";
+import { at, brian, njeri, NOW, notices, offer, peter, RIDER, shift, trips } from "./sample/work";
 
 const no = () => undefined;
 const MINUTE = 60_000;
@@ -332,6 +336,43 @@ const codeStep = {
   onChangePhone: no,
 };
 const pairing = { name: RIDER.name, isAgain: false, onPair: no, onNotThis: no };
+
+const tripDay = dayOf(trips, {
+  held: [custody("p-brian"), custody("p-peter")],
+  toGive: [],
+  gone: [],
+});
+const seenTrip = (number: number): SeenTrip => ({
+  id: `trip-${number}`,
+  number,
+  version: 1,
+  isCancelled: false,
+  parcelIds: ["a", "b", "c"],
+});
+const oneTrip = {
+  of: 2,
+  current: tripDay.current,
+  onStop: no,
+  onLoad: no,
+  onBack: no,
+} as const;
+const hub = {
+  leftOver: [],
+  next: tripDay.next,
+  onHandIn: no,
+  onAlong: no,
+  onLoad: no,
+  onEnd: no,
+  onBack: no,
+} as const;
+const ending = {
+  held: [],
+  unconfirmed: [],
+  waiting: 0,
+  onEnd: no,
+  onHandIn: no,
+  onBack: no,
+} as const;
 
 export interface State {
   readonly frame: string;
@@ -1328,6 +1369,78 @@ export const states: Readonly<Record<string, State>> = {
   "help-ill": s("new", () => <me.Help kind="ILL" held={[]} onKind={no} on999={no} onBack={no} />),
   "help-breakdown": s("new", () => (
     <me.Help kind="BREAKDOWN" held={bag} onKind={no} on999={no} onBack={no} />
+  )),
+  "trip-today": s("new", () => (
+    <home.Today
+      {...today}
+      nextJobId={null}
+      trips={
+        <>
+          <trip.TripNewsList
+            news={[
+              { kind: "ADDED", trip: seenTrip(3) },
+              { kind: "CHANGED", trip: seenTrip(2), more: 2, fewer: 1 },
+              { kind: "CANCELLED", trip: seenTrip(1), inBag: 2 },
+            ]}
+            onSeen={no}
+          />
+          <trip.TripsToday {...tripDay} leftOver={0} onTrip={no} onHub={no} />
+        </>
+      }
+    />
+  )),
+  "trip-today-hub": s("new", () => (
+    <home.Today
+      {...today}
+      nextJobId={null}
+      trips={<trip.TripsToday {...tripDay} current={null} leftOver={1} onTrip={no} onHub={no} />}
+    />
+  )),
+  "trip-list": s("new", () => (
+    <jobs.JobList
+      work={answered({ jobs: [brian, peter], offers: [], blocked: null }, NOW)}
+      trips={<trip.TripList trips={tripDay.trips} onTrip={no} />}
+      onOpen={no}
+      onOffer={no}
+      onRetry={no}
+    />
+  )),
+  "trip-now": s("new", () => (
+    <trip.OneTrip {...oneTrip} trip={tripDay.trips[0] as TripNow} current={null} />
+  )),
+  "trip-next": s("new", () => <trip.OneTrip {...oneTrip} trip={tripDay.trips[1] as TripNow} />),
+  "trip-too-much": s("new", () => (
+    <trip.OneTrip
+      {...oneTrip}
+      trip={{ ...(tripDay.trips[1] as TripNow), fit: "TOO_MUCH" }}
+      current={null}
+    />
+  )),
+  "hub-left-over": s("new", () => (
+    <trip.BackAtHub {...hub} leftOver={[{ parcelId: "p", number: "4821664055237" }]} />
+  )),
+  "hub-load": s("new", () => <trip.BackAtHub {...hub} />),
+  "hub-load-unknown": s("new", () => (
+    <trip.BackAtHub {...hub} next={{ ...(tripDay.trips[1] as TripNow), fit: null }} />
+  )),
+  "hub-nothing": s("new", () => <trip.BackAtHub {...hub} next={null} />),
+  "hub-loaded": s("new", () => (
+    <hand.TookThem
+      side="RIDER"
+      from="Thika hub"
+      parcels={COMING.slice(0, 2)}
+      square={squareOf({ step: "TAKEN" })}
+      isSent
+      footer={null}
+    >
+      <trip.LoadedTrip trip={2} missing={COMING.slice(2)} others={COMING.slice(0, 1)} />
+    </hand.TookThem>
+  )),
+  "e1-trip-not-started": s("new", () => (
+    <me.EndDay {...ending} trips={<trip.TripsNotStarted trips={1} state="ASK" onGive={no} />} />
+  )),
+  "e1-trip-nobody": s("new", () => (
+    <me.EndDay {...ending} trips={<trip.TripsNotStarted trips={1} state="NOBODY" onGive={no} />} />
   )),
   ...forShop(shopStates),
 };

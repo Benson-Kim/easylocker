@@ -28,7 +28,11 @@ export type Route =
     }
   | { readonly name: "job"; readonly jobId: string }
   | { readonly name: "offer"; readonly offerId: string }
-  | { readonly name: "shift" | "endDay" | "missing" | "handIn" }
+  | { readonly name: "shift" | "endDay" | "missing" | "hub" }
+  | { readonly name: "handIn"; readonly parcelIds?: readonly string[] }
+  | { readonly name: "trip"; readonly tripId: string }
+  /** `round` counts the squares of a load that is too large for one. */
+  | { readonly name: "loadTrip"; readonly tripId: string; readonly round?: number }
   /** `ticket` is a square that was scanned before the page opened. */
   | { readonly name: "takeFrom"; readonly ticket?: string }
   | { readonly name: "help"; readonly kind: HelpKind | null }

@@ -12,6 +12,7 @@ import { scan } from "./scan";
 import { shop } from "./shop";
 import { shopHandOffs } from "./shopHandOffs";
 import { start } from "./start";
+import { trips } from "./trips";
 import { waiting } from "./waiting";
 
 /** Swahili here is a draft until a native speaker has read it. */
@@ -30,6 +31,7 @@ export const messages = {
   ...shop,
   ...handOut,
   ...closing,
+  ...trips,
   ...shopHandOffs,
 } as const;
 

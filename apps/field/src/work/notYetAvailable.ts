@@ -5,7 +5,7 @@ const none = async () => NOT_AVAILABLE;
 
 /** Used by the real app until the server has these operations. */
 export const notYetAvailable: ServerWork = {
-  jobs: { work: none, accept: none, decline: none, giveBack: none },
+  jobs: { work: none, accept: none, decline: none, giveBack: none, giveTripBack: none },
   shift: { read: none, step: none },
   notices: { list: none },
   tell: { mySide: none, missing: none, alarm: none, copyOfMyRecords: none },

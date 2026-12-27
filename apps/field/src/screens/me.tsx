@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { type Language, useText } from "../i18n/translate";
 import {
@@ -232,6 +232,8 @@ export function EndDay(props: {
   readonly unconfirmed: readonly Held[];
   readonly waiting: number;
   readonly onEnd: () => unknown;
+  /** What was planned and will not be ridden. */
+  readonly trips?: ReactNode;
   readonly onHandIn: () => void;
   readonly onBack: () => void;
 }) {
@@ -291,6 +293,7 @@ export function EndDay(props: {
           {t("end.waiting.line")}
         </Notice>
       )}
+      {props.trips}
       {held.map((item) => {
         const { custody, delivery } = item;
         const stays = tonight.has(custody.parcelId);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useText } from "../i18n/translate";
 import { Button, Card, Notice, Points, Row, Tag, Words } from "../ui/basics";
@@ -33,6 +33,10 @@ export interface TodayProps {
   readonly openVisit: Delivery | null;
   readonly notSentInList: number;
   readonly work: Answer<Work> | null;
+  /** The trips of the day, when they are planned. */
+  readonly trips?: ReactNode;
+  /** The stop to show as the next one. Left out without trips: then it is the first job. */
+  readonly nextJobId?: string | null | undefined;
   readonly shift: Answer<Shift> | null;
   readonly isOnline: boolean;
   readonly isStale: boolean;
@@ -119,6 +123,7 @@ export function Today(props: TodayProps) {
           </>
         </Notice>
       )}
+      {props.trips}
       {held === null ? (
         <Notice tone="neutral" icon="sync" title={t("today.reading")} />
       ) : (
@@ -136,11 +141,13 @@ export function Today(props: TodayProps) {
       )}
       <Fetched answer={work} missing={t("jobs.missing")} onRetry={props.onRetry}>
         {({ jobs, blocked }) => {
-          const [next, ...more] = jobs;
+          const { nextJobId } = props;
+          const next = nextJobId === undefined ? jobs[0] : jobs.find(({ id }) => id === nextJobId);
+          const more = jobs.filter((job) => job !== next);
           return (
             <>
               {blocked !== null && <Blocked paper={blocked.paper} since={when(blocked.sinceMs)} />}
-              {next === undefined ? (
+              {next === undefined && jobs.length > 0 ? null : next === undefined ? (
                 <Notice tone="neutral" icon="info" title={t("jobs.none")}>
                   {t("jobs.none.line")}
                 </Notice>

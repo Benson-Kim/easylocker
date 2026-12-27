@@ -101,6 +101,10 @@ export async function readPlace(
   });
 }
 
+const END_OF_DAY = 24 * 60;
+/** Midnight as a closing time is the end of the day, not its beginning. */
+const closing = (clock: string) => minutes(clock) || END_OF_DAY;
+
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 type Hours = ScheduleView["schedule"]["weekly"][number]["hours"];
 
@@ -110,7 +114,7 @@ const spanOf = (hours: readonly Hours[]): OpenDay | null =>
     ? null
     : {
         opens: Math.min(...hours.map(({ opens }) => minutes(opens))),
-        closes: Math.max(...hours.map(({ closes }) => minutes(closes))),
+        closes: Math.max(...hours.map(({ closes }) => closing(closes))),
       };
 
 function hoursOf({ schedule }: ScheduleView): Pick<PlaceState, "week" | "special"> {

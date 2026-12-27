@@ -5,7 +5,8 @@ import type { KnownParcel } from "../server/fetchCodes";
 import type { Person } from "../server/session";
 import { type Answer, answered } from "../work/answer";
 import type { Book, Custody } from "../work/parcelBook";
-import type { Job, JobParcel, Shift, Work } from "../work/ports";
+import type { Job, JobParcel, Shift, Trip, Work } from "../work/ports";
+import { type Day, dayOf, type SeenTrip, seenNow, tripNews, type TripNews } from "./trips";
 import { type EarlyReason, type Visit, Visits } from "../work/visits";
 
 export interface RiderView extends WorkView {
@@ -19,6 +20,9 @@ export interface RiderView extends WorkView {
   readonly work: Answer<Work> | null;
   readonly shift: Answer<Shift> | null;
   readonly time: WorkTime;
+  /** Null while no trips are planned for this rider. */
+  readonly day: Day | null;
+  readonly tripNews: readonly TripNews[];
 }
 
 const NOTHING_YET: RiderView = {
@@ -33,11 +37,14 @@ const NOTHING_YET: RiderView = {
   work: null,
   shift: null,
   time: { startedAtMs: null, breakSinceMs: null },
+  day: null,
+  tripNews: [],
 };
 
 const TIME = "work_time";
 const WORK = "work";
 const OWN_JOBS = "own_jobs";
+const TRIPS_SEEN = "trips_seen";
 
 type KnownWork = Extract<Answer<Work>, { readonly state: "OK" }>;
 
@@ -59,6 +66,11 @@ export class RiderDesk extends WorkDesk<RiderView> {
     await this.refresh();
   }
 
+  hasJob(jobId: string): boolean {
+    const { work } = this.view;
+    return work?.state === "OK" && work.value.jobs.some(({ id }) => id === jobId);
+  }
+
   jobOf(parcelId: string): Job | null {
     const { work } = this.view;
     if (work?.state !== "OK") return null;
@@ -74,10 +86,37 @@ export class RiderDesk extends WorkDesk<RiderView> {
     );
     const time = await this.options.records.read<WorkTime>("app_state", TIME);
     return {
+      ...(await this.trips(book)),
       ...this.placed(book),
       visits: await this.visits.allOpen(),
       time: time ?? NOTHING_YET.time,
     };
+  }
+
+  private async trips(book: Book): Promise<Pick<RiderView, "day" | "tripNews">> {
+    const { work } = this.view;
+    const trips = work?.state === "OK" ? work.value.trips : undefined;
+    if (trips === undefined) return { day: null, tripNews: [] };
+    const { records } = this.options;
+    const kept = await records.read<{ seen: readonly SeenTrip[] }>("app_state", TRIPS_SEEN);
+    if (kept === null) await this.keepSeen(trips);
+    const isIn = (list: readonly Custody[]) => (parcelId: string) =>
+      list.some((one) => one.parcelId === parcelId);
+    const gone = [...book.given, ...book.unconfirmed];
+    const news = tripNews(kept?.seen ?? null, trips, isIn(book.held), isIn(gone));
+    const phone = { held: book.held, toGive: book.toGive, gone };
+    return { day: trips.length === 0 ? null : dayOf(trips, phone), tripNews: news };
+  }
+
+  /** The rider has read what changed. Until then it is said on Today, also after a restart. */
+  async readTripNews(): Promise<void> {
+    const { work } = this.view;
+    if (work?.state === "OK") await this.keepSeen(work.value.trips ?? []);
+    await this.refresh();
+  }
+
+  private keepSeen(trips: readonly Trip[]): Promise<void> {
+    return this.options.records.write("app_state", TRIPS_SEEN, { seen: seenNow(trips) });
   }
 
   protected async loadOwn(): Promise<void> {
@@ -89,7 +128,8 @@ export class RiderDesk extends WorkDesk<RiderView> {
   }
 
   protected listedNumbers(): readonly KnownParcel[] {
-    return this.jobParcels();
+    const { work } = this.view;
+    return work?.state === "OK" ? this.partsOf(work.value) : [];
   }
 
   private async loadWork(): Promise<void> {
@@ -98,7 +138,7 @@ export class RiderDesk extends WorkDesk<RiderView> {
     if (work.state === "OK") {
       await this.keepOwnJobs(work.value.jobs).catch(() => undefined);
       await records.write("app_state", WORK, work).catch(() => undefined);
-      await this.learn(work.value.jobs.flatMap(({ parcels }) => parcels)).catch(() => undefined);
+      await this.learn(this.partsOf(work.value)).catch(() => undefined);
       return this.update({ work });
     }
     const kept =
@@ -127,6 +167,11 @@ export class RiderDesk extends WorkDesk<RiderView> {
     );
     this.ownJobs = [...new Map(gone.map((job) => [job.id, job])).values()];
     await records.write("app_state", OWN_JOBS, { jobs: this.ownJobs });
+  }
+
+  private partsOf({ jobs, trips = [] }: Work): readonly KnownParcel[] {
+    const stops = trips.flatMap((trip) => trip.stops);
+    return [...jobs, ...stops].flatMap(({ parcels }) => parcels);
   }
 
   private async loadShift(): Promise<void> {

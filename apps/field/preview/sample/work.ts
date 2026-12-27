@@ -2,7 +2,16 @@ import type { Position } from "../../src/offline/wire/payloads";
 import { notYetAvailable } from "../../src/work/notYetAvailable";
 import { answered, NOT_AVAILABLE } from "../../src/work/answer";
 import type { Person } from "../../src/server/session";
-import type { Job, JobParcel, Notice, Offer, ServerWork, Shift } from "../../src/work/ports";
+import type {
+  Job,
+  JobParcel,
+  Notice,
+  Offer,
+  ServerWork,
+  Shift,
+  Trip,
+  TripStop,
+} from "../../src/work/ports";
 
 /** Thursday 24 December 2026, 14:12 in Nairobi. */
 export const NOW = Date.UTC(2026, 11, 24, 11, 12);
@@ -89,6 +98,56 @@ export const njeri: Job = {
   payToSeller: null,
 };
 
+const stop = (job: Job, more: Partial<TripStop> = {}): TripStop => ({
+  jobId: job.id,
+  person: job.person,
+  area: job.place.name,
+  byMs: job.byMs,
+  parcels: job.parcels.map(({ parcelId, trackingNumber }) => ({ parcelId, trackingNumber })),
+  isDone: false,
+  ...more,
+});
+
+/** The first load is in the bag. The second one waits at the hub. */
+export const trips: readonly Trip[] = [
+  {
+    id: "trip-1",
+    number: 1,
+    version: 1,
+    from: "Thika hub",
+    leaveByMs: at(11),
+    isCancelled: false,
+    stops: [stop(brian), stop(peter)],
+    fit: "FITS",
+  },
+  {
+    id: "trip-2",
+    number: 2,
+    version: 1,
+    from: "Thika hub",
+    leaveByMs: at(16, 30),
+    isCancelled: false,
+    stops: [
+      stop(brian, {
+        jobId: "job-halima",
+        person: "Halima Yusuf",
+        area: "Makongeni",
+        parcels: [{ parcelId: "p-dress", trackingNumber: "4821709364412" }],
+      }),
+      stop(peter, {
+        jobId: "job-lucy",
+        person: "Lucy Atieno",
+        area: "Kiganjo",
+        parcels: [
+          { parcelId: "p-cloth", trackingNumber: "4820331649520" },
+          { parcelId: "p-shoes", trackingNumber: "4819883402760" },
+        ],
+      }),
+    ],
+    fit: "TIGHT",
+  },
+];
+
 export const offer: Offer = {
   id: "offer-1",
   job: { ...brian, id: "job-new" },
@@ -140,6 +199,7 @@ export function sampleServer(nowMs: () => number): ServerWork {
       work: async () => answered({ jobs, offers: [offer], blocked: null }, nowMs()),
       accept: async () => answered("YOURS", nowMs()),
       decline: async () => answered(true, nowMs()),
+      giveTripBack: async () => answered(true, nowMs()),
       giveBack: async () => answered(true, nowMs()),
     },
     shift: {

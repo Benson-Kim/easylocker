@@ -1,6 +1,7 @@
 import type { ParcelSize } from "@easylocker/rules";
 
 import type { Position } from "../offline/wire/payloads";
+import type { KnownParcel } from "../server/fetchCodes";
 import type { Answer } from "./answer";
 import type { ShopPort } from "./shopPorts";
 
@@ -44,6 +45,32 @@ export interface Job {
     | null;
 }
 
+/** One stop of a trip. It stays on the trip after its job has ended, so that the day adds up. */
+export interface TripStop {
+  readonly jobId: string;
+  readonly person: string;
+  readonly area: string;
+  readonly byMs: number | null;
+  readonly parcels: readonly KnownParcel[];
+  /** The server has heard that it is over, also from another phone. */
+  readonly isDone: boolean;
+}
+
+/** One load that leaves a hub. A rider can have several in a day, one after the other. */
+export interface Trip {
+  readonly id: string;
+  /** Its place in the day: 1, 2, 3. */
+  readonly number: number;
+  /** Grows with every change, so that a phone that was offline knows that something is new. */
+  readonly version: number;
+  readonly from: string;
+  readonly leaveByMs: number | null;
+  readonly isCancelled: boolean;
+  readonly stops: readonly TripStop[];
+  /** Whoever plans the load knows the box and the parcels. Null when nobody has worked it out. */
+  readonly fit: "FITS" | "TIGHT" | "TOO_MUCH" | null;
+}
+
 export interface Offer {
   readonly id: string;
   readonly job: Job;
@@ -62,6 +89,8 @@ export type DeclineReason = "VEHICLE" | "ILL" | "TOO_FAR" | "DOES_NOT_FIT" | "OT
 export interface Work {
   readonly jobs: readonly Job[];
   readonly offers: readonly Offer[];
+  /** Left out by a server that plans no trips. Then the day is one list of jobs. */
+  readonly trips?: readonly Trip[];
   /** Why no new job may be taken, such as a paper that ran out. */
   readonly blocked: { readonly paper: string; readonly sinceMs: number } | null;
 }
@@ -70,6 +99,8 @@ export interface JobsPort {
   work(): Promise<Answer<Work>>;
   accept(offerId: string, idempotencyKey: string): Promise<Answer<OfferAnswer>>;
   decline(offerId: string, idempotencyKey: string): Promise<Answer<true>>;
+  /** Says that this trip will not be ridden today, so that someone else gets it. */
+  giveTripBack(tripId: string, key: string): Promise<Answer<true>>;
   giveBack(jobId: string, reason: DeclineReason, idempotencyKey: string): Promise<Answer<true>>;
 }
 
