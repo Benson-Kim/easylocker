@@ -109,3 +109,22 @@ test("without a network it can still be printed, and an old one says how old", a
   open();
   expect(await screen.findByText(/This is 2 days old/)).toBeTruthy();
 });
+
+test.each([
+  ["Achieng", "Kapsoya, Blue gate", null],
+  ["Achieng Odhiambo", "Eldoret CBD, Shop 4, Zion Mall, Uganda Road", "long"],
+  ["Achieng Odhiambo", "past the church, ".repeat(40), "longest"],
+])(
+  "an address for %s that needs more room is printed smaller, not on a second label",
+  async (name, where, crowding) => {
+    load.mockResolvedValue(
+      parcel({
+        recipient: { name, phone: "+254712000419" },
+        destination: { kind: "DOOR", words: where },
+      }),
+    );
+    open();
+    const label = await screen.findByRole("article");
+    expect(label.getAttribute("data-crowding")).toBe(crowding);
+  },
+);

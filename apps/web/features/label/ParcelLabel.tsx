@@ -6,7 +6,7 @@ import type { Ref } from "react";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { color } from "../../theme/tokens";
 import styles from "./Label.module.css";
-import type { LabelWords, Paper } from "./model";
+import { crowding, type LabelWords, type Paper } from "./model";
 
 const SQUARE = 220;
 
@@ -23,6 +23,7 @@ export function ParcelLabel({ words, paper, ref }: ParcelLabelProps) {
     <article
       ref={ref}
       data-print={paper}
+      data-crowding={crowding(words) ?? undefined}
       className={styles.label}
       aria-label={t("label.of", { code: words.code })}
     >

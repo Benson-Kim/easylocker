@@ -85,3 +85,38 @@
   border-color: var(--el-color-ink);
   box-shadow: inset 0 0 0 var(--el-measure-edge) var(--el-color-ink);
 }
+
+/*
+ * A small label has room for a short address only. On two labels, the one with the address has no
+ * code on it, so a long address is printed smaller instead. The code stays large enough to scan.
+ */
+@media print {
+  .label[data-print="a6"][data-crowding] {
+    gap: 2mm;
+    padding: 3mm;
+    font-size: 11pt;
+    line-height: 1.25;
+  }
+
+  .label[data-print="a6"][data-crowding] .square > * {
+    width: 42mm !important;
+    height: 42mm !important;
+  }
+
+  .label[data-print="a6"][data-crowding] .square canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  .label[data-print="a6"][data-crowding="longest"] {
+    gap: 1mm;
+    padding: 2mm;
+    font-size: 8pt;
+    line-height: 1.2;
+  }
+
+  .label[data-print="a6"][data-crowding="longest"] .square > * {
+    width: 34mm !important;
+    height: 34mm !important;
+  }
+}

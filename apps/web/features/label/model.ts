@@ -18,6 +18,16 @@ export interface LabelWords {
   size: string;
 }
 
+/** More than this and a small label needs smaller print to stay in one piece. In characters. */
+const LONG = 40;
+const LONGEST = 300;
+
+export function crowding({ recipient, destination }: LabelWords): "long" | "longest" | null {
+  const length = recipient.length + destination.length;
+  if (length > LONGEST) return "longest";
+  return length > LONG ? "long" : null;
+}
+
 /**
  * One digit fewer than a recipient types beside the collection code, so a label gives away neither
  * half of what opens a parcel.
