@@ -23,7 +23,7 @@ _TEXTS = {
         " be used for your account. Try another address or contact support."
     ),
     Notice.TILL_CHANGED: (
-        "The till number your buyers pay on delivery was set or changed in EasyLocker. If you do"
-        " not know about this, contact support now."
+        "The till or Pochi number your buyers pay on delivery was set or changed in EasyLocker."
+        " If you do not know about this, contact support now."
     ),
 }

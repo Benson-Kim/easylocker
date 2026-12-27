@@ -255,7 +255,8 @@ def book(
     """Refused with `price_changed` when the price moved: `details` then holds the new quote_id
     and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when
     the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was
-    told that too often. Refused with `till_needed` when the seller has no till on file yet.
+    told that too often. Refused with `till_needed` when the seller has no
+    till or Pochi number on file yet.
 
     A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and
     `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the

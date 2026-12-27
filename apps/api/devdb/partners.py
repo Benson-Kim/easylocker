@@ -38,6 +38,7 @@ def stand_ins(fakes: FakePartners) -> ParcelPartners:
         codes=_always(fakes.codes),
         visit_rules=_always(fakes.visit_rules),
         arrivals=_always(fakes.arrivals),
+        outages=PARCEL_PARTNERS.outages,
     )
 
 

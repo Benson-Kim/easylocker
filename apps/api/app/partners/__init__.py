@@ -15,12 +15,18 @@ from app.features.capacity.wiring import capacity_commands
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.wiring import DeviceRegistry
 from app.features.parcels.wiring import ParcelPartners
-from app.features.pay_on_delivery.wiring import TillPartners, claiming
+from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.partners.booking import BookableQuotes
 from app.partners.custody import ParcelFacts, ParcelsForCustody
-from app.partners.devices import AnsweredBySellers, RegisteredDevices, sender_of
+from app.partners.devices import (
+    AnsweredBySellers,
+    RegisteredDevices,
+    asks_what_is_paid,
+    sender_of,
+    speaks_for,
+)
 from app.partners.not_built import NoCompartments, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
@@ -38,7 +44,7 @@ from app.partners.payments import (
     PaymentsOnDelivery,
     StandingOfPayments,
 )
-from app.partners.places import DirectoryOfPlaces, HeldPlaces, OccupiedPlaces
+from app.partners.places import DirectoryOfPlaces, HeldPlaces, OccupiedPlaces, OutagesOfPlaces
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
 from app.partners.watching import LockedCodes, WatchedParcels
@@ -62,8 +68,10 @@ PARCEL_PARTNERS = ParcelPartners(
     codes=LockedCodes,
     visit_rules=VisitsFromSettings,
     arrivals=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
+    outages=OutagesOfPlaces,
 )
-TILL_PARTNERS = TillPartners(administrators=AdministratorsOfSellers)
+PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
+COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)
 
 PARCEL_FACTS = ParcelFacts(
     payments=KnownPayments,

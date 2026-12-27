@@ -1,10 +1,10 @@
 # Pay on delivery: design
 
-A recipient can pay the seller when they get the parcel. The money goes to the seller's own till (ADR 0003). We write down what is owed and what the seller said about it. We never hold it, count it or move it, so nothing here creates a payment.
+A recipient can pay the seller when they get the parcel. The money goes to the seller's own till or Pochi number (ADR 0003). We write down what is owed and what the seller said about it. We never hold it, count it or move it, so nothing here creates a payment.
 
 ## The record
 
-One `cod_record` for each parcel that expects an amount, written in the transaction of the booking. The payee is the till as it was then. A later change of till does not touch it.
+One `cod_record` for each parcel that expects an amount, written in the transaction of the booking. The payee is the seller's as it was then. A later change does not touch it.
 
 | Command | From | To | Who |
 |---|---|---|---|
@@ -58,24 +58,30 @@ It opens when anybody said that it was paid, whatever the seller answered: a sel
 
 Before that, a seller who cancels or asks for the parcel back has to answer an open claim (`answer_payment_first`), and to promise the money back when they have it (`will_pay_back`, else `pay_back_first`). When our own staff send it back they promise nothing: it opens all the same.
 
-## The till
+## Where buyers pay
 
-`PUT /pay-on-delivery/till`. Whoever changes it gets the money of every later booking, so:
+A till or a Pochi la Biashara number, with `PUT /pay-on-delivery/till`. Whoever changes it gets the money of every later booking, so:
 
 - only an administrator of the seller can, and our own staff cannot;
 - they must have signed in within the last 15 minutes, else `proof_needed`;
 - every administrator gets a message on their own phone;
-- the audit trail keeps who, when, and the last two digits before and after.
+- the audit trail keeps who, when, the kind, and the last two digits before and after.
 
 Only the form is checked: 5 to 7 digits, not starting with 0. Nobody checks that the till exists or whose it is, and no text says so. The form comes from what tills look like today. No document of the provider confirms it.
 
-A till can be replaced and not taken away.
+Pochi la Biashara takes business payments on a phone number. Nobody outside the provider can look up whether a number has it. So the seller has to say it (`is_pochi`, else `pochi_not_declared`), and a phone number typed as a till stays refused. An ordinary personal number is not taken: a payment to it is a private transfer, and the payer sees no sign that it is a business. A PayBill needs an account number for each payment, which nothing here gives.
+
+A Pochi number is somebody's phone number. It is in no log, event or audit entry. The seller and our staff see its last two digits. All of it is shown in one place, `POST /pay-on-delivery/pay-to`: a counter's phone or a rider's asks with its own signature, and hears the amount, the number and the name for a parcel it holds and may now give to its recipient. Anything else is `not_found`. Once the buyer says they paid, the answer has no payee, so nobody pays twice.
+
+`registered_name` is the name the payer sees in M-Pesa, typed by the seller. The buyer compares the two. We never checked it, and every text has to say so. It holds no link and no phone number, so it cannot lead a buyer to another account. It is needed with Pochi. A till can still be set without it, because the seller web of the previous release does not ask.
+
+The payee can be replaced and not taken away.
 
 ## Rules
 
 | Rule | Held by |
 |---|---|
-| Pay on delivery needs a till | `BookParcel`, refused with `till_needed` |
+| Pay on delivery needs a till or a Pochi number | `BookParcel`, refused with `till_needed` |
 | One record for a parcel | Unique `parcel_id` |
 | No field device confirms | No event kind for it. `Answering` takes a person only |
 | A seller answers only for their own parcels (I41) | `PayOnDeliveryPolicy`, and a scope on every read and write |

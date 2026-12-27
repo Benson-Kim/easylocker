@@ -96,6 +96,8 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I86 | Whoever registered a seller does not let it in | `Organisation.decide` | `test_whoever_registered_a_seller_does_not_also_let_it_in` | P09 |
 | I87 | A parcel that nothing happens to, and a recipient whose code is locked, become a task with a last day, until it is over | `Alerts.standing_still`, `Alerts.code_locked`; one open task of a kind for a parcel (partial unique index) | `test_a_parcel_that_stands_still_becomes_a_task_once_and_again`, `test_every_state_that_can_last_has_a_limit`, `test_a_locked_code_reaches_the_buyer_and_support_within_the_hour`, `test_whoever_types_wrong_codes_does_not_hold_a_shelf_for_ever` | P37 |
 | I82 | A parcel on its way back never waits for its recipient | `is_arrival` and `_landed` look at the open return leg | `test_a_parcel_going_back_is_not_announced_to_the_buyer_when_it_reaches_the_shop` | P18 |
+| I88 | Nobody loses time to collect by a place that could not be relied on, and none gets it twice | `location_outage`; `Expiring` refuses while one is owed; `PlaceOutages.ended` | `test_a_fault_costs_the_recipient_no_time`, `test_the_time_is_given_back_once`, `test_a_second_fault_before_the_time_came_back_loses_nothing` | P13 |
+| I89 | A Pochi number is shown in full only to the device of whoever is about to give that parcel to its buyer | `payment_at_the_counter`; `Payee.public_number` | `test_only_who_is_about_to_hand_it_over_sees_where_to_pay`, `test_everyone_in_charge_hears_of_it_and_no_trail_holds_the_number` | P29 |
 
 ## Pilot rules
 

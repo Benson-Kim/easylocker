@@ -218,10 +218,10 @@ class FakePayments:
     till: str | None = "55501"
     statuses: dict[UUID, PayOnDeliveryStatus] = field(default_factory=dict)
 
-    def payee_of(self, seller_id: UUID) -> str | None:
-        return self.till
+    def has_payee(self, seller_id: UUID) -> bool:
+        return self.till is not None
 
-    def expect(self, record: ParcelRecord, payee: str) -> None:
+    def expect(self, record: ParcelRecord) -> None:
         self.statuses[UUID(record.id)] = "EXPECTED"
 
     def of(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, PayOnDeliveryStatus]:

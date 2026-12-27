@@ -9,7 +9,7 @@ from app.features.identity.queries import holders_of
 from app.features.identity.wiring import phone_of, signed_in_recently, tell_till_changed
 from app.features.parcels.domain.facts import PaymentFacts, PayOnDeliveryStatus
 from app.features.parcels.domain.record import ParcelRecord
-from app.features.pay_on_delivery.queries import has_till, payments_of, till_of
+from app.features.pay_on_delivery.queries import has_payee, payee_of, payments_of
 from app.features.pay_on_delivery.wiring import expecting
 from app.shared.access import Permission
 from app.shared.money import Money
@@ -46,16 +46,16 @@ class PaymentsOnDelivery:
     def __init__(self, uow: UnitOfWork) -> None:
         self._uow = uow
 
-    def payee_of(self, seller_id: UUID) -> str | None:
-        return till_of(self._uow.session, seller_id)
+    def has_payee(self, seller_id: UUID) -> bool:
+        return has_payee(self._uow.session, seller_id)
 
-    def expect(self, record: ParcelRecord, payee: str) -> None:
-        amount = record.expected_on_delivery
+    def expect(self, record: ParcelRecord) -> None:
+        amount, seller_id = record.expected_on_delivery, UUID(record.seller_organisation_id)
         expecting(self._uow).expect(
             UUID(record.id),
-            UUID(record.seller_organisation_id),
+            seller_id,
             Money(amount.amount, amount.currency),
-            payee,
+            payee_of(self._uow.session, seller_id),
         )
 
 
@@ -78,7 +78,7 @@ class StandingOfPayments:
         return found is not None and found.was_received
 
     def is_available(self, seller_id: UUID) -> bool:
-        return has_till(self._session, seller_id)
+        return has_payee(self._session, seller_id)
 
 
 class AdministratorsOfSellers:

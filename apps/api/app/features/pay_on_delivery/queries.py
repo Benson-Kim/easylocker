@@ -9,6 +9,7 @@ from sqlalchemy import Row, and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.features.parcels.queries import parcel_labels, parcels_going_on
+from app.features.pay_on_delivery.domain.payee import Payee, payee_from
 from app.features.pay_on_delivery.domain.record import UNSETTLED, CodStatus, WaiveReason
 from app.features.pay_on_delivery.policy import PayOnDeliveryPolicy
 from app.features.pay_on_delivery.tables import CodRecordRow, SellerProfileRow
@@ -17,6 +18,8 @@ from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.tenancy import within
+
+EVERY_RECORD = Scope.all_organisations()
 
 
 @dataclass(frozen=True)
@@ -31,7 +34,7 @@ class PaymentCard:
     pickup_deadline: datetime | None
     amount: Decimal
     currency: str
-    payee_till: str | None = field(repr=False)
+    payee: Payee | None = field(repr=False)
     created_at: datetime
     claimed_at: datetime | None
     recipient_told_at: datetime | None
@@ -61,22 +64,30 @@ class PaymentCard:
     settlement_note: str | None = field(repr=False)
 
     @property
+    def payee_till(self) -> str | None:
+        return self.payee.public_number if self.payee else None
+
+    @property
     def id(self) -> UUID:
         """A parcel has one payment at most."""
         return self.parcel_id
 
 
 @dataclass(frozen=True)
-class TillCard:
+class PayeeCard:
     """version is 0 while there is none."""
 
     version: int
-    till: str | None = field(repr=False)
+    payee: Payee | None = field(repr=False)
     changed_at: datetime | None
 
     @property
     def pay_on_delivery_available(self) -> bool:
-        return self.till is not None
+        return self.payee is not None
+
+    @property
+    def till(self) -> str | None:
+        return self.payee.public_number if self.payee else None
 
 
 @dataclass(frozen=True)
@@ -139,14 +150,16 @@ class PayOnDeliveryQueries:
             raise NotFound("No payment is expected for this parcel.")
         return self._cards([row], scope)[0]
 
-    def till(self, actor: Actor) -> TillCard:
+    def payee(self, actor: Actor) -> PayeeCard:
         scope = self._policy.read_till(actor)
         row = self._session.scalars(
             within(select(SellerProfileRow), SellerProfileRow, scope).execution_options(
                 populate_existing=True
             )
         ).one_or_none()
-        return TillCard(row.version, row.default_till, row.updated_at) if row else _NO_TILL
+        if row is None:
+            return PayeeCard(0, None, None)
+        return PayeeCard(row.version, _payee_of(row), row.updated_at)
 
     def _cards(self, rows: Collection[CodRecordRow], scope: Scope) -> list[PaymentCard]:
         labels = parcel_labels(self._session, scope, [row.parcel_id for row in rows])
@@ -162,7 +175,7 @@ class PayOnDeliveryQueries:
                 pickup_deadline=labels[row.parcel_id].pickup_deadline,
                 amount=row.expected,
                 currency=row.currency,
-                payee_till=row.payee_till,
+                payee=payee_from(row.payee_till, row.payee_pochi, row.payee_name),
                 created_at=row.created_at,
                 claimed_at=row.claimed_at,
                 recipient_told_at=row.recipient_told_at,
@@ -195,9 +208,6 @@ class PayOnDeliveryQueries:
         ]
 
 
-_NO_TILL = TillCard(0, None, None)
-
-
 def payments_of(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, PaymentStanding]:
     """For whoever may already read these parcels, or holds their locks."""
     row = CodRecordRow
@@ -225,13 +235,39 @@ def _standing(item: Row[Any]) -> PaymentStanding:
     )
 
 
-def till_of(session: Session, seller_id: UUID) -> str | None:
+@dataclass(frozen=True)
+class CounterCard:
+    parcel_id: UUID
+    status: str
+    amount: Decimal
+    currency: str
+    payee: Payee | None = field(repr=False)
+
+
+TO_BE_PAID = frozenset({CodStatus.EXPECTED.value, CodStatus.DISPUTED.value})
+
+
+def counter_card(session: Session, parcel_id: UUID) -> CounterCard:
+    """For whoever holds the parcel. The payee is left out once somebody said that it was paid, so
+    that nobody pays twice."""
+    wanted = select(CodRecordRow).where(CodRecordRow.parcel_id == parcel_id)
+    row = session.scalars(within(wanted, CodRecordRow, EVERY_RECORD)).one_or_none()
+    if row is None:
+        raise NotFound("No payment is expected here for this parcel.")
+    payee = payee_from(row.payee_till, row.payee_pochi, row.payee_name)
+    unpaid = row.status in TO_BE_PAID
+    return CounterCard(parcel_id, row.status, row.expected, row.currency, payee if unpaid else None)
+
+
+def _payee_of(row: SellerProfileRow) -> Payee | None:
+    return payee_from(row.default_till, row.pochi_number, row.payee_name)
+
+
+def payee_of(session: Session, seller_id: UUID) -> Payee | None:
     own = Scope.organisation(seller_id)
-    found: str | None = session.scalar(
-        within(select(SellerProfileRow.default_till), SellerProfileRow, own)
-    )
-    return found
+    row = session.scalar(within(select(SellerProfileRow), SellerProfileRow, own))
+    return _payee_of(row) if row else None
 
 
-def has_till(session: Session, seller_id: UUID) -> bool:
-    return till_of(session, seller_id) is not None
+def has_payee(session: Session, seller_id: UUID) -> bool:
+    return payee_of(session, seller_id) is not None

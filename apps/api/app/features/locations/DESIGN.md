@@ -64,4 +64,4 @@ Draining is offered by the capacity feature, which knows whether anything is ins
 - Terms may start in the future only while no terms are in force. A location without terms in force is neither offered nor reserved.
 - Areas are compared without regard to case or spacing (`area_key`). `GET /areas` lists the fixed ones. A location's own area is not checked against the list, and one that is not listed gets no quotes.
 - The largest parcel's sides are stored longest first, so SQL can compare them. A test runs the shared parcel-fit vectors through SQL.
-- The pickup deadline does not know about `offline` or `fault`. That pause belongs to the parcel (`deadline_paused_seconds`).
+- Every step that ends in `offline`, `fault` or `suspended` opens a `location_outage`, and every other one closes it. `location.back_in_service` asks parcels to give the time back. Parcels does it in one transaction for the whole location and marks the outage, so a repeat gives nothing. An old API server that is still running during a release opens none: finish the release before anybody reports a fault, or the time of that one is not given back.

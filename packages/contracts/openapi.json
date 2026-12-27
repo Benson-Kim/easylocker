@@ -4922,7 +4922,31 @@
         "additionalProperties": false,
         "description": "version is 0 when there is none yet.",
         "properties": {
+          "is_pochi": {
+            "default": false,
+            "description": "The seller says that this phone number receives payments with Pochi la Biashara. Nobody can look that up.",
+            "title": "Is Pochi",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PayeeKind",
+            "default": "TILL"
+          },
+          "registered_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name M-Pesa shows to who pays. The buyer compares it. Needed for a Pochi number, and asked for with a till.",
+            "title": "Registered Name"
+          },
           "till": {
+            "description": "The till number, or the phone number of the Pochi la Biashara.",
             "examples": [
               "55 501"
             ],
@@ -5970,6 +5994,91 @@
         "title": "PartyView",
         "type": "object"
       },
+      "PayeeInFull": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PayeeKind"
+          },
+          "number": {
+            "description": "Show it to who pays. Do not keep it on the device.",
+            "title": "Number",
+            "type": "string"
+          },
+          "registered_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ask the buyer to compare it with the name M-Pesa shows. Nobody checked it.",
+            "title": "Registered Name"
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "registered_name"
+        ],
+        "title": "PayeeInFull",
+        "type": "object"
+      },
+      "PayeeKind": {
+        "description": "POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer\nchooses in a menu of its own.",
+        "enum": [
+          "TILL",
+          "POCHI"
+        ],
+        "title": "PayeeKind",
+        "type": "string"
+      },
+      "PayeeShown": {
+        "description": "Where recipients pay the seller. The seller typed it, and nobody has checked it.",
+        "properties": {
+          "ends_in": {
+            "description": "The last two digits, to tell two apart.",
+            "title": "Ends In",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PayeeKind"
+          },
+          "public_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The till. Null for a Pochi number, which is somebody's phone number.",
+            "title": "Public Number"
+          },
+          "registered_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As the seller typed it. Null on a till that was set without one.",
+            "title": "Registered Name"
+          }
+        },
+        "required": [
+          "kind",
+          "public_number",
+          "ends_in",
+          "registered_name"
+        ],
+        "title": "PayeeShown",
+        "type": "object"
+      },
       "PaymentAnswered": {
         "description": "Kept whole for a repeat, so it has nothing personal in it.",
         "properties": {
@@ -6087,8 +6196,54 @@
         "title": "PaymentAnswered",
         "type": "object"
       },
+      "PaymentHere": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeInFull"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null once somebody said that it was paid, so that nobody pays twice, and on a parcel that was booked before payees were kept."
+          },
+          "status": {
+            "$ref": "#/components/schemas/CodStatus"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "status",
+          "amount",
+          "currency",
+          "payee"
+        ],
+        "title": "PaymentHere",
+        "type": "object"
+      },
       "PaymentItem": {
-        "description": "A recipient pays `payee_till`, which is the seller's own till as it was at booking. Nobody\nhas checked whose till it is.",
+        "description": "A recipient pays `payee`, which is the seller's own as it was at booking.",
         "properties": {
           "amount": {
             "title": "Amount",
@@ -6201,6 +6356,17 @@
             "title": "Parcel Status",
             "type": "string"
           },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null on a parcel that was booked before payees were kept."
+          },
           "payee_till": {
             "anyOf": [
               {
@@ -6210,7 +6376,7 @@
                 "type": "null"
               }
             ],
-            "description": "None on a parcel that was booked before tills were kept.",
+            "description": "The older form of `payee`: null for a Pochi number too.",
             "title": "Payee Till"
           },
           "pickup_deadline": {
@@ -6472,6 +6638,7 @@
           "amount",
           "currency",
           "payee_till",
+          "payee",
           "created_at",
           "claimed_at",
           "recipient_told_at",
@@ -6655,6 +6822,17 @@
             "title": "Parcel Status",
             "type": "string"
           },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null on a parcel that was booked before payees were kept."
+          },
           "payee_till": {
             "anyOf": [
               {
@@ -6664,7 +6842,7 @@
                 "type": "null"
               }
             ],
-            "description": "None on a parcel that was booked before tills were kept.",
+            "description": "The older form of `payee`: null for a Pochi number too.",
             "title": "Payee Till"
           },
           "pickup_deadline": {
@@ -6927,6 +7105,7 @@
           "amount",
           "currency",
           "payee_till",
+          "payee",
           "created_at",
           "claimed_at",
           "recipient_told_at",
@@ -10111,6 +10290,16 @@
             "title": "Pay On Delivery Available",
             "type": "boolean"
           },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeShown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "till": {
             "anyOf": [
               {
@@ -10120,7 +10309,7 @@
                 "type": "null"
               }
             ],
-            "description": "As it was typed. Nobody has checked whose it is.",
+            "description": "As it was typed. Null for a Pochi number: `payee` says how it ends.",
             "title": "Till"
           },
           "version": {
@@ -10133,6 +10322,7 @@
           "as_of",
           "version",
           "till",
+          "payee",
           "pay_on_delivery_available",
           "changed_at"
         ],
@@ -16230,7 +16420,7 @@
         ]
       },
       "post": {
-        "description": "Refused with `price_changed` when the price moved: `details` then holds the new quote_id\nand option_id, and the amounts before and after. Refused with `recipient_must_prepay` when\nthe recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was\ntold that too often. Refused with `till_needed` when the seller has no till on file yet.\n\nA new seller also hears `daily_parcel_limit`, `declared_value_too_high` and\n`staffed_point_needed`. `details` then holds the limit. `contents_refused` names the\ncategories, and `pickup_area_mismatch` the two areas.",
+        "description": "Refused with `price_changed` when the price moved: `details` then holds the new quote_id\nand option_id, and the amounts before and after. Refused with `recipient_must_prepay` when\nthe recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was\ntold that too often. Refused with `till_needed` when the seller has no\ntill or Pochi number on file yet.\n\nA new seller also hears `daily_parcel_limit`, `declared_value_too_high` and\n`staffed_point_needed`. `details` then holds the limit. `contents_refused` names the\ncategories, and `pickup_area_mismatch` the two areas.",
         "operationId": "book_parcels_post",
         "parameters": [
           {
@@ -17131,6 +17321,106 @@
         ]
       }
     },
+    "/pay-on-delivery/pay-to": {
+      "post": {
+        "description": "What a phone at a counter or a door shows a buyer who has to pay: how much, to whom, and\nunder which name. Only for the parcel's holder, while it waits for its recipient. It changes\nnothing and needs the network, as the seller's answer does.",
+        "operationId": "show_where_to_pay_pay_on_delivery_pay_to_post",
+        "parameters": [
+          {
+            "description": "Over 'easylocker/device-request/v1', a new line, 'pay-to', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+            "in": "header",
+            "name": "device-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Over 'easylocker/device-request/v1', a new line, 'pay-to', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+              "title": "Device-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "device_id": {
+                    "format": "uuid",
+                    "title": "Device Id",
+                    "type": "string"
+                  },
+                  "parcel_id": {
+                    "format": "uuid",
+                    "title": "Parcel Id",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "device_id",
+                  "parcel_id"
+                ],
+                "title": "PaymentAsked",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentHere"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Show Where To Pay",
+        "tags": [
+          "pay on delivery"
+        ]
+      }
+    },
     "/pay-on-delivery/till": {
       "get": {
         "description": "Ask this before you offer pay on delivery.",
@@ -17188,7 +17478,7 @@
         ]
       },
       "put": {
-        "description": "Where buyers pay for later bookings. Booked parcels keep the till they were booked with.\nRefused with `proof_needed` unless you signed in within the last 15 minutes, and with\n`invalid_till` when it does not look like a till number. Every administrator is told.",
+        "description": "Where buyers pay for later bookings. Booked parcels keep the payee they were booked with.\nRefused with `proof_needed` unless you signed in within the last 15 minutes, and with\n`invalid_till`, `invalid_pochi` or `invalid_payee_name` when it does not look like one. A\nphone number is accepted only as a Pochi la Biashara, and only when `is_pochi` says so, else\n`pochi_not_declared`. Every administrator is told.",
         "operationId": "set_till_pay_on_delivery_till_put",
         "parameters": [
           {

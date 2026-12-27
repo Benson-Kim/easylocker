@@ -26,6 +26,16 @@ class Locations(Protocol):
         """The database works out opening hours too, so it must know the name as well."""
 
 
+class Outages(Protocol):
+    """While a location cannot be relied on. The caller holds the location's lock."""
+
+    def keep_open(self, location_id: UUID, now: datetime, *, told: bool) -> UUID | None:
+        """One is open at a time. Its id when people have to be told now, else None."""
+
+    def close(self, location_id: UUID, now: datetime) -> UUID | None:
+        """None when none was open."""
+
+
 class Schedules(Protocol):
     def add(self, location_id: UUID, version: int, schedule: Schedule, now: datetime) -> None: ...
 

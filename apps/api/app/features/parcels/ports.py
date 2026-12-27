@@ -1,6 +1,6 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Literal, Protocol
 from uuid import UUID
@@ -23,6 +23,7 @@ from app.features.parcels.domain.saved_recipient import SavedRecipient
 from app.features.parcels.domain.seller_limits import SellerRecord
 from app.features.parcels.domain.values import Destination, DestinationKind, TrackingNumber
 from app.shared.scope import Scope
+from app.shared.secret import Secret
 from easylocker_rules import CustodyEvent, Holder, ParcelSize
 
 
@@ -264,13 +265,67 @@ class SellerNotices(Protocol):
     def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None: ...
 
 
+KENYA = timezone(timedelta(hours=3))
+
+
+@dataclass(frozen=True)
+class PlaceNews:
+    """For the recipient of a parcel that waits at a place. collect_by is None while nobody can
+    rely on the place."""
+
+    parcel_id: UUID
+    tracking_number: str
+    phone: Secret = field(repr=False)
+    place: str
+    collect_by: datetime | None
+
+    @property
+    def text(self) -> str:
+        if self.collect_by is None:
+            return (
+                f"{self.place} may not be able to give you parcel {self.tracking_number} at the"
+                " moment. Ask there before you go. Your time to collect it stands still until we"
+                " write again."
+            )
+        until = self.collect_by.astimezone(KENYA)
+        return (
+            f"You can collect parcel {self.tracking_number} from {self.place} again, until"
+            f" {until:%d %b %H:%M}."
+        )
+
+
+class RecipientNotices(Protocol):
+    def place_news(self, news: PlaceNews, *, message_id: UUID, timeout: timedelta) -> None: ...
+
+
+class ParcelNotices(SellerNotices, RecipientNotices, Protocol):
+    """What one provider has to be able to send."""
+
+
+@dataclass(frozen=True)
+class PlaceOutage:
+    since: datetime
+    until: datetime
+    people_were_told: bool
+
+
+class Outages(Protocol):
+    def is_owed(self, location_id: UUID) -> bool:
+        """An outage goes on there, or is over and nobody was given the time back yet."""
+
+    def take(self, outage_id: UUID) -> PlaceOutage | None:
+        """Holds it. None when it goes on, or when the time was given back."""
+
+    def settle(self, outage_id: UUID, now: datetime) -> None: ...
+
+
 class PayOnDelivery(Protocol):
     """In the booking's own transaction."""
 
-    def payee_of(self, seller_id: UUID) -> str | None:
-        """The till that the seller's recipients pay to. None when none is on file."""
+    def has_payee(self, seller_id: UUID) -> bool:
+        """Whether it is on file where the seller's recipients pay. It is never taken away."""
 
-    def expect(self, record: ParcelRecord, payee: str) -> None:
+    def expect(self, record: ParcelRecord) -> None:
         """Writes down what is owed for a parcel that was just stored, and to whom."""
 
 

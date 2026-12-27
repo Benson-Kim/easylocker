@@ -17,6 +17,7 @@ from app.shared.database import Base, Identified, Updated, one_of
 from app.shared.tenancy import OrganisationOwned
 from app.shared.versioning import Versioned
 
+POCHI = r"~ '^\+254[17][0-9]{8}$'"
 TILL = "~ '^[1-9][0-9]{4,6}$'"
 TO_SETTLE = "to_settle_since IS NOT NULL AND settled_at IS NULL"
 _UNSETTLED = ", ".join(f"'{status.value}'" for status in UNSETTLED)
@@ -26,15 +27,21 @@ class SellerProfileRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     """What a seller sets up about money. The balance of fees joins it later."""
 
     __tablename__ = "seller_profile"
-    __table_args__ = (CheckConstraint(f"default_till {TILL}", name="default_till"),)
+    __table_args__ = (
+        CheckConstraint(f"default_till {TILL}", name="default_till"),
+        CheckConstraint(f"pochi_number {POCHI}", name="pochi_number"),
+        CheckConstraint("num_nonnulls(default_till, pochi_number) = 1", name="one_payee"),
+    )
 
     organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"), unique=True)
-    default_till: Mapped[str] = mapped_column(Text)
+    default_till: Mapped[str | None] = mapped_column(Text)
+    pochi_number: Mapped[str | None] = mapped_column(Text)
+    payee_name: Mapped[str | None] = mapped_column(Text)
 
 
 class CodRecordRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     """What one recipient owes one seller. It has no balance: the platform never holds this
-    money. payee_till is empty only on a parcel booked before tills were kept."""
+    money. It has no payee only when it was booked before payees were kept."""
 
     __tablename__ = "cod_record"
     __table_args__ = (
@@ -59,6 +66,8 @@ class CodRecordRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         ),
         CheckConstraint("expected > 0", name="expected"),
         CheckConstraint(f"payee_till {TILL}", name="payee_till"),
+        CheckConstraint(f"payee_pochi {POCHI}", name="payee_pochi"),
+        CheckConstraint("num_nonnulls(payee_till, payee_pochi) < 2", name="one_payee"),
         CheckConstraint(
             "(claimed_at IS NULL) = (claim_event_id IS NULL)"
             " AND (status <> 'EXPECTED' OR claimed_at IS NULL)"
@@ -109,6 +118,8 @@ class CodRecordRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     expected: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     currency: Mapped[str] = mapped_column(CHAR(3))
     payee_till: Mapped[str | None] = mapped_column(Text)
+    payee_pochi: Mapped[str | None] = mapped_column(Text)
+    payee_name: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text)
     claimed_at: Mapped[datetime | None]
     claim_event_id: Mapped[UUID | None]

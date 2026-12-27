@@ -4,13 +4,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Protocol
 from uuid import UUID
 
+from app.features.pay_on_delivery.domain.payee import SellerPayee
 from app.features.pay_on_delivery.domain.record import (
     AnswerTimes,
     Channel,
     CodRecord,
     CodStatus,
 )
-from app.features.pay_on_delivery.domain.till import SellerTill
 from app.shared.money import Money
 from app.shared.scope import Scope
 from app.shared.secret import Secret
@@ -55,14 +55,14 @@ class CodRecords(Protocol):
         """Only what chase and chase_settlement wrote down. The version stays."""
 
 
-class Tills(Protocol):
-    def of(self, seller_id: UUID) -> SellerTill | None:
+class Payees(Protocol):
+    def of(self, seller_id: UUID) -> SellerPayee | None:
         """Locks it."""
 
-    def add(self, till: SellerTill) -> None:
+    def add(self, payee: SellerPayee) -> None:
         """Raises StaleVersion when the seller already has one."""
 
-    def save(self, till: SellerTill, expected_version: int) -> None: ...
+    def save(self, payee: SellerPayee, expected_version: int) -> None: ...
 
 
 class PaidParcel(Protocol):
@@ -131,14 +131,14 @@ class SellerQuestion:
     parcel_id: UUID
     tracking_number: str
     expected: Money = field(repr=False)
-    till_ends_in: str | None = field(repr=False)
+    paid_to: str | None = field(repr=False)
     phone: Secret = field(repr=False)
     made_at: datetime
     heard_at: datetime
 
     @property
     def text(self) -> str:
-        till = f" to your till ending {self.till_ends_in}" if self.till_ends_in else ""
+        payee = f" to your {self.paid_to}" if self.paid_to else ""
         said = f"The buyer of parcel {self.tracking_number} says they paid"
         amount = f"{self.expected.currency} {self.expected.amount}"
         late = ""
@@ -148,7 +148,7 @@ class SellerQuestion:
                 f" {_in_kenya(self.heard_at)}, because the phone there was offline."
             )
         return (
-            f"{said} {amount}{till}.{late} Look in your own M-Pesa first, not at a message they"
+            f"{said} {amount}{payee}.{late} Look in your own M-Pesa first, not at a message they"
             " show. Then answer in EasyLocker: it came, or it did not."
         )
 

@@ -2,6 +2,7 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -24,6 +25,11 @@ from app.features.parcels.commands.disclosure import DisclosureLog, Shown
 from app.features.parcels.commands.dispatching import DispatchHandler
 from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.commands.new_sellers import NewSellerLimits
+from app.features.parcels.commands.outages import (
+    PlaceOutages,
+    WaitingThere,
+    news_for_recipient,
+)
 from app.features.parcels.commands.places import PlaceKeeper, SecurePlaceHandler
 from app.features.parcels.commands.recipients import AddAddressHandler, RecipientHandler
 from app.features.parcels.commands.redirecting import CollectHereHandler
@@ -36,10 +42,12 @@ from app.features.parcels.ports import (
     CodeStandings,
     LimitChanges,
     Locations,
+    Outages,
     Parties,
     PaymentStandings,
     PayOnDelivery,
     PlaceLost,
+    PlaceNews,
     Quotes,
     RecipientStandings,
     ReturnLegs,
@@ -59,6 +67,7 @@ from app.features.parcels.queries import (
     RecipientQueries,
     SellerLimitQueries,
     overdue_for_collection,
+    waiting_at,
 )
 from app.shared.clock import Clock
 from app.shared.jobs import Job, job_context
@@ -91,6 +100,7 @@ class ParcelPartners:
     codes: Callable[[Session, datetime], CodeStandings]
     visit_rules: Callable[[Session, datetime], VisitRulesInForce]
     arrivals: Callable[[UnitOfWork], Arrivals]
+    outages: Callable[[Session], Outages]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -161,6 +171,24 @@ def lost_place(uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID) -> Pl
         return None
     record = parcel.record
     return PlaceLost(UUID(record.seller_organisation_id), parcel_id, record.tracking_number.value)
+
+
+def place_outages(uow: UnitOfWork, partners: ParcelPartners) -> PlaceOutages:
+    return PlaceOutages(
+        uow.context,
+        parcels(uow),
+        WaitingThere(partial(waiting_at, uow.session)),
+        partners.outages(uow.session),
+        journal(uow),
+        uow.outbox,
+    )
+
+
+def place_news(
+    uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID, *, is_back: bool
+) -> PlaceNews | None:
+    locations = partners.locations(uow.session, uow.context.now())
+    return news_for_recipient(parcels(uow), locations, parcel_id, is_back=is_back)
 
 
 def was_taken_in_after_all(uow: UnitOfWork, parcel_id: UUID) -> bool:
@@ -332,5 +360,6 @@ def expiring(uow: UnitOfWork, partners: ParcelPartners) -> Expiring:
         partners.locations(uow.session, uow.context.now()),
         partners.payment_standings(uow.session),
         partners.codes(uow.session, uow.context.now()),
+        partners.outages(uow.session),
         journal(uow),
     )

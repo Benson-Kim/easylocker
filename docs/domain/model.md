@@ -70,7 +70,7 @@ erDiagram
 
 ## 2. Parties
 
-**seller_profile** **v** — `organisation_id → U`, `default_till text` (payee for pay-on-delivery; 5 to 7 digits; not verified). `fee_balance num`, `currency` and `prepay_required bool` come with the platform fee.
+**seller_profile** **v** — `organisation_id → U`, `default_till text?` or `pochi_number text?` (payee for pay-on-delivery: exactly one; 5 to 7 digits, or a Kenyan mobile number; not verified), `payee_name text?` (typed by the seller, needed with Pochi). `fee_balance num`, `currency` and `prepay_required bool` come with the platform fee.
 
 **carrier_profile** — `organisation_id → U`, `accepts_platform_jobs bool`, `waybill_prefix text?`, `plan text?`.
 
@@ -89,6 +89,8 @@ erDiagram
 **opening_hours** **A** — `location_id →`, `schedule_version int`, `weekday int`, `opens time`, `closes time`. **opening_exception** **A** — `location_id →`, `schedule_version int`, `on_date date`, `closed bool`, `opens time?`, `closes time?`. A change adds a whole new set. Only the location's current `schedule_version` counts.
 
 **location_activation_request** **v** — `organisation_id →` (host), `location_id →` (**U** where open), `location_version int`, `waived json` (the records known to be missing), `reason text`, `requested_by →`, `status text` (open, approved, declined, lapsed), `decided_by →?` (never the requester when approved), `decided_at ts?`.
+
+**location_outage** — `location_id → I`, `started_at ts`, `ended_at ts?`, `people_told bool`, `time_returned_at ts?` (once the parcels waiting there had it added). One open at a time.
 
 **point_terms** **v** — `location_id → U`, `commission_per_parcel num`, `currency`, `max_parcels int`, `max_hold_days int`, `effective_from date`.
 
@@ -194,7 +196,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **release_entitlement** — `parcel_id →`, `payment_id → U`, `valid_until ts`, `used_at ts?`, `pushed_to_device_at ts?`.
 
-**cod_record** **v** — `parcel_id → U`, `seller_organisation_id → I`, `expected num`, `currency`, `payee_till text?` (as it was at booking; empty on parcels booked before tills were kept), `status text`, `claimed_at ts?`, `claim_event_id uuid?` (the device event), `seller_reminded_at ts?`, `recipient_told_at ts?`, `with_support_since ts?`, `confirmed_at ts?`, `confirmed_by_kind text?` (seller_session, seller_ussd, till_integration), `confirmed_by_id →?`, `disputed_at ts?`, `disputed_by_id →?`, `waived_at ts?`, `waived_by_id →?`, `waive_reason text?`, `waive_note text?`, `claims int`, `claim_made_at ts?` (the device's time), `seller_asked_at ts?`, `seller_asked_by text?` (sms, whatsapp, push), `seller_ask_failed_at ts?`, `wait_ended_at ts?`, `to_settle_since ts?`, `settlement_with_support_since ts?`, `repaid_at ts?`, `repaid_by_id →?`, `settled_at ts?`, `settled_by_id →?`, `settlement text?` (paid_back, nothing_was_paid, agreed_between_them, not_recovered), `settlement_note text?`. Holds no balance. Checks: `expected > 0`; each status has its time and its person; nothing is repaid or settled before `to_settle_since`. A `provider_reference` comes with the till integration.
+**cod_record** **v** — `parcel_id → U`, `seller_organisation_id → I`, `expected num`, `currency`, `payee_till text?` or `payee_pochi text?` (a phone number), `payee_name text?` (as they were at booking; no payee on parcels booked before payees were kept), `status text`, `claimed_at ts?`, `claim_event_id uuid?` (the device event), `seller_reminded_at ts?`, `recipient_told_at ts?`, `with_support_since ts?`, `confirmed_at ts?`, `confirmed_by_kind text?` (seller_session, seller_ussd, till_integration), `confirmed_by_id →?`, `disputed_at ts?`, `disputed_by_id →?`, `waived_at ts?`, `waived_by_id →?`, `waive_reason text?`, `waive_note text?`, `claims int`, `claim_made_at ts?` (the device's time), `seller_asked_at ts?`, `seller_asked_by text?` (sms, whatsapp, push), `seller_ask_failed_at ts?`, `wait_ended_at ts?`, `to_settle_since ts?`, `settlement_with_support_since ts?`, `repaid_at ts?`, `repaid_by_id →?`, `settled_at ts?`, `settled_by_id →?`, `settlement text?` (paid_back, nothing_was_paid, agreed_between_them, not_recovered), `settlement_note text?`. Holds no balance. Checks: `expected > 0`; each status has its time and its person; nothing is repaid or settled before `to_settle_since`. A `provider_reference` comes with the till integration.
 
 **settlement_statement** — `organisation_id →`, `period daterange` (**U** together), `status text`, `totals json`, `document_id →?`.
 

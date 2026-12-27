@@ -5,13 +5,22 @@ from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.domain.errors import GuardRefusedError
 from app.features.parcels.domain.facts import ExpiryCheck
 from app.features.parcels.domain.parcel import Parcel
-from app.features.parcels.ports import CodeStandings, Locations, ParcelRepository, PaymentStandings
+from app.features.parcels.ports import (
+    CodeStandings,
+    LocationCard,
+    Locations,
+    Outages,
+    ParcelRepository,
+    PaymentStandings,
+)
 from app.shared.request_context import RequestContext
 from easylocker_rules.custody import TERMINAL_STATES
 
 WAITING = ("AT_POINT", "IN_LOCKER")
-OUT_OF_ORDER = ("OFFLINE", "FAULT")
-"""A location in one of these states cannot hand anything over, so no time runs out there."""
+OUT_OF_ORDER = ("FAULT", "SUSPENDED")
+"""Nobody can rely on collecting from a location in one of these states."""
+
+STANDS_STILL = ("OFFLINE", *OUT_OF_ORDER)
 
 
 class HeldParcel:
@@ -77,6 +86,7 @@ class Expiring:
         locations: Locations,
         payments: PaymentStandings,
         codes: CodeStandings,
+        outages: Outages,
         journal: ParcelJournal,
     ) -> None:
         self._context = context
@@ -84,6 +94,7 @@ class Expiring:
         self._locations = locations
         self._payments = payments
         self._codes = codes
+        self._outages = outages
         self._journal = journal
 
     def expire(self, parcel_id: UUID) -> bool:
@@ -93,7 +104,7 @@ class Expiring:
             return False
         place = parcel.record.destination.location_id
         card = self._locations.cards([place]).get(place) if place else None
-        if card is None or card.status in OUT_OF_ORDER:
+        if card is None or self._stands_still(card):
             return False
         waits = self._payments.waits_for_answer(parcel_id) or self._codes.holds_time_still(
             parcel_id
@@ -106,3 +117,7 @@ class Expiring:
         self._parcels.save(parcel)
         self._journal.record("parcel.expired", parcel)
         return True
+
+    def _stands_still(self, card: LocationCard) -> bool:
+        """Until the parcel was given back the time that the place could not be relied on."""
+        return card.status in STANDS_STILL or self._outages.is_owed(UUID(card.id))

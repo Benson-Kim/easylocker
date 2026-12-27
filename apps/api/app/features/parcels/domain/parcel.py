@@ -621,6 +621,18 @@ class Parcel:
             partial(events.DeadlineResumed, pickup_deadline=deadline),
         )
 
+    def give_back_time(self, since: datetime, until: datetime, now: datetime) -> bool:
+        """The place could not be relied on between these two moments. False when that cost the
+        recipient nothing, because their time stood still anyway."""
+        self._require("extend_deadline", now)
+        until = min(until, self._record.deadline_paused_since or until)
+        if until <= since:
+            return False
+        deadline = self._pickup_deadline() + (until - since)
+        after = replace(self._record, pickup_deadline=deadline)
+        self._commit(now, after, partial(events.DeadlineExtended, pickup_deadline=deadline))
+        return True
+
     def leave_time_to_collect(self, until: datetime, now: datetime) -> None:
         """The recipient has just heard that they can come. It never shortens their time, and does
         not count as one of their extensions."""

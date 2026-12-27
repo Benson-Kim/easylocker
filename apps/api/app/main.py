@@ -19,10 +19,16 @@ from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
 from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.router import router as pay_on_delivery_router
-from app.features.pay_on_delivery.wiring import TillPartners
+from app.features.pay_on_delivery.wiring import PayeePartners
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import router as settings_router
-from app.partners import PARCEL_PARTNERS, TILL_PARTNERS, custody_partners, supply_partners
+from app.partners import (
+    COUNTER_PARTNERS,
+    PARCEL_PARTNERS,
+    PAYEE_PARTNERS,
+    custody_partners,
+    supply_partners,
+)
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -62,7 +68,7 @@ def create_app(
     consumers: Consumers = CONSUMERS,
     partners: ParcelPartners | None = None,
     custody: CustodyPartners | None = None,
-    tills: TillPartners = TILL_PARTNERS,
+    payees: PayeePartners = PAYEE_PARTNERS,
     authenticate: Authenticate | None = None,
     rate_limiter: RateLimiter | None = None,
 ) -> FastAPI:
@@ -92,7 +98,8 @@ def create_app(
         app.state.access_grant_tools = grant_tools
         app.state.parcel_partners = partners or PARCEL_PARTNERS
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
-        app.state.till_partners = tills
+        app.state.payee_partners = payees
+        app.state.counter_partners = COUNTER_PARTNERS
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

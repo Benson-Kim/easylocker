@@ -130,6 +130,13 @@ export type Permission =
   | "users.read"
   | "vehicles.read";
 
+/**
+ * PayeeKind
+ * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+ * chooses in a menu of its own.
+ */
+export type PayeeKind = "TILL" | "POCHI";
+
 /** OrganisationStatus */
 export type OrganisationStatus = "pending" | "active" | "suspended" | "closed";
 
@@ -2346,7 +2353,25 @@ export interface NewSeller {
  */
 export interface NewTill {
   /**
+   * Is Pochi
+   * The seller says that this phone number receives payments with Pochi la Biashara. Nobody can look that up.
+   * @default false
+   */
+  is_pochi?: boolean;
+  /**
+   * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+   * chooses in a menu of its own.
+   * @default "TILL"
+   */
+  kind?: PayeeKind;
+  /**
+   * Registered Name
+   * The name M-Pesa shows to who pays. The buyer compares it. Needed for a Pochi number, and asked for with a till.
+   */
+  registered_name?: string | null;
+  /**
    * Till
+   * The till number, or the phone number of the Pochi la Biashara.
    * @minLength 1
    * @maxLength 20
    */
@@ -2785,6 +2810,52 @@ export interface PartyView {
   place: string | null;
 }
 
+/** PayeeInFull */
+export interface PayeeInFull {
+  /**
+   * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+   * chooses in a menu of its own.
+   */
+  kind: PayeeKind;
+  /**
+   * Number
+   * Show it to who pays. Do not keep it on the device.
+   */
+  number: string;
+  /**
+   * Registered Name
+   * Ask the buyer to compare it with the name M-Pesa shows. Nobody checked it.
+   */
+  registered_name: string | null;
+}
+
+/**
+ * PayeeShown
+ * Where recipients pay the seller. The seller typed it, and nobody has checked it.
+ */
+export interface PayeeShown {
+  /**
+   * Ends In
+   * The last two digits, to tell two apart.
+   */
+  ends_in: string;
+  /**
+   * POCHI is Pochi la Biashara: a phone number that receives business payments, which the payer
+   * chooses in a menu of its own.
+   */
+  kind: PayeeKind;
+  /**
+   * Public Number
+   * The till. Null for a Pochi number, which is somebody's phone number.
+   */
+  public_number: string | null;
+  /**
+   * Registered Name
+   * As the seller typed it. Null on a till that was set without one.
+   */
+  registered_name: string | null;
+}
+
 /**
  * PaymentAnswered
  * Kept whole for a repeat, so it has nothing personal in it.
@@ -2817,10 +2888,30 @@ export interface PaymentAnswered {
   waived_at: string | null;
 }
 
+/** PaymentHere */
+export interface PaymentHere {
+  /** Amount */
+  amount: string;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Currency */
+  currency: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Null once somebody said that it was paid, so that nobody pays twice, and on a parcel that was booked before payees were kept. */
+  payee: PayeeInFull | null;
+  status: CodStatus;
+}
+
 /**
  * PaymentItem
- * A recipient pays `payee_till`, which is the seller's own till as it was at booking. Nobody
- * has checked whose till it is.
+ * A recipient pays `payee`, which is the seller's own as it was at booking.
  */
 export interface PaymentItem {
   /** Amount */
@@ -2863,9 +2954,11 @@ export interface PaymentItem {
   parcel_id: string;
   /** Parcel Status */
   parcel_status: string;
+  /** Null on a parcel that was booked before payees were kept. */
+  payee: PayeeShown | null;
   /**
    * Payee Till
-   * None on a parcel that was booked before tills were kept.
+   * The older form of `payee`: null for a Pochi number too.
    */
   payee_till: string | null;
   /** Pickup Deadline */
@@ -2995,9 +3088,11 @@ export interface PaymentView {
   parcel_id: string;
   /** Parcel Status */
   parcel_status: string;
+  /** Null on a parcel that was booked before payees were kept. */
+  payee: PayeeShown | null;
   /**
    * Payee Till
-   * None on a parcel that was booked before tills were kept.
+   * The older form of `payee`: null for a Pochi number too.
    */
   payee_till: string | null;
   /** Pickup Deadline */
@@ -4488,9 +4583,10 @@ export interface TillView {
    * Whether your organisation can book with pay on delivery now.
    */
   pay_on_delivery_available: boolean;
+  payee: PayeeShown | null;
   /**
    * Till
-   * As it was typed. Nobody has checked whose it is.
+   * As it was typed. Null for a Pochi number: `payee` says how it ends.
    */
   till: string | null;
   /**
@@ -6461,7 +6557,7 @@ export namespace Parcels {
   }
 
   /**
-   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often. Refused with `till_needed` when the seller has no till on file yet. A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the categories, and `pickup_area_mismatch` the two areas.
+   * @description Refused with `price_changed` when the price moved: `details` then holds the new quote_id and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was told that too often. Refused with `till_needed` when the seller has no till or Pochi number on file yet. A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the categories, and `pickup_area_mismatch` the two areas.
    * @tags parcels
    * @name BookParcelsPost
    * @summary Book
@@ -6763,6 +6859,38 @@ export namespace PayOnDelivery {
   }
 
   /**
+   * @description What a phone at a counter or a door shows a buyer who has to pay: how much, to whom, and under which name. Only for the parcel's holder, while it waits for its recipient. It changes nothing and needs the network, as the seller's answer does.
+   * @tags pay on delivery
+   * @name ShowWhereToPayPayOnDeliveryPayToPost
+   * @summary Show Where To Pay
+   * @request POST:/pay-on-delivery/pay-to
+   */
+  export namespace ShowWhereToPayPayOnDeliveryPayToPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = {
+      /**
+       * Device Id
+       * @format uuid
+       */
+      device_id: string;
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcel_id: string;
+    };
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * Over 'easylocker/device-request/v1', a new line, 'pay-to', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.
+       */
+      "device-signature"?: string | null;
+    };
+    export type ResponseBody = PaymentHere;
+  }
+
+  /**
    * @description Ask this before you offer pay on delivery.
    * @tags pay on delivery
    * @name ReadTillPayOnDeliveryTillGet
@@ -6779,7 +6907,7 @@ export namespace PayOnDelivery {
   }
 
   /**
-   * @description Where buyers pay for later bookings. Booked parcels keep the till they were booked with. Refused with `proof_needed` unless you signed in within the last 15 minutes, and with `invalid_till` when it does not look like a till number. Every administrator is told.
+   * @description Where buyers pay for later bookings. Booked parcels keep the payee they were booked with. Refused with `proof_needed` unless you signed in within the last 15 minutes, and with `invalid_till`, `invalid_pochi` or `invalid_payee_name` when it does not look like one. A phone number is accepted only as a Pochi la Biashara, and only when `is_pochi` says so, else `pochi_not_declared`. Every administrator is told.
    * @tags pay on delivery
    * @name SetTillPayOnDeliveryTillPut
    * @summary Set Till

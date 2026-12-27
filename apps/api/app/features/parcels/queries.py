@@ -48,7 +48,7 @@ from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.secret import Secret
 from app.shared.tenancy import within
-from easylocker_rules import normalise_phone, parse_tracking_number
+from easylocker_rules import Holder, normalise_phone, parse_tracking_number
 from easylocker_rules.custody import TERMINAL_STATES, ParcelState
 
 Entity = TypeVar("Entity", bound=tuple[Any, ...])
@@ -564,6 +564,25 @@ def parcel_labels(
     ).where(row.id.in_(parcel_ids))
     found = session.execute(within(statement, row, scope))
     return {parcel_id: ParcelLabel(*label) for parcel_id, *label in found}
+
+
+def waiting_at(session: Session, location_id: UUID) -> Sequence[UUID]:
+    """Parcels whose recipients have to collect them there, in the order in which to lock them."""
+    row = ParcelRow
+    statement = select(row.id).where(
+        row.destination_location_id == location_id, row.status.in_(["AT_POINT", "IN_LOCKER"])
+    )
+    return session.scalars(within(statement.order_by(row.id), row, EVERY_PARCEL)).all()
+
+
+def handing_over_to_recipient(session: Session, parcel_id: UUID) -> Holder | None:
+    """Who has the parcel, while they may give it to its recipient."""
+    row = ParcelRow
+    wanted = select(row.holder_kind, row.holder_id).where(
+        row.id == parcel_id, row.status.in_(["AT_POINT", "OUT_FOR_DELIVERY"])
+    )
+    found = session.execute(within(wanted, row, EVERY_PARCEL)).one_or_none()
+    return Holder(found.holder_kind, str(found.holder_id)) if found else None
 
 
 def recipient_contact(session: Session, parcel_id: UUID) -> tuple[str, Secret] | None:

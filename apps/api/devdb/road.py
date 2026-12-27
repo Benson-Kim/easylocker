@@ -15,7 +15,7 @@ from app.features.access_grants.wiring import EXPIRE_OVERDUE
 from app.features.custody.consumers import custody_consumers
 from app.features.custody.wiring import custody_jobs
 from app.features.parcels.adapters import LoggedNotices
-from app.features.parcels.consumers import parcel_consumers
+from app.features.parcels.consumers import parcel_consumers, place_consumers
 from app.shared.consumers import Consumers, Lane
 from app.shared.jobs import Job
 from app.shared.uow import Transactions
@@ -167,6 +167,7 @@ class Road:
         self._consumers = Consumers(
             [
                 *parcel_consumers(service.app.state.parcel_partners, LoggedNotices),
+                *place_consumers(service.app.state.parcel_partners, LoggedNotices),
                 *custody_consumers(service.app.state.custody_partners, code_locked=CODE_LOCKED),
                 *access_grant_consumers(lambda: delivery),
             ]

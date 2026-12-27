@@ -44,6 +44,7 @@ from app.features.parcels.domain.values import (
 from app.features.parcels.ports import (
     PhoneAlreadySavedError,
     PlaceLost,
+    PlaceNews,
     QuoteAlreadyBookedError,
     Sellers,
     TrackingNumberTakenError,
@@ -736,4 +737,14 @@ class LoggedNotices:
             message_id=str(message_id),
             seller_id=str(notice.seller_id),
             parcel_id=str(notice.parcel_id),
+        )
+
+    def place_news(self, news: PlaceNews, *, message_id: UUID, timeout: timedelta) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "recipient_notice.place_news",
+            message_id=str(message_id),
+            parcel_id=str(news.parcel_id),
+            is_back=news.collect_by is not None,
         )

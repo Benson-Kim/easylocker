@@ -7,6 +7,7 @@ from enum import Enum
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.features.pay_on_delivery.domain.payee import Payee
 from app.shared.errors import Conflict, StaleVersion, ValidationFailed
 from app.shared.money import Money
 
@@ -81,14 +82,14 @@ UNSETTLED = (CodStatus.EXPECTED, CodStatus.CLAIMED_PAID, CodStatus.DISPUTED)
 
 @dataclass
 class CodRecord:
-    """The payee is the seller's till as it was at booking, and never changes. It is None only on
-    a parcel that was booked before tills were kept."""
+    """The payee is the seller's as it was at booking, and never changes. It is None only on
+    a parcel that was booked before payees were kept."""
 
     id: UUID
     parcel_id: UUID
     seller_id: UUID
     expected: Money
-    payee_till: str | None = field(repr=False)
+    payee: Payee | None = field(repr=False)
     status: CodStatus
     version: int
     created_at: datetime
@@ -128,7 +129,7 @@ class CodRecord:
         parcel_id: UUID,
         seller_id: UUID,
         expected: Money,
-        payee_till: str | None,
+        payee: Payee | None,
         now: datetime,
     ) -> "CodRecord":
         if not expected.amount:
@@ -138,7 +139,7 @@ class CodRecord:
             parcel_id=parcel_id,
             seller_id=seller_id,
             expected=expected,
-            payee_till=payee_till,
+            payee=payee,
             status=CodStatus.EXPECTED,
             version=1,
             created_at=now,

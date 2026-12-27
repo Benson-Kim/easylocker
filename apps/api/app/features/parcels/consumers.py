@@ -3,10 +3,17 @@ from functools import lru_cache
 from uuid import UUID
 
 from app.features.capacity.events import RESERVATION_EXPIRED
+from app.features.locations.events import BACK_IN_SERVICE, OUT_OF_SERVICE
 from app.features.parcels.adapters import LoggedNotices
-from app.features.parcels.events import PARCEL_CANCELLED
-from app.features.parcels.ports import SellerNotices
-from app.features.parcels.wiring import ParcelPartners, lost_place, was_taken_in_after_all
+from app.features.parcels.events import PARCEL_CANCELLED, PLACE_NEWS
+from app.features.parcels.ports import ParcelNotices, RecipientNotices, SellerNotices
+from app.features.parcels.wiring import (
+    ParcelPartners,
+    lost_place,
+    place_news,
+    place_outages,
+    was_taken_in_after_all,
+)
 from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
 from app.shared.settings import DatabaseSettings
 
@@ -16,7 +23,7 @@ class NoNoticeSender(Exception):
 
 
 @lru_cache
-def notices_from_settings() -> SellerNotices:
+def notices_from_settings() -> ParcelNotices:
     settings = DatabaseSettings()
     if not settings.in_development:
         raise NoNoticeSender(f"no message provider is set up for {settings.environment}")
@@ -52,6 +59,45 @@ def parcel_consumers(
             prepare=notices,
         ),
     ]
+
+
+def place_consumers(
+    partners: ParcelPartners, notices: Callable[[], RecipientNotices] = notices_from_settings
+) -> list[Consumer]:
+    def outage_began(message: Message, work: Work) -> None:
+        with work.unit_of_work() as uow:
+            place_outages(uow, partners).began(_place_of(message))
+
+    def outage_ended(message: Message, work: Work) -> None:
+        outage_id = UUID(message.payload["outage_id"])
+        with work.unit_of_work() as uow:
+            place_outages(uow, partners).ended(_place_of(message), outage_id)
+
+    def tell_recipient(message: Message, work: Work) -> None:
+        """Nothing is said that is no longer true."""
+        sender, is_back = notices(), bool(message.payload["is_back"])
+        with work.unit_of_work() as uow:
+            news = place_news(uow, partners, _parcel_of(message), is_back=is_back)
+        if news is not None:
+            sender.place_news(news, message_id=message.id, timeout=work.time_left())
+
+    return [
+        Consumer("parcels.place_out_of_service", (OUT_OF_SERVICE,), outage_began),
+        Consumer("parcels.give_time_back", (BACK_IN_SERVICE,), outage_ended),
+        Consumer(
+            "parcels.tell_place_news",
+            (PLACE_NEWS,),
+            tell_recipient,
+            lane=Lane.MESSAGE,
+            prepare=notices,
+        ),
+    ]
+
+
+def _place_of(message: Message) -> UUID:
+    if message.subject is None:
+        raise PermanentFailure("the message names no location")
+    return message.subject.id
 
 
 def _parcel_of(message: Message) -> UUID:

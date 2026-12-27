@@ -12,8 +12,9 @@ from app.features.locations.queries import (
     SqlLocationsForBooking,
     directory,
 )
+from app.features.locations.wiring import outages
 from app.features.parcels.domain.facts import Arrival
-from app.features.parcels.ports import LocationCard, OpeningHours, PlaceClosedError
+from app.features.parcels.ports import LocationCard, OpeningHours, PlaceClosedError, PlaceOutage
 from app.features.settings.queries import (
     PICKUP_LOCKER_WINDOW_HOURS,
     PICKUP_MINIMUM_NOTICE_HOURS,
@@ -125,6 +126,23 @@ class OccupiedPlaces:
             return SqlLocationsForBooking(self._session).pickup_deadline(location_id, start, window)
         except Conflict:
             return start + window
+
+
+class OutagesOfPlaces:
+    def __init__(self, session: Session) -> None:
+        self._outages = outages(session)
+
+    def is_owed(self, location_id: UUID) -> bool:
+        return self._outages.is_owed(location_id)
+
+    def take(self, outage_id: UUID) -> PlaceOutage | None:
+        found = self._outages.take(outage_id)
+        if found is None or found.ended_at is None:
+            return None
+        return PlaceOutage(found.started_at, found.ended_at, found.people_told)
+
+    def settle(self, outage_id: UUID, now: datetime) -> None:
+        self._outages.settle(outage_id, now)
 
 
 class DirectoryOfPlaces:
