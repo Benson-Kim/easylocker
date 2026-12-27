@@ -785,6 +785,96 @@
         "title": "ArmedParcel",
         "type": "object"
       },
+      "AttemptItem": {
+        "properties": {
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "reported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported At"
+          },
+          "sent_to": {
+            "$ref": "#/components/schemas/SentTo",
+            "description": "Whose number it went to, never which. earlier_recipient is the number the parcel had before it was corrected."
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttemptStatus"
+          }
+        },
+        "required": [
+          "provider",
+          "status",
+          "because",
+          "sent_to",
+          "parts",
+          "started_at",
+          "answered_at",
+          "reported_at"
+        ],
+        "title": "AttemptItem",
+        "type": "object"
+      },
+      "AttemptStatus": {
+        "description": "REFUSED never left the provider. FAILED did, and somebody says that it did not arrive.\nUNKNOWN may have arrived.",
+        "enum": [
+          "sending",
+          "accepted",
+          "refused",
+          "delivered",
+          "failed",
+          "unknown"
+        ],
+        "title": "AttemptStatus",
+        "type": "string"
+      },
       "BatchAnswer": {
         "properties": {
           "acknowledged_through": {
@@ -1428,6 +1518,52 @@
         ],
         "title": "ConfirmedBy",
         "type": "string"
+      },
+      "ContactView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "closes_hour": {
+            "title": "Closes Hour",
+            "type": "integer"
+          },
+          "opens_hour": {
+            "title": "Opens Hour",
+            "type": "integer"
+          },
+          "sender_names": {
+            "description": "The names our messages come from.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sender Names",
+            "type": "array"
+          },
+          "support_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty until a number has been chosen.",
+            "title": "Support Phone"
+          }
+        },
+        "required": [
+          "as_of",
+          "support_phone",
+          "opens_hour",
+          "closes_hour",
+          "sender_names"
+        ],
+        "title": "ContactView",
+        "type": "object"
       },
       "CorrectionApplied": {
         "additionalProperties": false,
@@ -3259,7 +3395,8 @@
           "phone_on_hold",
           "left_with_parcels",
           "rider_silent",
-          "released_in_fault"
+          "released_in_fault",
+          "message_not_delivered"
         ],
         "title": "ExceptionKind",
         "type": "string"
@@ -3540,6 +3677,24 @@
         ],
         "title": "ExceptionView",
         "type": "object"
+      },
+      "Failure": {
+        "description": "Why a message did not get there, as far as anybody told us.",
+        "enum": [
+          "phone_off",
+          "wrong_number",
+          "blocked",
+          "no_route",
+          "not_said",
+          "no_answer",
+          "no_report",
+          "no_credit",
+          "not_allowed",
+          "unreachable",
+          "provider_fault"
+        ],
+        "title": "Failure",
+        "type": "string"
       },
       "FieldProblem": {
         "properties": {
@@ -4091,6 +4246,60 @@
           "APP_MEMORY"
         ],
         "title": "KeyProtection",
+        "type": "string"
+      },
+      "Kind": {
+        "enum": [
+          "coming",
+          "code_at_shop",
+          "code_for_door",
+          "code_replaced",
+          "pay_seller",
+          "last_day",
+          "late",
+          "going_back",
+          "fee_returned",
+          "code_locked",
+          "payment_waits",
+          "payment_wait_ended",
+          "payment_came",
+          "payment_not_found",
+          "payment_waived",
+          "money_to_come_back",
+          "money_said_repaid",
+          "sealed",
+          "refused",
+          "put_back",
+          "place_out",
+          "place_back",
+          "code_for_pick_up",
+          "code_for_return",
+          "code_for_hand_on",
+          "late_to_buyers",
+          "payment_asked",
+          "payment_reminder",
+          "money_to_pay_back",
+          "place_lost",
+          "refused_by_buyer",
+          "sign_in_code",
+          "password_changed",
+          "email_not_accepted",
+          "till_changed",
+          "phone_on_hold",
+          "terms_will_change",
+          "emergency_admin",
+          "many_parcels",
+          "way_in_searched"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
+      "Language": {
+        "enum": [
+          "en",
+          "sw"
+        ],
+        "title": "Language",
         "type": "string"
       },
       "LeftView": {
@@ -4655,6 +4864,167 @@
         ],
         "title": "MemberView",
         "type": "object"
+      },
+      "MessageItem": {
+        "description": "`text` is empty when the message holds a code: nobody is shown one here.",
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptItem"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "audience": {
+            "description": "recipient, or person for somebody with an account.",
+            "title": "Audience",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "not_before": {
+            "format": "date-time",
+            "title": "Not Before",
+            "type": "string"
+          },
+          "parcel_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parcel Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MessageStatus"
+          },
+          "template_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Version"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "unsent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unsent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing was sent, or nothing more."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "parcel_id",
+          "audience",
+          "language",
+          "template_version",
+          "status",
+          "unsent",
+          "text",
+          "created_at",
+          "not_before",
+          "delivered_at",
+          "attempts"
+        ],
+        "title": "MessageItem",
+        "type": "object"
+      },
+      "MessagePage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MessageItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "MessagePage",
+        "type": "object"
+      },
+      "MessageStatus": {
+        "enum": [
+          "waiting",
+          "accepted",
+          "delivered",
+          "not_delivered",
+          "unknown",
+          "withdrawn"
+        ],
+        "title": "MessageStatus",
+        "type": "string"
       },
       "MissingOptionItem": {
         "properties": {
@@ -5530,7 +5900,7 @@
                 "type": "integer"
               },
               {
-                "maxLength": 20,
+                "maxLength": 400,
                 "type": "string"
               }
             ],
@@ -8063,6 +8433,7 @@
           "locations.read",
           "manifests.dispatch",
           "manifests.read",
+          "messages.read",
           "notifications.read",
           "organisations.read",
           "organisations.register",
@@ -9823,6 +10194,66 @@
         "title": "RoleChange",
         "type": "object"
       },
+      "RouteItem": {
+        "properties": {
+          "because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "handed_over": {
+            "title": "Handed Over",
+            "type": "integer"
+          },
+          "is_distrusted": {
+            "description": "Few of its messages arrive, so it goes last.",
+            "title": "Is Distrusted",
+            "type": "boolean"
+          },
+          "is_resting": {
+            "title": "Is Resting",
+            "type": "boolean"
+          },
+          "no_report": {
+            "title": "No Report",
+            "type": "integer"
+          },
+          "not_delivered": {
+            "title": "Not Delivered",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "refused": {
+            "title": "Refused",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "provider",
+          "handed_over",
+          "delivered",
+          "not_delivered",
+          "no_report",
+          "refused",
+          "is_resting",
+          "is_distrusted",
+          "because"
+        ],
+        "title": "RouteItem",
+        "type": "object"
+      },
       "RuleItem": {
         "properties": {
           "id": {
@@ -10483,6 +10914,16 @@
         ],
         "title": "SentPhone",
         "type": "object"
+      },
+      "SentTo": {
+        "enum": [
+          "recipient",
+          "earlier_recipient",
+          "seller",
+          "person"
+        ],
+        "title": "SentTo",
+        "type": "string"
       },
       "SentToSeller": {
         "properties": {
@@ -11194,7 +11635,7 @@
                 "type": "integer"
               },
               {
-                "maxLength": 20,
+                "maxLength": 400,
                 "type": "string"
               }
             ],
@@ -12536,6 +12977,94 @@
         "title": "StandingView",
         "type": "object"
       },
+      "SummaryView": {
+        "description": "For the morning page. `slow` counts the messages that were not there within ten minutes,\nout of the `judged` ones that are older than that.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "asked_for": {
+            "title": "Asked For",
+            "type": "integer"
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "has_a_provider": {
+            "description": "False when this server was given none: then nothing is sent and no report is taken.",
+            "title": "Has A Provider",
+            "type": "boolean"
+          },
+          "judged": {
+            "title": "Judged",
+            "type": "integer"
+          },
+          "not_delivered": {
+            "title": "Not Delivered",
+            "type": "integer"
+          },
+          "nothing_gets_out_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nothing Gets Out Since"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteItem"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "slow": {
+            "title": "Slow",
+            "type": "integer"
+          },
+          "support_phone_is_set": {
+            "title": "Support Phone Is Set",
+            "type": "boolean"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "since",
+          "asked_for",
+          "delivered",
+          "not_delivered",
+          "unknown",
+          "waiting",
+          "judged",
+          "slow",
+          "nothing_gets_out_since",
+          "has_a_provider",
+          "support_phone_is_set",
+          "routes"
+        ],
+        "title": "SummaryView",
+        "type": "object"
+      },
       "SuspendDevice": {
         "additionalProperties": false,
         "properties": {
@@ -12752,6 +13281,16 @@
         ],
         "title": "TillView",
         "type": "object"
+      },
+      "Unsent": {
+        "description": "Why nothing was sent, or nothing more.",
+        "enum": [
+          "not_needed",
+          "stopped",
+          "nobody_to_tell"
+        ],
+        "title": "Unsent",
+        "type": "string"
       },
       "WaiveReason": {
         "enum": [
@@ -19623,6 +20162,233 @@
         ]
       }
     },
+    "/messages": {
+      "get": {
+        "operationId": "list_messages_messages_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MessageStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Kind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Messages",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/messages/summary": {
+      "get": {
+        "operationId": "summarise_messages_messages_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 744,
+              "minimum": 1,
+              "title": "Hours",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Summarise Messages",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
     "/my-parcel": {
       "get": {
         "operationId": "how_far_this_browser_is_my_parcel_get",
@@ -21765,6 +22531,123 @@
         "summary": "Let Recipient Collect Here",
         "tags": [
           "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/messages": {
+      "get": {
+        "description": "What was sent about a parcel, the newest first.",
+        "operationId": "list_messages_of_parcel_parcels__parcel_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Messages Of Parcel",
+        "tags": [
+          "messages"
         ]
       }
     },
@@ -24182,6 +25065,58 @@
         "summary": "Retire Rate Card",
         "tags": [
           "pricing"
+        ]
+      }
+    },
+    "/recipient/contact": {
+      "get": {
+        "description": "How to reach us, for every page a recipient sees.",
+        "operationId": "show_contact_recipient_contact_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Show Contact",
+        "tags": [
+          "messages"
         ]
       }
     },

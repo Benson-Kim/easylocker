@@ -1,36 +1,25 @@
 from datetime import timedelta
 
 import pytest
-from devdb.identity import ADMIN_PHONE, Service, done
+from devdb.identity import ADMIN_PHONE, GOOD_PASSWORD, Service, done
+from devdb.post import Post
 
-from app.features.identity.consumers import (
-    CodeDelivery,
-    NoCodeSender,
-    delivery_from_settings,
-    sign_in_code_consumer,
-)
-from app.shared.consumers import Consumers, Lane
-from app.shared.uow import Transactions
-from worker.delivery import LaneWorker
+from app.features.messages.domain.failure import Failure
+from app.features.messages.domain.message import NoAnswer, Refused
 
 
-class Unreliable:
-    def __init__(self, inner, failures: int) -> None:
-        self.inner, self.failures, self.tried = inner, failures, []
-
-    def send(self, message, **options) -> None:
-        self.tried.append(message.code.reveal())
-        if self.failures:
-            self.failures -= 1
-            raise ConnectionError("the provider is down")
-        self.inner.send(message, **options)
+@pytest.fixture
+def post(service: Service, member) -> Post:
+    """What was written while the member joined is out of the way."""
+    post = Post(service)
+    post.work()
+    post.arrive()
+    post.clear()
+    return post
 
 
-def worker(service: Service, sender) -> LaneWorker:
-    tools = CodeDelivery(service.identity.codes, sender)
-    consumers = Consumers([sign_in_code_consumer(lambda: tools)])
-    transactions = Transactions(service.kernel.transactions.sessions, consumers)
-    return LaneWorker(transactions, consumers, service.clock, lane=Lane.CODE)
+def code_in(text: str) -> str:
+    return text.split(" ")[0]
 
 
 def test_the_event_carries_no_code_and_no_number(service, query) -> None:
@@ -40,34 +29,75 @@ def test_the_event_carries_no_code_and_no_number(service, query) -> None:
     assert query("SELECT count(*) FROM login_code") == [(0,)]
 
 
-def test_a_failed_delivery_is_tried_again_with_a_new_code(service, member, query) -> None:
+def test_a_code_arrives_and_signs_the_person_in(service, member, post, query) -> None:
     done(service.request_code(member.phone))
-    sender = Unreliable(service.phone, failures=1)
-    deliveries = worker(service, sender)
-    assert deliveries.deliver_next()
-    service.clock.advance(timedelta(minutes=1))
-    assert deliveries.deliver_next()
-    assert len(sender.tried) == 2
-    assert query("SELECT count(*) FROM login_code WHERE consumed_at IS NULL") == [(1,)]
-    done(service.try_code(member.phone, service.phone.code))
+    post.work()
+    [message] = post.one.taken
+    assert message.to == member.phone
+    code = code_in(message.text)
+    kept = str(query("SELECT * FROM message")) + str(query("SELECT * FROM login_code"))
+    assert code not in kept
+    done(service.try_code(member.phone, code))
 
 
-def test_a_code_nobody_waits_for_is_not_sent(service, query) -> None:
+@pytest.mark.parametrize("first", [NoAnswer(), Refused(Failure.NO_CREDIT)])
+def test_a_second_provider_sends_the_same_code(service, member, post, query, first) -> None:
+    post.one.script = [first]
+    before = query("SELECT count(*) FROM login_code")[0][0]
+    done(service.request_code(member.phone))
+    post.work()
+    codes = {code_in(message.text) for message in post.taken}
+    assert len(post.two.taken) == 1
+    assert len(codes) == 1
+    assert query("SELECT count(*) FROM login_code") == [(before + 1,)]
+    done(service.try_code(member.phone, codes.pop()))
+
+
+def test_a_silent_first_provider_costs_a_minute_and_a_half(service, member, post) -> None:
+    done(service.request_code(member.phone))
+    post.work()
+    post.after(seconds=90)
+    assert post.two.texts == post.one.texts
+    done(service.try_code(member.phone, code_in(post.two.texts[0])))
+
+
+def test_a_used_code_is_not_sent_again(service, member, post, query) -> None:
+    done(service.request_code(member.phone))
+    post.work()
+    done(service.try_code(member.phone, code_in(post.one.texts[0])))
+    post.after(seconds=90)
+    assert post.two.taken == []
+
+
+def test_a_newer_code_ends_the_older_message(service, member, post) -> None:
+    for _ in range(2):
+        done(service.request_code(member.phone))
+        post.work()
+        service.clock.advance(timedelta(seconds=60))
+    old, new = (code_in(text) for text in post.one.texts)
+    post.after(seconds=60)
+    assert [code_in(text) for text in post.two.texts] == [new]
+    assert old != new
+
+
+def test_a_code_nobody_waits_for_is_not_sent(service, post, query) -> None:
+    before = query("SELECT count(*) FROM login_code")
     done(service.request_code(ADMIN_PHONE))
     service.clock.advance(timedelta(minutes=10))
-    worker(service, service.phone).deliver_next()
-    assert service.phone.sent == []
-    assert query("SELECT count(*) FROM login_code") == [(0,)]
+    post.work()
+    assert post.taken == []
+    assert query("SELECT count(*) FROM login_code") == before
+    assert ("withdrawn", "not_needed") in query("SELECT status, unsent FROM message")
 
 
-@pytest.mark.parametrize("environment", ["ci", "staging", "production"])
-def test_a_worker_without_a_provider_does_not_start_its_code_lane(monkeypatch, environment) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://app:x@localhost/x")
-    monkeypatch.setenv("LOGIN_CODE_KEYS", f"1:{'c' * 32}")
-    monkeypatch.setenv("GRANT_CODE_KEYS", f"1:{'g' * 32}")
-    monkeypatch.setenv("ENVIRONMENT", environment)
-    delivery_from_settings.cache_clear()
-    consumers = Consumers([sign_in_code_consumer()])
-    with pytest.raises(NoCodeSender, match=environment):
-        consumers.prepare([Lane.CODE])
-    consumers.prepare([Lane.MESSAGE])
+def test_a_change_of_password_is_told_at_night_as_well(service, member, post) -> None:
+    service.clock.advance(timedelta(hours=11))
+    body = {
+        "email": "new@example.test",
+        "current_password": GOOD_PASSWORD,
+        "new_password": "another good battery",
+    }
+    done(member.send("PUT", "/account/password-sign-in", body))
+    post.work()
+    assert [message.to for message in post.taken] == [member.phone]
+    assert "password were" in post.taken[0].text

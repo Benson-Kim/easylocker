@@ -1,10 +1,8 @@
 from collections.abc import Callable
-from functools import lru_cache
 from uuid import UUID
 
 from app.features.capacity.events import RESERVATION_EXPIRED
 from app.features.locations.events import BACK_IN_SERVICE, OUT_OF_SERVICE
-from app.features.parcels.adapters import LoggedNotices
 from app.features.parcels.events import (
     PARCEL_CANCELLED,
     PARCEL_DISPUTED,
@@ -12,7 +10,7 @@ from app.features.parcels.events import (
     PARCEL_SEALED,
     PLACE_NEWS,
 )
-from app.features.parcels.ports import ParcelNotices, RecipientNotices, SellerNotices
+from app.features.parcels.ports import RecipientNotices, SellerNotices
 from app.features.parcels.wiring import (
     ParcelPartners,
     lost_place,
@@ -25,23 +23,11 @@ from app.features.parcels.wiring import (
 )
 from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
 from app.shared.ports import Topic
-from app.shared.settings import DatabaseSettings
-
-
-class NoNoticeSender(Exception):
-    """A deployment error: sellers would not hear that a place was given up."""
-
-
-@lru_cache
-def notices_from_settings() -> ParcelNotices:
-    settings = DatabaseSettings()
-    if not settings.in_development:
-        raise NoNoticeSender(f"no message provider is set up for {settings.environment}")
-    return LoggedNotices()
+from app.shared.uow import UnitOfWork
 
 
 def parcel_consumers(
-    partners: ParcelPartners, notices: Callable[[], SellerNotices] = notices_from_settings
+    partners: ParcelPartners, notices: Callable[[UnitOfWork], SellerNotices]
 ) -> list[Consumer]:
     def release_space(message: Message, work: Work) -> None:
         """Not when somebody had taken the parcel in by then: that place counts it until it goes
@@ -53,11 +39,10 @@ def parcel_consumers(
 
     def tell_place_lost(message: Message, work: Work) -> None:
         """Nothing is said when the parcel has arrived or ended, or has its place back by now."""
-        sender = notices()
         with work.unit_of_work() as uow:
             lost = lost_place(uow, partners, _parcel_of(message))
-        if lost is not None:
-            sender.place_lost(lost, message_id=message.id, timeout=work.time_left())
+            if lost is not None:
+                notices(uow).place_lost(lost, event_id=message.id)
 
     return [
         Consumer("parcels.release_space", (PARCEL_CANCELLED,), release_space),
@@ -66,13 +51,12 @@ def parcel_consumers(
             (RESERVATION_EXPIRED,),
             tell_place_lost,
             lane=Lane.MESSAGE,
-            prepare=notices,
         ),
     ]
 
 
 def recipient_consumers(
-    partners: ParcelPartners, notices: Callable[[], RecipientNotices] = notices_from_settings
+    partners: ParcelPartners, notices: Callable[[UnitOfWork], RecipientNotices]
 ) -> list[Consumer]:
     def outage_began(message: Message, work: Work) -> None:
         with work.unit_of_work() as uow:
@@ -85,35 +69,32 @@ def recipient_consumers(
 
     def tell_recipient(message: Message, work: Work) -> None:
         """Nothing is said that is no longer true."""
-        sender, is_back = notices(), bool(message.payload["is_back"])
+        is_back = bool(message.payload["is_back"])
         with work.unit_of_work() as uow:
             news = place_news(uow, partners, _parcel_of(message), is_back=is_back)
-        if news is not None:
-            sender.place_news(news, message_id=message.id, timeout=work.time_left())
+            if news is not None:
+                notices(uow).place_news(news, event_id=message.id)
 
     def tell_of_refusal(message: Message, work: Work) -> None:
-        sender = notices()
         with work.unit_of_work() as uow:
             notice = refused_parcel(uow, _parcel_of(message))
-        if notice is not None:
-            sender.refused(notice, message_id=message.id, timeout=work.time_left())
+            if notice is not None:
+                notices(uow).refused(notice, event_id=message.id)
 
     def tell_of_seal(message: Message, work: Work) -> None:
-        sender = notices()
         with work.unit_of_work() as uow:
             notice = sealed_parcel(uow, _parcel_of(message))
-        if notice is not None:
-            sender.sealed(notice, message_id=message.id, timeout=work.time_left())
+            if notice is not None:
+                notices(uow).sealed(notice, event_id=message.id)
 
     def tell_of_put_back(message: Message, work: Work) -> None:
-        sender = notices()
         with work.unit_of_work() as uow:
             notice = put_back_parcel(uow, _parcel_of(message))
-        if notice is not None:
-            sender.put_back(notice, message_id=message.id, timeout=work.time_left())
+            if notice is not None:
+                notices(uow).put_back(notice, event_id=message.id)
 
     def telling(name: str, topic: Topic, tell: Callable[[Message, Work], None]) -> Consumer:
-        return Consumer(name, (topic,), tell, lane=Lane.MESSAGE, prepare=notices)
+        return Consumer(name, (topic,), tell, lane=Lane.MESSAGE)
 
     return [
         telling("parcels.tell_refused", PARCEL_REFUSED, tell_of_refusal),

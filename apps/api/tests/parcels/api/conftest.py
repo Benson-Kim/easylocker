@@ -8,6 +8,7 @@ import pytest
 from devdb.callers import Caller, settings_for, stub_sign_in
 from devdb.limits import NoLimits
 from devdb.partners import stand_ins
+from devdb.telling import NobodyIsTold
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -169,7 +170,7 @@ def api(database, clock, fakes) -> FastAPI:
     return create_app(
         settings_for(database),
         clock,
-        consumers=Consumers([*parcel_consumers(partners), LISTENER]),
+        consumers=Consumers([*parcel_consumers(partners, lambda uow: NobodyIsTold()), LISTENER]),
         partners=partners,
         authenticate=signed_in_with_roles,
         rate_limiter=NoLimits(),

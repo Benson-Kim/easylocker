@@ -64,8 +64,10 @@ class KeyedCodes:
     def __init__(self, keys: KeyRing) -> None:
         self._keys = keys
 
-    def new(self) -> Secret:
-        return Secret(f"{secrets.randbelow(10**DIGITS):0{DIGITS}d}")
+    def new(self, code_id: UUID, user_id: UUID) -> Secret:
+        message = b"sign-in-digits\0" + code_id.bytes + user_id.bytes
+        drawn = hmac.digest(self._keys.keys[self._keys.current], message, "sha256")
+        return Secret(f"{int.from_bytes(drawn, 'big') % 10**DIGITS:0{DIGITS}d}")
 
     def sign(self, code_id: UUID, user_id: UUID, code: Secret) -> bytes:
         return self._sign(self._keys.keys[self._keys.current], code_id, user_id, code)

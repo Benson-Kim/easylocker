@@ -270,7 +270,7 @@ class Counter:
 
     def messages(self) -> list[Any]:
         """Delivers what waits in the outbox, and returns what was said since the last time."""
-        consumers = Consumers(pay_on_delivery_consumers(AnswerersOfSellers, lambda: self))
+        consumers = Consumers(pay_on_delivery_consumers(AnswerersOfSellers, lambda work: self))
         sessions = self.market.service.kernel.transactions.sessions
         worker = LaneWorker(
             Transactions(sessions, consumers), consumers, self.clock, lane=Lane.MESSAGE

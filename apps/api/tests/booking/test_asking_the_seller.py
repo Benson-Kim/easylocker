@@ -2,6 +2,7 @@
 nobody says that the seller was asked before it is true."""
 
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 from devdb.identity import done, moment
@@ -37,12 +38,11 @@ def test_everyone_who_can_answer_is_asked_at_once_with_what_they_need(counter) -
         clerk.phone,
     }
     assert asked(counter, parcel) == (clock_of(counter), "sms", None)
-    text = counter.asked[0].text
+    question = counter.asked[0]
     tracking = done(counter.seller.get(f"/parcels/{parcel}"))["tracking_number"]
-    for needed in (tracking, "KES 500.00", "ending 01", "your own M-Pesa first"):
-        assert needed in text
-    for never in ("http", "www", "55501", "712345678", "offline"):
-        assert never not in text
+    assert (question.tracking_number, question.paid_to) == (tracking, "till ending 01")
+    assert (question.expected.amount, question.expected.currency) == (Decimal("500.00"), "KES")
+    assert not question.was_heard_late
 
 
 def test_a_repeat_asks_nobody_and_a_new_claim_after_a_no_asks_again(counter) -> None:
@@ -130,10 +130,8 @@ def test_a_claim_that_waited_on_an_offline_phone_says_when_it_was_made(counter) 
     found = counter.payment(parcel)
     assert (found["claim_made_at"], found["claimed_at"]) == (made_at, clock_of(counter))
     [question] = counter.asked
-    here = timedelta(hours=3)
-    for time in (moment(made_at) + here, counter.clock.now() + here):
-        assert f"{time:%d %b %H:%M}" in question.text
-    assert "offline" in question.text
+    assert (question.made_at, question.heard_at) == (moment(made_at), counter.clock.now())
+    assert question.was_heard_late
 
 
 @pytest.mark.parametrize("secret", ["712345678", "55501", "500.00"])

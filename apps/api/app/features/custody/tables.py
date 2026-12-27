@@ -233,7 +233,9 @@ class CustodyCorrectionRow(Identified, Versioned, Guarded, Updated, Base):
     applied_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
 
 
-ONE_AT_A_TIME = "status <> 'resolved' AND kind IN ('code_locked', 'standing_still')"
+ONE_AT_A_TIME = (
+    "status <> 'resolved' AND kind IN ('code_locked', 'standing_still', 'message_not_delivered')"
+)
 ABOUT_PEOPLE = (
     "status <> 'resolved' AND kind IN ('phone_on_hold', 'left_with_parcels', 'rider_silent')"
 )

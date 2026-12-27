@@ -4,7 +4,6 @@ with the partners of a running system."""
 
 import json
 from dataclasses import dataclass, field
-from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -21,14 +20,14 @@ from app.features.devices.consumers import device_consumers
 from app.features.identity.consumers import notice_consumer
 from app.features.identity.events import ROLE_ENDED
 from app.features.identity.queries import staff_hold
-from app.features.parcels.adapters import LoggedNotices
 from app.features.parcels.consumers import parcel_consumers, recipient_consumers
 from app.shared.consumers import Consumers, Lane
 from app.shared.jobs import Job
 from app.shared.tenancy import within
-from app.shared.uow import Transactions
+from app.shared.uow import Transactions, UnitOfWork
 from devdb.custody import in_ms
 from devdb.identity import Person, Service, done
+from devdb.telling import NobodyIsTold, OpenedSignIn, opened_for
 from device_sim.device import CodeResult, DeviceIdentity, DeviceKind, Pairing, SimulatedDevice
 from device_sim.entropy import SeededEntropy
 from device_sim.errors import LinkUnreachableError
@@ -51,10 +50,10 @@ class Inbox:
     messages: list[CodeMessage] = field(default_factory=list)
     locked: list[str] = field(default_factory=list)
 
-    def send(self, message: CodeMessage, *, message_id: UUID, timeout: timedelta) -> None:
+    def send(self, message: CodeMessage, *, message_id: UUID) -> None:
         self.messages.append(message)
 
-    def tell_locked(self, parcel_id: UUID, *, message_id: UUID, timeout: timedelta) -> None:
+    def tell_locked(self, parcel_id: UUID, *, message_id: UUID) -> None:
         self.locked.append(str(parcel_id))
 
     def codes(self, parcel: str, purpose: str) -> list[str]:
@@ -183,13 +182,18 @@ class Road:
         self.operations = operations
         self.inbox = Inbox()
         self.entropy = SeededEntropy("road")
-        delivery = GrantDelivery(service.app.state.access_grant_tools, self.inbox)
+        tools = service.app.state.access_grant_tools
+        delivery = GrantDelivery(tools, opened_for(tools, self.inbox))
+
+        def signed_in(uow: UnitOfWork) -> OpenedSignIn:
+            return OpenedSignIn(uow, service.identity.codes, service.phone)
+
         self._consumers = Consumers(
             [
-                *parcel_consumers(service.app.state.parcel_partners, LoggedNotices),
-                *recipient_consumers(service.app.state.parcel_partners, LoggedNotices),
+                *parcel_consumers(service.app.state.parcel_partners, lambda uow: NobodyIsTold()),
+                *recipient_consumers(service.app.state.parcel_partners, lambda uow: NobodyIsTold()),
                 *device_consumers(),
-                notice_consumer(lambda: service.phone),
+                notice_consumer(signed_in),
                 *custody_consumers(
                     service.app.state.custody_partners,
                     code_locked=CODE_LOCKED,

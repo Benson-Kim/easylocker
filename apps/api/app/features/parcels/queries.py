@@ -11,9 +11,11 @@ from sqlalchemy import (
     Select,
     and_,
     bindparam,
+    exists,
     false,
     func,
     literal_column,
+    or_,
     select,
     tuple_,
 )
@@ -566,6 +568,10 @@ def is_for_its_recipient(session: Session, parcel_id: UUID) -> bool:
     return session.scalar(within(statement, ParcelRow, EVERY_PARCEL)) is not None
 
 
+def is_going_on(session: Session, parcel_id: UUID) -> bool:
+    return session.scalar(parcels_going_on().where(ParcelRow.id == parcel_id)) is not None
+
+
 def overdue_for_collection(session: Session, now: datetime) -> Iterator[UUID]:
     """Parcels whose last day to collect is over and does not stand still, longest over first."""
     row, after = ParcelRow, None
@@ -819,3 +825,172 @@ class SellerLimitQueries:
             delivered_parcels=record.delivered_parcels,
             may_be_raised=record.may_have_limits_raised(now),
         )
+
+
+@dataclass(frozen=True)
+class ParcelToTellAbout:
+    """What a message about a parcel is made of, and where it goes."""
+
+    id: UUID
+    seller_id: UUID
+    tracking_number: str
+    phone: Secret
+    status: str
+    destination_kind: str
+    destination_location_id: UUID | None
+    goes_back: bool
+    pickup_deadline: datetime | None
+    time_stands_still: bool
+    pay_on_delivery: Decimal
+    currency: str
+    is_sealed: bool
+    was_refused: bool
+
+    @property
+    def is_with_the_seller(self) -> bool:
+        return self.status in _NOT_LEFT
+
+    @property
+    def is_on_its_way(self) -> bool:
+        return self.status in _ON_ITS_WAY and not self.goes_back
+
+    @property
+    def is_there(self) -> bool:
+        return self.status in _THERE and not self.goes_back
+
+
+_NOT_LEFT = ("BOOKED", "READY")
+_ON_ITS_WAY = ("IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY")
+_THERE = ("AT_POINT", "IN_LOCKER")
+
+
+def _goes_back() -> ColumnElement[bool]:
+    leg = ParcelLegRow
+    planned = within(
+        select(leg.id).where(leg.kind == "RETURN", leg.status.in_(sorted(OPEN_LEG_STATUSES))),
+        leg,
+        leg.parcel_id == ParcelRow.id,
+    )
+    return or_(ParcelRow.status.in_(("RETURNING", "RETURNED")), exists(planned))
+
+
+def parcels_to_tell_about(
+    session: Session, parcel_ids: Collection[UUID]
+) -> dict[UUID, ParcelToTellAbout]:
+    row = ParcelRow
+    statement = select(
+        row.id,
+        row.organisation_id.label("organisation_id"),
+        row.tracking_number,
+        row.recipient_phone,
+        row.status,
+        row.destination_kind,
+        row.destination_location_id,
+        _goes_back().label("goes_back"),
+        row.pickup_deadline,
+        row.deadline_paused_since,
+        row.cod_expected,
+        row.currency,
+        row.sealed_goods,
+        row.refusal_reason,
+    ).where(row.id.in_(parcel_ids))
+    return {
+        found.id: ParcelToTellAbout(
+            id=found.id,
+            seller_id=found.organisation_id,
+            tracking_number=found.tracking_number,
+            phone=Secret(found.recipient_phone),
+            status=found.status,
+            destination_kind=found.destination_kind,
+            destination_location_id=found.destination_location_id,
+            goes_back=found.goes_back,
+            pickup_deadline=found.pickup_deadline,
+            time_stands_still=found.deadline_paused_since is not None,
+            pay_on_delivery=found.cod_expected,
+            currency=found.currency,
+            is_sealed=found.sealed_goods is not None,
+            was_refused=found.refusal_reason is not None,
+        )
+        for found in session.execute(within(statement, row, EVERY_PARCEL))
+    }
+
+
+@dataclass(frozen=True)
+class EndingWait:
+    parcel_id: UUID
+    seller_id: UUID
+    deadline: datetime
+    arrived_at: datetime
+
+
+def waits_that_end(session: Session, now: datetime, until: datetime) -> list[EndingWait]:
+    """Parcels at their place whose last moment to collect comes in between, and whose time does
+    not stand still. The arrival is when the server heard of it."""
+    row, event = ParcelRow, ParcelEventRow
+    arrived = (
+        within(
+            select(func.max(event.created_at)).where(
+                event.to_status.in_(_THERE), event.from_status.is_distinct_from(event.to_status)
+            ),
+            event,
+            event.parcel_id == row.id,
+        )
+        .correlate(row)
+        .scalar_subquery()
+    )
+    statement = (
+        select(row.id, row.organisation_id, row.pickup_deadline, arrived)
+        .where(
+            row.status.in_(_THERE),
+            row.pickup_deadline > now,
+            row.pickup_deadline <= until,
+            row.deadline_paused_since.is_(None),
+            ~_goes_back(),
+        )
+        .order_by(row.pickup_deadline, row.id)
+    )
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return [EndingWait(*wait) for wait in found]
+
+
+@dataclass(frozen=True)
+class OnItsWay:
+    parcel_id: UUID
+    seller_id: UUID
+    phone: Secret
+    left_at: datetime
+    is_out: bool
+
+
+def parcels_on_their_way(session: Session, left_before: datetime) -> list[OnItsWay]:
+    """To their recipients, with the moment they left the seller, by the clock of whoever took
+    them."""
+    row, event = ParcelRow, ParcelEventRow
+    left = (
+        within(
+            select(func.min(event.occurred_at)).where(event.to_status.in_(_ON_ITS_WAY)),
+            event,
+            event.parcel_id == row.id,
+        )
+        .correlate(row)
+        .scalar_subquery()
+    )
+    statement = (
+        select(row.id, row.organisation_id, row.recipient_phone, left, row.status)
+        .where(row.status.in_(_ON_ITS_WAY), left < left_before, ~_goes_back())
+        .order_by(row.id)
+    )
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return [
+        OnItsWay(parcel_id, seller_id, Secret(phone), left_at, status == "OUT_FOR_DELIVERY")
+        for parcel_id, seller_id, phone, left_at, status in found
+    ]
+
+
+def phones_corrected_at(session: Session, parcel_ids: Collection[UUID]) -> dict[UUID, datetime]:
+    """When the recipient's number was last corrected, for the parcels where it was."""
+    row = ParcelEventRow
+    theirs = and_(row.parcel_id.in_(parcel_ids), row.type == "RecipientPhoneCorrected")
+    statement = within(select(row.parcel_id, func.max(row.occurred_at)), row, theirs)
+    found = session.execute(statement.group_by(row.parcel_id))
+    return {parcel_id: at for parcel_id, at in found}

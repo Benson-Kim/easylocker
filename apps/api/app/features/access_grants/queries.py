@@ -88,3 +88,23 @@ def locked_since(session: Session, parcel_id: UUID) -> datetime | None:
     )
     found = session.execute(within(newest, row, row.parcel_id == parcel_id)).one_or_none()
     return found.locked_at if found and found.status == GrantStatus.LOCKED.value else None
+
+
+@dataclass(frozen=True)
+class GrantToTell:
+    parcel_id: UUID
+    purpose: GrantPurpose
+
+
+def grant_to_tell(session: Session, grant_id: UUID) -> GrantToTell | None:
+    row = AccessGrantRow
+    statement = select(row.parcel_id, row.purpose)
+    found = session.execute(within(statement, row, row.id == grant_id)).one_or_none()
+    return GrantToTell(found.parcel_id, GrantPurpose(found.purpose)) if found else None
+
+
+def bundle_holder(session: Session, bundle: UUID) -> UUID | None:
+    """The colleague who takes these parcels over."""
+    row = AccessGrantRow
+    statement = select(row.holder_id).distinct()
+    return session.scalars(within(statement, row, row.bundle_id == bundle)).one_or_none()

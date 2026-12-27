@@ -6,6 +6,12 @@ export type WaiveReason =
   | "OTHER";
 
 /**
+ * Unsent
+ * Why nothing was sent, or nothing more.
+ */
+export type Unsent = "not_needed" | "stopped" | "nobody_to_tell";
+
+/**
  * SuspensionReason
  * Why a device is on hold. LEFT is what the server writes when its person's work ended.
  */
@@ -64,6 +70,9 @@ export type Settlement =
 
 /** Service */
 export type Service = "same_day" | "next_day" | "standard";
+
+/** SentTo */
+export type SentTo = "recipient" | "earlier_recipient" | "seller" | "person";
 
 /** Ruling */
 export type Ruling =
@@ -144,6 +153,7 @@ export type Permission =
   | "locations.read"
   | "manifests.dispatch"
   | "manifests.read"
+  | "messages.read"
   | "notifications.read"
   | "organisations.read"
   | "organisations.register"
@@ -204,6 +214,15 @@ export type NotOffered =
   | "parcel_too_big"
   | "no_way_back";
 
+/** MessageStatus */
+export type MessageStatus =
+  | "waiting"
+  | "accepted"
+  | "delivered"
+  | "not_delivered"
+  | "unknown"
+  | "withdrawn";
+
 /** MemberStatus */
 export type MemberStatus = "invited" | "active" | "removed";
 
@@ -235,6 +254,52 @@ export type LegKind =
   | "locker_handling"
   | "return"
   | "platform_fee";
+
+/** Language */
+export type Language = "en" | "sw";
+
+/** Kind */
+export type Kind =
+  | "coming"
+  | "code_at_shop"
+  | "code_for_door"
+  | "code_replaced"
+  | "pay_seller"
+  | "last_day"
+  | "late"
+  | "going_back"
+  | "fee_returned"
+  | "code_locked"
+  | "payment_waits"
+  | "payment_wait_ended"
+  | "payment_came"
+  | "payment_not_found"
+  | "payment_waived"
+  | "money_to_come_back"
+  | "money_said_repaid"
+  | "sealed"
+  | "refused"
+  | "put_back"
+  | "place_out"
+  | "place_back"
+  | "code_for_pick_up"
+  | "code_for_return"
+  | "code_for_hand_on"
+  | "late_to_buyers"
+  | "payment_asked"
+  | "payment_reminder"
+  | "money_to_pay_back"
+  | "place_lost"
+  | "refused_by_buyer"
+  | "sign_in_code"
+  | "password_changed"
+  | "email_not_accepted"
+  | "till_changed"
+  | "phone_on_hold"
+  | "terms_will_change"
+  | "emergency_admin"
+  | "many_parcels"
+  | "way_in_searched";
 
 /**
  * KeyProtection
@@ -281,6 +346,23 @@ export type GrantPurpose =
   | "return"
   | "service";
 
+/**
+ * Failure
+ * Why a message did not get there, as far as anybody told us.
+ */
+export type Failure =
+  | "phone_off"
+  | "wrong_number"
+  | "blocked"
+  | "no_route"
+  | "not_said"
+  | "no_answer"
+  | "no_report"
+  | "no_credit"
+  | "not_allowed"
+  | "unreachable"
+  | "provider_fault";
+
 /** ExceptionStatus */
 export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
 
@@ -310,7 +392,8 @@ export type ExceptionKind =
   | "phone_on_hold"
   | "left_with_parcels"
   | "rider_silent"
-  | "released_in_fault";
+  | "released_in_fault"
+  | "message_not_delivered";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -362,6 +445,19 @@ export type CardStatus = "draft" | "published" | "retired";
 
 /** CardKind */
 export type CardKind = "party" | "platform";
+
+/**
+ * AttemptStatus
+ * REFUSED never left the provider. FAILED did, and somebody says that it did not arrive.
+ * UNKNOWN may have arrived.
+ */
+export type AttemptStatus =
+  | "sending"
+  | "accepted"
+  | "refused"
+  | "delivered"
+  | "failed"
+  | "unknown";
 
 /** ApprovalStatus */
 export type ApprovalStatus =
@@ -733,6 +829,31 @@ export interface ArmedParcel {
   tracking_number: string;
 }
 
+/** AttemptItem */
+export interface AttemptItem {
+  /** Answered At */
+  answered_at: string | null;
+  because: Failure | null;
+  /** Parts */
+  parts: number | null;
+  /** Provider */
+  provider: string;
+  /** Reported At */
+  reported_at: string | null;
+  /** Whose number it went to, never which. earlier_recipient is the number the parcel had before it was corrected. */
+  sent_to: SentTo;
+  /**
+   * Started At
+   * @format date-time
+   */
+  started_at: string;
+  /**
+   * REFUSED never left the provider. FAILED did, and somebody says that it did not arrive.
+   * UNKNOWN may have arrived.
+   */
+  status: AttemptStatus;
+}
+
 /** BatchAnswer */
 export interface BatchAnswer {
   /**
@@ -1056,6 +1177,29 @@ export interface CollectionHere {
    * @max 2147483646
    */
   version: number;
+}
+
+/** ContactView */
+export interface ContactView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Closes Hour */
+  closes_hour: number;
+  /** Opens Hour */
+  opens_hour: number;
+  /**
+   * Sender Names
+   * The names our messages come from.
+   */
+  sender_names: string[];
+  /**
+   * Support Phone
+   * Empty until a number has been chosen.
+   */
+  support_phone: string | null;
 }
 
 /** CorrectionApplied */
@@ -2236,6 +2380,61 @@ export interface MemberView {
   user_id: string;
   /** Version */
   version: number;
+}
+
+/**
+ * MessageItem
+ * `text` is empty when the message holds a code: nobody is shown one here.
+ */
+export interface MessageItem {
+  /** Attempts */
+  attempts: AttemptItem[];
+  /**
+   * Audience
+   * recipient, or person for somebody with an account.
+   */
+  audience: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Delivered At */
+  delivered_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: Kind;
+  language: Language;
+  /**
+   * Not Before
+   * @format date-time
+   */
+  not_before: string;
+  /** Parcel Id */
+  parcel_id: string | null;
+  status: MessageStatus;
+  /** Template Version */
+  template_version: number | null;
+  /** Text */
+  text: string | null;
+  /** Why nothing was sent, or nothing more. */
+  unsent: Unsent | null;
+}
+
+/** MessagePage */
+export interface MessagePage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: MessageItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
 }
 
 /** MissingOptionItem */
@@ -4372,6 +4571,30 @@ export interface RoleChange {
   version: number;
 }
 
+/** RouteItem */
+export interface RouteItem {
+  because: Failure | null;
+  /** Delivered */
+  delivered: number;
+  /** Handed Over */
+  handed_over: number;
+  /**
+   * Is Distrusted
+   * Few of its messages arrive, so it goes last.
+   */
+  is_distrusted: boolean;
+  /** Is Resting */
+  is_resting: boolean;
+  /** No Report */
+  no_report: number;
+  /** Not Delivered */
+  not_delivered: number;
+  /** Provider */
+  provider: string;
+  /** Refused */
+  refused: number;
+}
+
 /** RuleItem */
 export interface RuleItem {
   /**
@@ -5500,6 +5723,49 @@ export interface StandingView {
    * `link` sees that a parcel exists, `reader` may read, `owner` gave the digits.
    */
   standing: "nobody" | "link" | "reader" | "owner";
+}
+
+/**
+ * SummaryView
+ * For the morning page. `slow` counts the messages that were not there within ten minutes,
+ * out of the `judged` ones that are older than that.
+ */
+export interface SummaryView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Asked For */
+  asked_for: number;
+  /** Delivered */
+  delivered: number;
+  /**
+   * Has A Provider
+   * False when this server was given none: then nothing is sent and no report is taken.
+   */
+  has_a_provider: boolean;
+  /** Judged */
+  judged: number;
+  /** Not Delivered */
+  not_delivered: number;
+  /** Nothing Gets Out Since */
+  nothing_gets_out_since: string | null;
+  /** Routes */
+  routes: RouteItem[];
+  /**
+   * Since
+   * @format date-time
+   */
+  since: string;
+  /** Slow */
+  slow: number;
+  /** Support Phone Is Set */
+  support_phone_is_set: boolean;
+  /** Unknown */
+  unknown: number;
+  /** Waiting */
+  waiting: number;
 }
 
 /** SuspendDevice */
@@ -7776,6 +8042,74 @@ export namespace Locations {
   }
 }
 
+export namespace Messages {
+  /**
+   * No description
+   * @tags messages
+   * @name ListMessagesMessagesGet
+   * @summary List Messages
+   * @request GET:/messages
+   * @secure
+   */
+  export namespace ListMessagesMessagesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: MessageStatus | null;
+      /** Kind */
+      kind?: Kind | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = MessagePage;
+  }
+
+  /**
+   * No description
+   * @tags messages
+   * @name SummariseMessagesMessagesSummaryGet
+   * @summary Summarise Messages
+   * @request GET:/messages/summary
+   * @secure
+   */
+  export namespace SummariseMessagesMessagesSummaryGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Hours
+       * @min 1
+       * @max 744
+       * @default 24
+       */
+      hours?: number;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SummaryView;
+  }
+}
+
 export namespace MyParcel {
   /**
    * No description
@@ -8465,6 +8799,44 @@ export namespace Parcels {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ParcelStanding;
+  }
+
+  /**
+   * @description What was sent about a parcel, the newest first.
+   * @tags messages
+   * @name ListMessagesOfParcelParcelsParcelIdMessagesGet
+   * @summary List Messages Of Parcel
+   * @request GET:/parcels/{parcel_id}/messages
+   * @secure
+   */
+  export namespace ListMessagesOfParcelParcelsParcelIdMessagesGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = MessagePage;
   }
 
   /**
@@ -9209,6 +9581,23 @@ export namespace RateCards {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
+  }
+}
+
+export namespace Recipient {
+  /**
+   * @description How to reach us, for every page a recipient sees.
+   * @tags messages
+   * @name ShowContactRecipientContactGet
+   * @summary Show Contact
+   * @request GET:/recipient/contact
+   */
+  export namespace ShowContactRecipientContactGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ContactView;
   }
 }
 

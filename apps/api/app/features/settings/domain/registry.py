@@ -13,6 +13,8 @@ from app.features.settings.domain.scopes import ScopeKind
 from app.features.settings.domain.values import (
     Amount,
     CurrencyCode,
+    DayList,
+    SupportPhone,
     Switch,
     ValueRule,
     WholeNumber,
@@ -504,7 +506,112 @@ WATCH_IN_CUSTODY_HOURS = SettingKey(
     in_use=True,
 )
 
+MESSAGE_SETTINGS: tuple[SettingKey[Any], ...] = tuple(
+    SettingKey(f"messages.{name}", description, rule, default, in_use=True)
+    for name, description, rule, default in (
+        (
+            "swahili_first",
+            "Whether a person who chose no language is written to in Swahili. Otherwise English.",
+            Switch(),
+            False,
+        ),
+        (
+            "support_phone",
+            "The number people can call, in every message and on the pages for recipients. Empty"
+            " until there is one: no message then names a number.",
+            SupportPhone(),
+            "",
+        ),
+        ("support_opens_hour", "When support starts to answer calls.", WholeNumber(0, 23), 8),
+        ("support_closes_hour", "When support stops answering calls.", WholeNumber(1, 24), 20),
+        (
+            "quiet_from_hour",
+            "From this hour messages that can wait are kept until the quiet hours end. The same"
+            " hour as quiet_until_hour means that there are none.",
+            WholeNumber(0, 23),
+            20,
+        ),
+        ("quiet_until_hour", "When the quiet hours end.", WholeNumber(0, 23), 8),
+        (
+            "code_report_seconds",
+            "How long the report about a message with a code may take before the next provider"
+            " sends the same code.",
+            WholeNumber(30, 900),
+            90,
+        ),
+        (
+            "report_minutes",
+            "How long the report about any other message may take.",
+            WholeNumber(5, 24 * 60),
+            60,
+        ),
+        (
+            "most_sends",
+            "How often one message may be handed to providers that may have delivered it.",
+            WholeNumber(1, 6),
+            3,
+        ),
+        (
+            "provider_timeout_seconds",
+            "How long a provider may take to answer.",
+            WholeNumber(2, 10),
+            7,
+        ),
+        (
+            "alarm_after_minutes",
+            "How long a message finds no way out before somebody gets an alarm.",
+            WholeNumber(1, 120),
+            5,
+        ),
+        (
+            "take_over_minutes",
+            "How long support has to reach a person whom no message reached.",
+            WholeNumber(5, 24 * 60),
+            60,
+        ),
+        (
+            "expected_after_days",
+            "How many working days after a parcel left its seller it is expected.",
+            WholeNumber(0, 14),
+            1,
+        ),
+        (
+            "cut_off_hour",
+            "A parcel left at this hour or later counts as left on the next working day.",
+            WholeNumber(1, 23),
+            17,
+        ),
+        (
+            "late_from_hour",
+            "From this hour of the expected day people are told that a parcel is late.",
+            WholeNumber(1, 23),
+            15,
+        ),
+        (
+            "last_hour",
+            "The same for a parcel that a rider is out with.",
+            WholeNumber(1, 23),
+            18,
+        ),
+        (
+            "most_late_notices",
+            "How often a recipient is told that the same parcel is late. After that only people"
+            " call.",
+            WholeNumber(1, 10),
+            3,
+        ),
+        (
+            "closed_days",
+            "Days without deliveries besides Sundays, separated by spaces: 12-25 for every year,"
+            " 2027-03-26 for one.",
+            DayList(),
+            "01-01 05-01 06-01 10-10 10-20 12-12 12-25 12-26",
+        ),
+    )
+)
+
 _KEYS: tuple[SettingKey[Any], ...] = (
+    *MESSAGE_SETTINGS,
     APPROVALS_VALID_HOURS,
     BOOKINGS_PER_PERSON_PER_MINUTE,
     BOOKINGS_PER_SELLER_PER_MINUTE,

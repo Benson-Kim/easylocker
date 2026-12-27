@@ -117,7 +117,7 @@ Two kinds are about a parcel and not about an event. `code_locked` is above. `st
 | `DISPUTED` | `watch.disputed_hours` | 24 |
 | `IN_CUSTODY` | `watch.in_custody_hours` | 720 |
 
-`BOOKED` and `READY` are still with their seller, and a parcel that waits for its recipient has a last day already. The number for goods in our care only says when somebody looks at them again. It is not how long they have to be kept. A task ends by itself when the parcel moved or the code was replaced. When somebody noted it and the parcel still stands there after the same time, it is raised again.
+`BOOKED` and `READY` are still with their seller, and a parcel that waits for its recipient has a last day already. The number for goods in our care only says when somebody looks at them again. It is not how long they have to be kept. A task ends by itself when the parcel moved or the code was replaced. A third kind, `message_not_delivered`, comes when a message about the parcel reached nobody, and ends when a later one arrives. When somebody noted it and the parcel still stands there after the same time, it is raised again.
 
 Three kinds are about a person (`person_id`):
 
@@ -281,9 +281,20 @@ Case: `OPEN → IN_PROGRESS → WAITING_ON_CUSTOMER ⇄ IN_PROGRESS → RESOLVED
 
 Claim: `SUBMITTED → UNDER_REVIEW → APPROVED | REJECTED → PAID` (if approved). Approval above the threshold needs two different users, neither the submitter.
 
-## 17. Notification
+## 17. Message
 
-`QUEUED → SENT → DELIVERED`; `SENT → FAILED`; `SENT → UNCONFIRMED` (no delivery report by the deadline) `→ QUEUED` on the second provider. `DELIVERED` comes only from a provider's delivery report.
+| From | What happens | To |
+|---|---|---|
+| — | Something caused it (`message.key`) | `WAITING` |
+| `WAITING` | A provider took it | `ACCEPTED` |
+| `WAITING` | It is not true any more, or the person stopped this kind | `WITHDRAWN`, or `UNKNOWN` when an earlier try may have arrived |
+| `ACCEPTED` | The provider says that it did not arrive, or says nothing in time | `WAITING`, for the next provider |
+| any | A provider says that it arrived | `DELIVERED`, for good |
+| `WAITING` | No provider is left to try | `NOT_DELIVERED`, or `UNKNOWN` when a try may have arrived |
+
+Each provider has one try that left it. A fault of the provider itself does not count. Only a phone that was off gets the message again, after 30 minutes, up to `messages.most_sends`. Messages for which nobody stands at a counter wait for the end of the quiet hours (`messages.quiet_from_hour`, `messages.quiet_until_hour`). Codes never wait.
+
+What is sent when: `docs/runbooks/messages.md`.
 
 ## 18. Invoice and settlement statement
 
