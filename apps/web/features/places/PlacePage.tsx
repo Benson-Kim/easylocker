@@ -168,6 +168,16 @@ function Opening({
   const onlyRecords =
     missing.length > 0 && !missing.includes("opening hours") && !missing.includes("point terms");
   const waiting = requestId ?? place.waitingRequestId;
+  const toOpen = {
+    changes: [t("approval.approve.change.open_place")],
+    stays: [t("place.open.stay")],
+    told: [t("staff.happen.nobody")],
+  };
+  const toAsk = {
+    changes: [t("story.takeIn.change")],
+    stays: [t("place.askOpen.stay"), t("place.askOpen.same")],
+    told: [t("story.ask.told")],
+  };
   if (!may("locations.activate")) {
     return (
       <Section title={t("place.open.title")}>
@@ -205,11 +215,7 @@ function Opening({
       <DecisionDialog
         decision={opening}
         title={t("place.open.ask", { name: place.name })}
-        consequence={{
-          changes: [t("approval.approve.change.open_place")],
-          stays: [t("place.open.stay")],
-          told: [t("staff.happen.nobody")],
-        }}
+        consequence={onlyRecords ? toAsk : toOpen}
         safe={t("place.open.safe")}
         confirm={t(onlyRecords ? "story.ask.confirm" : "place.open")}
         onConfirm={() => {
@@ -228,11 +234,7 @@ function Opening({
       <DecisionDialog
         decision={asking}
         title={t("place.askOpen.title")}
-        consequence={{
-          changes: [t("story.takeIn.change")],
-          stays: [t("place.askOpen.stay"), t("place.askOpen.same")],
-          told: [t("story.ask.told")],
-        }}
+        consequence={toAsk}
         safe={t("story.ask.safe")}
         confirm={t("story.ask.confirm")}
         onConfirm={() => {

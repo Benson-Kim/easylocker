@@ -311,7 +311,7 @@
 }
 
 .time {
-  width: calc(var(--el-measure-photo) + var(--el-space-xl));
+  width: calc(var(--el-measure-photo) * 1.5);
 }
 
 .date {
