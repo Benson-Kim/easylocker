@@ -9,6 +9,7 @@ from app.features.access_grants.router import router as access_grants_router
 from app.features.access_grants.wiring import AccessGrantTools, GrantKeys
 from app.features.approvals.router import router as approvals_router
 from app.features.capacity.router import router as capacity_router
+from app.features.compliance.router import ROUTERS as COMPLIANCE_ROUTERS
 from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.router import router as devices_router
@@ -30,6 +31,7 @@ from app.partners import (
     custody_partners,
     supply_partners,
 )
+from app.partners.papers import PAPER_PARTNERS
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -52,6 +54,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     *SETTING_ROUTERS,
     *LOCATION_ROUTERS,
     capacity_router,
+    *COMPLIANCE_ROUTERS,
     pricing_router,
     *PARCEL_ROUTERS,
     pay_on_delivery_router,
@@ -107,6 +110,7 @@ def create_app(
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
+        app.state.paper_partners = PAPER_PARTNERS
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

@@ -12,7 +12,7 @@
 | Claim | A request for compensation for a lost or damaged parcel, decided through a case |
 | Collection address | Where a seller's parcels are picked up. Its area has to be the pickup area of the quote |
 | Compartment | One door of a locker |
-| Compliance record | A licence, registration, permit or approval with an expiry, which gates activation |
+| Paper | A permit, licence, agreement or insurance of a place, an organisation or a rider, with its first and last day. It counts once a second person has checked it |
 | Conflict | A custody event that fails the custody rule. Kept, never applied, resolved by a person |
 | Corrective event | The event a support user writes to settle a conflict. History is not edited |
 | Custody event | A signed record that a parcel passed from one holder to another |

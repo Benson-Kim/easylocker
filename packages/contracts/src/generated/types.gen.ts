@@ -5,6 +5,9 @@ export type WaiveReason =
   | "WRONG_AMOUNT"
   | "OTHER";
 
+/** VehicleKind */
+export type VehicleKind = "motorcycle" | "three_wheeler" | "light_vehicle";
+
 /**
  * SuspensionReason
  * Why a device is on hold. LEFT is what the server writes when its person's work ended.
@@ -18,6 +21,9 @@ export type SuspensionReason =
   | "SAFETY"
   | "OTHER"
   | "LEFT";
+
+/** SubjectKind */
+export type SubjectKind = "location" | "organisation" | "rider";
 
 /** StaffState */
 export type StaffState = "active" | "invited" | "left";
@@ -118,6 +124,7 @@ export type Permission =
   | "audit.read"
   | "cases.read"
   | "claims.read"
+  | "compliance.manage"
   | "compliance.read"
   | "contracts.read"
   | "custody_exceptions.read"
@@ -177,6 +184,34 @@ export type Permission =
  */
 export type PayeeKind = "TILL" | "POCHI";
 
+/** PaperStatus */
+export type PaperStatus = "waiting" | "checked" | "refused" | "withdrawn";
+
+/**
+ * PaperState
+ * As of today. ENDING is in force and ends within papers.tell_before_days, with nothing
+ * checked that follows it. UNCONFIRMED was not looked up with its issuer for a while.
+ */
+export type PaperState =
+  | "waiting"
+  | "in_force"
+  | "ending"
+  | "unconfirmed"
+  | "over"
+  | "ended_early";
+
+/** PaperKind */
+export type PaperKind =
+  | "business_permit"
+  | "hosting_agreement"
+  | "courier_licence"
+  | "carrier_agreement"
+  | "liability_insurance"
+  | "compliance_certificate"
+  | "riding_licence"
+  | "motor_insurance"
+  | "no_motor";
+
 /** OrganisationStatus */
 export type OrganisationStatus = "pending" | "active" | "suspended" | "closed";
 
@@ -211,6 +246,9 @@ export type LocationStatus =
 
 /** LocationKind */
 export type LocationKind = "point" | "desk" | "hub" | "locker";
+
+/** LicenceClass */
+export type LicenceClass = "A1" | "A2" | "A3" | "B1" | "B2" | "B3" | "C1" | "C";
 
 /** LegalType */
 export type LegalType = "individual" | "business";
@@ -342,6 +380,12 @@ export type CodStatus =
   | "CONFIRMED"
   | "DISPUTED"
   | "WAIVED";
+
+/**
+ * CheckedHow
+ * What the person who checks looked at. A copy alone proves nothing.
+ */
+export type CheckedHow = "issuers_list" | "asked_issuer" | "original_seen";
 
 /**
  * Channel
@@ -1574,6 +1618,23 @@ export interface EmergencyContactView {
   phone: string | null;
 }
 
+/** Ended */
+export interface Ended {
+  /**
+   * Reason
+   * Kept here for good. Leave out numbers and personal details.
+   * @minLength 5
+   * @maxLength 500
+   */
+  reason: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** ErrorBody */
 export interface ErrorBody {
   error: ErrorDetail;
@@ -2096,6 +2157,18 @@ export interface LocationVersion {
   version: number;
 }
 
+/** Looked */
+export interface Looked {
+  /** What the person who checks looked at. A copy alone proves nothing. */
+  how: CheckedHow;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** MemberItem */
 export interface MemberItem {
   /**
@@ -2209,6 +2282,38 @@ export interface NamedHolderView {
    * Null for a recipient and for a rider.
    */
   name: string | null;
+}
+
+/** NeededPaperItem */
+export interface NeededPaperItem {
+  /** In Force */
+  in_force: boolean;
+  kind: PaperKind;
+  /**
+   * Stops
+   * Without it nothing new begins, whoever agrees.
+   */
+  stops: boolean;
+  /** Valid To */
+  valid_to: string | null;
+  /**
+   * Waiting
+   * How many wait to be checked.
+   */
+  waiting: number;
+}
+
+/** NeedsView */
+export interface NeedsView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: NeededPaperItem[];
+  /** Stopped By */
+  stopped_by: string[];
 }
 
 /** NewAddress */
@@ -2422,6 +2527,88 @@ export interface NewMember {
   reason?: string | null;
   /** In order of precedence: the first role a person holds is the one history records. */
   role: Role;
+}
+
+/** NewOwner */
+export interface NewOwner {
+  /**
+   * Owner Id
+   * @format uuid
+   */
+  owner_id: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/**
+ * NewPaper
+ * What is written on the paper, as it is written there.
+ */
+export interface NewPaper {
+  /**
+   * Covers Delivery
+   * Whether the policy says that the vehicle carries goods for others.
+   */
+  covers_delivery?: boolean | null;
+  /**
+   * File Reference
+   * Where the copy is kept, such as a folder and a sheet. Never a link.
+   * @minLength 2
+   * @maxLength 200
+   */
+  file_reference: string;
+  /**
+   * Holder Name
+   * The name on the paper.
+   * @minLength 2
+   * @maxLength 200
+   */
+  holder_name: string;
+  /**
+   * Issuer
+   * @minLength 2
+   * @maxLength 200
+   */
+  issuer: string;
+  kind: PaperKind;
+  /**
+   * Licence Classes
+   * @maxItems 8
+   * @default []
+   */
+  licence_classes?: LicenceClass[];
+  /**
+   * Number
+   * For `no_motor`, how it was seen that the rider walks or cycles.
+   * @minLength 2
+   * @maxLength 80
+   */
+  number: string;
+  /**
+   * Subject Id
+   * The location, the organisation, or the rider's user id.
+   * @format uuid
+   */
+  subject_id: string;
+  subject_kind: SubjectKind;
+  /**
+   * Valid From
+   * @format date
+   */
+  valid_from: string;
+  /**
+   * Valid To
+   * The last day it counts. Read it from the paper.
+   * @format date
+   */
+  valid_to: string;
+  vehicle_kind?: VehicleKind | null;
+  /** Vehicle Registration */
+  vehicle_registration?: string | null;
 }
 
 /** NewPasswordSignIn */
@@ -2838,6 +3025,157 @@ export interface Pairing {
   /** Model */
   model?: string | null;
   replaces: OldDeviceModel | null;
+}
+
+/**
+ * PaperItem
+ * `number` is cut to its end for a place and for a rider. `GET /compliance-papers/{id}` has
+ * it in full.
+ */
+export interface PaperItem {
+  /**
+   * Added By
+   * @format uuid
+   */
+  added_by: string;
+  /** Checked At */
+  checked_at: string | null;
+  /** Checked By */
+  checked_by: string | null;
+  checked_how: CheckedHow | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Issuer */
+  issuer: string;
+  kind: PaperKind;
+  /** Last Confirmed At */
+  last_confirmed_at: string | null;
+  /** Number */
+  number: string;
+  /**
+   * Owner Id
+   * Who sees to it that a new one comes in time.
+   * @format uuid
+   */
+  owner_id: string;
+  status: PaperStatus;
+  /**
+   * Subject Id
+   * @format uuid
+   */
+  subject_id: string;
+  subject_kind: SubjectKind;
+  /**
+   * Valid From
+   * @format date
+   */
+  valid_from: string;
+  /**
+   * Valid To
+   * @format date
+   */
+  valid_to: string;
+  /** Version */
+  version: number;
+}
+
+/** PaperPage */
+export interface PaperPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: PaperItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** PaperView */
+export interface PaperView {
+  /**
+   * Added By
+   * @format uuid
+   */
+  added_by: string;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Checked At */
+  checked_at: string | null;
+  /** Checked By */
+  checked_by: string | null;
+  checked_how: CheckedHow | null;
+  /** Covers Delivery */
+  covers_delivery: boolean | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** End Reason */
+  end_reason: string | null;
+  /** Ended At */
+  ended_at: string | null;
+  /** Ended By */
+  ended_by: string | null;
+  /** File Reference */
+  file_reference: string;
+  /** Holder Name */
+  holder_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Issuer */
+  issuer: string;
+  kind: PaperKind;
+  /** Last Confirmed At */
+  last_confirmed_at: string | null;
+  /** Licence Classes */
+  licence_classes: LicenceClass[];
+  /** Number */
+  number: string;
+  /**
+   * Owner Id
+   * Who sees to it that a new one comes in time.
+   * @format uuid
+   */
+  owner_id: string;
+  status: PaperStatus;
+  /**
+   * Subject Id
+   * @format uuid
+   */
+  subject_id: string;
+  subject_kind: SubjectKind;
+  /**
+   * Valid From
+   * @format date
+   */
+  valid_from: string;
+  /**
+   * Valid To
+   * @format date
+   */
+  valid_to: string;
+  vehicle_kind: VehicleKind | null;
+  /** Vehicle Registration */
+  vehicle_registration: string | null;
+  /** Version */
+  version: number;
 }
 
 /** ParcelItem */
@@ -6234,6 +6572,313 @@ export namespace CollectionAddress {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = CollectionAddressView;
+  }
+}
+
+export namespace ComplianceNeeds {
+  /**
+   * @description Every paper that should be on file for one place, carrier or rider. A rider who walks or cycles has `no_motor` instead of the two others. `stopped_by` says what keeps new parcels away today: papers by name, or `licence_for_this_vehicle` when the licence is for another class of vehicle than the insured one.
+   * @tags compliance
+   * @name ReadNeedsComplianceNeedsSubjectKindSubjectIdGet
+   * @summary Read Needs
+   * @request GET:/compliance-needs/{subject_kind}/{subject_id}
+   * @secure
+   */
+  export namespace ReadNeedsComplianceNeedsSubjectKindSubjectIdGet {
+    export type RequestParams = {
+      subjectKind: SubjectKind;
+      /**
+       * Subject Id
+       * @format uuid
+       */
+      subjectId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = NeedsView;
+  }
+}
+
+export namespace CompliancePapers {
+  /**
+   * @description Newest first. `state=ending` lists what ends within `papers.tell_before_days` and has no successor, and `state=unconfirmed` the licences that nobody looked up for `papers.confirm_every_days`.
+   * @tags compliance
+   * @name ListPapersCompliancePapersGet
+   * @summary List Papers
+   * @request GET:/compliance-papers
+   * @secure
+   */
+  export namespace ListPapersCompliancePapersGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+      /** Subject Id */
+      subject_id?: string | null;
+      /** Subject Kind */
+      subject_kind?: SubjectKind | null;
+      /** Kind */
+      kind?: PaperKind | null;
+      /** State */
+      state?: PaperState | null;
+      /** Owner Id */
+      owner_id?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PaperPage;
+  }
+
+  /**
+   * @description It counts for nothing until somebody else has checked it. Refused with `other_name` when it is in another name than the subject's.
+   * @tags compliance
+   * @name AddPaperCompliancePapersPost
+   * @summary Add Paper
+   * @request POST:/compliance-papers
+   * @secure
+   */
+  export namespace AddPaperCompliancePapersPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewPaper;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PaperView;
+  }
+
+  /**
+   * @description With the whole number. That somebody read it is on record.
+   * @tags compliance
+   * @name ReadPaperCompliancePapersPaperIdGet
+   * @summary Read Paper
+   * @request GET:/compliance-papers/{paper_id}
+   * @secure
+   */
+  export namespace ReadPaperCompliancePapersPaperIdGet {
+    export type RequestParams = {
+      /**
+       * Paper Id
+       * @format uuid
+       */
+      paperId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PaperView;
+  }
+
+  /**
+   * @description Never by whoever added it (`second_person_needed`). A courier licence is looked up with its issuer (`ask_the_issuer`). `number_used_elsewhere` when somebody else has a checked paper with this number.
+   * @tags compliance
+   * @name CheckPaperCompliancePapersPaperIdCheckPost
+   * @summary Check Paper
+   * @request POST:/compliance-papers/{paper_id}/check
+   * @secure
+   */
+  export namespace CheckPaperCompliancePapersPaperIdCheckPost {
+    export type RequestParams = {
+      /**
+       * Paper Id
+       * @format uuid
+       */
+      paperId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Looked;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PaperView;
+  }
+
+  /**
+   * @description Somebody looked it up again, and it is still in force.
+   * @tags compliance
+   * @name ConfirmPaperCompliancePapersPaperIdConfirmPost
+   * @summary Confirm Paper
+   * @request POST:/compliance-papers/{paper_id}/confirm
+   * @secure
+   */
+  export namespace ConfirmPaperCompliancePapersPaperIdConfirmPost {
+    export type RequestParams = {
+      /**
+       * Paper Id
+       * @format uuid
+       */
+      paperId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Looked;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PaperView;
+  }
+
+  /**
+   * No description
+   * @tags compliance
+   * @name GivePaperToCompliancePapersPaperIdOwnerPut
+   * @summary Give Paper To
+   * @request PUT:/compliance-papers/{paper_id}/owner
+   * @secure
+   */
+  export namespace GivePaperToCompliancePapersPaperIdOwnerPut {
+    export type RequestParams = {
+      /**
+       * Paper Id
+       * @format uuid
+       */
+      paperId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = NewOwner;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PaperView;
+  }
+
+  /**
+   * @description One that waits. Whoever added it may take it back this way.
+   * @tags compliance
+   * @name RefusePaperCompliancePapersPaperIdRefusePost
+   * @summary Refuse Paper
+   * @request POST:/compliance-papers/{paper_id}/refuse
+   * @secure
+   */
+  export namespace RefusePaperCompliancePapersPaperIdRefusePost {
+    export type RequestParams = {
+      /**
+       * Paper Id
+       * @format uuid
+       */
+      paperId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Ended;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PaperView;
+  }
+
+  /**
+   * @description One that counted, and is no longer in force. One person is enough, and it stops at once. What is on its way goes on.
+   * @tags compliance
+   * @name WithdrawPaperCompliancePapersPaperIdWithdrawPost
+   * @summary Withdraw Paper
+   * @request POST:/compliance-papers/{paper_id}/withdraw
+   * @secure
+   */
+  export namespace WithdrawPaperCompliancePapersPaperIdWithdrawPost {
+    export type RequestParams = {
+      /**
+       * Paper Id
+       * @format uuid
+       */
+      paperId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Ended;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PaperView;
   }
 }
 

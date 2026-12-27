@@ -488,6 +488,19 @@ def person_card(database: Database, user_id: UUID) -> ContactCard | None:
     return ContactCard(found.full_name, found.phone) if found else None
 
 
+def carrier_name(database: Database, organisation_id: UUID) -> str | None:
+    """None for one that carries nothing: a seller, a host, or one that is closed."""
+    row = OrganisationRow
+    carries = (OrganisationKind.CARRIER.value, OrganisationKind.OPERATOR.value)
+    mine = and_(
+        row.id == organisation_id,
+        row.kind.in_(carries),
+        row.status != OrganisationStatus.CLOSED.value,
+    )
+    name: str | None = database.scalar(within(select(row.name), row, mine))
+    return name
+
+
 def organisation_card(database: Database, organisation_id: UUID) -> ContactCard | None:
     row = OrganisationRow
     found = database.execute(

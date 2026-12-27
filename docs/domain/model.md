@@ -70,7 +70,7 @@ erDiagram
 
 **document** **v** — `organisation_id →`, `kind text` (kyc, licence, insurance, permit, contract, evidence), `object_key text`, `content_sha256 bytes`, `mime text`, `size_bytes int`, `review_status text` (pending, accepted, rejected), `reviewed_by →?`, `expires_on date?`. A `rider_profile_id →?` is added with rider profiles.
 
-**compliance_record** **v** — `subject_kind text` (organisation, location, device, rider), `subject_id uuid I`, `kind text` (courier_licence, data_protection_registration, site_permit, type_approval, rider_registration, insurance), `reference text`, `status text` (valid, expired, revoked, pending), `valid_from date`, `valid_to date? I`, `document_id →?`.
+**compliance_paper** **v** — `subject_kind text` (location, organisation, rider), `subject_id uuid I`, `kind text` (business_permit, hosting_agreement, courier_licence, carrier_agreement, liability_insurance, compliance_certificate, riding_licence, motor_insurance, no_motor), `number text`, `number_key text I` (letters and digits only), `issuer text`, `holder_name text`, `valid_from date`, `valid_to date`, `file_reference text` (where the copy is kept, never a link), `licence_classes text[]`, `vehicle_kind text?`, `vehicle_registration text?`, `covers_delivery bool?`, `status text` (waiting, checked, refused, withdrawn), `owner_id →`, `added_by →`, `checked_by →?` (never `added_by` or the subject), `checked_at ts?`, `checked_how text?` (issuers_list, asked_issuer, original_seen), `last_confirmed_at ts?`, `ended_by →?`, `ended_at ts?`, `end_reason text?`. What is written on it never changes. Whether it is over is read from its dates.
 
 ## 2. Parties
 
@@ -130,7 +130,7 @@ A deferred trigger checks that the detail row matches `contract.kind`.
 
 Check: exactly one of `destination_location_id`, `destination_address_id`. Check: `cod_expected = 0` when `destination_kind = 'locker'`.
 
-**parcel_leg** — `parcel_id →`, `seq int` (**U** with parcel), `stage int`, `kind text` (collect, line_haul, final, return), `from_kind`, `from_id`, `to_kind`, `to_id`, `carrier_organisation_id →?`, `rider_id uuid?` (the same id a `RIDER` holder has), `status text`, `price num` (in the parcel's currency), `payee_organisation_id →?`, `started_at ts?`, `closed_because text?`, `failure_note text`, `assigned_by uuid?`.
+**parcel_leg** — `parcel_id →`, `seq int` (**U** with parcel), `stage int`, `kind text` (collect, line_haul, final, return), `from_kind`, `from_id`, `to_kind`, `to_id`, `carrier_organisation_id →?`, `carrier_name text?` and `carrier_licence text?` (as they were when the leg was planned), `rider_id uuid?` (the same id a `RIDER` holder has), `status text`, `price num` (in the parcel's currency), `payee_organisation_id →?`, `started_at ts?`, `closed_because text?`, `failure_note text`, `assigned_by uuid?`.
 
 **parcel_event** **A** — `parcel_id →`, `parcel_version int`, `ordinal int` (**U** together, in the order it happened), `type text`, `schema_version int`, `from_status text?`, `to_status text`, `actor_kind text` (person, device, provider, system, anonymous), `actor_id uuid?`, `cause_id uuid?` (custody event, payment, case), `occurred_at ts`, `data json`.
 
@@ -255,7 +255,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 | Outbox order per subject | `outbox (consumer, subject_kind, subject_id, position) where done_at is null` |
 | Unknown payments | `payment (unknown_since) where status = 'UNKNOWN'` |
 | Unconfirmed notifications | `notification (status, sent_at) where status = 'SENT'` |
-| Compliance lapsing | `compliance_record (valid_to) where status = 'valid'` |
+| Compliance lapsing | `compliance_paper (kind, subject_id, valid_to) where status = 'checked'` |
 
 ## 12. What happened to each README entity
 

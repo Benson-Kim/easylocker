@@ -16,6 +16,7 @@ class Permission(str, Enum):
     AUDIT_READ = "audit.read"
     CASES_READ = "cases.read"
     CLAIMS_READ = "claims.read"
+    COMPLIANCE_MANAGE = "compliance.manage"
     COMPLIANCE_READ = "compliance.read"
     CONTRACTS_READ = "contracts.read"
     CUSTODY_EXCEPTIONS_READ = "custody_exceptions.read"

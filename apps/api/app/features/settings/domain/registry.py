@@ -13,6 +13,7 @@ from app.features.settings.domain.scopes import ScopeKind
 from app.features.settings.domain.values import (
     Amount,
     CurrencyCode,
+    LicenceClasses,
     Switch,
     ValueRule,
     WholeNumber,
@@ -24,7 +25,13 @@ T = TypeVar("T")
 PLATFORM_ONLY = frozenset({ScopeKind.PLATFORM})
 PER_ORGANISATION = frozenset({ScopeKind.PLATFORM, ScopeKind.ORGANISATION})
 DOWN_TO_LOCATION = frozenset(ScopeKind)
-TWO_PEOPLE_DECIDE = ("approvals.", "grants.", "staff.", "locations.interim_activation")
+TWO_PEOPLE_DECIDE = (
+    "approvals.",
+    "grants.",
+    "papers.",
+    "staff.",
+    "locations.interim_activation",
+)
 
 
 @dataclass(frozen=True)
@@ -368,6 +375,49 @@ STAFF_LOOKS_AT_MOST = SettingKey(
     400,
     in_use=True,
 )
+PAPERS_MUST_LAST_DAYS = SettingKey(
+    "papers.must_last_days",
+    "How many days from now the permit of a place and the licence of a carrier must still count"
+    " before a new parcel is taken, so that none is on its way when they end.",
+    WholeNumber(0, 60),
+    3,
+    in_use=True,
+)
+PAPERS_TELL_BEFORE_DAYS = SettingKey(
+    "papers.tell_before_days",
+    "How long before it ends a paper is listed for whoever sees to the next one.",
+    WholeNumber(1, 180),
+    30,
+    in_use=True,
+)
+PAPERS_CONFIRM_EVERY_DAYS = SettingKey(
+    "papers.confirm_every_days",
+    "How often somebody looks up with the issuer that a carrier's licence is still in force.",
+    WholeNumber(1, 90),
+    7,
+    in_use=True,
+)
+PAPERS_MOTORCYCLE_CLASSES = SettingKey(
+    "papers.motorcycle_classes",
+    "The classes of licence that let somebody carry parcels on a motorcycle.",
+    LicenceClasses(frozenset({"A1", "A2", "A3"})),
+    "A3",
+    in_use=True,
+)
+PAPERS_THREE_WHEELER_CLASSES = SettingKey(
+    "papers.three_wheeler_classes",
+    "The classes of licence that let somebody carry parcels on three wheels.",
+    LicenceClasses(frozenset({"A2", "A3"})),
+    "A3",
+    in_use=True,
+)
+PAPERS_LIGHT_VEHICLE_CLASSES = SettingKey(
+    "papers.light_vehicle_classes",
+    "The classes of licence that let somebody carry parcels in a car or a van.",
+    LicenceClasses(frozenset({"B1", "B2", "B3", "C1", "C"})),
+    "B3",
+    in_use=True,
+)
 SELLERS_MAX_DECLARED_VALUE = SettingKey(
     "sellers.max_declared_value",
     "The most a seller may declare one parcel to be worth, in the quote currency.",
@@ -590,6 +640,12 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         WholeNumber(1, 24 * 7),
         24,
     ),
+    PAPERS_CONFIRM_EVERY_DAYS,
+    PAPERS_LIGHT_VEHICLE_CLASSES,
+    PAPERS_MOTORCYCLE_CLASSES,
+    PAPERS_MUST_LAST_DAYS,
+    PAPERS_TELL_BEFORE_DAYS,
+    PAPERS_THREE_WHEELER_CLASSES,
     PICKUP_EXPIRY_GRACE_MINUTES,
 )
 

@@ -65,6 +65,24 @@ class CurrencyCode:
 
 
 @dataclass(frozen=True)
+class LicenceClasses:
+    """Classes of a driving licence sent as text, such as "A3" or "B1,B3"."""
+
+    known: frozenset[str]
+    kind: str = "licence_classes"
+    minimum: None = None
+    maximum: None = None
+
+    def parse(self, raw: Any) -> tuple[str, ...]:
+        classes = tuple(raw.split(",")) if isinstance(raw, str) else ()
+        if not classes or len(set(classes)) != len(classes) or not self.known.issuperset(classes):
+            raise InvalidSettingValue(
+                f"Send classes with commas between them, out of {', '.join(sorted(self.known))}."
+            )
+        return classes
+
+
+@dataclass(frozen=True)
 class Amount:
     """An amount sent as text, such as "5000.00", so that no float ever holds money."""
 

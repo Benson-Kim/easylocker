@@ -125,7 +125,8 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
     watch = {name for name in REGISTRY if name.startswith("watch.")}
     paying = {name for name in REGISTRY if name.startswith("pay_on_delivery.")}
     riders = {name for name in REGISTRY if name.startswith("riders.")}
-    assert used == custody | windows | grants | paying | watch | riders | {
+    papers = {name for name in REGISTRY if name.startswith("papers.")}
+    assert used == custody | windows | grants | paying | watch | riders | papers | {
         HOURS,
         "bookings.per_person_per_minute",
         "bookings.per_seller_per_minute",

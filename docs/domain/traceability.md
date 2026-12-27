@@ -75,7 +75,7 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 
 | README work item | Status | Entity | Command | Prompt |
 |---|---|---|---|---|
-| Courier onboarding and profile | Kept, four engagement kinds (ADR 0010) | `rider_profile`, `compliance_record` | `OnboardRider` | P12, P46 |
+| Courier onboarding and profile | Kept, four engagement kinds (ADR 0010) | `rider_profile`, `compliance_paper` | `OnboardRider` | P12, P46 |
 | `salary` field | **Dropped** (H14, ADR 0010): payroll stays outside the platform | — | — | — |
 | Parcel assignment dashboard | Kept. Until jobs exist operations name the rider of the next leg | `job`, `parcel_leg` | `OfferJob`, `AssignJob`, `GiveToRider` | P22, P47 |
 | Vehicle registration and maintenance scheduling | Kept | `vehicle`, `maintenance_ticket` | `RegisterVehicle` | P46 |

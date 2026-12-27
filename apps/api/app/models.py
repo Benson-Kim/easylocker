@@ -1,6 +1,7 @@
 from app.features.access_grants import tables as access_grants
 from app.features.approvals import tables as approvals
 from app.features.capacity import tables as capacity
+from app.features.compliance import tables as compliance
 from app.features.custody import tables as custody
 from app.features.devices import tables as devices
 from app.features.identity import tables as identity
@@ -17,6 +18,7 @@ __all__ = [
     "approvals",
     "audit",
     "capacity",
+    "compliance",
     "custody",
     "devices",
     "idempotency",

@@ -251,7 +251,27 @@ layers =
     app.features.pricing
     app.features.capacity
     app.features.locations
+    app.features.compliance
     app.features.settings
+
+[importlinter:contract:papers-know-only-settings]
+name = Papers read settings and know nothing about what they are for
+type = forbidden
+source_modules =
+    app.features.compliance
+forbidden_modules =
+    app.features.access_grants
+    app.features.approvals
+    app.features.capacity
+    app.features.custody
+    app.features.devices
+    app.features.identity
+    app.features.locations
+    app.features.parcels
+    app.features.pay_on_delivery
+    app.features.payments
+    app.features.pricing
+    app.features.unlock_commands
 
 [importlinter:contract:places-and-prices-know-no-parcel]
 name = Settings, locations, capacity and pricing do not import the features that use them
