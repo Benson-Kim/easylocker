@@ -24,23 +24,39 @@ def invite(inviter, phone, role):
 
 
 class Someone:
-    """A person with a password, and the ways that are open to become staff or a seller."""
+    """A person with a password, and the ways that are open to become staff or a seller. All that
+    is left is one step: their own answer, or that of the second person who agrees."""
 
     def __init__(self, service, admin, seller, staff_by: str, seller_by: str) -> None:
         self.service, self.admin, self.seller = service, admin, seller
         self.phone = service.new_number()
         self._staff_by, self.seller_by = staff_by, seller_by
-        self._asked = done(
-            invite(admin, self.phone, "support" if staff_by == "accepting" else "rider")
+        accepting = staff_by == "accepting"
+        self._asked = (
+            service.give_staff(admin, self.phone, "support", "Asha")
+            if accepting
+            else done(invite(admin, self.phone, "rider"))
         )
         service.set_password(self.phone)
         self.person = service.sign_in(self.phone)
-        if staff_by != "accepting":
+        if not accepting:
             done(self.person.send("POST", f"/invitations/{self._asked['id']}/accept"))
         if staff_by == "joining again":
-            held = done(invite(admin, self.phone, "support"))
-            done(self._remove(held))
+            done(self._remove(service.give_staff(admin, self.phone, "support")))
         self.offer = done(invite(seller, self.phone, "seller_staff"))
+        if not accepting:
+            self._request = self._ask()
+
+    def _ask(self):
+        if self.service.approver is None:
+            self.service.join(self.admin, "operations")
+        about = {"full_name": "Asha", "phone": self.phone}
+        if self._staff_by == "a new role":
+            held = role_of(self.admin, self.phone)
+            about = {"member": {"id": held["id"], "version": held["version"]}}
+        body = {"organisation_id": self.admin.organisation_id, "role": "support", **about}
+        asked = self.admin.send("POST", "/staff-requests", {**body, "reason": "We need help"})
+        return done(asked)
 
     def _remove(self, held):
         path = f"{self.admin.members}/{held['id']}/remove"
@@ -49,11 +65,8 @@ class Someone:
     def become_staff(self):
         if self._staff_by == "accepting":
             return self.person.send("POST", f"/invitations/{self._asked['id']}/accept")
-        if self._staff_by == "a new role":
-            held = role_of(self.admin, self.phone)
-            path = f"{self.admin.members}/{held['id']}/role"
-            return self.admin.send("PUT", path, {"version": held["version"], "role": "support"})
-        return invite(self.admin, self.phone, "support")
+        path = f"/staff-requests/{self._request['id']}/approve"
+        return self.service.approver.send("POST", path, {"version": 1})
 
     def become_seller(self):
         if self.seller_by == "accepting":
@@ -173,17 +186,25 @@ def test_who_is_both_already_keeps_both_and_an_administrator_sees_it(
     assert set(listed) == {"Asha", "Juma"}
     assert second["next_cursor"] is None
     found = listed["Asha"]
-    assert found["roles"] == ["support"]
+    assert [item["role"] for item in found["staff_roles"]] == ["support"]
+    [business] = found["organisations"]
+    assert (business["has_administrator"], business["only_administrator"]) == (True, False)
     assert [(item["name"], item["roles"]) for item in found["organisations"]] == [
         ("Mama Mboga", ["seller_staff"])
     ]
     assert len(asha.person.session()["organisations"]) == 2
 
     held = role_of(admin, asha.phone)
-    path = f"{admin.members}/{held['id']}"
-    change = {"version": held["version"], "role": "finance"}
-    assert refusal(admin.send("PUT", f"{path}/role", change)) == MUST_LEAVE
-    done(admin.send("PUT", f"{path}/role", {**change, "role": "rider"}))
+    body = {
+        "organisation_id": admin.organisation_id,
+        "member": {"id": held["id"], "version": held["version"]},
+        "role": "finance",
+        "reason": "Moves to finance",
+    }
+    assert refusal(admin.send("POST", "/staff-requests", body)) == MUST_LEAVE
+    path = f"{admin.members}/{found['staff_roles'][0]['member_id']}/role"
+    rider = {"version": found["staff_roles"][0]["version"], "role": "rider"}
+    done(admin.send("PUT", path, rider))
     mine = juma.offer["id"]
     done(seller.send("POST", f"{seller.members}/{mine}/remove", {"version": 1}))
     assert done(admin.get("/staff-conflicts"))["items"] == []

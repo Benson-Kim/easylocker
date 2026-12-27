@@ -1,6 +1,7 @@
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import Depends, Query, Request
+from fastapi import Depends, Header, Query, Request
 from pydantic import BaseModel, ConfigDict
 
 from app.shared.http.actor import CurrentPerson
@@ -39,3 +40,13 @@ async def raw_body(request: Request) -> bytes:
 
 RawBody = Annotated[bytes, Depends(raw_body)]
 Paging = Annotated[PageRequest, Depends(page_request)]
+
+ExpectedOrganisation = Annotated[
+    UUID | None,
+    Header(
+        description="The organisation your page shows. When the person works for another one by"
+        " now, the request is refused with `organisation_changed`. A write leaves no trace then, so"
+        " the same idempotency key works after switching back. Send it with every request. It is"
+        " not looked at where people see or change their own account, or choose an organisation."
+    ),
+]

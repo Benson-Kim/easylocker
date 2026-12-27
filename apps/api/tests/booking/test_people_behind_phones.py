@@ -111,8 +111,7 @@ def test_a_phone_of_somebody_with_another_working_role_goes_on(trip) -> None:
     phone = trip.rider.person.phone
     trip.market.service.set_password(phone)
     boss = trip.market.admin
-    body = {"full_name": "New Person", "phone": phone, "role": "operations"}
-    done(boss.send("POST", boss.members, body))
+    trip.market.service.give_staff(boss, phone, "operations")
     members = done(boss.get(f"{boss.members}?limit=100"))["items"]
     [ride] = [
         item

@@ -56,7 +56,7 @@ The guard cannot see into SQL written as text, and relationships loaded lazily a
 
 **Stale versions.** Pass `latest=` to any write that can raise `StaleVersion`. The 409 then carries `clash`: the current version, the record as this caller may see it, when it was saved, and the role and organisation of who saved it. It never carries a person's name or id. For the last two, give `version=` to `AuditRecord` on every change to a versioned record.
 
-**Two windows.** A person who belongs to two organisations can switch in one window while another still shows the first. A page sends the organisation it shows as `X-Expected-Organisation` with every write. `requires(...)` answers 409 `organisation_changed` when the session is for another one, before the idempotency record, so the same key works after switching back. A write without the header goes on as before. An id that is not one gets 422. What people do to their own account, and what devices send, is not checked.
+**Two windows.** A person who belongs to two organisations can switch in one window while another still shows the first. A page sends the organisation it shows as `X-Expected-Organisation` with every request. `requires(...)` answers 409 `organisation_changed` when the session is for another one, before anything is read and before the idempotency record, so the same key works after switching back. A request without the header goes on as before. An id that is not one gets 422. What people see or do in their own account, such as `GET /session`, and what devices send, is not checked.
 
 **Throttling.** Return `Refused(TooManyRequests(wait))` to keep the counter, or raise it to keep nothing. Both answer 429 with `Retry-After`. The same idempotency key works again when the wait is over.
 
