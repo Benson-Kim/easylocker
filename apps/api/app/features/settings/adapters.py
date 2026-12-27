@@ -2,6 +2,7 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.features.settings.domain.change import SettingChange
@@ -56,29 +57,27 @@ class SqlSettingRequests:
         self._session = session
 
     def add(self, request: SettingRequest) -> None:
-        added = self._session.execute(
-            insert(SettingRequestRow)
-            .values(
-                id=request.id,
-                name=request.name,
-                scope_kind=stored_kind(request.scope),
-                scope_id=request.scope.id,
-                value=request.value,
-                setting_revision=request.setting_revision,
-                effective_from=request.effective_from,
-                reason=request.reason,
-                requested_by=request.requested_by,
-                status=request.status.value,
-                expires_at=request.expires_at,
-                version=request.version,
-                created_at=request.created_at,
-                updated_at=request.updated_at,
-            )
-            .on_conflict_do_nothing()
-            .returning(SettingRequestRow.id)
+        row = SettingRequestRow(
+            id=request.id,
+            name=request.name,
+            scope_kind=stored_kind(request.scope),
+            scope_id=request.scope.id,
+            value=request.value,
+            setting_revision=request.setting_revision,
+            effective_from=request.effective_from,
+            reason=request.reason,
+            requested_by=request.requested_by,
+            status=request.status.value,
+            expires_at=request.expires_at,
+            version=request.version,
+            created_at=request.created_at,
+            updated_at=request.updated_at,
         )
-        if added.first() is None:
-            raise already_asked()
+        try:
+            with self._session.begin_nested():
+                self._session.add(row)
+        except IntegrityError:
+            raise already_asked() from None
 
     def find_locked(self, request_id: UUID) -> SettingRequest | None:
         return self._one(SettingRequestRow.id == request_id)

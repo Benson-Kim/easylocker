@@ -15,6 +15,7 @@ from app.features.identity.domain.staff_request import (
     PresentRole,
     StaffRequestStatus,
 )
+from app.features.identity.queries.staff import StaffSearch, StaffState
 from app.features.identity.router.shared import (
     CurrentIdentity,
     Name,
@@ -23,7 +24,6 @@ from app.features.identity.router.shared import (
     Version,
     kept_id,
 )
-from app.features.identity.staff_queries import StaffSearch, StaffState
 from app.features.identity.wiring import Identity
 from app.shared.access import Permission
 from app.shared.http.access import requires

@@ -47,7 +47,7 @@ from app.features.identity.events import NOTICE_DUE
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
 from app.features.identity.queries import IdentityQueries, staff_hold
-from app.features.identity.staff_queries import StaffQueries
+from app.features.identity.queries.staff import StaffQueries
 from app.features.settings.queries import STAFF_IDLE_MINUTES, SqlSettingValues
 from app.shared.access import Permission
 from app.shared.clock import Clock
