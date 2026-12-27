@@ -13,6 +13,8 @@ export interface Shown {
   /** Something that just happened, said before the title. */
   news?: ReactNode;
   body: ReactNode;
+  /** Has a photo field, so the page brings along what makes photos smaller. */
+  takesPhotos?: boolean;
   /** Null where there is nothing to go back to. */
   back?: { to: string; label: RecipientKey } | null;
 }

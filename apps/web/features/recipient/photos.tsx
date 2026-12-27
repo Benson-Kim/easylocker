@@ -50,6 +50,16 @@ export function PhotoField({ view: { words, attempt } }: { view: View }) {
           <p data-words={body}>{body}</p>
         </Note>
       ))}
+      <Note tone="neutral" icon="picture" title={t("photos.busy")} shownWhen="busy" isHidden />
+      <Note tone="done" icon="done" title={t("photos.ready")} shownWhen="ready" isHidden>
+        <p>{t("photos.ready.body")}</p>
+      </Note>
+      <Note tone="neutral" icon="picture" title={t("photos.asItWas")} shownWhen="asItWas" isHidden>
+        <p>{t("photos.place")}</p>
+      </Note>
+      <noscript>
+        <p className="quiet">{t("photos.place")}</p>
+      </noscript>
       <input id="photos" name="photos" type="file" accept={PHOTO_TYPES.join(",")} multiple />
     </div>
   );

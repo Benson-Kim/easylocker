@@ -6,6 +6,7 @@ import { contact } from "./contact";
 import { enhance } from "./enhance";
 import type { Shown } from "./page";
 import { Icon, Rich, TextLink, Title } from "./parts";
+import { shrink } from "./shrink";
 import { styles } from "./styles";
 import type { PageId, View } from "./view";
 import { type Run, unbroken } from "./words";
@@ -141,6 +142,7 @@ export function Document(props: DocumentProps): ReactNode {
         </main>
         <CallLine {...props} />
         <p className="busy" role="status" data-busy={t("shell.busy")} />
+        {shown.takesPhotos ? <script nonce={nonce}>{`(${shrink.toString()})()`}</script> : null}
         <script nonce={nonce}>{`(${enhance.toString()})()`}</script>
       </body>
     </html>

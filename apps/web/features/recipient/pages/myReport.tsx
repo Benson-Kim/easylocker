@@ -117,6 +117,7 @@ export const myReportPage = definePage<MyReport>({
     const list = <Entries entries={entries} view={view} />;
     return {
       title: t(`mine.title.${status}`),
+      takesPhotos: isAsked || status === "OPEN" || status === "IN_PROGRESS",
       news:
         addedAt === null ? null : (
           <Note

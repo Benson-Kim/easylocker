@@ -60,6 +60,15 @@ test("every link of every state leads to a page that is there", async () => {
   for (const link of links) expect((await visit(link)).status, link).toBe(200);
 });
 
+test("only a page with a photo field brings along what makes photos smaller", async () => {
+  for (const { page, state } of every) {
+    const html = await (
+      await visit(`${addressOf(RECIPIENT_DEMO_PATH, page)}?state=${state}`)
+    ).text();
+    expect(html.includes("toBlob"), `${page} ${state}`).toBe(html.includes('type="file"'));
+  }
+});
+
 test("a press leads to the state that follows it", async () => {
   const press = async (path: string, fields: Record<string, string>) => {
     const body = new URLSearchParams(fields).toString();

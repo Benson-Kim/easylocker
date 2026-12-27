@@ -18,6 +18,7 @@
     "/demo/my-parcel/rider?state=ready": 10,
     "/demo/my-parcel/address?state=correct": 10,
     "/demo/my-parcel/pay-the-seller?state=ready": 10,
-    "/demo/my-parcel/my-report?state=ready": 10
+    "/demo/my-parcel/my-report?state=ready": 10,
+    "/demo/my-parcel/report?state=tell": 10
   }
 }

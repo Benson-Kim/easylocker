@@ -215,6 +215,7 @@ function tellMore(kind: ReportKind, view: View): Shown {
   const hasPhotoProblem = view.attempt?.problem?.kind === "photo";
   return {
     title: t("report.tell"),
+    takesPhotos: true,
     body: (
       <Ask view={view} sendsPhotos>
         <Facts facts={[[t("report.chose"), t(`report.kind.${kind}`)]]} />

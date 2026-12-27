@@ -468,5 +468,6 @@ test("no script and no font is fetched, and no page stores anything in the brows
   const read = (file: string) =>
     readFileSync(fileURLToPath(new URL(`./${file}`, import.meta.url)), "utf8");
   expect(read("Document.tsx")).not.toMatch(/src=|rel="(?:stylesheet|preload)"/);
+  expect(read("shrink.ts")).not.toMatch(/localStorage|sessionStorage|indexedDB|cookie|fetch\(/);
   expect(read("enhance.ts")).not.toMatch(/localStorage|sessionStorage|indexedDB|cookie|fetch\(/);
 });
