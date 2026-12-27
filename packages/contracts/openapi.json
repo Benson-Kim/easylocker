@@ -1505,6 +1505,13 @@
             "title": "Happened At",
             "type": "string"
           },
+          "holders": {
+            "items": {
+              "$ref": "#/components/schemas/NamedHolderView"
+            },
+            "title": "Holders",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1553,7 +1560,8 @@
           "written_by",
           "created_at",
           "applied_at",
-          "applied_by"
+          "applied_by",
+          "holders"
         ],
         "title": "CorrectionView",
         "type": "object"
@@ -3250,7 +3258,8 @@
           "standing_still",
           "phone_on_hold",
           "left_with_parcels",
-          "rider_silent"
+          "rider_silent",
+          "released_in_fault"
         ],
         "title": "ExceptionKind",
         "type": "string"
@@ -3390,6 +3399,14 @@
             ],
             "title": "First Missing"
           },
+          "holders": {
+            "description": "Everyone the events name as giver or taker, once each, to show by name.",
+            "items": {
+              "$ref": "#/components/schemas/NamedHolderView"
+            },
+            "title": "Holders",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3518,7 +3535,8 @@
           "due_at",
           "person_id",
           "created_at",
-          "events"
+          "events",
+          "holders"
         ],
         "title": "ExceptionView",
         "type": "object"
@@ -3751,6 +3769,19 @@
       "HandoffView": {
         "description": "`unconfirmed` means only one side has reported it so far.",
         "properties": {
+          "correction_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when no device reported this: two people of support wrote it down later.",
+            "title": "Correction Id"
+          },
           "from_party": {
             "$ref": "#/components/schemas/PartyView"
           },
@@ -3787,7 +3818,8 @@
           "occurred_at",
           "recorded_at",
           "unconfirmed",
-          "on_paper"
+          "on_paper",
+          "correction_id"
         ],
         "title": "HandoffView",
         "type": "object"
@@ -4687,6 +4719,50 @@
           "currency"
         ],
         "title": "MoneyItem",
+        "type": "object"
+      },
+      "NamedHolderView": {
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a recipient and for a rider.",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "area"
+        ],
+        "title": "NamedHolderView",
         "type": "object"
       },
       "NewAddress": {

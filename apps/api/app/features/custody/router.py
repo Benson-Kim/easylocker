@@ -275,8 +275,20 @@ class ReportedEventView(BaseModel):
     facts: dict[str, Any] | None
 
 
+class NamedHolderView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: str
+    id: UUID
+    name: str | None = Field(description="Null for a recipient and for a rider.")
+    area: str | None
+
+
 class ExceptionView(ExceptionItem, ReadView):
     events: list[ReportedEventView]
+    holders: list[NamedHolderView] = Field(
+        description="Everyone the events name as giver or taker, once each, to show by name."
+    )
 
 
 class ExceptionPageView(ReadView):
@@ -293,6 +305,7 @@ RESOLVES = [requires(Permission.CUSTODY_EXCEPTIONS_RESOLVE)]
 @router.get("/custody-exceptions", response_model=ExceptionPageView, dependencies=READS)
 def list_exceptions(
     reads: SignedInReads,
+    partners: Partners,
     paging: Paging,
     status: ExceptionStatus | None = None,
     kind: ExceptionKind | None = None,
@@ -302,17 +315,20 @@ def list_exceptions(
 ) -> Any:
     """`sort=oldest` starts with what waits longest. A `next_cursor` belongs to the order it was
     given in."""
-    actor = reads.context.actor
+    actor, now = reads.context.actor, reads.context.now()
     wanted = ExceptionFilter(status, kind, device_id, parcel_id, sort)
     return reads.run(
-        lambda db: exception_queries(db).page(actor, wanted, paging), view=ExceptionPageView
+        lambda db: exception_queries(db, partners, now).page(actor, wanted, paging),
+        view=ExceptionPageView,
     )
 
 
 @router.get("/custody-exceptions/{exception_id}", response_model=ExceptionView, dependencies=READS)
-def read_exception(exception_id: UUID, reads: SignedInReads) -> Any:
-    actor = reads.context.actor
-    return reads.run(lambda db: exception_queries(db).one(actor, exception_id), view=ExceptionView)
+def read_exception(exception_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
+    actor, now = reads.context.actor, reads.context.now()
+    return reads.run(
+        lambda db: exception_queries(db, partners, now).one(actor, exception_id), view=ExceptionView
+    )
 
 
 class ExceptionStep(RequestModel):
@@ -378,12 +394,12 @@ def resolve_exception(
 
 
 def _decide(exception_id: UUID, writes: Writes, partners: CustodyPartners, decide: Any) -> Any:
-    actor = writes.context.actor
+    actor, now = writes.context.actor, writes.context.now()
 
     def decided(uow: UnitOfWork) -> Any:
         commands: SupportCommands = support_commands(uow, partners)
         decide(commands)
-        return exception_queries(uow.session).one(actor, exception_id)
+        return exception_queries(uow.session, partners, uow.context.now()).one(actor, exception_id)
 
     return writes.run(
         decided,
@@ -391,7 +407,7 @@ def _decide(exception_id: UUID, writes: Writes, partners: CustodyPartners, decid
         view=ExceptionView,
         latest=Latest(
             Subject("custody_exception", exception_id),
-            lambda db: exception_queries(db).one(actor, exception_id),
+            lambda db: exception_queries(db, partners, now).one(actor, exception_id),
         ),
     )
 
@@ -434,6 +450,7 @@ class CorrectionView(ReadView):
     created_at: datetime
     applied_at: datetime | None
     applied_by: UUID | None
+    holders: list[NamedHolderView]
 
 
 @router.post(
@@ -452,7 +469,7 @@ def write_correction(sent: NewCorrection, writes: SignedInWrites, partners: Part
         sent.recipient_agrees,
     )
     return writes.run(
-        lambda uow: exception_queries(uow.session).correction(
+        lambda uow: exception_queries(uow.session, partners, uow.context.now()).correction(
             actor, correcting(uow, partners).write(command)
         ),
         permit=lambda uow: correcting(uow, partners).permit(),
@@ -464,11 +481,12 @@ def write_correction(sent: NewCorrection, writes: SignedInWrites, partners: Part
 @router.get(
     "/custody-corrections/{correction_id}", response_model=CorrectionView, dependencies=READS
 )
-def read_correction(correction_id: UUID, reads: SignedInReads) -> Any:
+def read_correction(correction_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
     """Read it before you approve it."""
-    actor = reads.context.actor
+    actor, now = reads.context.actor, reads.context.now()
     return reads.run(
-        lambda db: exception_queries(db).correction(actor, correction_id), view=CorrectionView
+        lambda db: exception_queries(db, partners, now).correction(actor, correction_id),
+        view=CorrectionView,
     )
 
 
@@ -482,12 +500,14 @@ def apply_correction(
 ) -> Any:
     """Moves the parcel by a new entry in its chain. Refused with `holder_moved_on` when the parcel
     went elsewhere since, and with `movement_refused` when a payment is still open."""
-    actor = writes.context.actor
+    actor, now = writes.context.actor, writes.context.now()
     command = ApplyCorrection(correction_id, sent.version, sent.approval_id)
 
     def work(uow: UnitOfWork) -> Any:
         correcting(uow, partners).apply(command)
-        return exception_queries(uow.session).correction(actor, correction_id)
+        return exception_queries(uow.session, partners, uow.context.now()).correction(
+            actor, correction_id
+        )
 
     return writes.run(
         work,
@@ -495,7 +515,7 @@ def apply_correction(
         view=CorrectionView,
         latest=Latest(
             Subject("custody_correction", correction_id),
-            lambda db: exception_queries(db).correction(actor, correction_id),
+            lambda db: exception_queries(db, partners, now).correction(actor, correction_id),
         ),
     )
 

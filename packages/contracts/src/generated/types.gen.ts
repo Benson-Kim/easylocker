@@ -309,7 +309,8 @@ export type ExceptionKind =
   | "standing_still"
   | "phone_on_hold"
   | "left_with_parcels"
-  | "rider_silent";
+  | "rider_silent"
+  | "released_in_fault";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -1102,6 +1103,8 @@ export interface CorrectionView {
    * @format date-time
    */
   happened_at: string;
+  /** Holders */
+  holders: NamedHolderView[];
   /**
    * Id
    * @format uuid
@@ -1750,6 +1753,11 @@ export interface ExceptionView {
   /** First Missing */
   first_missing: number | null;
   /**
+   * Holders
+   * Everyone the events name as giver or taker, once each, to show by name.
+   */
+  holders: NamedHolderView[];
+  /**
    * Id
    * @format uuid
    */
@@ -1882,6 +1890,11 @@ export interface GrantPage {
  * `unconfirmed` means only one side has reported it so far.
  */
 export interface HandoffView {
+  /**
+   * Correction Id
+   * Set when no device reported this: two people of support wrote it down later.
+   */
+  correction_id: string | null;
   /** `person` is set only for someone of your own organisation. */
   from_party: PartyView;
   /** Movement */
@@ -2240,6 +2253,24 @@ export interface MoneyItem {
   amount: string;
   /** Currency */
   currency: string;
+}
+
+/** NamedHolderView */
+export interface NamedHolderView {
+  /** Area */
+  area: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Kind */
+  kind: string;
+  /**
+   * Name
+   * Null for a recipient and for a rider.
+   */
+  name: string | null;
 }
 
 /** NewAddress */

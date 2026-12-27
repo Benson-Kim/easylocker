@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.features.approvals.commands import ApprovalKind
 from app.features.approvals.wiring import approvals_in_use
-from app.features.custody.ports import Evidence
+from app.features.custody.ports import Evidence, NamedHolder
 from app.features.identity.queries import (
     organisation_names,
     organisation_status,
@@ -110,3 +110,27 @@ class RidersAndPlaces:
         if holder.kind == "RIDER":
             return bool(rides_for(self._session, UUID(holder.id)))
         return bool(directory(self._session, [UUID(holder.id)], self._now))
+
+
+class NamesOfHolders:
+    """Places and organisations by name. A rider or a recipient is a private person, and support
+    reads about them where it is recorded that they did."""
+
+    def __init__(self, session: Session, now: datetime) -> None:
+        self._session = session
+        self._now = now
+
+    def of(self, holders: Collection[Holder]) -> Sequence[NamedHolder]:
+        ids: dict[str, list[UUID]] = {"LOCATION": [], "SELLER": [], "OPERATOR": []}
+        for holder in holders:
+            ids.get(holder.kind, []).append(UUID(holder.id))
+        places = {entry.id: entry for entry in directory(self._session, ids["LOCATION"], self._now)}
+        names = organisation_names(self._session, ids["SELLER"] + ids["OPERATOR"])
+        named = []
+        for holder in dict.fromkeys(holders):
+            found = UUID(holder.id)
+            place = places.get(found) if holder.kind == "LOCATION" else None
+            name = place.name if place else names.get(found)
+            area = place.area if place else None
+            named.append(NamedHolder(holder.kind, holder.id, name, area))
+        return named
