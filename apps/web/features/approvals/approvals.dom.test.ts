@@ -12,7 +12,7 @@ import { approvalsAdapter, parcelNumbersIn } from "./adapter";
 import type { ProblemDetails } from "../problems/port";
 import { ApprovalPage } from "./ApprovalPage";
 import { groupsFor, inOrder, requestFilterFrom, requestsHref, whyNotApprove } from "./model";
-import type { ApprovalsPort, Request, RequestDetails, RequestGroup } from "./port";
+import type { ApprovalsPort, Request, RequestDetails, RequestGroup, SettingFacts } from "./port";
 
 vi.mock("next/navigation", () => ({
   useServerInsertedHTML: () => undefined,
@@ -319,13 +319,11 @@ test("the list keeps those that are over for last, and its filter is in the addr
 
 describe("a change of a setting", () => {
   const NAME = "grants.second_person_above_value";
-  const evidence: RequestDetails["evidence"] = {
-    kind: "setting",
-    setting: {
-      ...{ name: NAME, description: "Declared value.", kind: "amount", currency: "KES" },
-      ...{ before: "5000.00", after: "50000.00", from: null },
-    },
+  const facts: SettingFacts = {
+    ...{ name: NAME, description: "Declared value.", kind: "amount", currency: "KES" },
+    ...{ before: "5000.00", after: "50000.00", from: null },
   };
+  const evidence = { kind: "setting", setting: facts } as const;
   const asked: RequestDetails = {
     ...{ ...request, about: "change_setting", subjectId: NAME, reason: "The lawyer’s advice" },
     evidence,
@@ -346,6 +344,15 @@ describe("a change of a setting", () => {
     expect(dialog.queryByText(/^It can be used once/)).toBeNull();
     await press(dialog.getByRole("button", { name: "Approve" }));
     expect(port.approve.mock.calls[0]?.[0]).toBe("settings");
+  });
+
+  test.each([
+    [Date.now() - 86_400_000, /^From now on the service works with KES.50,000/],
+    [Date.parse("2099-02-01T00:00:00Z"), /^From 1 February 2099 the service works/],
+  ])("a planned day that has passed counts as now", async (from, says) => {
+    await open({ ...asked, evidence: { kind: "setting", setting: { ...facts, from } } }, admin);
+    await press(button("Approve"));
+    expect(within(await screen.findByRole("dialog")).getByText(says)).toBeTruthy();
   });
 
   test("one that no longer fits can only be declined", async () => {

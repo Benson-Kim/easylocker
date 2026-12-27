@@ -1391,9 +1391,9 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "setting.ask.two":
     "Mpangilio huu unahitaji watu wawili. Msimamizi mkuu mwingine, au mtu wa uendeshaji, lazima akubali.",
   "setting.ask.title": "Uombe badiliko hili?",
-  "setting.ask.now": "Mwenzako akikubali, huduma inafanya kazi na {next}.",
+  "setting.ask.now": "Mwenzako akikubali, huduma inatumia {next}.",
   "setting.ask.later":
-    "Mwenzako akikubali kabla ya hapo, huduma inafanya kazi na {next} kuanzia {date}.",
+    "Mwenzako akikubali, huduma inatumia {next} kuanzia {date}. Akikubali baada ya siku hiyo, inaanza mara moja.",
   "setting.ask.stay": "{before} inabaki hadi mwenzako akubali.",
   "setting.ask.told":
     "Hakuna anayepata ujumbe. Mwambie mwenzako kuwa hili linasubiri kwenye Idhini.",

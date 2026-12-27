@@ -171,10 +171,11 @@ function SettingEvidence({ setting }: { setting: SettingFacts }) {
   );
 }
 
-function settingChange(setting: SettingFacts, messages: Words): string {
+/** A planned day that has passed while the request waited counts as now. */
+function settingChange(setting: SettingFacts, now: number, messages: Words): string {
   const { t, language } = messages;
   const next = valueWords(setting.after, setting, messages);
-  if (setting.from === null) return t("setting.save.now", { next });
+  if (setting.from === null || setting.from <= now) return t("setting.save.now", { next });
   const before = valueWords(setting.before, setting, messages);
   return t("setting.save.later", { date: dayWords(setting.from, language), next, before });
 }
@@ -369,7 +370,7 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
               consequence={{
                 changes: [
                   evidence.kind === "setting"
-                    ? settingChange(evidence.setting, messages)
+                    ? settingChange(evidence.setting, now, messages)
                     : t(`approval.approve.change.${about}`),
                   ...(isDoneAtOnce || endsAt === null
                     ? []

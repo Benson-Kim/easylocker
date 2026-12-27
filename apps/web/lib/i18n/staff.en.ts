@@ -1373,7 +1373,7 @@ export const staffEn = {
   "setting.ask.title": "Ask for this change?",
   "setting.ask.now": "Once a colleague agrees, the service works with {next}.",
   "setting.ask.later":
-    "If a colleague agrees before then, the service works with {next} from {date}.",
+    "Once a colleague agrees, the service works with {next} from {date}. If they agree after that day, it starts at once.",
   "setting.ask.stay": "{before} stays until a colleague agrees.",
   "setting.ask.told": "Nobody gets a message. Tell a colleague that this waits under Approvals.",
   "setting.ask.done.title": "You asked. Nothing has changed yet",
