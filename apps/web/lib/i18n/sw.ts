@@ -415,6 +415,10 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "parcels.filter.anyStatus": "Hali yoyote",
   "parcels.filter.from": "Kuanzia tarehe",
   "parcels.filter.to": "Hadi tarehe",
+  "parcels.turnedRound.title": "Tarehe hizo mbili zimepinduliwa",
+  "parcels.turnedRound.body":
+    "Tarehe ya mwisho iko kabla ya ya kwanza, kwa hivyo hakuna kifurushi kinachoweza kulingana.",
+  "parcels.turnedRound.field": "Chagua tarehe isiyo kabla ya ile ya kwanza.",
   "parcels.noMatch.title": "Hakuna kifurushi kinacholingana",
   "parcels.noMatch.body": "Angalia tahajia, au tafuta kwa simu au namba ya kufuatilia.",
   "parcels.refreshFailed.title": "Hatukuweza kusasisha orodha hii",

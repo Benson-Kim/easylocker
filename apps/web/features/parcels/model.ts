@@ -136,9 +136,16 @@ export function parcelRow(parcel: ParcelSummary, words: Words, format: TimeForma
   };
 }
 
+/** Days are written so that the earlier one also comes first as text. */
+export const isTurnedRound = ({ bookedFrom, bookedTo }: ParcelFilters) =>
+  bookedFrom !== null && bookedTo !== null && bookedFrom > bookedTo;
+
 /** Why the list has no rows although it is not a new seller's. */
 export function noMatchWords(filters: ParcelFilters, { t }: Words) {
   const search = filters.search.trim();
+  if (isTurnedRound(filters)) {
+    return { title: t("parcels.turnedRound.title"), body: t("parcels.turnedRound.body") };
+  }
   if (filters.needsAttention && !search && filterCount(filters) === 0) {
     return { title: t("parcels.attention.none.title"), body: t("parcels.attention.none.body") };
   }

@@ -7,6 +7,7 @@ import { Field } from "../../components/Field";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { MessageKey } from "../../lib/i18n/translate";
 import { statusCodes, statusEntry } from "../../lib/status/registry";
+import { isTurnedRound } from "./model";
 import styles from "./ParcelFilterBar.module.css";
 import type { DestinationFilter, ParcelFilters } from "./port";
 import type SelectMany from "./SelectMany";
@@ -112,7 +113,10 @@ export function ParcelFilterFields(props: ParcelFilterFieldsProps) {
           />
         )}
       </Field>
-      <Field label={t("parcels.filter.to")}>
+      <Field
+        label={t("parcels.filter.to")}
+        problem={isTurnedRound(filters) ? t("parcels.turnedRound.field") : null}
+      >
         {(control) => (
           <Input
             {...control}

@@ -58,6 +58,24 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+test("days the wrong way round are called that, not a spelling mistake", async () => {
+  setScreen("wide");
+  open();
+  await screen.findByText("Recipient 1");
+  load.mockResolvedValue(page({ parcels: [] }));
+  type("Booked from", "2028-02-29");
+  type("Booked until", "2028-02-01");
+  expect(
+    await screen.findByRole("heading", { name: "The two days are the wrong way round" }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/spelling/)).toBeNull();
+  const until = screen.getByLabelText("Booked until");
+  expect(until.getAttribute("aria-invalid")).toBe("true");
+  type("Booked until", "2028-02-29");
+  expect(await screen.findByRole("heading", { name: "No parcel matches" })).toBeTruthy();
+  expect(until.getAttribute("aria-invalid")).toBeNull();
+});
+
 describe("the parcel list", () => {
   test.each(["phone", "wide"] as const)(
     "shows every fact of a parcel on a %s screen",
