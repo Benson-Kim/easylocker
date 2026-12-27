@@ -107,6 +107,7 @@ describe("our own staff in the portal", () => {
       "Parcels",
       "Approvals2 2 wait for you",
       "Devices",
+      "People",
       "Notifications",
     ]);
   });

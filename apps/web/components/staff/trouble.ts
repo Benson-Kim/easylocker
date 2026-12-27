@@ -1,10 +1,11 @@
 import type { MutationFailure } from "../../lib/api/useMutation";
 import type { MessageKey } from "../../lib/i18n/translate";
+import type { peopleEn } from "../../lib/i18n/people.en";
 import type { staffEn } from "../../lib/i18n/staff.en";
 
 type RefusedCode<Key> = Key extends `staff.refused.${infer Code}.title` ? Code : never;
 /** Refusals that say what to do next. Any other one shows its reference. */
-export type KnownRefusal = RefusedCode<keyof typeof staffEn>;
+export type KnownRefusal = RefusedCode<keyof typeof staffEn | keyof typeof peopleEn>;
 
 export type Trouble =
   | { kind: "unknown" }

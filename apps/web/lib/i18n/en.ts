@@ -1,6 +1,7 @@
 import type { demoEn } from "./demo.en";
 import type { demoStaffEn } from "./demoStaff.en";
 import { sellerEn } from "./seller.en";
+import type { peopleEn } from "./people.en";
 import type { staffEn } from "./staff.en";
 
 export const en = {
@@ -29,7 +30,7 @@ export const en = {
   "nav.invoices": "Invoices",
   "nav.statements": "Statements",
   "nav.contracts": "Contracts and rates",
-  "nav.users": "Users",
+  "nav.users": "People",
   "nav.compliance": "Compliance",
   "nav.audit": "Audit log",
   "nav.settings": "Settings",
@@ -44,7 +45,7 @@ export const en = {
   "nav.nothing.body":
     "The pages for your work are still being built. Ask a system administrator if you expected something here.",
 
-  "role.system_admin": "Admin",
+  "role.system_admin": "Administrator",
   "role.operations": "Operations",
   "role.support": "Support",
   "role.finance": "Finance",
@@ -773,5 +774,9 @@ export const en = {
 type OwnKey = keyof typeof en;
 /** The demo and the staff pages add their own words when they are opened. Only they may use them. */
 export type MessageKey =
-  OwnKey | keyof typeof demoEn | keyof typeof staffEn | keyof typeof demoStaffEn;
+  | OwnKey
+  | keyof typeof demoEn
+  | keyof typeof staffEn
+  | keyof typeof peopleEn
+  | keyof typeof demoStaffEn;
 export type Messages = Record<OwnKey, string>;

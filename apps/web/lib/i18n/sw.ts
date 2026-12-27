@@ -25,7 +25,7 @@ const designerDrafts = {
   "nav.invoices": "Ankara",
   "nav.statements": "Taarifa",
   "nav.contracts": "Mikataba na bei",
-  "nav.users": "Watumiaji",
+  "nav.users": "Watu",
   "nav.compliance": "Uzingatiaji",
   "nav.audit": "Kumbukumbu",
   "nav.settings": "Mipangilio",

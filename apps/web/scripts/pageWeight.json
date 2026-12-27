@@ -13,6 +13,7 @@
     "/sellers": 480,
     "/places": 515,
     "/devices": 510,
+    "/users": 480,
     "/settings": 470,
     "/settings/pickup.staffed_window_hours": 475,
     "/my-parcel": 10,

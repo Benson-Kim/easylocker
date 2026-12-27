@@ -60,6 +60,28 @@ type SettingSeen = SettingView & { needs_two_people?: boolean };
 type SettingChangesSeen = Omit<SettingChangePage, "items"> & {
   items: (SettingChangePage["items"][number] & { approved_by?: string | null })[];
 };
+/** One item for each role that a person holds. */
+interface MemberItem {
+  id: string;
+  user_id: string;
+  full_name: string;
+  phone: string | null;
+  role: string;
+  status: string;
+  version: number;
+  created_at: string;
+}
+interface StaffConflictItem {
+  id: string;
+  full_name: string;
+  roles: string[];
+  organisations: { id: string; name: string; kind: string; status: string; roles: string[] }[];
+}
+interface PageOf<Item> {
+  as_of: string;
+  items: Item[];
+  next_cursor: string | null;
+}
 interface SettingAsked extends SettingUpdate {
   name: string;
   reason: string;
@@ -82,11 +104,6 @@ interface SettingRequestItem {
   decided_at: string | null;
 }
 type SettingRequestView = SettingRequestItem & { as_of: string };
-interface SettingRequestPage {
-  as_of: string;
-  items: SettingRequestItem[];
-  next_cursor: string | null;
-}
 
 type Query<Filters> = PageQuery & Partial<Filters>;
 
@@ -222,8 +239,26 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
     ) => read<SettingChangesSeen>(`/settings/${id(name)}/history`, signal, { ...query }),
     changeSetting: (name: string, body: SettingUpdate & { reason?: string }, key: string) =>
       write<SettingView>("PUT", `/settings/${id(name)}`, key, body),
+    members: (organisationId: string, query: PageQuery, signal: AbortSignal) =>
+      read<PageOf<MemberItem>>(`/organisations/${id(organisationId)}/members`, signal, {
+        ...query,
+      }),
+    removeMember: (
+      organisationId: string,
+      memberId: string,
+      body: Versioned & { reason: string },
+      key: string,
+    ) =>
+      write<MemberItem>(
+        "POST",
+        `/organisations/${id(organisationId)}/members/${id(memberId)}/remove`,
+        key,
+        body,
+      ),
+    staffConflicts: (query: PageQuery, signal: AbortSignal) =>
+      read<PageOf<StaffConflictItem>>("/staff-conflicts", signal, { ...query }),
     settingRequests: (query: Query<{ status: string }>, signal: AbortSignal) =>
-      read<SettingRequestPage>("/setting-requests", signal, { ...query }),
+      read<PageOf<SettingRequestItem>>("/setting-requests", signal, { ...query }),
     settingRequest: (requestId: string, signal: AbortSignal) =>
       read<SettingRequestView>(`/setting-requests/${id(requestId)}`, signal),
     askSetting: (body: SettingAsked, key: string) =>

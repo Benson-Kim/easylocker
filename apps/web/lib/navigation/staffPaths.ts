@@ -8,6 +8,7 @@ export const approvalHref = under("/approvals");
 export const openingHref = under("/approvals/opening");
 export const settingRequestHref = under("/approvals/setting");
 export const sellerHref = under("/sellers");
+export const personHref = under("/users");
 export const settingHref = under("/settings");
 
 const RECORD_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
