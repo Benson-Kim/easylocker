@@ -56,6 +56,8 @@ The guard cannot see into SQL written as text, and relationships loaded lazily a
 
 **Stale versions.** Pass `latest=` to any write that can raise `StaleVersion`. The 409 then carries `clash`: the current version, the record as this caller may see it, when it was saved, and the role and organisation of who saved it. It never carries a person's name or id. For the last two, give `version=` to `AuditRecord` on every change to a versioned record.
 
+**Two windows.** A person who belongs to two organisations can switch in one window while another still shows the first. A page sends the organisation it shows as `X-Expected-Organisation` with every write. `requires(...)` answers 409 `organisation_changed` when the session is for another one, before the idempotency record, so the same key works after switching back. A write without the header goes on as before. An id that is not one gets 422. What people do to their own account, and what devices send, is not checked.
+
 **Throttling.** Return `Refused(TooManyRequests(wait))` to keep the counter, or raise it to keep nothing. Both answer 429 with `Retry-After`. The same idempotency key works again when the wait is over.
 
 **Batches.** Declare the list as `EventBatch[...]`: at most 100 events, and 256 KB for the whole body. Both limits are in the OpenAPI document. `intake.apply_each(events, work, quarantine)` gives each event its own transaction and one result. `applied`, `refused` and `quarantined` are all final, so the device drops its copy. `quarantine` must store what arrived as bytes, because text the database refused once is refused again. If the service itself is unwell, the whole request fails, nothing is quarantined, and the device sends the batch again.

@@ -921,17 +921,26 @@ def test_every_event_is_versioned_and_frozen():
 
 
 def test_a_stored_parcel_does_not_depend_on_the_quote_it_came_from(world):
-    record = world.booked().record
+    booked = world.booked().record
+    capped = replace(booked.price, liability_cap=world.money(5000))
+    record = replace(booked, price=capped)
     assert {field.name for field in fields(record.price)} == {
         "quote_id",
         "total",
         "platform_fee",
         "lines",
+        "liability_cap",
     }
     assert not any("ChosenOption" in str(field.type) for field in fields(record))
     rebuilt = replace(
         record,
-        price=type(record.price)("quote-1", world.money(250), world.money(50), record.price.lines),
+        price=type(record.price)(
+            "quote-1",
+            world.money(250),
+            world.money(50),
+            record.price.lines,
+            world.money(5000),
+        ),
     )
     assert Parcel(rebuilt).record == record
 
