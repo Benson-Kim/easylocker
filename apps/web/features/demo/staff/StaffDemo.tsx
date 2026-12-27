@@ -19,7 +19,8 @@ export type DemoAct =
   | { press: MessageKey }
   | { choose: MessageKey }
   | { write: string }
-  | { fill: MessageKey; with: string };
+  | { fill: MessageKey; with: string }
+  | { fillLast: "date" | "time"; with: string };
 
 const WAIT_MS = 50;
 
@@ -49,6 +50,11 @@ function perform(act: DemoAct, say: (key: MessageKey) => string): boolean {
       ?.querySelector<HTMLInputElement>("input");
     choice?.click();
     return Boolean(choice);
+  }
+  if ("fillLast" in act) {
+    const last = all<HTMLInputElement>(`main input[type="${act.fillLast}"]`).at(-1);
+    if (last) put(last, act.with);
+    return last !== undefined;
   }
   if ("fill" in act) {
     const wanted = say(act.fill);
@@ -81,15 +87,17 @@ export function useActs(acts: readonly DemoAct[]): void {
 export interface StaffDemoProps extends Pick<DemoScreenProps, "session" | "online"> {
   /** Permissions this person has lost, or never had. */
   without?: readonly string[];
+  /** Permissions of another role that this person holds as well. */
+  extra?: readonly string[];
   children: ReactNode;
 }
 
-const everything: readonly string[] = [];
+const noneOfThem: readonly string[] = [];
 
 export function StaffDemo(props: StaffDemoProps) {
-  const { session, online, without = everything, children } = props;
+  const { session, online, without = noneOfThem, extra = noneOfThem, children } = props;
   const { permissions } = currentOrganisation(session);
-  const left = permissions.filter((one) => !without.includes(one)).join();
+  const left = [...permissions, ...extra].filter((one) => !without.includes(one)).join();
   const staff = useMemo(
     () => ({
       personId: ME,

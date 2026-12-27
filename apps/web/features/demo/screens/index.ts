@@ -17,6 +17,13 @@ import { signInScreen } from "./signIn";
 import { approvalScreen, approvalsScreen } from "../staff/approvals";
 import { dashboardScreen } from "../staff/dashboard";
 import { findScreen, staffParcelScreen } from "../staff/parcels";
+import {
+  placeAddScreen,
+  placeHoursScreen,
+  placeScreen,
+  placesScreen,
+  placeTermsScreen,
+} from "../staff/places";
 import { problemScreen, problemsScreen } from "../staff/problems";
 import { sellerScreen, sellersScreen } from "../staff/sellers";
 import type { DemoScreen, DemoState } from "./types";
@@ -47,6 +54,11 @@ export const demoScreens = {
   dashboard: dashboardScreen,
   sellers: sellersScreen,
   seller: sellerScreen,
+  places: placesScreen,
+  place: placeScreen,
+  placeHours: placeHoursScreen,
+  placeTerms: placeTermsScreen,
+  placeAdd: placeAddScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -74,6 +86,11 @@ interface Target {
 const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/problems$/, { id: "problems" }],
   [/^\/find$/, { id: "find" }],
+  [/^\/places$/, { id: "places" }],
+  [/^\/places\/new$/, { id: "placeAdd" }],
+  [/^\/places\/[^/]+\/hours$/, { id: "placeHours" }],
+  [/^\/places\/[^/]+\/terms$/, { id: "placeTerms" }],
+  [/^\/places\/[^/]+$/, { id: "place" }],
   [/^\/sellers$/, { id: "sellers" }],
   [/^\/sellers\/[^/]+$/, { id: "seller" }],
   [/^\/dashboard$/, { id: "dashboard" }],

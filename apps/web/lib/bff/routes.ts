@@ -96,6 +96,7 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   write("POST", "/locations"),
   read("/locations/:id"),
   read("/locations/:id/occupancy"),
+  read("/locations/:id/holds", paging),
   read("/locations/:id/opening-hours"),
   write("PUT", "/locations/:id/opening-hours"),
   read("/locations/:id/terms"),

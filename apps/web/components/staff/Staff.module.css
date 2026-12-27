@@ -309,3 +309,11 @@
   color: var(--el-color-link);
   cursor: pointer;
 }
+
+.time {
+  width: calc(var(--el-measure-photo) + var(--el-space-xl));
+}
+
+.date {
+  width: calc(var(--el-measure-photo) * 2);
+}

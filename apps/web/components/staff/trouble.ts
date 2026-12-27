@@ -13,7 +13,7 @@ export type Trouble =
   | { kind: "noPermission" }
   | { kind: "signInAgain" }
   | { kind: "tooMany"; until: number | null }
-  | { kind: "refused"; code: KnownRefusal }
+  | { kind: "refused"; code: KnownRefusal; message: string }
   | { kind: "broken"; reference: string | null };
 
 const NEEDS_PROOF = new Set(["proof_needed", "sign_in_again"]);
@@ -43,7 +43,7 @@ export function troubleOf(
   if (code === "stale_version") return { kind: "changed" };
   if (NEEDS_PROOF.has(code)) return { kind: "signInAgain" };
   if (isKnown(`staff.refused.${code}.title`))
-    return { kind: "refused", code: code as KnownRefusal };
+    return { kind: "refused", code: code as KnownRefusal, message: problem.message };
   if (NO_RIGHT.has(code) || status === 403) return { kind: "noPermission" };
   if (status === 404) return { kind: "gone" };
   if (status === 429) return { kind: "tooMany", until: retryAt };

@@ -13,6 +13,7 @@ import type {
   GapClosed,
   GrantItem,
   GrantPage,
+  HoldPage,
   LocationPage,
   NewApproval,
   NewLocation,
@@ -128,6 +129,8 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       read<LocationView>(`/locations/${id(placeId)}`, signal),
     occupancy: (placeId: string, signal: AbortSignal) =>
       read<OccupancyView>(`/locations/${id(placeId)}/occupancy`, signal),
+    holds: (placeId: string, query: PageQuery, signal: AbortSignal) =>
+      read<HoldPage>(`/locations/${id(placeId)}/holds`, signal, { ...query }),
     openingHours: (placeId: string, signal: AbortSignal) =>
       read<ScheduleView>(`/locations/${id(placeId)}/opening-hours`, signal),
     setOpeningHours: (placeId: string, body: ScheduleReplacement, key: string) =>
