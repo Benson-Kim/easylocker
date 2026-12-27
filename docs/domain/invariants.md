@@ -107,6 +107,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I96 | No recipient is sent a code for a place before the parcel is reported there | `Need.tell_now`; `access_grant.announced_at` | `test_the_buyer_hears_when_it_arrives_and_not_before`, `test_nobody_can_have_it_sent_early` | P20 |
 | I97 | A shop in service gets other terms only from two people, and worse ones only in good time | `PointTerms.propose`, `approve`; CHECK `next_two_people` | `test_worse_terms_need_a_second_person_and_a_month`, `test_a_late_approval_does_not_shorten_the_notice`, `test_a_new_proposal_needs_a_new_approval` | P13 |
 | I98 | Nobody becomes the holder of a colleague's parcels without agreeing to exactly those | `HandingOn`; the shared rule needs a code from rider to rider | `test_one_code_hands_on_all_of_them_and_works_offline`, `test_a_parcel_the_colleague_did_not_agree_to_cannot_be_passed_on`, `test_without_the_code_nothing_moves` | P18 |
+| I99 | A parcel keeps the most we pay for it as its quote named it, whatever the setting says later | `ParcelQuotes._liability_cap` reads the setting as it was when the quote was given; `parcel.liability_cap` | `test_the_limit_of_the_quote_holds_when_the_setting_changes_before_the_booking`, `test_a_later_change_never_touches_a_booked_parcel`, `test_after_the_quote_ended_nobody_can_book_under_its_limit` | P15 |
 
 ## Pilot rules
 

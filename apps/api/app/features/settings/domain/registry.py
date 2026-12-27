@@ -154,6 +154,14 @@ DELIVERY_REFUSED_GOES_BACK_MINUTES = SettingKey(
     60,
     in_use=True,
 )
+LIABILITY_CAP_AMOUNT = SettingKey(
+    "liability.cap_amount",
+    "The most paid for one lost or damaged parcel, in the quote currency. A parcel keeps the limit"
+    " its quote named.",
+    Amount(),
+    "5000.00",
+    in_use=True,
+)
 LOCATIONS_INTERIM_ACTIVATION = SettingKey(
     "locations.interim_activation",
     "Whether two people may open a location before its contract and compliance are on record.",
@@ -520,12 +528,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     GRANTS_SECOND_PERSON_ABOVE_VALUE,
     GRANTS_SOURCE_WRONG_TRIES,
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
-    SettingKey(
-        "liability.cap_amount",
-        "The most paid for one lost or damaged parcel, in the quote currency.",
-        Amount(),
-        "5000.00",
-    ),
+    LIABILITY_CAP_AMOUNT,
     SettingKey(
         "locations.offline_after_minutes",
         "How long after its last contact a location is shown as offline.",

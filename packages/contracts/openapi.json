@@ -864,6 +864,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "declared_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared Value"
+          },
           "destination_kind": {
             "enum": [
               "DOOR",
@@ -889,6 +900,16 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "liability_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__features__parcels__router__views__LiabilityCap"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pay_on_delivery": {
             "title": "Pay On Delivery",
@@ -988,7 +1009,9 @@
           "pay_on_delivery_available",
           "pickup_area",
           "drop_off_location_id",
-          "contents_check_required"
+          "contents_check_required",
+          "declared_value",
+          "liability_cap"
         ],
         "title": "BookingReceipt",
         "type": "object"
@@ -6135,6 +6158,17 @@
             "title": "Id",
             "type": "string"
           },
+          "liability_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__features__parcels__router__views__LiabilityCap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As the quote said. Null on a parcel booked before this was kept."
+          },
           "pay_on_delivery": {
             "title": "Pay On Delivery",
             "type": "string"
@@ -6327,6 +6361,7 @@
           "declared_value",
           "destination",
           "price",
+          "liability_cap",
           "pay_on_delivery",
           "pay_on_delivery_status",
           "pay_on_delivery_available",
@@ -8146,6 +8181,10 @@
             "title": "As Of",
             "type": "string"
           },
+          "liability_cap": {
+            "$ref": "#/components/schemas/app__features__pricing__router__LiabilityCap",
+            "description": "The most we pay for one lost or damaged parcel. A booking made with this quote keeps it."
+          },
           "missing": {
             "items": {
               "$ref": "#/components/schemas/MissingOptionItem"
@@ -8171,7 +8210,8 @@
           "as_of",
           "quote_id",
           "options",
-          "missing"
+          "missing",
+          "liability_cap"
         ],
         "title": "QuoteView",
         "type": "object"
@@ -11074,6 +11114,25 @@
         "title": "LocationView",
         "type": "object"
       },
+      "app__features__parcels__router__views__LiabilityCap": {
+        "description": "The most we pay when the parcel is lost or damaged, also when a higher value was declared.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "LiabilityCap",
+        "type": "object"
+      },
       "app__features__parcels__router__views__LocationView": {
         "properties": {
           "accepts_parcels": {
@@ -11125,6 +11184,24 @@
           "opening_hours"
         ],
         "title": "LocationView",
+        "type": "object"
+      },
+      "app__features__pricing__router__LiabilityCap": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "LiabilityCap",
         "type": "object"
       }
     },

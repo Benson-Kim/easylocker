@@ -64,6 +64,9 @@ class Price:
     total: Money
     platform_fee: Money
     lines: tuple[PriceLine, ...]
+    liability_cap: Money | None = None
+    """The most we pay when it is lost or damaged, as the quote said. None on a parcel booked
+    before this was kept."""
 
 
 def require_fit(size: ParcelSize, limit: ParcelSize) -> None:
@@ -85,6 +88,7 @@ class ChosenOption:
     platform_fee: Money
     price_lines: tuple[PriceLine, ...]
     legs: tuple[LegPlan, ...]
+    liability_cap: Money | None = None
 
     def __post_init__(self) -> None:
         require_text(self.quote_id, "a quote id")
@@ -121,7 +125,9 @@ class ChosenOption:
 
     @property
     def price(self) -> Price:
-        return Price(self.quote_id, self.total, self.platform_fee, self.price_lines)
+        return Price(
+            self.quote_id, self.total, self.platform_fee, self.price_lines, self.liability_cap
+        )
 
     def require_usable(self, size: ParcelSize, now: datetime) -> None:
         if now >= self.expires_at:

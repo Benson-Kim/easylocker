@@ -120,17 +120,19 @@ class Quote:
 
     options: tuple[QuotedOption, ...] = ()
     missing: tuple[MissingOption, ...] = ()
+    liability_cap: Money | None = None
     quote_id: UUID = field(default_factory=uuid4, compare=False)
 
 
 @dataclass(frozen=True)
 class ChosenAgain:
     """An option a client chose, priced again. When it does not stand, option is what the same
-    choice costs now, under its own id."""
+    choice costs now, under its own id. liability_cap is what the quote named."""
 
     option: QuotedOption
     stands: bool
     quoted_total: Money
+    liability_cap: Money
     from_area: str
     to_area: str
     route: "Route"

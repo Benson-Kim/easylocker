@@ -127,6 +127,13 @@ class HandoffView(_Shown):
     on_paper: bool
 
 
+class LiabilityCap(BaseModel):
+    """The most we pay when the parcel is lost or damaged, also when a higher value was declared."""
+
+    amount: Decimal
+    currency: str
+
+
 class ParcelView(ReadView):
     """`handoffs` holds the newest 100, oldest first."""
 
@@ -143,6 +150,9 @@ class ParcelView(ReadView):
     declared_value: Decimal | None
     destination: DestinationView
     price: PriceView
+    liability_cap: LiabilityCap | None = Field(
+        description="As the quote said. Null on a parcel booked before this was kept."
+    )
     pay_on_delivery: Decimal
     pay_on_delivery_status: Status
     pay_on_delivery_available: CanUse
@@ -210,6 +220,8 @@ class BookingReceipt(ReadView):
     pickup_area: str | None
     drop_off_location_id: UUID | None
     contents_check_required: bool
+    declared_value: Decimal | None
+    liability_cap: LiabilityCap | None
 
 
 class PlaceView(ReadView):
@@ -247,6 +259,9 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
                 {"label": line["label"], "amount": line["amount"]} for line in row.price_breakdown
             ],
         },
+        "liability_cap": {"amount": row.liability_cap, "currency": row.currency}
+        if row.liability_cap is not None
+        else None,
         "pay_on_delivery": row.cod_expected,
         "pay_on_delivery_status": detail.pay_on_delivery_status,
         "pay_on_delivery_available": detail.pay_on_delivery_available,
@@ -260,7 +275,8 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
 def booking_receipt(parcel: Parcel, *, takes_pay_on_delivery: bool) -> dict[str, Any]:
     record = parcel.record
     expects_payment = not record.expected_on_delivery.is_zero
-    price = record.price
+    price, declared = record.price, record.contents.declared_value
+    cap = price.liability_cap
     return {
         "id": record.id,
         "version": record.version,
@@ -280,4 +296,6 @@ def booking_receipt(parcel: Parcel, *, takes_pay_on_delivery: bool) -> dict[str,
         "pickup_area": record.acceptance.pickup_area,
         "drop_off_location_id": record.acceptance.drop_off_location_id,
         "contents_check_required": record.acceptance.contents_check_required,
+        "declared_value": declared.amount if declared else None,
+        "liability_cap": {"amount": cap.amount, "currency": cap.currency} if cap else None,
     }

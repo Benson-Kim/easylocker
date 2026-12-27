@@ -163,6 +163,7 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         CheckConstraint(
             "status <> 'IN_CUSTODY' OR in_custody_since IS NOT NULL", name="custody_has_start"
         ),
+        CheckConstraint("liability_cap >= 0", name="liability_cap"),
         one_of("sealed_goods", *get_args(SealedGoods), name="sealed_goods"),
         one_of("refusal_reason", *get_args(RefusalReason), name="refusal_reason"),
         CheckConstraint("jsonb_typeof(unconfirmed_handoffs) = 'array'", name="unconfirmed"),
@@ -238,6 +239,7 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     destination_address_id: Mapped[UUID | None]
     quote_id: Mapped[UUID]
     price_total: Mapped[Decimal] = mapped_column(AMOUNT)
+    liability_cap: Mapped[Decimal | None] = mapped_column(AMOUNT)
     platform_fee: Mapped[Decimal] = mapped_column(AMOUNT)
     currency: Mapped[str] = mapped_column(CURRENCY)
     price_breakdown: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)

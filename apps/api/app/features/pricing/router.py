@@ -213,12 +213,23 @@ class MissingOptionItem(BaseModel):
     reason: NotOffered
 
 
+class LiabilityCap(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    amount: Decimal
+    currency: str
+
+
 class QuoteView(ReadView):
     model_config = ConfigDict(from_attributes=True)
 
     quote_id: UUID = Field(description="Send it with the option chosen. It books one parcel.")
     options: list[QuotedOptionItem]
     missing: list[MissingOptionItem]
+    liability_cap: LiabilityCap = Field(
+        description="The most we pay for one lost or damaged parcel. A booking made with this quote"
+        " keeps it."
+    )
 
 
 def rate_card_filter(

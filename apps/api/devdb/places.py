@@ -13,7 +13,7 @@ from app.consumers import CONSUMERS
 from app.features.identity.tables import OrganisationRow, UserRow
 from app.features.locations.commands import LocationStep
 from app.features.locations.fakes import NothingMissing
-from app.features.locations.wiring import location_commands
+from app.features.locations.wiring import START_NEW_TERMS, location_commands
 from app.features.parcels.tables import ParcelRow
 from app.main import create_app
 from app.shared.access import Access, Permission
@@ -111,6 +111,18 @@ class Places:
 
     def operations(self) -> Caller:
         return self.person(everywhere=frozenset(Permission))
+
+    def new_terms(self, location: str, **changes: Any) -> None:
+        """Proposed, approved and started today, for a location in service."""
+        first, second = self.operations(), self.operations()
+        notice = "/settings/points.terms_notice_days"
+        first.send("PUT", notice, {"version": 0, "value": 0})
+        path, today = f"/locations/{location}/terms", self.clock.now().date().isoformat()
+        version = done(first.get(path))["version"]
+        done(first.send("PUT", path, terms_of(version, **changes, effective_from=today)))
+        done(second.send("POST", f"{path}/approve", {"version": version + 1}))
+        started = START_NEW_TERMS.run(self.transactions, self.clock)
+        assert started == 1  # noqa: S101
 
     def run(self, work: Callable[[UnitOfWork], T]) -> T:
         context = RequestContext(Actor.system(), uuid4().hex, self.clock)

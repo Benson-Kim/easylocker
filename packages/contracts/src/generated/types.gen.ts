@@ -745,6 +745,8 @@ export interface BookingReceipt {
    * @format date-time
    */
   created_at: string;
+  /** Declared Value */
+  declared_value: string | null;
   /** Destination Kind */
   destination_kind: "DOOR" | "POINT" | "LOCKER";
   /** Drop Off Location Id */
@@ -754,6 +756,7 @@ export interface BookingReceipt {
    * @format uuid
    */
   id: string;
+  liability_cap: AppFeaturesParcelsRouterViewsLiabilityCap | null;
   /** Pay On Delivery */
   pay_on_delivery: string;
   /**
@@ -2875,6 +2878,8 @@ export interface ParcelView {
    * @format uuid
    */
   id: string;
+  /** As the quote said. Null on a parcel booked before this was kept. */
+  liability_cap: AppFeaturesParcelsRouterViewsLiabilityCap | null;
   /** Pay On Delivery */
   pay_on_delivery: string;
   /**
@@ -3604,6 +3609,8 @@ export interface QuoteView {
    * @format date-time
    */
   as_of: string;
+  /** The most we pay for one lost or damaged parcel. A booking made with this quote keeps it. */
+  liability_cap: AppFeaturesPricingRouterLiabilityCap;
   /** Missing */
   missing: MissingOptionItem[];
   /** Options */
@@ -4908,6 +4915,17 @@ export interface AppFeaturesLocationsRouterLocationView {
   version: number;
 }
 
+/**
+ * LiabilityCap
+ * The most we pay when the parcel is lost or damaged, also when a higher value was declared.
+ */
+export interface AppFeaturesParcelsRouterViewsLiabilityCap {
+  /** Amount */
+  amount: string;
+  /** Currency */
+  currency: string;
+}
+
 /** LocationView */
 export interface AppFeaturesParcelsRouterViewsLocationView {
   /** Accepts Parcels */
@@ -4927,6 +4945,14 @@ export interface AppFeaturesParcelsRouterViewsLocationView {
   opening_hours: OpeningHoursView[];
   /** Status */
   status: string;
+}
+
+/** LiabilityCap */
+export interface AppFeaturesPricingRouterLiabilityCap {
+  /** Amount */
+  amount: string;
+  /** Currency */
+  currency: string;
 }
 
 export namespace AccessGrants {

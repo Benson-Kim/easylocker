@@ -44,3 +44,4 @@ One line per finished prompt.
 - People behind the phones (2026-12-27): a hold needs a reason, is told and heard within a day; a phone stops when its person's work ends; a silent rider is called 45 minutes after the expected hand-off, their parcels become tasks 4 hours after it. Revision 0026. Planned times stand on a setting until routes are planned.
 - Buyers get the code when the parcel is at the shop, a visit a rider broke off has its own reason, and a shop's terms change only with two people and a month's notice (2026-12-27). Revision 0027.
 - A rider can give parcels to a colleague with one code for all of them, also without network (2026-12-27). Still open: one collect code for everything a rider fetches at one seller.
+- The most we pay for a lost parcel is in the quote, and a booking keeps it (2026-12-27). Revision 0028.
