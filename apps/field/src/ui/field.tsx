@@ -1,6 +1,14 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { Modal, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { MessageKey } from "../i18n/messages";
 import { type Language, type PlainKey, translator, useText } from "../i18n/translate";
@@ -25,6 +33,8 @@ export interface ScreenProps {
   readonly step?: string | null;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
+  /** The number pad. It never scrolls, so every key and what was typed are always in view. */
+  readonly pad?: ReactNode;
   /** Null where leaving by the arrow would lose something: the buttons say what is possible. */
   readonly onBack?: (() => void) | null;
   readonly tab?: Tab;
@@ -36,12 +46,26 @@ export interface ScreenProps {
 
 const underlined = { textDecorationLine: "underline" } as const;
 
+const MOST_FOR_BUTTONS = 0.4;
+
+const isGroup = isValidElement<{ readonly children?: ReactNode }>;
+
+/** The main button first, then the others, also when they come as one group. */
+function buttonsOf(footer: ReactNode): readonly [ReactNode, readonly ReactNode[]] {
+  const all = isGroup(footer) && footer.type === Fragment ? footer.props.children : footer;
+  const [main, ...others] = Children.toArray(all);
+  return [main, others];
+}
+
 /** The frame of every screen: where I am, whether my work is sent, the work, and what to press. */
 export function Screen(props: ScreenProps) {
   const { title, step, children, footer, onBack, tab, hasSync = true, isHelp = false } = props;
+  const { pad } = props;
   const shell = Shell.use();
   const { t } = useText();
   const isTight = useIsTight();
+  /** While someone types on a small screen, the keys need the room. The next page says it again. */
+  const isCrowded = isTight && pad !== undefined;
   const { leaveTab } = shell;
   const hardwareBack = useMemo(() => {
     if (onBack) {
@@ -53,6 +77,10 @@ export function Screen(props: ScreenProps) {
     return tab ? () => leaveTab(tab) : null;
   }, [onBack, tab, leaveTab]);
   useHardwareBack(hardwareBack);
+  const { height } = useWindowDimensions();
+  /** Large letters can make the buttons fill the screen. Then only the main one stays below. */
+  const [isTall, setTall] = useState(false);
+  const [main, others] = buttonsOf(footer);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.ink }}>
       <View
@@ -90,7 +118,7 @@ export function Screen(props: ScreenProps) {
             {title}
           </Words>
           {step ? (
-            <Words tint={color.onDark} most={1.6}>
+            <Words tint={color.onDark} most={isCrowded ? 1.2 : 1.6}>
               {step}
             </Words>
           ) : null}
@@ -132,7 +160,7 @@ export function Screen(props: ScreenProps) {
           </Pressable>
         )}
       </View>
-      {hasSync && <SyncLine words={shell.sync} onPress={shell.openRecords} />}
+      {hasSync && !isCrowded && <SyncLine words={shell.sync} onPress={shell.openRecords} />}
       <ScrollView
         style={{ flex: 1, backgroundColor: color.page }}
         contentContainerStyle={{
@@ -143,19 +171,25 @@ export function Screen(props: ScreenProps) {
         keyboardShouldPersistTaps="handled"
       >
         {children}
+        {isTall && others}
       </ScrollView>
-      {footer !== undefined && footer !== null && (
+      {pad}
+      {main !== undefined && (
         <View
+          onLayout={({ nativeEvent }) => {
+            if (nativeEvent.layout.height > height * MOST_FOR_BUTTONS) setTall(true);
+          }}
           style={{
             backgroundColor: color.surface,
             borderTopWidth: 1,
             borderTopColor: color.divider,
-            padding: space.sm,
+            paddingVertical: isCrowded ? space.xs : space.sm,
             paddingHorizontal: space.md,
             gap: space.xs,
           }}
         >
-          {footer}
+          {main}
+          {!isTall && others}
         </View>
       )}
       {tab && <BottomNav current={tab} onOpen={shell.openTab} />}
@@ -357,24 +391,44 @@ export interface DigitPadProps {
   readonly onChange: (value: string) => void;
   readonly isBad?: boolean;
   readonly isChecking?: boolean;
-  /** Dots for anything that proves who someone is. */
-  readonly isHidden?: boolean;
+  /** What was typed, in words of its own. Left out for anything that proves who someone is. */
+  readonly shown?: string;
   /** Who holds the phone and who types. */
   readonly how?: string;
+}
+
+const ROWS = 4;
+const KEY_GAP = 6;
+
+/** Keys as high as the screen allows, and never too low for a thumb. */
+export function keyHeight(screenHeight: number, textScale: number): number {
+  const taken = textScale > 1.3 ? 540 : 430;
+  const room = Math.floor((screenHeight - taken) / ROWS);
+  return Math.min(size.key, Math.max(size.touch, room));
 }
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 
 /** The app's own keys: large, and no keyboard that could remember or suggest a code. */
 export function DigitPad(props: DigitPadProps) {
-  const { length, value, onChange, isBad = false, isChecking = false, isHidden = true } = props;
+  const { length, value, onChange, isBad = false, isChecking = false, shown } = props;
   const { t } = useText();
   const isTight = useIsTight();
+  const { height } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
+  const high = keyHeight(height - top - bottom, useTextScale());
   const count = t("pad.typed", { n: value.length, of: length });
   const add = (digit: string) => value.length < length && onChange(value + digit);
   return (
-    <View style={{ gap: isTight ? space.xs : space.sm }}>
-      {isHidden && (
+    <View
+      style={{
+        gap: isTight ? KEY_GAP : space.sm,
+        paddingHorizontal: space.md,
+        paddingVertical: isTight ? KEY_GAP : space.sm,
+        backgroundColor: color.page,
+      }}
+    >
+      {shown === undefined ? (
         <View
           accessible
           accessibilityLabel={count}
@@ -407,19 +461,53 @@ export function DigitPad(props: DigitPadProps) {
             );
           })}
         </View>
+      ) : (
+        <View
+          accessible
+          accessibilityLabel={`${count} ${value.split("").join(" ")}`}
+          style={{
+            paddingVertical: space.xxs,
+            borderRadius: radius.control,
+            borderWidth: 2,
+            borderColor: isBad ? tone.failed.edge : color.ink,
+            backgroundColor: color.surface,
+          }}
+        >
+          <Words kind="heading" isCentred most={1.4} style={{ fontVariant: ["tabular-nums"] }}>
+            {shown}
+          </Words>
+        </View>
       )}
-      <Words kind={props.how ? "strong" : "body"} isCentred isAnnounced={isChecking}>
+      <Words
+        kind={props.how ? "strong" : "body"}
+        isCentred
+        isAnnounced={isChecking}
+        most={isTight ? 1.4 : 1.6}
+      >
         {isChecking ? t("pad.checking") : (props.how ?? count)}
       </Words>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: KEY_GAP }}>
         {KEYS.map((digit) => (
-          <Key key={digit} label={digit} isDisabled={isChecking} onPress={() => add(digit)} />
+          <Key
+            key={digit}
+            label={digit}
+            high={high}
+            isDisabled={isChecking}
+            onPress={() => add(digit)}
+          />
         ))}
-        <Key label={t("pad.clear")} isWord isDisabled={isChecking} onPress={() => onChange("")} />
-        <Key label="0" isDisabled={isChecking} onPress={() => add("0")} />
+        <Key
+          label={t("pad.clear")}
+          isWord
+          high={high}
+          isDisabled={isChecking}
+          onPress={() => onChange("")}
+        />
+        <Key label="0" high={high} isDisabled={isChecking} onPress={() => add("0")} />
         <Key
           label={t("pad.back")}
           icon="erase"
+          high={high}
           isDisabled={isChecking}
           onPress={() => onChange(value.slice(0, -1))}
         />
@@ -433,9 +521,9 @@ function Key(props: {
   readonly onPress: () => void;
   readonly icon?: IconName;
   readonly isWord?: boolean;
+  readonly high: number;
   readonly isDisabled: boolean;
 }) {
-  const isTight = useIsTight();
   return (
     <Pressable
       accessibilityRole="button"
@@ -446,7 +534,7 @@ function Key(props: {
       style={({ pressed }) => ({
         flexBasis: "31%",
         flexGrow: 1,
-        minHeight: isTight ? size.button : size.key,
+        height: props.high,
         borderRadius: radius.control,
         borderWidth: 1,
         borderColor: color.controlBorder,
@@ -459,7 +547,7 @@ function Key(props: {
       {props.icon ? (
         <Icon name={props.icon} px={size.iconLarge} />
       ) : (
-        <Words kind={props.isWord ? "strong" : "result"} most={1.4}>
+        <Words kind={props.isWord ? "strong" : "result"} most={props.isWord ? 1.4 : 1.25}>
           {props.label}
         </Words>
       )}

@@ -12,6 +12,7 @@ const AREA = { insets: NONE, frame: { x: 0, y: 0, width: 360, height: 740 } };
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 configure({
+  defaultHidden: true,
   getElementError: (message) =>
     new Error(`${message?.split("\n")[0]} | ${document.body.textContent?.slice(0, 700)}`),
   asyncWrapper: async (wait) => wait(),

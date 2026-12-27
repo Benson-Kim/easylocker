@@ -19,7 +19,7 @@ The Android app of riders, shops and pickup points. It records every hand-over o
 npm run preview --workspace @easylocker/field
 ```
 
-Open the address it prints. Each state has a link in English, in Swahili and at 200%. "Walk through the app" is the whole app on a phone made of switches. The Swahili is a draft until a native speaker has read it.
+Open the address it prints. Each state has a link in English, in Swahili and at 200%. `preview/measured.test.ts` measures every state in Chrome on a phone of 360 by 640: nothing hangs over the side, buttons are large enough, and the number pad is whole at every size of letters. It is left out on a computer without Chrome; `CHROME_PATH` names one in another place. "Walk through the app" is the whole app on a phone made of switches. The Swahili is a draft until a native speaker has read it.
 
 ## Run it on your phone
 

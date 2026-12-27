@@ -169,6 +169,16 @@ export function TypeProof(props: {
       title={t(isDelivery ? "door.title" : "collect.title")}
       step={place}
       onBack={isChecking ? null : props.onBack}
+      pad={
+        <DigitPad
+          length={length}
+          value={typed}
+          onChange={setTyped}
+          isChecking={isChecking}
+          isBad={wasWrong && typed === ""}
+          how={how}
+        />
+      }
       footer={
         <>
           <Button
@@ -183,6 +193,9 @@ export function TypeProof(props: {
         </>
       }
     >
+      <Words kind={isTight ? "title" : "heading"} isHeading isCentred most={1.4}>
+        {t(what)}
+      </Words>
       {warning !== null && (
         <Notice
           tone={isLast ? "attention" : "failed"}
@@ -193,17 +206,6 @@ export function TypeProof(props: {
           {isTight ? undefined : warning.line}
         </Notice>
       )}
-      <Words kind={isTight ? "title" : "heading"} isHeading isCentred>
-        {t(what)}
-      </Words>
-      <DigitPad
-        length={length}
-        value={typed}
-        onChange={setTyped}
-        isChecking={isChecking}
-        isBad={wasWrong && typed === ""}
-        how={how}
-      />
       {isTight && warning !== null && <Words>{warning.line}</Words>}
       {isTight && others}
       {isSpoken && (

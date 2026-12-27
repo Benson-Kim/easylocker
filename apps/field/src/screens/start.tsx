@@ -116,6 +116,15 @@ export function SignInCode(props: {
       title={t("app.name")}
       hasSync={false}
       onBack={props.onChangePhone}
+      pad={
+        <DigitPad
+          length={6}
+          value={code}
+          onChange={setCode}
+          isChecking={isChecking}
+          isBad={props.state === "NOT_RIGHT" && code === ""}
+        />
+      }
       footer={
         <>
           <Button label={t("pad.check")} isDisabled={code.length < 6} onPress={check} />
@@ -123,7 +132,7 @@ export function SignInCode(props: {
         </>
       }
     >
-      <Words kind="heading" isHeading>
+      <Words kind={isTight ? "title" : "heading"} isHeading most={1.4}>
         {t("signIn.code")}
       </Words>
       {props.state === "TYPING" && (
@@ -139,13 +148,6 @@ export function SignInCode(props: {
           {t("signIn.noAnswer")}
         </Notice>
       )}
-      <DigitPad
-        length={6}
-        value={code}
-        onChange={setCode}
-        isChecking={isChecking}
-        isBad={props.state === "NOT_RIGHT" && code === ""}
-      />
       {isTight && props.state === "NOT_RIGHT" && <Words>{t("signIn.notRight.line")}</Words>}
       {isTight && newCode}
     </Screen>

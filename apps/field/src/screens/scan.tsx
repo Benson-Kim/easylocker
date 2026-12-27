@@ -129,6 +129,15 @@ export function TypeNumber(props: {
     <Screen
       title={t("scan.type")}
       onBack={props.onBack}
+      pad={
+        <DigitPad
+          length={LENGTH}
+          value={typed}
+          onChange={setTyped}
+          isBad={isWrong}
+          shown={`${shown.slice(0, 4)} ${shown.slice(4, 8)} ${shown.slice(8)}`}
+        />
+      }
       footer={
         <>
           <Button
@@ -141,7 +150,7 @@ export function TypeNumber(props: {
         </>
       }
     >
-      <Words kind={isTight ? "title" : "heading"} isHeading>
+      <Words kind={isTight ? "title" : "heading"} isHeading most={1.4}>
         {t("type.title")}
       </Words>
       {isWrong && (
@@ -149,12 +158,6 @@ export function TypeNumber(props: {
           {isTight ? undefined : t("type.wrong.line")}
         </Notice>
       )}
-      <Card edge={color.ink} isStrong>
-        <Words kind="heading" isCentred style={{ fontVariant: ["tabular-nums"] }}>
-          {`${shown.slice(0, 4)} ${shown.slice(4, 8)} ${shown.slice(8)}`}
-        </Words>
-      </Card>
-      <DigitPad length={LENGTH} value={typed} onChange={setTyped} isHidden={false} />
       {isTight && isWrong && <Words>{t("type.wrong.line")}</Words>}
       {isTight && again}
       <Words>{t("type.torn")}</Words>

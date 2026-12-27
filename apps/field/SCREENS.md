@@ -4,22 +4,22 @@ One line per case that is not the normal path. The last column names the test or
 
 ## Every screen
 
-| Case                                                 | What the person sees                                                              | Proof                                                           |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| The app is killed before a press is stored           | Nothing happened. The step is there again                                         | `offline/crash.test.ts`                                         |
-| Killed after it is stored, before the screen changes | The next start shows the stored result                                            | the app dies after the right code                               |
-| The same press twice                                 | One record                                                                        | two quick presses on arrival                                    |
-| The phone is full                                    | "Not saved", never a success. The same press works later                          | an arrival that the full phone cannot keep, `a5-not-saved`      |
-| The phone's back button                              | What the arrow does. Where there is no arrow, nothing is lost and nothing happens | the phone's back button                                         |
-| Midnight, or a clock put right, while waiting        | The wait goes on. A time from another day says its day                            | `work/visits.test.ts`, `i18n/messages.test.ts`                  |
-| The clock is ahead                                   | A red line on every page. Fix it before the next parcel                           | a clock that is ahead                                           |
-| Network goes or comes back in the middle             | The line on top changes. The step stays                                           | with no network it works the same                               |
-| The server has no such operation                     | "Not available yet" and whom to ask. No made-up data                              | with a server that has no job list                              |
-| Asked, and no answer came                            | "We do not know yet", never yes or no                                             | an offer whose answer never came                                |
-| The phone was stopped, copied or damaged             | One page: stop, keep the phone, call. Help still opens                            | a server that knows more, `s3-stop`, `s3-revoked`, `s3-damaged` |
-| The phone is paused                                  | It records, checks no code, and Today says so                                     | `a2-paused`, `a5-not-active`                                    |
-| Battery at 10% or less                               | What to send and what to write down. Once, and never in the middle of a hand-over | a nearly empty battery                                          |
-| A small phone (640 high) or letters at 200%          | The number pad stays whole. Pages scroll, and the main button stays               | preview sweep                                                   |
+| Case                                                 | What the person sees                                                                                          | Proof                                                           |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| The app is killed before a press is stored           | Nothing happened. The step is there again                                                                     | `offline/crash.test.ts`                                         |
+| Killed after it is stored, before the screen changes | The next start shows the stored result                                                                        | the app dies after the right code                               |
+| The same press twice                                 | One record                                                                                                    | two quick presses on arrival                                    |
+| The phone is full                                    | "Not saved", never a success. The same press works later                                                      | an arrival that the full phone cannot keep, `a5-not-saved`      |
+| The phone's back button                              | What the arrow does. Where there is no arrow, nothing is lost and nothing happens                             | the phone's back button                                         |
+| Midnight, or a clock put right, while waiting        | The wait goes on. A time from another day says its day                                                        | `work/visits.test.ts`, `i18n/messages.test.ts`                  |
+| The clock is ahead                                   | A red line on every page. Fix it before the next parcel                                                       | a clock that is ahead                                           |
+| Network goes or comes back in the middle             | The line on top changes. The step stays                                                                       | with no network it works the same                               |
+| The server has no such operation                     | "Not available yet" and whom to ask. No made-up data                                                          | with a server that has no job list                              |
+| Asked, and no answer came                            | "We do not know yet", never yes or no                                                                         | an offer whose answer never came                                |
+| The phone was stopped, copied or damaged             | One page: stop, keep the phone, call. Help still opens                                                        | a server that knows more, `s3-stop`, `s3-revoked`, `s3-damaged` |
+| The phone is paused                                  | It records, checks no code, and Today says so                                                                 | `a2-paused`, `a5-not-active`                                    |
+| Battery at 10% or less                               | What to send and what to write down. Once, and never in the middle of a hand-over                             | a nearly empty battery                                          |
+| A small phone (640 high) or letters at 200%          | Every key and what was typed are in view together, without scrolling. Pages scroll, and the main button stays | `preview/measured.test.ts`, in a real browser                   |
 
 ## Sign in, pair, start
 
@@ -72,16 +72,17 @@ One line per case that is not the normal path. The last column names the test or
 
 ## Differences from the drawings
 
-| Drawing                                                        | Built                                | Why                                                 |
-| -------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------- |
-| Arrival and visit "Sent"                                       | "Saved on this phone"                | The server cannot take a visit                      |
-| "3 tries left" at sign-in                                      | Left out                             | The server does not say how many                    |
-| The full phone number at sign-in                               | Its last three digits                | A full number is not shown                          |
-| "13 numbers under the bars"                                    | "Under the square"                   | The printed label has a square code                 |
-| The fourth digit opens the next step                           | "Next", like "Check" after the sixth | A drop of rain could use up a try                   |
-| "Hold the phone, they type" in the bar                         | Above the number pad, larger         | It was the smallest text and the most important one |
-| Copy button beside a reference                                 | Left out                             | It is read out by phone; one package less           |
-| Free space, name of the phone                                  | Left out                             | Nothing is done with them                           |
-| "Not a failed try by anyone"                                   | Every try counts                     | The server counts each one                          |
-| "In the order we suggest", ambulance number, months of keeping | Left out or "ask support"            | Not decided yet                                     |
-| Photos                                                         | "The app cannot send photos yet"     | There is no way to send one                         |
+| Drawing                                                        | Built                                                         | Why                                                     |
+| -------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| Arrival and visit "Sent"                                       | "Saved on this phone"                                         | The server cannot take a visit                          |
+| "3 tries left" at sign-in                                      | Left out                                                      | The server does not say how many                        |
+| The full phone number at sign-in                               | Its last three digits                                         | A full number is not shown                              |
+| "13 numbers under the bars"                                    | "Under the square"                                            | The printed label has a square code                     |
+| The line about sending above the number pad                    | Left out while typing on a small screen or with large letters | The keys need the room, and the next page says it again |
+| The fourth digit opens the next step                           | "Next", like "Check" after the sixth                          | A drop of rain could use up a try                       |
+| "Hold the phone, they type" in the bar                         | Above the number pad, larger                                  | It was the smallest text and the most important one     |
+| Copy button beside a reference                                 | Left out                                                      | It is read out by phone; one package less               |
+| Free space, name of the phone                                  | Left out                                                      | Nothing is done with them                               |
+| "Not a failed try by anyone"                                   | Every try counts                                              | The server counts each one                              |
+| "In the order we suggest", ambulance number, months of keeping | Left out or "ask support"                                     | Not decided yet                                         |
+| Photos                                                         | "The app cannot send photos yet"                              | There is no way to send one                             |

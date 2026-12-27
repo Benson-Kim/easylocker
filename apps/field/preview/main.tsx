@@ -12,15 +12,18 @@ import { type State, states, WELL } from "./states";
 import { CODE, DIGITS, sampleWorld } from "./sample/world";
 import { NOW } from "./sample/work";
 
-const asked = new URLSearchParams(location.search);
-const language: Language = asked.get("lang") === "sw" ? "sw" : "en";
-const scale = Number(asked.get("text") ?? "1");
-const name = asked.get("state");
+/** What to show stands in the address. After the `#` it can change without loading the page again. */
+function readAddress() {
+  const asked = new URLSearchParams(location.hash.slice(1) || location.search);
+  const language: Language = asked.get("lang") === "sw" ? "sw" : "en";
+  return { name: asked.get("state"), language, scale: Number(asked.get("text") ?? "1") };
+}
+
 const EMPTY = { top: 0, right: 0, bottom: 0, left: 0 };
 const AREA = { insets: EMPTY, frame: { x: 0, y: 0, width: innerWidth, height: innerHeight } };
 const no = () => undefined;
 
-function OneState(props: { readonly state: State }) {
+function OneState(props: { readonly state: State; readonly language: Language }) {
   const words = useText();
   const { show, status = WELL, isOffline = false } = props.state;
   const shell = {
@@ -35,7 +38,7 @@ function OneState(props: { readonly state: State }) {
     openHelp: no,
     callSupport: no,
     hasSupport: true,
-    otherLanguage: { name: language === "en" ? "Kiswahili" : "English", choose: no },
+    otherLanguage: { name: props.language === "en" ? "Kiswahili" : "English", choose: no },
   };
   return <Shell.Provider value={shell}>{show()}</Shell.Provider>;
 }
@@ -76,18 +79,28 @@ function List() {
 }
 
 function Preview() {
+  const [{ name, language, scale }, setAsked] = useState(readAddress);
+  useEffect(() => {
+    const read = () => setAsked(readAddress());
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, []);
   if (name === null) return <List />;
   const state = states[name];
   return (
     <SafeAreaProvider initialMetrics={AREA}>
       <DrawnScale.Provider value={scale}>
         <LanguageContext.Provider value={language}>
-          <View style={{ flex: 1 }}>{state ? <OneState state={state} /> : <Walk />}</View>
+          <View style={{ flex: 1 }}>
+            {state ? <OneState key={name} state={state} language={language} /> : <Walk />}
+          </View>
         </LanguageContext.Provider>
       </DrawnScale.Provider>
     </SafeAreaProvider>
   );
 }
+
+Object.assign(window, { stateNames: Object.keys(states) });
 
 const root = document.getElementById("root");
 if (root) createRoot(root).render(<Preview />);
