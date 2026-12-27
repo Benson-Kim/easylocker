@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ from app.features.custody.domain.outcome import UNKNOWN_PARCEL
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.tables import (
     CustodyCorrectionRow,
+    CustodyEventRow,
     CustodyExceptionRow,
     DeviceEventOutcomeRow,
     DeviceEventRow,
@@ -235,8 +236,49 @@ def open_tasks_about_people(session: Session, after: UUID | None, limit: int) ->
 def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -> list[UUID]:
     """Those that end by themselves, in the order of their ids."""
     row = CustodyExceptionRow
-    kinds = (ExceptionKind.CODE_LOCKED.value, ExceptionKind.STANDING_STILL.value)
+    kinds = (
+        ExceptionKind.CODE_LOCKED.value,
+        ExceptionKind.STANDING_STILL.value,
+        ExceptionKind.NOT_FOUND_AT_SHOP.value,
+    )
     statement = select(row.id).where(row.status != "resolved", row.kind.in_(kinds))
     if after is not None:
         statement = statement.where(row.id > after)
     return list(session.scalars(within(statement.order_by(row.id).limit(limit), row, EVERYWHERE)))
+
+
+def searches_open(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, UUID]:
+    """For each of these parcels that its shop cannot find, the task about it."""
+    row = CustodyExceptionRow
+    statement = select(row.parcel_id, row.id).where(
+        row.parcel_id.in_(parcel_ids),
+        row.status != "resolved",
+        row.kind == ExceptionKind.NOT_FOUND_AT_SHOP.value,
+    )
+    found = session.execute(within(statement, row, EVERYWHERE))
+    return {parcel_id: exception_id for parcel_id, exception_id in found if parcel_id is not None}
+
+
+def last_moves(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, UUID]:
+    """The newest entry of the chain of each parcel that has one."""
+    row = CustodyEventRow
+    statement = (
+        select(row.parcel_id, row.id)
+        .where(row.parcel_id.in_(parcel_ids))
+        .distinct(row.parcel_id)
+        .order_by(row.parcel_id, row.chain_order.desc())
+    )
+    found = session.execute(within(statement, row, EVERYWHERE))
+    return {parcel_id: move_id for parcel_id, move_id in found}
+
+
+def was_at(session: Session, parcel_id: UUID, location_id: UUID) -> bool:
+    row = CustodyEventRow
+    at = select(row.id).where(
+        row.parcel_id == parcel_id,
+        or_(
+            and_(row.from_kind == "LOCATION", row.from_id == location_id),
+            and_(row.to_kind == "LOCATION", row.to_id == location_id),
+        ),
+    )
+    return session.scalars(within(at.limit(1), row, EVERYWHERE)).first() is not None

@@ -51,3 +51,4 @@ One line per finished prompt.
 - Two people change the settings that say when two people are needed (2026-12-27): `/setting-requests`, with a reason and a fresh sign-in. Every change of a setting can keep a reason. Revision 0029.
 - A staff session ends after an hour without use (2026-12-27), as a setting. Sellers, riders and shops keep theirs. Revision 0030.
 - A visit in vain is told whole (2026-12-27): arrival, wait, calls and why the rider left early. It counts and can be paid also when it arrives late, twice or in the wrong order. What the phone could not show goes to support (`/visits`). Apps are told in `accepts` what this server can read. Revision 0031.
+- What a shop sees and says (2026-12-27): its parcels with a first name, last day and shelf, who fetches them next, and one number for a parcel it cannot find or that has something wrong. Staff see it with their other tasks, and in the shop's own words at `/counter-reports`. Revision 0032.

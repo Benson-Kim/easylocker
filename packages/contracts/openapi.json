@@ -1547,6 +1547,289 @@
         "title": "CorrectionView",
         "type": "object"
       },
+      "CounterParcelItem": {
+        "description": "A parcel as the people of a shop see it: a first name, never a number.",
+        "properties": {
+          "buyer_key": {
+            "description": "The same for all parcels of one buyer on this list. It says nothing else.",
+            "format": "uuid",
+            "title": "Buyer Key",
+            "type": "string"
+          },
+          "contents": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only while this place has to look into it before it is sealed.",
+            "title": "Contents"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "goes_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoesToView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it is collected here."
+          },
+          "is_evidence": {
+            "description": "It was put back, and stays until somebody has decided.",
+            "title": "Is Evidence",
+            "type": "boolean"
+          },
+          "is_sealed": {
+            "description": "It may not be opened before it is paid.",
+            "title": "Is Sealed",
+            "type": "boolean"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nobody has to collect it here, or while its time stands still.",
+            "title": "Last Day"
+          },
+          "leaves_with": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeavesWithView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who is to fetch it next, as planned."
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "pay_on_delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwedView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the buyer still has to pay the seller, before the code."
+          },
+          "place": {
+            "$ref": "#/components/schemas/CounterPlace"
+          },
+          "search_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Somebody of this place cannot find it.",
+            "title": "Search Number"
+          },
+          "shelf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parcel_id",
+          "tracking_number",
+          "first_name",
+          "buyer_key",
+          "contents",
+          "place",
+          "shelf",
+          "last_day",
+          "is_evidence",
+          "is_sealed",
+          "pay_on_delivery",
+          "goes_to",
+          "leaves_with",
+          "search_number",
+          "created_at"
+        ],
+        "title": "CounterParcelItem",
+        "type": "object"
+      },
+      "CounterParcelPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CounterParcelItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "CounterParcelPage",
+        "type": "object"
+      },
+      "CounterPlace": {
+        "enum": [
+          "HERE",
+          "EXPECTED"
+        ],
+        "title": "CounterPlace",
+        "type": "string"
+      },
+      "CounterReportItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "exception_id": {
+            "format": "uuid",
+            "title": "Exception Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location_id": {
+            "format": "uuid",
+            "title": "Location Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "said_by": {
+            "format": "uuid",
+            "title": "Said By",
+            "type": "string"
+          },
+          "what": {
+            "$ref": "#/components/schemas/Said"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "exception_id",
+          "parcel_id",
+          "location_id",
+          "what",
+          "words",
+          "said_by",
+          "created_at"
+        ],
+        "title": "CounterReportItem",
+        "type": "object"
+      },
+      "CounterReportPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CounterReportItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "CounterReportPage",
+        "type": "object"
+      },
       "DayExceptionItem": {
         "properties": {
           "hours": {
@@ -3209,7 +3492,9 @@
           "standing_still",
           "phone_on_hold",
           "left_with_parcels",
-          "rider_silent"
+          "rider_silent",
+          "not_found_at_shop",
+          "shop_problem"
         ],
         "title": "ExceptionKind",
         "type": "string"
@@ -3507,6 +3792,32 @@
         "title": "FieldProblem",
         "type": "object"
       },
+      "FoundRequest": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "FoundRequest",
+        "type": "object"
+      },
+      "FoundView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id"
+        ],
+        "title": "FoundView",
+        "type": "object"
+      },
       "GapClosed": {
         "properties": {
           "as_of": {
@@ -3535,6 +3846,38 @@
           "last_missing"
         ],
         "title": "GapClosed",
+        "type": "object"
+      },
+      "GoesToView": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "POINT",
+              "LOCKER",
+              "DOOR",
+              "SELLER"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a door only the area.",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "GoesToView",
         "type": "object"
       },
       "GrantItem": {
@@ -3987,6 +4330,37 @@
         ],
         "title": "KeyProtection",
         "type": "string"
+      },
+      "LeavesWithView": {
+        "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
+          "rider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhoeverView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rider",
+          "carrier"
+        ],
+        "title": "LeavesWithView",
+        "type": "object"
       },
       "LegKind": {
         "description": "What a rule prices. Pay at a point is not here: it is the commission in the point's\nterms.",
@@ -5877,6 +6251,24 @@
           "updated_at"
         ],
         "title": "OrganisationView",
+        "type": "object"
+      },
+      "OwedView": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "OwedView",
         "type": "object"
       },
       "Pairing": {
@@ -9162,6 +9554,65 @@
         "title": "ReplaceRequest",
         "type": "object"
       },
+      "ReportNumberView": {
+        "description": "Staff have it. Nobody has decided anything yet.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "number": {
+            "description": "To quote to support. The same while the case is open.",
+            "title": "Number",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "number"
+        ],
+        "title": "ReportNumberView",
+        "type": "object"
+      },
+      "ReportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "what": {
+            "$ref": "#/components/schemas/Said"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "parcel_id",
+          "what"
+        ],
+        "title": "ReportRequest",
+        "type": "object"
+      },
       "ReportedEventView": {
         "properties": {
           "device_id": {
@@ -9610,6 +10061,17 @@
           "settled"
         ],
         "title": "Ruling",
+        "type": "string"
+      },
+      "Said": {
+        "description": "What the people of a shop say about a parcel. NOT_FOUND is one they should have.",
+        "enum": [
+          "NOT_FOUND",
+          "NOT_ORDERED",
+          "EMPTY",
+          "DAMAGED"
+        ],
+        "title": "Said",
         "type": "string"
       },
       "SavedBy": {
@@ -11054,6 +11516,62 @@
         "title": "SettlementRequest",
         "type": "object"
       },
+      "ShelfRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "shelf": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As the shop calls it. Null when it is on none.",
+            "title": "Shelf"
+          }
+        },
+        "required": [
+          "shelf"
+        ],
+        "title": "ShelfRequest",
+        "type": "object"
+      },
+      "ShelfView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "shelf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "shelf"
+        ],
+        "title": "ShelfView",
+        "type": "object"
+      },
       "SignInView": {
         "properties": {
           "expires_at": {
@@ -12203,6 +12721,25 @@
           "weekday"
         ],
         "title": "WeekdayHoursModel",
+        "type": "object"
+      },
+      "WhoeverView": {
+        "properties": {
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "first_name"
+        ],
+        "title": "WhoeverView",
         "type": "object"
       },
       "app__features__locations__router__LocationView": {
@@ -14153,6 +14690,145 @@
         "summary": "Set Collection Address",
         "tags": [
           "selling"
+        ]
+      }
+    },
+    "/counter-reports": {
+      "get": {
+        "description": "What shops said, in their own words, for the staff who look at the case.",
+        "operationId": "list_counter_reports_counter_reports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "number",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exception_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exception Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parcel_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parcel Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterReportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Counter Reports",
+        "tags": [
+          "counter"
         ]
       }
     },
@@ -18086,6 +18762,352 @@
         ]
       }
     },
+    "/locations/{location_id}/parcels": {
+      "get": {
+        "description": "`HERE` is what the place has by the record. `EXPECTED` is on its way to be collected here,\nor is to be dropped off here by its seller.",
+        "operationId": "list_parcels_at_place_locations__location_id__parcels_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "place",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CounterPlace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterParcelPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Parcels At Place",
+        "tags": [
+          "counter"
+        ]
+      }
+    },
+    "/locations/{location_id}/parcels/{parcel_id}/found": {
+      "post": {
+        "description": "Ends the search, and leaves the buyer enough time to come.",
+        "operationId": "say_found_locations__location_id__parcels__parcel_id__found_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Say Found",
+        "tags": [
+          "counter"
+        ]
+      }
+    },
+    "/locations/{location_id}/parcels/{parcel_id}/shelf": {
+      "put": {
+        "description": "The last word wins. It is forgotten when the parcel leaves.",
+        "operationId": "put_on_shelf_locations__location_id__parcels__parcel_id__shelf_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Put On Shelf",
+        "tags": [
+          "counter"
+        ]
+      }
+    },
     "/locations/{location_id}/report-fault": {
       "post": {
         "operationId": "report_fault_locations__location_id__report_fault_post",
@@ -18192,6 +19214,116 @@
         "summary": "Report Fault",
         "tags": [
           "locations"
+        ]
+      }
+    },
+    "/locations/{location_id}/reports": {
+      "post": {
+        "description": "`NOT_FOUND` is for a parcel that is here by the record. The buyer's last day waits while it\nis searched for. The others also reach staff after the parcel was handed over.",
+        "operationId": "say_something_locations__location_id__reports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportNumberView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Say Something",
+        "tags": [
+          "counter"
         ]
       }
     },

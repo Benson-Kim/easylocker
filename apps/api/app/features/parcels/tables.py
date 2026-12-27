@@ -207,6 +207,11 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         ),
         Index(
             None,
+            "drop_off_location_id",
+            postgresql_where=text("status IN ('BOOKED', 'READY')"),
+        ),
+        Index(
+            None,
             "holder_kind",
             "holder_id",
             postgresql_where=text(f"NOT ({_status_in(sorted(TERMINAL_STATES))})"),

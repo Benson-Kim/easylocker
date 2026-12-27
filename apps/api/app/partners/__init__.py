@@ -12,6 +12,7 @@ from app.features.access_grants.wiring import (
     grants_for_custody,
 )
 from app.features.capacity.wiring import capacity_commands
+from app.features.counter.wiring import CounterPeers
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.wiring import DeviceRegistry
 from app.features.parcels.wiring import ParcelPartners
@@ -20,6 +21,13 @@ from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.features.visits.wiring import VisitPartners
 from app.partners.booking import BookableQuotes
+from app.partners.counter import (
+    CasesOfStaff,
+    ParcelsOnTheList,
+    ParcelsOnTheShelf,
+    PlacesOfShops,
+    SearchesOfStaff,
+)
 from app.partners.custody import ParcelFacts, ParcelsForCustody
 from app.partners.devices import (
     AnsweredBySellers,
@@ -110,6 +118,16 @@ def grant_tools_from_settings() -> AccessGrantTools:
 
 
 CUSTODY_PARTNERS = custody_partners(grant_tools_from_settings)
+
+
+def counter_peers(custody: CustodyPartners) -> CounterPeers:
+    return CounterPeers(
+        shops=PlacesOfShops,
+        listed=ParcelsOnTheList,
+        searches=SearchesOfStaff,
+        parcels=ParcelsOnTheShelf,
+        cases=lambda uow: CasesOfStaff(uow, custody),
+    )
 
 
 def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPartners:

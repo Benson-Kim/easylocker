@@ -444,6 +444,12 @@ class SqlExceptions:
             row.device_id == device_id, row.kind == kind.value, row.status != "resolved"
         )
 
+    def open_about_parcel(self, parcel_id: UUID, kind: ExceptionKind) -> CustodyException | None:
+        row = CustodyExceptionRow
+        return self._locked(
+            row.parcel_id == parcel_id, row.kind == kind.value, row.status != "resolved"
+        )
+
     def lock_gap(self, device_id: UUID, first_missing: int) -> CustodyException | None:
         return self._locked(
             CustodyExceptionRow.device_id == device_id,

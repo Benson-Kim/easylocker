@@ -121,6 +121,8 @@ Two kinds are about a parcel and not about an event. `code_locked` is above. `st
 
 `BOOKED` and `READY` are still with their seller, and a parcel that waits for its recipient has a last day already. The number for goods in our care only says when somebody looks at them again. It is not how long they have to be kept. A task ends by itself when the parcel moved or the code was replaced. When somebody noted it and the parcel still stands there after the same time, it is raised again.
 
+Two kinds are what the people of a shop said about a parcel: `not_found_at_shop`, during which it does not expire, and `shop_problem`. The first ends by itself when the parcel moves or turns up. See `apps/api/app/features/counter/DESIGN.md`.
+
 Three kinds are about a person (`person_id`):
 
 - `phone_on_hold`: a person's phone was put on hold. They are told at once and somebody hears them within `devices.hear_within_hours` (24), because it is their income. It ends when the phone works again.

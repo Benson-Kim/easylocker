@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.features.access_grants.queries import locked_since
 from app.features.custody.ports import ToCall
+from app.features.custody.queries import searches_open
 from app.features.devices.queries import last_heard_of
 from app.features.identity.queries import organisation_card, person_card, rides_for
 from app.features.identity.wiring import named_person_of
@@ -49,11 +50,15 @@ WITH_A_RIDER = ("IN_TRANSIT", "OUT_FOR_DELIVERY")
 
 
 class LockedCodes:
+    """The recipient cannot collect it: their code is locked, or the shop cannot find it."""
+
     def __init__(self, session: Session, now: datetime) -> None:
         self._session = session
         self._now = now
 
     def holds_time_still(self, parcel_id: UUID) -> bool:
+        if searches_open(self._session, [parcel_id]):
+            return True
         since = locked_since(self._session, parcel_id)
         if since is None:
             return False

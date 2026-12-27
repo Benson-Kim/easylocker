@@ -239,7 +239,7 @@ EARLIER_OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
 )
 """An earlier app says only why, so nobody can tell from it whether the rider waited."""
 
-ACCEPTS = ("ATTEMPT_FAILED.visit",)
+ACCEPTS = ("ATTEMPT_FAILED.visit", "RECIPIENT_REFUSED")
 """What a device may send although an earlier release of this server would set it aside. A device
 that was never told so keeps to the older form."""
 

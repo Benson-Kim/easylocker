@@ -296,6 +296,9 @@ class Exceptions(Protocol):
     def open_about_device(self, device_id: UUID, kind: ExceptionKind) -> CustodyException | None:
         """Locks it."""
 
+    def open_about_parcel(self, parcel_id: UUID, kind: ExceptionKind) -> CustodyException | None:
+        """Locks it."""
+
     def lock_gap(self, device_id: UUID, first_missing: int) -> CustodyException | None: ...
 
     def save(self, exception: CustodyException, expected_version: int) -> None: ...

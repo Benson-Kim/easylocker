@@ -102,6 +102,26 @@ class Alerts:
             )
         )
 
+    def said_at_shop(self, parcel_id: UUID, what: str, *, is_missing: bool) -> UUID:
+        """The task about it. While one is open, more that is said belongs to it. The caller holds
+        the parcel."""
+        kind = ExceptionKind.NOT_FOUND_AT_SHOP if is_missing else ExceptionKind.SHOP_PROBLEM
+        found = self._exceptions.open_about_parcel(parcel_id, kind)
+        if found is None:
+            now = self._context.now()
+            within = self._rules.at(now)
+            due_at = now + (within.answer_locked_within if is_missing else within.decide_within)
+            found = CustodyException.open(
+                kind, now, parcel_id=parcel_id, detail=what, due_at=due_at
+            )
+            self._exceptions.add(found)
+        return found.id
+
+    def found_at_shop(self, parcel_id: UUID) -> None:
+        found = self._exceptions.open_about_parcel(parcel_id, ExceptionKind.NOT_FOUND_AT_SHOP)
+        if found is not None:
+            self._settle(found)
+
     def phone_on_hold(
         self,
         device_id: UUID,

@@ -419,6 +419,12 @@ class DirectoryEntry:
     schedule: Schedule
 
 
+def is_within(session: Session, scope: Scope, location_id: UUID) -> bool:
+    row = LocationRow
+    statement = select(row.id).where(row.id == location_id)
+    return session.scalars(within(statement, row, scope)).one_or_none() is not None
+
+
 def map_place_of(session: Session, location_id: UUID) -> tuple[float, float] | None:
     """Latitude and longitude."""
     row = LocationRow

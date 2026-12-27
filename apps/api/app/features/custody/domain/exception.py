@@ -29,6 +29,8 @@ class ExceptionKind(str, Enum):
     PHONE_ON_HOLD = "phone_on_hold"
     LEFT_WITH_PARCELS = "left_with_parcels"
     RIDER_SILENT = "rider_silent"
+    NOT_FOUND_AT_SHOP = "not_found_at_shop"
+    SHOP_PROBLEM = "shop_problem"
 
 
 CONFLICTS = frozenset(

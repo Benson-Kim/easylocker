@@ -43,6 +43,12 @@ export type Settlement =
 /** Service */
 export type Service = "same_day" | "next_day" | "standard";
 
+/**
+ * Said
+ * What the people of a shop say about a parcel. NOT_FOUND is one they should have.
+ */
+export type Said = "NOT_FOUND" | "NOT_ORDERED" | "EMPTY" | "DAMAGED";
+
 /** Ruling */
 export type Ruling =
   | "accepted"
@@ -291,7 +297,9 @@ export type ExceptionKind =
   | "standing_still"
   | "phone_on_hold"
   | "left_with_parcels"
-  | "rider_silent";
+  | "rider_silent"
+  | "not_found_at_shop"
+  | "shop_problem";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -317,6 +325,9 @@ export type DestinationKind = "door" | "point" | "locker";
 
 /** Decision */
 export type Decision = "approved" | "rejected" | "suspended" | "reinstated";
+
+/** CounterPlace */
+export type CounterPlace = "HERE" | "EXPECTED";
 
 /**
  * ConfirmedBy
@@ -1103,6 +1114,133 @@ export interface CorrectionView {
   written_by: string;
 }
 
+/**
+ * CounterParcelItem
+ * A parcel as the people of a shop see it: a first name, never a number.
+ */
+export interface CounterParcelItem {
+  /**
+   * Buyer Key
+   * The same for all parcels of one buyer on this list. It says nothing else.
+   * @format uuid
+   */
+  buyer_key: string;
+  /**
+   * Contents
+   * Only while this place has to look into it before it is sealed.
+   */
+  contents: string | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** First Name */
+  first_name: string;
+  /** Null when it is collected here. */
+  goes_to: GoesToView | null;
+  /**
+   * Is Evidence
+   * It was put back, and stays until somebody has decided.
+   */
+  is_evidence: boolean;
+  /**
+   * Is Sealed
+   * It may not be opened before it is paid.
+   */
+  is_sealed: boolean;
+  /**
+   * Last Day
+   * Null when nobody has to collect it here, or while its time stands still.
+   */
+  last_day: string | null;
+  /** Who is to fetch it next, as planned. */
+  leaves_with: LeavesWithView | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** What the buyer still has to pay the seller, before the code. */
+  pay_on_delivery: OwedView | null;
+  place: CounterPlace;
+  /**
+   * Search Number
+   * Somebody of this place cannot find it.
+   */
+  search_number: string | null;
+  /** Shelf */
+  shelf: string | null;
+  /** Tracking Number */
+  tracking_number: string;
+}
+
+/** CounterParcelPage */
+export interface CounterParcelPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: CounterParcelItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** CounterReportItem */
+export interface CounterReportItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Exception Id
+   * @format uuid
+   */
+  exception_id: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Location Id
+   * @format uuid
+   */
+  location_id: string;
+  /** Number */
+  number: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /**
+   * Said By
+   * @format uuid
+   */
+  said_by: string;
+  /** What the people of a shop say about a parcel. NOT_FOUND is one they should have. */
+  what: Said;
+  /** Words */
+  words: string | null;
+}
+
+/** CounterReportPage */
+export interface CounterReportPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: CounterReportItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
 /** DayExceptionItem */
 export interface DayExceptionItem {
   hours: HoursItem | null;
@@ -1749,6 +1887,23 @@ export interface FieldProblem {
   message: string;
 }
 
+/** FoundRequest */
+export type FoundRequest = object;
+
+/** FoundView */
+export interface FoundView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+}
+
 /** GapClosed */
 export interface GapClosed {
   /**
@@ -1765,6 +1920,17 @@ export interface GapClosed {
   first_missing: number;
   /** Last Missing */
   last_missing: number;
+}
+
+/** GoesToView */
+export interface GoesToView {
+  /** Kind */
+  kind: "POINT" | "LOCKER" | "DOOR" | "SELLER";
+  /**
+   * Name
+   * Of a door only the area.
+   */
+  name: string | null;
 }
 
 /**
@@ -1978,6 +2144,13 @@ export interface KeyModel {
    * @pattern ^([0-9a-f]{64}|[0-9a-f]{130})$
    */
   publicKey: string;
+}
+
+/** LeavesWithView */
+export interface LeavesWithView {
+  /** Carrier */
+  carrier: string | null;
+  rider: WhoeverView | null;
 }
 
 /**
@@ -2754,6 +2927,14 @@ export interface OrganisationView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/** OwedView */
+export interface OwedView {
+  /** Amount */
+  amount: string;
+  /** Currency */
+  currency: string;
 }
 
 /** Pairing */
@@ -4049,6 +4230,41 @@ export interface ReplaceRequest {
   version: number;
 }
 
+/**
+ * ReportNumberView
+ * Staff have it. Nobody has decided anything yet.
+ */
+export interface ReportNumberView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Number
+   * To quote to support. The same while the case is open.
+   */
+  number: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+}
+
+/** ReportRequest */
+export interface ReportRequest {
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** What the people of a shop say about a parcel. NOT_FOUND is one they should have. */
+  what: Said;
+  /** Words */
+  words?: string | null;
+}
+
 /** ReportedEventView */
 export interface ReportedEventView {
   /**
@@ -4832,6 +5048,31 @@ export interface SettlementRequest {
   version: number;
 }
 
+/** ShelfRequest */
+export interface ShelfRequest {
+  /**
+   * Shelf
+   * As the shop calls it. Null when it is on none.
+   */
+  shelf: string | null;
+}
+
+/** ShelfView */
+export interface ShelfView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Shelf */
+  shelf: string | null;
+}
+
 /** SignInView */
 export interface SignInView {
   /**
@@ -5365,6 +5606,17 @@ export interface WeekdayHoursModel {
    * @max 6
    */
   weekday: number;
+}
+
+/** WhoeverView */
+export interface WhoeverView {
+  /** First Name */
+  first_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
 }
 
 /** LocationView */
@@ -5981,6 +6233,40 @@ export namespace CollectionAddress {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = CollectionAddressView;
+  }
+}
+
+export namespace CounterReports {
+  /**
+   * @description What shops said, in their own words, for the staff who look at the case.
+   * @tags counter
+   * @name ListCounterReportsCounterReportsGet
+   * @summary List Counter Reports
+   * @request GET:/counter-reports
+   * @secure
+   */
+  export namespace ListCounterReportsCounterReportsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Number */
+      number?: string | null;
+      /** Exception Id */
+      exception_id?: string | null;
+      /** Parcel Id */
+      parcel_id?: string | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = CounterReportPage;
   }
 }
 
@@ -7198,6 +7484,119 @@ export namespace Locations {
   }
 
   /**
+   * @description `HERE` is what the place has by the record. `EXPECTED` is on its way to be collected here, or is to be dropped off here by its seller.
+   * @tags counter
+   * @name ListParcelsAtPlaceLocationsLocationIdParcelsGet
+   * @summary List Parcels At Place
+   * @request GET:/locations/{location_id}/parcels
+   * @secure
+   */
+  export namespace ListParcelsAtPlaceLocationsLocationIdParcelsGet {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {
+      place: CounterPlace;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = CounterParcelPage;
+  }
+
+  /**
+   * @description Ends the search, and leaves the buyer enough time to come.
+   * @tags counter
+   * @name SayFoundLocationsLocationIdParcelsParcelIdFoundPost
+   * @summary Say Found
+   * @request POST:/locations/{location_id}/parcels/{parcel_id}/found
+   * @secure
+   */
+  export namespace SayFoundLocationsLocationIdParcelsParcelIdFoundPost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = FoundRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = FoundView;
+  }
+
+  /**
+   * @description The last word wins. It is forgotten when the parcel leaves.
+   * @tags counter
+   * @name PutOnShelfLocationsLocationIdParcelsParcelIdShelfPut
+   * @summary Put On Shelf
+   * @request PUT:/locations/{location_id}/parcels/{parcel_id}/shelf
+   * @secure
+   */
+  export namespace PutOnShelfLocationsLocationIdParcelsParcelIdShelfPut {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ShelfRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ShelfView;
+  }
+
+  /**
    * No description
    * @tags locations
    * @name ReportFaultLocationsLocationIdReportFaultPost
@@ -7230,6 +7629,41 @@ export namespace Locations {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
+  }
+
+  /**
+   * @description `NOT_FOUND` is for a parcel that is here by the record. The buyer's last day waits while it is searched for. The others also reach staff after the parcel was handed over.
+   * @tags counter
+   * @name SaySomethingLocationsLocationIdReportsPost
+   * @summary Say Something
+   * @request POST:/locations/{location_id}/reports
+   * @secure
+   */
+  export namespace SaySomethingLocationsLocationIdReportsPost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ReportRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ReportNumberView;
   }
 
   /**
