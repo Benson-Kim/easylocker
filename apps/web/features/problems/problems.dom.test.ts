@@ -156,6 +156,25 @@ describe("a hand-over without a checked code", () => {
   });
 });
 
+describe("a problem about a record that counts", () => {
+  const movement = {
+    ...{ from: { kind: "RECIPIENT", id: "p" }, to: { kind: "LOCATION", id: "shop" } },
+    ...{ hasCode: false, distanceM: null, photos: 0, paperTime: null },
+  };
+  const records = handOver.records.map((one) => ({ ...one, kind: "PUT_BACK", movement }));
+
+  test("is never shown as one that does not count", async () => {
+    const applied = records.map((one) => ({ ...one, state: "applied" }));
+    const placeNames = { shop: "Mama Njeri Shop" };
+    await open({ ...problem, kind: "put_back", records: applied, placeNames });
+    expect(screen.queryByText("Does not count")).toBeNull();
+    expect(screen.getByText("Mama Njeri Shop")).toBeTruthy();
+    cleanup();
+    await open({ ...problem, records });
+    expect(screen.getByText("Does not count")).toBeTruthy();
+  });
+});
+
 describe("how a problem can end", () => {
   test("goods that were put back go on or go back, and nothing else is offered", async () => {
     await open({ ...problem, kind: "put_back", dueAt: Date.now() + 3_600_000 });

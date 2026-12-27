@@ -2,7 +2,7 @@ import { momentWords, type Words } from "../../components/staff/words";
 import type { TimeFormat } from "../../lib/format/values";
 import { describeParty } from "../parcel-detail/model";
 import type { ParcelDetails, Handoff } from "../parcel-detail/port";
-import { problemHref, problemTitle } from "../problems/model";
+import { isAboutMovement, problemHref, problemTitle } from "../problems/model";
 import type { Problem } from "../problems/port";
 import type { CodeRecord, ParcelStory } from "./port";
 
@@ -105,8 +105,8 @@ function problemEvents(problem: Problem, words: Words): StoryEvent[] {
       lines: [...about.lines],
       key: `problem-${problem.id}`,
       at: problem.raisedAt,
-      title: words.t("story.problem.raised"),
-      marks: settled ? [] : ["doesNotCount"],
+      title: words.t(isAboutMovement(problem) ? "story.problem.raised" : "story.problem.asked"),
+      marks: settled || !isAboutMovement(problem) ? [] : ["doesNotCount"],
     },
     ...(settled?.at
       ? [

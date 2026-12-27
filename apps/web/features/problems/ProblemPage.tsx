@@ -91,7 +91,7 @@ function Evidence({ problem }: PartProps) {
               : t("problem.record.numbered", { number: index + 1 })
           }
         >
-          <DetailList items={recordFacts(record, messages, format)} />
+          <DetailList items={recordFacts(record, messages, format, problem.placeNames)} />
           <details>
             <summary className={styles.summary}>{t("problem.record.said")}</summary>
             {record.said === null ? (

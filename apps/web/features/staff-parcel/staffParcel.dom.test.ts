@@ -59,7 +59,7 @@ describe("reading a parcel", () => {
 
   test("a record that waits for a decision is said first and keeps its place in the story", async () => {
     await open(disagreeing);
-    expect(screen.getByText("1 record about this parcel waits for a decision")).toBeTruthy();
+    expect(screen.getByText("1 problem about this parcel waits for someone")).toBeTruthy();
     expect(screen.getByText("Waits for a decision")).toBeTruthy();
   });
 

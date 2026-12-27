@@ -121,7 +121,9 @@ function ProblemEvidence({ problem, story }: AboutProblem) {
     <>
       <p className={styles.question}>{problemTitle(problem, messages)}</p>
       {compared ? <Versus label={t("problem.compare")} {...compared} /> : null}
-      {record ? <DetailList items={recordFacts(record, messages, format)} /> : null}
+      {record ? (
+        <DetailList items={recordFacts(record, messages, format, problem.placeNames)} />
+      ) : null}
       <ButtonLink href={problemHref(problem.id)}>{t("approval.evidence.problem")}</ButtonLink>
       {story ? <ParcelEvidence story={story} /> : null}
     </>

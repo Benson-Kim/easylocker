@@ -107,6 +107,9 @@ export function holderName(
   return kind === "RECIPIENT" || kind === "OPERATOR" ? word : `${word} (${shortId(id)})`;
 }
 
+/** Some problems are about a record that counts, such as goods that were put back. */
+const counts = ({ state }: DeviceRecord) => state === "applied";
+
 export interface Compared {
   sides: string[];
   rows: VersusRow[];
@@ -119,11 +122,11 @@ export function comparedSides(
   format: TimeFormat,
 ): Compared | null {
   const moves = records.flatMap((record) =>
-    record.movement ? [{ ...record, movement: record.movement }] : [],
+    record.movement && !counts(record) ? [{ ...record, movement: record.movement }] : [],
   );
   if (moves.length === 0) return null;
   const { t } = words;
-  const counts = parcel?.lastHandoff ?? null;
+  const latest = parcel?.lastHandoff ?? null;
   const at = (time: number | null) =>
     time === null ? t("staff.notKnown") : momentWords(time, format, words);
   const row = (
@@ -136,7 +139,7 @@ export function comparedSides(
   });
   return {
     sides: [
-      ...(counts ? [t("problem.side.counts")] : []),
+      ...(latest ? [t("problem.side.counts")] : []),
       ...moves.map(({ deviceId }, index) =>
         moves.length === 1
           ? t("problem.side.record")
@@ -144,23 +147,28 @@ export function comparedSides(
       ),
     ],
     rows: [
-      row(t("problem.row.from"), counts && describeParty(counts.from, words), ({ movement }) =>
+      row(t("problem.row.from"), latest && describeParty(latest.from, words), ({ movement }) =>
         holderName(movement.from, placeNames, words),
       ),
-      row(t("problem.row.to"), counts && describeParty(counts.to, words), ({ movement }) =>
+      row(t("problem.row.to"), latest && describeParty(latest.to, words), ({ movement }) =>
         holderName(movement.to, placeNames, words),
       ),
-      row(t("problem.row.deviceTime"), counts && at(counts.occurredAt), ({ deviceTime }) =>
+      row(t("problem.row.deviceTime"), latest && at(latest.occurredAt), ({ deviceTime }) =>
         at(deviceTime),
       ),
-      row(t("problem.row.heard"), counts && at(counts.recordedAt), ({ receivedAt }) =>
+      row(t("problem.row.heard"), latest && at(latest.recordedAt), ({ receivedAt }) =>
         at(receivedAt),
       ),
     ],
   };
 }
 
-export function recordFacts(record: DeviceRecord, words: Words, format: TimeFormat): DetailItem[] {
+export function recordFacts(
+  record: DeviceRecord,
+  words: Words,
+  format: TimeFormat,
+  placeNames: ProblemDetails["placeNames"] = {},
+): DetailItem[] {
   const { t } = words;
   const { movement, flags, number, deviceId, deviceTime, receivedAt } = record;
   const marks = flags.map((flag) => {
@@ -173,6 +181,16 @@ export function recordFacts(record: DeviceRecord, words: Words, format: TimeForm
       label: t("problem.fact.number"),
       value: number === null ? t("staff.notKnown") : String(number),
     },
+    ...(movement && counts(record)
+      ? [
+          {
+            label: t("problem.row.from"),
+            value: holderName(movement.from, placeNames, words),
+          },
+          { label: t("problem.row.to"), value: holderName(movement.to, placeNames, words) },
+          { label: t("problem.row.heard"), value: momentWords(receivedAt, format, words) },
+        ]
+      : []),
     ...(movement
       ? [
           {

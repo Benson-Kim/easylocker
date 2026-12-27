@@ -76,7 +76,9 @@ export function ParcelFacts({ story }: { story: ParcelStory }) {
           items={[
             {
               label: t("story.seller.name"),
-              value: sellerName(parcel) ?? t("story.seller.unknown"),
+              value:
+                sellerName(parcel) ??
+                t(parcel.hasEarlierHandoffs ? "staff.notKnown" : "story.seller.unknown"),
             },
             { label: t("story.goods"), value: parcel.contents },
             {
