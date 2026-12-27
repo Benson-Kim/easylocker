@@ -5,6 +5,7 @@ import { useId } from "react";
 
 import { Field } from "../../components/Field";
 import { ProblemText } from "../../components/ProblemText";
+import { WriteProblem } from "../../components/WriteProblem";
 import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
@@ -40,7 +41,7 @@ type Editor = ReturnType<typeof useCollectionAddress>;
 
 function Form({ editor, areaList }: { editor: Editor; areaList: string }) {
   const { t } = useLanguage();
-  const { values, problems, isStale, hasFailed, isSaving, change, save, close } = editor;
+  const { values, problems, isStale, isUnknown, hasFailed, isSaving, change, save, close } = editor;
   return (
     <form
       className={styles.fields}
@@ -65,6 +66,7 @@ function Form({ editor, areaList }: { editor: Editor; areaList: string }) {
                 {...control}
                 {...(name === "area" ? { list: areaList } : {})}
                 autoComplete="off"
+                disabled={isSaving || isUnknown}
                 value={values?.[name] ?? ""}
                 onChange={(event) => change({ [name]: event.target.value })}
               />
@@ -72,14 +74,16 @@ function Form({ editor, areaList }: { editor: Editor; areaList: string }) {
           </Field>
         );
       })}
-      {hasFailed ? (
+      {isUnknown ? (
+        <WriteProblem problem={{ kind: "unknown" }} />
+      ) : hasFailed ? (
         <ProblemText>
           {t(isStale ? "book.collection.changed" : "book.collection.notSaved")}
         </ProblemText>
       ) : null}
       <div className={styles.row}>
         <Button htmlType="submit" loading={isSaving}>
-          {t("book.collection.save")}
+          {t(isUnknown ? "parcel.action.checkAgain" : "book.collection.save")}
         </Button>
         <Button disabled={isSaving} onClick={close}>
           {t("book.back")}

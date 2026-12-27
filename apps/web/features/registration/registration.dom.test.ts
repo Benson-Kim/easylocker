@@ -148,7 +148,10 @@ describe("registering", () => {
     await fillPerson();
     await press(button("Register"));
     expect(await screen.findByText("We do not know if this was saved")).toBeTruthy();
-    await press(button("Try again"));
+    for (const box of screen.getAllByRole<HTMLInputElement>("textbox")) {
+      expect(box.disabled).toBe(true);
+    }
+    await press(button("Check again"));
     expect(port.register.mock.calls[1]).toEqual(port.register.mock.calls[0]);
     expect(onRegistered).toHaveBeenCalledTimes(1);
   });

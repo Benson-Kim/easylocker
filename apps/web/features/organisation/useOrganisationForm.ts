@@ -100,6 +100,8 @@ export function useOrganisationForm(options: OrganisationFormOptions) {
     corrections,
     reloaded,
     isBusy: save.state.kind === "running",
+    /** Asking again has to be about the very same change, or it clashes with itself. */
+    isFixed: save.state.kind === "running" || trouble?.kind === "unknown",
     change: (field: ContactField, value: string) => {
       setForm((before) => before && { ...before, [field]: value });
       setProblems((before) =>

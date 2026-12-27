@@ -221,6 +221,7 @@ describe("adding and editing", () => {
     await press(button("Save"));
     expect(await screen.findByText("We do not know if this was saved")).toBeTruthy();
     expect(onDone).not.toHaveBeenCalled();
+    for (const name of ["Name", "Phone number"]) expect(field(name).disabled).toBe(true);
     await press(button("Check again"));
     expect(port.save.mock.calls[1]).toEqual(port.save.mock.calls[0]);
     expect(onDone).toHaveBeenCalledTimes(1);

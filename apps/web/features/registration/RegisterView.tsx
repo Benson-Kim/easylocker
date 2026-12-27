@@ -123,7 +123,7 @@ const fields: Record<LegalType, readonly TextField[]> = {
 };
 
 function DetailFields({ workflow }: { workflow: RegisterWorkflow }) {
-  const { form, problems, isBusy, change } = workflow;
+  const { form, problems, isFixed, change } = workflow;
   const { t } = useLanguage();
   return fields[form.legalType].map(
     ({ name, label, hint, type = "text", autoComplete, maxLength, longest }) => {
@@ -143,7 +143,7 @@ function DetailFields({ workflow }: { workflow: RegisterWorkflow }) {
               name={name}
               autoComplete={autoComplete}
               maxLength={maxLength}
-              disabled={isBusy}
+              disabled={isFixed}
               value={form[name]}
               onChange={(event) => change(name, event.target.value)}
             />
@@ -201,12 +201,14 @@ export function RegisterView(props: RegisterWorkflow & { onLeave: () => void }) 
     documents: t("register.documents"),
   };
   const following = steps[position];
-  const isRetry = problem?.kind === "unknown" || documents.hasTrouble;
-  const label = isRetry
-    ? t("action.tryAgain")
-    : following
-      ? t(`register.nextTo.${following === "documents" ? "documents" : "details"}`)
-      : t(step === "documents" ? "register.sendForReview" : "register.submit");
+  const label =
+    problem?.kind === "unknown"
+      ? t("parcel.action.checkAgain")
+      : documents.hasTrouble
+        ? t("action.tryAgain")
+        : following
+          ? t(`register.nextTo.${following === "documents" ? "documents" : "details"}`)
+          : t(step === "documents" ? "register.sendForReview" : "register.submit");
   return (
     <PublicPage
       banner={

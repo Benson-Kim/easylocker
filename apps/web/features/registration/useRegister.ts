@@ -54,9 +54,11 @@ export function useRegister(options: RegisterOptions) {
     if (organisationId) void finish(organisationId);
     else void register.run(newSeller(form));
   };
+  const isUnknown = problem?.kind === "unknown";
   const at = steps.indexOf(step);
   /** Null on the first step, and once the details can no longer be changed here. */
-  const back = at > 0 && organisationId === null ? () => setStep(steps[at - 1] ?? "type") : null;
+  const back =
+    at > 0 && organisationId === null && !isUnknown ? () => setStep(steps[at - 1] ?? "type") : null;
   useStepBack(at, () => back?.());
   return {
     form,
@@ -75,6 +77,8 @@ export function useRegister(options: RegisterOptions) {
     isLast: at === steps.length - 1,
     isComplete: step !== "documents" || kinds.every((kind) => documents.chosen[kind]),
     isRegistered: organisationId !== null,
+    /** Changed details would register a second seller, in case the first one was taken. */
+    isFixed: register.state.kind === "running" || isUnknown || organisationId !== null,
     isBusy: register.state.kind === "running" || documents.isSending,
     chooseType: (legalType: LegalType) => {
       setForm((before) => ({ ...before, legalType }));
@@ -95,7 +99,8 @@ export function useRegister(options: RegisterOptions) {
         if (Object.keys(found).length > 0) return setCorrections((count) => count + 1);
       }
       const following = steps[at + 1];
-      if (following) setStep(following);
+      if (isUnknown) void register.again();
+      else if (following) setStep(following);
       else submit();
     },
   };

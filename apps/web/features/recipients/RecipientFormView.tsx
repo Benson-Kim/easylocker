@@ -46,7 +46,7 @@ const addressFields = [
 type Workflow = RecipientFormWorkflow & { form: RecipientForm };
 
 function Inputs({ workflow }: { workflow: Workflow }) {
-  const { form, areas, problems, isBusy, asksPhoneAgain, change } = workflow;
+  const { form, areas, problems, isFixed, asksPhoneAgain, change } = workflow;
   const { t } = useLanguage();
   const areaList = useId();
   const shown = fields.filter(({ name }) => name !== "phoneAgain" || asksPhoneAgain);
@@ -73,7 +73,7 @@ function Inputs({ workflow }: { workflow: Workflow }) {
                 type={type}
                 autoComplete="off"
                 maxLength={"maxLength" in rest ? rest.maxLength : undefined}
-                disabled={isBusy}
+                disabled={isFixed}
                 value={type === "tel" ? phoneInField(form[name]) : form[name]}
                 onChange={(event) => change(name, event.target.value)}
               />
@@ -81,7 +81,7 @@ function Inputs({ workflow }: { workflow: Workflow }) {
           </Field>
         );
       })}
-      <fieldset className={styles.group} disabled={isBusy}>
+      <fieldset className={styles.group} disabled={isFixed}>
         <legend className={styles.legend}>{t("recipients.addressOptional")}</legend>
         {addressFields.map(({ name, label, longest, ...rest }) => {
           const problem = problems[name];

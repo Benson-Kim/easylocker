@@ -186,6 +186,9 @@ describe("editing the details", () => {
     await press(button("Save"));
     expect(await screen.findByText("We do not know if this was saved")).toBeTruthy();
     expect(onDone).not.toHaveBeenCalled();
+    for (const name of ["Address", "Phone number", /^Email/]) {
+      expect(field(name).disabled).toBe(true);
+    }
     await press(button("Check again"));
     const keys = change.mock.calls.map(([, key]) => key);
     expect(keys[0]).toBe(keys[1]);

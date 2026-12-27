@@ -659,6 +659,20 @@ describe("what a seller must say and set first", () => {
     expect(port.setCollectionAddress.mock.calls[1]?.[0]).toMatchObject({ version: 3 });
   });
 
+  test("after a lost answer the same collection address is asked about again", async () => {
+    port.setCollectionAddress.mockRejectedValueOnce(lost());
+    open();
+    await press(await screen.findByRole("button", { name: "Change the collection address" }));
+    type("Address we collect from", "Shop 5");
+    await press(button("Save for all parcels"));
+    expect(await screen.findByText("We do not know if this was saved")).toBeTruthy();
+    expect(screen.queryByText(/We could not save this address/)).toBeNull();
+    expect(field("Address we collect from").disabled).toBe(true);
+    await press(button("Check again"));
+    const [first, second] = port.setCollectionAddress.mock.calls;
+    expect(second).toEqual(first);
+  });
+
   test("someone who may not set it is told whom to ask", async () => {
     canSetCollection = false;
     port.collectionAddress.mockResolvedValue(null);

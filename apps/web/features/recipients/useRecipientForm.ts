@@ -130,6 +130,8 @@ export function useRecipientForm(options: RecipientFormOptions) {
     corrections,
     reloaded,
     isBusy,
+    /** Asking again has to be about the very same change, or it clashes with itself. */
+    isFixed: isBusy || problem?.kind === "unknown",
     asksPhoneAgain: !base || (form !== null && changedParts(form, base).includes("phone")),
     change: (field: FormField, value: string) => {
       setForm((before) => before && { ...before, [field]: value });

@@ -53,13 +53,13 @@ function Clash({ workflow, clash }: { workflow: Workflow; clash: ContactClash })
 }
 
 function Inputs({ workflow }: { workflow: Workflow }) {
-  const { form, problems, isBusy, change, asksPhoneAgain } = workflow;
+  const { form, problems, isFixed, change, asksPhoneAgain } = workflow;
   const { t } = useLanguage();
   const phone = (name: "phone" | "phoneAgain") => ({
     type: "tel",
     autoComplete: "off",
     maxLength: 32,
-    disabled: isBusy,
+    disabled: isFixed,
     value: phoneInField(form[name]),
     onChange: (event: { target: { value: string } }) => change(name, event.target.value),
   });
@@ -84,7 +84,7 @@ function Inputs({ workflow }: { workflow: Workflow }) {
             type="email"
             autoComplete="off"
             maxLength={254}
-            disabled={isBusy}
+            disabled={isFixed}
             value={form.email}
             onChange={(event) => change("email", event.target.value)}
           />
@@ -100,7 +100,7 @@ function Inputs({ workflow }: { workflow: Workflow }) {
           <Input.TextArea
             {...control}
             rows={3}
-            disabled={isBusy}
+            disabled={isFixed}
             value={form.address}
             onChange={(event) => change("address", event.target.value)}
           />

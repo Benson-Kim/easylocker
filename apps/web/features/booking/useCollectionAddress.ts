@@ -15,11 +15,12 @@ export function useCollectionAddress(workflow: BookingWorkflow, port: BookingPor
   const { collection } = known;
   const [values, setValues] = useState<AddressValues | null>(null);
   const [problems, setProblems] = useState<AddressProblems>({});
-  const { state, run, reset } = useMutation(port.setCollectionAddress, () => {
+  const { state, run, again, reset } = useMutation(port.setCollectionAddress, () => {
     setValues(null);
     workflow.collectionMoved();
   });
   const isStale = state.kind === "failed" && state.failure.problem.code === "stale_version";
+  const isUnknown = state.kind === "failed" && !state.failure.isRefusal;
   const { reload } = known;
   useEffect(() => {
     if (isStale) reload();
@@ -29,6 +30,7 @@ export function useCollectionAddress(workflow: BookingWorkflow, port: BookingPor
     problems,
     isStale,
     hasFailed: state.kind === "failed",
+    isUnknown,
     isSaving: state.kind === "running",
     open: () => {
       reset();
@@ -39,7 +41,11 @@ export function useCollectionAddress(workflow: BookingWorkflow, port: BookingPor
           : empty,
       );
     },
-    close: () => setValues(null),
+    close: () => {
+      setValues(null);
+      // Only the server can say whether it was saved.
+      if (isUnknown) reload();
+    },
     change: (more: Partial<AddressValues>) => {
       setValues((before) => before && { ...before, ...more });
       setProblems((before) =>
@@ -47,6 +53,7 @@ export function useCollectionAddress(workflow: BookingWorkflow, port: BookingPor
       );
     },
     save: () => {
+      if (isUnknown) return void again();
       if (!values) return;
       const found = addressProblems(values, rules);
       setProblems(found);
