@@ -1,5 +1,3 @@
-import { DEFAULT_CURRENCY } from "../../lib/format/defaults";
-import type { Money } from "../../lib/format/values";
 import {
   type Hours,
   type PlaceDetails,
@@ -69,20 +67,6 @@ export function scheduleProblems({ weekly, days }: Schedule) {
     else if (wrong) dates.set(index, wrong);
   });
   return { week, dates, hasAny: week.size + dates.size > 0 };
-}
-
-/** An amount as people type it, or null when it is not one. */
-export function amountFrom(text: string): Money | null {
-  const plain = text.trim().replace(/,(?=\d{3}(?:\D|$))/g, "");
-  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(plain)) return null;
-  return { minor: Math.round(Number(plain) * 100), currency: DEFAULT_CURRENCY };
-}
-
-export function wholeFrom(text: string, least: number, most: number): number | null {
-  const plain = text.trim().replace(/[ ,]/g, "");
-  if (!/^\d{1,10}$/.test(plain)) return null;
-  const value = Number(plain);
-  return value >= least && value <= most ? value : null;
 }
 
 const KENYA = { south: -4.9, north: 5.6, west: 33.8, east: 42 } as const;

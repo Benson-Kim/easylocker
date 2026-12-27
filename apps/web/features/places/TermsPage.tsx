@@ -12,6 +12,7 @@ import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
 import { isTenfold } from "../../components/staff/tenfold";
+import { amountFrom, wholeFrom } from "../../components/staff/typed";
 import { useDecision } from "../../components/staff/useDecision";
 import { useRecord } from "../../components/staff/useRecord";
 import { DetailList } from "../../components/DetailList";
@@ -21,7 +22,6 @@ import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { placeHref } from "../../lib/navigation/staffPaths";
 import { noonOf } from "./HoursLines";
-import { amountFrom, wholeFrom } from "./model";
 import type { PlaceDetails, PlacesPort, Terms } from "./port";
 
 const MOST_PARCELS = 100_000;

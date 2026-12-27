@@ -27,6 +27,7 @@ import {
 } from "../staff/places";
 import { problemScreen, problemsScreen } from "../staff/problems";
 import { sellerScreen, sellersScreen } from "../staff/sellers";
+import { settingScreen, settingsScreen } from "../staff/settings";
 import type { DemoScreen, DemoState } from "./types";
 
 export const demoScreens = {
@@ -62,6 +63,8 @@ export const demoScreens = {
   placeAdd: placeAddScreen,
   devices: devicesScreen,
   device: deviceScreen,
+  settings: settingsScreen,
+  setting: settingScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -96,6 +99,8 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/places\/[^/]+$/, { id: "place" }],
   [/^\/devices$/, { id: "devices" }],
   [/^\/devices\/[^/]+$/, { id: "device" }],
+  [/^\/settings$/, { id: "settings" }],
+  [/^\/settings\/[^/]+$/, { id: "setting" }],
   [/^\/sellers$/, { id: "sellers" }],
   [/^\/sellers\/[^/]+$/, { id: "seller" }],
   [/^\/dashboard$/, { id: "dashboard" }],

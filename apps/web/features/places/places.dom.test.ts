@@ -4,13 +4,14 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { isTenfold } from "../../components/staff/tenfold";
+import { amountFrom, wholeFrom } from "../../components/staff/typed";
 import type { ApiClient } from "../../lib/api/client";
 import { button, press, refused, setScreen, type } from "../../lib/testing/page";
 import { staffElement, type StaffTesting } from "../../lib/testing/staff";
 import { AddPlace } from "./AddPlace";
 import { placesAdapter } from "./adapter";
 import { HoursPage } from "./HoursPage";
-import { amountFrom, placeFilterFrom, positionFrom, scheduleProblems, wholeFrom } from "./model";
+import { placeFilterFrom, positionFrom, scheduleProblems } from "./model";
 import { PlacePage } from "./PlacePage";
 import type { PlaceDetails, PlacesPort } from "./port";
 import { TermsPage } from "./TermsPage";

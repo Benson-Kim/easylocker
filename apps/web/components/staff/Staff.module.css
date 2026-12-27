@@ -317,3 +317,31 @@
 .date {
   width: calc(var(--el-measure-photo) * 2);
 }
+
+.rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--el-space-xs) var(--el-space-md);
+  align-items: center;
+  padding-block: var(--el-space-sm);
+}
+
+.row + .row {
+  border-top: var(--el-measure-edge) solid var(--el-color-divider);
+}
+
+.row > * {
+  flex: 1 1 var(--el-measure-photo);
+  min-width: 0;
+}
+
+.row > :first-child {
+  flex: 3 1 calc(var(--el-measure-photo) * 3);
+}

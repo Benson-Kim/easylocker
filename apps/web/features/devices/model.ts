@@ -57,13 +57,21 @@ export function silentFor(device: Device, now: number, words: Words): string | n
 /** Some number below the last one never came. */
 export const hasMissing = ({ completeThrough, lastNumber }: Device) => completeThrough < lastNumber;
 
+/** Why it was blocked. Two reasons are the server's own and nobody can choose them. */
+export function blockedWords({ blocked }: Pick<Device, "blocked">, { t }: Words): string {
+  const reason = blocked?.reason ?? "";
+  const keys = [`device.blocked.reason.${reason}`, `device.block.reason.${reason}`];
+  return t(keys.find(hasMessage) ?? "staff.notKnown");
+}
+
 /** The one thing to know before opening it: what is wrong first, then what is only unusual. */
 export function whatToKnow(device: Device, now: number, words: Words): string {
   const { t } = words;
   if (device.status === "registered") {
     return t(device.replacesId ? "device.know.replaces" : "device.know.more");
   }
-  if (device.status !== "revoked" && device.flag !== null) return flagWords(device.flag, words);
+  if (device.status === "revoked") return blockedWords(device, words);
+  if (device.flag !== null) return flagWords(device.flag, words);
   const age = silentFor(device, now, words);
   if (age !== null) return t("device.know.silent", { age });
   return t(hasMissing(device) ? "device.know.missing" : "device.know.nothing");

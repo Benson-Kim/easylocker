@@ -12,10 +12,11 @@ import { OffWhy } from "../../components/staff/OffWhy";
 import { Options } from "../../components/staff/Options";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
+import { wholeFrom } from "../../components/staff/typed";
 import { useDecision } from "../../components/staff/useDecision";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { useLoad } from "../../lib/useLoad";
-import { positionFrom, wholeFrom } from "./model";
+import { positionFrom } from "./model";
 import type { NewPlace, PlaceCan, PlacesPort } from "./port";
 
 export interface AddPlaceProps {

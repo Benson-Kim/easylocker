@@ -20,7 +20,7 @@ export type DemoAct =
   | { choose: MessageKey }
   | { write: string }
   | { fill: MessageKey; with: string }
-  | { fillLast: "date" | "time"; with: string };
+  | { fillLast: "date" | "time" | "text"; with: string };
 
 const WAIT_MS = 50;
 

@@ -29,6 +29,7 @@ import type { Problem } from "../problems/port";
 import { BlockDevice } from "./BlockDevice";
 import { DeviceTag } from "./DeviceTag";
 import {
+  blockedWords,
   type DeviceAct,
   deviceName,
   flagWords,
@@ -92,7 +93,9 @@ function Facts({ device }: { device: DeviceDetails }) {
             label: t("device.fact.belongs"),
             value:
               placeId !== null && may("locations.read") ? (
-                <RouteLink href={placeHref(placeId)}>{whose}</RouteLink>
+                <RouteLink href={placeHref(placeId)} className={styles.link}>
+                  {whose}
+                </RouteLink>
               ) : (
                 whose
               ),
@@ -158,17 +161,12 @@ function Blocked({ device }: { device: Device }) {
   const format = useTimeFormat();
   const { blocked } = device;
   if (!blocked) return null;
-  const words = [
-    `device.blocked.reason.${blocked.reason}`,
-    `device.block.reason.${blocked.reason}`,
-  ];
-  const why = words.find(hasMessage);
   return (
     <Section title={t("device.blocked")}>
       <DetailList
         items={[
           { label: t("device.blocked.when"), value: momentWords(blocked.at, format, messages) },
-          { label: t("device.blocked.why"), value: t(why ?? "staff.notKnown") },
+          { label: t("device.blocked.why"), value: blockedWords(device, messages) },
           {
             label: t("device.blocked.trusted"),
             value: blocked.trusted === 0 ? t("staff.none") : String(blocked.trusted),
