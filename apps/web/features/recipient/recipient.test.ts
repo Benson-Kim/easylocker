@@ -425,8 +425,8 @@ describe("the words", () => {
   test("times are said as people say them", () => {
     const [en, sw] = [wordsIn("en"), wordsIn("sw")];
     const evening = at("2026-01-02T18:00");
-    expect(en.moment(evening)).toBe("Friday 2 January, 18:00");
-    expect(sw.moment(evening)).toBe("Ijumaa 2 Januari, 18:00\u00a0jioni");
+    expect(en.moment(evening)).toBe("Friday 2\u00a0January, 18:00");
+    expect(sw.moment(evening)).toBe("Ijumaa 2\u00a0Januari, 18:00\u00a0jioni");
     expect(en.hour("08:00")).toBe("8:00");
     expect(["04:59", "05:00", "12:00", "16:00", "20:00"].map((time) => sw.hour(time))).toEqual([
       "4:59\u00a0usiku",

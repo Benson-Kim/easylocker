@@ -16,7 +16,7 @@ describe("a phone number people read", () => {
     ["not a number", "not a number"],
     ["–", "–"],
   ])("%j is shown as %j", (text, shown) => {
-    expect(formatPhone(text)).toBe(shown);
+    expect(formatPhone(text).replaceAll("\u00a0", " ")).toBe(shown);
   });
 
   test("a field shows a stored number that way, and never changes what is being typed", () => {

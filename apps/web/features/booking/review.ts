@@ -8,6 +8,7 @@ import {
   weightWords,
 } from "../../lib/format/parcel";
 import { formatPhone } from "../../lib/format/phone";
+import { placeLine } from "../../lib/format/place";
 import { formatMoney } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
 import {
@@ -35,12 +36,6 @@ const destinations: Record<DestinationKind, MessageKey> = {
   LOCKER: "destination.locker",
 };
 
-const joined = (...parts: (string | null | undefined)[]) =>
-  parts
-    .map((part) => part?.trim())
-    .filter(Boolean)
-    .join(", ");
-
 /** The amount that cannot be collected, as it will be shown. Null when there is none. */
 export function removedAmount(
   form: BookingForm,
@@ -55,9 +50,9 @@ export function removedAmount(
 export function destinationWords(form: BookingForm, { t }: Words): string {
   const where =
     form.kind === "DOOR"
-      ? joined(form.toArea, form.address)
-      : joined(form.place?.name, form.place?.area);
-  return joined(t(destinations[form.kind]), where);
+      ? placeLine(form.toArea, form.address)
+      : placeLine(form.place?.name, form.place?.area);
+  return placeLine(t(destinations[form.kind]), where);
 }
 
 export interface PriceFacts {
@@ -101,8 +96,8 @@ export function reviewParts(
   const declared = typedAmount(form.declaredValue);
   const where =
     form.kind === "DOOR"
-      ? joined(form.toArea, form.address, form.landmark)
-      : joined(form.place?.name, form.place?.area);
+      ? placeLine(form.toArea, form.address, form.landmark)
+      : placeLine(form.place?.name, form.place?.area);
   const parts: ReviewPart[] = [
     {
       section: "recipient",
@@ -157,7 +152,7 @@ export function reviewParts(
           label: t("parcel.handOver"),
           value: form.isDroppedOff
             ? dropOff
-              ? t("book.handOver.at", { place: joined(dropOff.name, dropOff.area) })
+              ? t("book.handOver.at", { place: placeLine(dropOff.name, dropOff.area) })
               : t("book.review.noPlace")
             : t("book.handOver.rider"),
         },

@@ -7,6 +7,7 @@ import { DetailList } from "../../components/DetailList";
 import { Field } from "../../components/Field";
 import { Section } from "../../components/Section";
 import { AgainField } from "../../components/staff/AgainField";
+import { BigValue } from "../../components/staff/BigValue";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
 import { OffWhy } from "../../components/staff/OffWhy";
@@ -113,11 +114,11 @@ function ChangeForm({ setting, placeId, draft, onDraft, decision }: FormProps) {
       <div className={styles.oldNew}>
         <div className={styles.value}>
           <span className={styles.quiet}>{t("settings.now")}</span>
-          <span className={styles.big}>{words(before)}</span>
+          <BigValue>{words(before)}</BigValue>
         </div>
         <div className={`${styles.value} ${styles.valueNew}`}>
           <span className={styles.quiet}>{t("setting.new")}</span>
-          <span className={styles.big}>{next === null ? "–" : words(next)}</span>
+          <BigValue>{next === null ? "–" : words(next)}</BigValue>
         </div>
       </div>
       {kind === "switch" ? (
@@ -319,7 +320,9 @@ export function SettingPage({ port, name, placeId }: SettingPageProps) {
                   />
                 ) : (
                   <Section title={t("settings.now")}>
-                    <p className={styles.big}>{words(setting.value)}</p>
+                    <p>
+                      <BigValue>{words(setting.value)}</BigValue>
+                    </p>
                     <OffWhy>{why}</OffWhy>
                   </Section>
                 )}

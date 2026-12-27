@@ -12,6 +12,7 @@ import { shortId } from "../../components/staff/words";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { DEFAULT_TIME_ZONE } from "../../lib/format/defaults";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import { unbroken } from "../../lib/format/values";
 import type { Language } from "../../lib/i18n/translate";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { plannedIn, valueBefore, valueWords } from "./model";
@@ -19,10 +20,11 @@ import type { PastValue, SettingDetails } from "./port";
 
 /** With the year, because values stay for years and are planned across one. */
 export function dayWords(at: number, language: Language): string {
-  return new Intl.DateTimeFormat(language === "sw" ? "sw-KE" : "en-GB", {
+  const words = new Intl.DateTimeFormat(language === "sw" ? "sw-KE" : "en-GB", {
     timeZone: DEFAULT_TIME_ZONE,
     dateStyle: "long",
-  }).format(at);
+  });
+  return unbroken(words.format(at));
 }
 
 export interface HistoryProps {

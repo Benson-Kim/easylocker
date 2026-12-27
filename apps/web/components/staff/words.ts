@@ -1,4 +1,4 @@
-import type { TimeFormat } from "../../lib/format/values";
+import { type TimeFormat, unbroken } from "../../lib/format/values";
 import type { PluralKey, Translator } from "../../lib/i18n/translate";
 
 export type Words = Pick<Translator, "t" | "plural" | "language">;
@@ -32,5 +32,5 @@ export function agoWords(at: number, now: number, words: Words): string {
 /** The first characters of a record's id: enough to tell two apart on one page or on a call. */
 export function shortId(id: string): string {
   const plain = id.replace(/-/g, "").slice(0, 8).toUpperCase();
-  return `${plain.slice(0, 4)} ${plain.slice(4)}`.trim();
+  return unbroken(`${plain.slice(0, 4)} ${plain.slice(4)}`.trim());
 }

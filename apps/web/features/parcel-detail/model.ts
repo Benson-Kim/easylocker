@@ -3,6 +3,7 @@ import type { MutationState } from "../../lib/api/useMutation";
 import { type HoursLine, openingHoursLines } from "../../lib/format/openingHours";
 import { formatPhone } from "../../lib/format/phone";
 import { sizeWords, weightWords, priceLineLabel } from "../../lib/format/parcel";
+import { placeLine } from "../../lib/format/place";
 import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
 import { hasEnded } from "../../lib/status/parcelStates";
@@ -96,7 +97,7 @@ function recipientItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
   const { address, place, name } = destination;
   // The API names an address after its landmark or its text, so the name would be said twice.
   const parts = address ? [address.text, address.landmark] : [name, place?.area];
-  const where = parts.filter(Boolean).join(", ");
+  const where = placeLine(...parts);
   return [
     { label: t("parcel.recipient.name"), value: recipient.name },
     { label: t("parcel.recipient.phone"), value: formatPhone(recipient.phone) },

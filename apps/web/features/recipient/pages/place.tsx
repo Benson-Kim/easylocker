@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { placeLine } from "../../../lib/format/place";
+
 import { definePage, type Shown, wrong } from "../page";
 import { Actions, Ask, Box, CallUs, Done, Facts, Go, Icon, Note, Press } from "../parts";
 import type { OtherPlace, ShopOption } from "../port";
@@ -185,7 +187,7 @@ export const placePage = definePage<OtherPlace>({
                   [
                     t("collect.where"),
                     t("place.done.where", {
-                      area: `${to.area}, ${town}`,
+                      area: placeLine(to.area, town),
                       far: farWords(to.metres, from, words),
                     }),
                   ],

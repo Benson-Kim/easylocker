@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { placeLine } from "../../../lib/format/place";
 import { dayName, shopAt, shopLine } from "../hours";
 import type { RecipientKey } from "../messages.en";
 import { definePage } from "../page";
@@ -440,7 +441,7 @@ function About({ parcel, view }: { parcel: Parcel; view: View }) {
           [t("parcel.from"), seller],
           [t("parcel.what"), parcel.contents],
           shop && !isThere
-            ? [t("parcel.goingTo"), [shop.shop.name, shop.shop.area].join(", ")]
+            ? [t("parcel.goingTo"), placeLine(shop.shop.name, shop.shop.area)]
             : null,
           shop && isThere
             ? [t("parcel.collectAt"), `${shop.shop.name}, ${shopLine(shop.shop)}`]
@@ -472,7 +473,7 @@ function History({ parcel, words }: { parcel: Parcel; words: Words }) {
         {parcel.history.map((step) => {
           // The title of an arrival already names the shop, so only the town is left to say.
           const isNamed = step.kind === "AT_POINT" || step.kind === "LEFT_FOR";
-          const where = [isNamed ? null : step.place, step.town].filter(Boolean).join(", ");
+          const where = placeLine(isNamed ? null : step.place, step.town);
           return (
             <li key={`${step.kind} ${step.at}`} className={step.isBeingConfirmed ? "open" : ""}>
               <span className="rail" aria-hidden="true" />

@@ -3,7 +3,7 @@ import { parseTrackingNumber } from "@easylocker/rules";
 export type NoteProblem = "missing" | "short" | "secret";
 
 const SHORTEST = 3;
-const LONG_NUMBER = /\+?\d(?:[ .()-]?\d){5,}/g;
+const LONG_NUMBER = /\+?\d(?:[\s.()-]?\d){5,}/g;
 
 /**
  * A reason is kept for good and shown to colleagues, so a code, a phone number or an id must not get

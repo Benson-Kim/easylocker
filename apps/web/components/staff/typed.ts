@@ -9,7 +9,7 @@ export function amountFrom(text: string, currency: string = DEFAULT_CURRENCY): M
 }
 
 export function wholeFrom(text: string, least: number, most: number): number | null {
-  const plain = text.trim().replace(/[ ,]/g, "");
+  const plain = text.trim().replace(/[\s,]/g, "");
   if (!/^\d{1,10}$/.test(plain)) return null;
   const value = Number(plain);
   return value >= least && value <= most ? value : null;

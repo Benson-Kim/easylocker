@@ -231,7 +231,7 @@
   flex: 1 1 calc(var(--el-measure-radio-dot) * 14);
   flex-direction: column;
   gap: var(--el-space-xxs);
-  min-width: 0;
+  min-width: min-content;
   padding: var(--el-space-md);
   border: var(--el-measure-edge) solid var(--el-color-divider);
   border-radius: var(--el-radius-control);
@@ -243,10 +243,14 @@
 }
 
 .big {
-  overflow-wrap: anywhere;
   font-size: var(--el-font-title-size);
   line-height: var(--el-font-title-line);
   font-weight: var(--el-font-bold);
+}
+
+.big[data-long] {
+  font-size: var(--el-font-lead-size);
+  line-height: var(--el-font-lead-line);
 }
 
 .fieldset {
