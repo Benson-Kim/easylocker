@@ -17,6 +17,15 @@ export type RoleKey = keyof typeof roleLabels;
 
 export const ROLE_KEYS = Object.keys(roleLabels) as RoleKey[];
 
+/** The roles of our own people, who sign in with a password and a code. */
+export const STAFF_ROLES = [
+  "system_admin",
+  "operations",
+  "support",
+  "finance",
+  "maintenance",
+] as const satisfies readonly RoleKey[];
+
 export function roleLabel(role: string): MessageKey {
   return Object.hasOwn(roleLabels, role) ? roleLabels[role as RoleKey] : "role.unknown";
 }

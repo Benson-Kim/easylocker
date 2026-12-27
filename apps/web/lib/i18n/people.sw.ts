@@ -180,7 +180,7 @@ export const peopleSw: Record<keyof typeof peopleEn, string> = {
     "Hatukuweza kuona nani anaweza kukubali. Lazima awe msimamizi mkuu mwingine, au mtu wa uendeshaji.",
   "ask.confirm.title": "Umwombee {name} jukumu hili: {role}?",
   "ask.change.new":
-    "Mwenzako akikubali, anapata mwaliko. Anaweza kuingia akishaukubali na kuweka nenosiri.",
+    "Mwenzako akikubali, anaalikwa. Anaingia kwa nambari hii ya simu, anakubali, na anaweka nenosiri.",
   "ask.change.more": "Mwenzako akikubali, anaweza pia kufanya kazi kama: {role}.",
   "ask.change.instead":
     "Mwenzako akikubali, anafanya kazi kama: {role}. Hapo anatolewa kila mahali, na kazi ambayo haijahifadhiwa inapotea.",
@@ -191,10 +191,11 @@ export const peopleSw: Record<keyof typeof peopleEn, string> = {
     "Inawezekana mara moja. Baadaye watu wawili wanakubali kila mwenzako mpya. Chagua mtu unayemjua vizuri.",
   "ask.alone.confirm.title": "Umwongeze {name} peke yako: {role}?",
   "ask.alone.confirm": "Ongeza mtu huyu",
-  "ask.alone.change": "{name} anapata mwaliko sasa.",
+  "ask.alone.change":
+    "{name} anaalikwa sasa. Anaingia kwa nambari hii ya simu, anakubali, na anaweka nenosiri.",
   "ask.alone.stay": "Inabaki kwenye rekodi kuwa hakuna mwingine aliyekubali.",
   "ask.alone.told":
-    "Anapata SMS. Mwenzako anayefuata anayeweza kukubali anaonyeshwa kuwa ulifanya hili peke yako.",
+    "Hapati ujumbe, kwa hiyo mwambie. Mwenzako anayefuata anayeweza kukubali anaonyeshwa kuwa ulifanya hili peke yako.",
   "staff.refused.not_for_yourself.title": "Hili linakuhusu wewe",
   "staff.refused.not_for_yourself.body":
     "Hakuna anayeamua kuhusu jukumu lake mwenyewe. Mwenzako mwingine lazima ajibu.",
@@ -231,7 +232,8 @@ export const peopleSw: Record<keyof typeof peopleEn, string> = {
   "approval.role.next": "Iliyoombwa",
   "approval.role.check":
     "Unamjua mtu huyu? Mpigie kwa nambari uliyokuwa nayo awali, si iliyo hapa. Kubali tu akisema ni sahihi.",
-  "approval.role.invited": "Anapata mwaliko, na anaweza kuingia akishaukubali na kuweka nenosiri.",
+  "approval.role.invited":
+    "Anaalikwa, na hapati ujumbe. Mwambie aingie kwa nambari hii ya simu, akubali, na aweke nenosiri.",
   "approval.role.at_once":
     "Anapata jukumu mara moja. Kama linachukua nafasi ya lingine, anatolewa kila mahali.",
   "approval.byServer": "Mtu kwenye seva",

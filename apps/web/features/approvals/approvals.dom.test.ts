@@ -488,7 +488,7 @@ describe("a role for somebody", () => {
     port.approve.mockResolvedValue(null);
     await press(button("Approve"));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText(/^They get an invitation/)).toBeTruthy();
+    expect(dialog.getByText(/^They are invited, and get no message/)).toBeTruthy();
     await press(dialog.getByRole("button", { name: "Approve" }));
     expect(port.approve.mock.calls[0]?.[0]).toBe("people");
   });

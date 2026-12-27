@@ -34,6 +34,9 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   read("/session"),
   write("PUT", "/session/organisation"),
   write("POST", "/session/sign-out", "ends"),
+  write("POST", "/invitations/:id/accept"),
+  write("POST", "/invitations/:id/decline"),
+  write("PUT", "/account/password-sign-in", "ends"),
   write("POST", "/organisations"),
   read("/organisations/:id"),
   read("/parcels", [

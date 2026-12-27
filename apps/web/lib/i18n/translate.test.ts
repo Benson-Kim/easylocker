@@ -7,14 +7,16 @@ import { demoStaffSw } from "./demoStaff.sw";
 import { en as ownEn, type MessageKey } from "./en";
 import { languageCookie, languageFrom } from "./languagePreference";
 import { sw as ownSw, swahiliReviewState } from "./sw";
+import { invitedEn } from "./invited.en";
+import { invitedSw } from "./invited.sw";
 import { peopleEn } from "./people.en";
 import { peopleSw } from "./people.sw";
 import { staffEn } from "./staff.en";
 import { staffSw } from "./staff.sw";
 import { createTranslator, fill } from "./translate";
 
-const en = { ...ownEn, ...staffEn, ...peopleEn, ...demoEn, ...demoStaffEn };
-const sw = { ...ownSw, ...staffSw, ...peopleSw, ...demoSw, ...demoStaffSw };
+const en = { ...ownEn, ...staffEn, ...peopleEn, ...invitedEn, ...demoEn, ...demoStaffEn };
+const sw = { ...ownSw, ...staffSw, ...peopleSw, ...invitedSw, ...demoSw, ...demoStaffSw };
 const keys = Object.keys(en) as MessageKey[];
 const placeholders = (text: string) => [...text.matchAll(/\{\w+\}/g)].map(String).sort();
 

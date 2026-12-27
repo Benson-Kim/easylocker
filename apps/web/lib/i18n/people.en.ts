@@ -178,7 +178,7 @@ export const peopleEn = {
     "We could not see who can agree. It has to be another administrator, or someone from operations.",
   "ask.confirm.title": "Ask for this role for {name}: {role}?",
   "ask.change.new":
-    "Once a colleague agrees, they get an invitation. They can come in when they have accepted it and set a password.",
+    "Once a colleague agrees, they are invited. They sign in with this phone number, accept, and set a password.",
   "ask.change.more": "Once a colleague agrees, they can also work as: {role}.",
   "ask.change.instead":
     "Once a colleague agrees, they work as: {role}. They are signed out everywhere then, and work that is not saved is lost.",
@@ -189,10 +189,11 @@ export const peopleEn = {
     "This works once. From then on two people agree to every new colleague. Choose somebody you know well.",
   "ask.alone.confirm.title": "Add {name} alone: {role}?",
   "ask.alone.confirm": "Add this person",
-  "ask.alone.change": "{name} gets an invitation now.",
+  "ask.alone.change":
+    "{name} is invited now. They sign in with this phone number, accept, and set a password.",
   "ask.alone.stay": "It stays on record that nobody else agreed.",
   "ask.alone.told":
-    "They get an SMS. The next colleague who can agree is shown that you did this alone.",
+    "They get no message, so tell them. The next colleague who can agree is shown that you did this alone.",
   "staff.refused.not_for_yourself.title": "This is about you",
   "staff.refused.not_for_yourself.body":
     "Nobody has a say in their own role. Another colleague has to answer.",
@@ -230,7 +231,7 @@ export const peopleEn = {
   "approval.role.check":
     "Do you know this person? Call them on a number you had before, not on the one here. Agree only if they say it is right.",
   "approval.role.invited":
-    "They get an invitation, and can come in once they have accepted it and set a password.",
+    "They are invited, and get no message. Tell them to sign in with this phone number, accept, and set a password.",
   "approval.role.at_once":
     "They have the role at once. If it replaces another one, they are signed out everywhere.",
   "approval.byServer": "Somebody on the server",

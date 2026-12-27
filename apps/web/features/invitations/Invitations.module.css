@@ -1,0 +1,17 @@
+.page,
+.form {
+  display: grid;
+  gap: var(--el-space-md);
+}
+
+.page {
+  max-width: var(--el-measure-form-width);
+  margin-inline: auto;
+  padding: var(--el-space-md);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--el-space-sm);
+}

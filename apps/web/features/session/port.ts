@@ -5,13 +5,19 @@ export interface HeldOrganisation extends SessionOrganisation {
   status: string;
 }
 
+export interface Invitation {
+  id: string;
+  organisationName: string;
+  role: string;
+}
+
 export interface SignedInSession {
   personId: string;
   personName: string;
   organisations: readonly HeldOrganisation[];
   /** Null when the person belongs to none, or has not chosen. */
   currentOrganisationId: string | null;
-  hasInvitations: boolean;
+  invitations: readonly Invitation[];
   asOf: number;
 }
 

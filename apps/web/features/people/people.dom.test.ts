@@ -9,6 +9,7 @@ import type { ApiClient } from "../../lib/api/client";
 import { createTranslator } from "../../lib/i18n/translate";
 import { button, lost, press, refused, setScreen, type } from "../../lib/testing/page";
 import { COLLEAGUE, ME, staffElement, type StaffTesting } from "../../lib/testing/staff";
+import { STAFF_ROLES } from "../../lib/navigation/roles";
 import { AddPerson } from "./AddPerson";
 import { peopleAdapter } from "./adapter";
 import { ChangeRole } from "./ChangeRole";
@@ -20,7 +21,6 @@ import {
   peopleFilterFrom,
   peopleHref,
   phoneEnd,
-  STAFF_ROLES,
   whyNotGive,
 } from "./model";
 import { PeopleList } from "./PeopleList";

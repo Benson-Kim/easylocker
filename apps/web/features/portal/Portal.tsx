@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -8,6 +9,7 @@ import { useClock } from "../../lib/clock/ClockProvider";
 import { arrive, forgetTyped } from "../../lib/kept/typed";
 import { HOME_PATH, SIGN_IN_PATH, signInHref } from "../../lib/navigation/returnPath";
 import { useOnline } from "../../lib/useOnline";
+import { invitationsAdapter } from "../invitations/adapter";
 import { registrationAdapter } from "../registration/adapter";
 import { Register } from "../registration/Register";
 import { sessionAdapter } from "../session/adapter";
@@ -18,6 +20,11 @@ import { nothingHeld } from "../shell/useShell";
 import { forgetCollectionAreas } from "./collectionArea";
 import { openDeviceDrafts } from "./deviceStore";
 import { Workspace } from "./Workspace";
+
+/** Kept out of the first download, because hardly anyone is invited. */
+const Invitations = dynamic(() =>
+  import("../invitations/Invitations").then((one) => one.Invitations),
+);
 
 /** Where the portal is put together: one API client, one session, one organisation at a time. */
 export function Portal({ children }: { children: ReactNode }) {
@@ -41,6 +48,7 @@ export function Portal({ children }: { children: ReactNode }) {
   const [store] = useState(() => openDeviceDrafts(clock));
   const port = useMemo(() => sessionAdapter(api), [api]);
   const registration = useMemo(() => registrationAdapter(api), [api]);
+  const answering = useMemo(() => invitationsAdapter(api), [api]);
   const online = useOnline();
 
   const session = useSession({
@@ -91,6 +99,16 @@ export function Portal({ children }: { children: ReactNode }) {
           }}
         />
       }
+      invited={({ invitations }) => (
+        <Invitations
+          port={answering}
+          invitations={invitations}
+          online={online}
+          onAnswered={reloadSession}
+          onSignInAgain={() => void session.signOut()}
+          onPasswordSet={() => router.replace(SIGN_IN_PATH)}
+        />
+      )}
       registration={(leave) => (
         <Register
           port={registration}

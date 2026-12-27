@@ -13,12 +13,12 @@ import { type StaffColumn, StaffList, type StaffRow } from "../../components/sta
 import { agoWords } from "../../components/staff/words";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { roleLabel, roleList } from "../../lib/navigation/roles";
+import { roleLabel, roleList, STAFF_ROLES } from "../../lib/navigation/roles";
 import { personHref } from "../../lib/navigation/staffPaths";
 import { useLoad } from "../../lib/useLoad";
 import { usePaged } from "../../lib/usePaged";
 import { AroundNotices } from "./AroundNotices";
-import { canBeLookedFor, STAFF_ROLES, toldApartBy } from "./model";
+import { canBeLookedFor, toldApartBy } from "./model";
 import { PersonTags } from "./PersonTag";
 import { PEOPLE_VIEWS, type PeopleFilter, type PeoplePort, type Person } from "./port";
 

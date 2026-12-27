@@ -19,7 +19,10 @@ export function signedInSession(answer: SessionDto): SignedInSession {
       timeZone: DEFAULT_TIME_ZONE,
     })),
     currentOrganisationId: answer.organisations.some(({ id }) => id === current) ? current : null,
-    hasInvitations: answer.invitations.length > 0,
+    invitations: answer.invitations.map(({ id, organisation_name, role }) => ({
+      ...{ id, role },
+      organisationName: organisation_name,
+    })),
     asOf: Date.parse(answer.as_of),
   };
 }

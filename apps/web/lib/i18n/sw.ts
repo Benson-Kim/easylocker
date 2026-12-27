@@ -380,7 +380,7 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "session.noOrganisation.title": "Bado hauko kwenye shirika",
   "session.noOrganisation.body":
     "Mwombe msimamizi wa shirika lako akualike kwa namba hii ya simu au barua pepe.",
-  "session.noOrganisation.invited": "Una mwaliko. Fungua ujumbe uliopokea ili uukubali.",
+  "session.noOrganisation.invited": "Umealikwa.",
   "session.switchFailed.title": "Hatukuweza kubadilisha shirika",
   "session.signOutFailed.title": "Hatukuweza kukuondoa",
   "session.changeFailed.body": "Hakuna kilichobadilika. Angalia mtandao wako, kisha jaribu tena.",

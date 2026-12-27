@@ -19,8 +19,8 @@ import { useNote } from "../../components/staff/useNote";
 import { DEFAULT_COUNTRY } from "../../lib/format/defaults";
 import { formatPhone } from "../../lib/format/phone";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { roleLabel } from "../../lib/navigation/roles";
-import { activeRoles, STAFF_ROLES, whyNotGive } from "./model";
+import { roleLabel, STAFF_ROLES } from "../../lib/navigation/roles";
+import { activeRoles, whyNotGive } from "./model";
 import type { Around, Asked, Candidate, HeldRole, PeoplePort, Person, Role } from "./port";
 import { RoleDifference } from "./RoleDifference";
 

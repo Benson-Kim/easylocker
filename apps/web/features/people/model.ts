@@ -1,17 +1,10 @@
 import type { Role } from "@easylocker/contracts";
 
 import { hasMessage, type MessageKey, type Translator } from "../../lib/i18n/translate";
+import { STAFF_ROLES } from "../../lib/navigation/roles";
 import { type Around, type HeldRole, PEOPLE_VIEWS, type PeopleFilter, type Person } from "./port";
 
 const ADMINISTRATOR = "system_admin";
-/** The roles that two people have to agree to. */
-export const STAFF_ROLES = [
-  "system_admin",
-  "operations",
-  "support",
-  "finance",
-  "maintenance",
-] as const satisfies readonly Role[];
 /** Whoever hands out roles does not also approve sellers, places and devices. */
 const KEPT_APART: readonly Role[] = ["system_admin", "operations"];
 /** The first colleague has to be able to agree to the next ones. */

@@ -1,6 +1,7 @@
 import type { demoEn } from "./demo.en";
 import type { demoStaffEn } from "./demoStaff.en";
 import { sellerEn } from "./seller.en";
+import type { invitedEn } from "./invited.en";
 import type { peopleEn } from "./people.en";
 import type { staffEn } from "./staff.en";
 
@@ -374,8 +375,7 @@ export const en = {
   "session.noOrganisation.title": "You are not in an organisation yet",
   "session.noOrganisation.body":
     "Ask an administrator of your organisation to invite you with this phone number or email.",
-  "session.noOrganisation.invited":
-    "You have an invitation. Open the message you received to accept it.",
+  "session.noOrganisation.invited": "You are invited.",
   "session.switchFailed.title": "We could not change the organisation",
   "session.signOutFailed.title": "We could not sign you out",
   "session.changeFailed.body": "Nothing has changed. Check your network, then try again.",
@@ -791,5 +791,6 @@ export type MessageKey =
   | keyof typeof demoEn
   | keyof typeof staffEn
   | keyof typeof peopleEn
+  | keyof typeof invitedEn
   | keyof typeof demoStaffEn;
 export type Messages = Record<OwnKey, string>;
