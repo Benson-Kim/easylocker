@@ -25,7 +25,7 @@ export function shrink(): void {
     canvas.height = height;
     const pen = canvas.getContext("2d");
     if (!pen) throw new Error("no canvas");
-    pen.fillStyle = "#ffffff";
+    pen.fillStyle = "white";
     pen.fillRect(0, 0, width, height);
     return { canvas, pen };
   };
