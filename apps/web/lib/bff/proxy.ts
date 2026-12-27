@@ -1,5 +1,7 @@
 import { isIP } from "node:net";
 
+import { parseProblem } from "@easylocker/contracts";
+
 import { newReference, type ProxyRefusal, refusal } from "./answers";
 import { findRoute, hasOnlyKnownQuery, type UpstreamRoute } from "./routes";
 import { endedSession, isToken, sessionToken, startedSession } from "./sessionCookie";
@@ -104,7 +106,7 @@ async function forward(call: Call): Promise<Response> {
     reply.set("Set-Cookie", startedSession(started, expiresAt));
     return Response.json({ expires_at: expiresAt.toISOString() }, { status, headers: reply });
   }
-  const isOver = needsSession && status === 401;
+  const isOver = needsSession && status === 401 && !isWrongSecret(text);
   if (isOver || (route.session === "ends" && succeeded)) reply.set("Set-Cookie", endedSession);
   return new Response(text, { status, headers: reply });
 }
@@ -190,6 +192,11 @@ async function ask(send: typeof fetch, target: URL, init: RequestInit): Promise<
   const isRedirect = answer.status >= 300 && answer.status < 400;
   if (!isJson || isRedirect || answer.status < 200) throw new Refused("upstream_unexpected");
   return answer;
+}
+
+/** A wrong current password is refused with 401 as well, and the person is still signed in. */
+function isWrongSecret(text: string): boolean {
+  return parseProblem({ status: 401, bodyText: text }).code === "sign_in_failed";
 }
 
 function startedBy(text: string): { token: string; expiresAt: Date } {

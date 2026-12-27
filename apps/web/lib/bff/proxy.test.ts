@@ -108,6 +108,47 @@ describe("session cookie", () => {
   });
 });
 
+describe("signing out everywhere and changing the password", () => {
+  const change = () =>
+    request(
+      "PUT",
+      "/account/password-sign-in",
+      { origin: ORIGIN, "content-type": "application/json" },
+      JSON.stringify({
+        email: "a@b.example",
+        current_password: "old one",
+        new_password: "new one",
+      }),
+    );
+
+  test("both end the session of this browser too", async () => {
+    for (const sent of [write("/session/sign-out-everywhere"), change()]) {
+      const response = await open().answer(sent);
+      expect(response.headers.get("set-cookie")).toMatch(/^__Host-session=; .*Max-Age=0$/);
+    }
+  });
+
+  test("a wrong current password leaves the person signed in", async () => {
+    const error = { code: "sign_in_failed", message: "No.", reference: "E7K4MQ29", fields: [] };
+    const { answer } = open(async () => Response.json({ error }, { status: 401 }));
+    const response = await answer(change());
+    expect(response.status).toBe(401);
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("a session that is over is still taken away", async () => {
+    const error = { code: "not_signed_in", message: "No.", reference: "E7K4MQ29", fields: [] };
+    const { answer } = open(async () => Response.json({ error }, { status: 401 }));
+    expect((await answer(change())).headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+
+  test("no password reaches the log", async () => {
+    const { answer, entries } = open();
+    await answer(change());
+    expect(JSON.stringify(entries)).not.toMatch(/old one|new one|a@b/);
+  });
+});
+
 describe("origin", () => {
   test.each([
     ["another site", { origin: "https://evil.example" }],
@@ -185,6 +226,15 @@ describe("allow-list", () => {
     ["POST", `/pay-on-delivery/${ID}/confirm`],
     ["POST", `/pay-on-delivery/${ID}/dispute`],
     ["POST", `/pay-on-delivery/${ID}/waive`],
+    ["PATCH", `/organisations/${ID}`],
+    ["GET", `/organisations/${ID}/members?limit=100&cursor=a`],
+    ["POST", `/organisations/${ID}/members`],
+    ["PUT", `/organisations/${ID}/members/${ID}/role`],
+    ["POST", `/organisations/${ID}/members/${ID}/remove`],
+    ["POST", `/invitations/${ID}/accept`],
+    ["POST", `/invitations/${ID}/decline`],
+    ["POST", "/session/sign-out-everywhere"],
+    ["PUT", "/account/password-sign-in"],
   ])("%s %s goes on with the session, and only with one", async (method, path) => {
     const headers = { origin: ORIGIN, "content-type": "application/json" };
     const body = method === "GET" ? undefined : "{}";

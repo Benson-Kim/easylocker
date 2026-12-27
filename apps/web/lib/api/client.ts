@@ -1,8 +1,10 @@
 import type {
+  Account,
   Addresses,
   Areas,
   CollectionAddress,
   Destinations,
+  Invitations,
   Organisations,
   Parcels,
   PayOnDelivery,
@@ -108,6 +110,34 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
       ),
     signOut: (key: string) =>
       write<Session.SignOutSessionSignOutPost.ResponseBody>("POST", "/session/sign-out", key),
+    signOutEverywhere: (key: string) =>
+      write<Session.SignOutEverywhereSessionSignOutEverywherePost.ResponseBody>(
+        "POST",
+        "/session/sign-out-everywhere",
+        key,
+      ),
+    setPasswordSignIn: (
+      body: Account.SetPasswordSignInAccountPasswordSignInPut.RequestBody,
+      key: string,
+    ) =>
+      write<Account.SetPasswordSignInAccountPasswordSignInPut.ResponseBody>(
+        "PUT",
+        "/account/password-sign-in",
+        key,
+        body,
+      ),
+    acceptInvitation: (invitationId: string, key: string) =>
+      write<Invitations.AcceptInvitationInvitationsInvitationIdAcceptPost.ResponseBody>(
+        "POST",
+        `/invitations/${id(invitationId)}/accept`,
+        key,
+      ),
+    declineInvitation: (invitationId: string, key: string) =>
+      write<Invitations.DeclineInvitationInvitationsInvitationIdDeclinePost.ResponseBody>(
+        "POST",
+        `/invitations/${id(invitationId)}/decline`,
+        key,
+      ),
 
     parcels: (query: Parcels.ListParcelsParcelsGet.RequestQuery, signal: AbortSignal) =>
       read<Parcels.ListParcelsParcelsGet.ResponseBody>("/parcels", signal, { ...query }),
@@ -235,6 +265,62 @@ export function createApiClient({ fetch: send, clock }: ClientTools) {
       read<Organisations.ReadOrganisationOrganisationsOrganisationIdGet.ResponseBody>(
         `/organisations/${id(organisationId)}`,
         signal,
+      ),
+    changeOrganisation: (
+      organisationId: string,
+      body: Organisations.ChangeOrganisationOrganisationsOrganisationIdPatch.RequestBody,
+      key: string,
+    ) =>
+      write<Organisations.ChangeOrganisationOrganisationsOrganisationIdPatch.ResponseBody>(
+        "PATCH",
+        `/organisations/${id(organisationId)}`,
+        key,
+        body,
+      ),
+    members: (
+      organisationId: string,
+      query: Organisations.ListMembersOrganisationsOrganisationIdMembersGet.RequestQuery,
+      signal: AbortSignal,
+    ) =>
+      read<Organisations.ListMembersOrganisationsOrganisationIdMembersGet.ResponseBody>(
+        `/organisations/${id(organisationId)}/members`,
+        signal,
+        { ...query },
+      ),
+    inviteMember: (
+      organisationId: string,
+      body: Organisations.InviteMemberOrganisationsOrganisationIdMembersPost.RequestBody,
+      key: string,
+    ) =>
+      write<Organisations.InviteMemberOrganisationsOrganisationIdMembersPost.ResponseBody>(
+        "POST",
+        `/organisations/${id(organisationId)}/members`,
+        key,
+        body,
+      ),
+    changeMemberRole: (
+      organisationId: string,
+      memberId: string,
+      body: Organisations.ChangeMemberRoleOrganisationsOrganisationIdMembersMemberIdRolePut.RequestBody,
+      key: string,
+    ) =>
+      write<Organisations.ChangeMemberRoleOrganisationsOrganisationIdMembersMemberIdRolePut.ResponseBody>(
+        "PUT",
+        `/organisations/${id(organisationId)}/members/${id(memberId)}/role`,
+        key,
+        body,
+      ),
+    removeMember: (
+      organisationId: string,
+      memberId: string,
+      body: Organisations.RemoveMemberOrganisationsOrganisationIdMembersMemberIdRemovePost.RequestBody,
+      key: string,
+    ) =>
+      write<Organisations.RemoveMemberOrganisationsOrganisationIdMembersMemberIdRemovePost.ResponseBody>(
+        "POST",
+        `/organisations/${id(organisationId)}/members/${id(memberId)}/remove`,
+        key,
+        body,
       ),
 
     recipient: (recipientId: string, signal: AbortSignal) =>
