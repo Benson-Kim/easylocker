@@ -308,6 +308,9 @@ export function Tag(props: {
   );
 }
 
+/** The longest word that names a fact in Swahili stays in one piece. */
+const FACT_NAME = 130;
+
 /** Names on the left and facts on the right, or one over the other when the words are large. */
 export function Facts(props: { readonly rows: readonly (readonly [string, string] | null)[] }) {
   const isLarge = useTextScale() > 1.3;
@@ -322,7 +325,7 @@ export function Facts(props: { readonly rows: readonly (readonly [string, string
             accessible
             style={{ flexDirection: isLarge ? "column" : "row", gap: isLarge ? 0 : space.sm }}
           >
-            <Words tint={color.textSecondary} style={isLarge ? undefined : { width: 108 }}>
+            <Words tint={color.textSecondary} style={isLarge ? undefined : { width: FACT_NAME }}>
               {row[0]}
             </Words>
             <Words kind="strong" style={isLarge ? undefined : { flex: 1 }}>

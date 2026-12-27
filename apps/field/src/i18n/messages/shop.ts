@@ -40,7 +40,7 @@ export const shop = {
   "duty.name": m("Records carry your name", "Rekodi zina jina lako"),
   "duty.name.line": m(
     "So change it when you change over. Records that wait to be sent stay safe.",
-    "Kwa hiyo badilisha mnapobadilishana. Rekodi zinazosubiri kutumwa ziko salama.",
+    "Kwa hiyo libadilishe zamu ikibadilika. Rekodi zinazosubiri kutumwa ziko salama.",
   ),
   "duty.offline": m("New people need network", "Watu wapya wanahitaji mtandao"),
   "duty.offline.line": m(

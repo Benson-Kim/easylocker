@@ -59,6 +59,13 @@ export interface ScreenProps {
   readonly isHelp?: boolean;
 }
 
+/** Four names share the width of the phone, and a longer one gets more of it. */
+const LONG_LABEL = 9;
+
+/** Beside the initials, Help and the bell there is little room, and a long word would be cut. */
+const tabTitle = (title: string) =>
+  Math.max(...title.split(" ").map(({ length }) => length)) > LONG_LABEL ? 1.1 : 1.4;
+
 const underlined = { textDecorationLine: "underline" } as const;
 
 const MOST_FOR_BUTTONS = 0.4;
@@ -130,7 +137,12 @@ export function Screen(props: ScreenProps) {
           </View>
         )}
         <View style={{ flex: 1 }}>
-          <Words kind="strong" tint={color.onDark} isHeading={!tab} most={1.4}>
+          <Words
+            kind="strong"
+            tint={color.onDark}
+            isHeading={!tab}
+            most={tab ? tabTitle(title) : 1.4}
+          >
             {title}
           </Words>
           {step ? (
@@ -294,9 +306,6 @@ export function SyncLine(props: { readonly words: SyncWords; readonly onPress: (
   );
 }
 
-/** Four names share the width of the phone, and a longer one would run into the next. */
-const LONG_LABEL = 8;
-
 function BottomNav(props: { readonly current: Tab; readonly onOpen: (tab: Tab) => void }) {
   const { t } = useText();
   const { tabs = riderTabs } = Shell.use();
@@ -320,7 +329,9 @@ function BottomNav(props: { readonly current: Tab; readonly onOpen: (tab: Tab) =
             accessibilityState={{ selected: isCurrent }}
             onPress={() => props.onOpen(tab)}
             style={{
-              flex: 1,
+              flexGrow: 1,
+              flexShrink: 1,
+              minWidth: 72,
               minHeight: 64,
               alignItems: "center",
               justifyContent: "center",

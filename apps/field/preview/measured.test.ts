@@ -76,6 +76,28 @@ function problemsOf(page: Page): Promise<readonly string[]> {
         found.push(`out of reach: ${words(item)}`);
       }
     }
+    for (const tab of document.querySelectorAll("[role=tab]")) {
+      const name = document.createRange();
+      name.selectNodeContents(tab);
+      const spans = [...name.getClientRects()].filter(({ width }) => width > 0);
+      const box = tab.getBoundingClientRect();
+      if (spans.some(({ left, right }) => left < box.left - 0.5 || right > box.right + 0.5)) {
+        found.push(`runs into the next one: ${words(tab)}`);
+      }
+    }
+    const texts = document.createTreeWalker(
+      document.querySelector("#root") ?? document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+      for (const { 0: word, index } of (text.nodeValue ?? "").matchAll(/\p{L}{4,}/gu)) {
+        const span = document.createRange();
+        span.setStart(text, index);
+        span.setEnd(text, index + word.length);
+        const lines = new Set([...span.getClientRects()].map(({ top }) => Math.round(top)));
+        if (lines.size > 1) found.push(`cut in two: ${word}`);
+      }
+    }
     const areas = [...document.querySelectorAll("#root *")].filter((item) =>
       /auto|scroll/.test(getComputedStyle(item).overflowY),
     );
@@ -161,5 +183,5 @@ describe.skipIf(cannotMeasure)("measured in a browser", () => {
     }
     expect(names?.length).toBeGreaterThan(200);
     expect(problems).toEqual([]);
-  }, 120_000);
+  }, 300_000);
 });
