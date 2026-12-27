@@ -212,6 +212,7 @@ describe("documents, once the server takes them", () => {
     expect(await screen.findByText("Too dark to read.")).toBeTruthy();
     expect(button("Send the new document")).toHaveProperty("disabled", true);
     await choose("National ID, back", "new.png");
+    await waitFor(() => expect(button("Send the new document")).toHaveProperty("disabled", false));
     port.read.mockResolvedValue(registration());
     await press(button("Send the new document"));
     expect(sendDocument).toHaveBeenCalledTimes(1);

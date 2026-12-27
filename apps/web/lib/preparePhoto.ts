@@ -12,12 +12,29 @@ export interface PreparedPhoto {
 
 /** What drawing needs from the browser. */
 export interface Drawing {
-  open: (file: File) => Promise<{ width: number; height: number; close?: () => void }>;
+  open: (file: File) => Promise<{ width: number; height: number }>;
   draw: (picture: unknown, width: number, height: number) => HTMLCanvasElement;
 }
 
+/**
+ * An image tag turns a photo the right way up. Safari's `createImageBitmap` forgets to when it is
+ * given a file. The picture comes as `data:`, because the content policy lets in no `blob:`.
+ */
+async function openedByTag(file: File): Promise<HTMLImageElement> {
+  const reader = new FileReader();
+  const source = new Promise<string>((resolve, reject) => {
+    reader.onerror = reject;
+    reader.onload = () => resolve(String(reader.result));
+  });
+  reader.readAsDataURL(file);
+  const picture = new Image();
+  picture.src = await source;
+  await picture.decode();
+  return picture;
+}
+
 const browser: Drawing = {
-  open: (file) => createImageBitmap(file),
+  open: openedByTag,
   draw: (picture, width, height) => {
     const canvas = document.createElement("canvas");
     Object.assign(canvas, { width, height });
@@ -26,7 +43,7 @@ const browser: Drawing = {
     context.fillStyle = "white";
     context.fillRect(0, 0, width, height);
     context.imageSmoothingQuality = "high";
-    context.drawImage(picture as ImageBitmap, 0, 0, width, height);
+    context.drawImage(picture as HTMLImageElement, 0, 0, width, height);
     return canvas;
   },
 };
@@ -53,7 +70,6 @@ export async function preparePhoto(file: File, drawing: Drawing = browser): Prom
     };
     const preview = at(PREVIEW_SIDE).toDataURL(TYPE, QUALITY);
     const blob = await blobOf(at(LONGEST_SIDE));
-    picture.close?.();
     if (!blob || blob.size >= file.size) return { file, preview };
     const name = `${file.name.replace(/\.[^.]+$/, "")}.jpg`;
     const { lastModified } = file;

@@ -170,9 +170,9 @@ describe("reporting", () => {
     const input = document.querySelector('input[aria-label="Photos: Choose a file"]');
     const file = new File(["x"], "bag.png", { type: "image/png" });
     await act(async () => void fireEvent.change(input as Element, { target: { files: [file] } }));
+    expect(await screen.findByRole("button", { name: "Remove bag.png" })).toBeTruthy();
     await press(button("Check again"));
     expect(port.report.mock.calls[2]?.[1]).not.toBe(first?.[1]);
-    expect(button("Remove bag.png")).toBeTruthy();
   });
 
   test("without a network it is not sent, and says so", async () => {
