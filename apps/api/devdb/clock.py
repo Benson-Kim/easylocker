@@ -12,3 +12,8 @@ class FrozenClock:
 
     def advance(self, by: timedelta) -> None:
         self._now += by
+
+
+def moment(text: str) -> datetime:
+    """A time as an answer writes it."""
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))

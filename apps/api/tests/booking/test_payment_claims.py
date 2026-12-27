@@ -7,6 +7,7 @@ from threading import Barrier
 from uuid import uuid4
 
 import pytest
+from devdb.clock import moment
 from devdb.identity import done, refusal
 
 from app.features.pay_on_delivery.adapters import LoggedPaymentNotices
@@ -29,7 +30,7 @@ def status_of(counter, parcel) -> str:
 
 def deadline(counter, parcel) -> tuple[datetime, str | None]:
     found = done(counter.seller.get(f"/parcels/{parcel}"))
-    return datetime.fromisoformat(found["pickup_deadline"]), found["deadline_paused_since"]
+    return moment(found["pickup_deadline"]), found["deadline_paused_since"]
 
 
 def test_from_the_booking_to_the_delivery_with_the_sellers_confirmation(counter) -> None:
@@ -137,7 +138,7 @@ def test_the_first_claim_counts_and_the_time_is_the_servers(counter) -> None:
     counter.clock.advance(timedelta(hours=6))
     assert counter.send(first) == [APPLIED]
     heard = counter.payment(parcel)
-    assert datetime.fromisoformat(heard["claimed_at"]) == counter.clock.now()
+    assert moment(heard["claimed_at"]) == counter.clock.now()
     counter.clock.advance(timedelta(minutes=1))
 
     assert counter.send(first, counter.claiming(parcel)) == [("DUPLICATE", None), APPLIED]
@@ -405,18 +406,18 @@ def test_a_seller_who_is_never_reached_does_not_hold_the_parcel_for_ever(counter
     ends, _ = deadline(counter, parcel)
     counter.after(hours=24)
     counter.after(days=6, hours=23)
+    counter.seller = counter.market.service.sign_in_again(counter.seller)
     assert counter.expire() == 0
     assert deadline(counter, parcel)[1] is not None
     counter.messages()
 
     assert counter.after(hours=1) == 1
-    counter.seller = counter.market.service.sign_in_again(counter.seller)
 
     [notice] = counter.messages()
     assert (notice.wait_is_over, notice.status.value) == (True, "CLAIMED_PAID")
     goes_on_until, paused_since = deadline(counter, parcel)
     assert paused_since is None
-    assert goes_on_until > ends + timedelta(days=7)
+    assert goes_on_until == ends + timedelta(days=7)
     assert counter.send(counter.releasing(parcel)) == [REFUSED]
     counter.clock.advance(goes_on_until - counter.clock.now())
     assert counter.expire() == 1

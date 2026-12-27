@@ -47,13 +47,11 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `READY`, `IN_TRANSIT`, `AT_HUB`, `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `assign_leg`, `reassign_leg`, `fail_leg` | See section 2 | same | Job handler, dispatcher | `LegAssigned`, `LegReplaced` |
 | any non-terminal | `decide_claim` | Claim approved as lost or damaged | `LOST` or `DAMAGED` | Claim approvers | `ParcelLost`, `ParcelDamaged` |
 
-A failed visit has one of these reasons:
+A failed visit has a reason:
 
-| Reason | Uses up a try |
-|---|---|
-| `NOT_FOUND`, `NOT_ANSWERING`, `CLOSED`, `REFUSED` | Yes. After `REFUSED` the seller can have it back at once |
-| `UNSAFE` | No |
-| `PAYMENT_NOT_ANSWERED` | No, when the recipient said before that they paid. Else yes |
+- `NOT_FOUND`, `NOT_ANSWERING`, `CLOSED` and `REFUSED` use up a try. After `REFUSED` the seller can have it back at once.
+- `UNSAFE` does not.
+- `PAYMENT_NOT_ANSWERED` does not, when the recipient said before that they paid. Else it does.
 
 `delivery.attempt_limit` (3) tries are all. Visits less than `delivery.hours_between_attempts` (4) apart are one visit. Visits that used up no try are counted apart (`uncounted_visits`). After as many of them our staff may send the parcel back; the seller cannot, because nothing says that the recipient failed.
 

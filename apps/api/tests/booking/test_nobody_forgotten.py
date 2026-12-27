@@ -4,6 +4,7 @@ ends by itself when it is over, and comes back when it is not."""
 from datetime import datetime, timedelta
 
 import pytest
+from devdb.clock import moment
 from devdb.identity import done
 from devdb.road import another_code
 
@@ -28,7 +29,7 @@ def replace_code(trip, person, parcel):
 
 
 def ends(trip, parcel) -> datetime:
-    return datetime.fromisoformat(trip.road.parcel(parcel)["pickup_deadline"])
+    return moment(trip.road.parcel(parcel)["pickup_deadline"])
 
 
 def test_a_locked_code_reaches_the_buyer_and_support_within_the_hour(trip, desk) -> None:
@@ -36,7 +37,7 @@ def test_a_locked_code_reaches_the_buyer_and_support_within_the_hour(trip, desk)
 
     assert trip.road.inbox.locked == [parcel]
     task = desk.found(parcel, "code_locked")
-    due = datetime.fromisoformat(task["due_at"])
+    due = moment(task["due_at"])
     assert due == trip.clock.now() + timedelta(hours=1)
     trip.shop.sync()
     trip.road.work()
