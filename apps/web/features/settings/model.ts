@@ -3,7 +3,7 @@ import type { Words } from "../../components/staff/words";
 import { formatMoney } from "../../lib/format/values";
 import { hasMessage } from "../../lib/i18n/translate";
 import { settingHref } from "../../lib/navigation/staffPaths";
-import type { PastValue, Setting, SettingValue } from "./port";
+import type { PastValue, Setting, SettingDetails, SettingValue } from "./port";
 
 const OPENING_HOURS = new Set(["pickup.staffed_window_hours", "pickup.minimum_notice_hours"]);
 const UNITS = ["hours", "minutes", "seconds", "days"] as const;
@@ -15,7 +15,10 @@ export function unitOf(name: string): Unit | null {
   return UNITS.find((unit) => name.endsWith(`_${unit}`)) ?? null;
 }
 
-export function settingName({ name, description }: Setting, { t }: Pick<Words, "t">): string {
+export function settingName(
+  { name, description }: Pick<Setting, "name" | "description">,
+  { t }: Pick<Words, "t">,
+): string {
   const key = `setting.name.${name}`;
   return hasMessage(key) ? t(key) : description;
 }
@@ -67,9 +70,19 @@ const GROUPS = {
   payment: "money",
   custody: "records",
   locations: "places",
-  approvals: "places",
+  approvals: "people",
+  staff: "people",
 } as const;
-const ORDER = ["collect", "codes", "sellers", "money", "records", "places", "rest"] as const;
+const ORDER = [
+  "collect",
+  "codes",
+  "sellers",
+  "money",
+  "records",
+  "places",
+  "people",
+  "rest",
+] as const;
 
 /** In groups that people look in. A setting this page has never heard of comes last, not away. */
 export function grouped(settings: readonly Setting[]) {
@@ -120,4 +133,10 @@ export function settingsHref(placeId: string | null): string {
 export function oneSettingHref(name: string, placeId: string | null): string {
   const path = settingHref(name);
   return placeId === null ? path : `${path}?place=${encodeURIComponent(placeId)}`;
+}
+
+/** Differs once a change was made or asked for. Null when a waiting one could not be looked for. */
+export function changeMark({ version, waiting }: SettingDetails): number | null {
+  if (waiting === "unread") return null;
+  return waiting ? -1 - version : version;
 }

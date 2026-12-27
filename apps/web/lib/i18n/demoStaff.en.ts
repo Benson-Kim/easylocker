@@ -162,4 +162,13 @@ export const demoStaffEn = {
   "demo.staff.setTakeBack": "About to take the plan back",
   "demo.staff.setWrong": "A number that is not possible",
   "demo.staff.setNoHistory": "The earlier values could not be read",
+  "demo.staff.setTwoAsk": "Two people: what will happen",
+  "demo.staff.setTwoAsked": "Two people: just asked",
+  "demo.staff.setWaiting": "A change waits for a second person",
+  "demo.staff.setAskedFirst": "Someone asked first",
+  "demo.staff.settingsToChange": "Settings to change",
+  "demo.staff.forYouSetting": "A setting, for you",
+  "demo.staff.settingTenfold": "A setting, ten times the value",
+  "demo.staff.settingAsk": "A setting: what will happen",
+  "demo.staff.settingAskerLeft": "Whoever asked has left",
 } as const;

@@ -60,7 +60,19 @@ const fetched = vi.fn<typeof fetch>(async (input, init) => {
               ...{ decided_by: null, decided_at: null, used_at: null },
             })),
           }
-        : { as_of, items: [], next_cursor: null, pay_on_delivery_available: false };
+        : path === "/setting-requests"
+          ? {
+              as_of,
+              next_cursor: null,
+              items: [ME, COLLEAGUE].map((requested_by, index) => ({
+                ...{ id: `s-${index}`, version: 1, name: "grants.max_tries", value: 6 },
+                ...{ organisation_id: null, location_id: null, setting_version: 0 },
+                ...{ effective_from: null, reason: "r", status: "open", requested_by },
+                ...{ created_at: as_of, expires_at: "2100-01-01T00:00:00Z" },
+                ...{ decided_by: null, decided_at: null },
+              })),
+            }
+          : { as_of, items: [], next_cursor: null, pay_on_delivery_available: false };
   return new Response(JSON.stringify(answer), { status: 200 });
 });
 
@@ -97,6 +109,15 @@ describe("our own staff in the portal", () => {
       "Devices",
       "Notifications",
     ]);
+  });
+
+  test("an administrator answers about settings, and is asked nothing about parcels", async () => {
+    permissions = samplePermissions.system_admin;
+    await open(createElement(ApprovalsPage, { query: {} }));
+    expect(await screen.findAllByText("Change “Wrong tries that lock one code”")).toHaveLength(2);
+    expect(screen.queryByText("About what")).toBeNull();
+    expect((await screen.findAllByText("1 waits for you")).length).toBeGreaterThan(0);
+    expect(asked.filter((path) => /^\/(approvals|activation-requests)/.test(path))).toEqual([]);
   });
 
   test("the first page of someone at the operator is the first of their menu", async () => {

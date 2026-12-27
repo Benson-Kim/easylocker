@@ -17,6 +17,8 @@ export interface Setting {
   canDiffer: boolean;
   /** False when no part of the service reads it. */
   isUsed: boolean;
+  /** Whether a change waits until a colleague agrees. */
+  needsTwo: boolean;
 }
 
 export interface SettingsList {
@@ -35,6 +37,20 @@ export interface PastValue {
   by: string;
   savedAt: number;
   reason: string | null;
+  /** Whoever agreed to it. Null when one person was enough. */
+  approvedBy: string | null;
+}
+
+/** A change that somebody asked for and nobody has answered. */
+export interface WaitingChange {
+  id: string;
+  value: SettingValue;
+  /** Null for as soon as somebody agrees. */
+  from: number | null;
+  reason: string;
+  by: string;
+  askedAt: number;
+  endsAt: number;
 }
 
 export interface SettingDetails extends Setting {
@@ -45,6 +61,10 @@ export interface SettingDetails extends Setting {
   placeName: string | null;
   /** Newest first. Null when they could not be read. */
   history: { items: readonly PastValue[]; hasMore: boolean } | null;
+  /** Whether the server keeps the reason for a change. */
+  keepsReason: boolean;
+  /** Null when none waits, or when this setting needs one person only. */
+  waiting: WaitingChange | "unread" | null;
 }
 
 export interface SettingChange {
@@ -54,6 +74,9 @@ export interface SettingChange {
   value: SettingValue;
   /** Null for at once. */
   from: number | null;
+  reason: string | null;
+  /** Asks a colleague instead of changing it. */
+  needsTwo: boolean;
 }
 
 /** Every call rejects with ApiFailure. */

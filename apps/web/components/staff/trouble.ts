@@ -32,6 +32,8 @@ const MOVED_ON: ReadonlySet<string> = new Set<KnownRefusal>([
   "device_revoked",
   "location_status",
   "not_possible_in_this_state",
+  "setting_already_requested",
+  "one_is_enough",
 ]);
 
 export function troubleOf(

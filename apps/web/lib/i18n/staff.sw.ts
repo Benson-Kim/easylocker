@@ -93,7 +93,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.noPart.back": "Rudi",
   "staff.refused.second_person_needed.title": "Mtu mwingine lazima ajibu",
   "staff.refused.second_person_needed.body":
-    "Wewe ndiye uliyeomba, kwa hiyo huwezi pia kuidhinisha.",
+    "Hili linahitaji watu wawili, na huwezi kuwa wote wawili. Hakuna kilichobadilika.",
   "staff.refused.request_closed.title": "Mtu ameshajibu hili",
   "staff.refused.request_closed.body": "Jibu lako halikuhifadhiwa. Ukurasa sasa unaonyesha lao.",
   "staff.refused.approval_expired.title": "Muda wa hili umeisha",
@@ -554,8 +554,8 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "approvals.intro":
     "Mtu ameomba hatua inayohitaji watu wawili. Hakuna njia ya kujibu kadhaa kwa pamoja.",
   "approvals.group": "Kuhusu nini",
-  "approvals.group.parcels": "Vifurushi na misimbo",
-  "approvals.group.places": "Kufungua mahali",
+  "approvals.group.parcels": "Vifurushi",
+  "approvals.group.places": "Mahali",
   "approvals.view": "Maombi gani",
   "approvals.view.open": "Yanayosubiri",
   "approvals.view.approved": "Yaliyoidhinishwa",
@@ -1363,4 +1363,67 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.back.part":
     "Sehemu yenye nambari ndefu haikuhifadhiwa, kwa sababu inaweza kuwa msimbo au nambari ya mtu.",
   "staff.back.wrote": "Ulikuwa umeandika:",
+  "approvals.group.settings": "Mipangilio",
+  "approvals.about.change_setting": "Kubadilisha mpangilio",
+  "approvals.about.change_named": "Kubadilisha “{name}”",
+  "approval.approve.title.change_setting": "Ukubali badiliko hili?",
+  "approval.approve.change.change_setting": "Mpangilio unabadilika.",
+  "approval.approve.stay.change_setting":
+    "Thamani ya awali inabaki kwenye orodha, na majina yenu wawili yanakaa kando ya mpya.",
+  "approval.off.changedSetting":
+    "Mpangilio ulibadilishwa baada ya ombi hili, kwa hiyo hakuna anayeweza kuliidhinisha. Likatae, kisha linaweza kuombwa tena.",
+  "approval.setting.tenfold": "Muulize aliyeomba nambari hii ina maana gani, kabla ya kukubali.",
+  "approval.setting.open": "Fungua mpangilio na thamani zote hadi sasa",
+  "settings.group.people": "Watu wawili na kuingia",
+  "setting.name.grants.hand_on_minutes":
+    "Msimbo wa mwendeshaji wa kupokea vifurushi kutoka kwa mwenzake unatumika kwa muda gani",
+  "setting.name.grants.locked_answer_minutes":
+    "Huduma kwa wateja wapige simu baada ya muda gani msimbo ukifungwa",
+  "setting.name.grants.locked_holds_hours":
+    "Msimbo uliofungwa unasogeza mwisho wa kuchukua kwa muda gani",
+  "setting.name.staff.fresh_minutes":
+    "Kuingia kuwe kwa karibuni kiasi gani kwa hatua zenye nguvu zaidi",
+  "setting.name.staff.idle_minutes":
+    "Wafanyakazi wanabaki wameingia kwa muda gani bila kufanya chochote",
+  "setting.reason.needed": "Kwa nini? Mwenzako anasoma hili kabla ya kukubali",
+  "setting.reason.optional": "Kwa nini? Unaweza kuacha wazi",
+  "setting.ask": "Mwombe mwenzako",
+  "setting.ask.two":
+    "Mpangilio huu unahitaji watu wawili. Msimamizi mkuu mwingine, au mtu wa uendeshaji, lazima akubali.",
+  "setting.ask.title": "Uombe badiliko hili?",
+  "setting.ask.now": "Mwenzako akikubali, huduma inafanya kazi na {next}.",
+  "setting.ask.later":
+    "Mwenzako akikubali kabla ya hapo, huduma inafanya kazi na {next} kuanzia {date}.",
+  "setting.ask.stay": "{before} inabaki hadi mwenzako akubali.",
+  "setting.ask.told":
+    "Hakuna anayepata ujumbe. Mwambie mwenzako kuwa hili linasubiri kwenye Idhini.",
+  "setting.ask.done.title": "Umeomba. Bado hakuna kilichobadilika",
+  "setting.ask.done.body":
+    "Mwambie msimamizi mkuu mwingine, au mtu wa uendeshaji, kuwa hili linasubiri kwenye Idhini.",
+  "setting.start.agreed": "Mara tu mtu akikubali",
+  "setting.takeBack.ask":
+    "Mwenzako akikubali, hakuna kinachobadilika tarehe {date}: {value} inabaki.",
+  "setting.takeBack.askStay": "Mpango unabaki ulivyo hadi mwenzako akubali.",
+  "setting.waiting.title": "Badiliko linamsubiri mtu wa pili",
+  "setting.waiting.asked": "Iliyoombwa",
+  "setting.waiting.ends": "Linaweza kujibiwa hadi",
+  "setting.waiting.yours":
+    "Hakuna kinachobadilika hadi mtu mwingine akubali. Hadi hapo hakuna anayeweza kuomba badiliko lingine hapa. Unaweza kuondoa lako.",
+  "setting.waiting.theirs":
+    "Hakuna kinachobadilika hadi mtu mwingine akubali. Hadi hapo hakuna anayeweza kuomba badiliko lingine hapa.",
+  "setting.waiting.look": "Angalia ombi lako",
+  "setting.waiting.answer": "Liangalie na ujibu",
+  "setting.waiting.unread":
+    "Hatukuweza kuona kama kuna badiliko linalosubiri tayari. Kama lipo, lako litakataliwa na hakuna kitakachotokea.",
+  "setting.history.agreedBy": "{who} alikubali",
+  "setting.history.agreedByYou": "Ulikubali",
+  "staff.refused.setting_already_requested.title": "Mtu ameshaomba kubadilisha hili",
+  "staff.refused.setting_already_requested.body":
+    "Jibu lake kwanza kwenye Idhini. Ukurasa sasa unalionyesha.",
+  "staff.refused.one_is_enough.title": "Hili halihitaji tena mtu wa pili",
+  "staff.refused.one_is_enough.body":
+    "Hakuna kilichobadilika. Fungua ukurasa tena na uhifadhi moja kwa moja.",
+  "staff.refused.asker_left.title": "Aliyeomba hafanyi kazi hapa tena",
+  "staff.refused.asker_left.body":
+    "Ombi lake haliwezi kuhesabiwa. Likatae, na mtu mwingine anaweza kuomba tena.",
 };

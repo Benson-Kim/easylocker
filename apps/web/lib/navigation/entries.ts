@@ -79,6 +79,7 @@ export const menuEntries = [
   { page: "parcels", permission: "parcels.read" },
   { page: "places", permission: "locations.read" },
   { page: "approvals", permission: "approvals.decide" },
+  { page: "approvals", permission: "settings.manage" },
   { page: "sellers", permission: "organisations.review" },
   { page: "devices", permission: "devices.read", also: "approvals.decide" },
   { page: "book", permission: "parcels.book" },

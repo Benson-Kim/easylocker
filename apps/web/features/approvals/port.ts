@@ -1,23 +1,27 @@
 import type { ProblemDetails } from "../problems/port";
+import type { SettingValue } from "../settings/port";
 import type { ParcelStory } from "../staff-parcel/port";
 
 export const REQUEST_STATUSES = ["open", "approved", "used", "declined", "lapsed"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
-/** What two people agree to. Opening a place is asked for elsewhere on the server. */
+/** What two people agree to. Places and settings are asked for elsewhere on the server. */
 export type RequestAbout =
   | "extra_code"
   | "take_custody"
   | "accept_hand_over"
   | "open_place"
+  | "change_setting"
   /** One that a newer server has and this page cannot judge. */
   | "unknownStep";
-/** The two kinds of requests that the server lists apart. */
-export type RequestGroup = "parcels" | "places";
+/** The kinds of requests that the server lists apart. */
+export const REQUEST_GROUPS = ["parcels", "places", "settings"] as const;
+export type RequestGroup = (typeof REQUEST_GROUPS)[number];
 
 export interface Request {
   id: string;
   version: number;
   about: RequestAbout;
+  /** The id of what it is about, or the server's name of a setting. */
   subjectId: string;
   /** Only a place has a name here. */
   subjectName: string | null;
@@ -48,6 +52,18 @@ export interface PlaceFacts {
   terms: { maxParcels: number; maxDays: number } | null;
 }
 
+/** The value for everywhere, as it is and as it would be. */
+export interface SettingFacts {
+  name: string;
+  description: string;
+  kind: string;
+  currency: string | null;
+  before: SettingValue;
+  after: SettingValue;
+  /** Null for as soon as it is approved. */
+  from: number | null;
+}
+
 /**
  * What the answer has to rest on. The server names only the id of a code, so the parcel is taken from
  * what the asker wrote and believed only once that parcel turns out to have this very code.
@@ -56,6 +72,7 @@ export type Evidence =
   | { kind: "parcel"; story: ParcelStory }
   | { kind: "problem"; problem: ProblemDetails; story: ParcelStory | null }
   | { kind: "place"; place: PlaceFacts }
+  | { kind: "setting"; setting: SettingFacts }
   | { kind: "notShown" }
   | { kind: "notNamed" }
   | { kind: "otherParcel" }

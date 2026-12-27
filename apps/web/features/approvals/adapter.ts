@@ -1,10 +1,18 @@
 import { parseTrackingNumber } from "@easylocker/rules";
 
 import type { ApiClient } from "../../lib/api/client";
-import { type StaffApi, staffApi } from "../../lib/api/staffApi";
+import { type PageQuery, type StaffApi, staffApi } from "../../lib/api/staffApi";
 import type { ProblemsPort } from "../problems/port";
 import { parcelStory, type StoryReader } from "../staff-parcel/adapter";
-import type { ApprovalsPort, Evidence, PlaceFacts, Request } from "./port";
+import type {
+  ApprovalsPort,
+  Evidence,
+  PlaceFacts,
+  Request,
+  RequestDetails,
+  RequestPage,
+  SettingFacts,
+} from "./port";
 
 const PAGE_SIZE = 50;
 const ABOUT = ["extra_code", "take_custody", "accept_hand_over"] as const;
@@ -54,7 +62,36 @@ function fromOpening(item: OpeningDto): Request {
   };
 }
 
+type SettingAskedDto = Awaited<ReturnType<StaffApi["settingRequests"]>>["items"][number];
+
+function fromSetting(item: SettingAskedDto): Request {
+  return {
+    id: item.id,
+    version: item.version,
+    about: "change_setting",
+    subjectId: item.name,
+    subjectName: null,
+    reason: item.reason,
+    status: item.status,
+    askedBy: item.requested_by,
+    askedAt: Date.parse(item.created_at),
+    endsAt: Date.parse(item.expires_at),
+    answeredBy: item.decided_by,
+    answeredAt: instant(item.decided_at),
+    usedAt: null,
+    stillApplies: true,
+    missing: [],
+  };
+}
+
 const NUMBER = /\d(?:[ \u00a0-]?\d){12}/g;
+
+type RequestQuery = PageQuery & { status: string };
+
+const paged = (
+  page: { as_of: string; next_cursor: string | null },
+  requests: readonly Request[],
+): RequestPage => ({ asOf: Date.parse(page.as_of), requests, nextCursor: page.next_cursor });
 
 /** The parcel numbers somebody wrote in a reason. */
 export function parcelNumbersIn(text: string): string[] {
@@ -125,6 +162,36 @@ export function approvalsAdapter(
     return { kind: "place", place: facts };
   }
 
+  /** The setting as it is now, and whether it is still the one that the asker saw. */
+  async function settingRequest(id: string, signal: AbortSignal): Promise<RequestDetails> {
+    const asked = await staff.settingRequest(id, signal);
+    const request = fromSetting(asked);
+    const asOf = Date.parse(asked.as_of);
+    if (asked.organisation_id !== null || asked.location_id !== null) {
+      return { ...request, asOf, evidence: { kind: "notShown" } };
+    }
+    const [setting, currency] = await Promise.all([
+      orNull(staff.setting(asked.name, {}, signal), signal),
+      orNull(staff.setting("pricing.currency", {}, signal), signal),
+    ]);
+    if (!setting) return { ...request, asOf, evidence: { kind: "unread" } };
+    const facts: SettingFacts = {
+      name: setting.name,
+      description: setting.description,
+      kind: setting.kind,
+      currency: typeof currency?.value === "string" ? currency.value : null,
+      before: setting.value,
+      after: asked.value,
+      from: instant(asked.effective_from),
+    };
+    return {
+      ...request,
+      asOf,
+      stillApplies: asked.status !== "open" || setting.version === asked.setting_version,
+      evidence: { kind: "setting", setting: facts },
+    };
+  }
+
   async function evidenceFor(request: Request, signal: AbortSignal): Promise<Evidence> {
     if (request.about === "open_place") return placeFacts(request.subjectId, signal);
     if (request.about === "unknownStep") return { kind: "notShown" };
@@ -134,35 +201,41 @@ export function approvalsAdapter(
     return story ? { kind: "parcel", story } : { kind: "unread" };
   }
 
-  return {
-    list: async ({ group, status }, cursor, signal) => {
-      const query = { status, limit: PAGE_SIZE, cursor };
-      const page =
-        group === "places"
-          ? await staff.openings(query, signal).then((one) => ({
-              ...one,
-              items: one.items.map(fromOpening),
-            }))
-          : await staff.approvals(query, signal).then((one) => ({
-              ...one,
-              items: one.items.map(fromApproval),
-            }));
-      return { asOf: Date.parse(page.as_of), requests: page.items, nextCursor: page.next_cursor };
+  const calls = {
+    parcels: {
+      list: (query: RequestQuery, signal: AbortSignal) =>
+        staff.approvals(query, signal).then((page) => paged(page, page.items.map(fromApproval))),
+      approve: staff.approve,
+      decline: staff.decline,
     },
+    places: {
+      list: (query: RequestQuery, signal: AbortSignal) =>
+        staff.openings(query, signal).then((page) => paged(page, page.items.map(fromOpening))),
+      approve: staff.approveOpening,
+      decline: staff.declineOpening,
+    },
+    settings: {
+      list: (query: RequestQuery, signal: AbortSignal) =>
+        staff
+          .settingRequests(query, signal)
+          .then((page) => paged(page, page.items.map(fromSetting))),
+      approve: staff.approveSetting,
+      decline: staff.declineSetting,
+    },
+  } as const;
+
+  return {
+    list: ({ group, status }, cursor, signal) =>
+      calls[group].list({ status, limit: PAGE_SIZE, cursor }, signal),
     load: async (group, id, signal) => {
+      if (group === "settings") return settingRequest(id, signal);
       const [request, asOf] =
         group === "places"
           ? await staff.opening(id, signal).then((one) => [fromOpening(one), one.as_of] as const)
           : await staff.approval(id, signal).then((one) => [fromApproval(one), one.as_of] as const);
       return { ...request, asOf: Date.parse(asOf), evidence: await evidenceFor(request, signal) };
     },
-    approve: (group, { id, version }, key) =>
-      group === "places"
-        ? staff.approveOpening(id, { version }, key)
-        : staff.approve(id, { version }, key),
-    decline: (group, { id, version }, key) =>
-      group === "places"
-        ? staff.declineOpening(id, { version }, key)
-        : staff.decline(id, { version }, key),
+    approve: (group, { id, version }, key) => calls[group].approve(id, { version }, key),
+    decline: (group, { id, version }, key) => calls[group].decline(id, { version }, key),
   };
 }

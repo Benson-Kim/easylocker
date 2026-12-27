@@ -71,6 +71,13 @@ export function History({ setting, onTakeBack }: HistoryProps) {
                   ? t("setting.history.byYou", { when })
                   : t("setting.history.by", { when, who: shortId(one.by) })}
               </span>
+              {one.approvedBy ? (
+                <span className={styles.quiet}>
+                  {isMe(one.approvedBy)
+                    ? t("setting.history.agreedByYou")
+                    : t("setting.history.agreedBy", { who: shortId(one.approvedBy) })}
+                </span>
+              ) : null}
               {one.reason ? <span>{one.reason}</span> : null}
               {isPlanned ? (
                 <ToneTag tone="attention" Icon={CalendarOutlined}>

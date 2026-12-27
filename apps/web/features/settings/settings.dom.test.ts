@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { ApiClient } from "../../lib/api/client";
 import { createTranslator } from "../../lib/i18n/translate";
-import { button, press, refused, setScreen, type } from "../../lib/testing/page";
-import { COLLEAGUE, staffElement, type StaffTesting } from "../../lib/testing/staff";
+import { button, lost, press, refused, setScreen, type } from "../../lib/testing/page";
+import { COLLEAGUE, ME, staffElement, type StaffTesting } from "../../lib/testing/staff";
 import { settingsAdapter } from "./adapter";
 import { found, grouped, plannedIn, typedValue, valueBefore, valueWords } from "./model";
-import type { PastValue, Setting, SettingDetails, SettingsPort } from "./port";
+import type { PastValue, Setting, SettingDetails, SettingsPort, WaitingChange } from "./port";
 import { SettingPage } from "./SettingPage";
 import { SettingsList } from "./SettingsList";
 
@@ -23,7 +23,7 @@ const DAY = 86_400_000;
 const hours: Setting = {
   ...{ name: "pickup.staffed_window_hours", description: "Opening hours.", kind: "whole_number" },
   ...{ least: 1, most: 720, value: 48, source: "platform", isPerPlace: true },
-  ...{ canDiffer: true, isUsed: true },
+  ...{ canDiffer: true, isUsed: true, needsTwo: false },
 };
 const limit: Setting = {
   ...{ ...hours, name: "grants.second_person_above_value", kind: "amount", value: "5000.00" },
@@ -31,13 +31,14 @@ const limit: Setting = {
 };
 const past = (revision: number, change: Partial<PastValue> = {}): PastValue => ({
   ...{ id: `r${revision}`, revision, value: 48, from: Date.now() - 90 * DAY },
-  ...{ by: COLLEAGUE, savedAt: Date.now() - 90 * DAY, reason: null },
+  ...{ by: COLLEAGUE, savedAt: Date.now() - 90 * DAY, reason: null, approvedBy: null },
   ...change,
 });
 const details: SettingDetails = {
   ...hours,
   ...{ asOf: Date.now(), version: 1, currency: "KES", placeName: null },
   history: { items: [past(1)], hasMore: false },
+  ...{ keepsReason: false, waiting: null },
 };
 const port = {
   list: vi.fn<SettingsPort["list"]>(),
@@ -79,7 +80,15 @@ describe("changing a setting", () => {
     port.change.mockResolvedValue(null);
     await press(dialog.getByRole("button", { name: "Save the new value" }));
     expect(port.change).toHaveBeenCalledExactlyOnceWith(
-      { name: hours.name, placeId: null, version: 1, value: 72, from: null },
+      {
+        name: hours.name,
+        placeId: null,
+        version: 1,
+        value: 72,
+        from: null,
+        reason: null,
+        needsTwo: false,
+      },
       expect.any(String),
     );
   });
@@ -148,6 +157,117 @@ describe("changing a setting", () => {
   });
 });
 
+describe("a change that takes two people", () => {
+  const two = {
+    ...limit,
+    needsTwo: true,
+    keepsReason: true,
+    history: { items: [], hasMore: false },
+  };
+  const waiting: WaitingChange = {
+    ...{ id: "asked", value: "7500.00", from: null, reason: "The lawyer’s advice", by: ME },
+    ...{ askedAt: Date.now(), endsAt: Date.now() + 3 * DAY },
+  };
+  const WHY = "Why? A colleague reads this before they agree";
+  const fill = () => {
+    type("New value, in KES", "7500");
+    type(WHY, "The lawyer’s advice");
+  };
+  const send = async () => press((await ask()).getByRole("button", { name: "Ask a colleague" }));
+
+  test("needs a reason, says that nothing changes yet, and asks", async () => {
+    await open(two);
+    type("New value, in KES", "7500");
+    await press(button("See what will happen"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Write the reason first.")).toBeTruthy();
+    fill();
+    const dialog = await ask();
+    expect(dialog.getByText(/^KES.5,000 stays until a colleague agrees\.$/)).toBeTruthy();
+    port.change.mockResolvedValue(null);
+    port.load.mockResolvedValue({ ...details, ...two, waiting });
+    await press(dialog.getByRole("button", { name: "Ask a colleague" }));
+    expect(port.change.mock.calls[0]?.[0]).toMatchObject({
+      ...{ value: "7500.00", reason: "The lawyer’s advice", needsTwo: true },
+    });
+    expect(await screen.findByText("You asked. Nothing has changed yet")).toBeTruthy();
+    expect(await screen.findByText("A change waits for a second person")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "See what will happen" })).toBeNull();
+  });
+
+  test("a waiting one leads to its request, and nothing else can be asked meanwhile", async () => {
+    const from = Date.parse("2099-02-01T00:00:00Z");
+    const items = [past(2, { value: "6000.00", from }), past(1, { value: "5000.00" })];
+    await open({
+      ...two,
+      waiting: { ...waiting, by: COLLEAGUE },
+      history: { items, hasMore: false },
+    });
+    expect(screen.getByRole("link", { name: "Look at it and answer" }).getAttribute("href")).toBe(
+      "/approvals/setting/asked",
+    );
+    expect(screen.queryByRole("button", { name: "Take the plan back" })).toBeNull();
+  });
+
+  test("taking a plan back is a change too, so it is asked for with a reason", async () => {
+    const from = Date.parse("2099-02-01T00:00:00Z");
+    const items = [past(2, { value: "6000.00", from }), past(1, { value: "5000.00" })];
+    await open({ ...two, version: 2, history: { items, hasMore: false } });
+    await press(button("Take the plan back"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Ask a colleague" }));
+    expect(port.change).not.toHaveBeenCalled();
+    fireEvent.change(dialog.getByLabelText(WHY), { target: { value: "Too early" } });
+    port.change.mockResolvedValue(null);
+    await press(dialog.getByRole("button", { name: "Ask a colleague" }));
+    expect(port.change.mock.calls[0]?.[0]).toMatchObject({
+      ...{ value: "5000.00", from, reason: "Too early", needsTwo: true },
+    });
+  });
+
+  test("someone who asked first is shown, and what was typed is not lost", async () => {
+    await open(two);
+    fill();
+    port.change.mockRejectedValueOnce(refused(409, "setting_already_requested"));
+    port.load.mockResolvedValue({ ...details, ...two, waiting: { ...waiting, by: COLLEAGUE } });
+    await send();
+    expect(await screen.findByText("Someone asked to change this already")).toBeTruthy();
+    expect(await screen.findByText("Look at it and answer")).toBeTruthy();
+    expect(port.change).toHaveBeenCalledTimes(1);
+  });
+
+  test("a lost answer is looked up by the request it would have made", async () => {
+    await open(two);
+    fill();
+    port.change.mockRejectedValueOnce(lost());
+    port.load.mockResolvedValue({ ...details, ...two, waiting });
+    await send();
+    await press(button("See what happened"));
+    expect(await screen.findByText("The record changed after you asked")).toBeTruthy();
+    expect(screen.getByText("Look at your request")).toBeTruthy();
+  });
+
+  test("a request that could not be looked for is said, not taken as none", async () => {
+    await open({ ...two, waiting: "unread" });
+    expect(screen.getByText(/^We could not see whether a change is waiting/)).toBeTruthy();
+    expect(button("See what will happen")).toBeTruthy();
+  });
+});
+
+test("where one person is enough, a reason may be given and is kept", async () => {
+  await open({ keepsReason: true });
+  type(NEW, "72");
+  type("Why? You may leave this empty", "ab");
+  await press(button("See what will happen"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  type("Why? You may leave this empty", "Shops asked for it");
+  port.change.mockResolvedValue(null);
+  await press((await ask()).getByRole("button", { name: "Save the new value" }));
+  expect(port.change.mock.calls[0]?.[0]).toMatchObject({
+    ...{ reason: "Shops asked for it", needsTwo: false },
+  });
+});
+
 describe("a planned change", () => {
   const from = Date.parse("2099-02-01T00:00:00Z");
   const items = [past(2, { value: 72, from }), past(1)];
@@ -169,6 +289,7 @@ describe("a planned change", () => {
     await press(dialog.getByRole("button", { name: "Take the plan back" }));
     expect(port.change.mock.calls[0]?.[0]).toEqual({
       ...{ name: hours.name, placeId: null, version: 2, value: 48, from },
+      ...{ reason: null, needsTwo: false },
     });
   });
 
@@ -257,4 +378,75 @@ test("the values of a place are asked for by its id, and its name only when it m
     "/settings/pricing.currency {}",
     '/settings/a.b/history {"location_id":"p","limit":50}',
   ]);
+});
+
+describe("what is asked of the server", () => {
+  const item = {
+    ...{ name: "grants.max_tries", description: "", kind: "whole_number", minimum: 3, maximum: 10 },
+    ...{ value: 5, source: "default", allowed_scopes: ["platform"], in_use: true, version: 0 },
+    ...{ as_of: "2026-12-24T08:00:00Z" },
+  };
+  const requestFor = (name: string, change: object = {}) => ({
+    ...{ id: name, version: 1, name, organisation_id: null, location_id: null, value: 6 },
+    ...{ setting_version: 0, effective_from: null, reason: "Why", status: "open" },
+    ...{ requested_by: COLLEAGUE, created_at: item.as_of, expires_at: item.as_of },
+    ...{ decided_by: null, decided_at: null },
+    ...change,
+  });
+  function serverWith(setting: object, requests: readonly object[] = []) {
+    const asks: string[] = [];
+    const sent: unknown[] = [];
+    const api = {
+      read: (path: string) => {
+        asks.push(path);
+        if (path.endsWith("/history")) return Promise.resolve({ items: [], next_cursor: null });
+        if (path === "/setting-requests") {
+          return Promise.resolve({ as_of: item.as_of, items: requests, next_cursor: null });
+        }
+        return Promise.resolve(setting);
+      },
+      write: (method: string, path: string, _key: string, body: unknown) => {
+        sent.push([method, path, body]);
+        return Promise.resolve(null);
+      },
+    } as unknown as ApiClient;
+    return { asks, sent, adapter: settingsAdapter(api, { seesPlaces: false }) };
+  }
+  const { signal } = new AbortController();
+  const change = {
+    ...{ name: item.name, placeId: null, version: 0, value: 6, from: null, reason: null },
+    needsTwo: false,
+  };
+
+  test("a server that does not say how many people it takes is asked as before", async () => {
+    const { adapter, asks, sent } = serverWith(item);
+    const shown = await adapter.load(item.name, null, signal);
+    expect(shown).toMatchObject({ needsTwo: false, keepsReason: false, waiting: null });
+    expect(asks).not.toContain("/setting-requests");
+    await adapter.change(change, "k");
+    expect(sent).toEqual([
+      ["PUT", "/settings/grants.max_tries", { version: 0, value: 6, effective_from: null }],
+    ]);
+  });
+
+  test("the waiting request is the one for this setting, everywhere, that nobody answered", async () => {
+    const others = [
+      requestFor("grants.max_codes"),
+      requestFor(item.name, { id: "old", status: "lapsed" }),
+      requestFor(item.name, { id: "elsewhere", location_id: "p" }),
+    ];
+    const two = { ...item, needs_two_people: true };
+    const none = await serverWith(two, others).adapter.load(item.name, null, signal);
+    expect(none).toMatchObject({ needsTwo: true, keepsReason: true, waiting: null });
+    const one = serverWith(two, [...others, requestFor(item.name)]);
+    const shown = await one.adapter.load(item.name, null, signal);
+    expect(shown.waiting).toMatchObject({ id: item.name, value: 6, by: COLLEAGUE });
+    await one.adapter.change({ ...change, reason: "Why", needsTwo: true }, "k");
+    expect(one.sent).toEqual([
+      [
+        ...["POST", "/setting-requests"],
+        { name: item.name, version: 0, value: 6, effective_from: null, reason: "Why" },
+      ],
+    ]);
+  });
 });

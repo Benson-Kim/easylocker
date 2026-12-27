@@ -146,9 +146,9 @@ export function Workspace(props: WorkspaceProps) {
         holdings={outbox.holdings}
         currentPage={pageOf(pathname)}
         closedPages={closedPages}
+        badges={waiting}
         {...(isStaff
           ? {
-              badges: waiting,
               tools: (
                 <FindBar
                   onFind={(text) => {

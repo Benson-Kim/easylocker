@@ -6,6 +6,7 @@ export const placeHref = under("/places");
 export const parcelHref = under("/parcels");
 export const approvalHref = under("/approvals");
 export const openingHref = under("/approvals/opening");
+export const settingRequestHref = under("/approvals/setting");
 export const sellerHref = under("/sellers");
 export const settingHref = under("/settings");
 

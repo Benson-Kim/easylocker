@@ -32,7 +32,10 @@ export function canOpen(page: PageId, permissions: Iterable<string>): boolean {
   return menuFor(permissions).all.includes(page);
 }
 
-/** Whoever answers for the parcels of every seller reads them in other words than the seller. */
+/**
+ * Whoever answers for the parcels of every seller reads them in other words than the seller. An
+ * administrator does not see parcels, so this leaves them out.
+ */
 export function isOurStaff(permissions: readonly string[]): boolean {
   return permissions.includes("approvals.decide");
 }

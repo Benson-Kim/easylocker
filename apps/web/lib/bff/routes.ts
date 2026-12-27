@@ -117,6 +117,11 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   read("/settings/:setting", ["location_id"]),
   read("/settings/:setting/history", [...paging, "location_id"]),
   write("PUT", "/settings/:setting"),
+  read("/setting-requests", [...paging, "status"]),
+  write("POST", "/setting-requests"),
+  read("/setting-requests/:id"),
+  write("POST", "/setting-requests/:id/approve"),
+  write("POST", "/setting-requests/:id/decline"),
   read("/quotes", ["from_area", "to_area", "location_id", ...measures]),
 ];
 

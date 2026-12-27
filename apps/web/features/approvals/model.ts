@@ -1,25 +1,53 @@
+import type { Words } from "../../components/staff/words";
+import { approvalHref, openingHref, settingRequestHref } from "../../lib/navigation/staffPaths";
+import { settingName } from "../settings/model";
 import type { ParcelStory } from "../staff-parcel/port";
 import {
   type Evidence,
   type Request,
   type RequestDetails,
   type RequestFilter,
+  REQUEST_GROUPS,
   type RequestGroup,
   REQUEST_STATUSES,
 } from "./port";
 
 export function requestHref(group: RequestGroup, id: string): string {
-  const name = encodeURIComponent(id);
-  return group === "places" ? `/approvals/opening/${name}` : `/approvals/${name}`;
+  if (group === "settings") return settingRequestHref(id);
+  return group === "places" ? openingHref(id) : approvalHref(id);
+}
+
+const NEEDS = {
+  parcels: "approvals.decide",
+  places: "locations.activate",
+  settings: "settings.manage",
+} as const satisfies Record<RequestGroup, string>;
+
+/** The requests this person can answer. Administrators answer about settings only. */
+export function groupsFor(permissions: readonly string[]): readonly RequestGroup[] {
+  return REQUEST_GROUPS.filter((group) => permissions.includes(NEEDS[group]));
+}
+
+export function requestTitle(
+  { about, subjectId, subjectName }: Request,
+  words: Pick<Words, "t">,
+): string {
+  if (about === "change_setting") {
+    const name = settingName({ name: subjectId, description: subjectId }, words);
+    return words.t("approvals.about.change_named", { name });
+  }
+  return subjectName === null
+    ? words.t(`approvals.about.${about}`)
+    : words.t("approvals.about.open_named", { name: subjectName });
 }
 
 /** The values come from the address bar, so anything unexpected falls back. */
 export function requestFilterFrom(
   query: { show?: unknown; about?: unknown },
-  mayOpenPlaces: boolean,
+  groups: readonly RequestGroup[],
 ): RequestFilter {
   return {
-    group: query.about === "places" && mayOpenPlaces ? "places" : "parcels",
+    group: groups.find((one) => one === query.about) ?? groups[0] ?? "parcels",
     status: REQUEST_STATUSES.find((one) => one === query.show) ?? "open",
   };
 }
@@ -67,6 +95,7 @@ export function whyNotApprove(
   if (isMine) return "own";
   if (evidence.kind === "problem")
     return evidence.problem.status === "resolved" ? "answered" : null;
-  if (evidence.kind === "parcel" || evidence.kind === "place") return null;
+  if (evidence.kind === "parcel" || evidence.kind === "place" || evidence.kind === "setting")
+    return null;
   return evidence.kind;
 }

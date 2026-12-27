@@ -11,28 +11,32 @@ import { Section } from "../../components/Section";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
 import { OffWhy } from "../../components/staff/OffWhy";
+import { OldAndNew } from "../../components/staff/OldAndNew";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
+import { isTenfold } from "../../components/staff/tenfold";
 import { isRefusedAs } from "../../components/staff/trouble";
 import { useDecision } from "../../components/staff/useDecision";
 import { useRecord } from "../../components/staff/useRecord";
 import { Versus } from "../../components/staff/Versus";
-import { momentWords } from "../../components/staff/words";
+import { momentWords, type Words } from "../../components/staff/words";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { openingHoursLines } from "../../lib/format/openingHours";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { placeLine } from "../../lib/format/place";
 import { formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { parcelHref, placeHref } from "../../lib/navigation/staffPaths";
+import { parcelHref, placeHref, settingHref } from "../../lib/navigation/staffPaths";
 import { missingWords } from "../places/words";
 import { comparedSides, problemHref, problemTitle, recordFacts } from "../problems/model";
+import { dayWords } from "../settings/History";
+import { sizeOf, valueWords } from "../settings/model";
 import { storyEvents } from "../staff-parcel/model";
 import type { ParcelStory } from "../staff-parcel/port";
 import { HolderNow, ParcelFacts, StoryLimits } from "../staff-parcel/StaffParcel";
 import { Story } from "../staff-parcel/Story";
-import { hasMovedSince, whyNotApprove } from "./model";
+import { hasMovedSince, requestTitle, whyNotApprove } from "./model";
 import type {
   Answer,
   ApprovalsPort,
@@ -40,6 +44,7 @@ import type {
   PlaceFacts,
   RequestDetails,
   RequestGroup,
+  SettingFacts,
 } from "./port";
 import { RequestTag } from "./RequestTag";
 
@@ -130,6 +135,50 @@ function ProblemEvidence({ problem, story }: AboutProblem) {
   );
 }
 
+function SettingEvidence({ setting }: { setting: SettingFacts }) {
+  const messages = useLanguage();
+  const { t, language } = messages;
+  const now = useNow();
+  const { before, after, from } = setting;
+  const [sizeBefore, sizeAfter] = [sizeOf(setting, before), sizeOf(setting, after)];
+  const isUnlikely = sizeAfter !== null && isTenfold(sizeBefore, sizeAfter);
+  return (
+    <>
+      <OldAndNew
+        old={{ label: t("settings.now"), value: valueWords(before, setting, messages) }}
+        next={{ label: t("setting.waiting.asked"), value: valueWords(after, setting, messages) }}
+      />
+      {isUnlikely ? (
+        <Notice
+          tone="attention"
+          Icon={WarningOutlined}
+          title={t(sizeAfter > (sizeBefore ?? 0) ? "staff.tenfold.more" : "staff.tenfold.less")}
+          body={t("approval.setting.tenfold")}
+        />
+      ) : null}
+      <DetailList
+        items={[
+          {
+            label: t("setting.start"),
+            value:
+              from === null || from <= now ? t("setting.start.agreed") : dayWords(from, language),
+          },
+        ]}
+      />
+      <p lang="en">{setting.description}</p>
+      <ButtonLink href={settingHref(setting.name)}>{t("approval.setting.open")}</ButtonLink>
+    </>
+  );
+}
+
+function settingChange(setting: SettingFacts, messages: Words): string {
+  const { t, language } = messages;
+  const next = valueWords(setting.after, setting, messages);
+  if (setting.from === null) return t("setting.save.now", { next });
+  const before = valueWords(setting.before, setting, messages);
+  return t("setting.save.later", { date: dayWords(setting.from, language), next, before });
+}
+
 type Asked = Omit<Answer, "key">;
 
 export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
@@ -161,9 +210,7 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
       name={t("approval.name")}
       back={{ href: "/approvals", label: t("nav.approvals") }}
       head={(request) => ({
-        title: request.subjectName
-          ? t("approvals.about.open_named", { name: request.subjectName })
-          : t(`approvals.about.${request.about}`),
+        title: requestTitle(request, messages),
         tag: <RequestTag request={request} />,
       })}
     >
@@ -174,6 +221,7 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
         const off = whyNotApprove(request, isMine || isRefused, now);
         const isOpen = status === "open" && off !== "over";
         const answer = { id, version };
+        const isDoneAtOnce = about === "open_place" || about === "change_setting";
         return (
           <>
             <DecisionNews
@@ -204,6 +252,7 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
               {evidence.kind === "place" ? (
                 <PlaceEvidence place={evidence.place} missing={request.missing} />
               ) : null}
+              {evidence.kind === "setting" ? <SettingEvidence setting={evidence.setting} /> : null}
               {evidence.kind === "otherParcel" ||
               evidence.kind === "notNamed" ||
               evidence.kind === "notShown" ||
@@ -221,7 +270,7 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                   { label: t("approval.asked"), value: when(askedAt) },
                   { label: t("approval.reason"), value: request.reason },
                   {
-                    label: t("approval.ends"),
+                    label: t(about === "change_setting" ? "setting.waiting.ends" : "approval.ends"),
                     value: endsAt === null ? t("approvals.noEnd") : when(endsAt),
                   },
                 ]}
@@ -242,7 +291,7 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                           ? t("staff.notKnown")
                           : when(request.answeredAt),
                     },
-                    ...(about === "open_place" || status === "declined"
+                    ...(isDoneAtOnce || status === "declined"
                       ? []
                       : [
                           {
@@ -282,7 +331,13 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
             {status === "open" || off === "over" ? (
               <Section title={t("approval.answer")}>
                 {off && off !== "answered" ? (
-                  <OffWhy>{t(`approval.off.${off}`)}</OffWhy>
+                  <OffWhy>
+                    {t(
+                      off === "changed" && about === "change_setting"
+                        ? "approval.off.changedSetting"
+                        : `approval.off.${off}`,
+                    )}
+                  </OffWhy>
                 ) : (
                   <p>{t("approval.may")}</p>
                 )}
@@ -313,8 +368,12 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
               title={t(`approval.approve.title.${about}`)}
               consequence={{
                 changes: [
-                  t(`approval.approve.change.${about}`),
-                  ...(endsAt === null ? [] : [t("approval.approve.once", { when: when(endsAt) })]),
+                  evidence.kind === "setting"
+                    ? settingChange(evidence.setting, messages)
+                    : t(`approval.approve.change.${about}`),
+                  ...(isDoneAtOnce || endsAt === null
+                    ? []
+                    : [t("approval.approve.once", { when: when(endsAt) })]),
                 ],
                 stays: [t(`approval.approve.stay.${about}`)],
                 told: [t("approval.told")],

@@ -55,6 +55,39 @@ interface SecondPersonAsked {
   reason: string;
 }
 
+/** A server that asks two people about some settings says which. The older one says nothing. */
+type SettingSeen = SettingView & { needs_two_people?: boolean };
+type SettingChangesSeen = Omit<SettingChangePage, "items"> & {
+  items: (SettingChangePage["items"][number] & { approved_by?: string | null })[];
+};
+interface SettingAsked extends SettingUpdate {
+  name: string;
+  reason: string;
+}
+interface SettingRequestItem {
+  id: string;
+  version: number;
+  name: string;
+  organisation_id: string | null;
+  location_id: string | null;
+  value: boolean | number | string;
+  setting_version: number;
+  effective_from: string | null;
+  reason: string;
+  status: "open" | "approved" | "declined" | "lapsed";
+  requested_by: string;
+  created_at: string;
+  expires_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+}
+type SettingRequestView = SettingRequestItem & { as_of: string };
+interface SettingRequestPage {
+  as_of: string;
+  items: SettingRequestItem[];
+  next_cursor: string | null;
+}
+
 type Query<Filters> = PageQuery & Partial<Filters>;
 
 /** The calls of our own staff. Kept out of the client that every seller downloads. */
@@ -175,16 +208,28 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       write<DeviceView>("POST", `/devices/${id(deviceId)}/revoke`, key, body),
 
     settings: (query: { location_id?: string | null }, signal: AbortSignal) =>
-      read<SettingList>("/settings", signal, { ...query }),
+      read<Omit<SettingList, "items"> & { items: Omit<SettingSeen, "as_of">[] }>(
+        "/settings",
+        signal,
+        { ...query },
+      ),
     setting: (name: string, query: { location_id?: string | null }, signal: AbortSignal) =>
-      read<SettingView>(`/settings/${id(name)}`, signal, { ...query }),
+      read<SettingSeen>(`/settings/${id(name)}`, signal, { ...query }),
     settingHistory: (
       name: string,
       query: PageQuery & { location_id?: string | null },
       signal: AbortSignal,
-    ) => read<SettingChangePage>(`/settings/${id(name)}/history`, signal, { ...query }),
-    changeSetting: (name: string, body: SettingUpdate, key: string) =>
+    ) => read<SettingChangesSeen>(`/settings/${id(name)}/history`, signal, { ...query }),
+    changeSetting: (name: string, body: SettingUpdate & { reason?: string }, key: string) =>
       write<SettingView>("PUT", `/settings/${id(name)}`, key, body),
+    settingRequests: (query: Query<{ status: string }>, signal: AbortSignal) =>
+      read<SettingRequestPage>("/setting-requests", signal, { ...query }),
+    settingRequest: (requestId: string, signal: AbortSignal) =>
+      read<SettingRequestView>(`/setting-requests/${id(requestId)}`, signal),
+    askSetting: (body: SettingAsked, key: string) =>
+      write<SettingRequestView>("POST", "/setting-requests", key, body),
+    approveSetting: step<SettingRequestView>("setting-requests", "approve"),
+    declineSetting: step<SettingRequestView>("setting-requests", "decline"),
   };
 }
 

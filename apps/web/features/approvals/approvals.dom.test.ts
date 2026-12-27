@@ -6,12 +6,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ApiClient } from "../../lib/api/client";
 import { button, lost, press, refused, setScreen } from "../../lib/testing/page";
 import { COLLEAGUE, ME, staffElement, type StaffTesting } from "../../lib/testing/staff";
+import { samplePermissions } from "../demo/samplePermissions";
 import { story } from "../demo/staff/story";
 import { approvalsAdapter, parcelNumbersIn } from "./adapter";
 import type { ProblemDetails } from "../problems/port";
 import { ApprovalPage } from "./ApprovalPage";
-import { inOrder, requestFilterFrom, requestsHref, whyNotApprove } from "./model";
-import type { ApprovalsPort, Request, RequestDetails } from "./port";
+import { groupsFor, inOrder, requestFilterFrom, requestsHref, whyNotApprove } from "./model";
+import type { ApprovalsPort, Request, RequestDetails, RequestGroup } from "./port";
 
 vi.mock("next/navigation", () => ({
   useServerInsertedHTML: () => undefined,
@@ -47,10 +48,14 @@ const port = {
   decline: vi.fn<ApprovalsPort["decline"]>(),
 };
 
-async function open(shown: RequestDetails = request, options: StaffTesting = {}) {
+async function open(
+  shown: RequestDetails = request,
+  options: StaffTesting & { group?: RequestGroup } = {},
+) {
+  const { group = "parcels", ...staff } = options;
   port.load.mockResolvedValue(shown);
-  const page = createElement(ApprovalPage, { port, group: "parcels", requestId: "r" });
-  render(staffElement(page, { role: "operations", ...options }));
+  const page = createElement(ApprovalPage, { port, group, requestId: "r" });
+  render(staffElement(page, { role: "operations", ...staff }));
   await screen.findByText("1. Look at the evidence");
 }
 const approveButton = () => screen.queryByRole("button", { name: "Approve" });
@@ -308,6 +313,101 @@ test("the list keeps those that are over for last, and its filter is in the addr
   expect(inOrder(rows, true).map(({ id }) => id)).toEqual(["old", "new", "over"]);
   const filter = { group: "places", status: "approved" } as const;
   const query = Object.fromEntries(new URL(requestsHref(filter), "https://x.example").searchParams);
-  expect(requestFilterFrom(query, true)).toEqual(filter);
-  expect(requestFilterFrom(query, false).group).toBe("parcels");
+  expect(requestFilterFrom(query, ["parcels", "places"])).toEqual(filter);
+  expect(requestFilterFrom(query, ["parcels"]).group).toBe("parcels");
+});
+
+describe("a change of a setting", () => {
+  const NAME = "grants.second_person_above_value";
+  const evidence: RequestDetails["evidence"] = {
+    kind: "setting",
+    setting: {
+      ...{ name: NAME, description: "Declared value.", kind: "amount", currency: "KES" },
+      ...{ before: "5000.00", after: "50000.00", from: null },
+    },
+  };
+  const asked: RequestDetails = {
+    ...{ ...request, about: "change_setting", subjectId: NAME, reason: "The lawyer’s advice" },
+    evidence,
+  };
+  const admin = { role: "system_admin", group: "settings" } as const;
+
+  test("an administrator sees both values, and approves with what will happen", async () => {
+    await open(asked, admin);
+    expect(
+      screen.getByText("Change “Parcel value above which one more code takes two people”"),
+    ).toBeTruthy();
+    expect(screen.getByText("KES 50,000")).toBeTruthy();
+    expect(screen.getByText("This is ten times the value now, or more")).toBeTruthy();
+    port.approve.mockResolvedValue(null);
+    await press(button("Approve"));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(/^From now on the service works with KES.50,000\.$/)).toBeTruthy();
+    expect(dialog.queryByText(/^It can be used once/)).toBeNull();
+    await press(dialog.getByRole("button", { name: "Approve" }));
+    expect(port.approve.mock.calls[0]?.[0]).toBe("settings");
+  });
+
+  test("one that no longer fits can only be declined", async () => {
+    await open({ ...asked, stillApplies: false }, admin);
+    expect(screen.getByText(/^The setting was changed after this was asked/)).toBeTruthy();
+    expect(approveButton()).toBeNull();
+    expect(button("Decline")).toBeTruthy();
+  });
+
+  test("one from somebody who left is refused, with what to do", async () => {
+    await open(asked, admin);
+    port.approve.mockRejectedValue(refused(409, "asker_left"));
+    await press(button("Approve"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Approve" }));
+    expect(dialog.getByText("Whoever asked does not work here any more")).toBeTruthy();
+    expect(dialog.getAllByRole("button").map((one) => one.textContent)).toEqual(["Close"]);
+  });
+
+  const stored = {
+    ...{ id: "r", version: 1, name: NAME, organisation_id: null, location_id: null },
+    ...{
+      value: "50000.00",
+      setting_version: 2,
+      effective_from: null,
+      reason: "Why",
+      status: "open",
+    },
+    ...{ requested_by: COLLEAGUE, created_at: "2026-12-24T08:00:00Z" },
+    ...{ expires_at: "2026-12-27T08:00:00Z", decided_by: null, decided_at: null },
+    as_of: "2026-12-24T09:00:00Z",
+  };
+  const load = (request_: object, setting: object | null) => {
+    const api = {
+      read: (path: string) => {
+        if (path === "/setting-requests/r") return Promise.resolve(request_);
+        if (path === "/settings/pricing.currency") return Promise.resolve({ value: "KES" });
+        return setting ? Promise.resolve(setting) : Promise.reject(lost());
+      },
+    } as unknown as ApiClient;
+    const reader = { seesCodes: false, seesProblems: false };
+    const adapter = approvalsAdapter(api, reader, { load: () => Promise.reject(lost()) });
+    return adapter.load("settings", "r", new AbortController().signal);
+  };
+  const setting = {
+    ...{ name: NAME, description: "", kind: "amount", value: "5000.00", version: 2 },
+  };
+
+  test("fits only while the setting is as it was, and is never judged without its value", async () => {
+    expect((await load(stored, setting)).stillApplies).toBe(true);
+    expect((await load(stored, { ...setting, version: 3 })).stillApplies).toBe(false);
+    const done = await load({ ...stored, status: "approved" }, { ...setting, version: 3 });
+    expect(done.stillApplies).toBe(true);
+    expect((await load(stored, null)).evidence).toEqual({ kind: "unread" });
+    expect((await load({ ...stored, location_id: "p" }, setting)).evidence.kind).toBe("notShown");
+  });
+});
+
+test("each role answers only what the server lets it answer", () => {
+  expect(groupsFor(samplePermissions.system_admin)).toEqual(["settings"]);
+  expect(groupsFor(samplePermissions.support)).toEqual(["parcels"]);
+  expect(groupsFor(samplePermissions.operations)).toEqual(["parcels", "places", "settings"]);
+  expect(requestFilterFrom({}, ["settings"]).group).toBe("settings");
+  expect(requestFilterFrom({ about: "parcels" }, ["settings"]).group).toBe("settings");
 });

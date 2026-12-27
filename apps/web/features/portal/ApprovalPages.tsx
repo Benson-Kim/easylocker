@@ -7,7 +7,7 @@ import type { ApiClient } from "../../lib/api/client";
 import { approvalsAdapter } from "../approvals/adapter";
 import { ApprovalList } from "../approvals/ApprovalList";
 import { ApprovalPage } from "../approvals/ApprovalPage";
-import { requestFilterFrom, requestsHref } from "../approvals/model";
+import { groupsFor, requestFilterFrom, requestsHref } from "../approvals/model";
 import type { RequestGroup } from "../approvals/port";
 import { StaffPage } from "./StaffPage";
 import { problemsFor } from "./problemsFor";
@@ -23,10 +23,12 @@ const usePort = (api: ApiClient, permissions: readonly string[]) =>
 function List({ api, organisation, query }: Workspace & { query: Record<string, unknown> }) {
   const router = useRouter();
   const { permissions } = organisation;
+  const groups = groupsFor(permissions);
   return (
     <ApprovalList
       port={usePort(api, permissions)}
-      filter={requestFilterFrom(query, permissions.includes("locations.activate"))}
+      groups={groups}
+      filter={requestFilterFrom(query, groups)}
       onFilter={(filter) => router.replace(requestsHref(filter))}
     />
   );

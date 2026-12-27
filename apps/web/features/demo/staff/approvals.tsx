@@ -4,12 +4,14 @@ import { useMemo, useState } from "react";
 
 import { ApprovalList } from "../../approvals/ApprovalList";
 import { ApprovalPage } from "../../approvals/ApprovalPage";
-import type {
-  ApprovalsPort,
-  Evidence,
-  Request,
-  RequestDetails,
-  RequestFilter,
+import {
+  type ApprovalsPort,
+  type Evidence,
+  type Request,
+  REQUEST_GROUPS,
+  type RequestDetails,
+  type RequestFilter,
+  type RequestGroup,
 } from "../../approvals/port";
 import { answerFor, noAnswer, refusal } from "../outcomes";
 import { DEMO_NOW } from "../sampleData";
@@ -53,6 +55,27 @@ const place: Request = {
   endsAt: null,
   missing: ["active contract", "current compliance records"],
 };
+const setting: Request = {
+  ...base,
+  id: demoId("a9900011"),
+  about: "change_setting",
+  subjectId: "grants.second_person_above_value",
+  reason: "Codes for cheap phones wait too long for a second person.",
+  askedAt: DEMO_NOW - 40 * MINUTE,
+};
+const settingEvidence = {
+  kind: "setting",
+  setting: {
+    name: setting.subjectId,
+    description:
+      "Declared value, in the quote currency, above which a code past the limit takes two people.",
+    kind: "amount",
+    currency: "KES",
+    before: "5000.00",
+    after: "7500.00",
+    from: null,
+  },
+} as const satisfies Evidence;
 const answered = {
   version: 2,
   answeredBy: COLLEAGUE,
@@ -62,6 +85,7 @@ const answered = {
 const listStates = {
   ready: { label: "demo.state.ready" },
   placesToOpen: { label: "demo.staff.placesToOpen" },
+  settingsToChange: { label: "demo.staff.settingsToChange" },
   manyPages: { label: "demo.staff.manyPages" },
   loading: { label: "demo.state.loading" },
   empty: { label: "demo.state.empty" },
@@ -71,10 +95,14 @@ const listStates = {
   stale: { label: "demo.state.stale" },
 } as const;
 
+const groupOf = ({ about }: Request): RequestGroup =>
+  about === "open_place" ? "places" : about === "change_setting" ? "settings" : "parcels";
+
 function ListScreen(props: DemoScreenProps<keyof typeof listStates>) {
   const { state } = props;
   const [filter, setFilter] = useState<RequestFilter>({
-    group: state === "placesToOpen" ? "places" : "parcels",
+    group:
+      state === "placesToOpen" ? "places" : state === "settingsToChange" ? "settings" : "parcels",
     status: "open",
   });
   const port = useMemo(() => {
@@ -90,6 +118,8 @@ function ListScreen(props: DemoScreenProps<keyof typeof listStates>) {
             { ...base, id: demoId("a9900007"), status: "declined", ...answered },
             place,
             { ...place, id: demoId("a9900008"), subjectName: "Embu Market", stillApplies: false },
+            setting,
+            { ...setting, id: demoId("a9900012"), subjectId: "staff.idle_minutes", askedBy: ME },
           ];
     const found: Pick<ApprovalsPort, "list"> = {
       list: async ({ group, status }) => {
@@ -98,7 +128,7 @@ function ListScreen(props: DemoScreenProps<keyof typeof listStates>) {
           asOf: state === "stale" ? DEMO_NOW - 3 * HOUR : DEMO_NOW,
           requests: all.filter(
             (one) =>
-              (one.about === "open_place") === (group === "places") &&
+              groupOf(one) === group &&
               (one.status === status || (status === "open" && one.status === "lapsed")),
           ),
           nextCursor: state === "manyPages" ? "next" : null,
@@ -109,7 +139,7 @@ function ListScreen(props: DemoScreenProps<keyof typeof listStates>) {
   }, [state]);
   return (
     <StaffDemo {...props}>
-      <ApprovalList port={port} filter={filter} onFilter={setFilter} />
+      <ApprovalList port={port} groups={REQUEST_GROUPS} filter={filter} onFilter={setFilter} />
     </StaffDemo>
   );
 }
@@ -126,6 +156,10 @@ const oneStates = {
   forYou: { label: "demo.staff.forYou" },
   forYouGoods: { label: "demo.staff.forYouGoods" },
   forYouPlace: { label: "demo.staff.forYouPlace" },
+  forYouSetting: { label: "demo.staff.forYouSetting" },
+  settingTenfold: { label: "demo.staff.settingTenfold" },
+  settingAsk: { label: "demo.staff.settingAsk" },
+  settingAskerLeft: { label: "demo.staff.settingAskerLeft" },
   yourOwn: { label: "demo.staff.yourOwn" },
   takeBackAsk: { label: "demo.staff.takeBackAsk" },
   movedSince: { label: "demo.staff.movedSince" },
@@ -183,6 +217,19 @@ function shown(state: OneState): RequestDetails {
       };
     case "forYouPlace":
       return { ...place, asOf: DEMO_NOW, evidence: placeEvidence };
+    case "forYouSetting":
+    case "settingAsk":
+    case "settingAskerLeft":
+      return { ...setting, asOf: DEMO_NOW, evidence: settingEvidence };
+    case "settingTenfold":
+      return {
+        ...setting,
+        asOf: DEMO_NOW,
+        evidence: {
+          ...settingEvidence,
+          setting: { ...settingEvidence.setting, after: "50000.00" },
+        },
+      };
     case "placeChanged":
       return { ...place, stillApplies: false, asOf: DEMO_NOW, evidence: placeEvidence };
     case "yourOwn":
@@ -219,6 +266,8 @@ const acts: Partial<Record<OneState, readonly DemoAct[]>> = {
   answeredFirst: approved,
   withdrawn: approved,
   samePerson: approved,
+  settingAsk: approving,
+  settingAskerLeft: approved,
   answerLost: approved,
   lostMoved: [...approved, { press: "staff.lost.look" }],
   rightsGone: approved,
@@ -236,6 +285,7 @@ function onePort(state: OneState): ApprovalsPort {
       answeredFirst: "request_closed",
       withdrawn: "stale_version",
       samePerson: "second_person_needed",
+      settingAskerLeft: "asker_left",
     });
     now = { ...now, version: 2, status, answeredBy: ME, answeredAt: DEMO_NOW };
   };

@@ -94,7 +94,8 @@ export const staffEn = {
   "staff.noPart.body": "You can read it. A system administrator can say who may change it.",
   "staff.noPart.back": "Go back",
   "staff.refused.second_person_needed.title": "Someone else has to answer",
-  "staff.refused.second_person_needed.body": "You asked for this, so you cannot also approve it.",
+  "staff.refused.second_person_needed.body":
+    "This takes two people, and you cannot be both. Nothing changed.",
   "staff.refused.request_closed.title": "Someone answered this already",
   "staff.refused.request_closed.body": "Your answer was not kept. The page now shows theirs.",
   "staff.refused.approval_expired.title": "The time for this ran out",
@@ -550,8 +551,8 @@ export const staffEn = {
   "approvals.intro":
     "Someone asked for a step that takes two people. There is no way to answer several at once.",
   "approvals.group": "About what",
-  "approvals.group.parcels": "Parcels and codes",
-  "approvals.group.places": "Opening a place",
+  "approvals.group.parcels": "Parcels",
+  "approvals.group.places": "Places",
   "approvals.view": "Which requests",
   "approvals.view.open": "Waiting",
   "approvals.view.approved": "Approved",
@@ -1344,4 +1345,62 @@ export const staffEn = {
   "staff.back.part":
     "A part with a long number in it was not kept, because it could be a code or somebody’s number.",
   "staff.back.wrote": "You had written:",
+  "approvals.group.settings": "Settings",
+  "approvals.about.change_setting": "Change a setting",
+  "approvals.about.change_named": "Change “{name}”",
+  "approval.approve.title.change_setting": "Agree to this change?",
+  "approval.approve.change.change_setting": "The setting changes.",
+  "approval.approve.stay.change_setting":
+    "The value before stays in the list, and both your names stand beside the new one.",
+  "approval.off.changedSetting":
+    "The setting was changed after this was asked, so nobody can approve it. Decline it, and it can be asked again.",
+  "approval.setting.tenfold": "Ask whoever wants this what the number means, before you agree.",
+  "approval.setting.open": "Open the setting and every value so far",
+  "settings.group.people": "Two people and signing in",
+  "setting.name.grants.hand_on_minutes":
+    "How long a rider’s code to take over parcels from a colleague works",
+  "setting.name.grants.locked_answer_minutes":
+    "How soon support has to call when a code was locked",
+  "setting.name.grants.locked_holds_hours":
+    "How long a locked code holds off the last moment to collect",
+  "setting.name.staff.fresh_minutes": "How recent a sign-in must be for the strongest steps",
+  "setting.name.staff.idle_minutes": "How long staff stay signed in without doing anything",
+  "setting.reason.needed": "Why? A colleague reads this before they agree",
+  "setting.reason.optional": "Why? You may leave this empty",
+  "setting.ask": "Ask a colleague",
+  "setting.ask.two":
+    "This setting takes two people. Another administrator, or someone from operations, has to agree.",
+  "setting.ask.title": "Ask for this change?",
+  "setting.ask.now": "Once a colleague agrees, the service works with {next}.",
+  "setting.ask.later":
+    "If a colleague agrees before then, the service works with {next} from {date}.",
+  "setting.ask.stay": "{before} stays until a colleague agrees.",
+  "setting.ask.told": "Nobody gets a message. Tell a colleague that this waits under Approvals.",
+  "setting.ask.done.title": "You asked. Nothing has changed yet",
+  "setting.ask.done.body":
+    "Tell another administrator, or someone from operations, that this waits under Approvals.",
+  "setting.start.agreed": "As soon as someone agrees",
+  "setting.takeBack.ask": "Once a colleague agrees, nothing changes on {date}: {value} stays.",
+  "setting.takeBack.askStay": "The plan stays as it is until a colleague agrees.",
+  "setting.waiting.title": "A change waits for a second person",
+  "setting.waiting.asked": "Asked for",
+  "setting.waiting.ends": "Can be answered until",
+  "setting.waiting.yours":
+    "Nothing changes until someone else agrees. Until then nobody can ask for another change here. You can take yours back.",
+  "setting.waiting.theirs":
+    "Nothing changes until someone else agrees. Until then nobody can ask for another change here.",
+  "setting.waiting.look": "Look at your request",
+  "setting.waiting.answer": "Look at it and answer",
+  "setting.waiting.unread":
+    "We could not see whether a change is waiting already. If one is, yours will be refused and nothing happens.",
+  "setting.history.agreedBy": "{who} agreed",
+  "setting.history.agreedByYou": "You agreed",
+  "staff.refused.setting_already_requested.title": "Someone asked to change this already",
+  "staff.refused.setting_already_requested.body":
+    "Answer theirs under Approvals first. The page now shows it.",
+  "staff.refused.one_is_enough.title": "This needs no second person any more",
+  "staff.refused.one_is_enough.body": "Nothing changed. Open the page again and save it directly.",
+  "staff.refused.asker_left.title": "Whoever asked does not work here any more",
+  "staff.refused.asker_left.body":
+    "Their request cannot count. Decline it, and someone else can ask again.",
 } as const;

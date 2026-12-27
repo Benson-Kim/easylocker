@@ -30,10 +30,11 @@ export function useWaiting(options: WaitingOptions): MenuBadges {
   const [found, setFound] = useState<{ count: number; hasMore: boolean } | null>(null);
   const seesParcels = permissions.includes("approvals.decide");
   const seesPlaces = permissions.includes("locations.activate");
+  const seesSettings = permissions.includes("settings.manage");
   const visit = isAtApprovals(pathname) ? pathname : "";
 
   useEffect(() => {
-    if (!seesParcels && !seesPlaces) return;
+    if (!seesParcels && !seesPlaces && !seesSettings) return;
     const controller = new AbortController();
     const { signal } = controller;
     const staff = staffApi(api);
@@ -42,16 +43,18 @@ export function useWaiting(options: WaitingOptions): MenuBadges {
     Promise.all([
       seesParcels ? staff.approvals(query, signal) : none,
       seesPlaces ? staff.openings(query, signal) : none,
+      seesSettings ? staff.settingRequests(query, signal) : none,
     ]).then(
-      ([approvals, openings]) => {
+      ([approvals, openings, settings]) => {
         if (signal.aborted) return;
         const waiting = [
           ...approvals.items.filter(({ status }) => status === "open"),
           ...openings.items.filter(({ still_applies }) => still_applies),
+          ...settings.items.filter(({ status }) => status === "open"),
         ].filter(({ requested_by }) => requested_by !== personId);
         setFound({
           count: waiting.length,
-          hasMore: approvals.next_cursor !== null || openings.next_cursor !== null,
+          hasMore: [approvals, openings, settings].some((page) => page.next_cursor !== null),
         });
       },
       () => {
@@ -59,7 +62,7 @@ export function useWaiting(options: WaitingOptions): MenuBadges {
       },
     );
     return () => controller.abort();
-  }, [api, personId, seesParcels, seesPlaces, visit]);
+  }, [api, personId, seesParcels, seesPlaces, seesSettings, visit]);
 
   if (!found || found.count === 0) return {};
   const { count, hasMore } = found;

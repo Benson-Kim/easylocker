@@ -106,6 +106,7 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/dashboard$/, { id: "dashboard" }],
   [/^\/parcels\/[^/]+$/, { id: "staffParcel", isStaffOnly: true }],
   [/^\/approvals$/, { id: "approvals" }],
+  [/^\/approvals\/setting\/[^/]+$/, { id: "approval", state: "forYouSetting" }],
   [/^\/approvals\/opening\/[^/]+$/, { id: "approval", state: "forYouPlace" }],
   [/^\/approvals\/[^/]+$/, { id: "approval" }],
   [/^\/problems\/[^/]+$/, { id: "problem" }],

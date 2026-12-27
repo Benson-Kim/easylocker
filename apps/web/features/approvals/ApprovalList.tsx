@@ -12,22 +12,30 @@ import { useNow } from "../../lib/clock/ClockProvider";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { usePaged } from "../../lib/usePaged";
-import { inOrder, requestHref } from "./model";
-import { type ApprovalsPort, type Request, REQUEST_STATUSES, type RequestFilter } from "./port";
+import { inOrder, requestHref, requestTitle } from "./model";
+import {
+  type ApprovalsPort,
+  type Request,
+  REQUEST_STATUSES,
+  type RequestFilter,
+  type RequestGroup,
+} from "./port";
 import { RequestTag } from "./RequestTag";
 
 export interface ApprovalListProps {
   port: ApprovalsPort;
+  /** The groups this person can answer. */
+  groups: readonly RequestGroup[];
   filter: RequestFilter;
   onFilter: (filter: RequestFilter) => void;
 }
 
 type Row = StaffRow & { request: Request };
 
-export function ApprovalList({ port, filter, onFilter }: ApprovalListProps) {
+export function ApprovalList({ port, groups, filter, onFilter }: ApprovalListProps) {
   const messages = useLanguage();
   const { t } = messages;
-  const { online, onLoaded, isMe, may } = useStaff();
+  const { online, onLoaded, isMe } = useStaff();
   const now = useNow();
   const format = useTimeFormat();
   const { group, status } = filter;
@@ -77,19 +85,17 @@ export function ApprovalList({ port, filter, onFilter }: ApprovalListProps) {
       rows={requests.map((request) => ({
         key: request.id,
         href: requestHref(group, request.id),
-        title: request.subjectName
-          ? t("approvals.about.open_named", { name: request.subjectName })
-          : t(`approvals.about.${request.about}`),
+        title: requestTitle(request, messages),
         request,
       }))}
       columns={columns}
       controls={
         <>
-          {may("locations.activate") ? (
+          {groups.length > 1 ? (
             <Choice
               label={t("approvals.group")}
               value={group}
-              options={(["parcels", "places"] as const).map((value) => ({
+              options={groups.map((value) => ({
                 value,
                 label: t(`approvals.group.${value}`),
               }))}

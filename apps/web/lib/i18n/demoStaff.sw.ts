@@ -163,4 +163,13 @@ export const demoStaffSw: Record<keyof typeof demoStaffEn, string> = {
   "demo.staff.setTakeBack": "Karibu kurudisha mpango",
   "demo.staff.setWrong": "Nambari isiyowezekana",
   "demo.staff.setNoHistory": "Thamani za awali hazikusomeka",
+  "demo.staff.setTwoAsk": "Watu wawili: kitakachotokea",
+  "demo.staff.setTwoAsked": "Watu wawili: umeomba sasa hivi",
+  "demo.staff.setWaiting": "Badiliko linamsubiri mtu wa pili",
+  "demo.staff.setAskedFirst": "Mtu mwingine aliomba kwanza",
+  "demo.staff.settingsToChange": "Mipangilio ya kubadilisha",
+  "demo.staff.forYouSetting": "Mpangilio, kwako",
+  "demo.staff.settingTenfold": "Mpangilio, mara kumi ya thamani",
+  "demo.staff.settingAsk": "Mpangilio: kitakachotokea",
+  "demo.staff.settingAskerLeft": "Aliyeomba ameondoka",
 };
