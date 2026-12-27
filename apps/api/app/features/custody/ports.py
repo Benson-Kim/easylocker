@@ -100,6 +100,9 @@ class LockedParcel(Protocol):
         releases nothing. made_at is the device's effective time. Harmless when it was said before
         or nothing is owed."""
 
+    def refused(self, reason: str, event_id: UUID) -> bool:
+        """The recipient does not want it. False when nobody was offering it to them."""
+
     def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
         """The rider who has the parcel was at the door in vain. False when the parcel was not on
         its way to a door with them."""

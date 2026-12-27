@@ -760,6 +760,18 @@
             "title": "Parcel Id",
             "type": "string"
           },
+          "sealed_goods": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the recipient may look inside before they give their code. Else why they may not.",
+            "title": "Sealed Goods"
+          },
           "tracking_number": {
             "title": "Tracking Number",
             "type": "string"
@@ -767,7 +779,8 @@
         },
         "required": [
           "parcel_id",
-          "tracking_number"
+          "tracking_number",
+          "sealed_goods"
         ],
         "title": "ArmedParcel",
         "type": "object"
@@ -1034,7 +1047,8 @@
             "type": "boolean"
           },
           "inspection_allowed": {
-            "default": false,
+            "default": true,
+            "description": "Always true. What is sent is not used.",
             "title": "Inspection Allowed",
             "type": "boolean"
           },
@@ -4386,6 +4400,24 @@
           "refused_goods": {
             "$ref": "#/components/schemas/RefusedGoodsRequest"
           },
+          "sealed_goods": {
+            "anyOf": [
+              {
+                "enum": [
+                  "COSMETICS",
+                  "UNDERWEAR",
+                  "FOOD_SUPPLEMENTS",
+                  "HYGIENE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for goods that nobody can use once they were opened. The recipient is told now that they cannot look inside before they pay. Everybody else can.",
+            "title": "Sealed Goods"
+          },
           "size": {
             "$ref": "#/components/schemas/SizeRequest"
           }
@@ -4489,7 +4521,7 @@
             "default": {
               "checks_id": false,
               "has_printer": false,
-              "inspection_allowed": false,
+              "inspection_allowed": true,
               "takes_counter_payment": false
             }
           },
@@ -5826,6 +5858,35 @@
           "recipient": {
             "$ref": "#/components/schemas/RecipientOnParcel"
           },
+          "refusal_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "NOT_ORDERED",
+                  "DAMAGED",
+                  "CHANGED_MIND"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal Reason"
+          },
+          "refused_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The recipient did not take it. With a reason, it goes back by itself.",
+            "title": "Refused At"
+          },
           "refused_goods_version": {
             "anyOf": [
               {
@@ -5848,6 +5909,24 @@
               }
             ],
             "title": "Returned At"
+          },
+          "sealed_goods": {
+            "anyOf": [
+              {
+                "enum": [
+                  "COSMETICS",
+                  "UNDERWEAR",
+                  "FOOD_SUPPLEMENTS",
+                  "HYGIENE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the recipient may not look inside before they pay. Null: they may.",
+            "title": "Sealed Goods"
           },
           "service": {
             "enum": [
@@ -5920,6 +5999,9 @@
           "drop_off_location_id",
           "contents_check_required",
           "refused_goods_version",
+          "sealed_goods",
+          "refused_at",
+          "refusal_reason",
           "failed_attempts",
           "uncounted_visits",
           "pickup_deadline",
@@ -6227,6 +6309,18 @@
             ],
             "description": "Null once somebody said that it was paid, so that nobody pays twice, and on a parcel that was booked before payees were kept."
           },
+          "sealed_goods": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: let the buyer look inside before they pay. Else say why they cannot, and that they may refuse it unopened.",
+            "title": "Sealed Goods"
+          },
           "status": {
             "$ref": "#/components/schemas/CodStatus"
           }
@@ -6237,7 +6331,8 @@
           "status",
           "amount",
           "currency",
-          "payee"
+          "payee",
+          "sealed_goods"
         ],
         "title": "PaymentHere",
         "type": "object"

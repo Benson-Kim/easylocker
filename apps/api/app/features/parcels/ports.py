@@ -13,6 +13,7 @@ from app.features.parcels.domain.facts import (
     CustodyFacts,
     PaymentFacts,
     PayOnDeliveryStatus,
+    RefusalReason,
     VisitRules,
 )
 from app.features.parcels.domain.money import Money
@@ -20,6 +21,7 @@ from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.saved_recipient import SavedRecipient
+from app.features.parcels.domain.sealed_goods import NAMES, SealedGoods
 from app.features.parcels.domain.seller_limits import SellerRecord
 from app.features.parcels.domain.values import Destination, DestinationKind, TrackingNumber
 from app.shared.scope import Scope
@@ -294,7 +296,75 @@ class PlaceNews:
         )
 
 
+@dataclass(frozen=True)
+class RefusedParcel:
+    """For the seller and for the recipient. Both hear it, because one person wrote it down."""
+
+    parcel_id: UUID
+    seller_id: UUID
+    tracking_number: str
+    recipient_phone: Secret = field(repr=False)
+    reason: RefusalReason
+
+    @property
+    def for_seller(self) -> str:
+        said = {
+            "NOT_ORDERED": "it is not what they ordered",
+            "DAMAGED": "it is damaged",
+            "CHANGED_MIND": "they do not want it any more",
+        }[self.reason]
+        return (
+            f"The buyer did not take parcel {self.tracking_number}: {said}. It comes back to you."
+        )
+
+    @property
+    def for_recipient(self) -> str:
+        return (
+            f"Parcel {self.tracking_number} was written down as refused by you, and goes back to"
+            " its seller. If you did not refuse it, collect it with your code now or call us."
+        )
+
+
+@dataclass(frozen=True)
+class SealedParcel:
+    parcel_id: UUID
+    tracking_number: str
+    phone: Secret = field(repr=False)
+    goods: SealedGoods
+
+    @property
+    def text(self) -> str:
+        return (
+            f"Parcel {self.tracking_number} is booked for you as {NAMES[self.goods]}, which stay"
+            " sealed until you have paid. You can refuse it unopened. If that is not what you"
+            " ordered, tell the seller before it is sent."
+        )
+
+
+@dataclass(frozen=True)
+class PutBackParcel:
+    """Whoever delivered it says that the recipient gave it back. Only the recipient knows."""
+
+    parcel_id: UUID
+    tracking_number: str
+    phone: Secret = field(repr=False)
+
+    @property
+    def text(self) -> str:
+        return (
+            f"Whoever delivered parcel {self.tracking_number} says that you gave it back. We are"
+            " looking into it. If you still have it, or never gave it back, call us now."
+        )
+
+
 class RecipientNotices(Protocol):
+    def put_back(self, notice: PutBackParcel, *, message_id: UUID, timeout: timedelta) -> None: ...
+
+    def refused(self, notice: RefusedParcel, *, message_id: UUID, timeout: timedelta) -> None:
+        """To both of them."""
+
+    def sealed(self, notice: SealedParcel, *, message_id: UUID, timeout: timedelta) -> None: ...
+
     def place_news(self, news: PlaceNews, *, message_id: UUID, timeout: timedelta) -> None: ...
 
 

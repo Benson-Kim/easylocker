@@ -31,6 +31,12 @@ COMMANDS = {
     "start_final_leg": {"IN_TRANSIT": "OUT_FOR_DELIVERY"},
     "record_failed_attempt": {"OUT_FOR_DELIVERY": "IN_TRANSIT", "IN_TRANSIT": "IN_TRANSIT"},
     "accept_redelivery": same("IN_TRANSIT", "AT_HUB"),
+    "refuse": {
+        "AT_POINT": "EXPIRED",
+        "IN_LOCKER": "EXPIRED",
+        "OUT_FOR_DELIVERY": "IN_TRANSIT",
+        "IN_TRANSIT": "IN_TRANSIT",
+    },
     "redirect": same("IN_TRANSIT"),
     "open_dispute": dict.fromkeys(("AT_POINT", "IN_LOCKER", "OUT_FOR_DELIVERY"), "DISPUTED"),
     "attach_case": same("DISPUTED"),
@@ -100,6 +106,9 @@ def test_every_state_and_command(world, attempts, state, command):
         destination = {
             "start_final_leg": world.door_destination,
             "record_failed_attempt": world.door_destination,
+            "refuse": world.door_destination
+            if state in ("OUT_FOR_DELIVERY", "IN_TRANSIT")
+            else None,
             "DEPOSIT": world.locker_destination,
         }.get(command)
     special = {
@@ -109,7 +118,7 @@ def test_every_state_and_command(world, attempts, state, command):
     if state != "DISPUTED":
         special.pop("dispute", None)
     route = ROUTES.get(command, "outbound")
-    if command == "record_failed_attempt" and state == "IN_TRANSIT":
+    if command in ("record_failed_attempt", "refuse") and state == "IN_TRANSIT":
         route = "assigned"
     parcel = Parcel(world.record(state, destination, route, failed_attempts=1, **special))
     before = parcel.record

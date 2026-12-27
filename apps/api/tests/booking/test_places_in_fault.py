@@ -7,7 +7,7 @@ import pytest
 from devdb.identity import done
 
 from app.features.locations.wiring import location_commands
-from app.features.parcels.consumers import place_consumers
+from app.features.parcels.consumers import recipient_consumers
 from app.features.parcels.wiring import parcel_jobs
 from app.partners import PARCEL_PARTNERS
 from app.shared.consumers import Consumers, Lane
@@ -42,7 +42,7 @@ class Place:
 
     def deliver(self):
         transactions = self.trip.market.service.kernel.transactions
-        consumers = Consumers(place_consumers(PARCEL_PARTNERS, lambda: self))
+        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda: self))
         for lane in (Lane.DEFAULT, Lane.MESSAGE):
             worker = LaneWorker(transactions, consumers, self.trip.clock, lane=lane)
             while worker.deliver_next():
@@ -51,7 +51,7 @@ class Place:
         return news
 
     def expire(self):
-        [job] = parcel_jobs(PARCEL_PARTNERS)
+        job = parcel_jobs(PARCEL_PARTNERS)[0]
         return job.run(self.trip.market.service.kernel.transactions, self.trip.clock)
 
     def deadline(self, parcel):

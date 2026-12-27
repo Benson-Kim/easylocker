@@ -2,13 +2,30 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from uuid import UUID
 
-from app.features.parcels.domain.events import ParcelCancelled, ParcelEvent
+from app.features.parcels.domain.events import (
+    ParcelCancelled,
+    ParcelDisputed,
+    ParcelEvent,
+    RecipientRefusedParcel,
+)
 from app.features.parcels.domain.parcel import Parcel
-from app.features.parcels.events import PARCEL_CANCELLED, PARCEL_CHANGED
+from app.features.parcels.events import (
+    PARCEL_CANCELLED,
+    PARCEL_CHANGED,
+    PARCEL_DISPUTED,
+    PARCEL_REFUSED,
+    PARCEL_SEALED,
+)
 from app.features.parcels.ports import ParcelHistory
 from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject, Topic
 
-ANNOUNCED: Mapping[type[ParcelEvent], Topic] = MappingProxyType({ParcelCancelled: PARCEL_CANCELLED})
+ANNOUNCED: Mapping[type[ParcelEvent], Topic] = MappingProxyType(
+    {
+        ParcelCancelled: PARCEL_CANCELLED,
+        RecipientRefusedParcel: PARCEL_REFUSED,
+        ParcelDisputed: PARCEL_DISPUTED,
+    }
+)
 """Which parcel events leave through the outbox under a name of their own, besides the one
 `PARCEL_CHANGED` for each command. A topic needs a consumer, so each is added here
 together with the first feature that listens."""
@@ -52,6 +69,8 @@ class ParcelJournal:
         )
         if events:
             self._outbox.enqueue(PARCEL_CHANGED, {"version": parcel.version}, subject=subject)
+        if parcel.record.contents.sealed_goods and parcel.version == 1:
+            self._outbox.enqueue(PARCEL_SEALED, {}, subject=subject)
         for event in events:
             topic = ANNOUNCED.get(type(event))
             if topic is not None:

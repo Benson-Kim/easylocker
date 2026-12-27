@@ -45,7 +45,10 @@ from app.features.parcels.ports import (
     PhoneAlreadySavedError,
     PlaceLost,
     PlaceNews,
+    PutBackParcel,
     QuoteAlreadyBookedError,
+    RefusedParcel,
+    SealedParcel,
     Sellers,
     TrackingNumberTakenError,
 )
@@ -84,6 +87,13 @@ def _optional(value: str | None) -> UUID | None:
 
 def _text(value: UUID | None) -> str | None:
     return str(value) if value is not None else None
+
+
+def _refusal(row: ParcelRow) -> DoorRefusal | None:
+    """The previous release clears the time and leaves the reason."""
+    if row.door_refused_at is None:
+        return None
+    return DoorRefusal(row.door_refused_at, row.refusal_reason)  # type: ignore[arg-type]
 
 
 def _constraint(error: IntegrityError) -> str | None:
@@ -133,6 +143,7 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "declared_value": declared.amount if declared else None,
         "prohibited_ack_at": contents.prohibited_items_accepted_at,
         "refused_goods_version": contents.refused_goods_version,
+        "sealed_goods": contents.sealed_goods,
         "pickup_area": record.acceptance.pickup_area,
         "drop_off_location_id": _optional(record.acceptance.drop_off_location_id),
         "contents_check_required": record.acceptance.contents_check_required,
@@ -154,6 +165,7 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "uncounted_visits": record.uncounted_visits,
         "last_visit_at": record.last_visit_at,
         "door_refused_at": record.door_refusal.refused_at if record.door_refusal else None,
+        "refusal_reason": record.door_refusal.reason if record.door_refusal else None,
         "redirect_consent_at": record.redirect_consent_at,
         "cancel_reason": cancellation.reason if cancellation else None,
         "cancel_note": cancellation.note if cancellation else None,
@@ -243,6 +255,7 @@ def to_record(row: ParcelRow, legs: Collection[ParcelLegRow]) -> ParcelRecord:
             money(row.declared_value) if row.declared_value is not None else None,
             row.prohibited_ack_at,
             row.refused_goods_version,
+            row.sealed_goods,  # type: ignore[arg-type]
         ),
         acceptance=Acceptance(
             row.pickup_area, _text(row.drop_off_location_id), row.contents_check_required
@@ -283,7 +296,7 @@ def to_record(row: ParcelRow, legs: Collection[ParcelLegRow]) -> ParcelRecord:
         failed_attempts=row.failed_attempts,
         uncounted_visits=row.uncounted_visits,
         last_visit_at=row.last_visit_at,
-        door_refusal=DoorRefusal(row.door_refused_at) if row.door_refused_at else None,
+        door_refusal=_refusal(row),
         cancellation=Cancellation(stored.cancel_reason, row.cancel_note or "")
         if row.cancel_reason
         else None,
@@ -747,4 +760,32 @@ class LoggedNotices:
             message_id=str(message_id),
             parcel_id=str(news.parcel_id),
             is_back=news.collect_by is not None,
+        )
+
+    def refused(self, notice: RefusedParcel, *, message_id: UUID, timeout: timedelta) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "parcel_notice.refused",
+            message_id=str(message_id),
+            seller_id=str(notice.seller_id),
+            parcel_id=str(notice.parcel_id),
+        )
+
+    def sealed(self, notice: SealedParcel, *, message_id: UUID, timeout: timedelta) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "recipient_notice.sealed",
+            message_id=str(message_id),
+            parcel_id=str(notice.parcel_id),
+        )
+
+    def put_back(self, notice: PutBackParcel, *, message_id: UUID, timeout: timedelta) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "recipient_notice.put_back",
+            message_id=str(message_id),
+            parcel_id=str(notice.parcel_id),
         )

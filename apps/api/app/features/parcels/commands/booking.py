@@ -13,6 +13,7 @@ from app.features.parcels.domain.parcel import Booking, Parcel
 from app.features.parcels.domain.quote import ChosenOption
 from app.features.parcels.domain.record import Acceptance, BookedVia
 from app.features.parcels.domain.refused_goods import RefusedGoodsAnswer
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.values import (
     ConfirmedPhone,
     DeclaredContents,
@@ -71,6 +72,7 @@ class BookParcel:
     booked_via: BookedVia
     refused_goods: RefusedGoodsAnswer
     drop_off_location_id: UUID | None = None
+    sealed_goods: SealedGoods | None = None
 
 
 @dataclass(frozen=True)
@@ -244,6 +246,7 @@ class BookParcelHandler:
                 Money(declared, currency) if declared is not None else None,
                 accepts_prohibited_items_rule=command.accepts_prohibited_items_rule,
                 refused_goods=command.refused_goods,
+                sealed_goods=command.sealed_goods,
                 now=self._context.now(),
             ),
             option=option,

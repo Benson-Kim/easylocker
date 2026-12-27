@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import Row, and_, or_, select
 from sqlalchemy.orm import Session
 
-from app.features.parcels.queries import parcel_labels, parcels_going_on
+from app.features.parcels.queries import parcel_labels, parcels_going_on, sealed_goods_of
 from app.features.pay_on_delivery.domain.payee import Payee, payee_from
 from app.features.pay_on_delivery.domain.record import UNSETTLED, CodStatus, WaiveReason
 from app.features.pay_on_delivery.policy import PayOnDeliveryPolicy
@@ -242,6 +242,7 @@ class CounterCard:
     amount: Decimal
     currency: str
     payee: Payee | None = field(repr=False)
+    sealed_goods: str | None
 
 
 TO_BE_PAID = frozenset({CodStatus.EXPECTED.value, CodStatus.DISPUTED.value})
@@ -256,7 +257,14 @@ def counter_card(session: Session, parcel_id: UUID) -> CounterCard:
         raise NotFound("No payment is expected here for this parcel.")
     payee = payee_from(row.payee_till, row.payee_pochi, row.payee_name)
     unpaid = row.status in TO_BE_PAID
-    return CounterCard(parcel_id, row.status, row.expected, row.currency, payee if unpaid else None)
+    return CounterCard(
+        parcel_id,
+        row.status,
+        row.expected,
+        row.currency,
+        payee if unpaid else None,
+        sealed_goods_of(session, [parcel_id]).get(parcel_id),
+    )
 
 
 def _payee_of(row: SellerProfileRow) -> Payee | None:

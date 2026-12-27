@@ -78,7 +78,9 @@ class CapabilitiesModel(RequestModel):
     takes_counter_payment: bool = False
     checks_id: bool = False
     has_printer: bool = False
-    inspection_allowed: bool = False
+    inspection_allowed: bool = Field(
+        default=True, description="Always true. What is sent is not used."
+    )
 
 
 class NewLocation(RequestModel):

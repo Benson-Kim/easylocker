@@ -669,6 +669,11 @@ export interface ArmedParcel {
    * @format uuid
    */
   parcel_id: string;
+  /**
+   * Sealed Goods
+   * Null: the recipient may look inside before they give their code. Else why they may not.
+   */
+  sealed_goods: string | null;
   /** Tracking Number */
   tracking_number: string;
 }
@@ -823,7 +828,8 @@ export interface CapabilitiesModel {
   has_printer?: boolean;
   /**
    * Inspection Allowed
-   * @default false
+   * Always true. What is sent is not used.
+   * @default true
    */
   inspection_allowed?: boolean;
   /**
@@ -2095,6 +2101,16 @@ export interface NewBooking {
    * holds none of it.
    */
   refused_goods: RefusedGoodsRequest;
+  /**
+   * Sealed Goods
+   * Only for goods that nobody can use once they were opened. The recipient is told now that they cannot look inside before they pay. Everybody else can.
+   */
+  sealed_goods?:
+    | "COSMETICS"
+    | "UNDERWEAR"
+    | "FOOD_SUPPLEMENTS"
+    | "HYGIENE"
+    | null;
   size: SizeRequest;
 }
 
@@ -2163,7 +2179,7 @@ export interface NewLocation {
    * @maxLength 200
    */
   area: string;
-  /** @default {"checks_id":false,"has_printer":false,"inspection_allowed":false,"takes_counter_payment":false} */
+  /** @default {"checks_id":false,"has_printer":false,"inspection_allowed":true,"takes_counter_payment":false} */
   capabilities?: CapabilitiesModel;
   /** Host Organisation Id */
   host_organisation_id?: string | null;
@@ -2752,10 +2768,27 @@ export interface ParcelView {
   pickup_deadline: string | null;
   price: PriceView;
   recipient: RecipientOnParcel;
+  /** Refusal Reason */
+  refusal_reason: "NOT_ORDERED" | "DAMAGED" | "CHANGED_MIND" | null;
+  /**
+   * Refused At
+   * The recipient did not take it. With a reason, it goes back by itself.
+   */
+  refused_at: string | null;
   /** Refused Goods Version */
   refused_goods_version: number | null;
   /** Returned At */
   returned_at: string | null;
+  /**
+   * Sealed Goods
+   * Why the recipient may not look inside before they pay. Null: they may.
+   */
+  sealed_goods:
+    | "COSMETICS"
+    | "UNDERWEAR"
+    | "FOOD_SUPPLEMENTS"
+    | "HYGIENE"
+    | null;
   /** Service */
   service: "SAME_DAY" | "NEXT_DAY" | "STANDARD";
   size: SizeView;
@@ -2906,6 +2939,11 @@ export interface PaymentHere {
   parcel_id: string;
   /** Null once somebody said that it was paid, so that nobody pays twice, and on a parcel that was booked before payees were kept. */
   payee: PayeeInFull | null;
+  /**
+   * Sealed Goods
+   * Null: let the buyer look inside before they pay. Else say why they cannot, and that they may refuse it unopened.
+   */
+  sealed_goods: string | null;
   status: CodStatus;
 }
 

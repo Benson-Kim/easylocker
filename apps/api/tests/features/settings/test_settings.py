@@ -131,6 +131,7 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
         "bookings.prepay_refusals_per_day",
         "approvals.valid_hours",
         "delivery.attempt_limit",
+        "delivery.refused_goes_back_minutes",
         "delivery.hours_between_attempts",
         "locations.interim_activation",
         "pricing.currency",

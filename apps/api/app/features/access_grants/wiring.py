@@ -85,6 +85,7 @@ class DeviceSupply:
     device_status: str
     batches: Sequence[StoredBatch]
     tracking_numbers: Mapping[UUID, str]
+    sealed_goods: Mapping[UUID, str]
 
 
 def _grants(uow: UnitOfWork) -> SqlAccessGrants:
@@ -178,11 +179,14 @@ def supply(
     def answer(uow: UnitOfWork) -> DeviceSupply:
         waiting = batches(uow).waiting(device_id, held_through)
         armed = {record.grant.scope.parcel_id for item in waiting for record in item.batch.arm}
-        return DeviceSupply(ACTIVE, waiting, ParcelsOfHolder(uow).tracking_numbers(armed))
+        parcels = ParcelsOfHolder(uow)
+        return DeviceSupply(
+            ACTIVE, waiting, parcels.tracking_numbers(armed), parcels.sealed_goods(armed)
+        )
 
     status = in_one(lambda uow: partners.register(uow).standing_of(device_id).status)
     if status != ACTIVE:
-        return DeviceSupply(status, (), {})
+        return DeviceSupply(status, (), {}, {})
     in_one(lambda uow: batches(uow).acknowledge(device_id, held_through))
     for _ in range(BATCHES_AT_ONCE):
         if not in_one(next_batch):

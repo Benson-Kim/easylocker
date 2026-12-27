@@ -433,6 +433,10 @@ class PaymentHere(ReadView):
         description="Null once somebody said that it was paid, so that nobody pays twice, and on"
         " a parcel that was booked before payees were kept."
     )
+    sealed_goods: str | None = Field(
+        description="Null: let the buyer look inside before they pay. Else say why they cannot, and"
+        " that they may refuse it unopened."
+    )
 
 
 def current_counters(request: Request) -> CounterPartners:

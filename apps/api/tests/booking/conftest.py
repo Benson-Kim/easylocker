@@ -290,7 +290,7 @@ class Counter:
 
     def expire(self) -> int:
         """One round of the job that looks at the last day to collect."""
-        [job] = parcel_jobs(PARCEL_PARTNERS)
+        job = parcel_jobs(PARCEL_PARTNERS)[0]
         return job.run(self.market.service.kernel.transactions, self.clock)
 
     def staff(self, role: str) -> Person:
@@ -421,7 +421,7 @@ class Trip:
         return CHASE_ANSWERS.run(self.market.service.kernel.transactions, self.clock)
 
     def expire(self) -> int:
-        [job] = parcel_jobs(PARCEL_PARTNERS)
+        job = parcel_jobs(PARCEL_PARTNERS)[0]
         return job.run(self.market.service.kernel.transactions, self.clock)
 
     def support(self) -> Person:

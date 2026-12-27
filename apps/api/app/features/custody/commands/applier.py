@@ -2,6 +2,7 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from types import MappingProxyType
 from uuid import UUID
 
 from app.features.custody.commands.intake import links_to
@@ -11,8 +12,10 @@ from app.features.custody.domain.exception import CustodyException, ExceptionKin
 from app.features.custody.domain.log import Held, StoredEvent, from_ms, to_ms
 from app.features.custody.domain.outcome import AppliedState, EventOutcome, ServerFlag
 from app.features.custody.domain.payloads import (
+    ATTEMPT_FAILED,
     HEARD_BY_THE_HOLDER,
     PAYMENT_CLAIMED,
+    RECIPIENT_REFUSED,
     CustodyReport,
     Observation,
     read_payload,
@@ -43,6 +46,13 @@ from easylocker_rules import Device as RuleDevice
 from easylocker_rules.custody import TERMINAL_STATES
 
 KnownDevices = Callable[[UUID], Device]
+NOT_COUNTED: Mapping[str, ServerFlag] = MappingProxyType(
+    {
+        PAYMENT_CLAIMED: "CLAIM_NOT_COUNTED",
+        ATTEMPT_FAILED: "VISIT_NOT_COUNTED",
+        RECIPIENT_REFUSED: "REFUSAL_NOT_COUNTED",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -373,9 +383,10 @@ class Applier:
         """Only what was said to the holder of the parcel counts, and only their visits. Either can
         arrive before the hand-off that made this device the holder, so it waits for that as a
         hand-off would. When it waited in vain nobody has to look at it: the seller can answer
-        without a claim, and a rider who never had the parcel visited nobody."""
+        without a claim, and a rider who never had the parcel visited nobody and offered it to
+        nobody."""
         is_claim = heard.kind == PAYMENT_CLAIMED
-        in_vain: ServerFlag = "CLAIM_NOT_COUNTED" if is_claim else "VISIT_NOT_COUNTED"
+        in_vain = NOT_COUNTED[heard.kind]
         ended = parcel is not None and parcel.for_rule().state in TERMINAL_STATES
         counts = parcel is not None and not ended and _speaks_for(device, parcel.holder)
         decision = Decision("APPLY")
@@ -383,7 +394,12 @@ class Applier:
         if parcel is not None and counts and is_claim:
             parcel.payment_claimed(stored.id, at)
         elif parcel is not None and counts:
-            if not parcel.visit_failed(heard.fields["reason"], at, stored.id):
+            reason = heard.fields["reason"]
+            if heard.kind == RECIPIENT_REFUSED:
+                happened = parcel.refused(reason, stored.id)
+            else:
+                happened = parcel.visit_failed(reason, at, stored.id)
+            if not happened:
                 waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))
         elif ended or is_over:
             waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))

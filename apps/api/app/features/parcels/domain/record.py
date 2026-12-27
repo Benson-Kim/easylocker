@@ -9,6 +9,7 @@ from app.features.parcels.domain.facts import (
     CancelReason,
     DisputeReason,
     DualApproval,
+    RefusalReason,
 )
 from app.features.parcels.domain.legs import Route
 from app.features.parcels.domain.money import Money
@@ -96,9 +97,11 @@ class Cancellation:
 
 @dataclass(frozen=True)
 class DoorRefusal:
-    """The recipient said no at the door. Cleared by a redirect or by newer consent."""
+    """The recipient said no, at the door or at the counter. Cleared by a redirect or by newer
+    consent. Only one with a reason goes back by itself."""
 
     refused_at: datetime
+    reason: RefusalReason | None = None
 
 
 @dataclass(frozen=True)

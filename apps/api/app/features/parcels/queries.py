@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import (
     ColumnElement,
     Select,
+    and_,
     bindparam,
     false,
     func,
@@ -21,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.features.parcels.domain.facts import PayOnDeliveryStatus
 from app.features.parcels.domain.legs import OPEN_LEG_STATUSES
 from app.features.parcels.domain.return_request import ReturnGrounds
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.transitions import ALLOWED_STATES
 from app.features.parcels.domain.values import DestinationKind
 from app.features.parcels.policy import ParcelPolicy
@@ -564,6 +566,32 @@ def parcel_labels(
     ).where(row.id.in_(parcel_ids))
     found = session.execute(within(statement, row, scope))
     return {parcel_id: ParcelLabel(*label) for parcel_id, *label in found}
+
+
+def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:
+    """Refused with a reason, and nobody has planned the way back."""
+    row, leg = ParcelRow, ParcelLegRow
+    going_back = and_(
+        leg.parcel_id == row.id, leg.kind == "RETURN", leg.status.in_(OPEN_LEG_STATUSES)
+    )
+    statement = select(row.id).where(
+        row.refusal_reason.is_not(None),
+        row.door_refused_at <= moment,
+        row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED"]),
+        ~within(select(leg.id), leg, going_back).exists(),
+    )
+    statement = statement.order_by(row.door_refused_at, row.id).limit(DUE_AT_ONCE)
+    return session.scalars(within(statement, row, EVERY_PARCEL)).all()
+
+
+def sealed_goods_of(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, SealedGoods]:
+    """For whoever holds them, who must not let these be opened before they are paid."""
+    row = ParcelRow
+    statement = select(row.id, row.sealed_goods).where(
+        row.id.in_(parcel_ids), row.sealed_goods.is_not(None)
+    )
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return {parcel_id: goods for parcel_id, goods in found}
 
 
 def waiting_at(session: Session, location_id: UUID) -> Sequence[UUID]:
