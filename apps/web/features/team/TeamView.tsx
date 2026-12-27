@@ -155,12 +155,18 @@ function Rows({ rows, ...rest }: Omit<RowProps, "row"> & { rows: readonly TeamRo
       width: "20%",
       render: (_, row) => <Name row={row} />,
     },
-    { key: "phone", dataIndex: "phone", title: t("signIn.phone"), width: "14%" },
-    { key: "role", dataIndex: "role", title: t("team.role"), width: "15%" },
+    {
+      key: "phone",
+      dataIndex: "phone",
+      title: t("signIn.phone"),
+      width: "17%",
+      className: styles.phone ?? "",
+    },
+    { key: "role", dataIndex: "role", title: t("team.role"), width: "14%" },
     {
       key: "status",
       title: t("parcels.column.status"),
-      width: "17%",
+      width: "16%",
       render: (_, row) => (
         <span className={styles.cell}>
           <StatusTag domain="member" code={row.status} />
@@ -171,7 +177,7 @@ function Rows({ rows, ...rest }: Omit<RowProps, "row"> & { rows: readonly TeamRo
     {
       key: "actions",
       title: t("recipients.actions"),
-      width: "34%",
+      width: "33%",
       render: (_, row) => <Actions row={row} {...rest} />,
     },
   ];
