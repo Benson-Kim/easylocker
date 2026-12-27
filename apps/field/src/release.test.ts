@@ -106,6 +106,14 @@ test("the demo has its own name and id, and may not use the network", async () =
   expect(demo.android.blockedPermissions).toContain("android.permission.INTERNET");
 });
 
+/**
+ * The package that keeps codes out of screenshots registers with Android 14 as soon as it loads.
+ * Without its permission the app stops while it opens, on every phone from that version on.
+ */
+test("no permission is taken away that the app cannot open without", () => {
+  expect(expo.android.blockedPermissions).not.toContain("android.permission.DETECT_SCREEN_CAPTURE");
+});
+
 test("the browser's packages are for development only", () => {
   const { dependencies } = JSON.parse(readFileSync(join(APP, "package.json"), "utf8")) as {
     dependencies: Record<string, string>;
