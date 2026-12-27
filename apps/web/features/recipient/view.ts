@@ -65,6 +65,14 @@ export interface View {
   key: string;
 }
 
+/**
+ * What was pressed on a phone that has to give the digits first. The page that asks for them
+ * carries it along, key and all, so that nothing has to be typed or pressed twice.
+ */
+export const PRESSED = "pressed";
+export const PRESSED_KEY = "pressedKey";
+export const PHOTOS_SENT = "photosSent";
+
 export const typed = ({ attempt }: View, field: string): string =>
   attempt?.values[field]?.[0] ?? "";
 

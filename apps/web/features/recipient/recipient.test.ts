@@ -416,6 +416,53 @@ describe("a report with photos that did not get through", () => {
     expect(hidden(html)).toMatchObject({ key: "first-key", photosSent: "1" });
   });
 
+  describe("from a phone that has to give the digits first", () => {
+    const proving = (sendReport = vi.fn<RecipientPort["sendReport"]>().mockResolvedValue()) => {
+      let standing: "reader" | "owner" = "reader";
+      const proveItIsMe = vi
+        .fn<RecipientPort["proveItIsMe"]>()
+        .mockResolvedValueOnce({ kind: "noMatch", triesLeft: 4 })
+        .mockImplementation(async () => {
+          standing = "owner";
+          return { kind: "matched" };
+        });
+      const more = { reporting, sendReport, proveItIsMe, standing: async () => standing };
+      return { port: as("reader", more), sendReport };
+    };
+    const plain = { do: "send", key: "first-key", kind: "DAMAGED", words: "It is wet." };
+
+    test("is sent with its words and its key once they match, also after a wrong try", async () => {
+      const { port, sendReport } = proving();
+      const asked = await open("report", { port, fields: plain });
+      expect(words(asked.html)).toContain("First, show us it is you");
+      expect(sendReport).not.toHaveBeenCalled();
+      const digits = { do: "goOn", digits: "0000" };
+      const missed = await open("report", { port, fields: { ...hidden(asked.html), ...digits } });
+      const { answer } = await open("report", {
+        port,
+        fields: { ...hidden(missed.html), ...digits },
+      });
+      expect(answer.headers.get("location")).toBe("/my-parcel/report?step=sent");
+      expect(sendReport).toHaveBeenCalledTimes(1);
+      expect(sendReport.mock.calls[0]).toMatchObject([{ words: "It is wet." }, "first-key"]);
+    });
+
+    test("comes back to have its photos chosen again, and is not sent without them", async () => {
+      const { port, sendReport } = proving();
+      const asked = await open("report", { port, fields: sent() });
+      const digits = { do: "goOn", digits: "0000" };
+      const missed = await open("report", { port, fields: { ...hidden(asked.html), ...digits } });
+      const { html } = await open("report", {
+        port,
+        fields: { ...hidden(missed.html), ...digits },
+      });
+      expect(html).toContain("It is wet.</textarea>");
+      expect(words(html)).toContain("Choose your photos again");
+      expect(hidden(html)).toEqual({ key: "new-key", kind: "DAMAGED" });
+      expect(sendReport).not.toHaveBeenCalled();
+    });
+  });
+
   test("without photos is sent again as it was", async () => {
     const sendReport = failing("noAnswer");
     const port = as("owner", { reporting, sendReport });

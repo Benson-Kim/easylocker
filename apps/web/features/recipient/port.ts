@@ -376,6 +376,7 @@ export interface MyReport {
 export interface RecipientPort {
   standing: () => Promise<Standing>;
   findParcel: (asked: { number: string; lastDigits: string }) => Promise<Match>;
+  /** Once it matches, `standing` says so at once, within the same visit. */
   proveItIsMe: (asked: { lastDigits: string }) => Promise<Match>;
   glimpse: () => Promise<Glimpse>;
 

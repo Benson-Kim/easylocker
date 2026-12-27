@@ -1,15 +1,19 @@
 import { definePage, type Shown } from "../page";
-import { AsOf, Ask, Box, LastDigits, Press, Row, Tag } from "../parts";
+import { AsOf, Ask, Box, Carried, LastDigits, Press, Row, Tag } from "../parts";
 import type { Glimpse } from "../port";
 import { statusTag } from "../statusTag";
-import type { PageId, View } from "../view";
+import { type PageId, PRESSED, typed, type View } from "../view";
 import { prove } from "./find";
 
 function digits(view: View, action: "show" | "goOn") {
   const { words, attempt } = view;
   const problem = attempt?.problem;
+  const pressed = Object.fromEntries(
+    Object.entries(attempt?.values ?? {}).filter(([name]) => name !== "digits"),
+  );
   return (
     <Ask view={view}>
+      {typed(view, PRESSED) ? <Carried values={pressed} /> : null}
       <LastDigits
         view={view}
         label={words.t("other.digits")}

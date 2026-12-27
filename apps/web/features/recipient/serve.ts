@@ -1,13 +1,21 @@
 import { excess } from "../../lib/format/limits";
 import type { Language } from "../../lib/i18n/translate";
-import { CHECK, CHECKED, failurePage, notSent, PHOTOS_SENT } from "./failures";
+import { CHECK, CHECKED, failurePage, notSent } from "./failures";
 import { type AnyPage, type Form, type Outcome, type Shown, wrong } from "./page";
 import { pages } from "./pages";
 import { lockedPage, prove } from "./pages/find";
 import { checkPage, otherPhonePage } from "./pages/otherPhone";
 import { photosIn } from "./photos";
 import { RecipientFailure, type RecipientPort, type Standing } from "./port";
-import type { Attempt, PageId, Step, View } from "./view";
+import {
+  type Attempt,
+  type PageId,
+  PHOTOS_SENT,
+  PRESSED,
+  PRESSED_KEY,
+  type Step,
+  type View,
+} from "./view";
 import type { Run, Words } from "./words";
 
 export interface Site {
@@ -111,6 +119,30 @@ async function formAgain(page: AnyPage, view: View, port: RecipientPort, referen
   return { ...drawn, shown: { ...shown, news: notSent(page, reference, view) } };
 }
 
+const without = (values: Attempt["values"], names: readonly string[]): Attempt["values"] =>
+  Object.fromEntries(Object.entries(values).filter(([name]) => !names.includes(name)));
+
+const photosSent = (form: Form) => Number(form.text(PHOTOS_SENT)) || 0;
+
+/** What was pressed before the digits were asked for. Null when nothing was. */
+function pressedIn({ form, values }: Posted): Posted | null {
+  const action = form.text(PRESSED);
+  if (action === "" || PROOFS.includes(action)) return null;
+  return {
+    action,
+    key: form.text(PRESSED_KEY),
+    form,
+    values: without(values, [PRESSED, PRESSED_KEY, "digits"]),
+  };
+}
+
+function carried({ action, key, form, values }: Posted): Attempt {
+  const photos = photosIn(form).length;
+  const more = { [PRESSED]: [action], [PRESSED_KEY]: [key] };
+  const count = photos > 0 ? { [PHOTOS_SENT]: [String(photos)] } : {};
+  return { action, values: { ...values, ...more, ...count }, problem: null };
+}
+
 /**
  * A sending with photos cannot be repeated as it was, and without them it would be another report
  * under the same key. So the server is asked what became of it, and the form comes back only when
@@ -121,14 +153,10 @@ async function check(page: AnyPage, posted: Posted, view: View, port: RecipientP
   const action = form.text(CHECKED);
   const leadsTo = page.leadsTo?.[action];
   if (!leadsTo) return go(page.id);
-  const about: readonly string[] = [CHECKED, PHOTOS_SENT];
-  const typed = Object.fromEntries(
-    Object.entries(values).filter(([name]) => !about.includes(name)),
-  );
   const attempt = {
     action,
-    values: typed,
-    photos: Number(form.text(PHOTOS_SENT)) || 0,
+    values: without(values, [CHECKED, PHOTOS_SENT]),
+    photos: photosSent(form),
     problem: null,
   };
   try {
@@ -182,7 +210,10 @@ export async function answer(site: Site, visit: Visit): Promise<Answer> {
     const isProof = PROOFS.includes(action);
     const allowed = gate(page, standing, isProof ? "link" : actNeeds(page, action));
     if (!allowed) return go("find");
-    if (allowed !== page) return await show(allowed, asIs, port);
+    if (allowed !== page) {
+      const attempt = isProof ? null : carried(posted);
+      return await show(allowed, { ...asIs, attempt }, port);
+    }
     if (action === CHECK) return await check(page, posted, asIs, port);
     const attempt: Attempt = {
       action,
@@ -192,6 +223,14 @@ export async function answer(site: Site, visit: Visit): Promise<Answer> {
     };
     try {
       const outcome = await act(page, posted, { ...asIs, attempt, key }, port);
+      const pressed = isProof && "go" in outcome ? pressedIn(posted) : null;
+      if (pressed && isEnough(await port.standing(), actNeeds(page, pressed.action))) {
+        const photos = pressed.action === CHECK ? 0 : photosSent(posted.form);
+        if (photos === 0) return await answer(site, { ...visit, posted: pressed });
+        const values = without(pressed.values, [PHOTOS_SENT]);
+        const again = { action: pressed.action, values, photos, problem: null };
+        return await formAgain(page, { ...asIs, attempt: again }, port, null);
+      }
       if ("go" in outcome) return go(outcome.go, outcome.step, outcome.language ?? null);
       const shownOn = isProof ? gate(page, standing, "owner") : page;
       const wrong = { ...attempt, problem: outcome.problem };

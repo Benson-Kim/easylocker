@@ -5,7 +5,7 @@ import type { Tone } from "../../theme/tokens";
 import { contact } from "./contact";
 import { drawnToTheEdge, type IconName, icons } from "./icons";
 import type { RecipientKey } from "./messages.en";
-import { problemWith, typed, type View } from "./view";
+import { type Attempt, problemWith, typed, type View } from "./view";
 import { type Run, unbroken, type Words } from "./words";
 
 export function Icon({ name }: { name: IconName }) {
@@ -230,6 +230,13 @@ export function Ask({
       <input type="hidden" name="key" value={view.key} />
       {children}
     </form>
+  );
+}
+
+/** Goes along with a form without being shown. */
+export function Carried({ values }: { values: Attempt["values"] }) {
+  return Object.entries(values).flatMap(([name, all]) =>
+    all.map((value) => <input key={`${name} ${value}`} type="hidden" name={name} value={value} />),
   );
 }
 

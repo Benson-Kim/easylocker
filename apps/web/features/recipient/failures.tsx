@@ -1,15 +1,14 @@
 import type { AnyPage, Shown } from "./page";
-import { Actions, CallUs, Go, Icon, Mark, Note, Reference, Rich, Tag } from "./parts";
+import { Actions, CallUs, Carried, Go, Icon, Mark, Note, Reference, Rich, Tag } from "./parts";
 import { listFailed } from "./pages/realSms";
 import { refusalUnknown } from "./pages/refuse";
 import type { RecipientFailure } from "./port";
 import { statusTag } from "./statusTag";
-import type { View } from "./view";
+import { PHOTOS_SENT, type View } from "./view";
 
 /** Asks what became of a sending instead of repeating it. */
 export const CHECK = "check";
 export const CHECKED = "checked";
-export const PHOTOS_SENT = "photosSent";
 
 /** Said above the form, which has everything in it again except the photos. */
 export function notSent(page: AnyPage, reference: string | null, { words, now }: View) {
@@ -32,11 +31,7 @@ function SendAgain({ view, label }: { view: View; label: "again" | "checkAgain" 
   return (
     <form className="col" method="post">
       <input type="hidden" name="key" value={key} />
-      {Object.entries(attempt.values).flatMap(([name, values]) =>
-        values.map((value) => (
-          <input key={`${name} ${value}`} type="hidden" name={name} value={value} />
-        )),
-      )}
+      <Carried values={attempt.values} />
       {photos > 0 ? (
         <>
           <input type="hidden" name={CHECKED} value={attempt.action} />
