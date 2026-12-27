@@ -50,6 +50,7 @@ test.each([
   show(createServerClock({ shown: () => NOW + wrong + passed, steady: () => passed }));
   await waitFor(() => expect(screen.getByText("As of 14:12")).toBeDefined());
   expect(screen.queryByText(/old\./)).toBeNull();
+  await waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
   passed = 20 * MINUTE;
   act(() => {
     vi.advanceTimersByTime(MINUTE);
