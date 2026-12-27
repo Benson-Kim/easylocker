@@ -4982,6 +4982,11 @@ export namespace AccessGrants {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = GrantItem;
   }
@@ -5012,6 +5017,11 @@ export namespace AccessGrants {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = GrantItem;
   }
@@ -5054,6 +5064,11 @@ export namespace Account {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = EmergencyContactView;
   }
@@ -5078,6 +5093,11 @@ export namespace Account {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SignInsEnded;
   }
@@ -5162,6 +5182,11 @@ export namespace ActivationRequests {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ActivationRequestView;
   }
@@ -5192,6 +5217,11 @@ export namespace ActivationRequests {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ActivationRequestView;
   }
@@ -5218,6 +5248,11 @@ export namespace Addresses {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AddressView;
   }
@@ -5274,6 +5309,11 @@ export namespace Approvals {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ApprovalView;
   }
@@ -5326,6 +5366,11 @@ export namespace Approvals {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ApprovalView;
   }
@@ -5356,6 +5401,11 @@ export namespace Approvals {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ApprovalView;
   }
@@ -5416,6 +5466,11 @@ export namespace CollectionAddress {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = CollectionAddressView;
   }
@@ -5442,6 +5497,11 @@ export namespace CustodyCorrections {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = CorrectionView;
   }
@@ -5494,6 +5554,11 @@ export namespace CustodyCorrections {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = CorrectionView;
   }
@@ -5604,6 +5669,11 @@ export namespace CustodyExceptions {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ExceptionView;
   }
@@ -5634,6 +5704,11 @@ export namespace CustodyExceptions {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ExceptionView;
   }
@@ -5664,6 +5739,11 @@ export namespace CustodyExceptions {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ExceptionView;
   }
@@ -5915,6 +5995,11 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = Registration;
   }
@@ -5967,6 +6052,11 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DeviceView;
   }
@@ -5997,6 +6087,11 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = GapClosed;
   }
@@ -6027,6 +6122,11 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DeviceView;
   }
@@ -6057,6 +6157,11 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DeviceView;
   }
@@ -6087,6 +6192,11 @@ export namespace Devices {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DeviceView;
   }
@@ -6151,6 +6261,11 @@ export namespace Invitations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
   }
@@ -6181,6 +6296,11 @@ export namespace Invitations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
   }
@@ -6252,6 +6372,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
@@ -6304,6 +6429,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
@@ -6334,6 +6464,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
@@ -6364,6 +6499,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ActivationRequestView;
   }
@@ -6394,6 +6534,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
@@ -6424,6 +6569,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = OccupancyView;
   }
@@ -6530,6 +6680,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ScheduleView;
   }
@@ -6560,6 +6715,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
   }
@@ -6612,6 +6772,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PointTermsView;
   }
@@ -6642,6 +6807,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PointTermsView;
   }
@@ -6672,6 +6842,11 @@ export namespace Locations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PointTermsView;
   }
@@ -6698,6 +6873,11 @@ export namespace Organisations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = OrganisationView;
   }
@@ -6750,6 +6930,11 @@ export namespace Organisations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = OrganisationView;
   }
@@ -6812,6 +6997,11 @@ export namespace Organisations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
   }
@@ -6847,6 +7037,11 @@ export namespace Organisations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
   }
@@ -6882,6 +7077,11 @@ export namespace Organisations {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
   }
@@ -6980,6 +7180,11 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = BookingReceipt;
   }
@@ -7064,6 +7269,11 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ParcelStanding;
   }
@@ -7094,6 +7304,11 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SentToSeller;
   }
@@ -7124,6 +7339,11 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ParcelStanding;
   }
@@ -7154,6 +7374,11 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PlaceView;
   }
@@ -7184,6 +7409,11 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ParcelStanding;
   }
@@ -7214,6 +7444,11 @@ export namespace Parcels {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ParcelStanding;
   }
@@ -7330,6 +7565,11 @@ export namespace PayOnDelivery {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = TillView;
   }
@@ -7382,6 +7622,11 @@ export namespace PayOnDelivery {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PaymentAnswered;
   }
@@ -7412,6 +7657,11 @@ export namespace PayOnDelivery {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PaymentAnswered;
   }
@@ -7442,6 +7692,11 @@ export namespace PayOnDelivery {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PaymentAnswered;
   }
@@ -7472,6 +7727,11 @@ export namespace PayOnDelivery {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PaymentAnswered;
   }
@@ -7502,6 +7762,11 @@ export namespace PayOnDelivery {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PaymentAnswered;
   }
@@ -7595,6 +7860,11 @@ export namespace RateCards {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
   }
@@ -7695,6 +7965,11 @@ export namespace RateCards {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
   }
@@ -7725,6 +8000,11 @@ export namespace RateCards {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
   }
@@ -7755,6 +8035,11 @@ export namespace RateCards {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
   }
@@ -7809,6 +8094,11 @@ export namespace Recipients {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RecipientView;
   }
@@ -7861,6 +8151,11 @@ export namespace Recipients {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RecipientView;
   }
@@ -7933,6 +8228,11 @@ export namespace SellerLimits {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SellerLimitsView;
   }
@@ -8015,6 +8315,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SellerView;
   }
@@ -8050,6 +8355,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DocumentView;
   }
@@ -8085,6 +8395,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DocumentView;
   }
@@ -8115,6 +8430,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SellerView;
   }
@@ -8145,6 +8465,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SellerView;
   }
@@ -8175,6 +8500,11 @@ export namespace Sellers {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SellerView;
   }
@@ -8217,6 +8547,11 @@ export namespace Session {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SessionView;
   }
@@ -8241,6 +8576,11 @@ export namespace Session {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SignInsEnded;
   }
@@ -8265,6 +8605,11 @@ export namespace Session {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SignInsEnded;
   }
@@ -8347,6 +8692,11 @@ export namespace Settings {
        * @pattern ^[A-Za-z0-9_-]+$
        */
       "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the write is refused with `organisation_changed` and leaves no trace, so the same idempotency key works after switching back. Send it with every write. It is not looked at where people change their own account or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = SettingView;
   }

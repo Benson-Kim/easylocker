@@ -45,3 +45,4 @@ One line per finished prompt.
 - Buyers get the code when the parcel is at the shop, a visit a rider broke off has its own reason, and a shop's terms change only with two people and a month's notice (2026-12-27). Revision 0027.
 - A rider can give parcels to a colleague with one code for all of them, also without network (2026-12-27). Still open: one collect code for everything a rider fetches at one seller.
 - The most we pay for a lost parcel is in the quote, and a booking keeps it (2026-12-27). Revision 0028.
+- Two windows, two businesses (2026-12-27): a write may name the organisation its page shows (`X-Expected-Organisation`), and is refused with `organisation_changed`, leaving no trace, when the person works for another one by now. No migration.

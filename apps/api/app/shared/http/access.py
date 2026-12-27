@@ -2,16 +2,21 @@
 
 from collections.abc import Callable
 from typing import Any
+from uuid import UUID
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
 from app.shared.access import Permission
+from app.shared.errors import Conflict
 from app.shared.http.actor import CurrentPerson
+from app.shared.request_context import Actor
 
 ACCESS_RULE = "access_rule"
 PUBLIC = "public"
 SIGNED_IN = "signed_in"
 DEVICE = "device"
+EXPECTED_ORGANISATION = "X-Expected-Organisation"
+READS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 def _declared(check: Callable[..., None], rule: str) -> Any:
@@ -23,10 +28,32 @@ def requires(permission: Permission) -> Any:
     """Refuses the request before its body is read. The feature's policy still decides which
     records the permission reaches, because other channels call the same commands."""
 
-    def check(actor: CurrentPerson) -> None:
+    def check(request: Request, actor: CurrentPerson) -> None:
+        refuse_another_organisation(request, actor)
         actor.scope_for(permission)
 
     return _declared(check, permission.value)
+
+
+def refuse_another_organisation(request: Request, actor: Actor) -> None:
+    """A page that still shows one organisation must not write to another, which the same person
+    chose in a second window. Every write that a permission guards passes here before anything is
+    recorded, so the same idempotency key works once the person switched back. What people do to
+    their own account, such as switching, is not guarded by a permission and never refused. The
+    header's form is checked where it is declared, with the write."""
+    expected = request.headers.get(EXPECTED_ORGANISATION)
+    if expected is None or request.method in READS:
+        return
+    try:
+        same = UUID(expected) == actor.organisation_id
+    except ValueError:
+        return
+    if not same:
+        raise Conflict(
+            "You are working for another organisation now, maybe because of another window. Switch"
+            " back, or load the page again.",
+            code="organisation_changed",
+        )
 
 
 def for_anyone_signed_in() -> Any:
