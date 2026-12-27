@@ -30,6 +30,10 @@ There is no public server yet, so the real app stops at the sign-in. "EasyLocker
 2. Unpack it, copy `easylocker-field-demo.apk` to the phone and open it. Android asks whether this source may install apps.
 3. Press "Codes" in the yellow line for the sign-in code, the sample codes and the sample labels. "Start the demo again" clears everything.
 
+The download is there only when the same commit has been walked through on an emulated phone with Android 14: it opens, signs in, pairs, is closed and opens again as it was. The log of the job `walk` says what stood on the screen at each step.
+
+What this does not prove: the emulated phone has an x86_64 processor, and people's phones have an arm one. The two builds are compared, so nothing but the libraries differs, and every library is there for `arm64-v8a` and `armeabi-v7a` and made for that processor. Whether those libraries load and run, and whether the camera, the position, the sound and the secure storage work on a real phone, stays unproven until a person has opened the demo on one.
+
 It is signed with the throwaway key of Expo's template, so remove an older demo first if Android refuses the new one. `FIELD_VARIANT=demo` chooses this variant when the Android project is written and built, together with `ENTRY_FILE=demo/index.ts`. Without it Metro cannot open `demo/`, `preview/` or a fake, and `src/release.test.ts` and the workflow both check that.
 
 ## Run it on your phone

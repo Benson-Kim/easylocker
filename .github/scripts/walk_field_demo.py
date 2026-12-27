@@ -11,6 +11,7 @@ from pathlib import Path
 
 APP = "ke.easylocker.field.demo"
 PATIENCE_S = 60
+MOST_CRASH_LINES = 80
 NODE = re.compile(r"<node ([^>]*)>")
 FIELD = re.compile(r'([\w-]+)="([^"]*)"')
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
@@ -51,6 +52,19 @@ def on_screen() -> list[Item]:
     return items
 
 
+def is_running() -> bool:
+    try:
+        return bool(adb("shell", "pidof", APP).strip())
+    except subprocess.CalledProcessError:
+        return False
+
+
+def crash_lines() -> str:
+    """The end of what Android wrote about programs that stopped."""
+    written = adb("logcat", "-b", "crash", "-d", "-v", "brief").decode(errors="replace")
+    return "\n".join(written.splitlines()[-MOST_CRASH_LINES:]) or "Android wrote of no crash"
+
+
 class Walk:
     def __init__(self, pictures: Path) -> None:
         self.pictures = pictures
@@ -63,12 +77,21 @@ class Walk:
             items = on_screen()
             for item in items:
                 if words in item.words:
-                    print(f"seen: {words}", flush=True)
+                    self.say(f"seen: {words}", items)
                     self.picture(words)
                     return item
             time.sleep(1)
         self.picture(f"missing {words}")
-        raise SystemExit(f"not on the screen: {words}\n" + "\n".join(item.words for item in items))
+        self.say(f"not on the screen: {words}", items)
+        print(f"the app is {'still' if is_running() else 'no longer'} running", flush=True)
+        print(crash_lines(), flush=True)
+        raise SystemExit(f"stopped at: {words}")
+
+    def say(self, what: str, items: list[Item]) -> None:
+        """Pictures cannot be looked at everywhere, so the log says what stood on the screen."""
+        print(f"\n[{self.step + 1:02}] {what}", flush=True)
+        for item in items:
+            print(f"     {'(field) ' if item.is_field else ''}{item.words}", flush=True)
 
     def press(self, words: str) -> None:
         self.tap(self.see(words))

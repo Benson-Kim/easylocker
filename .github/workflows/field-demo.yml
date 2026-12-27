@@ -9,6 +9,7 @@ on:
       - package.json
       - package-lock.json
       - .github/workflows/field-demo.yml
+      - .github/scripts/check_demo_apks.py
       - .github/scripts/walk_field_demo.py
   workflow_dispatch:
 
@@ -27,7 +28,8 @@ jobs:
     env:
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
-      ABIS: arm64-v8a,armeabi-v7a
+      PHONES: arm64-v8a,armeabi-v7a
+      EMULATOR: x86_64
     defaults:
       run:
         working-directory: apps/field
@@ -54,17 +56,27 @@ jobs:
         env:
           FIELD_VARIANT: demo
         run: npx expo prebuild --platform android --no-install
-      - name: Build it, signed with the throwaway key of the template
+      - name: Build it twice, for phones and for the emulated one
         env:
           FIELD_VARIANT: demo
           ENTRY_FILE: demo/index.ts
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          cd android
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures="$ABIS" --no-daemon --stacktrace
+          mkdir -p "$RUNNER_TEMP/apk"
+          build() {
+            (cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures="$1" --no-daemon --stacktrace)
+            cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/$2.apk"
+          }
+          build "$PHONES" easylocker-field-demo
+          build "$EMULATOR" emulator
+          ls -l "$RUNNER_TEMP/apk"
+      - name: Both are the same but for the processor, and no library is missing
+        run: |
+          cd "$RUNNER_TEMP/apk"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/check_demo_apks.py" easylocker-field-demo.apk emulator.apk
       - name: Look at what was built
         run: |
-          apk=android/app/build/outputs/apk/release/app-release.apk
+          apk="$RUNNER_TEMP/apk/easylocker-field-demo.apk"
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)"
           "$tools/apksigner" verify --print-certs "$apk"
           "$tools/aapt2" dump badging "$apk" | tee "$RUNNER_TEMP/badging.txt" | grep -E "^(package|application-label:|native-code|sdkVersion|targetSdkVersion)"
@@ -73,15 +85,12 @@ jobs:
             echo "::error::the demo must not be able to use the network"
             exit 1
           fi
-          mkdir -p "$RUNNER_TEMP/apk"
-          cp "$apk" "$RUNNER_TEMP/apk/easylocker-field-demo.apk"
-          ls -l "$RUNNER_TEMP/apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: easylocker-field-demo
-          path: ${{ runner.temp }}/apk/easylocker-field-demo.apk
+          name: not-walked-yet
+          path: ${{ runner.temp }}/apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
 
   walk:
     needs: apk
@@ -97,7 +106,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: easylocker-field-demo
+          name: not-walked-yet
           path: ${{ runner.temp }}/apk
       - name: Let this user use the processor's own virtual machines
         run: |
@@ -122,7 +131,7 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - name: Sign in, pair, close the app and open it again
         run: |
-          adb install "$RUNNER_TEMP/apk/easylocker-field-demo.apk"
+          adb install "$RUNNER_TEMP/apk/emulator.apk"
           adb logcat -c
           python3 .github/scripts/walk_field_demo.py "$RUNNER_TEMP/pictures"
       - name: What the phone wrote
@@ -136,4 +145,22 @@ jobs:
           name: pictures-of-the-walk
           path: ${{ runner.temp }}/pictures
           if-no-files-found: ignore
+          retention-days: 14
+
+  download:
+    needs: walk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: not-walked-yet
+          path: ${{ runner.temp }}/apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: easylocker-field-demo
+          path: ${{ runner.temp }}/apk/easylocker-field-demo.apk
+          if-no-files-found: error
           retention-days: 14
