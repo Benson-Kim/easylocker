@@ -368,3 +368,11 @@ describe("while the answer is on its way", () => {
     expect(list.mock.calls.length).toBe(reads + 1);
   });
 });
+
+test("the button on an invitation says what it cancels", async () => {
+  open();
+  const cancel = await screen.findByRole("button", {
+    name: "Cancel the invitation to Daniel Otieno",
+  });
+  expect(cancel.textContent).toBe("Cancel invitation");
+});

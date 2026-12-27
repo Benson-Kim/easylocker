@@ -92,7 +92,7 @@ export const adminEn = {
   "team.removed.title": "{name} is no longer in the team",
   "team.removed.body":
     "They can open nothing here any more. If they knew a password or PIN you share, change it.",
-  "team.withdraw.open": "Cancel",
+  "team.withdraw.open": "Cancel invitation",
   "team.withdraw.named": "Cancel the invitation to {name}",
   "team.withdraw.title": "Cancel the invitation to {name}?",
   "team.withdraw.access": "{name} can no longer accept it. You can invite them again at any time.",

@@ -97,7 +97,7 @@ export const adminSw: Record<keyof typeof adminEn, string> = {
   "team.removed.title": "{name} hayuko tena kwenye timu",
   "team.removed.body":
     "Hawezi tena kufungua chochote hapa. Kama alijua nenosiri au PIN mnayotumia pamoja, ibadilishe.",
-  "team.withdraw.open": "Ghairi",
+  "team.withdraw.open": "Ghairi mwaliko",
   "team.withdraw.named": "Ghairi mwaliko wa {name}",
   "team.withdraw.title": "Ughairi mwaliko wa {name}?",
   "team.withdraw.access": "{name} hataweza tena kuukubali. Unaweza kumwalika tena wakati wowote.",
