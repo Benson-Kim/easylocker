@@ -267,6 +267,9 @@ export type GrantPurpose =
 /** ExceptionStatus */
 export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
 
+/** ExceptionOrder */
+export type ExceptionOrder = "newest" | "oldest";
+
 /** ExceptionKind */
 export type ExceptionKind =
   | "not_holder"
@@ -6161,7 +6164,7 @@ export namespace CustodyCorrections {
 
 export namespace CustodyExceptions {
   /**
-   * No description
+   * @description `sort=oldest` starts with what waits longest. A `next_cursor` belongs to the order it was given in.
    * @tags custody
    * @name ListExceptionsCustodyExceptionsGet
    * @summary List Exceptions
@@ -6179,6 +6182,8 @@ export namespace CustodyExceptions {
       device_id?: string | null;
       /** Parcel Id */
       parcel_id?: string | null;
+      /** @default "newest" */
+      sort?: ExceptionOrder;
       /**
        * Limit
        * @min 1

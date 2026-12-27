@@ -3183,6 +3183,14 @@
         "title": "ExceptionKind",
         "type": "string"
       },
+      "ExceptionOrder": {
+        "enum": [
+          "newest",
+          "oldest"
+        ],
+        "title": "ExceptionOrder",
+        "type": "string"
+      },
       "ExceptionPageView": {
         "properties": {
           "as_of": {
@@ -14693,6 +14701,7 @@
     },
     "/custody-exceptions": {
       "get": {
+        "description": "`sort=oldest` starts with what waits longest. A `next_cursor` belongs to the order it was\ngiven in.",
         "operationId": "list_exceptions_custody_exceptions_get",
         "parameters": [
           {
@@ -14759,6 +14768,15 @@
                 }
               ],
               "title": "Parcel Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExceptionOrder",
+              "default": "newest"
             }
           },
           {

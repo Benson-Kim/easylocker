@@ -52,3 +52,4 @@ One line per finished prompt.
 - A staff session ends after an hour without use (2026-12-27), as a setting. Sellers, riders and shops keep theirs. Revision 0030.
 - Two people give every role with the platform (2026-12-27): `/staff-requests`, never for oneself, and never administrator and operations together. The first administrator brings in one colleague alone, `app.emergency_admin` is the way in when nobody is left, and both are on record. `GET /staff` lists who works here, with the history of each. Revision 0031.
 - A search of staff that finds nothing is on record too (2026-12-27), by its kind and never by its text. No migration.
+- Tasks that somebody of support had taken up open again when they leave, and the list of tasks can start with the oldest (`sort=oldest`) (2026-12-27). No migration.
