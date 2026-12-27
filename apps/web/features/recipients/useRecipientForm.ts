@@ -77,10 +77,12 @@ export function useRecipientForm(options: RecipientFormOptions) {
   const save = useMutation(port.save, saved);
   const change = useMutation(port.change, saved);
   const remove = useMutation(port.remove ?? nobody, () => onDone({ kind: "deleted" }));
+  const [isNotFound, setIsNotFound] = useState(false);
   const find = useMutation(
     (phone: string) => port.list(phone, null, new AbortController().signal),
     ({ recipients: [first] }) => {
       if (first) onOpen(first.id);
+      setIsNotFound(!first);
     },
   );
   const current = base ? change : save;
@@ -150,9 +152,16 @@ export function useRecipientForm(options: RecipientFormOptions) {
       void change.run(recipientChange(form, base, known));
     },
     openSaved: () => {
+      setIsNotFound(false);
       if (form) void find.run(form.phone.trim());
     },
     isOpening: find.state.kind === "running",
+    /** Why the one that is saved did not open. */
+    openTrouble: isNotFound
+      ? ("gone" as const)
+      : find.state.kind === "failed"
+        ? ("error" as const)
+        : null,
     choose: (part: Part, choice: ConflictChoice) =>
       setChoices((before) => ({ ...before, [part]: choice })),
     keepMine: () => {

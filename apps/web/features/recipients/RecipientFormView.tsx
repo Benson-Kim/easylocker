@@ -1,6 +1,6 @@
 "use client";
 
-import { DeleteOutlined, EditOutlined, ReloadOutlined } from "@ant-design/icons";
+import { CloseCircleFilled, DeleteOutlined, EditOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Button, Input, Skeleton } from "antd";
 import { useEffect, useId, useRef } from "react";
 
@@ -212,7 +212,8 @@ function Removal({ workflow }: { workflow: Workflow }) {
 }
 
 function Form({ workflow, onCancel }: { workflow: Workflow; onCancel: () => void }) {
-  const { problem, clash, reloaded, online, isBusy, corrections, isOpening } = workflow;
+  const { problem, clash, reloaded, online, isBusy, corrections, isOpening, openTrouble } =
+    workflow;
   const { t } = useLanguage();
   const page = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -241,6 +242,14 @@ function Form({ workflow, onCancel }: { workflow: Workflow; onCancel: () => void
         {problem && !isKnownProblem ? <WriteProblem problem={problem} /> : null}
         {online ? null : <OfflineNote>{t("recipients.form.offline")}</OfflineNote>}
         <Inputs workflow={workflow} />
+        {problem?.kind === "alreadySaved" && openTrouble ? (
+          <Notice
+            tone="failed"
+            Icon={CloseCircleFilled}
+            title={t(`recipients.${openTrouble}.title`)}
+            body={t(`recipients.${openTrouble}.body`)}
+          />
+        ) : null}
         <div className={styles.actions}>
           {problem?.kind === "alreadySaved" ? (
             <Button type="primary" loading={isOpening} onClick={workflow.openSaved}>

@@ -237,6 +237,24 @@ describe("adding and editing", () => {
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith("r1"));
   });
 
+  test.each([
+    ["the server is unwell", () => Promise.reject(lost()), /could not load your saved recipients/],
+    [
+      "nobody is found",
+      () => Promise.resolve({ asOf: Date.now(), nextCursor: null, recipients: [] }),
+      /could not find this recipient/,
+    ],
+  ])("when %s, opening the saved one says so", async (_, list, words) => {
+    port.save.mockRejectedValue(refused(409, "recipient_already_saved"));
+    openForm(null);
+    fillNew();
+    await press(button("Save"));
+    port.list.mockImplementation(list);
+    await press(await screen.findByRole("button", { name: "Open the saved one" }));
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   test("editing sends only what changed, with the version that was read", async () => {
     openForm("r1");
     await waitFor(() => expect(field("Name").value).toBe("Achieng Odhiambo"));
