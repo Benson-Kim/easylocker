@@ -3,10 +3,12 @@ import { cleanup, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { ApiClient } from "../../lib/api/client";
 import { createTranslator } from "../../lib/i18n/translate";
 import { button, lost, press, refused, setScreen, showPage } from "../../lib/testing/page";
 import { Label } from "./Label";
 import { drawLabel } from "./drawLabel";
+import { labelAdapter } from "./adapter";
 import { calledBy, labelWords } from "./model";
 import type { LabelParcel, LabelPort } from "./port";
 import { sharePicture } from "./sharePicture";
@@ -19,7 +21,7 @@ vi.mock("next/navigation", () => ({
 const parcel = (more: Partial<LabelParcel> = {}): LabelParcel => ({
   asOf: Date.now(),
   trackingNumber: "4821709355128",
-  recipient: { name: "Achieng Odhiambo", phone: "+254712000419" },
+  recipientName: "Achieng Odhiambo",
   destination: { kind: "LOCKER", words: "Kisumu Mega Plaza, Kisumu" },
   size: { lengthMm: 300, widthMm: 200, heightMm: 150, weightG: 2_500 },
   isWithSeller: true,
@@ -38,12 +40,61 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("a label gives away neither the phone number nor the four digits typed with a code", () => {
-  const words = labelWords(parcel(), createTranslator("en"));
-  expect(words.scanned).toBe("4821709355128");
-  expect(words.phone).toBe("Phone ends in 419");
-  expect(JSON.stringify(words)).not.toMatch(/0419|712000/);
-});
+/** The end of a phone number opens a parcel together with the number that is printed here. */
+const DIGITS_OF_THE_PHONE = /\d*(?:19|0004|7120)\d*/;
+const answered = (name: string, landmark: string | null = null) =>
+  labelAdapter({
+    parcel: async () => ({
+      as_of: new Date().toISOString(),
+      tracking_number: "4821709355128",
+      recipient: { name, phone: "+254712000419", email: null },
+      destination: {
+        kind: "DOOR",
+        name: null,
+        location: null,
+        address: { area: "Eldoret", text: "House 14", landmark },
+      },
+      size: { length_mm: 300, width_mm: 200, height_mm: 150, weight_g: 2_500 },
+      status: "BOOKED",
+    }),
+  } as unknown as ApiClient);
+
+test.each([
+  ["Achieng Odhiambo", null],
+  ["Achieng Odhiambo", "Blue gate, call 0712 000 419"],
+  ["Achieng 0712000419", "near the church +254-712-000-419"],
+  ["0712.000.419 Achieng", "(0712) 000419"],
+  ["0712000419", "Blue gate"],
+  ["+254712000419", null],
+])(
+  "no label of %s, %s carries a digit of the phone, on paper or as a picture",
+  async (name, where) => {
+    const written: string[] = [];
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      scale: () => undefined,
+      fillRect: () => undefined,
+      drawImage: () => undefined,
+      measureText: () => ({ width: 1 }),
+      fillText: (text: string) => void written.push(text),
+    } as never);
+    const found = await answered(name, where).load("p1", new AbortController().signal);
+    for (const language of ["en", "sw"] as const) {
+      drawLabel(labelWords(found, createTranslator(language)), document.createElement("canvas"));
+    }
+    load.mockResolvedValue(found);
+    open();
+    const label = await screen.findByRole("article");
+    for (const paper of [/Small label, A6/, /Full page, A4/]) {
+      await press(screen.getByRole("radio", { name: paper }));
+      expect(label.outerHTML).not.toMatch(DIGITS_OF_THE_PHONE);
+    }
+    expect(written.join(" ")).not.toMatch(DIGITS_OF_THE_PHONE);
+    expect(written.join(" ")).toContain("House 14");
+    expect(written.join(" ")).not.toContain(" ,");
+    expect(written.join(" ")).toContain("55128");
+    vi.restoreAllMocks();
+  },
+);
 
 test.each([
   ["Achieng Odhiambo", "Achieng"],
@@ -80,7 +131,7 @@ test("neither the page nor the picture that is shared holds the whole name or nu
   vi.restoreAllMocks();
 });
 
-test("two people with one first name and the same last digits are told apart by the mark", () => {
+test("two people with one first name are told apart by the end of the parcel number", () => {
   const marks = ["4821709355128", "4821709364412"].map(
     (trackingNumber) => labelWords(parcel({ trackingNumber }), createTranslator("en")).mark,
   );
@@ -162,7 +213,7 @@ test.each([
   async (name, where, crowding) => {
     load.mockResolvedValue(
       parcel({
-        recipient: { name, phone: "+254712000419" },
+        recipientName: name,
         destination: { kind: "DOOR", words: where },
       }),
     );

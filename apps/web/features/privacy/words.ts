@@ -31,7 +31,7 @@ export const noticeWords: Record<Language, NoticeWords> = {
           "The seller gave us your name and phone number, and your email if they had it. For delivery to a door they also gave us the address.",
           "We use them to bring you the parcel, to send you its code, and to answer when something goes wrong.",
           "The seller, the shop, hub or rider who has your parcel, and our own support staff can see them.",
-          "The label shows only what people call you, the last three digits of your phone number and where the parcel goes.",
+          "The label shows only what people call you and where the parcel goes. Your phone number is not on it.",
         ],
       },
       {
@@ -85,7 +85,7 @@ export const noticeWords: Record<Language, NoticeWords> = {
           "Muuzaji alitupa jina na namba yako ya simu, na barua pepe yako kama alikuwa nayo. Kwa kupelekewa mlangoni alitupa pia anwani.",
           "Tunazitumia kukuletea kifurushi, kukutumia msimbo wake, na kujibu jambo likienda vibaya.",
           "Muuzaji, duka, kituo au mwendeshaji aliye na kifurushi chako, na watu wetu wa huduma wanaweza kuziona.",
-          "Lebo inaonyesha tu unavyoitwa, tarakimu tatu za mwisho za simu yako na kifurushi kinakokwenda.",
+          "Lebo inaonyesha tu unavyoitwa na kifurushi kinakokwenda. Nambari yako ya simu haipo hapo.",
         ],
       },
       {

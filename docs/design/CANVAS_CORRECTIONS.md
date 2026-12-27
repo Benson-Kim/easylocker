@@ -14,6 +14,7 @@ From building the web shell against the canvas. Paste the two lists into the des
 8. **No-permission board.** It shows the Money tab to someone who may not open it. A person sees only the menus their permissions allow.
 9. **Roles.** The boards assume one role per person. A person can hold several roles in one organisation; menus are the union. Manifests sits in different places for a carrier dispatcher and for operations.
 10. **Missing menus.** Maintenance, rider and point staff have no menu on the boards.
+11. **Label.** Take "Phone ends in" off every label board (C4). The last four digits of the phone open a parcel together with its number, and the number is on the label. A shop tells two buyers of one name apart by the last five digits of the parcel number, which the buyer has in the SMS.
 
 ## Questions for the designer
 
