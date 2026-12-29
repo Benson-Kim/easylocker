@@ -1,12 +1,10 @@
 """Pochi la Biashara as the place where buyers pay, and what a counter shows them."""
 
-import json
-
 import pytest
 from devdb.identity import done, refusal
+from devdb.road import pay_to
 
 from app.features.identity.domain.notices import Notice
-from device_sim.requests import request_message
 
 PATH = "/pay-on-delivery/till"
 POCHI = {
@@ -25,14 +23,6 @@ SHOWN = {
 
 def put(person, version=0, **changes):
     return person.send("PUT", PATH, {"version": version, **POCHI, **changes})
-
-
-def pay_to(phone, parcel_id, sign_as="pay-to"):
-    body = json.dumps({"device_id": phone.id, "parcel_id": parcel_id}).encode()
-    signature = phone.device.signing_key.sign(request_message(sign_as, body))
-    headers = {"Content-Type": "application/json", "Device-Signature": signature}
-    client = phone.road.service.client
-    return client.post("/pay-on-delivery/pay-to", content=body, headers=headers)
 
 
 def test_a_seller_without_a_till_takes_payments_on_a_pochi_number(market, query) -> None:
