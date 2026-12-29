@@ -37,6 +37,10 @@ export async function ridersOf(
   const staff = staffApi(api);
   const phones = await staff.devices({ kind: "field_phone", limit: MOST }, signal);
   const others = phones.items.map(({ organisation_id: id }) => id);
+  const working = new Set(
+    phones.items.flatMap(({ user_id: id, status }) => (status === "active" && id ? [id] : [])),
+  );
+  const isWhole = phones.next_cursor === null;
   const organisations = [...new Set([ownOrganisationId, ...others])].slice(0, MOST_CARRIERS);
   const lists = await Promise.all(
     organisations.map(async (organisationId) => {
@@ -51,6 +55,7 @@ export async function ridersOf(
           name: one.full_name,
           detail: name,
           phoneEnd: one.phone?.slice(-DIGITS) ?? null,
+          canFetchCodes: !isWhole || working.has(one.user_id),
         }));
     }),
   );

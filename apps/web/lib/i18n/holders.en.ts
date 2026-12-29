@@ -132,4 +132,8 @@ export const holdersEn = {
     "A rider is on it already, or nothing is left to carry. Look at its story.",
   "staff.refused.rider_not_found.title": "This person does not ride any more",
   "staff.refused.rider_not_found.body": "Nothing changed. Choose somebody else.",
+  "rider.own": "You are not in this list. A colleague names you.",
+  "rider.noPhone.title": "We know of no working phone of this rider",
+  "rider.noPhone.body":
+    "It may be on hold, or was never set up here. Then it can fetch no code, and they cannot take the parcel. Look under Devices first.",
 } as const;

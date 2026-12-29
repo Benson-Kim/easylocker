@@ -130,7 +130,11 @@ function problemEvents(problem: Problem, words: Words): StoryEvent[] {
   ];
 }
 
-/** Newest first. Two things of the same minute keep the order in which they were recorded. */
+/**
+ * Newest first. Hand-offs keep the order of the chain, whatever a clock or a person said about when
+ * they were: a correction is typed to the minute, and often long after. Two things of the same
+ * moment keep the order in which they were recorded.
+ */
 export function storyEvents(story: ParcelStory, words: Words, format: TimeFormat): StoryEvent[] {
   const { parcel, codes, problems } = story;
   const booked: StoryEvent = {
@@ -143,14 +147,18 @@ export function storyEvents(story: ParcelStory, words: Words, format: TimeFormat
     href: null,
     code: null,
   };
-  return [
-    booked,
-    ...parcel.handoffs.map((one, index) => handoffEvent(one, index, words, format)),
+  let latest = parcel.bookedAt;
+  const chain = parcel.handoffs.map((one, index) => {
+    latest = Math.max(latest, one.occurredAt);
+    return { event: handoffEvent(one, index, words, format), place: latest };
+  });
+  const others = [
     ...[...(codes?.items ?? [])].reverse().map((one) => codeEvent(one, words, format)),
     ...(problems ?? []).flatMap((one) => problemEvents(one, words)),
-  ]
-    .map((event, order) => ({ event, order }))
-    .sort((a, b) => b.event.at - a.event.at || b.order - a.order)
+  ].map((event) => ({ event, place: event.at }));
+  return [{ event: booked, place: parcel.bookedAt }, ...chain, ...others]
+    .map((one, order) => ({ ...one, order }))
+    .sort((a, b) => b.place - a.place || b.order - a.order)
     .map(({ event }) => event);
 }
 

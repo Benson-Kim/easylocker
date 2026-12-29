@@ -208,6 +208,21 @@ describe("giving a parcel to a rider", () => {
     expect(await screen.findByText("The rider is named")).toBeTruthy();
   });
 
+  test("a rider without a working phone is pointed out, and nobody names themselves", async () => {
+    const [first, ...others] = facts.riders ?? [];
+    if (!first) throw new Error("There are riders");
+    const known = { ...facts, riders: [{ ...first, canFetchCodes: false }, ...others] };
+    port.forRider.mockResolvedValue({
+      ...known,
+      story: { ...facts.story, parcel: { ...parcel, status: "RETURNING" } },
+    });
+    const page = createElement(GiveToRider, { port, parcelId: "p" });
+    render(staffElement(page, { role: "operations" }));
+    await screen.findByText("You are not in this list. A colleague names you.");
+    await pick("A rider", /431$/);
+    expect(screen.getByText("We know of no working phone of this rider")).toBeTruthy();
+  });
+
   test("support cannot", async () => {
     await openGive({ role: "support" });
     expect(screen.getByText("Operations gives parcels to riders.")).toBeTruthy();
@@ -218,7 +233,10 @@ describe("what is asked of the server", () => {
   const page = (items: unknown[]) => ({ items, next_cursor: null, as_of: "2026-01-05T00:00Z" });
   const calls: string[] = [];
   const answers: Record<string, unknown> = {
-    "/devices": page([{ organisation_id: "carrier" }, { organisation_id: "own" }]),
+    "/devices": page([
+      { organisation_id: "carrier", user_id: "u1", status: "active" },
+      { organisation_id: "own", user_id: "u9", status: "suspended" },
+    ]),
     "/organisations/own/members": page([
       { user_id: "u1", full_name: "Ann", phone: "+254700000431", role: "rider", status: "active" },
       { user_id: "u2", full_name: "Bob", phone: null, role: "rider", status: "removed" },
@@ -256,7 +274,13 @@ describe("what is asked of the server", () => {
   test("each rider once, and only those who ride now", async () => {
     const found = await adapter(false).forCorrection("p", new AbortController().signal);
     expect(found.riders).toEqual([
-      { id: "u1", name: "Ann", detail: expect.any(String) as string, phoneEnd: "431" },
+      {
+        id: "u1",
+        name: "Ann",
+        detail: expect.any(String) as string,
+        phoneEnd: "431",
+        canFetchCodes: true,
+      },
     ]);
     expect(found.waiting).toHaveLength(2);
     expect(found.hasEveryPlace).toBe(false);

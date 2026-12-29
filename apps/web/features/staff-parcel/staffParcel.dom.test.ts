@@ -124,6 +124,20 @@ describe("reading a parcel", () => {
     expect(screen.getByText(/^We could not check whether records disagree/)).toBeTruthy();
   });
 
+  test("a correction typed with an earlier minute still stands after what it corrects", () => {
+    const last = parcel.handoffs.at(-1);
+    if (!last) throw new Error("The sample parcel has hand-offs");
+    const typed = { ...last, occurredAt: parcel.bookedAt - 30_000, isCorrection: true };
+    const corrected = { ...parcel, handoffs: [...parcel.handoffs, typed] };
+    const words = createTranslator("en");
+    const shown = storyEvents(
+      { ...story, codes: null, parcel: corrected },
+      words,
+      createTimeFormat("en", "Africa/Nairobi"),
+    );
+    expect(shown.map(({ key }) => key)).toEqual(["handoff-2", "handoff-1", "handoff-0", "booked"]);
+  });
+
   test("what two people wrote down later is marked as a correction, not as a hand-over", async () => {
     const [first] = parcel.handoffs;
     if (!first) throw new Error("The sample parcel has hand-offs");

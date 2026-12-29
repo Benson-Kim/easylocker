@@ -1,9 +1,11 @@
 "use client";
 
+import { WarningOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 import { useCallback, useState } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
+import { Notice } from "../../components/Notice";
 import { Section } from "../../components/Section";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
@@ -31,7 +33,7 @@ export interface GiveToRiderProps {
 export function GiveToRider({ port, parcelId }: GiveToRiderProps) {
   const messages = useLanguage();
   const { t } = messages;
-  const { online, onLoaded, may } = useStaff();
+  const { online, onLoaded, may, isMe } = useStaff();
   const load = useCallback(
     (signal: AbortSignal) => port.forRider(parcelId, signal),
     [port, parcelId],
@@ -58,7 +60,8 @@ export function GiveToRider({ port, parcelId }: GiveToRiderProps) {
         ),
       })}
     >
-      {({ story, riders, version }) => {
+      {({ story, riders: everyone, version }) => {
+        const riders = everyone?.filter(({ id }) => !isMe(id)) ?? null;
         const rider = riders?.find(({ id }) => id === riderId) ?? null;
         const name = rider ? choiceWords(rider, riders ?? [], messages) : "";
         return (
@@ -86,6 +89,15 @@ export function GiveToRider({ port, parcelId }: GiveToRiderProps) {
                   problem={isAsked && !rider ? t("holder.choose.problem") : null}
                   onChange={setRiderId}
                 />
+                {everyone?.some(({ id }) => isMe(id)) ? <OffWhy>{t("rider.own")}</OffWhy> : null}
+                {rider?.canFetchCodes === false ? (
+                  <Notice
+                    tone="attention"
+                    Icon={WarningOutlined}
+                    title={t("rider.noPhone.title")}
+                    body={t("rider.noPhone.body")}
+                  />
+                ) : null}
                 <div className={styles.actions}>
                   <Button
                     type="primary"

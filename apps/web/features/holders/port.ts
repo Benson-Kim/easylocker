@@ -19,6 +19,8 @@ export interface Choice {
   detail: string | null;
   /** The last digits, for two of one name. */
   phoneEnd: string | null;
+  /** False when we know of no phone of this rider that works, so that it can fetch no code. */
+  canFetchCodes?: boolean;
 }
 
 /** A correction that two people have not finished yet. */

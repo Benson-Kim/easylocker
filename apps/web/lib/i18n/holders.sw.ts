@@ -134,4 +134,8 @@ export const holdersSw: Record<keyof typeof holdersEn, string> = {
     "Mwendeshaji tayari yuko nacho, au hakuna kilichobaki cha kubeba. Angalia historia yake.",
   "staff.refused.rider_not_found.title": "Mtu huyu haendeshi tena",
   "staff.refused.rider_not_found.body": "Hakuna kilichobadilika. Chagua mwingine.",
+  "rider.own": "Wewe humo kwenye orodha hii. Mwenzako ndiye anakutaja.",
+  "rider.noPhone.title": "Hatujui simu ya mwendeshaji huyu inayofanya kazi",
+  "rider.noPhone.body":
+    "Huenda imesimamishwa, au haikuwahi kuunganishwa hapa. Hapo haiwezi kuchukua msimbo, na hawezi kuchukua kifurushi. Angalia Vifaa kwanza.",
 };
