@@ -22,7 +22,7 @@ from app.features.parcels.domain.facts import (
 )
 from app.features.parcels.domain.legs import Carrier
 from app.features.parcels.domain.parcel import Parcel
-from app.features.parcels.domain.record import Dispute
+from app.features.parcels.domain.record import Dispute, DoorRefusal
 from app.features.parcels.domain.return_request import ReturnGrounds
 from app.features.parcels.domain.values import ConfirmedPhone, Destination, Place
 from easylocker_rules import CustodyEvent, Decision, Holder
@@ -881,6 +881,7 @@ def walk_of_every_command(world, attempts):
         "start_final_leg": {"destination": world.door_destination, "route": "assigned"},
         "record_late_visit": {"destination": world.door_destination},
         "give_a_try_back": {"failed_attempts": 1},
+        "answer_refusal": {"door_refusal": DoorRefusal(world.now, "NOT_SAID", in_doubt=True)},
         "reassign_leg": {"route": "assigned"},
         "attach_case": {"dispute": Dispute("PUT_BACK", None, world.now, "AT_POINT")},
     }
