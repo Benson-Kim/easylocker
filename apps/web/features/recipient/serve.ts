@@ -101,7 +101,10 @@ async function show(page: AnyPage, view: View, port: RecipientPort): Promise<Ans
 
 function failed(page: AnyPage, reason: unknown, view: View): Answer {
   if (!(reason instanceof RecipientFailure)) throw reason;
-  if (reason.kind === "changed" && view.attempt) return go(page.id);
+  if (reason.kind === "changed") {
+    if (view.attempt) return go(page.id);
+    return go(page.id === "parcel" ? "find" : "parcel");
+  }
   return {
     kind: "page",
     status: 503,

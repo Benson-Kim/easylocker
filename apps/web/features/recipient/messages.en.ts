@@ -169,14 +169,26 @@ export const messagesEn = {
   "parcel.missed.NOT_SAFE":
     "It was not safe for the rider to stop at {time}. You choose what happens next.",
   "parcel.missed.PLACE_CLOSED": "The place was closed at {time}. You choose what happens next.",
+  "parcel.missed.SELLER_SILENT":
+    "You said that you paid, and the seller did not confirm it by {time}, so the rider left. You choose what happens next.",
+  "parcel.missed.LEFT_EARLY":
+    "The rider could not finish the visit at {time}. That was not your doing. You choose what happens next.",
   "parcel.missed.choose": "Choose what happens next",
   "parcel.maybe.title": "Your parcel may be at {place}",
-  "parcel.maybe.lead": "The shop has not told us yet. Wait for our SMS before you go.",
+  "parcel.maybe.lead":
+    "The rider says it is there. The shop has not confirmed it, and we are checking. **Call us before you go.**",
+  "parcel.refused.title": "We were told that you do not want your parcel",
+  "parcel.refused.lead": "That was written down at **{when}**.",
+  "parcel.refused.body":
+    "Is that wrong? Call us now. Your code still works until the parcel leaves to go back to {seller}, and that can be within the hour.",
   "parcel.unknown.title": "We are checking where your parcel is",
   "parcel.unknown.lead": "We will SMS you as soon as we know.",
   "parcel.at.title": "Your parcel is at {place}",
   "parcel.was.title": "Your parcel was at {place}",
   "parcel.collectBy": "Collect it by **{when}**.",
+  "parcel.timeStandsStill":
+    "Your time to collect **stands still** for now, so you lose none of it.",
+  "parcel.out.time": "See how much time you have",
   "parcel.howToCollect": "How to collect",
   "parcel.codeAgain": "Send my code again",
   "parcel.else": "Something else?",
@@ -242,6 +254,8 @@ export const messagesEn = {
   "parcel.open.holidayClosed": "Holiday, {day}: closed",
   "parcel.toPay": "To pay",
   "parcel.toPay.seller": "{amount}, to {seller}",
+  "parcel.toPay.said":
+    "You said that you paid {amount}. {seller} has not confirmed it yet, so do not pay again.",
   "parcel.history": "Where it has been",
   "history.BOOKED": "Booked by the seller",
   "history.COLLECTED": "Collected from the seller",
@@ -250,6 +264,7 @@ export const messagesEn = {
   "history.AT_POINT": "Arrived at {place}",
   "history.WITH_RIDER": "Left with a rider",
   "history.TRIED": "Tried to deliver",
+  "history.REFUSED": "Written down as not wanted",
   "history.HANDED_OVER": "Handed over with your code",
   "history.REPORTED": "You reported a problem",
   "history.TIME_ENDED": "Time to collect ended",
@@ -294,6 +309,10 @@ export const messagesEn = {
   "collect.closed": "closed",
   "collect.lastDay": "Last day to collect",
   "collect.lastDay.today": "Today, {time}",
+  "collect.lastDay.still": "Your time stands still. When it goes on you have {left}",
+  "collect.said": "Do not pay again",
+  "collect.said.body":
+    "You said that you paid {amount}. The shop can give you the parcel once {seller} confirms it.",
   "collect.map": "Show the way in my map app",
   "collect.closedNow": "Closed now. Opens {day} at {time}",
   "collect.closedNow.later": "Closed now. Opens today at {time}",
@@ -340,7 +359,13 @@ export const messagesEn = {
   "code.old.body": "Use only the code in the newest SMS.",
   "code.notCome": "It has not come",
   "code.notCome.title": "Your code has not come?",
-  "code.notCome.body": "We sent it at {time}. The network has not told us that it arrived.",
+  "code.notCome.notSaid": "We sent it at {time}. The network has not told us that it arrived.",
+  "code.notCome.arrived":
+    "We sent it at {time}, and the network says that it is on the phone of this parcel. Look for it there, also among messages from unknown senders.",
+  "code.notCome.failed": "We sent it at {time}, and it did not arrive.",
+  "code.failed": "The SMS did not reach the phone",
+  "code.failed.body":
+    "We tried at {time}. The phone may be off, full or without network. Turn it on and wait a minute, then send it once more.",
   "code.now": "Get it now without waiting",
   "code.now.noMenu": "Do you need it now?",
   "code.now.noData":
@@ -354,6 +379,9 @@ export const messagesEn = {
     "We have sent the code once in the last hour. The code in the last SMS still works.",
   "code.often.body.other":
     "We have sent the code {count} times in the last hour. The code in the last SMS still works.",
+  "code.often.day.one": "We have sent the code once today. The code in the last SMS still works.",
+  "code.often.day.other":
+    "We have sent the code {count} times today. The code in the last SMS still works.",
   "code.locked": "Your code is locked",
   "code.locked.body": "Someone typed a wrong code too many times. This keeps your parcel safe.",
   "code.locked.call": "Call us. A person will check that it is you and send a new code.",
@@ -600,6 +628,10 @@ export const messagesEn = {
   "missed.notSafe": "It was not safe for the rider to stop",
   "missed.notSafe.body": "This was not your doing, so this try does not count.",
   "missed.notSafe.spot": "Meet at another spot",
+  "missed.sellerSilent": "The seller did not answer in time",
+  "missed.sellerSilent.body": "You had said that you paid, so this try does not count.",
+  "missed.leftEarly": "The rider left before the visit was over",
+  "missed.leftEarly.body": "This was not your doing, so this try does not count.",
   "missed.closed": "The place was closed",
   "missed.refused.title": "The rider says you refused your parcel",
   "missed.refused": "It will not go out again unless you say so here",

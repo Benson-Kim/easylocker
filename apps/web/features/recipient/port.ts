@@ -65,6 +65,7 @@ export type HistoryKind =
   | "AT_POINT"
   | "WITH_RIDER"
   | "TRIED"
+  | "REFUSED"
   | "HANDED_OVER"
   | "REPORTED"
   | "TIME_ENDED"
@@ -87,7 +88,14 @@ export interface HistoryStep {
   isBeingConfirmed: boolean;
 }
 
-export type MissedReason = "NO_ANSWER" | "NOT_FOUND" | "REFUSED" | "NOT_SAFE" | "PLACE_CLOSED";
+export type MissedReason =
+  | "NO_ANSWER"
+  | "NOT_FOUND"
+  | "REFUSED"
+  | "NOT_SAFE"
+  | "PLACE_CLOSED"
+  | "SELLER_SILENT"
+  | "LEFT_EARLY";
 
 export type Destination =
   { kind: "shop"; shop: Shop; days: readonly ShopDay[] } | { kind: "door"; address: DoorAddress };
@@ -100,8 +108,11 @@ export interface Parcel {
   status: ParcelStatus;
   destination: Destination | null;
   toPay: Money | null;
+  /** They said that they paid it, and the seller has not said yes yet. Nobody pays twice. */
+  saidPaid: Money | null;
   expectedOn: number | null;
   isLate: boolean;
+  /** Null as well while the time stands still. */
   collectBy: number | null;
   /** When this person said that the parcel is theirs. */
   acceptedAt: number | null;
@@ -111,6 +122,10 @@ export interface Parcel {
   missed: { at: number; reason: MissedReason; hasCallRecord: boolean } | null;
   /** Set when the shop has been silent for so long that the news is old. */
   shopSilentSince: number | null;
+  /** The shop can give nothing out now, so nobody should go there. */
+  isShopOut: boolean;
+  /** When whoever holds it wrote down that this person does not want it. */
+  refusedAt: number | null;
   hasReport: boolean;
   history: readonly HistoryStep[];
 }
@@ -127,10 +142,13 @@ export interface Collection {
   seller: string;
   shop: Shop;
   days: readonly ShopDay[];
-  collectBy: number;
+  /** Null while the time stands still. Then `daysLeft` is what is left of it. */
+  collectBy: number | null;
+  daysLeft: number | null;
   /** The last day moved because the shop was closed. */
   isLaterForClosing: boolean;
   toPay: Money | null;
+  saidPaid: Money | null;
   mayLookInside: boolean;
   trouble:
     | { kind: "noNetwork"; heardAt: number }
@@ -143,8 +161,15 @@ export interface Collection {
 export type CodeState =
   | { kind: "ready" }
   /** `isNew` when the code before it has stopped working. */
-  | { kind: "sent"; at: number; isNew: boolean; isForShop: boolean }
-  | { kind: "tooOften"; times: number; againAt: number }
+  | {
+      kind: "sent";
+      at: number;
+      isNew: boolean;
+      isForShop: boolean;
+      /** What the network said about it. */
+      arrival: "arrived" | "failed" | "notSaid";
+    }
+  | { kind: "tooOften"; times: number; per: "hour" | "day"; againAt: number }
   | { kind: "locked" }
   | { kind: "notYet" }
   | { kind: "cannotSend"; reference: string; at: number };
@@ -433,7 +458,7 @@ export type FailureKind =
   | "noAnswer"
   /** The server cannot do this yet. */
   | "notAvailable"
-  /** What the page offered is no longer possible. The page is read again. */
+  /** What the page is about, or what it offered, is no longer so. The parcel is read again. */
   | "changed";
 
 export class RecipientFailure extends Error {

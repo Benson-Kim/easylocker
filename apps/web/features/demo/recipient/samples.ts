@@ -183,6 +183,20 @@ const parcels: Record<StatesOf<"parcel">, Sample> = {
       }),
     },
   },
+  refused: {
+    reads: {
+      parcel: parcel({
+        status: "EXPIRED",
+        refusedAt: at("12-31 13:40"),
+        history: [been.refused, been.shop, been.left],
+      }),
+    },
+  },
+  shopOut: { leads: { collect: "outOfUse" }, reads: { parcel: parcel({ isShopOut: true }) } },
+  stands: {
+    leads: { collect: "stands" },
+    reads: { parcel: parcel({ collectBy: null, saidPaid: kes(1_500) }) },
+  },
   maybe: {
     reads: {
       parcel: onWay({
@@ -294,6 +308,12 @@ const collect: Record<StatesOf<"collect">, Sample> = {
       }),
     },
   },
+  stands: {
+    leads: { parcel: "stands" },
+    reads: {
+      collection: collection({ collectBy: null, daysLeft: 2, saidPaid: kes(1_500) }),
+    },
+  },
   lastDay: { now: at("01-02 09:01"), reads: { collection: collection() } },
   pay: { leads: { parcel: "atShopPay" }, reads: { collection: collection({ toPay: kes(1_500) }) } },
   look: {
@@ -305,7 +325,7 @@ const collect: Record<StatesOf<"collect">, Sample> = {
   offline: away({ reads: { collection: collection() } }),
 };
 
-const sent = { kind: "sent", at: NOW, isNew: false, isForShop: true } as const;
+const sent = { kind: "sent", at: NOW, isNew: false, isForShop: true, arrival: "notSaid" } as const;
 const code: Record<StatesOf<"code">, Sample> = {
   ready: { reads: { code: { kind: "ready" } }, writes: { sendCode: () => "sent" } },
   sent: { reads: { code: sent } },
@@ -314,7 +334,14 @@ const code: Record<StatesOf<"code">, Sample> = {
     step: { step: "not-come" },
     writes: { sendCode: () => "tooOften" },
   },
-  tooOften: { reads: { code: { kind: "tooOften", times: 3, againAt: at("12-31 15:10") } } },
+  arrived: { reads: { code: { ...sent, arrival: "arrived" } }, step: { step: "not-come" } },
+  failed: {
+    reads: { code: { ...sent, arrival: "failed" } },
+    writes: { sendCode: () => "sent" },
+  },
+  tooOften: {
+    reads: { code: { kind: "tooOften", times: 3, per: "hour", againAt: at("12-31 15:10") } },
+  },
   locked: { reads: { code: { kind: "locked" } } },
   notYet: { reads: { code: { kind: "notYet" } } },
   newCode: { reads: { code: { ...sent, isNew: true } } },

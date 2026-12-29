@@ -2,6 +2,13 @@ import { type MyParcel, parseProblem } from "@easylocker/contracts";
 
 import { clientAddress } from "../../lib/bff/clientAddress";
 import type { ProxySettings } from "../../lib/bff/settings";
+import {
+  type CodeAnswer,
+  codeFrom,
+  collectionFrom,
+  type ParcelAnswer,
+  parcelFrom,
+} from "./fromServer";
 import { notBuiltPort } from "./notBuilt";
 import { type Match, RecipientFailure, type RecipientPort } from "./port";
 
@@ -28,6 +35,17 @@ export interface ServerTools {
 
 /** The second is a button pressed twice: the first press opened it. */
 const linkAnswers = { link_not_found: false, response_not_kept: true } as const;
+
+/** The page that is read next says what is so: locked, too often, or not there any more. */
+const saidByThePage = [
+  "code_locked",
+  "not_there_yet",
+  "no_code_needed",
+  "asked_too_often",
+  "already_left",
+  "response_not_kept",
+];
+const NO_WORD_FROM_THE_SERVER = [502, 504];
 
 /** What the server refused, for the calls that have an answer for it. */
 class Refused extends Error {
@@ -61,6 +79,7 @@ export function serverPort(tools: ServerTools) {
     path: string,
     body?: object,
     key = newKey(),
+    mayRepeat = false,
   ): Promise<Body> {
     const settings = tools.settings();
     const isWrite = method === "POST";
@@ -87,9 +106,12 @@ export function serverPort(tools: ServerTools) {
       });
       bodyText = await response.text();
     } catch {
-      throw new RecipientFailure("failed");
+      throw new RecipientFailure(mayRepeat ? "noAnswer" : "failed");
     }
     const { status } = response;
+    if (mayRepeat && NO_WORD_FROM_THE_SERVER.includes(status)) {
+      throw new RecipientFailure("noAnswer");
+    }
     if (!response.ok) {
       const { code, reference, recognised } = parseProblem({ status, bodyText });
       if (!recognised || status >= 500) throw new RecipientFailure("failed", reference);
@@ -117,6 +139,21 @@ export function serverPort(tools: ServerTools) {
       return answer;
     }
   }
+
+  /** Under the key of the press, so that pressing again after no answer does nothing twice. */
+  async function press(path: string, key: string): Promise<void> {
+    await unlessRefused(call("POST", path, {}, key, true), ({ code }) => {
+      if (code === "open_your_parcel_first") throw new RecipientFailure("changed");
+      return saidByThePage.includes(code) ? "seen" : null;
+    });
+  }
+
+  /** What is not open here any more is looked for again. */
+  const read = <Body>(path: string) =>
+    unlessRefused<Body>(call<Body>("GET", path), ({ code }) => {
+      if (code === "open_your_parcel_first") throw new RecipientFailure("changed");
+      return null;
+    });
 
   async function matching(path: string, body: object): Promise<Match> {
     const answer = await unlessRefused(call<Entered>("POST", path, body), (refused) => {
@@ -158,6 +195,11 @@ export function serverPort(tools: ServerTools) {
       const { as_of, progress } = await unlessRefused(call<Glimpse>("GET", "/glimpse"));
       return { asOf: Date.parse(as_of), progress };
     },
+    parcel: async () => parcelFrom(await read<ParcelAnswer>("/parcel")),
+    collection: async () => collectionFrom(await read<ParcelAnswer>("/parcel")),
+    acceptParcel: (key) => press("/accept", key),
+    code: async () => codeFrom(await read<CodeAnswer>("/code")),
+    sendCode: (key) => press("/code", key),
   };
 
   /** What the browser has to keep or forget after this visit. Null when nothing changed. */

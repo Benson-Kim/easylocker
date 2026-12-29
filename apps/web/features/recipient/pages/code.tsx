@@ -31,7 +31,7 @@ function Dial({ view, children }: { view: View; children?: ReactNode }) {
 }
 
 function sentPage(
-  { at, isNew, isForShop }: Extract<CodeState, { kind: "sent" }>,
+  { at, isNew, isForShop, arrival }: Extract<CodeState, { kind: "sent" }>,
   view: View,
 ): Shown {
   const { words, href, step } = view;
@@ -42,7 +42,7 @@ function sentPage(
       title: t("code.notCome.title"),
       body: (
         <>
-          <p>{t("code.notCome.body", { time })}</p>
+          <p>{t(`code.notCome.${arrival}`, { time })}</p>
           <Dial view={view}>
             <Rich runs={runs("code.now.noData")} />
           </Dial>
@@ -52,6 +52,25 @@ function sentPage(
               <Press action="send" icon="message">
                 {t("code.once")}
               </Press>
+            </Actions>
+          </Ask>
+        </>
+      ),
+    };
+  }
+  if (arrival === "failed") {
+    return {
+      title: t("code.failed"),
+      mark: <Mark icon="failed" tone="failed" />,
+      body: (
+        <>
+          <p>{t("code.failed.body", { time })}</p>
+          <Ask view={view}>
+            <Actions>
+              <Press action="send" look="main" icon="again">
+                {t("code.once")}
+              </Press>
+              <CallUs words={words} look="plain" />
             </Actions>
           </Ask>
         </>
@@ -127,7 +146,12 @@ export const codePage = definePage<CodeState>({
           title: t("code.often", { time: words.recent(code.againAt, now) }),
           body: (
             <>
-              <p>{words.count("code.often.body", code.times)}</p>
+              <p>
+                {words.count(
+                  code.per === "hour" ? "code.often.body" : "code.often.day",
+                  code.times,
+                )}
+              </p>
               <Dial view={view} />
               <CallUs words={words} />
             </>

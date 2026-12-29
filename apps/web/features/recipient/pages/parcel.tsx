@@ -78,11 +78,28 @@ function missedWords({ missed }: Parcel): RecipientKey {
   return `parcel.missed.${missed?.reason ?? "NO_ANSWER"}`;
 }
 
+/** Whoever holds it can have made it up, so this person hears of it and how to stop it. */
+function refused(at: number, parcel: Parcel, view: View): Told {
+  const { words, now } = view;
+  const { t, runs } = words;
+  return {
+    title: t("parcel.refused.title"),
+    lead: runs("parcel.refused.lead", { when: words.recent(at, now) }),
+    next: (
+      <>
+        <p>{t("parcel.refused.body", { seller: parcel.seller })}</p>
+        <CallUs words={words} />
+      </>
+    ),
+  };
+}
+
 function onItsWay(parcel: Parcel, view: View): Told {
   const { words, href, now } = view;
   const { t, runs } = words;
   const shop = shopOf(parcel);
   const door = doorOf(parcel);
+  if (parcel.refusedAt !== null) return refused(parcel.refusedAt, parcel, view);
   if (parcel.missed) {
     const { at } = parcel.missed;
     return {
@@ -159,6 +176,20 @@ function atShop(parcel: Parcel, view: View): Told {
   const { t, runs } = words;
   const place = shopOf(parcel) ?? "";
   const { collectBy, toPay, destination, shopSilentSince } = parcel;
+  if (parcel.isShopOut) {
+    return {
+      title: t("collect.titleDoNotGo", { place }),
+      lead: runs("collect.outOfUse"),
+      next: (
+        <>
+          <p>{t("collect.outOfUse.body")}</p>
+          <Go to={href("collect")} look="main">
+            {t("parcel.out.time")}
+          </Go>
+        </>
+      ),
+    };
+  }
   const isLastDay = collectBy !== null && words.isSameDay(collectBy, now);
   const collect = (
     <Go to={href("collect")} look="main">
@@ -198,11 +229,13 @@ function atShop(parcel: Parcel, view: View): Told {
     };
   }
   const lead =
-    collectBy === null ? undefined : runs("parcel.collectBy", { when: words.moment(collectBy) });
+    collectBy === null
+      ? runs("parcel.timeStandsStill")
+      : runs("parcel.collectBy", { when: words.moment(collectBy) });
   if (shopSilentSince !== null) {
     return {
       title: t("parcel.was.title", { place }),
-      ...(lead ? { lead } : {}),
+      lead,
       next: (
         <>
           <Note
@@ -225,7 +258,7 @@ function atShop(parcel: Parcel, view: View): Told {
   }
   return {
     title: t("parcel.at.title", { place }),
-    ...(lead ? { lead } : {}),
+    lead,
     next: (
       <>
         {pay}
@@ -317,6 +350,7 @@ export function tell(parcel: Parcel, view: View): Told {
         next: <ReportOrCall hasReport={parcel.hasReport} view={view} />,
       };
     case "EXPIRED":
+      if (parcel.refusedAt !== null) return refused(parcel.refusedAt, parcel, view);
       return {
         title: t("parcel.expired.title"),
         lead:
@@ -393,7 +427,7 @@ export function tell(parcel: Parcel, view: View): Told {
         ? {
             title: t("parcel.maybe.title", { place: shop }),
             lead: runs("parcel.maybe.lead"),
-            next: <p>{t("parcel.nothingToDo")}</p>,
+            next: <CallUs words={words} />,
           }
         : {
             title: t("parcel.unknown.title"),
@@ -434,7 +468,7 @@ const isUnderway = ({ status }: Parcel) =>
 function About({ parcel, view }: { parcel: Parcel; view: View }) {
   const { words, now } = view;
   const { t } = words;
-  const { destination, toPay, seller } = parcel;
+  const { destination, toPay, saidPaid, seller } = parcel;
   const isThere = parcel.status === "AT_POINT";
   const shop = isUnderway(parcel) && destination?.kind === "shop" ? destination : null;
   const door = isUnderway(parcel) && destination?.kind === "door" ? destination.address : null;
@@ -456,7 +490,11 @@ function About({ parcel, view }: { parcel: Parcel; view: View }) {
           door ? [t("parcel.bringTo"), `${door.near}, ${door.area}`] : null,
           [
             t("parcel.toPay"),
-            toPay ? t("parcel.toPay.seller", { amount: words.money(toPay), seller }) : t("nothing"),
+            saidPaid
+              ? t("parcel.toPay.said", { amount: words.money(saidPaid), seller })
+              : toPay
+                ? t("parcel.toPay.seller", { amount: words.money(toPay), seller })
+                : t("nothing"),
           ],
           [t("find.number"), parcelDigits(parcel.number).whole],
         ]}

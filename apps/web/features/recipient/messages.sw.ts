@@ -177,14 +177,26 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
     "Haikuwa salama kwa rider kusimama saa {time}. Wewe ndiye unachagua kitakachofuata.",
   "parcel.missed.PLACE_CLOSED":
     "Mahali palikuwa pamefungwa saa {time}. Wewe ndiye unachagua kitakachofuata.",
+  "parcel.missed.SELLER_SILENT":
+    "Ulisema umelipa, na muuzaji hakuthibitisha hadi {time}, kwa hivyo rider aliondoka. Wewe unachagua kitakachofuata.",
+  "parcel.missed.LEFT_EARLY":
+    "Rider hakuweza kumaliza ziara {time}. Halikuwa kosa lako. Wewe unachagua kitakachofuata.",
   "parcel.missed.choose": "Chagua kitakachofuata",
   "parcel.maybe.title": "Huenda kifurushi chako kiko {place}",
-  "parcel.maybe.lead": "Duka bado halijatuambia. Subiri SMS yetu kabla ya kwenda.",
+  "parcel.maybe.lead":
+    "Rider anasema kiko huko. Duka halijathibitisha, na tunaangalia. **Tupigie simu kabla ya kwenda.**",
+  "parcel.refused.title": "Tumeambiwa kwamba hutaki kifurushi chako",
+  "parcel.refused.lead": "Hilo liliandikwa **{when}**.",
+  "parcel.refused.body":
+    "Si kweli? Tupigie simu sasa. Msimbo wako bado unafanya kazi hadi kifurushi kiondoke kurudi kwa {seller}, na hilo linaweza kuwa ndani ya saa moja.",
   "parcel.unknown.title": "Tunaangalia kifurushi chako kiko wapi",
   "parcel.unknown.lead": "Tutakutumia SMS mara tu tutakapojua.",
   "parcel.at.title": "Kifurushi chako kiko {place}",
   "parcel.was.title": "Kifurushi chako kilikuwa {place}",
   "parcel.collectBy": "Kichukue kabla ya **{when}**.",
+  "parcel.timeStandsStill":
+    "Muda wako wa kuchukua **umesimama** kwa sasa, kwa hivyo hupotezi chochote.",
+  "parcel.out.time": "Tazama una muda gani",
   "parcel.howToCollect": "Jinsi ya kukichukua",
   "parcel.codeAgain": "Nitumie msimbo tena",
   "parcel.else": "Jambo lingine?",
@@ -250,6 +262,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "parcel.open.holidayClosed": "Sikukuu, {day}: pamefungwa",
   "parcel.toPay": "Cha kulipa",
   "parcel.toPay.seller": "{amount}, kwa {seller}",
+  "parcel.toPay.said":
+    "Ulisema umelipa {amount}. {seller} bado hajathibitisha, kwa hivyo usilipe tena.",
   "parcel.history": "Kilikopita",
   "history.BOOKED": "Kimesajiliwa na muuzaji",
   "history.COLLECTED": "Kimechukuliwa kwa muuzaji",
@@ -258,6 +272,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "history.AT_POINT": "Kimefika {place}",
   "history.WITH_RIDER": "Kimeondoka na rider",
   "history.TRIED": "Tulijaribu kukifikisha",
+  "history.REFUSED": "Imeandikwa kwamba hakitakiwi",
   "history.HANDED_OVER": "Kilikabidhiwa kwa msimbo wako",
   "history.REPORTED": "Uliripoti tatizo",
   "history.TIME_ENDED": "Muda wa kuchukua uliisha",
@@ -301,6 +316,10 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "collect.closed": "pamefungwa",
   "collect.lastDay": "Siku ya mwisho kuchukua",
   "collect.lastDay.today": "Leo, {time}",
+  "collect.lastDay.still": "Muda wako umesimama. Ukiendelea utakuwa na {left}",
+  "collect.said": "Usilipe tena",
+  "collect.said.body":
+    "Ulisema umelipa {amount}. Duka linaweza kukupa kifurushi {seller} akithibitisha.",
   "collect.map": "Nionyeshe njia kwenye programu ya ramani",
   "collect.closedNow": "Pamefungwa sasa. Patafunguliwa {day} {time}",
   "collect.closedNow.later": "Pamefungwa sasa. Patafunguliwa leo {time}",
@@ -347,7 +366,13 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "code.old.body": "Tumia msimbo ulio kwenye SMS mpya zaidi tu.",
   "code.notCome": "Haujafika",
   "code.notCome.title": "Msimbo wako haujafika?",
-  "code.notCome.body": "Tuliutuma saa {time}. Mtandao haujatuambia kuwa umefika.",
+  "code.notCome.notSaid": "Tuliutuma saa {time}. Mtandao haujatuambia kuwa umefika.",
+  "code.notCome.arrived":
+    "Tulituma {time}, na mtandao unasema umefika kwenye simu ya kifurushi hiki. Utafute huko, pia kwenye ujumbe wa watumaji wasiojulikana.",
+  "code.notCome.failed": "Tulituma {time}, na haukufika.",
+  "code.failed": "SMS haikufika kwenye simu",
+  "code.failed.body":
+    "Tulijaribu {time}. Huenda simu imezimwa, imejaa au haina mtandao. Iwashe, subiri dakika moja, kisha utume tena mara moja.",
   "code.now": "Upate sasa bila kusubiri",
   "code.now.noMenu": "Unauhitaji sasa?",
   "code.now.noData":
@@ -363,6 +388,10 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
     "Tumetuma msimbo mara moja katika saa iliyopita. Msimbo ulio kwenye SMS ya mwisho bado unafanya kazi.",
   "code.often.body.other":
     "Tumetuma msimbo mara {count} katika saa iliyopita. Msimbo ulio kwenye SMS ya mwisho bado unafanya kazi.",
+  "code.often.day.one":
+    "Tumetuma msimbo mara moja leo. Msimbo ulio kwenye SMS ya mwisho bado unafanya kazi.",
+  "code.often.day.other":
+    "Tumetuma msimbo mara {count} leo. Msimbo ulio kwenye SMS ya mwisho bado unafanya kazi.",
   "code.locked": "Msimbo wako umefungwa",
   "code.locked.body":
     "Kuna mtu aliandika msimbo usio sahihi mara nyingi. Hii inaweka kifurushi chako salama.",
@@ -612,6 +641,10 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "missed.notSafe": "Haikuwa salama kwa rider kusimama",
   "missed.notSafe.body": "Hili halikuwa kosa lako, kwa hivyo jaribio hili halihesabiwi.",
   "missed.notSafe.spot": "Kutana mahali pengine",
+  "missed.sellerSilent": "Muuzaji hakujibu kwa wakati",
+  "missed.sellerSilent.body": "Ulikuwa umesema umelipa, kwa hivyo jaribio hili halihesabiwi.",
+  "missed.leftEarly": "Rider aliondoka kabla ya ziara kuisha",
+  "missed.leftEarly.body": "Hili halikuwa kosa lako, kwa hivyo jaribio hili halihesabiwi.",
   "missed.closed": "Mahali palikuwa pamefungwa",
   "missed.refused.title": "Rider anasema ulikataa kifurushi chako",
   "missed.refused": "Hakitatoka tena usiposema hapa",

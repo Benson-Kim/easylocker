@@ -46,7 +46,7 @@ const DAYS_SHOWN = 2;
 function Where({ collection, view }: { collection: Collection; view: View }) {
   const { words, now } = view;
   const { t } = words;
-  const { shop, days, collectBy } = collection;
+  const { shop, days, collectBy, daysLeft } = collection;
   const shopNow = shopAt(days, now);
   const later = shopNow.later.slice(0, DAYS_SHOWN);
   return (
@@ -70,9 +70,11 @@ function Where({ collection, view }: { collection: Collection; view: View }) {
             : null,
           [
             t("collect.lastDay"),
-            words.isSameDay(collectBy, now)
-              ? t("collect.lastDay.today", { time: words.time(collectBy) })
-              : words.moment(collectBy),
+            collectBy === null
+              ? t("collect.lastDay.still", { left: words.count("days", daysLeft ?? 0) })
+              : words.isSameDay(collectBy, now)
+                ? t("collect.lastDay.today", { time: words.time(collectBy) })
+                : words.moment(collectBy),
           ],
         ]}
       />
@@ -103,7 +105,7 @@ function ClosedNote({ collection, view }: { collection: Collection; view: View }
           {next
             ? `${t("collect.closedToday.opens", { day: dayName(next, words), time: opensAt })} `
             : ""}
-          {collection.isLaterForClosing ? (
+          {collection.isLaterForClosing && collection.collectBy !== null ? (
             <Rich
               runs={runs("collect.closedToday.moved", { when: words.moment(collection.collectBy) })}
             />
@@ -164,11 +166,11 @@ export const collectPage = definePage<Collection>({
   show: (collection, view) => {
     const { words, href, now } = view;
     const { t, runs } = words;
-    const { shop, toPay, days, collectBy, trouble } = collection;
+    const { shop, toPay, saidPaid, days, collectBy, trouble } = collection;
     const stop = doNotGo(collection, view);
     if (stop) return stop;
     const place = shop.name;
-    const isLastDay = words.isSameDay(collectBy, now);
+    const isLastDay = collectBy !== null && words.isSameDay(collectBy, now);
     const { isOpen, closesAt } = shopAt(days, now);
     return {
       title: t(
@@ -200,6 +202,16 @@ export const collectPage = definePage<Collection>({
               title={t("collect.lastDayNotice", { time: words.time(collectBy) })}
             >
               <p>{t("collect.lastDayNotice.body")}</p>
+            </Note>
+          ) : null}
+          {saidPaid ? (
+            <Note tone="neutral" icon="wallet" title={t("collect.said")}>
+              <p>
+                {t("collect.said.body", {
+                  amount: words.money(saidPaid),
+                  seller: collection.seller,
+                })}
+              </p>
             </Note>
           ) : null}
           {toPay && !collection.mayLookInside ? (

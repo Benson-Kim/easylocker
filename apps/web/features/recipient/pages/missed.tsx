@@ -65,6 +65,10 @@ function Why({ visit, view }: { visit: Choosing; view: View }) {
       );
     case "NOT_SAFE":
       return note(t("missed.notSafe"), <p>{t("missed.notSafe.body")}</p>);
+    case "SELLER_SILENT":
+      return note(t("missed.sellerSilent"), <p>{t("missed.sellerSilent.body")}</p>);
+    case "LEFT_EARLY":
+      return note(t("missed.leftEarly"), <p>{t("missed.leftEarly.body")}</p>);
     case "PLACE_CLOSED":
       return note(
         t("missed.closed"),
