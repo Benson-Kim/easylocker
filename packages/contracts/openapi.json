@@ -1869,6 +1869,53 @@
         "title": "ColleagueAsked",
         "type": "object"
       },
+      "ColleagueView": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tasks": {
+            "description": "How many they are on now.",
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tasks"
+        ],
+        "title": "ColleagueView",
+        "type": "object"
+      },
+      "ColleaguesView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ColleagueView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "items"
+        ],
+        "title": "ColleaguesView",
+        "type": "object"
+      },
       "CollectionAddressView": {
         "properties": {
           "address": {
@@ -3878,6 +3925,17 @@
             ],
             "title": "Resolved By"
           },
+          "resolved_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved By Name"
+          },
           "reviewer_id": {
             "anyOf": [
               {
@@ -3889,6 +3947,18 @@
               }
             ],
             "title": "Reviewer Id"
+          },
+          "reviewer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who is on it.",
+            "title": "Reviewer Name"
           },
           "ruling": {
             "anyOf": [
@@ -3919,9 +3989,11 @@
           "last_missing",
           "detail",
           "reviewer_id",
+          "reviewer_name",
           "ruling",
           "resolution",
           "resolved_by",
+          "resolved_by_name",
           "resolved_at",
           "due_at",
           "person_id",
@@ -3965,7 +4037,8 @@
       "ExceptionOrder": {
         "enum": [
           "newest",
-          "oldest"
+          "oldest",
+          "due"
         ],
         "title": "ExceptionOrder",
         "type": "string"
@@ -4124,6 +4197,14 @@
             ],
             "title": "Last Missing"
           },
+          "notes": {
+            "description": "What one person left for the next, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/NoteView"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "parcel_id": {
             "anyOf": [
               {
@@ -4184,6 +4265,17 @@
             ],
             "title": "Resolved By"
           },
+          "resolved_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved By Name"
+          },
           "reviewer_id": {
             "anyOf": [
               {
@@ -4195,6 +4287,18 @@
               }
             ],
             "title": "Reviewer Id"
+          },
+          "reviewer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who is on it.",
+            "title": "Reviewer Name"
           },
           "ruling": {
             "anyOf": [
@@ -4226,15 +4330,18 @@
           "last_missing",
           "detail",
           "reviewer_id",
+          "reviewer_name",
           "ruling",
           "resolution",
           "resolved_by",
+          "resolved_by_name",
           "resolved_at",
           "due_at",
           "person_id",
           "created_at",
           "events",
-          "holders"
+          "holders",
+          "notes"
         ],
         "title": "ExceptionView",
         "type": "object"
@@ -4481,6 +4588,37 @@
         ],
         "title": "GrantStatus",
         "type": "string"
+      },
+      "HandedOver": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "description": "What was done, and what comes next. No numbers or codes.",
+            "maxLength": 1000,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Note",
+            "type": "string"
+          },
+          "to_person": {
+            "format": "uuid",
+            "title": "To Person",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note",
+          "to_person"
+        ],
+        "title": "HandedOver",
+        "type": "object"
       },
       "HandoffView": {
         "description": "`unconfirmed` means only one side has reported it so far.",
@@ -7180,6 +7318,61 @@
         ],
         "title": "NotOffered",
         "type": "string"
+      },
+      "NoteKind": {
+        "enum": [
+          "handed_over",
+          "put_down"
+        ],
+        "title": "NoteKind",
+        "type": "string"
+      },
+      "NoteView": {
+        "properties": {
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoteKind"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Name"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "by_name",
+          "to_name",
+          "created_at"
+        ],
+        "title": "NoteView",
+        "type": "object"
       },
       "NumberAndDigits": {
         "additionalProperties": false,
@@ -10429,6 +10622,31 @@
           "rules"
         ],
         "title": "PublishedRateCardView",
+        "type": "object"
+      },
+      "PutDown": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "description": "What was done, and what comes next. No numbers or codes.",
+            "maxLength": 1000,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Note",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note"
+        ],
+        "title": "PutDown",
         "type": "object"
       },
       "QuoteView": {
@@ -14866,6 +15084,85 @@
         "title": "SuspensionReason",
         "type": "string"
       },
+      "TaskCountView": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ExceptionKind"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "integer"
+          },
+          "next_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Due At"
+          },
+          "nobody_on_it": {
+            "title": "Nobody On It",
+            "type": "integer"
+          },
+          "oldest_at": {
+            "format": "date-time",
+            "title": "Oldest At",
+            "type": "string"
+          },
+          "overdue": {
+            "description": "Their last moment has passed.",
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExceptionStatus"
+          }
+        },
+        "required": [
+          "status",
+          "kind",
+          "count",
+          "overdue",
+          "mine",
+          "nobody_on_it",
+          "oldest_at",
+          "next_due_at"
+        ],
+        "title": "TaskCountView",
+        "type": "object"
+      },
+      "TaskCountsView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "description": "A line for each kind in each status that is not over. None is left out.",
+            "items": {
+              "$ref": "#/components/schemas/TaskCountView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "items"
+        ],
+        "title": "TaskCountsView",
+        "type": "object"
+      },
       "TaxNumber": {
         "additionalProperties": false,
         "properties": {
@@ -17888,7 +18185,7 @@
     },
     "/custody-exceptions": {
       "get": {
-        "description": "`sort=oldest` starts with what waits longest. A `next_cursor` belongs to the order it was\ngiven in.",
+        "description": "`sort=oldest` starts with what waits longest, and `sort=due` with what has to be decided\nfirst. There a task without a last moment stands as if it had a day. A `next_cursor`\nbelongs to the order it was given in.",
         "operationId": "list_exceptions_custody_exceptions_get",
         "parameters": [
           {
@@ -17955,6 +18252,33 @@
                 }
               ],
               "title": "Parcel Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reviewer_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reviewer Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nobody_on_it",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Nobody On It",
+              "type": "boolean"
             }
           },
           {
@@ -18063,6 +18387,161 @@
           }
         ],
         "summary": "List Exceptions",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
+    "/custody-exceptions/counts": {
+      "get": {
+        "description": "For the start of a day, however many there are.",
+        "operationId": "count_exceptions_custody_exceptions_counts_get",
+        "parameters": [
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCountsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Count Exceptions",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
+    "/custody-exceptions/people": {
+      "get": {
+        "operationId": "list_who_can_take_a_task_custody_exceptions_people_get",
+        "parameters": [
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ColleaguesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Who Can Take A Task",
         "tags": [
           "custody"
         ]
@@ -18347,6 +18826,226 @@
           }
         ],
         "summary": "Escalate Exception",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
+    "/custody-exceptions/{exception_id}/hand-over": {
+      "post": {
+        "description": "To a colleague from `GET /custody-exceptions/people`, or to yourself. Also what nobody took,\nwhat was passed up, and what a colleague who is away had.",
+        "operationId": "hand_over_exception_custody_exceptions__exception_id__hand_over_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exception_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exception Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandedOver"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Hand Over Exception",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
+    "/custody-exceptions/{exception_id}/put-down": {
+      "post": {
+        "description": "Back to everybody, for whoever comes next.",
+        "operationId": "put_down_exception_custody_exceptions__exception_id__put_down_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exception_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exception Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutDown"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Put Down Exception",
         "tags": [
           "custody"
         ]

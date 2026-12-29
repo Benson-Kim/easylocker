@@ -13,9 +13,11 @@ from app.features.identity.queries import (
     rides_for,
     seller_standing,
     staff_hold,
+    staff_who_may,
 )
 from app.features.locations.queries import directory
 from app.features.parcels.ports import RiderCard
+from app.shared.access import Permission
 from app.shared.errors import Conflict
 from app.shared.uow import UnitOfWork
 from easylocker_rules import Holder
@@ -99,6 +101,14 @@ class ApprovedDecisions:
 
     def correcting(self, correction_id: UUID, approval_id: UUID) -> tuple[UUID, UUID]:
         return self._approvals.use(approval_id, ApprovalKind.CORRECT_HOLDER, correction_id)
+
+
+class PeopleOfSupport:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def who_decide(self) -> Mapping[UUID, str]:
+        return staff_who_may(self._session, Permission.CUSTODY_EXCEPTIONS_RESOLVE)
 
 
 class RidersAndPlaces:

@@ -105,7 +105,7 @@ Notes:
 
 ## 4. Custody exception
 
-`OPEN → IN_REVIEW → RESOLVED`; `OPEN → IN_REVIEW → ESCALATED → RESOLVED`. Opened by the applier. Resolved only by a support user with the exception permission, who is not a party to either event, or by the server with the ruling `settled` when what was missing has come. Tasks about goods have a last day (`due_at`).
+`OPEN → IN_REVIEW → RESOLVED`; `OPEN → IN_REVIEW → ESCALATED → RESOLVED`. Whoever may decide can hand any task that is not over to a colleague of support, or to themselves (`hand_over`): it is `IN_REVIEW` with that person then, also when nobody had taken it or it was passed up. `put_down` takes it back to `OPEN` for everybody. Both leave a note, which is never changed. Opened by the applier. Resolved only by a support user with the exception permission, who is not a party to either event, or by the server with the ruling `settled` when what was missing has come. Tasks about goods have a last day (`due_at`).
 
 Two kinds are about a parcel and not about an event. `code_locked` is above. `standing_still` is raised by `custody.watch_parcels` when nothing has happened to a parcel for longer than its state allows:
 

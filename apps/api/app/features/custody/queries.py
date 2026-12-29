@@ -1,6 +1,6 @@
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from enum import Enum
 from typing import Any
 from uuid import UUID
@@ -19,11 +19,13 @@ from app.features.custody.tables import (
     DeviceEventOutcomeRow,
     DeviceEventRow,
     StrayEventRow,
+    TaskNoteRow,
 )
 from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 from app.shared.scope import Scope
+from app.shared.standing import NamesOf
 from app.shared.tenancy import within
 from easylocker_rules import Holder
 from easylocker_rules.errors import InvalidRuleInputError
@@ -36,6 +38,7 @@ KEPT_BACK = frozenset({"paper_code"})
 class ExceptionOrder(str, Enum):
     NEWEST = "newest"
     OLDEST = "oldest"
+    DUE = "due"
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,8 @@ class ExceptionFilter:
     device_id: UUID | None = None
     parcel_id: UUID | None = None
     order: ExceptionOrder = ExceptionOrder.NEWEST
+    reviewer_id: UUID | None = None
+    nobody_on_it: bool = False
 
 
 @dataclass(frozen=True)
@@ -65,9 +70,10 @@ class ReportedEvent:
 
 @dataclass(frozen=True)
 class ExceptionDetail:
-    exception: CustodyExceptionRow
+    exception: "TaskCard"
     events: Sequence[ReportedEvent]
     holders: Sequence[NamedHolder]
+    notes: Sequence["NoteCard"]
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.exception, name)
@@ -100,15 +106,75 @@ def _holders_in(events: Sequence[ReportedEvent]) -> list[Holder]:
     return found
 
 
+DECIDED_ANYWAY = timedelta(hours=24)
+"""Tasks about records that do not agree have no last day. In the order of due times they stand
+where they would with this one, so that none waits for ever behind those that have."""
+
+
+def _raised_at(task: Any) -> datetime:
+    at: datetime = task.created_at
+    return at
+
+
+def _due(row: Any) -> Any:
+    return func.coalesce(row.due_at, row.created_at + DECIDED_ANYWAY)
+
+
+def _due_of(task: Any) -> datetime:
+    due_at: datetime | None = task.due_at
+    return due_at or task.created_at + DECIDED_ANYWAY
+
+
+@dataclass(frozen=True)
+class TaskCard:
+    exception: CustodyExceptionRow
+    reviewer_name: str | None
+    resolved_by_name: str | None
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.exception, name)
+
+
+@dataclass(frozen=True)
+class NoteCard:
+    kind: str
+    text: str = field(repr=False)
+    by_name: str | None
+    to_name: str | None
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class TaskCount:
+    """One line for each kind in each status that is not over."""
+
+    status: str
+    kind: str
+    count: int
+    overdue: int
+    mine: int
+    nobody_on_it: int
+    oldest_at: datetime
+    next_due_at: datetime | None
+
+
+@dataclass(frozen=True)
+class Colleague:
+    id: UUID
+    name: str
+    tasks: int
+
+
 class ExceptionQueries:
-    def __init__(self, session: Session, policy: CustodyPolicy, names: HolderNames) -> None:
+    def __init__(
+        self, session: Session, policy: CustodyPolicy, names: HolderNames, names_of: NamesOf
+    ) -> None:
         self._session = session
+        self._names_of = names_of
         self._policy = policy
         self._names = names
 
-    def page(
-        self, actor: Actor, wanted: ExceptionFilter, request: PageRequest
-    ) -> Page[CustodyExceptionRow]:
+    def page(self, actor: Actor, wanted: ExceptionFilter, request: PageRequest) -> Page[TaskCard]:
         self._policy.read_exceptions(actor)
         row = CustodyExceptionRow
         statement = within(select(row), row, EVERYWHERE)
@@ -120,14 +186,88 @@ class ExceptionQueries:
             statement = statement.where(row.device_id == wanted.device_id)
         if wanted.parcel_id:
             statement = statement.where(row.parcel_id == wanted.parcel_id)
-        return fetch_page(
+        if wanted.reviewer_id:
+            statement = statement.where(row.reviewer_id == wanted.reviewer_id)
+        if wanted.nobody_on_it:
+            statement = statement.where(row.reviewer_id.is_(None))
+        is_by_due = wanted.order is ExceptionOrder.DUE
+        page = fetch_page(
             self._session,
             statement,
             request,
-            created_at=row.created_at,
+            created_at=_due(row) if is_by_due else row.created_at,
             row_id=row.id,
-            oldest_first=wanted.order is ExceptionOrder.OLDEST,
+            oldest_first=wanted.order is not ExceptionOrder.NEWEST,
+            moment_of=_due_of if is_by_due else _raised_at,
         )
+        return Page(self._cards(page.items), page.next_cursor)
+
+    def counts(self, actor: Actor, now: datetime) -> list[TaskCount]:
+        """Of every task that is not over, however many there are."""
+        self._policy.read_exceptions(actor)
+        row, count = CustodyExceptionRow, func.count()
+        statement = (
+            within(
+                select(
+                    row.status,
+                    row.kind,
+                    count.label("count"),
+                    count.filter(row.due_at <= now).label("overdue"),
+                    count.filter(row.reviewer_id == actor.id).label("mine"),
+                    count.filter(row.reviewer_id.is_(None)).label("nobody_on_it"),
+                    func.min(row.created_at).label("oldest_at"),
+                    func.min(row.due_at).label("next_due_at"),
+                ),
+                row,
+                EVERYWHERE,
+            )
+            .where(row.status != ExceptionStatus.RESOLVED.value)
+            .group_by(row.status, row.kind)
+            .order_by(row.status, row.kind)
+        )
+        return [TaskCount(**line._mapping) for line in self._session.execute(statement)]
+
+    def colleagues(self, actor: Actor, who_decide: Mapping[UUID, str]) -> list[Colleague]:
+        """Whom a task can be given to, and how many each is on."""
+        self._policy.read_exceptions(actor)
+        row = CustodyExceptionRow
+        statement = (
+            within(select(row.reviewer_id, func.count()), row, EVERYWHERE)
+            .where(row.status == ExceptionStatus.IN_REVIEW.value, row.reviewer_id.in_(who_decide))
+            .group_by(row.reviewer_id)
+        )
+        on = {person_id: tasks for person_id, tasks in self._session.execute(statement)}
+        found = [Colleague(one, name, on.get(one, 0)) for one, name in who_decide.items()]
+        return sorted(found, key=lambda one: (one.name.casefold(), str(one.id)))
+
+    def _cards(self, rows: Sequence[CustodyExceptionRow]) -> list[TaskCard]:
+        people = {one for row in rows for one in (row.reviewer_id, row.resolved_by) if one}
+        names = self._names_of(self._session, people) if people else {}
+        return [
+            TaskCard(
+                row,
+                names.get(row.reviewer_id) if row.reviewer_id else None,
+                names.get(row.resolved_by) if row.resolved_by else None,
+            )
+            for row in rows
+        ]
+
+    def _notes(self, exception_id: UUID) -> list[NoteCard]:
+        row = TaskNoteRow
+        statement = within(select(row), row, EVERYWHERE).where(row.exception_id == exception_id)
+        found = list(self._session.scalars(statement.order_by(row.created_at, row.id)))
+        people = {one for note in found for one in (note.written_by, note.to_person) if one}
+        names = self._names_of(self._session, people) if people else {}
+        return [
+            NoteCard(
+                note.kind,
+                note.text,
+                names.get(note.written_by),
+                names.get(note.to_person) if note.to_person else None,
+                note.created_at,
+            )
+            for note in found
+        ]
 
     def one(self, actor: Actor, exception_id: UUID) -> ExceptionDetail:
         self._policy.read_exceptions(actor)
@@ -140,7 +280,9 @@ class ExceptionQueries:
         if found is None:
             raise NotFound("Exception not found.")
         events = [*self._events(found), *self._strays(found)]
-        return ExceptionDetail(found, events, self._names.of(_holders_in(events)))
+        [card] = self._cards([found])
+        named = self._names.of(_holders_in(events))
+        return ExceptionDetail(card, events, named, self._notes(found.id))
 
     def correction(self, actor: Actor, correction_id: UUID) -> CorrectionDetail:
         self._policy.read_exceptions(actor)

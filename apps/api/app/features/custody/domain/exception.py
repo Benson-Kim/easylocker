@@ -122,6 +122,15 @@ class CustodyException:
         self.reviewer_id = None
         self._saved(now)
 
+    def hand_over(self, to: UUID, now: datetime) -> None:
+        """Also what nobody took yet, and what was passed up: from now on this person is on it."""
+        self._require_unresolved()
+        if self.status is ExceptionStatus.IN_REVIEW and self.reviewer_id == to:
+            raise Conflict("They are on it already.", code="already_theirs")
+        self.status = ExceptionStatus.IN_REVIEW
+        self.reviewer_id = to
+        self._saved(now)
+
     def escalate(self, now: datetime) -> None:
         self._require_unresolved()
         if self.status is ExceptionStatus.ESCALATED:

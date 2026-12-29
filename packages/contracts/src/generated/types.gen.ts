@@ -212,6 +212,9 @@ export type OrganisationKind =
   | "point_host"
   | "site_host";
 
+/** NoteKind */
+export type NoteKind = "handed_over" | "put_down";
+
 /** NotOffered */
 export type NotOffered =
   | "no_rate"
@@ -383,7 +386,7 @@ export type Failure =
 export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
 
 /** ExceptionOrder */
-export type ExceptionOrder = "newest" | "oldest";
+export type ExceptionOrder = "newest" | "oldest" | "due";
 
 /** ExceptionKind */
 export type ExceptionKind =
@@ -1353,6 +1356,33 @@ export interface ColleagueAsked {
   parcels: number;
 }
 
+/** ColleagueView */
+export interface ColleagueView {
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Name */
+  name: string;
+  /**
+   * Tasks
+   * How many they are on now.
+   */
+  tasks: number;
+}
+
+/** ColleaguesView */
+export interface ColleaguesView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: ColleagueView[];
+}
+
 /** CollectionAddressView */
 export interface CollectionAddressView {
   address: AddressItem;
@@ -2112,8 +2142,15 @@ export interface ExceptionItem {
   resolved_at: string | null;
   /** Resolved By */
   resolved_by: string | null;
+  /** Resolved By Name */
+  resolved_by_name: string | null;
   /** Reviewer Id */
   reviewer_id: string | null;
+  /**
+   * Reviewer Name
+   * Who is on it.
+   */
+  reviewer_name: string | null;
   ruling: Ruling | null;
   status: ExceptionStatus;
   /** Version */
@@ -2184,6 +2221,11 @@ export interface ExceptionView {
   kind: ExceptionKind;
   /** Last Missing */
   last_missing: number | null;
+  /**
+   * Notes
+   * What one person left for the next, oldest first.
+   */
+  notes: NoteView[];
   /** Parcel Id */
   parcel_id: string | null;
   /**
@@ -2197,8 +2239,15 @@ export interface ExceptionView {
   resolved_at: string | null;
   /** Resolved By */
   resolved_by: string | null;
+  /** Resolved By Name */
+  resolved_by_name: string | null;
   /** Reviewer Id */
   reviewer_id: string | null;
+  /**
+   * Reviewer Name
+   * Who is on it.
+   */
+  reviewer_name: string | null;
   ruling: Ruling | null;
   status: ExceptionStatus;
   /** Version */
@@ -2302,6 +2351,29 @@ export interface GrantPage {
   items: GrantItem[];
   /** Next Cursor */
   next_cursor: string | null;
+}
+
+/** HandedOver */
+export interface HandedOver {
+  /**
+   * Note
+   * What was done, and what comes next. No numbers or codes.
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  note: string;
+  /**
+   * To Person
+   * @format uuid
+   */
+  to_person: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
 }
 
 /**
@@ -3434,6 +3506,22 @@ export interface NextTermsItem {
    * @format uuid
    */
   proposed_by: string;
+}
+
+/** NoteView */
+export interface NoteView {
+  /** By Name */
+  by_name: string | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  kind: NoteKind;
+  /** Text */
+  text: string;
+  /** To Name */
+  to_name: string | null;
 }
 
 /** NumberAndDigits */
@@ -4680,6 +4768,24 @@ export interface PublishedRateCardView {
   organisation_id: string;
   /** Rules */
   rules: RuleItem[];
+}
+
+/** PutDown */
+export interface PutDown {
+  /**
+   * Note
+   * What was done, and what comes next. No numbers or codes.
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  note: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
 }
 
 /** QuoteView */
@@ -6581,6 +6687,44 @@ export interface SuspendDevice {
   version: number;
 }
 
+/** TaskCountView */
+export interface TaskCountView {
+  /** Count */
+  count: number;
+  kind: ExceptionKind;
+  /** Mine */
+  mine: number;
+  /** Next Due At */
+  next_due_at: string | null;
+  /** Nobody On It */
+  nobody_on_it: number;
+  /**
+   * Oldest At
+   * @format date-time
+   */
+  oldest_at: string;
+  /**
+   * Overdue
+   * Their last moment has passed.
+   */
+  overdue: number;
+  status: ExceptionStatus;
+}
+
+/** TaskCountsView */
+export interface TaskCountsView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Items
+   * A line for each kind in each status that is not over. None is left out.
+   */
+  items: TaskCountView[];
+}
+
 /** TaxNumber */
 export interface TaxNumber {
   /** Kind */
@@ -7589,7 +7733,7 @@ export namespace CustodyCorrections {
 
 export namespace CustodyExceptions {
   /**
-   * @description `sort=oldest` starts with what waits longest. A `next_cursor` belongs to the order it was given in.
+   * @description `sort=oldest` starts with what waits longest, and `sort=due` with what has to be decided first. There a task without a last moment stands as if it had a day. A `next_cursor` belongs to the order it was given in.
    * @tags custody
    * @name ListExceptionsCustodyExceptionsGet
    * @summary List Exceptions
@@ -7607,6 +7751,13 @@ export namespace CustodyExceptions {
       device_id?: string | null;
       /** Parcel Id */
       parcel_id?: string | null;
+      /** Reviewer Id */
+      reviewer_id?: string | null;
+      /**
+       * Nobody On It
+       * @default false
+       */
+      nobody_on_it?: boolean;
       /** @default "newest" */
       sort?: ExceptionOrder;
       /**
@@ -7628,6 +7779,50 @@ export namespace CustodyExceptions {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ExceptionPageView;
+  }
+
+  /**
+   * @description For the start of a day, however many there are.
+   * @tags custody
+   * @name CountExceptionsCustodyExceptionsCountsGet
+   * @summary Count Exceptions
+   * @request GET:/custody-exceptions/counts
+   * @secure
+   */
+  export namespace CountExceptionsCustodyExceptionsCountsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = TaskCountsView;
+  }
+
+  /**
+   * No description
+   * @tags custody
+   * @name ListWhoCanTakeATaskCustodyExceptionsPeopleGet
+   * @summary List Who Can Take A Task
+   * @request GET:/custody-exceptions/people
+   * @secure
+   */
+  export namespace ListWhoCanTakeATaskCustodyExceptionsPeopleGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ColleaguesView;
   }
 
   /**
@@ -7704,6 +7899,76 @@ export namespace CustodyExceptions {
     };
     export type RequestQuery = {};
     export type RequestBody = ExceptionStep;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ExceptionView;
+  }
+
+  /**
+   * @description To a colleague from `GET /custody-exceptions/people`, or to yourself. Also what nobody took, what was passed up, and what a colleague who is away had.
+   * @tags custody
+   * @name HandOverExceptionCustodyExceptionsExceptionIdHandOverPost
+   * @summary Hand Over Exception
+   * @request POST:/custody-exceptions/{exception_id}/hand-over
+   * @secure
+   */
+  export namespace HandOverExceptionCustodyExceptionsExceptionIdHandOverPost {
+    export type RequestParams = {
+      /**
+       * Exception Id
+       * @format uuid
+       */
+      exceptionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = HandedOver;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ExceptionView;
+  }
+
+  /**
+   * @description Back to everybody, for whoever comes next.
+   * @tags custody
+   * @name PutDownExceptionCustodyExceptionsExceptionIdPutDownPost
+   * @summary Put Down Exception
+   * @request POST:/custody-exceptions/{exception_id}/put-down
+   * @secure
+   */
+  export namespace PutDownExceptionCustodyExceptionsExceptionIdPutDownPost {
+    export type RequestParams = {
+      /**
+       * Exception Id
+       * @format uuid
+       */
+      exceptionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = PutDown;
     export type RequestHeaders = {
       /**
        * Idempotency-Key

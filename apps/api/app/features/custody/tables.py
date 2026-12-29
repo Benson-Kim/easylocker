@@ -26,6 +26,7 @@ from app.features.custody.domain.exception import (
     Ruling,
 )
 from app.features.custody.domain.log import Entry, StoredEvent
+from app.features.custody.domain.note import NoteKind
 from app.features.custody.domain.outcome import AppliedState, EventOutcome
 from app.shared.database import APPEND_ONLY, Base, Created, Identified, Updated, one_of
 from app.shared.tenancy import Guarded
@@ -243,6 +244,24 @@ ABOUT_PEOPLE = (
 ALERTS = "kind IN ('sequence_gap', 'missing_events')"
 
 
+class TaskNoteRow(Identified, Created, Guarded, Base):
+    __tablename__ = "custody_exception_note"
+    __table_args__ = (
+        one_of("kind", *(kind.value for kind in NoteKind), name="kind"),
+        CheckConstraint(
+            "text <> '' AND (to_person IS NOT NULL) = (kind = 'handed_over')", name="filled"
+        ),
+        Index(None, "exception_id", "created_at", "id"),
+        {"info": {APPEND_ONLY: True}},
+    )
+
+    exception_id: Mapped[UUID] = mapped_column(ForeignKey("custody_exception.id"))
+    kind: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    written_by: Mapped[UUID] = mapped_column(ForeignKey("user.id"))
+    to_person: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+
+
 class CustodyExceptionRow(Identified, Versioned, Guarded, Updated, Base):
     __tablename__ = "custody_exception"
     __table_args__ = (
@@ -286,6 +305,7 @@ class CustodyExceptionRow(Identified, Versioned, Guarded, Updated, Base):
         ),
         Index(None, "created_at", "id"),
         Index(None, "status", "created_at", "id"),
+        Index(None, "reviewer_id", postgresql_where=text("status <> 'resolved'")),
         Index(None, "parcel_id"),
         Index(None, "device_id"),
     )

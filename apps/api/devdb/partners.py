@@ -10,6 +10,7 @@ from app.partners.custody import ParcelsForCustody
 from app.partners.organisations import (
     ApprovedDecisions,
     NamesOfHolders,
+    PeopleOfSupport,
     RegisteredRiders,
     RegisteredSellers,
     RidersAndPlaces,
@@ -59,4 +60,5 @@ def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
         names=NamesOfHolders,
         watched=WatchedParcels,
         people=WatchedRiders,
+        colleagues=PeopleOfSupport,
     )

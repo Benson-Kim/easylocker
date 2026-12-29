@@ -1,4 +1,3 @@
-import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -23,14 +22,14 @@ from app.features.number_changes.ports import (
     TwoPeople,
     Waits,
 )
-from app.shared.errors import Unauthenticated, ValidationFailed
+from app.shared.errors import Unauthenticated
 from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject, Topic
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
+from app.shared.typed_words import refuse_numbers_in
 
 LONGEST_FOR_THE_MESSAGE = timedelta(hours=24)
 """A phone that is off hears of it later, and the change waits that long for it."""
-A_NUMBER = re.compile(r"(?:\d[\s.-]?){7,}")
 
 
 @dataclass(frozen=True)
@@ -90,7 +89,7 @@ class ChangingNumbers:
         """Changes nothing yet. What the second person agrees to is this record."""
         actor, now = self._context.actor, self._context.now()
         scope, is_staff = self._tools.policy.ask(actor), self._tools.policy.is_staff(actor)
-        _refuse_numbers_in(command.evidence)
+        refuse_numbers_in(command.evidence)
         parcel = self._held(scope, command.parcel_id)
         if parcel.is_with_the_seller:
             raise refusals.still_with_the_seller()
@@ -140,7 +139,7 @@ class ChangingNumbers:
     def stop(self, change_id: UUID, version: int, note: str) -> None:
         """For whoever calls and says that it is not right. One person of the staff is enough."""
         self.permit_deciding()
-        _refuse_numbers_in(note)
+        refuse_numbers_in(note)
         change, _ = self._opened(Scope.all_organisations(), change_id, version)
         self._stop(change, Side.STAFF, note)
 
@@ -156,7 +155,7 @@ class ChangingNumbers:
 
     def decide(self, command: DecideChange) -> None:
         self.permit_deciding()
-        _refuse_numbers_in(command.note)
+        refuse_numbers_in(command.note)
         change, parcel = self._opened(Scope.all_organisations(), command.change_id, command.version)
         person, now = self._person(), self._context.now()
         self._require_nobody_of(parcel, change.to_phone, [person])
@@ -254,10 +253,3 @@ class ChangingNumbers:
     def _announce(self, topic: Topic, change: NumberChange, **facts: bool) -> None:
         subject = Subject("parcel", change.parcel_id)
         self._tools.outbox.enqueue(topic, {"change_id": str(change.id), **facts}, subject=subject)
-
-
-def _refuse_numbers_in(text: str) -> None:
-    if A_NUMBER.search(text):
-        raise ValidationFailed(
-            "Leave phone numbers and codes out of the text.", code="number_in_text"
-        )

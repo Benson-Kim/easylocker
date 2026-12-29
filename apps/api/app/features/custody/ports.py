@@ -8,6 +8,7 @@ from app.features.custody.domain.chain import AccessRecord, ChainLink
 from app.features.custody.domain.correction import Correction
 from app.features.custody.domain.exception import CustodyException, ExceptionKind
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
+from app.features.custody.domain.note import TaskNote
 from app.features.custody.domain.outcome import EventOutcome
 from easylocker_rules import AppliedHandover, CustodyEvent, CustodySettings, Decision, Grant, Holder
 from easylocker_rules import Parcel as RuleParcel
@@ -282,6 +283,15 @@ class Chain(Protocol):
     def add(self, link: ChainLink) -> None: ...
 
     def log_access(self, record: AccessRecord) -> None: ...
+
+
+class TaskNotes(Protocol):
+    def add(self, note: TaskNote) -> None: ...
+
+
+class Colleagues(Protocol):
+    def who_decide(self) -> Mapping[UUID, str]:
+        """Everybody who can take up a task now, with their name."""
 
 
 class Exceptions(Protocol):

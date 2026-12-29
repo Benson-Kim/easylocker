@@ -1,6 +1,7 @@
 import binascii
 import json
 from base64 import urlsafe_b64decode, urlsafe_b64encode
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Generic, Protocol, TypeVar
@@ -69,9 +70,11 @@ def fetch_page(
     created_at: SQLColumnExpression[datetime],
     row_id: SQLColumnExpression[UUID],
     oldest_first: bool = False,
+    moment_of: Callable[[Row], datetime] = lambda row: row.created_at,
 ) -> Page[Row]:
     """Newest first, unless asked otherwise. The statement selects one entity that carries
-    created_at and id."""
+    created_at and id. For another order, `created_at` is the moment to sort by, and `moment_of`
+    the same for a row that was read."""
     if request.cursor is not None:
         after = Cursor.decode(request.cursor)
         here = tuple_(created_at, row_id)
@@ -82,5 +85,5 @@ def fetch_page(
     rows = list(session.scalars(statement.order_by(*order).limit(limit + 1)))
     visible = rows[:limit]
     more = len(rows) > limit
-    next_cursor = Cursor(visible[-1].created_at, visible[-1].id).encode() if more else None
+    next_cursor = Cursor(moment_of(visible[-1]), visible[-1].id).encode() if more else None
     return Page(visible, next_cursor)

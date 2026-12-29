@@ -412,6 +412,20 @@ def staff_names(database: Database, people: Collection[UUID]) -> Mapping[UUID, s
     return {person_id: name for person_id, name in found}
 
 
+def staff_who_may(database: Database, permission: Permission) -> dict[UUID, str]:
+    """Our own people who have it now, with their names."""
+    roles = [role.value for role in STAFF_ROLES if permission in RULES[role].permissions]
+    statement = (
+        select(MemberRow.user_id, UserRow.full_name)
+        .join(UserRow, UserRow.id == MemberRow.user_id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .where(RoleRow.key.in_(roles))
+    )
+    active = MemberRow.status == MemberStatus.ACTIVE.value
+    found = database.execute(within(within(statement, MemberRow, active), UserRow, true()))
+    return {person_id: name for person_id, name in found}
+
+
 def holders_of_staff_role(database: Database, roles: Collection[Role]) -> list[UUID]:
     statement = (
         select(MemberRow.user_id)

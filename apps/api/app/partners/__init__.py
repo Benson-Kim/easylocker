@@ -61,6 +61,7 @@ from app.partners.organisations import (
     IdentityParties,
     NamesOfHolders,
     NoFlaggedRecipients,
+    PeopleOfSupport,
     RegisteredRiders,
     RegisteredSellers,
     RidersAndPlaces,
@@ -134,6 +135,7 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         names=NamesOfHolders,
         watched=WatchedParcels,
         people=WatchedRiders,
+        colleagues=PeopleOfSupport,
     )
 
 

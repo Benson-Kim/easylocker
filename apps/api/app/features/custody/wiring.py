@@ -15,10 +15,12 @@ from app.features.custody.adapters import (
     SqlEventLog,
     SqlExceptions,
     SqlOutcomes,
+    SqlTaskNotes,
 )
 from app.features.custody.commands.alerts import Alerts
 from app.features.custody.commands.applier import Applier, Tools
 from app.features.custody.commands.correcting import Correcting
+from app.features.custody.commands.handing_over import HandingOver
 from app.features.custody.commands.intake import Placed, ReceiveBatch
 from app.features.custody.commands.movements import Movements
 from app.features.custody.commands.reviewers import ReviewersWhoLeft
@@ -28,6 +30,7 @@ from app.features.custody.domain.log import Entry
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import (
     ApplyFaultError,
+    Colleagues,
     Compartments,
     CustodyRules,
     Faults,
@@ -59,6 +62,7 @@ from app.shared.errors import NotFound
 from app.shared.jobs import Job, job_context
 from app.shared.logs import log_event
 from app.shared.ports import AuditRecord, Subject
+from app.shared.standing import NamesOf, nobody_named
 from app.shared.uow import Transactions, UnitOfWork
 
 logger = logging.getLogger(__name__)
@@ -84,6 +88,7 @@ class CustodyPartners:
     names: Callable[[Session, datetime], HolderNames]
     watched: Callable[[Session, datetime], Watched]
     people: Callable[[UnitOfWork], WatchedPeople]
+    colleagues: Callable[[Session], Colleagues]
 
 
 @dataclass(frozen=True)
@@ -238,9 +243,20 @@ def whom_to_call(
 
 
 def exception_queries(
-    session: Session, partners: CustodyPartners, now: datetime
+    session: Session, partners: CustodyPartners, now: datetime, names_of: NamesOf = nobody_named
 ) -> ExceptionQueries:
-    return ExceptionQueries(session, CustodyPolicy(), partners.names(session, now))
+    return ExceptionQueries(session, CustodyPolicy(), partners.names(session, now), names_of)
+
+
+def handing_over(uow: UnitOfWork, partners: CustodyPartners) -> HandingOver:
+    return HandingOver(
+        uow.context,
+        SqlExceptions(uow.session),
+        SqlTaskNotes(uow.session),
+        partners.colleagues(uow.session),
+        uow.audit,
+        CustodyPolicy(),
+    )
 
 
 def sync(

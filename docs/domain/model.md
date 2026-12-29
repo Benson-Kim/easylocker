@@ -152,6 +152,8 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **custody_event** **A** — `chain_order bigint U`, `device_event_id →? U`, `parcel_id → I`, `leg_id uuid?`, `kind text`, `from_kind`, `from_id`, `to_kind`, `to_id`, `handover_id uuid I`, `grant_id uuid?`, `occurred_at ts` (the effective time), `stated_at ts?` (the time on the paper), `lat_e7 int?`, `lon_e7 int?`, `accuracy_m int?`, `distance_m int?`, `manual bool`, `corrects uuid[]` (for `CORRECTIVE`: the device events it settles, or the correction it was written from), `resolver_user_id →?`, `correction_id →?`.
 
+**custody_exception_note** — `exception_id → I`, `kind text` (handed_over, put_down), `text text`, `written_by →`, `to_person →?`. Append-only.
+
 **custody_correction** **v** — `parcel_id → I`, `from_kind`, `from_id`, `to_kind`, `to_id`, `happened_at ts`, `evidence text`, `recipient_agrees bool`, `written_by →`, `applied_at ts?`, `applied_by →?`. Check: a recipient has it only when they agree.
 
 **recipient_phone_change** **v** — `parcel_id → I`, `seller_organisation_id →`, `from_phone text`, `to_phone text` (private like the recipient's own number: shown only to staff who ask, and written down), `because text` (mistyped, phone_lost, new_number), `evidence text`, `written_by →`, `by_seller bool`, `status text` (written, waiting, objected, done, withdrawn, overtaken), `seller_agreed_by →?`, `seller_agreed_at ts?`, `first_person →?`, `second_person →?`, `started_at ts?`, `takes_effect_at ts?`, `objected_by text?` (recipient, seller, staff), `objected_at ts?`, `decided_by →?`, `decided_at ts?`, `note text?`, `ended_at ts?`. **U** `parcel_id` where open.

@@ -11,11 +11,13 @@ from app.features.custody.commands.correcting import ApplyCorrection, WriteCorre
 from app.features.custody.commands.support import CloseGap, ResolveException, SupportCommands
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
 from app.features.custody.domain.log import Ambiguous, Entry, to_ms
+from app.features.custody.domain.note import NoteKind
 from app.features.custody.queries import ExceptionFilter, ExceptionOrder
 from app.features.custody.wiring import (
     CustodyPartners,
     correcting,
     exception_queries,
+    handing_over,
     support_commands,
     sync,
     whom_to_call,
@@ -248,9 +250,11 @@ class ExceptionItem(BaseModel):
     last_missing: int | None
     detail: str | None = Field(description="The rule that refused the event.")
     reviewer_id: UUID | None
+    reviewer_name: str | None = Field(description="Who is on it.")
     ruling: Ruling | None
     resolution: str | None
     resolved_by: UUID | None
+    resolved_by_name: str | None
     resolved_at: datetime | None
     due_at: datetime | None = Field(description="By when somebody has to decide.")
     person_id: UUID | None = Field(
@@ -284,11 +288,22 @@ class NamedHolderView(BaseModel):
     area: str | None
 
 
+class NoteView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: NoteKind
+    text: str
+    by_name: str | None
+    to_name: str | None
+    created_at: datetime
+
+
 class ExceptionView(ExceptionItem, ReadView):
     events: list[ReportedEventView]
     holders: list[NamedHolderView] = Field(
         description="Everyone the events name as giver or taker, once each, to show by name."
     )
+    notes: list[NoteView] = Field(description="What one person left for the next, oldest first.")
 
 
 class ExceptionPageView(ReadView):
@@ -296,6 +311,39 @@ class ExceptionPageView(ReadView):
 
     items: list[ExceptionItem]
     next_cursor: str | None
+
+
+class TaskCountView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    status: ExceptionStatus
+    kind: ExceptionKind
+    count: int
+    overdue: int = Field(description="Their last moment has passed.")
+    mine: int
+    nobody_on_it: int
+    oldest_at: datetime
+    next_due_at: datetime | None
+
+
+class TaskCountsView(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[TaskCountView] = Field(
+        description="A line for each kind in each status that is not over. None is left out."
+    )
+
+
+class ColleagueView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    tasks: int = Field(description="How many they are on now.")
+
+
+class ColleaguesView(ReadView):
+    items: list[ColleagueView]
 
 
 READS = [requires(Permission.CUSTODY_EXCEPTIONS_READ)]
@@ -311,28 +359,61 @@ def list_exceptions(
     kind: ExceptionKind | None = None,
     device_id: UUID | None = None,
     parcel_id: UUID | None = None,
+    reviewer_id: UUID | None = None,
+    nobody_on_it: bool = False,
     sort: ExceptionOrder = ExceptionOrder.NEWEST,
 ) -> Any:
-    """`sort=oldest` starts with what waits longest. A `next_cursor` belongs to the order it was
-    given in."""
+    """`sort=oldest` starts with what waits longest, and `sort=due` with what has to be decided
+    first. There a task without a last moment stands as if it had a day. A `next_cursor`
+    belongs to the order it was given in."""
     actor, now = reads.context.actor, reads.context.now()
-    wanted = ExceptionFilter(status, kind, device_id, parcel_id, sort)
+    wanted = ExceptionFilter(status, kind, device_id, parcel_id, sort, reviewer_id, nobody_on_it)
     return reads.run(
-        lambda db: exception_queries(db, partners, now).page(actor, wanted, paging),
+        lambda db: exception_queries(db, partners, now, reads.names_of).page(actor, wanted, paging),
         view=ExceptionPageView,
     )
+
+
+@router.get("/custody-exceptions/counts", response_model=TaskCountsView, dependencies=READS)
+def count_exceptions(reads: SignedInReads, partners: Partners) -> Any:
+    """For the start of a day, however many there are."""
+    actor, now = reads.context.actor, reads.context.now()
+    return reads.run(
+        lambda db: {"items": exception_queries(db, partners, now).counts(actor, now)},
+        view=TaskCountsView,
+    )
+
+
+@router.get("/custody-exceptions/people", response_model=ColleaguesView, dependencies=READS)
+def list_who_can_take_a_task(reads: SignedInReads, partners: Partners) -> Any:
+    actor, now = reads.context.actor, reads.context.now()
+
+    def load(db: Any) -> dict[str, Any]:
+        who_decide = partners.colleagues(db).who_decide()
+        return {"items": exception_queries(db, partners, now).colleagues(actor, who_decide)}
+
+    return reads.run(load, view=ColleaguesView)
 
 
 @router.get("/custody-exceptions/{exception_id}", response_model=ExceptionView, dependencies=READS)
 def read_exception(exception_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
     actor, now = reads.context.actor, reads.context.now()
     return reads.run(
-        lambda db: exception_queries(db, partners, now).one(actor, exception_id), view=ExceptionView
+        lambda db: exception_queries(db, partners, now, reads.names_of).one(actor, exception_id),
+        view=ExceptionView,
     )
 
 
 class ExceptionStep(RequestModel):
     version: Version
+
+
+class PutDown(ExceptionStep):
+    note: Reason = Field(description="What was done, and what comes next. No numbers or codes.")
+
+
+class HandedOver(PutDown):
+    to_person: UUID
 
 
 class Resolution(ExceptionStep):
@@ -360,6 +441,63 @@ def review_exception(
     exception_id: UUID, sent: ExceptionStep, writes: SignedInWrites, partners: Partners
 ) -> Any:
     return _decide(exception_id, writes, partners, lambda it: it.review(exception_id, sent.version))
+
+
+def _pass_on(exception_id: UUID, writes: Writes, partners: CustodyPartners, step: Any) -> Any:
+    actor, now = writes.context.actor, writes.context.now()
+
+    def work(uow: UnitOfWork) -> Any:
+        step(handing_over(uow, partners))
+        return exception_queries(uow.session, partners, now, writes.names_of).one(
+            actor, exception_id
+        )
+
+    return writes.run(
+        work,
+        permit=lambda uow: handing_over(uow, partners).permit(),
+        view=ExceptionView,
+        latest=Latest(
+            Subject("custody_exception", exception_id),
+            lambda db: exception_queries(db, partners, now, writes.names_of).one(
+                actor, exception_id
+            ),
+        ),
+    )
+
+
+@router.post(
+    "/custody-exceptions/{exception_id}/hand-over",
+    response_model=ExceptionView,
+    dependencies=RESOLVES,
+)
+def hand_over_exception(
+    exception_id: UUID, sent: HandedOver, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """To a colleague from `GET /custody-exceptions/people`, or to yourself. Also what nobody took,
+    what was passed up, and what a colleague who is away had."""
+    return _pass_on(
+        exception_id,
+        writes,
+        partners,
+        lambda it: it.give(exception_id, sent.version, sent.to_person, sent.note),
+    )
+
+
+@router.post(
+    "/custody-exceptions/{exception_id}/put-down",
+    response_model=ExceptionView,
+    dependencies=RESOLVES,
+)
+def put_down_exception(
+    exception_id: UUID, sent: PutDown, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """Back to everybody, for whoever comes next."""
+    return _pass_on(
+        exception_id,
+        writes,
+        partners,
+        lambda it: it.put_down(exception_id, sent.version, sent.note),
+    )
 
 
 @router.post(
@@ -399,7 +537,9 @@ def _decide(exception_id: UUID, writes: Writes, partners: CustodyPartners, decid
     def decided(uow: UnitOfWork) -> Any:
         commands: SupportCommands = support_commands(uow, partners)
         decide(commands)
-        return exception_queries(uow.session, partners, uow.context.now()).one(actor, exception_id)
+        return exception_queries(uow.session, partners, uow.context.now(), writes.names_of).one(
+            actor, exception_id
+        )
 
     return writes.run(
         decided,
@@ -407,7 +547,9 @@ def _decide(exception_id: UUID, writes: Writes, partners: CustodyPartners, decid
         view=ExceptionView,
         latest=Latest(
             Subject("custody_exception", exception_id),
-            lambda db: exception_queries(db, partners, now).one(actor, exception_id),
+            lambda db: exception_queries(db, partners, now, writes.names_of).one(
+                actor, exception_id
+            ),
         ),
     )
 
@@ -469,9 +611,9 @@ def write_correction(sent: NewCorrection, writes: SignedInWrites, partners: Part
         sent.recipient_agrees,
     )
     return writes.run(
-        lambda uow: exception_queries(uow.session, partners, uow.context.now()).correction(
-            actor, correcting(uow, partners).write(command)
-        ),
+        lambda uow: exception_queries(
+            uow.session, partners, uow.context.now(), writes.names_of
+        ).correction(actor, correcting(uow, partners).write(command)),
         permit=lambda uow: correcting(uow, partners).permit(),
         view=CorrectionView,
         status_code=201,
@@ -505,9 +647,9 @@ def apply_correction(
 
     def work(uow: UnitOfWork) -> Any:
         correcting(uow, partners).apply(command)
-        return exception_queries(uow.session, partners, uow.context.now()).correction(
-            actor, correction_id
-        )
+        return exception_queries(
+            uow.session, partners, uow.context.now(), writes.names_of
+        ).correction(actor, correction_id)
 
     return writes.run(
         work,

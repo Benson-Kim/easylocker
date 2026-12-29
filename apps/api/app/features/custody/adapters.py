@@ -16,6 +16,7 @@ from app.features.custody.domain.exception import (
     ExceptionStatus,
 )
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
+from app.features.custody.domain.note import TaskNote
 from app.features.custody.domain.outcome import EventOutcome
 from app.features.custody.ports import CustodyRules
 from app.features.custody.tables import (
@@ -27,6 +28,7 @@ from app.features.custody.tables import (
     DeviceEventRow,
     DeviceGapRow,
     StrayEventRow,
+    TaskNoteRow,
     to_correction,
     to_exception,
     to_outcome,
@@ -371,6 +373,25 @@ class SqlChain:
                 reason=record.reason,
             )
         )
+
+
+class SqlTaskNotes:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, note: TaskNote) -> None:
+        self._session.add(
+            TaskNoteRow(
+                id=note.id,
+                exception_id=note.exception_id,
+                kind=note.kind.value,
+                text=note.text,
+                written_by=note.written_by,
+                to_person=note.to_person,
+                created_at=note.created_at,
+            )
+        )
+        self._session.flush()
 
 
 class SqlExceptions:
