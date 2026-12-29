@@ -35,3 +35,26 @@ export function parseTrackingNumber(text: string): string | null {
   const compact = cleanPasted(text).replace(/[ -]/g, "");
   return FORMAT.test(compact) && damm(compact) === 0 ? compact : null;
 }
+
+const BETWEEN_GROUPS = /^[ \r\n-]{1,3}$/;
+
+/** The one tracking number in a pasted message. Null when there is none, or more than one. */
+export function findTrackingNumber(text: string): string | null {
+  requireString(text);
+  const cleaned = cleanPasted(text);
+  const groups = [...cleaned.matchAll(/[0-9]+/g)];
+  const found = new Set<string>();
+  groups.forEach((start, first) => {
+    let digits = start[0];
+    let end = start.index + digits.length;
+    for (const group of groups.slice(first + 1)) {
+      const isJoined = BETWEEN_GROUPS.test(cleaned.slice(end, group.index));
+      if (digits.length > RANDOM_DIGITS || !isJoined) break;
+      digits += group[0];
+      end = group.index + group[0].length;
+    }
+    if (FORMAT.test(digits) && damm(digits) === 0) found.add(digits);
+  });
+  const [only = null] = found;
+  return found.size === 1 ? only : null;
+}

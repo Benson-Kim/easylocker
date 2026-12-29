@@ -11,11 +11,12 @@ from app.features.access_grants.wiring import (
     SupplyPartners,
     grants_for_custody,
 )
+from app.features.buyers.wiring import BuyerPartners
 from app.features.capacity.wiring import capacity_commands
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.wiring import DeviceRegistry
 from app.features.identity.ports import Codes
-from app.features.identity.wiring import sign_in_codes
+from app.features.identity.wiring import sign_in_codes, tell_staff_of_many_phone_checks
 from app.features.messages.ports import PhoneChecks
 from app.features.messages.wiring import MessagePartners
 from app.features.parcels.wiring import ParcelPartners
@@ -23,6 +24,14 @@ from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, 
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.partners.booking import BookableQuotes
+from app.partners.buyers import (
+    CodesForBuyers,
+    LivePhoneChecks,
+    MessagesOfRecipients,
+    NewsForRecipients,
+    ParcelsOfBuyers,
+    RefusedParcels,
+)
 from app.partners.custody import ParcelFacts, ParcelsForCustody
 from app.partners.devices import (
     AnsweredBySellers,
@@ -63,6 +72,7 @@ from app.partners.places import (
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
 from app.partners.watching import LockedCodes, WatchedParcels, WatchedRiders
+from app.shared.keys import KeyRing
 from app.shared.settings import CodeSettings
 from app.shared.uow import UnitOfWork
 
@@ -125,6 +135,23 @@ def grant_tools_from_settings() -> AccessGrantTools:
 CUSTODY_PARTNERS = custody_partners(grant_tools_from_settings)
 
 
+def buyer_partners(
+    tools: Callable[[], AccessGrantTools], messages: MessagePartners
+) -> BuyerPartners:
+    return BuyerPartners(
+        seen=ParcelsOfBuyers,
+        codes=lambda uow: CodesForBuyers(uow, tools()),
+        refuses=RefusedParcels,
+        tells=NewsForRecipients,
+        chooses=lambda uow: MessagesOfRecipients(uow, messages),
+        tell_staff_of_many_checks=tell_staff_of_many_phone_checks,
+    )
+
+
+def live_checks(keys: Callable[[], KeyRing]) -> Callable[[UnitOfWork], PhoneChecks]:
+    return lambda uow: LivePhoneChecks(uow, keys())
+
+
 def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPartners:
     return SupplyPartners(
         sender=sender_of,
@@ -153,4 +180,9 @@ def message_partners(
     )
 
 
-MESSAGE_PARTNERS = message_partners(grant_tools_from_settings, sign_in_codes_from_settings)
+MESSAGE_PARTNERS = message_partners(
+    grant_tools_from_settings,
+    sign_in_codes_from_settings,
+    live_checks(lambda: CodeSettings().login_code_key_ring),
+)
+BUYER_PARTNERS = buyer_partners(grant_tools_from_settings, MESSAGE_PARTNERS)

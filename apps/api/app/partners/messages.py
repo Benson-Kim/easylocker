@@ -128,13 +128,13 @@ class WhatIsTrue:
         extra = self._extra(message, parcel)
         if extra is None:
             return NOT_NEEDED
-        code = extra.pop("code", None)
+        code, reads_now_in = extra.pop("code", None), extra.pop("reads_now_in", None)
         parcels = extra.pop("late", None) or ([parcel] if parcel else [])
         fields = {"help": contact_now(self._session, self._now).phone, **extra}
         if message.is_for_the_recipient and parcel is not None:
             numbers = self._numbers(parcels, to_recipient=True)
             fields = {"shop": self._shop(parcel), **fields}
-            return Standing(parcel.phone, code, fields, numbers=numbers)
+            return Standing(parcel.phone, code, fields, reads_now_in=reads_now_in, numbers=numbers)
         phone = phone_of(self._uow, about.person_id) if about.person_id else None
         return Standing(phone, code, fields, numbers=self._numbers(parcels))
 
@@ -219,7 +219,9 @@ class WhatIsTrue:
         """The minutes that are left, because the message may have waited."""
         check = self._phone_checks.live(check_id)
         left = int((check.works_until - self._now).total_seconds() // 60) if check else 0
-        return {"code": check.code, "minutes": left} if check and left > 0 else None
+        if check is None or left <= 0:
+            return None
+        return {"code": check.code, "minutes": left, "reads_now_in": check.language}
 
     def _code(self, message: Any, parcel: ParcelToTellAbout) -> dict[str, Any] | None:
         for_a_shop = parcel.destination_location_id is not None

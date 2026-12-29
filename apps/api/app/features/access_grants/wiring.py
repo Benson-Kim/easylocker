@@ -18,6 +18,7 @@ from app.features.access_grants.adapters import (
     SqlGrantBatches,
     SqlRejections,
 )
+from app.features.access_grants.commands.asking_again import AskingAgain
 from app.features.access_grants.commands.delivering import Delivering
 from app.features.access_grants.commands.expiring import Expiring
 from app.features.access_grants.commands.handing_on import HandingOn
@@ -130,6 +131,12 @@ def sending(uow: UnitOfWork, tools: AccessGrantTools, limiter: RateLimiter) -> S
         SendingThrottle(limiter),
         _rules(uow),
         ApprovedByTwo(approvals_in_use(uow, tools.still_hold)),
+    )
+
+
+def asking_again(uow: UnitOfWork, tools: AccessGrantTools) -> AskingAgain:
+    return AskingAgain(
+        uow.context, BookedParcels(uow), _grants(uow), issuing(uow, tools), _journal(uow)
     )
 
 

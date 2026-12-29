@@ -627,6 +627,38 @@ def select_paid_on_delivery(
 
 
 @dataclass(frozen=True)
+class ParcelContact:
+    """Whom a parcel goes to, for the way in of people without an account."""
+
+    id: UUID
+    tracking_number: str = field(repr=False)
+    recipient_phone: str = field(repr=False)
+    status: str
+    changed_at: datetime
+
+
+def _contact(
+    session: Session, condition: ColumnElement[bool], scope: Scope
+) -> ParcelContact | None:
+    row = ParcelRow
+    statement = select(
+        row.id, row.tracking_number, row.recipient_phone, row.status, row.updated_at
+    ).where(condition)
+    found = session.execute(within(statement, row, scope)).one_or_none()
+    return ParcelContact(*found) if found else None
+
+
+def contact_with_number(session: Session, tracking_number: str) -> ParcelContact | None:
+    return _contact(session, ParcelRow.tracking_number == tracking_number, EVERY_PARCEL)
+
+
+def contact_of(
+    session: Session, parcel_id: UUID, scope: Scope | None = None
+) -> ParcelContact | None:
+    return _contact(session, ParcelRow.id == parcel_id, scope or EVERY_PARCEL)
+
+
+@dataclass(frozen=True)
 class ParcelLabel:
     """What a list of another feature shows of a parcel."""
 
@@ -991,3 +1023,102 @@ def parcels_sent_to(session: Session, phone: str, booked_since: datetime) -> lis
     recent = or_(row.created_at >= booked_since, row.status.not_in(sorted(TERMINAL_STATES)))
     theirs = within(select(row.id), row, and_(row.recipient_phone == phone, recent))
     return list(session.scalars(theirs.order_by(row.created_at.desc()).limit(SENT_TO_ONE_PHONE)))
+
+
+@dataclass(frozen=True)
+class ParcelNews:
+    """One thing that happened. `place` is set when it happened at a place of ours."""
+
+    type: str
+    at: datetime
+    from_status: str | None
+    place: UUID | None
+    reason: str | None
+    unconfirmed: bool
+
+
+@dataclass(frozen=True)
+class RecipientParcel:
+    """All that the recipient of a parcel may read of it. Left out on purpose: who else has a part
+    in it, what it is worth, and every phone number."""
+
+    seller_id: UUID
+    tracking_number: str
+    contents: str
+    status: str
+    goes_back: bool
+    location_id: UUID | None
+    address: AddressCard | None
+    pay_on_delivery: Decimal
+    currency: str
+    sealed_goods: str | None
+    pickup_deadline: datetime | None
+    time_stands_still_since: datetime | None
+    refusal_reason: str | None
+    news: Sequence[ParcelNews]
+    has_earlier_news: bool
+
+
+def parcel_for_its_recipient(session: Session, parcel_id: UUID) -> RecipientParcel | None:
+    """The caller has let this recipient in."""
+    wanted = select(ParcelRow, _goes_back()).where(ParcelRow.id == parcel_id)
+    found = session.execute(_as_stored(within(wanted, ParcelRow, EVERY_PARCEL))).one_or_none()
+    if found is None:
+        return None
+    row, goes_back = found
+    news, has_earlier = _news_of(session, row)
+    addresses = _address_cards(session, EVERY_PARCEL, [row.destination_address_id])
+    return RecipientParcel(
+        seller_id=row.organisation_id,
+        tracking_number=row.tracking_number,
+        contents=row.contents,
+        status=row.status,
+        goes_back=goes_back,
+        location_id=row.destination_location_id,
+        address=addresses.get(row.destination_address_id),
+        pay_on_delivery=row.cod_expected,
+        currency=row.currency,
+        sealed_goods=row.sealed_goods,
+        pickup_deadline=row.pickup_deadline,
+        time_stands_still_since=row.deadline_paused_since,
+        refusal_reason=row.refusal_reason,
+        news=news,
+        has_earlier_news=has_earlier,
+    )
+
+
+def _news_of(session: Session, row: ParcelRow) -> tuple[Sequence[ParcelNews], bool]:
+    """Newest first, and nothing later than the row that was read. A hand-off and the state it led
+    to are of one version."""
+    event = ParcelEventRow
+    newest = session.scalars(
+        within(select(event), event, event.parcel_id == row.id)
+        .where(event.parcel_version <= row.version)
+        .order_by(event.parcel_version.desc(), event.ordinal.desc())
+        .limit(MAX_HANDOFFS + 1)
+    ).all()
+    waiting = {handoff["handover_id"] for handoff in row.unconfirmed_handoffs}
+    unconfirmed = {
+        found.parcel_version
+        for found in newest
+        if found.type == "CustodyChanged" and found.data["handover_id"] in waiting
+    }
+    news = [
+        ParcelNews(
+            type=found.type,
+            at=min(found.occurred_at, found.created_at),
+            from_status=found.from_status,
+            place=UUID(found.data["location_id"]) if found.data.get("location_id") else None,
+            reason=found.data.get("reason"),
+            unconfirmed=found.parcel_version in unconfirmed,
+        )
+        for found in newest[:MAX_HANDOFFS]
+    ]
+    return news, len(newest) > MAX_HANDOFFS
+
+
+def was_refused_early(session: Session, parcel_id: UUID) -> bool:
+    """By its recipient, before it left the seller."""
+    row = ParcelEventRow
+    mine = and_(row.parcel_id == parcel_id, row.type == "ParcelRefusedBeforeDispatch")
+    return session.scalar(within(select(row.id), row, mine).limit(1)) is not None

@@ -8,6 +8,7 @@ from app.consumers import CONSUMERS
 from app.features.access_grants.router import router as access_grants_router
 from app.features.access_grants.wiring import AccessGrantTools, GrantKeys
 from app.features.approvals.router import router as approvals_router
+from app.features.buyers.router import ROUTERS as BUYER_ROUTERS
 from app.features.capacity.router import router as capacity_router
 from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
@@ -29,7 +30,9 @@ from app.partners import (
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
     PAYEE_PARTNERS,
+    buyer_partners,
     custody_partners,
+    live_checks,
     message_partners,
     supply_partners,
 )
@@ -63,6 +66,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     access_grants_router,
     approvals_router,
     messages_router,
+    *BUYER_ROUTERS,
 )
 
 
@@ -112,7 +116,14 @@ def create_app(
         app.state.parcel_partners = partners or PARCEL_PARTNERS
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
         app.state.message_desk = message_desk or desk_from(active)
-        app.state.message_partners = message_partners(lambda: grant_tools, lambda: identity.codes)
+        app.state.phone_check_keys = active.login_code_key_ring
+        messages = message_partners(
+            lambda: grant_tools,
+            lambda: identity.codes,
+            live_checks(lambda: active.login_code_key_ring),
+        )
+        app.state.message_partners = messages
+        app.state.buyer_partners = buyer_partners(lambda: grant_tools, messages)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
         if active.in_development:

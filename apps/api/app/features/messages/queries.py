@@ -1,6 +1,7 @@
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, true
@@ -19,11 +20,13 @@ from app.features.messages.policy import MessagePolicy
 from app.features.messages.tables import (
     MessageAttemptRow,
     MessageOutageRow,
+    MessagePreferenceRow,
     MessageRouteRow,
     MessageRow,
 )
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
+from app.shared.secret import Secret
 from app.shared.tenancy import within
 
 SHOWN_TO_A_RECIPIENT = 20
@@ -192,8 +195,7 @@ class MessageQueries:
         )
 
     def _outage_since(self) -> datetime | None:
-        going_on = MessageOutageRow.ended_at.is_(None)
-        return self._session.scalar(select(MessageOutageRow.began_at).where(going_on))
+        return nothing_gets_out_since(self._session)
 
     def _routes(self, since: datetime, now: datetime, providers: Sequence[str]) -> list[RouteCard]:
         row = MessageAttemptRow
@@ -419,3 +421,55 @@ def sent_to_phone(
     reach = or_(to_recipient, to_person)
     found = session.execute(within(within(statement, row, reach), attempt, true()))
     return [SentCard(kind, sent_at) for kind, sent_at in found]
+
+
+@dataclass(frozen=True)
+class CodeMessageCard:
+    """What became of a message with the recipient's code. Never what it said. It failed as soon
+    as the network says so of every try, also while another one is still to come."""
+
+    sent_at: datetime | None
+    outcome: Literal["arrived", "failed", "not_said"]
+
+
+def last_code_message(session: Session, parcel_id: UUID, since: datetime) -> CodeMessageCard | None:
+    row, attempt = MessageRow, MessageAttemptRow
+    codes = [kind.value for kind in COLLECTION_CODES]
+    mine = and_(row.parcel_id == parcel_id, row.kind.in_(codes), row.created_at >= since)
+    newest = select(row.id, row.status).order_by(row.created_at.desc()).limit(1)
+    found = session.execute(within(newest, row, mine)).one_or_none()
+    if found is None:
+        return None
+    tries = select(attempt.status, attempt.started_at)
+    tried = session.execute(within(tries, attempt, attempt.message_id == found.id)).all()
+    never_left = (AttemptStatus.REFUSED.value, AttemptStatus.SENDING.value)
+    sent = [one for one in tried if one.status not in never_left]
+    failed = bool(sent) and all(one.status == AttemptStatus.FAILED.value for one in sent)
+    outcome: Literal["arrived", "failed", "not_said"] = "failed" if failed else "not_said"
+    if found.status == MessageStatus.DELIVERED.value:
+        outcome = "arrived"
+    elif found.status == MessageStatus.NOT_DELIVERED.value:
+        outcome = "failed"
+    return CodeMessageCard(max((one.started_at for one in sent), default=None), outcome)
+
+
+def nothing_gets_out_since(session: Session) -> datetime | None:
+    goes_on = MessageOutageRow.ended_at.is_(None)
+    return session.scalar(select(MessageOutageRow.began_at).where(goes_on))
+
+
+@dataclass(frozen=True)
+class ChosenCard:
+    language: str
+    stopped: frozenset[str]
+    saved_at: datetime | None
+
+
+def chosen_for(session: Session, phone: Secret, otherwise: str) -> ChosenCard:
+    """`otherwise` is the language of those who chose none."""
+    row = MessagePreferenceRow
+    chosen = select(row.language, row.stopped, row.updated_at)
+    found = session.execute(within(chosen, row, row.phone == phone.reveal())).one_or_none()
+    if found is None:
+        return ChosenCard(otherwise, frozenset(), None)
+    return ChosenCard(found.language, frozenset(found.stopped), found.updated_at)

@@ -22,7 +22,7 @@ from app.shared.schema_revision import REQUIRED_REVISION, SchemaState, schema_st
 from app.shared.settings import Settings
 
 MOMENT = datetime(2030, 3, 4, tzinfo=timezone.utc)
-RESERVED: set[int] = {37}
+RESERVED: set[int] = set()
 """Numbers another branch has taken and not merged yet."""
 
 
@@ -239,7 +239,14 @@ def test_only_tables_that_expire_grant_delete(fresh_database: Database) -> None:
             ).fetchone()
             == (True,)
         }
-    assert deletable == {"idempotency_record", "message_early_report", "ussd_session"}
+    assert deletable == {
+        "idempotency_record",
+        "message_early_report",
+        "ussd_session",
+        "buyer_visit",
+        "buyer_link",
+        "buyer_phone_check",
+    }
 
 
 def test_two_deployments_cannot_migrate_at_once(empty_database: Database) -> None:

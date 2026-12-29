@@ -40,6 +40,7 @@ from app.features.parcels.commands.refused import (
     refused_notice,
     sealed_notice,
 )
+from app.features.parcels.commands.refusing import Refusing
 from app.features.parcels.commands.seller_limits import SellerLimitsHandler
 from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.policy import ParcelPolicy
@@ -245,6 +246,10 @@ def cancel_parcel(uow: UnitOfWork, partners: ParcelPartners) -> CancelParcelHand
         partners.payment_standings(uow.session),
         journal(uow),
     )
+
+
+def refusing(uow: UnitOfWork) -> Refusing:
+    return Refusing(uow.context, parcels(uow), journal(uow))
 
 
 def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHandler:

@@ -17,6 +17,7 @@ CODES |= {"code_for_hand_on", "sign_in_code", "phone_check"}
 MONEY = {"pay_seller", "fee_returned", "answered_by_menu"}
 ACCOUNT = {"password_changed", "email_not_accepted", "till_changed", "phone_on_hold"}
 ACCOUNT |= {"terms_will_change", "emergency_admin", "many_parcels", "new_approver"}
+ACCOUNT |= {"way_in_searched", "many_phone_checks"}
 
 
 def sort_of(kind: str) -> str:

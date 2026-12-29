@@ -316,6 +316,22 @@ def _tell_approvers(uow: UnitOfWork, besides: Collection[UUID], notice: Notice) 
             uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
 
 
+def tell_staff_of_a_search(uow: UnitOfWork) -> None:
+    """Whoever can do something about somebody who tries parcel numbers one after the other."""
+    _tell_who_runs_the_platform(uow, Notice.WAY_IN_SEARCHED)
+
+
+def tell_staff_of_many_phone_checks(uow: UnitOfWork) -> None:
+    _tell_who_runs_the_platform(uow, Notice.MANY_PHONE_CHECKS)
+
+
+def _tell_who_runs_the_platform(uow: UnitOfWork, notice: Notice) -> None:
+    roles = (Role.SYSTEM_ADMIN, Role.OPERATIONS)
+    for person_id in holders_of_staff_role(uow.session, roles):
+        payload = {"notice": notice.value}
+        uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
+
+
 def tell_till_changed(uow: UnitOfWork, seller_id: UUID) -> int:
     """Every administrator of the seller, whoever made the change."""
     role = ADMINISTRATORS[OrganisationKind.SELLER]

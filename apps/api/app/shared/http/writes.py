@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Annotated, Any, TypeVar
 
@@ -284,7 +284,11 @@ class PublicWrites(_KeyedWrites):
         view: type[BaseModel],
         status_code: int = 200,
         reload: Reload | None = None,
+        whose: str | None = None,
     ) -> JSONResponse:
+        """`whose` keeps the keys of one visitor apart from those of all others."""
+        if whose is not None:
+            self._request = replace(self._request, scope=f"{self._request.scope}:{whose}")
         return self._run(work, view, status_code, None, reload)
 
 
