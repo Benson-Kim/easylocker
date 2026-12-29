@@ -427,6 +427,11 @@ class SqlExceptions:
         )
         return self._session.scalar(_all(found, row).limit(1)) is not None
 
+    def open_about_parcel(self, parcel_id: UUID, kind: ExceptionKind) -> CustodyException | None:
+        row = CustodyExceptionRow
+        is_open = row.status != ExceptionStatus.RESOLVED.value
+        return self._locked(row.parcel_id == parcel_id, row.kind == kind.value, is_open)
+
     def open_about_device(self, device_id: UUID, kind: ExceptionKind) -> CustodyException | None:
         row = CustodyExceptionRow
         return self._locked(

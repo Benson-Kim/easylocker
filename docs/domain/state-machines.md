@@ -277,7 +277,20 @@ Rider: `APPLIED → VETTED → ACTIVE ⇄ SUSPENDED → LEFT`. Freelance and emp
 
 ## 16. Case and claim
 
-Case: `OPEN → IN_PROGRESS → WAITING_ON_CUSTOMER ⇄ IN_PROGRESS → RESOLVED → CLOSED`.
+What a buyer reports is a case.
+
+| From | What happens | To |
+|---|---|---|
+| — | The buyer reports it | `OPEN`, with a last moment on a working day |
+| `OPEN` | A person of support reads it | `IN_PROGRESS` |
+| `OPEN`, `IN_PROGRESS` | Support asks the buyer | `WAITING_ON_CUSTOMER`, for `cases.wait_for_buyer_days` |
+| `OPEN`, `IN_PROGRESS` | Support answers | `RESOLVED`, for the same time |
+| `WAITING_ON_CUSTOMER`, `RESOLVED` | The buyer writes, or does not agree | `OPEN`, with a new last moment. After a no, nobody who answered before answers again |
+| `WAITING_ON_CUSTOMER` | The buyer was silent | `OPEN`: decided with what we have |
+| `RESOLVED` | The buyer was silent | `CLOSED` |
+| any | The buyer says that it is settled, or a new recipient of the parcel reports something | `CLOSED` |
+
+The task `buyer_report` is open exactly while the case is `OPEN` or `IN_PROGRESS`. Nobody can end it by hand.
 
 Claim: `SUBMITTED → UNDER_REVIEW → APPROVED | REJECTED → PAID` (if approved). Approval above the threshold needs two different users, neither the submitter.
 

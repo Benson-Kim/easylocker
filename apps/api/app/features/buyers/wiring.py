@@ -25,6 +25,7 @@ from app.features.buyers.commands.throttle import (
     CheckThrottle,
     CodeThrottle,
     CollectorThrottle,
+    ReportThrottle,
     WayInThrottle,
 )
 from app.features.buyers.policy import BuyerPolicy
@@ -171,6 +172,10 @@ def check_throttle(limiter: RateLimiter) -> CheckThrottle:
 
 def collector_throttle(limiter: RateLimiter) -> CollectorThrottle:
     return CollectorThrottle(limiter)
+
+
+def report_throttle(limiter: RateLimiter) -> ReportThrottle:
+    return ReportThrottle(limiter)
 
 
 def way_in_throttle(limiter: RateLimiter, address: ClientAddress) -> WayInThrottle:

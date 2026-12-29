@@ -461,6 +461,58 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 _NOT_YOU_SW,
             ],
         ),
+        Kind.REPORT_TAKEN: _t(
+            [
+                "EasyLocker: we have your report {report} about parcel {parcel}.",
+                Piece(" A person reads it by {until}.", 2),
+                _NOT_YOU_EN,
+            ],
+            [
+                "EasyLocker: tumepokea ripoti yako {report} kuhusu kifurushi {parcel}.",
+                Piece(" Mtu ataisoma kabla ya {until}.", 2),
+                _NOT_YOU_SW,
+            ],
+        ),
+        Kind.REPORT_QUESTION: _t(
+            [
+                "EasyLocker: we have a question about your report {report}, parcel {parcel}.",
+                " Open your parcel on our page to answer.",
+                Piece(" We wait until {until}.", 1),
+                _HELP_EN,
+            ],
+            [
+                "EasyLocker: tuna swali kuhusu ripoti yako {report}, kifurushi {parcel}.",
+                " Fungua kifurushi chako kwenye ukurasa wetu ujibu.",
+                Piece(" Tunasubiri hadi {until}.", 1),
+                _HELP_SW,
+            ],
+        ),
+        Kind.REPORT_ANSWERED: _t(
+            [
+                "EasyLocker: we answered your report {report}, parcel {parcel}.",
+                " Read it on our page.",
+                Piece(" You do not agree? Say so there by {until}.", 1),
+                _HELP_EN,
+            ],
+            [
+                "EasyLocker: tumejibu ripoti yako {report}, kifurushi {parcel}.",
+                " Soma jibu kwenye ukurasa wetu.",
+                Piece(" Hukubali? Sema hapo kabla ya {until}.", 1),
+                _HELP_SW,
+            ],
+        ),
+        Kind.REPORTED_BY_BUYER: _t(
+            [
+                "EasyLocker: the buyer of parcel {parcel} tells us: {problem}.",
+                " Look at the parcel on our page.",
+                Piece(" Speak with the buyer if you can.", 1),
+            ],
+            [
+                "EasyLocker: mnunuzi wa kifurushi {parcel} anatuambia: {problem}.",
+                " Angalia kifurushi kwenye ukurasa wetu.",
+                Piece(" Zungumza na mnunuzi ukiweza.", 1),
+            ],
+        ),
         Kind.DO_NOT_SEND: _t(
             [
                 "EasyLocker: the buyer refused parcel {parcel} before it left you.",

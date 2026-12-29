@@ -14,6 +14,7 @@ class Permission(str, Enum):
     ACCESS_GRANTS_RESEND_OWN = "access_grants.resend_own"
     APPROVALS_DECIDE = "approvals.decide"
     AUDIT_READ = "audit.read"
+    CASES_ANSWER = "cases.answer"
     CASES_READ = "cases.read"
     CLAIMS_READ = "claims.read"
     COMPLIANCE_READ = "compliance.read"

@@ -39,6 +39,7 @@ from app.shared.idempotency import (
     RETENTION,
     WriteRequest,
     canonical_request,
+    give_up,
     person_scope,
     public_scope,
     run_once,
@@ -290,6 +291,12 @@ class PublicWrites(_KeyedWrites):
         if whose is not None:
             self._request = replace(self._request, scope=f"{self._request.scope}:{whose}")
         return self._run(work, view, status_code, None, reload)
+
+    def give_up(self, uow: UnitOfWork, key: str, path: str, whose: str) -> bool:
+        """What became of an earlier write to `path` whose answer was lost: True when it was done,
+        and otherwise it never will be. `whose` as it was given to run."""
+        asked = replace(self._request, key=key, scope=f"{public_scope(path)}:{whose}", content=b"")
+        return give_up(uow.session, asked, self.context.now())
 
 
 class EventIntake:

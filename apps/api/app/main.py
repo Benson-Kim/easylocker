@@ -8,8 +8,10 @@ from app.consumers import CONSUMERS
 from app.features.access_grants.router import router as access_grants_router
 from app.features.access_grants.wiring import AccessGrantTools, GrantKeys
 from app.features.approvals.router import router as approvals_router
+from app.features.buyers.router import LARGER_BODIES
 from app.features.buyers.router import ROUTERS as BUYER_ROUTERS
 from app.features.capacity.router import router as capacity_router
+from app.features.cases.router import router as cases_router
 from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.router import router as devices_router
@@ -31,6 +33,7 @@ from app.partners import (
     PARCEL_PARTNERS,
     PAYEE_PARTNERS,
     buyer_partners,
+    case_partners,
     custody_partners,
     live_checks,
     message_partners,
@@ -66,6 +69,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     access_grants_router,
     approvals_router,
     messages_router,
+    cases_router,
     *BUYER_ROUTERS,
 )
 
@@ -115,6 +119,7 @@ def create_app(
         app.state.access_grant_tools = grant_tools
         app.state.parcel_partners = partners or PARCEL_PARTNERS
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
+        app.state.case_partners = case_partners(lambda: app.state.custody_partners)
         app.state.message_desk = message_desk or desk_from(active)
         app.state.phone_check_keys = active.login_code_key_ring
         messages = message_partners(
@@ -144,7 +149,7 @@ def create_app(
             "default": {"model": ErrorBody},
         },
     )
-    app.add_middleware(BodyLimit)
+    app.add_middleware(BodyLimit, larger=LARGER_BODIES)
     app.add_middleware(RequestEnvelope)
     install_error_handlers(app)
     for router in (health_router, *routers):

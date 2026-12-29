@@ -28,6 +28,7 @@ PER_ORGANISATION = frozenset({ScopeKind.PLATFORM, ScopeKind.ORGANISATION})
 DOWN_TO_LOCATION = frozenset(ScopeKind)
 TWO_PEOPLE_DECIDE = (
     "approvals.",
+    "cases.",
     "custody.",
     "grants.",
     "invitations.",
@@ -362,6 +363,27 @@ PICKUP_MINIMUM_NOTICE_HOURS = SettingKey(
     DOWN_TO_LOCATION,
     in_use=True,
 )
+CASES_READ_WITHIN_WORKING_DAYS = SettingKey(
+    "cases.read_within_working_days",
+    "Working days until a person has read what a buyer reported. Buyers are told this time.",
+    WholeNumber(1, 5),
+    1,
+    in_use=True,
+)
+CASES_WAIT_FOR_BUYER_DAYS = SettingKey(
+    "cases.wait_for_buyer_days",
+    "Days we wait for a buyer after a question or an answer before it goes on without them.",
+    WholeNumber(2, 30),
+    7,
+    in_use=True,
+)
+CASES_PHOTOS_KEPT_DAYS = SettingKey(
+    "cases.photos_kept_days",
+    "Days after a report was closed until its photos are deleted.",
+    WholeNumber(1, 365),
+    90,
+    in_use=True,
+)
 PICKUP_MORE_TIME_HOURS = SettingKey(
     "pickup.more_time_hours",
     "Opening hours a parcel waits longer each time its recipient asks for more time.",
@@ -678,6 +700,9 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     BOOKINGS_PER_SELLER_PER_MINUTE,
     BOOKINGS_PREPAY_REFUSALS_PER_DAY,
     CAPACITY_RESERVATION_HOURS,
+    CASES_PHOTOS_KEPT_DAYS,
+    CASES_READ_WITHIN_WORKING_DAYS,
+    CASES_WAIT_FOR_BUYER_DAYS,
     DELIVERY_ATTEMPT_LIMIT,
     DELIVERY_LEFT_EARLY_COUNTS,
     DELIVERY_REFUSED_GOES_BACK_MINUTES,

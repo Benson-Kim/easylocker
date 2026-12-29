@@ -295,6 +295,10 @@ class Exceptions(Protocol):
     def raised_about(self, person_id: UUID, kind: ExceptionKind, moment: datetime) -> bool:
         """Whether there was one of this kind about the person, resolved or not."""
 
+    def open_about_parcel(
+        self, parcel_id: UUID, kind: ExceptionKind
+    ) -> CustodyException | None: ...
+
     def open_about_device(self, device_id: UUID, kind: ExceptionKind) -> CustodyException | None:
         """Locks it."""
 

@@ -2,6 +2,7 @@ from app.features.access_grants import tables as access_grants
 from app.features.approvals import tables as approvals
 from app.features.buyers import tables as buyers
 from app.features.capacity import tables as capacity
+from app.features.cases import tables as cases
 from app.features.custody import tables as custody
 from app.features.devices import tables as devices
 from app.features.identity import tables as identity
@@ -20,6 +21,7 @@ __all__ = [
     "audit",
     "buyers",
     "capacity",
+    "cases",
     "custody",
     "devices",
     "idempotency",

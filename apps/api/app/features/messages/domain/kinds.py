@@ -35,6 +35,9 @@ class Kind(str, Enum):
     MORE_TIME = "more_time"
     NOT_SENT = "not_sent"
     OTHER_COLLECTOR = "other_collector"
+    REPORT_TAKEN = "report_taken"
+    REPORT_QUESTION = "report_question"
+    REPORT_ANSWERED = "report_answered"
 
     CODE_FOR_PICK_UP = "code_for_pick_up"
     CODE_FOR_RETURN = "code_for_return"
@@ -46,6 +49,7 @@ class Kind(str, Enum):
     PLACE_LOST = "place_lost"
     REFUSED_BY_BUYER = "refused_by_buyer"
     DO_NOT_SEND = "do_not_send"
+    REPORTED_BY_BUYER = "reported_by_buyer"
 
     SIGN_IN_CODE = "sign_in_code"
     PASSWORD_CHANGED = "password_changed"  # noqa: S105
@@ -97,6 +101,9 @@ CAN_WAIT = frozenset(
         Kind.PLACE_BACK,
         Kind.SEALED,
         Kind.REFUSED_BY_BUYER,
+        Kind.REPORT_QUESTION,
+        Kind.REPORT_ANSWERED,
+        Kind.REPORTED_BY_BUYER,
         Kind.TERMS_WILL_CHANGE,
     }
 )

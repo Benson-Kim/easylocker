@@ -31,6 +31,7 @@ class ExceptionKind(str, Enum):
     RIDER_SILENT = "rider_silent"
     RELEASED_IN_FAULT = "released_in_fault"
     MESSAGE_NOT_DELIVERED = "message_not_delivered"
+    BUYER_REPORT = "buyer_report"
 
 
 CONFLICTS = frozenset(
@@ -128,6 +129,8 @@ class CustodyException:
 
     def resolve(self, ruling: Ruling, resolution: str, person: UUID, now: datetime) -> None:
         self._require_unresolved()
+        if self.kind is ExceptionKind.BUYER_REPORT:
+            raise Conflict("Answer the buyer's report instead.", code="answer_the_report")
         if ruling not in _ways_to_end(self.kind):
             raise ValidationFailed(
                 "This kind of exception cannot end that way.", code="ruling_does_not_fit"

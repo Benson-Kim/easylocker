@@ -331,6 +331,7 @@ source_modules =
     app.features.access_grants
     app.features.approvals
     app.features.capacity
+    app.features.cases
     app.features.custody
     app.features.devices
     app.features.identity
@@ -343,6 +344,26 @@ source_modules =
     app.features.unlock_commands
 forbidden_modules =
     app.features.buyers
+
+[importlinter:contract:cases-know-parcels-and-settings]
+name = Cases read parcels and settings, and reach tasks and messages only through a port
+type = forbidden
+source_modules =
+    app.features.cases
+forbidden_modules =
+    app.features.access_grants
+    app.features.approvals
+    app.features.buyers
+    app.features.capacity
+    app.features.custody
+    app.features.devices
+    app.features.identity
+    app.features.messages
+    app.features.pay_on_delivery
+    app.features.payments
+    app.features.pricing
+    app.features.unlock_commands
+allow_indirect_imports = True
 
 [importlinter:contract:partners-use-public-modules]
 name = What joins features together uses their commands, queries, wiring and ports only
@@ -369,6 +390,7 @@ forbidden_modules =
     app.features.access_grants
     app.features.approvals
     app.features.capacity
+    app.features.cases
     app.features.custody
     app.features.devices
     app.features.identity

@@ -34,10 +34,32 @@ def test_oversize_body_is_refused_before_reading() -> None:
         sent.append(message)
 
     declared = str(MAX_BODY_BYTES + 1).encode()
-    scope = {"type": "http", "method": "POST", "headers": [(b"content-length", declared)]}
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/",
+        "headers": [(b"content-length", declared)],
+    }
     asyncio.run(BodyLimit(never_called)(scope, receive, send))
 
     assert sent[0]["status"] == 413
+
+
+def test_only_the_address_that_takes_photos_takes_more() -> None:
+    reached, sent = [], []
+
+    async def app(scope, receive, send) -> None:
+        reached.append(scope["path"])
+
+    async def send(message) -> None:
+        sent.append(message)
+
+    declared = [(b"content-length", str(MAX_BODY_BYTES + 1).encode())]
+    limited = BodyLimit(app, larger={"/photos": MAX_BODY_BYTES * 2})
+    for path in ("/photos", "/photos/", "/other"):
+        asyncio.run(limited({"type": "http", "path": path, "headers": declared}, None, send))
+    assert reached == ["/photos"]
+    assert [message["status"] for message in sent if "status" in message] == [413, 413]
 
 
 @pytest.mark.parametrize("signed_in", [True, False])
