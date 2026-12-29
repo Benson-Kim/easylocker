@@ -1,0 +1,459 @@
+{
+  "format_version": 1,
+  "description": "Kenyan mobile numbers to E.164. Landlines are refused because they cannot receive a code.",
+  "rule": "normalise_phone",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "local 07",
+      "input": {
+        "text": "0712345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "local 01",
+      "input": {
+        "text": "0110345678",
+        "default_country": "KE"
+      },
+      "expected": "+254110345678"
+    },
+    {
+      "name": "without the leading zero",
+      "input": {
+        "text": "712345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "country code without plus",
+      "input": {
+        "text": "254712345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "E.164 unchanged",
+      "input": {
+        "text": "+254712345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "double zero prefix",
+      "input": {
+        "text": "00254712345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "spaces and hyphens",
+      "input": {
+        "text": " 0712-345 678 ",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "trunk zero kept in brackets",
+      "input": {
+        "text": "+254 (0)712 345 678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "no-break spaces from a contact card",
+      "input": {
+        "text": "+254\u00a0712\u00a0345\u00a0678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "direction marks from a copied contact",
+      "input": {
+        "text": "\u202a+254 712 345678\u202c",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "non-breaking hyphens",
+      "input": {
+        "text": "0712\u2011345\u2011678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "en dash",
+      "input": {
+        "text": "0712\u2013345678",
+        "default_country": "KE"
+      },
+      "expected": "+254712345678"
+    },
+    {
+      "name": "range 100",
+      "input": {
+        "text": "0100345678",
+        "default_country": "KE"
+      },
+      "expected": "+254100345678"
+    },
+    {
+      "name": "range 108",
+      "input": {
+        "text": "0108345678",
+        "default_country": "KE"
+      },
+      "expected": "+254108345678"
+    },
+    {
+      "name": "range 110",
+      "input": {
+        "text": "0110345678",
+        "default_country": "KE"
+      },
+      "expected": "+254110345678"
+    },
+    {
+      "name": "range 119",
+      "input": {
+        "text": "0119345678",
+        "default_country": "KE"
+      },
+      "expected": "+254119345678"
+    },
+    {
+      "name": "range 120",
+      "input": {
+        "text": "0120345678",
+        "default_country": "KE"
+      },
+      "expected": "+254120345678"
+    },
+    {
+      "name": "range 124",
+      "input": {
+        "text": "0124345678",
+        "default_country": "KE"
+      },
+      "expected": "+254124345678"
+    },
+    {
+      "name": "range 130",
+      "input": {
+        "text": "0130345678",
+        "default_country": "KE"
+      },
+      "expected": "+254130345678"
+    },
+    {
+      "name": "range 140",
+      "input": {
+        "text": "0140345678",
+        "default_country": "KE"
+      },
+      "expected": "+254140345678"
+    },
+    {
+      "name": "range 146",
+      "input": {
+        "text": "0146345678",
+        "default_country": "KE"
+      },
+      "expected": "+254146345678"
+    },
+    {
+      "name": "range 199",
+      "input": {
+        "text": "0199345678",
+        "default_country": "KE"
+      },
+      "expected": "+254199345678"
+    },
+    {
+      "name": "range 700",
+      "input": {
+        "text": "0700345678",
+        "default_country": "KE"
+      },
+      "expected": "+254700345678"
+    },
+    {
+      "name": "range 709",
+      "input": {
+        "text": "0709345678",
+        "default_country": "KE"
+      },
+      "expected": "+254709345678"
+    },
+    {
+      "name": "range 722",
+      "input": {
+        "text": "0722345678",
+        "default_country": "KE"
+      },
+      "expected": "+254722345678"
+    },
+    {
+      "name": "range 733",
+      "input": {
+        "text": "0733345678",
+        "default_country": "KE"
+      },
+      "expected": "+254733345678"
+    },
+    {
+      "name": "range 740",
+      "input": {
+        "text": "0740345678",
+        "default_country": "KE"
+      },
+      "expected": "+254740345678"
+    },
+    {
+      "name": "range 747",
+      "input": {
+        "text": "0747345678",
+        "default_country": "KE"
+      },
+      "expected": "+254747345678"
+    },
+    {
+      "name": "range 749",
+      "input": {
+        "text": "0749345678",
+        "default_country": "KE"
+      },
+      "expected": "+254749345678"
+    },
+    {
+      "name": "range 757",
+      "input": {
+        "text": "0757345678",
+        "default_country": "KE"
+      },
+      "expected": "+254757345678"
+    },
+    {
+      "name": "range 763",
+      "input": {
+        "text": "0763345678",
+        "default_country": "KE"
+      },
+      "expected": "+254763345678"
+    },
+    {
+      "name": "range 767",
+      "input": {
+        "text": "0767345678",
+        "default_country": "KE"
+      },
+      "expected": "+254767345678"
+    },
+    {
+      "name": "range 768",
+      "input": {
+        "text": "0768345678",
+        "default_country": "KE"
+      },
+      "expected": "+254768345678"
+    },
+    {
+      "name": "range 777",
+      "input": {
+        "text": "0777345678",
+        "default_country": "KE"
+      },
+      "expected": "+254777345678"
+    },
+    {
+      "name": "range 789",
+      "input": {
+        "text": "0789345678",
+        "default_country": "KE"
+      },
+      "expected": "+254789345678"
+    },
+    {
+      "name": "range 790",
+      "input": {
+        "text": "0790345678",
+        "default_country": "KE"
+      },
+      "expected": "+254790345678"
+    },
+    {
+      "name": "range 799",
+      "input": {
+        "text": "0799345678",
+        "default_country": "KE"
+      },
+      "expected": "+254799345678"
+    },
+    {
+      "name": "landline 20",
+      "input": {
+        "text": "0201234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "landline 40",
+      "input": {
+        "text": "0401234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "landline 46",
+      "input": {
+        "text": "0461234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "landline 50",
+      "input": {
+        "text": "0501234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "landline 57",
+      "input": {
+        "text": "0571234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "landline 62",
+      "input": {
+        "text": "0621234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "landline 69",
+      "input": {
+        "text": "0691234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "machine to machine 30",
+      "input": {
+        "text": "0301234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "toll-free 800",
+      "input": {
+        "text": "0800123456",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "premium 900",
+      "input": {
+        "text": "0900123456",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "too short",
+      "input": {
+        "text": "071234567",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "too long",
+      "input": {
+        "text": "07123456789",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "empty",
+      "input": {
+        "text": "",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "missing text",
+      "layer": "parse",
+      "input": {
+        "text": null,
+        "default_country": "KE"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "letters",
+      "input": {
+        "text": "07I2345678",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "trailing newline",
+      "input": {
+        "text": "0712345678\n",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "plus in the middle",
+      "input": {
+        "text": "0712+345678",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "double plus",
+      "input": {
+        "text": "++254712345678",
+        "default_country": "KE"
+      },
+      "expected": null
+    },
+    {
+      "name": "arabic-indic digits",
+      "input": {
+        "text": "\u0660\u0667\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668",
+        "default_country": "KE"
+      },
+      "expected": null
+    }
+  ]
+}
