@@ -912,7 +912,7 @@ export const messagesEn = {
     "Where to pay is written here then. Do not pay anyone who asks for the money before.",
   "pay.say": "I have paid",
   "pay.say.again": "I looked, and I have paid",
-  "pay.say.when": "Press it once M-Pesa has sent you its message. Then we ask the seller.",
+  "pay.say.when": "Press this button after M-Pesa has sent you its message. Then we ask the seller.",
   "pay.say.once": "We ask the seller once more.",
   "pay.say.enough": "We asked the seller as often as we can. Call us, and a person helps you.",
   "pay.asking": "We are asking the seller now, and again at {remind}.",
