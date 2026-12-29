@@ -11,11 +11,13 @@ from easylocker_rules import ParcelSize
 
 @dataclass(frozen=True)
 class LocationSpace:
-    """What bounds the parcels at a location. max_parcels is None without terms in force."""
+    """What bounds the parcels at a location. max_parcels is None without terms in force.
+    has_a_permit is asked for parcels that nobody has booked yet."""
 
     location_id: UUID
     organisation_id: UUID
     accepts_new_parcels: bool
+    has_a_permit: bool
     max_parcels: int | None
     max_parcel: ParcelSize
 
@@ -49,8 +51,8 @@ class LocationSpaces:
         return LocationSpace(
             location_id=location.id,
             organisation_id=location.organisation_id,
-            accepts_new_parcels=location.accepts_new_parcels
-            and self._permits.covers(location.id, self._context.now()),
+            accepts_new_parcels=location.accepts_new_parcels,
+            has_a_permit=self._permits.covers(location.id, self._context.now()),
             max_parcels=terms.agreed.max_parcels if terms and in_force else None,
             max_parcel=location.details.max_parcel,
         )

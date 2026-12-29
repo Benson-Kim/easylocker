@@ -43,7 +43,7 @@ class InMemoryCapacity:
         if current is None or current.has_expired(now):
             self._holds.pop(parcel_id, None)
             try:
-                space.admit(size, COUNTED, self._held(location_id, now))
+                space.admit(size, COUNTED, self._held(location_id, now), on_its_way=True)
             except Conflict:
                 return False
             current = CapacityHold.reserve(

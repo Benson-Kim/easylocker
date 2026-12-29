@@ -37,7 +37,7 @@ Names are compared by their words, without regard to case, order, signs or the l
 
 A quote, a booking and a place need papers that count today and after `papers.must_last_days`. That keeps a parcel from being sold a trip that its papers do not cover. A rider needs them on the day the parcel is given.
 
-A place whose permit ends keeps its status. It is not offered and reserves nothing, but it receives what is on its way, hands over and gives back. It is offered again as soon as a new permit is checked.
+A place whose permit ends keeps its status. It is not offered and reserves nothing, but it receives what is on its way, hands over and gives back. A booked parcel whose reservation ran out before it was collected gets its place again without a permit, because it was booked while there was one. It is offered again as soon as a new permit is checked.
 
 The carrier's name and licence number are stored on each leg when it is planned, so that a parcel always shows under whose licence it went.
 

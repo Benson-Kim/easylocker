@@ -144,17 +144,26 @@ class Space:
     accepts_new_parcels: bool
     max_parcel: ParcelSize
     limits: Mapping[str, int] = MappingProxyType({})
+    has_a_permit: bool = True
 
     @classmethod
     def counted(
-        cls, *, accepts_new_parcels: bool, max_parcel: ParcelSize, max_parcels: int | None
+        cls,
+        *,
+        accepts_new_parcels: bool,
+        max_parcel: ParcelSize,
+        max_parcels: int | None,
+        has_a_permit: bool,
     ) -> "Space":
         limits = {COUNTED: max_parcels} if max_parcels else {}
-        return cls(accepts_new_parcels, max_parcel, MappingProxyType(limits))
+        return cls(accepts_new_parcels, max_parcel, MappingProxyType(limits), has_a_permit)
 
-    def admit(self, size: ParcelSize, size_class: str, held: int) -> None:
-        """Raises unless one more parcel of this class may be reserved."""
-        if not self.accepts_new_parcels:
+    def admit(
+        self, size: ParcelSize, size_class: str, held: int, *, on_its_way: bool = False
+    ) -> None:
+        """Raises unless one more parcel of this class may be reserved. One that is on its way was
+        booked while there was a permit, and does not lose its place when that ends."""
+        if not (self.accepts_new_parcels and (self.has_a_permit or on_its_way)):
             raise Conflict(
                 "This location is not taking new parcels.", code="location_not_accepting"
             )

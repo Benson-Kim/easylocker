@@ -146,6 +146,7 @@ class SpacesOfLocations:
             return None
         return Space.counted(
             accepts_new_parcels=found.accepts_new_parcels,
+            has_a_permit=found.has_a_permit,
             max_parcel=found.max_parcel,
             max_parcels=found.max_parcels,
         )

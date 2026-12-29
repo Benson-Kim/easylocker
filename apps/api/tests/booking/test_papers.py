@@ -8,6 +8,8 @@ import pytest
 from devdb.identity import Service, done, refusal
 from devdb.places import EVERY_DAY, new_location, terms_of
 
+from app.features.capacity.wiring import RELEASE_EXPIRED
+
 LICENCE = "CA/NAT/2026/014"
 
 
@@ -133,6 +135,22 @@ def test_a_parcel_on_its_way_goes_on_when_the_papers_end(trip, query) -> None:
     body = {"version": trip.road.parcel(other)["version"], "rider_id": trip.rider.holder.id}
     refused = trip.market.operations.send("POST", f"/parcels/{other}/rider", body)
     assert refusal(refused) == (409, "carrier_not_licensed")
+
+
+def test_a_booked_parcel_does_not_lose_its_place_when_the_permit_ends(trip, query) -> None:
+    files = Files(trip.market, query)
+    parcel = trip.book()
+    shop = trip.shop.holder.id
+    kept = f"SELECT kind, expires_at IS NULL FROM capacity_hold WHERE location_id = '{shop}'"  # noqa: S608
+    kept += " AND released_at IS NULL"
+    service = trip.market.service
+    service.clock.advance(timedelta(hours=25))
+    trip.sign_staff_in()
+    assert RELEASE_EXPIRED.run(service.kernel.transactions, service.clock) == 1
+    files.throw_away(shop)
+
+    trip.collected(parcel)
+    assert query(kept) == [("reserved", True)]
 
 
 def test_a_place_whose_permit_ends_takes_nothing_new_and_opens_again_by_itself(

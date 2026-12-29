@@ -427,7 +427,10 @@ def test_both_parcel_capacities_answer_alike(places: Places, real: bool) -> None
         for place, takes in ((here, True), (there, True), (shut, False)):
             limit = ParcelSize(600, 200, 100, 10_000)
             fake.put(
-                place, Space.counted(accepts_new_parcels=takes, max_parcel=limit, max_parcels=1)
+                place,
+                Space.counted(
+                    accepts_new_parcels=takes, max_parcel=limit, max_parcels=1, has_a_permit=True
+                ),
             )
 
     assert capacity.reserve(one, here, SMALL) == places.clock.now() + timedelta(hours=24)

@@ -30,7 +30,7 @@ Every command locks each location that counts the parcel, before it counts. Seve
 
 A reservation past `expires_at` stops counting at once. The job `capacity.release_expired` releases it in the next minute, in one transaction for each location. Two workers may run it together.
 
-While a carrier has the parcel the reservation does not run out: `expires_at` is empty from the collection until the arrival. If the reservation had run out before the collection, a new one is taken. Without room for it the parcel travels on without a place, and the seller is told.
+While a carrier has the parcel the reservation does not run out: `expires_at` is empty from the collection until the arrival. If the reservation had run out before the collection, a new one is taken, also at a location whose business permit has ended since. Without room for it the parcel travels on without a place, and the seller is told.
 
 Each release of this kind, and a collection that found no room, writes `capacity.reservation_expired` for the parcel to the outbox. The parcels feature tells the seller. Calling `reserve` again takes a new place, or is refused when the location is full or closed.
 

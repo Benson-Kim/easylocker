@@ -66,7 +66,7 @@ class CapacityCommands:
         if current is None:
             held = self._holds.count_active(location_id, COUNTED, now)
             try:
-                space.admit(size, COUNTED, held)
+                space.admit(size, COUNTED, held, on_its_way=True)
             except Conflict:
                 self._announce_lost(parcel_id, location_id)
                 return False
