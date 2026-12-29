@@ -318,3 +318,7 @@ Covers one parcel, all of a seller, what lies at a place, or everything.
 | `HANDED_OVER` | `tell` | — | `CLOSED`, and the parcel `SEIZED` | Operations |
 
 It never ends by a clock. When it is due and nobody came, operations are told.
+
+## 21. Terms
+
+`DRAFT → PUBLISHED` by a second person, with a number and a start after the notice. `DRAFT → WITHDRAWN`, and `PUBLISHED → WITHDRAWN` only before the start. The one that started last is in force. A text is never edited.

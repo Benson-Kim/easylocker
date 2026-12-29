@@ -70,6 +70,10 @@ erDiagram
 
 **document** **v** — `organisation_id →`, `kind text` (kyc, licence, insurance, permit, contract, evidence), `object_key text`, `content_sha256 bytes`, `mime text`, `size_bytes int`, `review_status text` (pending, accepted, rejected), `reviewed_by →?`, `expires_on date?`. A `rider_profile_id →?` is added with rider profiles.
 
+**terms** **v** — `text_en text`, `text_sw text`, `what_changed text`, `approved_reference text`, `wanted_start ts?`, `written_by →`, `status text` (draft, published, withdrawn), `number int? U`, `starts_at ts?`, `published_by →?` (never `written_by`), `published_at ts?`, `withdrawn_by →?`, `withdrawn_at ts?`. **U** one draft.
+
+**terms_acceptance** (append-only) — `organisation_id →`, `terms_id →` (**U** together), `accepted_by →`, `language text` (en, sw), `digest text`.
+
 **hold** **v** — `scope text` (parcel, seller, place, everything), `subject_id uuid? I`, `grounds text` (drugs, weapon, stolen, fake, wildlife, fraud, danger, asked_by_authority, other), `status text` (asked, placed, agreed, handed_over, declined, lifted, closed), `placed_by →`, `in_force_since ts?`, `agreed_by →?` (never `placed_by`), `due_at ts`, `chased_for ts?`, `way_out text?` (lift, hand_over), `way_out_asked_by →?`, `way_out_asked_at ts?`, `may_tell bool?`, `officer_name`, `officer_number`, `station`, `paper` (court_order, warrant, written_demand, none), `paper_number`, `confirmed_by`, `goods_list_reference`, `taken_against_our_will`, `ended_by →?` (never `way_out_asked_by`), `ended_at ts?`, `told_by →?`, `settled_through uuid?`, `settled_at ts?`. **U** one open hold for a scope and subject.
 
 **hold_note** (append-only) — `hold_id →`, `hold_version int` (**U** with the hold), `step text`, `by →`, `text text`.
