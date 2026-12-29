@@ -28,6 +28,7 @@ class Mine:
     id: UUID
     number: str
     seller: str
+    about: ParcelToTellAbout
 
 
 Open = Callable[[Turn, Mine], Shown]
@@ -46,6 +47,7 @@ def mine(turn: Turn, wanted: Callable[[ParcelToTellAbout], bool]) -> list[Mine]:
             parcel.id,
             parcel.tracking_number[-DIGITS:],
             safe_name(names.get(parcel.seller_id, "")) or turn.say("mine.a_seller"),
+            parcel,
         )
         for parcel in kept
     ]

@@ -12,7 +12,10 @@ LONGEST_SCREEN = 160
 WORDS = MappingProxyType(
     {
         "start": ("EasyLocker", "EasyLocker"),
+        "menu.where": ("Where is my parcel?", "Kifurushi kiko wapi?"),
+        "menu.code": ("Send my code again", "Nitumie msimbo tena"),
         "menu.time": ("More time to collect", "Muda zaidi wa kuchukua"),
+        "menu.refuse": ("I do not want it", "Sikitaki"),
         "menu.is_it_ours": ("Is this SMS real?", "Je, SMS hii ni ya kweli?"),
         "menu.paid": ("A buyer says they paid", "Mnunuzi anasema amelipa"),
         "menu.language": ("Kiswahili", "English"),
@@ -22,6 +25,141 @@ WORDS = MappingProxyType(
         "mine.more": ("Older ones: call us", "Vya zamani: tupigie"),
         "mine.a_seller": ("a seller", "muuzaji"),
         "parcel": ("Parcel {number}, {seller}", "Kifurushi {number}, {seller}"),
+        "where.none": (
+            "No parcel is on its way to this phone.",
+            "Hakuna kifurushi kinachokuja kwa simu hii.",
+        ),
+        "where.parcel": ("Parcel {number}", "Kifurushi {number}"),
+        "where.at": ("At {place}", "Kipo {place}"),
+        "where.a_shop": ("a shop, call us", "dukani, tupigie"),
+        "where.today": ("Open today {hours}", "Leo {hours}"),
+        "where.closed_until": ("Closed until {day}", "Limefungwa hadi {day}"),
+        "where.closed": ("Closed now. Call us", "Limefungwa. Tupigie"),
+        "where.out_of_use": ("It gives nothing out now", "Halitoi vifurushi sasa"),
+        "where.last_day": ("Last day {day}", "Mwisho {day}"),
+        "where.time_stands_still": (
+            "Your time stands still, you lose no day",
+            "Muda umesimama, hupotezi siku",
+        ),
+        "where.to_pay": ("Pay the seller first", "Mlipe muuzaji kwanza"),
+        "where.said_paid": (
+            "Seller must confirm your payment",
+            "Muuzaji hajathibitisha malipo",
+        ),
+        "where.locked": ("The code is locked. Call us", "Msimbo umefungwa. Tupigie"),
+        "where.not_confirmed": (
+            "The shop has not confirmed it yet",
+            "Duka bado halijathibitisha",
+        ),
+        "where.silent": ("No news from there since {day}", "Hakuna habari tangu {day}"),
+        "where.unsent": (
+            "The seller still has it. You get an SMS when it is on its way.",
+            "Muuzaji bado anacho. Utapata SMS kikitumwa.",
+        ),
+        "where.on_the_way": ("It is on its way.", "Kiko njiani."),
+        "where.with_rider": ("A rider is bringing it.", "Msafirishaji anakileta."),
+        "where.expected": ("Expect it on {day}.", "Kitarajie {day}."),
+        "where.late": (
+            "It is late. We expected it on {day}.",
+            "Kimechelewa. Tulikitarajia {day}.",
+        ),
+        "where.missed": (
+            "We came on {day} and could not hand it over.",
+            "Tulikuja {day} lakini hatukuweza kukikabidhi.",
+        ),
+        "where.last_news": ("Last news {day}", "Habari za mwisho {day}"),
+        "where.goes_back": ("It goes back to the seller.", "Kinarudi kwa muuzaji."),
+        "where.returned": ("The seller has it back.", "Muuzaji amekipokea tena."),
+        "where.held": (
+            "We keep it until a problem with it is solved. Call us to hear more.",
+            "Tunakiweka hadi tatizo lake litatuliwe. Tupigie ujue zaidi.",
+        ),
+        "where.lost": (
+            "It is lost and will not come. We are sorry. Call us.",
+            "Kimepotea na hakitakuja. Samahani. Tupigie.",
+        ),
+        "where.damaged": (
+            "It was damaged and will not come. We are sorry. Call us.",
+            "Kimeharibika na hakitakuja. Samahani. Tupigie.",
+        ),
+        "where.gone": ("It will not come any more. Call us.", "Hakitakuja tena. Tupigie."),
+        "where.not_sent": (
+            "You refused it, so it was not sent.",
+            "Ulikikataa, kwa hivyo hakikutumwa.",
+        ),
+        "where.cancelled": (
+            "The seller cancelled it. It will not be sent.",
+            "Muuzaji amekighairi. Hakitatumwa.",
+        ),
+        "where.handed_over": (
+            "Handed over on {day}. Not to you? Call us.",
+            "Kilikabidhiwa {day}. Si kwako? Tupigie.",
+        ),
+        "code.none": (
+            "No parcel for this phone needs a code now.",
+            "Hakuna kifurushi cha simu hii kinachohitaji msimbo sasa.",
+        ),
+        "code.sent": (
+            "The code for parcel {number} goes to this phone by SMS. It can take 2 minutes. Give it"
+            " only where you collect.",
+            "Msimbo wa kifurushi {number} unatumwa kwa SMS kwa simu hii. Huchukua hadi dakika 2."
+            " Utoe unapochukua tu.",
+        ),
+        "code.waits": (
+            "No SMS leaves now. We send the code for parcel {number} as soon as we can. Urgent?"
+            " Call us.",
+            "SMS hazitoki sasa. Tutatuma msimbo wa kifurushi {number} mara tutakapoweza. Haraka?"
+            " Tupigie.",
+        ),
+        "refused.not_there_yet": (
+            "The code comes by SMS when the parcel is there.",
+            "Msimbo utakuja kwa SMS kifurushi kikifika.",
+        ),
+        "refused.no_code_needed": (
+            "The code comes by SMS when the parcel is there.",
+            "Msimbo utakuja kwa SMS kifurushi kikifika.",
+        ),
+        "refused.code_locked": (
+            "This code is locked after wrong tries. Call us, we check who you are first.",
+            "Msimbo umefungwa baada ya makosa. Tupigie, tutahakikisha wewe ni nani kwanza.",
+        ),
+        "refused.asked_too_often": (
+            "We sent this code as often as we can for now. Look for our last SMS, or call us.",
+            "Tumetuma msimbo huu mara zote zinazowezekana sasa. Tafuta SMS yetu, au tupigie.",
+        ),
+        "refuse.none": (
+            "No parcel for this phone can be refused now.",
+            "Hakuna kifurushi cha simu hii unachoweza kukataa sasa.",
+        ),
+        "refuse.goes_back": ("It goes back to the seller.", "Kitarudi kwa muuzaji."),
+        "refuse.not_sent": ("The seller will not send it.", "Muuzaji hatakituma."),
+        "refuse.for_good": ("This cannot be undone.", "Huwezi kubadilisha baadaye."),
+        "refuse.NOT_ORDERED": ("I did not order it", "Sikukiagiza"),
+        "refuse.CHANGED_MIND": ("I changed my mind", "Nimebadilisha nia"),
+        "refuse.money": (
+            "Paid? Ask the seller for your money",
+            "Umelipa? Mdai muuzaji pesa zako",
+        ),
+        "refuse.at_the_door": (
+            "It is on its way. Tell the rider who brings it that you do not want it.",
+            "Kiko njiani. Mwambie anayekileta kuwa hukitaki.",
+        ),
+        "refuse.at_the_shop": (
+            "It is on its way. When it is at the shop you can refuse it here or there.",
+            "Kiko njiani. Kikifika dukani unaweza kukikataa hapa au pale.",
+        ),
+        "refuse.goes_back.done": (
+            "Done. Parcel {number} goes back to the seller.",
+            "Tayari. Kifurushi {number} kinarudi kwa muuzaji.",
+        ),
+        "refuse.not_sent.done": (
+            "Done. Parcel {number} is cancelled and will not be sent.",
+            "Tayari. Kifurushi {number} kimeghairiwa na hakitatumwa.",
+        ),
+        "refuse.sms": (
+            "You owe us nothing. An SMS confirms it.",
+            "Hatukudai chochote. SMS itathibitisha.",
+        ),
         "time.none": (
             "No parcel waits for this phone at a shop or in a locker now.",
             "Hakuna kifurushi kinachosubiri simu hii dukani au kwenye kabati sasa.",

@@ -16,9 +16,10 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import Engine
 
 from app.consumers import CONSUMERS
+from app.features.buyers.wiring import BuyerPartners
 from app.features.messages.wiring import Language, MessagePartners
 from app.features.phone_menu.wiring import MenuSession
-from app.partners import MESSAGE_PARTNERS
+from app.partners import BUYER_PARTNERS, MESSAGE_PARTNERS
 from app.shared.clock import Clock, SystemClock
 from app.shared.engine import build_engine, build_sessions
 from app.shared.errors import AppError, NotFound, TooManyRequests
@@ -38,6 +39,7 @@ from app.shared.uow import Transactions, UnitOfWork
 from ussd_gateway.africas_talking import AfricasTalking
 from ussd_gateway.conversation import AnotherPhoneError, Conversation
 from ussd_gateway.gateway import Dialled, Gateway, UnreadableCall
+from ussd_gateway.turn import Partners
 from ussd_gateway.words import say
 
 logger = logging.getLogger(__name__)
@@ -61,6 +63,7 @@ class Desk:
     clock: Clock
     limiter: RateLimiter
     messages: MessagePartners = MESSAGE_PARTNERS
+    buyers: BuyerPartners = BUYER_PARTNERS
     engine: Engine | None = None
 
 
@@ -143,7 +146,8 @@ def _heard(desk: Desk, context: RequestContext, dialled: Dialled) -> MenuSession
 
 
 def _conversation(uow: UnitOfWork, desk: Desk) -> Conversation:
-    return Conversation(uow, desk.gateway.name, desk.messages)
+    partners = Partners(desk.messages, desk.buyers, desk.limiter)
+    return Conversation(uow, desk.gateway.name, partners)
 
 
 def fields_of(body: bytes) -> Mapping[str, str]:

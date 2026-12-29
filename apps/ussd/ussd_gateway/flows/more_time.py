@@ -1,9 +1,7 @@
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
-from app.features.messages.wiring import in_words
 from app.features.parcels.commands.more_time import AskForMoreTime
 from app.features.parcels.wiring import more_time
 from app.partners import PARCEL_PARTNERS
@@ -13,7 +11,6 @@ from ussd_gateway.words import Extra
 
 WHICH, SURE = "time.which", "time.sure"
 YES = "1"
-ZONE = ZoneInfo("Africa/Nairobi")
 
 
 def show(turn: Turn) -> Shown:
@@ -28,8 +25,8 @@ def _offer(turn: Turn, parcel: Mine) -> Shown:
     return Shown(
         (
             turn.say("parcel", number=parcel.number, seller=parcel.seller),
-            Extra(turn.say("time.now", day=_day(turn, offer.last_day))),
-            turn.say("time.new", day=_day(turn, offer.new_last_day)),
+            Extra(turn.say("time.now", day=turn.when(offer.last_day))),
+            turn.say("time.new", day=turn.when(offer.new_last_day)),
             turn.say("time.free"),
             turn.say("time.yes"),
             turn.say("back"),
@@ -48,13 +45,8 @@ def _give(turn: Turn, typed: str) -> Shown:
     seen = datetime.fromisoformat(turn.facts["last_day"])
     asked = AskForMoreTime(parcel.id, seen, "recipient_by_phone_menu")
     given = more_time(turn.uow, PARCEL_PARTNERS).give(asked)
-    day = _day(turn, given.last_day)
+    day = turn.when(given.last_day)
     return Shown((turn.say("time.given", number=parcel.number, day=day),))
-
-
-def _day(turn: Turn, moment: datetime) -> str:
-    words: str | None = in_words(moment, turn.language, ZONE)
-    return words or ""
 
 
 STEPS: Mapping[str, Callable[[Turn, str], Shown]] = {

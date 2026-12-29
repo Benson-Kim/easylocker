@@ -4,6 +4,7 @@ import pytest
 
 from app.features.messages.domain.kinds import Kind, Language
 from app.features.messages.domain.wording import is_gsm, septets
+from ussd_gateway.flows import MENU
 from ussd_gateway.flows.is_it_ours import sort_of
 from ussd_gateway.words import LONGEST_SCREEN, WORDS, Extra, say, screen
 
@@ -17,6 +18,8 @@ LONGEST = {
     "number": "44156",
     "seller": "Wanjiku Fashion Hous",
     "day": "Jumatano 30 Sep 18:30",
+    "place": "Wanjiku Fashion Hous, Embakasi Eas",
+    "hours": "08:00-13:00, 14:00-18:00",
 }
 EVERY = [(name, language) for name in WORDS for language in Language]
 
@@ -55,6 +58,20 @@ def test_the_offer_of_more_time_keeps_the_new_day_the_price_and_the_answer(langu
     names = ("parcel", "time.new", "time.free", "time.yes", "back")
     text = "\n".join(say(language, name, **LONGEST) for name in names)
     assert septets(text) <= LONGEST_SCREEN
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_the_whole_menu_fits_also_for_a_seller(language) -> None:
+    lines = [f"{n} {say(language, f'menu.{item.name}')}" for n, item in enumerate(MENU, 1)]
+    assert septets("\n".join([say(language, "start"), *lines])) <= LONGEST_SCREEN
+
+
+@pytest.mark.parametrize("language", list(Language))
+@pytest.mark.parametrize("does", ["refuse.goes_back", "refuse.not_sent"])
+def test_what_a_refusal_does_and_that_it_is_for_good_always_fit(does, language) -> None:
+    names = ("parcel", does, "refuse.for_good", "refuse.NOT_ORDERED", "refuse.CHANGED_MIND", "back")
+    text = "\n".join(say(language, name, **LONGEST) for name in names)
+    assert septets(text) + len("1 2 ") <= LONGEST_SCREEN
 
 
 @pytest.mark.parametrize("language", list(Language))

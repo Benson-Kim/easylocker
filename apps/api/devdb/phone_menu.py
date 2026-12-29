@@ -36,6 +36,7 @@ class PhoneMenu:
             service.clock,
             limiter or NoLimits(),
             messages=state.message_partners,
+            buyers=state.buyer_partners,
         )
         self.app = create_app(desk)
         self.app.state.desk = desk

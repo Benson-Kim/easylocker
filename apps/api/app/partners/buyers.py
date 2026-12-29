@@ -86,8 +86,7 @@ PAYMENTS: dict[CodStatus, Payment] = {
 
 
 def _is_for_the_counter(parcel: ParcelToTellAbout) -> bool:
-    is_going_there = parcel.is_with_the_seller or parcel.is_on_its_way or parcel.is_there
-    return parcel.destination_location_id is not None and is_going_there
+    return parcel.destination_location_id is not None and parcel.is_awaited
 
 
 def collectors_for_the_counter(

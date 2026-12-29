@@ -1,12 +1,27 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from app.features.messages.wiring import Language, MessagePartners, contact_now
+from app.features.buyers.wiring import BuyerPartners
+from app.features.messages.wiring import Language, MessagePartners, contact_now, in_words
 from app.features.phone_menu.wiring import MenuSession
+from app.shared.limits import RateLimiter
 from app.shared.secret import Secret
 from app.shared.uow import UnitOfWork
 from ussd_gateway.words import Extra, Line, say
+
+ZONE = ZoneInfo("Africa/Nairobi")
+
+
+@dataclass(frozen=True)
+class Partners:
+    """What the commands and queries need that the menu has not."""
+
+    messages: MessagePartners
+    buyers: BuyerPartners
+    limiter: RateLimiter
 
 
 @dataclass(frozen=True)
@@ -24,7 +39,7 @@ class Turn:
 
     uow: UnitOfWork
     session: MenuSession
-    messages: MessagePartners
+    partners: Partners
 
     @property
     def phone(self) -> Secret:
@@ -40,6 +55,10 @@ class Turn:
 
     def say(self, name: str, **fields: object) -> str:
         return say(self.language, name, **fields)
+
+    def when(self, moment: date) -> str:
+        """The day, and the time when there is one."""
+        return in_words(moment, self.language, ZONE) or ""
 
     def help(self) -> tuple[Line, ...]:
         phone = contact_now(self.uow.session, self.uow.context.now()).phone

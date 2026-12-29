@@ -878,6 +878,14 @@ class ParcelToTellAbout:
     def is_there(self) -> bool:
         return self.status in _THERE and not self.goes_back
 
+    @property
+    def is_awaited(self) -> bool:
+        return self.is_with_the_seller or self.is_on_its_way or self.is_there
+
+    @property
+    def has_ended(self) -> bool:
+        return self.status in TERMINAL_STATES
+
 
 _NOT_LEFT = ("BOOKED", "READY")
 _ON_ITS_WAY = ("IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY")

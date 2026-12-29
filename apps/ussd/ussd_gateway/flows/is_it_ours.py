@@ -1,8 +1,7 @@
 from datetime import timedelta
-from zoneinfo import ZoneInfo
 
 from app.features.identity.queries import person_with
-from app.features.messages.wiring import in_words, last_sent_to_phone
+from app.features.messages.wiring import last_sent_to_phone
 from app.features.parcels.queries import parcels_sent_to
 from ussd_gateway.flows.my_parcels import BOOKED_WITHIN
 from ussd_gateway.turn import Shown, Turn
@@ -10,7 +9,6 @@ from ussd_gateway.words import Extra, Line
 
 LOOKS_BACK = timedelta(days=14)
 SHOWN = 3
-ZONE = ZoneInfo("Africa/Nairobi")
 
 CODES = {"code_at_shop", "code_for_door", "code_replaced", "code_for_pick_up", "code_for_return"}
 CODES |= {"code_for_hand_on", "sign_in_code", "phone_check"}
@@ -34,7 +32,7 @@ def show(turn: Turn) -> Shown:
     phone = turn.phone.reveal()
     sent = last_sent_to_phone(
         turn.uow,
-        turn.messages,
+        turn.partners.messages,
         parcels_sent_to(database, phone, now - BOOKED_WITHIN),
         person_with(database, phone),
         now - LOOKS_BACK,
@@ -43,9 +41,6 @@ def show(turn: Turn) -> Shown:
     never: tuple[Line, ...] = (turn.say("sent.never"), *turn.help())
     if not sent:
         return Shown((turn.say("sent.none", days=LOOKS_BACK.days), *never))
-    lines = [
-        f"{in_words(item.sent_at, turn.language, ZONE)} {turn.say(f'sent.{sort_of(item.kind)}')}"
-        for item in sent
-    ]
+    lines = [f"{turn.when(item.sent_at)} {turn.say(f'sent.{sort_of(item.kind)}')}" for item in sent]
     first, *others = lines
     return Shown((turn.say("sent.title"), first, *map(Extra, others), *never))

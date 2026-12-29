@@ -22,13 +22,17 @@ python -m ussd_gateway.simulator http://127.0.0.1:8010/ussd/africastalking/<USSD
 
 | Item | Who | What it does |
 |---|---|---|
+| Where is my parcel? | The recipient | Where it is, today's hours of the shop, the last day, whether the seller still has to be paid, and what is not certain. Never what is in it, an amount or an address. What has ended is told only when nothing else is there |
+| Send my code again | The recipient | The same code by SMS to the phone on the parcel, never on the screen. Counted together with the page for buyers: 3 in an hour, 6 in a day. A locked code needs a person |
 | More time to collect | The recipient of a parcel that waits | Moves the last day once, as on the page for buyers, and an SMS confirms it. When it is not possible the screen says why |
+| I do not want it | The recipient | Cancels it before it has left the seller, or sends it back from the shop. The screen says before that it cannot be undone, the reason is the yes, and an SMS confirms it. On the road it says where to refuse |
 | Is this SMS real? | Anybody | When we last wrote to this phone, and what sort of message it was. Never what it said |
 | A buyer says they paid | People who may answer for a seller | "It has come" or "It has not come", as on the web. Everybody who may answer hears of it by SMS |
 | Kiswahili, English | Anybody | Also for later messages to this phone |
 
 ## When somebody complains
 
+- **"I never refused it."** The audit entry `parcel.refused_by_recipient` says `proved_by = own_phone` when it came from this menu. Look at `ussd_session` for the phone and the time. A borrowed phone or a changed SIM is likelier than a mistake of ours.
 - **"I never answered that."** The payment says `confirmed_by_kind = seller_ussd`. Look at `ussd_session` for the phone and the time: rows are kept for three days. A call that the phone's owner did not make means a borrowed phone, a changed SIM or a leaked secret. For a leaked secret there are calls from many phones that nobody made: change it at once.
 - **"It says something went wrong."** They have a reference. Look for it in the log: `ussd.failed`.
 - **"The network shows its own error."** We did not answer in time or not at all. Look at `duration_ms` of `/ussd/` in the log.

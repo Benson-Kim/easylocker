@@ -1,13 +1,13 @@
 import logging
 
-from app.features.messages.wiring import MessagePartners, language_of
+from app.features.messages.wiring import language_of
 from app.features.phone_menu.wiring import MenuSession, menu_sessions
 from app.shared.errors import AppError, Conflict, NotFound
 from app.shared.logs import log_event
 from app.shared.uow import UnitOfWork
 from ussd_gateway.flows import start, step
 from ussd_gateway.gateway import Dialled
-from ussd_gateway.turn import NotAChoiceError, Shown, Turn
+from ussd_gateway.turn import NotAChoiceError, Partners, Shown, Turn
 from ussd_gateway.words import WORDS, screen
 
 logger = logging.getLogger(__name__)
@@ -23,15 +23,15 @@ class Conversation:
     """Finds the call, reads what is new in it and shows the next screen, all in the transaction
     it is given. A step that was heard before gets the screen it got then."""
 
-    def __init__(self, uow: UnitOfWork, provider: str, messages: MessagePartners) -> None:
+    def __init__(self, uow: UnitOfWork, provider: str, partners: Partners) -> None:
         self._uow = uow
         self._provider = provider
-        self._messages = messages
+        self._partners = partners
         self._now = uow.context.now()
 
     def hear(self, dialled: Dialled) -> MenuSession:
         session = self._open(dialled)
-        turn = Turn(self._uow, session, self._messages)
+        turn = Turn(self._uow, session, self._partners)
         if session.answer is None:
             return self._show(turn, start(turn), dialled.text)
         if session.has_ended:
@@ -56,7 +56,7 @@ class Conversation:
         session = self._open(dialled)
         if session.has_ended:
             return session
-        turn = Turn(self._uow, session, self._messages)
+        turn = Turn(self._uow, session, self._partners)
         general = "changed" if isinstance(error, Conflict | NotFound) else "not_now"
         special = f"refused.{error.code}"
         name = special if special in WORDS else general
