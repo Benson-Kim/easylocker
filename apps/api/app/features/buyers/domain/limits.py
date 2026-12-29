@@ -32,6 +32,13 @@ FLOOD_FROM = Limit("way_in.wrong", 3000, timedelta(minutes=10))
 closes the way in: then a few addresses could keep every buyer out."""
 FLOOD_TOLD = Limit("way_in.told", 1, timedelta(hours=1))
 
+CODES_AGAIN = (
+    Limit("buyers.code", 3, timedelta(hours=1)),
+    Limit("buyers.code.day", 6, timedelta(days=1)),
+)
+"""For a parcel, whoever asks and from wherever. Each one costs money and wakes somebody's phone.
+What staff send again is counted apart, so that nobody can use it up."""
+
 REQUESTS = Limit("way_in.requests", 1200, timedelta(minutes=5))
 """From one address, whatever was sent. It protects the server, not the parcels."""
 

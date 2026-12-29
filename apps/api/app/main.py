@@ -30,6 +30,7 @@ from app.partners import (
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
     PAYEE_PARTNERS,
+    buyer_partners,
     custody_partners,
     message_partners,
     supply_partners,
@@ -114,6 +115,7 @@ def create_app(
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
         app.state.message_desk = message_desk or desk_from(active)
         app.state.message_partners = message_partners(lambda: grant_tools, lambda: identity.codes)
+        app.state.buyer_partners = buyer_partners(lambda: grant_tools)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
         if active.in_development:

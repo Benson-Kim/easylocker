@@ -1,7 +1,7 @@
 import logging
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -142,6 +142,23 @@ def contact_now(session: Session, now: datetime) -> Contact:
 
 def late_rules(session: Session, now: datetime) -> LateRules:
     return RulesFromSettings(SqlSettingValues(session)).late_at(now)
+
+
+@dataclass(frozen=True)
+class ExpectedDay:
+    day: date
+    is_late: bool
+
+
+def expected_day(
+    session: Session, parcel_id: UUID, left_at: datetime, now: datetime, *, is_out: bool
+) -> ExpectedDay:
+    """The day its recipient was last told, or else the one that anybody would work out."""
+    rules = late_rules(session, now)
+    first = rules.pace.expected(left_at, rules.calendar)
+    told, _ = SqlMessages(session, now).last_told([parcel_id], Kind.LATE).get(parcel_id, (first, 0))
+    day = max(first, told)
+    return ExpectedDay(day, rules.pace.is_late(day, now, rules.calendar, is_out=is_out))
 
 
 def deliver(

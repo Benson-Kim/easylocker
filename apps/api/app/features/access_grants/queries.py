@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import select
@@ -73,6 +74,35 @@ def _standing(row: AccessGrantRow, now: datetime) -> GrantStanding:
         wrong_tries_allowed=row.attempt_limit,
         expires_at=row.expires_at,
         created_at=row.created_at,
+    )
+
+
+@dataclass(frozen=True)
+class RecipientCode:
+    """Whether the recipient has a code, and never which. `was_told` is false while it waits for
+    the parcel."""
+
+    status: Literal["works", "locked", "over", "none"]
+    was_told: bool = False
+    is_another: bool = False
+
+
+def recipient_code(session: Session, parcel_id: UUID, now: datetime) -> RecipientCode:
+    row = AccessGrantRow
+    newest = (
+        select(row.status, row.expires_at, row.announced_at, row.generation)
+        .where(row.purpose == GrantPurpose.HANDOVER.value)
+        .order_by(row.created_at.desc(), row.generation.desc())
+        .limit(1)
+    )
+    found = session.execute(within(newest, row, row.parcel_id == parcel_id)).one_or_none()
+    if found is None or found.status in (GrantStatus.CONSUMED.value, GrantStatus.REVOKED.value):
+        return RecipientCode("none")
+    if found.status == GrantStatus.LOCKED.value:
+        return RecipientCode("locked")
+    works = found.status in LIVE_STATUSES and found.expires_at > now
+    return RecipientCode(
+        "works" if works else "over", found.announced_at is not None, found.generation > 1
     )
 
 

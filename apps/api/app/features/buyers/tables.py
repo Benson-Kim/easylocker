@@ -27,6 +27,17 @@ class BuyerVisitRow(Identified, Guarded, Updated, Base):
     expires_at: Mapped[datetime]
 
 
+class BuyerParcelRow(Identified, Guarded, Updated, Base):
+    """What the recipient of a parcel did about it, from whichever browser."""
+
+    __tablename__ = "buyer_parcel"
+    __table_args__ = (UniqueConstraint("parcel_id"),)
+
+    parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))
+    accepted_at: Mapped[datetime | None]
+    code_asked_at: Mapped[datetime | None]
+
+
 class BuyerLinkRow(Identified, Guarded, Updated, Base):
     """opened_by is the visit that pressed it first. It may have been deleted since."""
 

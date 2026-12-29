@@ -1,5 +1,9 @@
-from app.features.buyers.commands.refusals import too_many_tries
+from uuid import UUID
+
+from app.features.buyers.commands.refusals import asked_too_often, too_many_tries
+from app.features.buyers.domain.code_state import UsedUp
 from app.features.buyers.domain.limits import (
+    CODES_AGAIN,
     FLOOD_FROM,
     FLOOD_TOLD,
     LINKS_PER_PARCEL,
@@ -65,6 +69,26 @@ class StrangersTries(Tries):
         super().spend()
         if not is_used_up:
             self._counted.append(self._of_address)
+
+
+class CodeThrottle:
+    def __init__(self, limiter: RateLimiter) -> None:
+        self._limiter = limiter
+
+    def count(self, parcel_id: UUID) -> None:
+        for limit in CODES_AGAIN:
+            wait = self._limiter.wait_for(limit, str(parcel_id))
+            if wait is not None:
+                raise asked_too_often(wait)
+
+    def used_up(self, parcel_id: UUID) -> UsedUp | None:
+        """The limit that keeps the next one waiting longest."""
+        waits = [
+            UsedUp(limit.count, limit.per, wait)
+            for limit in CODES_AGAIN
+            if (wait := self._limiter.wait_left(limit, str(parcel_id))) is not None
+        ]
+        return max(waits, key=lambda found: found.wait, default=None)
 
 
 class WayInThrottle:

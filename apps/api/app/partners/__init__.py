@@ -11,6 +11,7 @@ from app.features.access_grants.wiring import (
     SupplyPartners,
     grants_for_custody,
 )
+from app.features.buyers.wiring import BuyerPartners
 from app.features.capacity.wiring import capacity_commands
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.wiring import DeviceRegistry
@@ -22,6 +23,7 @@ from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, 
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.partners.booking import BookableQuotes
+from app.partners.buyers import CodesForBuyers, ParcelsOfBuyers
 from app.partners.custody import ParcelFacts, ParcelsForCustody
 from app.partners.devices import (
     AnsweredBySellers,
@@ -119,6 +121,10 @@ def grant_tools_from_settings() -> AccessGrantTools:
 
 
 CUSTODY_PARTNERS = custody_partners(grant_tools_from_settings)
+
+
+def buyer_partners(tools: Callable[[], AccessGrantTools]) -> BuyerPartners:
+    return BuyerPartners(seen=ParcelsOfBuyers, codes=lambda uow: CodesForBuyers(uow, tools()))
 
 
 def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPartners:

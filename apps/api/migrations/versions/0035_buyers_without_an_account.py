@@ -68,10 +68,26 @@ def upgrade() -> None:
         op.f("ck_buyer_visit_standing"), "buyer_visit", "standing IN ('link', 'reader', 'owner')"
     )
     _opens_a_parcel("buyer_link", sa.Column("opened_by", sa.Uuid(), nullable=True))
+    op.create_table(
+        "buyer_parcel",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("parcel_id", sa.Uuid(), nullable=False),
+        sa.Column("accepted_at", MOMENT, nullable=True),
+        sa.Column("code_asked_at", MOMENT, nullable=True),
+        sa.Column("created_at", MOMENT, nullable=False),
+        sa.Column("updated_at", MOMENT, nullable=False),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_buyer_parcel")),
+        sa.ForeignKeyConstraint(
+            ["parcel_id"], ["parcel.id"], name=op.f("fk_buyer_parcel_parcel_id_parcel")
+        ),
+        sa.UniqueConstraint("parcel_id", name=op.f("uq_buyer_parcel_parcel_id")),
+    )
+    allow_insert_update("buyer_parcel")
     _kinds_of_messages(f"{KINDS}, {NEW_KIND}")
 
 
 def downgrade() -> None:
     _kinds_of_messages(KINDS)
+    op.drop_table("buyer_parcel")
     op.drop_table("buyer_link")
     op.drop_table("buyer_visit")

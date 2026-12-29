@@ -15,7 +15,14 @@ from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.tenancy import within
 
-__all__ = ["DeviceFilter", "DeviceQueries", "DeviceSignatures", "KnownDevices", "last_heard_of"]
+__all__ = [
+    "DeviceFilter",
+    "DeviceQueries",
+    "DeviceSignatures",
+    "KnownDevices",
+    "last_heard_of",
+    "place_last_heard_of",
+]
 
 EVERYWHERE = Scope.all_organisations()
 
@@ -90,6 +97,17 @@ def last_heard_of(session: Session, user_id: UUID) -> datetime | None:
     """The last sign of any phone of this person, also of one that is on hold."""
     statement = select(func.max(DeviceRow.last_contact_at)).where(DeviceRow.user_id == user_id)
     found: datetime | None = session.scalar(within(statement, DeviceRow, EVERYWHERE))
+    return found
+
+
+def place_last_heard_of(session: Session, location_id: UUID) -> datetime | None:
+    """The last sign of any phone that works at this place now. None when it has none, or when
+    none of them has reported yet."""
+    row = DeviceRow
+    statement = select(func.max(row.last_contact_at)).where(
+        row.location_id == location_id, row.status == DeviceStatus.ACTIVE.value
+    )
+    found: datetime | None = session.scalar(within(statement, row, EVERYWHERE))
     return found
 
 

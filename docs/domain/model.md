@@ -136,7 +136,7 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **parcel_photo** — `parcel_id →`, `stage text` (booking, collect, deposit, handover, dispute), `object_key text`, `content_sha256 bytes`, `taken_by_device →?`.
 
-**buyer_visit** — `parcel_id → I`, `token_hash bytes U`, `phone_mark bytes` (made from the token and the recipient's phone, so a corrected phone ends it), `standing text` (link, reader, owner), `expires_at ts I`. One browser of somebody without an account, for one parcel. Deleted once expired. **buyer_link** — the same without a standing, and `opened_by uuid?` (the visit that pressed it first). Made by the seller to pass on; no message of ours carries it.
+**buyer_visit** — `parcel_id → I`, `token_hash bytes U`, `phone_mark bytes` (made from the token and the recipient's phone, so a corrected phone ends it), `standing text` (link, reader, owner), `expires_at ts I`. One browser of somebody without an account, for one parcel. Deleted once expired. **buyer_link** — the same without a standing, and `opened_by uuid?` (the visit that pressed it first). Made by the seller to pass on; no message of ours carries it. **buyer_parcel** — `parcel_id → U`, `accepted_at ts?` (the recipient said that it is theirs; it does not count once the phone was corrected), `code_asked_at ts?` (they last asked for the code again).
 
 ## 6. Custody and devices
 

@@ -3,18 +3,19 @@ import hmac
 import secrets
 from datetime import datetime
 from typing import cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.features.buyers.domain.visit import ParcelLink, Standing, Visit
-from app.features.buyers.ports import KnownParcel
-from app.features.buyers.tables import BuyerLinkRow, BuyerVisitRow
+from app.features.buyers.ports import KnownParcel, Said
+from app.features.buyers.tables import BuyerLinkRow, BuyerParcelRow, BuyerVisitRow
 from app.features.parcels.queries import ParcelContact, contact_of, contact_with_number
 from app.shared.scope import Scope
 from app.shared.secret import Secret
-from app.shared.tenancy import within
+from app.shared.tenancy import SCOPED, within
 from easylocker_rules.custody import ParcelState
 
 
@@ -98,6 +99,50 @@ class SqlVisits:
         self._session.execute(
             within(delete(BuyerVisitRow), BuyerVisitRow, BuyerVisitRow.id == visit.id)
         )
+
+
+class SqlWhatTheySaid:
+    def __init__(self, session: Session, now: datetime) -> None:
+        self._session = session
+        self._now = now
+
+    def of(self, parcel_id: UUID) -> Said:
+        return self._read(parcel_id, lock=False) or Said(parcel_id)
+
+    def lock(self, parcel_id: UUID) -> Said:
+        """One recipient after the other, also the first time."""
+        self._session.execute(
+            insert(BuyerParcelRow)
+            .values(id=uuid4(), parcel_id=parcel_id, created_at=self._now, updated_at=self._now)
+            .on_conflict_do_nothing(index_elements=["parcel_id"])
+            .execution_options(**{SCOPED: frozenset({BuyerParcelRow.__table__})})
+        )
+        found = self._read(parcel_id, lock=True)
+        if found is None:
+            raise LookupError("a row that was just added is there")
+        return found
+
+    def save(self, said: Said) -> None:
+        self._session.execute(
+            within(
+                update(BuyerParcelRow), BuyerParcelRow, BuyerParcelRow.parcel_id == said.parcel_id
+            )
+            .values(
+                accepted_at=said.accepted_at,
+                code_asked_at=said.code_asked_at,
+                updated_at=self._now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+    def _read(self, parcel_id: UUID, *, lock: bool) -> Said | None:
+        row = BuyerParcelRow
+        wanted = select(row.accepted_at, row.code_asked_at)
+        statement = within(wanted, row, row.parcel_id == parcel_id)
+        if lock:
+            statement = statement.with_for_update()
+        found = self._session.execute(statement).one_or_none()
+        return Said(parcel_id, found.accepted_at, found.code_asked_at) if found else None
 
 
 class SqlLinks:
