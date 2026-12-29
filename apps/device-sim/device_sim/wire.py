@@ -87,9 +87,13 @@ class EventBatch:
     device_id: str
     sent_at_ms: int
     events: tuple[DeviceEvent, ...]
+    positions: tuple[JsonObject, ...] = ()
+    """Where the device was at events that hold only a hash of it."""
 
     def to_wire(self) -> dict[str, Any]:
+        beside = {"positions": [dict(item) for item in self.positions]} if self.positions else {}
         return {
+            **beside,
             "batch_id": self.batch_id,
             "device_id": self.device_id,
             "sent_at_ms": self.sent_at_ms,
@@ -99,7 +103,8 @@ class EventBatch:
     @classmethod
     def from_wire(cls, data: JsonObject) -> "EventBatch":
         events = tuple(DeviceEvent.from_wire(event) for event in data["events"])
-        return cls(**{**data, "events": events})
+        positions = tuple(data.get("positions", ()))
+        return cls(**{**data, "events": events, "positions": positions})
 
 
 @dataclass(frozen=True)

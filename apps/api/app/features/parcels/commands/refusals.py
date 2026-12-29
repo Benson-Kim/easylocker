@@ -209,6 +209,24 @@ def return_not_possible() -> Conflict:
     )
 
 
+def buyer_may_object(until: datetime) -> Conflict:
+    """`until` is what the message to the recipient says, or a little later when it came late."""
+    return Conflict(
+        "The buyer was told that they can say until then that they did not refuse it. After that it"
+        " comes back by itself.",
+        code="buyer_may_object",
+        details={"until": until.isoformat()},
+    )
+
+
+def refusal_in_doubt() -> Conflict:
+    return Conflict(
+        "We do not know yet whether the buyer refused it. We ask them, and then it comes back or is"
+        " delivered.",
+        code="refusal_in_doubt",
+    )
+
+
 def return_already_planned() -> Conflict:
     return Conflict("This parcel is already on its way back to you.", code="return_already_planned")
 

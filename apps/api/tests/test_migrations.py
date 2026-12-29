@@ -240,6 +240,7 @@ def test_only_tables_that_expire_grant_delete(fresh_database: Database) -> None:
             == (True,)
         }
     assert deletable == {
+        "event_position",
         "idempotency_record",
         "message_early_report",
         "buyer_visit",

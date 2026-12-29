@@ -33,7 +33,7 @@ class Refusing:
             if is_unsent:
                 parcel.recipient_refuse(now)
             else:
-                parcel.refuse(reason, now)
+                parcel.refuse(reason, now, by_recipient=True)
         self._parcels.save(parcel)
         facts: dict[str, str | None] = {"proved_by": proved_by, "reason": reason}
         self._journal.record("parcel.refused_by_recipient", parcel, facts=facts)

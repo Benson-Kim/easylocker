@@ -36,7 +36,6 @@ const moment = (at: string | null | undefined) => (at ? Date.parse(at) : null);
 const REASONS: Record<NonNullable<ParcelAnswer["missed"]>["reason"], MissedReason> = {
   NOT_ANSWERING: "NO_ANSWER",
   NOT_FOUND: "NOT_FOUND",
-  REFUSED: "REFUSED",
   UNSAFE: "NOT_SAFE",
   CLOSED: "PLACE_CLOSED",
   PAYMENT_NOT_ANSWERED: "SELLER_SILENT",
@@ -60,6 +59,30 @@ const daysOf = ({ days }: Place): ShopDay[] =>
   days.map(({ on, hours, is_unusual }) => ({ date: on, hours, isHoliday: is_unusual }));
 
 const shopOf = ({ name, area, landmark }: Place) => ({ name, area, landmark });
+
+const ANSWERS = ["REFUSED", "REFUSAL_DENIED", "REFUSAL_TRUE"];
+
+/** The newest answer to a refusal decides, and until there is one, what was written down. */
+function whatIsSaid(answer: ParcelAnswer): Parcel["refusal"] {
+  const { refusal, refusal_in_doubt, object_until, steps } = answer;
+  if (!refusal) return null;
+  const newest = steps.find(({ kind }) => ANSWERS.includes(kind))?.kind;
+  const kind = refusal.by_themselves
+    ? "yours"
+    : refusal_in_doubt
+      ? newest === "REFUSAL_DENIED"
+        ? "denied"
+        : "doubt"
+      : newest === "REFUSAL_TRUE"
+        ? "upheld"
+        : "told";
+  return {
+    at: Date.parse(refusal.at),
+    kind,
+    objectUntil: moment(object_until),
+    mayDeny: kind === "told" || kind === "doubt",
+  };
+}
 
 function destinationOf({ place, door }: ParcelAnswer): Destination | null {
   if (place) return { kind: "shop", shop: shopOf(place), days: daysOf(place) };
@@ -114,12 +137,7 @@ export function parcelFrom(answer: ParcelAnswer): Parcel {
     shopSilentSince: place?.is_silent ? moment(place.last_heard_at) : null,
     isShopOut: place !== null && !place.gives_out,
     isCodeLocked: answer.is_code_locked,
-    refusal: answer.refusal && {
-      at: Date.parse(answer.refusal.at),
-      kind: answer.refusal.by_themselves ? "yours" : "told",
-      objectUntil: null,
-      mayDeny: false,
-    },
+    refusal: whatIsSaid(answer),
     hasReport: false,
     history: answer.steps.map((step) =>
       stepOf(step, step.kind === "HANDED_OVER" && !place ? null : towards),
@@ -324,6 +342,8 @@ const SENT: Readonly<Record<string, SentKind>> = {
   refused: "REFUSED",
   not_sent: "NOT_SENT",
   other_collector: "OTHER_COLLECTOR",
+  taken_by_another: "TAKEN",
+  more_time: "MORE_TIME",
   phone_check: "PHONE_CHECK",
   place_out: "SHOP_OUT",
   pay_seller: "PAYMENT",

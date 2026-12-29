@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "description": "What is no exact position with a salt.",
+  "rule": "position_hash",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "a latitude beyond the pole",
+      "input": {
+        "lat_e7": 900000001,
+        "lon_e7": 368108000,
+        "accuracy_m": 12,
+        "salt": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "a longitude beyond the line",
+      "input": {
+        "lat_e7": -12676000,
+        "lon_e7": -1800000001,
+        "accuracy_m": 12,
+        "salt": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "degrees instead of ten-millionths",
+      "input": {
+        "lat_e7": -1.2676,
+        "lon_e7": 368108000,
+        "accuracy_m": 12,
+        "salt": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "a negative accuracy",
+      "input": {
+        "lat_e7": -12676000,
+        "lon_e7": 368108000,
+        "accuracy_m": -1,
+        "salt": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "no accuracy",
+      "input": {
+        "lat_e7": -12676000,
+        "lon_e7": 368108000,
+        "accuracy_m": null,
+        "salt": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "a short salt",
+      "input": {
+        "lat_e7": -12676000,
+        "lon_e7": 368108000,
+        "accuracy_m": 12,
+        "salt": "00"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "an upper-case salt",
+      "input": {
+        "lat_e7": -12676000,
+        "lon_e7": 368108000,
+        "accuracy_m": 12,
+        "salt": "000102030405060708090A0B0C0D0E0F"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "no salt",
+      "input": {
+        "lat_e7": -12676000,
+        "lon_e7": 368108000,
+        "accuracy_m": 12,
+        "salt": null
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

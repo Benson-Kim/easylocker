@@ -15,6 +15,7 @@ from app.features.custody.adapters import (
     SqlEventLog,
     SqlExceptions,
     SqlOutcomes,
+    forget_positions,
 )
 from app.features.custody.commands.alerts import Alerts
 from app.features.custody.commands.applier import Applier, Tools
@@ -22,8 +23,8 @@ from app.features.custody.commands.correcting import Correcting
 from app.features.custody.commands.intake import Placed, ReceiveBatch
 from app.features.custody.commands.movements import Movements
 from app.features.custody.commands.reviewers import ReviewersWhoLeft
-from app.features.custody.commands.support import SupportCommands
-from app.features.custody.domain.exception import ExceptionKind
+from app.features.custody.commands.support import RefusalDenials, SupportCommands
+from app.features.custody.domain.exception import CustodyException, ExceptionKind
 from app.features.custody.domain.log import Entry
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import (
@@ -53,7 +54,7 @@ from app.features.custody.queries import (
 from app.features.devices.commands import Device
 from app.features.devices.queries import KnownDevices
 from app.features.devices.wiring import device_logs
-from app.features.settings.queries import SqlSettingValues
+from app.features.settings.queries import CUSTODY_POSITION_DAYS, SqlSettingValues
 from app.shared.clock import Clock
 from app.shared.errors import NotFound
 from app.shared.jobs import Job, job_context
@@ -65,6 +66,7 @@ logger = logging.getLogger(__name__)
 
 JUDGED_AT_ONCE = 500
 DUE_AT_ONCE = 100
+FORGOTTEN_AT_ONCE = 1_000
 
 InOneTransaction = Callable[[Callable[[UnitOfWork], Any]], Any]
 
@@ -124,6 +126,7 @@ def _movements(uow: UnitOfWork, partners: CustodyPartners) -> Movements:
         partners.compartments(session),
         SqlExceptions(session),
         session.begin_nested,
+        uow.outbox,
     )
 
 
@@ -182,6 +185,7 @@ def support_commands(uow: UnitOfWork, partners: CustodyPartners) -> SupportComma
         partners.two_people(uow),
         uow.audit,
         CustodyPolicy(),
+        refusal_denials(uow, partners),
     )
 
 
@@ -218,6 +222,23 @@ def alerts(uow: UnitOfWork, partners: CustodyPartners) -> Alerts:
         partners.watched(session, uow.context.now()),
         partners.people(uow),
         _rules(uow),
+    )
+
+
+def ask_about_a_refusal(uow: UnitOfWork, parcel_id: UUID) -> None:
+    """The recipient could not be told of it. The caller holds the parcel."""
+    now, kind = uow.context.now(), ExceptionKind.REFUSAL_IN_DOUBT
+    exceptions = SqlExceptions(uow.session)
+    if exceptions.open_about_parcel(parcel_id, kind) is None:
+        due_at = now + _rules(uow).at(now).decide_within
+        exceptions.add(
+            CustodyException.open(kind, now, parcel_id=parcel_id, detail="NOT_TOLD", due_at=due_at)
+        )
+
+
+def refusal_denials(uow: UnitOfWork, partners: CustodyPartners) -> RefusalDenials:
+    return RefusalDenials(
+        partners.parcels(uow), SqlOutcomes(uow.session), alerts(uow, partners), uow.audit
     )
 
 
@@ -366,13 +387,25 @@ def custody_jobs(partners: CustodyPartners) -> list[Job]:
             settled += in_one(partial(_raise, partners, parcel_id, status))
         return settled
 
+    def forget(transactions: Transactions, clock: Clock) -> int:
+        in_one, forgotten = _as_job(transactions, clock), 0
+        while gone := in_one(partial(_forget_some, clock.now())):
+            forgotten += gone
+        return forgotten
+
     return [
         Job("custody.judge_waiting", judge),
         Job("custody.recheck_pending", recheck),
         Job("custody.alert_gaps", alert_gaps),
         Job("custody.alert_unconfirmed", alert_unconfirmed),
         Job("custody.watch_parcels", watch),
+        Job("custody.forget_positions", forget),
     ]
+
+
+def _forget_some(now: datetime, uow: UnitOfWork) -> int:
+    days = SqlSettingValues(uow.session).value(CUSTODY_POSITION_DAYS, now)
+    return forget_positions(uow.session, now - timedelta(days=days), FORGOTTEN_AT_ONCE)
 
 
 def _settle(partners: CustodyPartners, exception_id: UUID, uow: UnitOfWork) -> int:

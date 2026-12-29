@@ -83,6 +83,8 @@ function missedWords({ missed }: Parcel): RecipientKey {
 
 const WAITS_FOR_US = ["doubt", "denied"];
 
+const OPEN_TO_DENY: readonly string[] = ["told", "doubt"];
+
 /**
  * Whoever holds it can have made it up, so this person hears of it and how to stop it. What was
  * said decides what is shown here, whatever state the parcel is in.
@@ -108,7 +110,7 @@ function refused(refusal: NonNullable<Parcel["refusal"]>, parcel: Parcel, view: 
             }
           />
         </p>
-        {mayDeny && kind === "told" ? (
+        {mayDeny && OPEN_TO_DENY.includes(kind) ? (
           <Ask view={view}>
             <Actions>
               <Press action="deny" look="main">
@@ -629,7 +631,7 @@ export const parcelPage = definePage<Parcel>({
   load: (port) => port.parcel(),
   offline: ({ asOf }, { words }) => words.runs("offline.known", { time: words.time(asOf) }),
   failed: { load: ["parcel.failed.title", "parcel.failed.body"] },
-  readerActs: ["accept"],
+  readerActs: ["accept", "deny"],
   acts: {
     accept: async ({ port, key }) => {
       await port.acceptParcel(key);

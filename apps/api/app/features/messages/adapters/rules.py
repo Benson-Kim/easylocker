@@ -60,4 +60,5 @@ class RulesFromSettings:
             value["support_phone"] or None,
             value["support_opens_hour"],
             value["support_closes_hour"],
+            ZONE,
         )

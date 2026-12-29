@@ -811,18 +811,18 @@ describe("a refusal somebody wrote down", () => {
   });
 
   test.each([
-    ["denied", "You said that you did not refuse it. We are checking", "Being checked"],
-    ["doubt", "We are checking whether you refused this parcel", "Being checked"],
-    ["upheld", "We checked: this parcel was refused", "Refused"],
-    ["yours", "You refused this parcel", "Refused"],
+    ["denied", "You said that you did not refuse it. We are checking", "Being checked", false],
+    ["doubt", "We are checking whether you refused this parcel", "Being checked", true],
+    ["upheld", "We checked: this parcel was refused", "Refused", false],
+    ["yours", "You refused this parcel", "Refused", false],
   ] as const)(
-    "%s has a title and a badge that agree, and nothing to deny",
-    async (kind, title, badge) => {
+    "%s has a title and a badge that agree, and is denied only while that helps",
+    async (kind, title, badge, mayBeDenied) => {
       const { html } = await show({ refusal: written({ kind, objectUntil: null }) });
       expect(words(html)).toContain(title);
       expect(words(html)).toContain(badge);
       expect(words(html)).not.toContain("Expired");
-      expect(html).not.toContain('value="deny"');
+      expect(html.includes('value="deny"')).toBe(mayBeDenied);
     },
   );
 

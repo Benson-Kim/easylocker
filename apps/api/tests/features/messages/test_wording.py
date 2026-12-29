@@ -52,6 +52,10 @@ LONGEST = {
     "number": 25,
     "on_the_road": None,
     "wish": WISHES[Wish.OTHER_COLLECTOR],
+    "at": datetime(2027, 1, 30, 15, 30, tzinfo=timezone.utc),
+    "collector": "Mary Wanjiku wa Kamau-Ot",
+    "another": None,
+    "unnamed": None,
     "goods": {"en": "food supplements", "sw": "bidhaa za usafi"},
     "reason": {"en": "they do not want it now", "sw": "hakitaki tena"},
 }
@@ -81,6 +85,29 @@ def test_a_place_lost_on_the_road_is_said_in_one_part(language) -> None:
     text = render(Kind.PLACE_LOST, language, {**LONGEST, "on_the_road": "yes"}, NAIROBI).text
     assert parts_of(text) == 1
     assert "Mama Njeri Supermarket A" in text
+
+
+WAYS_TO_OBJECT = ["call", "call_by", "call_now", "page", "page_by", "page_now"]
+
+
+@pytest.mark.parametrize("language", list(Language))
+@pytest.mark.parametrize("way", WAYS_TO_OBJECT)
+def test_how_to_object_to_a_refusal_is_never_left_out(way, language) -> None:
+    said = {**LONGEST, way: LONGEST["until"] if way.endswith("_by") else "yes"}
+    said["parcel"] = "4829 1507 44156"
+    text = render(Kind.REFUSED, language, said, NAIROBI).text
+    assert parts_of(text) == 1, (len(text), text)
+    assert LONGEST["help"] in text or ("page" in text or "ukurasa" in text)
+    assert way.startswith("page") or LONGEST["help"] in text
+    assert ("18:30" in text) == way.endswith("_by")
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_a_seller_is_told_no_more_than_we_know(language) -> None:
+    text = render(Kind.REFUSED_BY_BUYER, language, {**LONGEST, "doubt": "yes"}, NAIROBI).text
+    assert parts_of(text) == 1
+    assert "back" not in text
+    assert "kinarudi" not in text.lower()
 
 
 NUMBERS = [
@@ -118,7 +145,7 @@ def test_a_parcel_without_names_says_that_it_was_ordered_and_from_us(
     assert text.startswith("EasyLocker: ")
     assert {"en": "you ordered", "sw": "ulichoagiza"}[language.value] in text
     assert parts_of(text) == 1, (len(text), text)
-    for hidden in ("Wanjiku", "food", "bidhaa", "None", "  ", "you ordered for you"):
+    for hidden in ("Fashion", "food", "bidhaa", "None", "  ", "you ordered for you"):
         assert hidden not in text
 
 

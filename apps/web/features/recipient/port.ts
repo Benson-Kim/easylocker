@@ -238,6 +238,7 @@ export type SentKind =
   | "REFUSED"
   | "NOT_SENT"
   | "OTHER_COLLECTOR"
+  | "TAKEN"
   | "PHONE_CHECK"
   | "SHOP_OUT"
   | "CODE_LOCKED"

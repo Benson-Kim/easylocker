@@ -11,6 +11,7 @@ from app.features.messages.domain.message import Answer, OutgoingMessage, Report
 from app.features.messages.domain.numbers import ParcelNumber
 from app.features.messages.domain.quiet_hours import QuietHours
 from app.features.messages.domain.routes import Route
+from app.features.messages.domain.support_hours import SupportHours
 from app.shared.secret import Secret
 
 
@@ -61,6 +62,8 @@ class Standing:
     reads_now_in: Language | None = None
     """Of the page in front of them. It goes before what they chose for messages."""
     numbers: Sequence[ParcelNumber] = ()
+    names: Mapping[str, str] = field(default_factory=dict, repr=False)
+    """Of somebody who is not the reader. They are said in the message and kept nowhere."""
     needed: bool = True
 
 
@@ -171,6 +174,11 @@ class Contact:
     phone: str | None
     opens_hour: int
     closes_hour: int
+    zone: ZoneInfo = field(repr=False)
+
+    @property
+    def hours(self) -> SupportHours:
+        return SupportHours(self.opens_hour, self.closes_hour, self.zone)
 
 
 class RulesInForce(Protocol):

@@ -31,8 +31,10 @@ from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
     LocationCard,
     Locations,
+    Objection,
     Parties,
     PaymentStandings,
+    RefusalAnswers,
     RiderCard,
     RulesOfSellers,
     SellerRecords,
@@ -141,6 +143,7 @@ class ParcelDetail:
     has_earlier_handoffs: bool
     can_cancel: bool
     can_request_return: bool
+    buyer_may_object_until: datetime | None
     contact_withheld: bool
 
 
@@ -244,12 +247,14 @@ class ParcelQueries:
         locations: Locations,
         parties: Parties,
         payments: PaymentStandings,
+        refusals: RefusalAnswers,
         *,
         country: str,
         attempt_limit: int,
     ) -> None:
         self._session = session
         self._payments = payments
+        self._refusals = refusals
         self._policy = policy
         self._locations = locations
         self._parties = parties
@@ -299,6 +304,7 @@ class ParcelQueries:
             _as_stored(within(select(ParcelLegRow), ParcelLegRow, ParcelLegRow.parcel_id == row.id))
         ).all()
         handoffs, has_earlier = self._handoffs(row, legs, actor.organisation_id)
+        objection = self._objection(row)
         return ParcelDetail(
             row=row,
             pay_on_delivery_status=self._payments.of([row.id]).get(row.id)
@@ -310,7 +316,9 @@ class ParcelQueries:
             has_earlier_handoffs=has_earlier,
             can_cancel=self._policy.may_cancel(actor) and row.status in ALLOWED_STATES["cancel"],
             can_request_return=self._policy.may_request_return(actor)
-            and self._grounds(actor, row, legs, destination).reason() is not None,
+            and self._grounds(actor, row, legs, destination).reason() is not None
+            and objection.answer == "AGREED",
+            buyer_may_object_until=objection.until if objection.answer == "NOT_YET" else None,
             contact_withheld=scope.everything,
         )
 
@@ -328,6 +336,14 @@ class ParcelQueries:
         seller_id = actor.organisation_id
         return seller_id is not None and self._payments.is_available(seller_id)
 
+    def _objection(self, row: ParcelRow) -> Objection:
+        """Nothing stands in the way of a parcel that nobody else says was refused."""
+        is_told_by_others = row.door_refused_at is not None and not row.refused_by_recipient
+        waits = row.status in ("IN_TRANSIT", "AT_HUB", "EXPIRED") and not row.refusal_in_doubt
+        if row.door_refused_at is None or not (is_told_by_others and waits and row.refusal_reason):
+            return Objection("AGREED")
+        return self._refusals.of(row.id, row.door_refused_at)
+
     def _grounds(
         self,
         actor: Actor,
@@ -342,6 +358,7 @@ class ParcelQueries:
                 leg.kind == "RETURN" and leg.status in OPEN_LEG_STATUSES for leg in legs
             ),
             refused_at_door=row.door_refused_at is not None,
+            refusal_in_doubt=row.door_refused_at is not None and row.refusal_in_doubt,
             failed_attempts=row.failed_attempts,
             attempt_limit=self._attempt_limit,
             destination_unavailable=location is not None and not location.accepts_parcels,
@@ -495,7 +512,29 @@ def _address_cards(
     }
 
 
+def pin_of(session: Session, address_id: UUID) -> tuple[float, float] | None:
+    """Latitude and longitude, when the seller put the address on the map."""
+    row = AddressRow
+    statement = select(row.pin_latitude, row.pin_longitude).where(row.id == address_id)
+    found = session.execute(within(statement, row, Scope.all_organisations())).first()
+    if found is None or found.pin_latitude is None or found.pin_longitude is None:
+        return None
+    return found.pin_latitude, found.pin_longitude
+
+
 EVERY_PARCEL = Scope.all_organisations()
+
+
+def where_it_goes(session: Session, parcels: Collection[UUID]) -> dict[UUID, tuple[bool, UUID]]:
+    """Whether the end is an address, and the id of that address or location."""
+    row = ParcelRow
+    statement = select(row.id, row.destination_address_id, row.destination_location_id)
+    statement = within(statement.where(row.id.in_(parcels)), row, EVERY_PARCEL)
+    return {
+        found.id: (found.destination_address_id is not None, place)
+        for found in session.execute(statement)
+        if (place := found.destination_address_id or found.destination_location_id) is not None
+    }
 
 
 def parcels_going_on() -> Select[tuple[UUID]]:
@@ -678,15 +717,195 @@ def parcel_labels(
     return {parcel_id: ParcelLabel(*label) for parcel_id, *label in found}
 
 
+@dataclass(frozen=True)
+class ShopParcel:
+    """A parcel at a place or on its way there, for whoever runs the place. next_leg has the
+    rider and the carrier who are to fetch it, when somebody planned that."""
+
+    id: UUID
+    created_at: datetime
+    tracking_number: str
+    recipient_name: str = field(repr=False)
+    buyer_key: UUID
+    seller_id: UUID
+    status: str
+    contents: str = field(repr=False)
+    contents_check_required: bool
+    is_sealed: bool
+    last_day: datetime | None
+    cod_expected: Decimal
+    currency: str
+    destination_kind: str
+    destination_location_id: UUID | None
+    destination_area: str | None
+    is_going_back: bool
+    next_leg: tuple[UUID | None, UUID | None] | None
+
+
+def shop_parcels(
+    session: Session, location_id: UUID, request: PageRequest, *, expected: bool
+) -> Page[ShopParcel]:
+    """expected are those on their way to be collected here, and those that their seller drops off
+    here. The others are here by the record, whatever they are here for."""
+    row = ParcelRow
+    wanted = _on_the_way_to(location_id) if expected else _held_at(location_id)
+    statement = within(select(row).where(wanted), row, EVERY_PARCEL)
+    page = fetch_page(session, statement, request, created_at=row.created_at, row_id=row.id)
+    rows = page.items
+    legs = _open_legs(session, [item.id for item in rows])
+    keys = _buyer_keys(session, wanted, {item.recipient_phone for item in rows})
+    areas = _areas(session, [item.destination_address_id for item in rows])
+    return Page([_shop_parcel(item, legs, keys, areas) for item in rows], page.next_cursor)
+
+
+def _held_at(location_id: UUID) -> ColumnElement[bool]:
+    row = ParcelRow
+    return and_(
+        row.holder_kind == "LOCATION",
+        row.holder_id == location_id,
+        row.status.not_in(sorted(TERMINAL_STATES)),
+    )
+
+
+def _on_the_way_to(location_id: UUID) -> ColumnElement[bool]:
+    row, leg = ParcelRow, ParcelLegRow
+    back = and_(leg.parcel_id == row.id, leg.kind == "RETURN", leg.status.in_(OPEN_LEG_STATUSES))
+    coming = and_(
+        row.destination_location_id == location_id,
+        row.status.in_(["IN_TRANSIT", "AT_HUB"]),
+        row.holder_id != location_id,
+        ~within(select(leg.id), leg, back).exists(),
+    )
+    dropped_off = and_(row.drop_off_location_id == location_id, row.status.in_(["BOOKED", "READY"]))
+    return or_(coming, dropped_off)
+
+
+def _open_legs(
+    session: Session, parcel_ids: Collection[UUID]
+) -> Mapping[UUID, Sequence[ParcelLegRow]]:
+    """In the order in which they are travelled."""
+    row = ParcelLegRow
+    mine = and_(row.parcel_id.in_(parcel_ids), row.status.in_(OPEN_LEG_STATUSES))
+    found: dict[UUID, list[ParcelLegRow]] = {parcel_id: [] for parcel_id in parcel_ids}
+    for leg in session.scalars(within(select(row), row, mine).order_by(row.stage, row.seq)):
+        found[leg.parcel_id].append(leg)
+    return found
+
+
+def _buyer_keys(
+    session: Session, wanted: ColumnElement[bool], phones: Collection[str]
+) -> Mapping[str, UUID]:
+    """The first parcel of each buyer stands for them, so that no form of the number leaves."""
+    row = ParcelRow
+    statement = (
+        select(row.recipient_phone, row.id)
+        .where(wanted, row.recipient_phone.in_(phones))
+        .distinct(row.recipient_phone)
+        .order_by(row.recipient_phone, row.created_at, row.id)
+    )
+    return {phone: key for phone, key in session.execute(within(statement, row, EVERY_PARCEL))}
+
+
+def _areas(session: Session, address_ids: Collection[UUID | None]) -> Mapping[UUID, str | None]:
+    row = AddressRow
+    wanted = {address_id for address_id in address_ids if address_id is not None}
+    statement = select(row.id, row.area).where(row.id.in_(wanted))
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return {address_id: area for address_id, area in found}
+
+
+def _shop_parcel(
+    row: ParcelRow,
+    legs: Mapping[UUID, Sequence[ParcelLegRow]],
+    keys: Mapping[str, UUID],
+    areas: Mapping[UUID, str | None],
+) -> ShopParcel:
+    open_legs, last_day = legs[row.id], row.pickup_deadline
+    if last_day is not None:
+        last_day = None if row.deadline_paused_since else last_day + row.deadline_paused
+    address_id = row.destination_address_id
+    following = next((leg for leg in open_legs if leg.status != "IN_PROGRESS"), None)
+    return ShopParcel(
+        id=row.id,
+        created_at=row.created_at,
+        tracking_number=row.tracking_number,
+        recipient_name=row.recipient_name,
+        buyer_key=keys[row.recipient_phone],
+        seller_id=row.organisation_id,
+        status=row.status,
+        contents=row.contents,
+        contents_check_required=row.contents_check_required,
+        is_sealed=row.sealed_goods is not None,
+        last_day=last_day,
+        cod_expected=row.cod_expected,
+        currency=row.currency,
+        destination_kind=row.destination_kind,
+        destination_location_id=row.destination_location_id,
+        destination_area=areas.get(address_id) if address_id else None,
+        is_going_back=any(leg.kind == "RETURN" for leg in open_legs),
+        next_leg=(following.rider_id, following.carrier_organisation_id) if following else None,
+    )
+
+
+def is_held_at(session: Session, parcel_id: UUID, location_id: UUID) -> bool:
+    row = ParcelRow
+    statement = select(row.id).where(row.id == parcel_id, _held_at(location_id))
+    return session.scalars(within(statement, row, EVERY_PARCEL)).one_or_none() is not None
+
+
+def refusal_in_doubt(session: Session, parcel_id: UUID) -> bool:
+    row = ParcelRow
+    statement = select(row.id).where(
+        row.id == parcel_id,
+        row.door_refused_at.is_not(None),
+        row.refusal_in_doubt,
+        row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED"]),
+    )
+    return session.scalars(within(statement, row, EVERY_PARCEL)).one_or_none() is not None
+
+
+@dataclass(frozen=True)
+class RefusalCard:
+    refused_at: datetime
+    in_doubt: bool
+    by_recipient: bool
+    goes_back: bool
+
+
+def refusal_of(session: Session, parcel_id: UUID) -> RefusalCard | None:
+    """None when it was not refused, was given out after all or has reached another end."""
+    row = ParcelRow
+    statement = select(
+        row.door_refused_at,
+        row.refusal_in_doubt,
+        row.refused_by_recipient,
+        _goes_back().label("goes_back"),
+    ).where(
+        row.id == parcel_id,
+        row.door_refused_at.is_not(None),
+        row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED", "RETURNING"]),
+    )
+    found = session.execute(within(statement, row, EVERY_PARCEL)).one_or_none()
+    if found is None or found.door_refused_at is None:
+        return None
+    return RefusalCard(
+        found.door_refused_at,
+        found.refusal_in_doubt,
+        found.refused_by_recipient,
+        found.goes_back,
+    )
+
+
 def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:
-    """Refused with a reason, and nobody has planned the way back."""
+    """Refused with a reason and without a doubt, and nobody has planned the way back."""
     row, leg = ParcelRow, ParcelLegRow
     going_back = and_(
         leg.parcel_id == row.id, leg.kind == "RETURN", leg.status.in_(OPEN_LEG_STATUSES)
     )
     statement = select(row.id).where(
         row.refusal_reason.is_not(None),
-        row.door_refused_at <= moment,
+        ~row.refusal_in_doubt,
+        or_(row.door_refused_at <= moment, row.refused_by_recipient),
         row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED"]),
         ~within(select(leg.id), leg, going_back).exists(),
     )

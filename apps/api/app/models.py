@@ -2,6 +2,7 @@ from app.features.access_grants import tables as access_grants
 from app.features.approvals import tables as approvals
 from app.features.buyers import tables as buyers
 from app.features.capacity import tables as capacity
+from app.features.counter import tables as counter
 from app.features.custody import tables as custody
 from app.features.devices import tables as devices
 from app.features.identity import tables as identity
@@ -11,6 +12,7 @@ from app.features.parcels import tables as parcels
 from app.features.pay_on_delivery import tables as pay_on_delivery
 from app.features.pricing import tables as pricing
 from app.features.settings import tables as settings
+from app.features.visits import tables as visits
 from app.shared import audit, idempotency, outbox
 from app.shared.database import Base
 
@@ -20,6 +22,7 @@ __all__ = [
     "audit",
     "buyers",
     "capacity",
+    "counter",
     "custody",
     "devices",
     "idempotency",
@@ -32,6 +35,7 @@ __all__ = [
     "pay_on_delivery",
     "pricing",
     "settings",
+    "visits",
 ]
 
 metadata = Base.metadata

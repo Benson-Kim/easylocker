@@ -1,0 +1,60 @@
+"""The stage on which the field app's own test runs against this server."""
+
+import httpx2
+import pytest
+from devdb.stage import SERVER, STEPS, staged
+
+
+@pytest.fixture
+def stage(database):
+    with staged(database) as addresses:
+        yield addresses
+
+
+def play(stage, name, **body):
+    answer = httpx2.post(f"{stage[STEPS]}/{name}", json=body, timeout=60)
+    assert answer.is_success, answer.text
+    return answer.json()
+
+
+def test_both_addresses_are_of_this_machine_only_and_answer(stage) -> None:
+    assert all(address.startswith("http://localhost:") for address in stage.values())
+    assert httpx2.get(f"{stage[SERVER]}/health/live").is_success
+
+
+def test_a_rider_signs_in_with_the_code_and_is_given_a_parcel(stage) -> None:
+    number = play(stage, "phone")["phone"]
+    server = stage[SERVER]
+    key = {"Idempotency-Key": "one-of-this-test"}
+    asked = httpx2.post(f"{server}/sign-in/code-requests", json={"phone": number}, headers=key)
+    assert asked.is_success
+    body = {"phone": number, "code": play(stage, "code")["code"]}
+    key = {"Idempotency-Key": "two-of-this-test"}
+    assert httpx2.post(f"{server}/sign-in/code", json=body, headers=key).is_success
+    ready = play(stage, "ready")
+    assert play(stage, "status", parcel=ready["parcel"])["tracking_number"] == ready["number"]
+    assert play(stage, "visits", parcel=ready["parcel"])["items"] == []
+
+
+def test_a_shop_is_there_with_a_parcel_on_its_way(stage) -> None:
+    shop, coming = play(stage, "shop"), play(stage, "for_shop")
+    assert coming["parcel"]
+    assert [item["place"] for item in play(stage, "list", place="EXPECTED")["items"]]
+    assert shop["place"]
+
+
+def test_the_clock_moves_only_when_it_is_told_to(stage) -> None:
+    before = play(stage, "now")["ms"]
+    assert play(stage, "now")["ms"] == before
+    play(stage, "advance", minutes=9)
+    assert play(stage, "now")["ms"] == before + 9 * 60_000
+
+
+def test_a_step_that_does_not_exist_or_goes_wrong_says_so(stage) -> None:
+    def refused(name):
+        return httpx2.post(f"{stage[STEPS]}/{name}", json={}, timeout=60)
+
+    assert refused("nothing").status_code == 404
+    early = refused("ready")
+    assert early.status_code == 500
+    assert "ask for `phone` first" in early.text

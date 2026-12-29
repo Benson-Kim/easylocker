@@ -13,6 +13,7 @@ from app.features.access_grants.wiring import (
 )
 from app.features.buyers.wiring import BuyerPartners
 from app.features.capacity.wiring import capacity_commands
+from app.features.counter.wiring import CounterPeers
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.wiring import DeviceRegistry
 from app.features.identity.ports import Codes
@@ -23,6 +24,7 @@ from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
+from app.features.visits.wiring import VisitPartners
 from app.partners.booking import BookableQuotes
 from app.partners.buyers import (
     CodesForBuyers,
@@ -33,6 +35,13 @@ from app.partners.buyers import (
     ParcelsOfBuyers,
     PaymentsToSellers,
     RefusedParcels,
+)
+from app.partners.counter import (
+    CasesOfStaff,
+    ParcelsOnTheList,
+    ParcelsOnTheShelf,
+    PlacesOfShops,
+    SearchesOfStaff,
 )
 from app.partners.custody import ParcelFacts, ParcelsForCustody
 from app.partners.devices import (
@@ -71,8 +80,10 @@ from app.partners.places import (
     OccupiedPlaces,
     OutagesOfPlaces,
 )
+from app.partners.refusals import AnswersOfRecipients, DenialsOfBuyers, DoubtsAboutRefusals
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
+from app.partners.visits import DoorsOfParcels, KeptVisits, TriesOfParcels
 from app.partners.watching import LockedCodes, WatchedParcels, WatchedRiders
 from app.shared.keys import KeyRing
 from app.shared.settings import CodeSettings
@@ -97,6 +108,8 @@ PARCEL_PARTNERS = ParcelPartners(
     visit_rules=VisitsFromSettings,
     arrivals=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     outages=OutagesOfPlaces,
+    refusals=AnswersOfRecipients,
+    doubts=DoubtsAboutRefusals,
     more_time=MoreTimeAtPlaces,
 )
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
@@ -109,8 +122,10 @@ PARCEL_FACTS = ParcelFacts(
     sites=lambda session: NoCompartments(),
     approvals=ApprovedCustody,
     visits=VisitsFromSettings,
+    kept_visits=KeptVisits,
     return_legs=PricedReturns,
 )
+VISIT_PARTNERS = VisitPartners(parcels=TriesOfParcels, doors=DoorsOfParcels)
 
 
 def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
@@ -137,12 +152,24 @@ def grant_tools_from_settings() -> AccessGrantTools:
 CUSTODY_PARTNERS = custody_partners(grant_tools_from_settings)
 
 
+def counter_peers(custody: CustodyPartners) -> CounterPeers:
+    return CounterPeers(
+        shops=PlacesOfShops,
+        listed=ParcelsOnTheList,
+        searches=SearchesOfStaff,
+        parcels=ParcelsOnTheShelf,
+        cases=lambda uow: CasesOfStaff(uow, custody),
+    )
+
+
 def buyer_partners(
     tools: Callable[[], AccessGrantTools], messages: MessagePartners
 ) -> BuyerPartners:
+    custody = custody_partners(tools)
     return BuyerPartners(
         seen=ParcelsOfBuyers,
         codes=lambda uow: CodesForBuyers(uow, tools()),
+        denials=lambda uow: DenialsOfBuyers(uow, custody),
         refuses=RefusedParcels,
         tells=NewsForRecipients,
         chooses=lambda uow: MessagesOfRecipients(uow, messages),

@@ -159,11 +159,12 @@ class Sending:
         rules: MessageRules,
         now: datetime,
     ) -> tuple[Attempt, Secret]:
-        said = {**message.fields, **standing.fields}
+        said = {**message.fields, **standing.fields, **standing.names}
         if standing.code is not None:
             said["code"] = standing.code.reveal()
         rendered = render(message.kind, message.language, said, rules.zone, standing.numbers)
-        message.write(rendered.version, None if message.holds_a_code else rendered.text)
+        is_kept = not (message.holds_a_code or standing.names)
+        message.write(rendered.version, rendered.text if is_kept else None)
         whole = [str(parcel_id) for parcel_id in rendered.given_whole]
         warned = [str(parcel_id) for parcel_id in rendered.warned]
         message.fields = {

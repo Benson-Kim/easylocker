@@ -268,6 +268,8 @@ const waiting = {
   accepted_at: null,
   missed: null,
   refusal: null,
+  refusal_in_doubt: false,
+  object_until: null,
   refused_early_at: null,
   steps: [
     {
@@ -891,5 +893,64 @@ describe("a parcel whose seller asked for no names", () => {
     expect(html).toMatch(/1,500/);
     expect(html).toContain("The staff show it to you at the shop");
     expect(html).not.toContain("We do not know where");
+  });
+});
+
+describe("a refusal that somebody else wrote down", () => {
+  const refusal = { at: "2025-12-31T10:50:00Z", reason: "NOT_ORDERED", by_themselves: false };
+  const step = (kind: string, at: string) => ({ kind, at, spot: null, is_confirmed: true });
+  const refusedAt = step("REFUSED", refusal.at);
+  const DENY = 'value="deny"';
+
+  test.each([
+    ["was only written down", {}, [], "We were told that you do not want your parcel", true],
+    ["nobody could show", { refusal_in_doubt: true }, [], "We are checking whether you", true],
+    [
+      "they denied",
+      { refusal_in_doubt: true },
+      [step("REFUSAL_DENIED", "2025-12-31T11:00:00Z")],
+      "You said that you did not refuse it",
+      false,
+    ],
+    [
+      "is true after all",
+      {},
+      [
+        step("REFUSAL_TRUE", "2025-12-31T11:03:00Z"),
+        step("REFUSAL_DENIED", "2025-12-31T11:00:00Z"),
+      ],
+      "We checked: this parcel was refused",
+      false,
+    ],
+    [
+      "came again after an earlier one was denied",
+      {},
+      [refusedAt, step("REFUSAL_DENIED", "2025-12-31T10:00:00Z")],
+      "We were told that you do not want your parcel",
+      true,
+    ],
+  ])("that %s", async (_, more, steps, title, mayDeny) => {
+    const { html } = await see("parcel", { refusal, ...more, steps: [...steps, refusedAt] });
+    expect(heading(html)).toContain(title);
+    expect(html.includes(DENY)).toBe(mayDeny);
+  });
+
+  test("says until when they can object", async () => {
+    const { html } = await see("parcel", { refusal, object_until: "2025-12-31T12:00:00Z" });
+    expect(html).toContain("15:00");
+  });
+
+  test("is denied with one press, also from a link", async () => {
+    const { answer, send } = await visit(
+      "parcel",
+      {
+        "GET /my-parcel": () => Response.json({ standing: "reader" }),
+        "POST /my-parcel/not-refused": () => Response.json({ done: true }),
+      },
+      { cookie: open, fields: { do: "deny", key: "key-1" } },
+    );
+    expect(answer.headers.get("location")).toBe("/my-parcel/parcel");
+    const write = send.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(new Headers(write?.[1]?.headers).get("idempotency-key")).toBe("key-1");
   });
 });

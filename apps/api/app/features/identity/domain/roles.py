@@ -105,6 +105,7 @@ RULES = MappingProxyType(
             Permission.STAFF_APPROVE,
             Permission.USERS_MANAGE,
             Permission.USERS_READ,
+            Permission.VISITS_READ,
         ),
         Role.SUPPORT: _staff(
             Permission.ACCESS_GRANTS_MANAGE,
@@ -124,6 +125,8 @@ RULES = MappingProxyType(
             Permission.PARCELS_RETURN,
             Permission.PAY_ON_DELIVERY_SETTLE,
             Permission.USERS_READ,
+            Permission.VISITS_DECIDE,
+            Permission.VISITS_READ,
         ),
         Role.FINANCE: _staff(
             Permission.CLAIMS_READ,
@@ -134,6 +137,7 @@ RULES = MappingProxyType(
             Permission.PAYMENTS_READ,
             Permission.REFUNDS_READ,
             Permission.STATEMENTS_READ,
+            Permission.VISITS_READ,
         ),
         Role.MAINTENANCE: _staff(
             Permission.LOCATIONS_MAINTAIN,
@@ -158,6 +162,7 @@ RULES = MappingProxyType(
             Permission.SELLER_MONEY_READ,
             Permission.USERS_MANAGE,
             Permission.USERS_READ,
+            Permission.VISITS_READ,
         ),
         Role.SELLER_STAFF: _member(
             {OrganisationKind.SELLER},
@@ -171,6 +176,7 @@ RULES = MappingProxyType(
             Permission.PAY_ON_DELIVERY_ANSWER,
             Permission.RECIPIENTS_MANAGE,
             Permission.RECIPIENTS_READ,
+            Permission.VISITS_READ,
         ),
         Role.CARRIER_DISPATCHER: _member(
             {OrganisationKind.CARRIER},
@@ -183,11 +189,13 @@ RULES = MappingProxyType(
             Permission.RATE_CARDS_READ,
             Permission.RIDERS_READ,
             Permission.VEHICLES_READ,
+            Permission.VISITS_READ,
         ),
         Role.RIDER: _member(
             {OrganisationKind.SELLER, OrganisationKind.CARRIER, OrganisationKind.OPERATOR},
             Permission.DEVICES_PAIR,
             Permission.NOTIFICATIONS_READ,
+            Permission.VISITS_READ,
         ),
         Role.POINT_STAFF: _member(
             {OrganisationKind.POINT_HOST},

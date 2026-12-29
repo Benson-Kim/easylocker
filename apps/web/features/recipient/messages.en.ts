@@ -566,6 +566,7 @@ export const messagesEn = {
   "real.kind.REFUSED": "We were told that you refused it.",
   "real.kind.NOT_SENT": "You refused it, so it is not sent.",
   "real.kind.OTHER_COLLECTOR": "You let somebody else collect it.",
+  "real.kind.TAKEN": "Somebody else collected it.",
   "real.kind.PHONE_CHECK": "6 digits to type on our page. It is not the code to collect.",
   "real.kind.SHOP_OUT": "The shop cannot give out parcels for now.",
   "real.kind.CODE_LOCKED": "Your code is locked.",
@@ -880,10 +881,12 @@ export const messagesEn = {
   "someone.needs": "What this person needs",
   "someone.needsName": "What {name} needs",
   "someone.needs.id": "Their own ID",
-  "someone.needs.id.note": "The staff may ask to see it. We do not keep a copy or its number",
+  "someone.needs.id.note":
+    "The staff see the name you write here, and may ask for the ID. Nobody keeps a copy or its number",
   "someone.needs.digits.note": "You tell them",
   "someone.needs.code.note": "Send it only to them. Whoever has it can collect the parcel",
-  "someone.still": "This works at a shop with staff. You can still collect it yourself.",
+  "someone.still":
+    "This works at a shop with staff. You can still collect it yourself. We SMS you when somebody else has taken it.",
   "someone.allowed": "{name} may collect your parcel",
   "someone.allowed.body": "From {shop}, until {when}.",
   "someone.change": "Change the name",

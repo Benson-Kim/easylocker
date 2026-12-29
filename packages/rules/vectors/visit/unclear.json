@@ -1,0 +1,407 @@
+{
+  "format_version": 1,
+  "description": "A person looks at it, and sees everything that is missing.",
+  "rule": "judge_visit",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "a millisecond too short",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 479999,
+          "calls": 3,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["WAIT"]
+      }
+    },
+    {
+      "name": "one call too few",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 480000,
+          "calls": 2,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["CALLS"]
+      }
+    },
+    {
+      "name": "one metre too far",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 480000,
+          "calls": 3,
+          "has_number": true,
+          "distance_m": 311,
+          "accuracy_m": 10
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["FAR"]
+      }
+    },
+    {
+      "name": "everything",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": 9000,
+          "accuracy_m": 10
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["WAIT", "CALLS", "FAR"]
+      }
+    },
+    {
+      "name": "nobody said how long",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": null,
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["NOT_SAID"]
+      }
+    },
+    {
+      "name": "not found and never called",
+      "input": {
+        "reason": "NOT_FOUND",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["CALLS"]
+      }
+    },
+    {
+      "name": "not found, from an app that says no more",
+      "input": {
+        "reason": "NOT_FOUND",
+        "facts": null,
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["NOT_SAID"]
+      }
+    },
+    {
+      "name": "closed and never called",
+      "input": {
+        "reason": "CLOSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["CALLS"]
+      }
+    },
+    {
+      "name": "closed, seen from far away",
+      "input": {
+        "reason": "CLOSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 1,
+          "has_number": true,
+          "distance_m": 2000,
+          "accuracy_m": 20
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["FAR"]
+      }
+    },
+    {
+      "name": "closed, from an app that says no more",
+      "input": {
+        "reason": "CLOSED",
+        "facts": null,
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["NOT_SAID"]
+      }
+    },
+    {
+      "name": "refused by somebody far away",
+      "input": {
+        "reason": "REFUSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": 2000,
+          "accuracy_m": 20,
+          "met": true
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["FAR"]
+      }
+    },
+    {
+      "name": "refused, from an app that cannot say how",
+      "input": {
+        "reason": "REFUSED",
+        "facts": null,
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["NOT_SAID"]
+      }
+    },
+    {
+      "name": "refused by a recipient that the rider neither met nor called",
+      "input": {
+        "reason": "REFUSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": 10,
+          "accuracy_m": 5,
+          "met": false
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["CALLS"]
+      }
+    },
+    {
+      "name": "refused on the phone and far away",
+      "input": {
+        "reason": "REFUSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 2,
+          "has_number": true,
+          "distance_m": 2000,
+          "accuracy_m": 5,
+          "met": false
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["FAR"]
+      }
+    },
+    {
+      "name": "nobody ever said that they paid",
+      "input": {
+        "reason": "PAYMENT_NOT_ANSWERED",
+        "facts": {
+          "waited_ms": 900000,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["NO_CLAIM"]
+      }
+    },
+    {
+      "name": "did not wait for the seller",
+      "input": {
+        "reason": "PAYMENT_NOT_ANSWERED",
+        "facts": {
+          "waited_ms": 899999,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": true,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["WAIT"]
+      }
+    },
+    {
+      "name": "a claim from an app that says no more",
+      "input": {
+        "reason": "PAYMENT_NOT_ANSWERED",
+        "facts": null,
+        "said_paid": true,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["NOT_SAID"]
+      }
+    },
+    {
+      "name": "neither a claim nor a word",
+      "input": {
+        "reason": "PAYMENT_NOT_ANSWERED",
+        "facts": null,
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["NO_CLAIM", "NOT_SAID"]
+      }
+    }
+  ]
+}

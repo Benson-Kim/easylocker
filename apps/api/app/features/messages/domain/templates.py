@@ -374,15 +374,46 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         ),
         Kind.REFUSED: _t(
             [
-                "{shop}: we were told that you refused parcel {parcel}, so it goes back.",
+                "{shop}: we were told that you refused parcel {parcel}.",
+                Piece(
+                    " You did not? Call {help} by {call_by}, or it goes back.", only_with="call_by"
+                ),
+                Piece(" You did not? Call {help}. It stays until we know.", only_with="call"),
+                Piece(
+                    " It goes back. You did not refuse it? Call {help} now.", only_with="call_now"
+                ),
+                Piece(
+                    " You did not? Say so on its page by {page_by}, or it goes back.",
+                    only_with="page_by",
+                ),
+                Piece(
+                    " You did not? Say so on its page. It stays until we know.", only_with="page"
+                ),
+                Piece(
+                    " It goes back. You did not refuse it? Say so on its page now.",
+                    only_with="page_now",
+                ),
                 Piece(" You owe us nothing.", 1),
-                Piece(" You did not refuse it? Call {help} now.", 2),
             ],
             [
-                "{shop}: tumeambiwa umekataa kifurushi {parcel}, kwa hivyo kinarudi.",
+                "{shop}: tumeambiwa umekataa kifurushi {parcel}.",
+                Piece(
+                    " Hukukataa? Piga {help} kabla ya {call_by}, la sivyo kinarudi.",
+                    only_with="call_by",
+                ),
+                Piece(" Hukukataa? Piga {help}. Kinabaki hadi tujue.", only_with="call"),
+                Piece(" Kinarudi. Hukukataa? Piga {help} sasa.", only_with="call_now"),
+                Piece(
+                    " Hukukataa? Sema kwenye ukurasa wake kabla ya {page_by}, la sivyo kinarudi.",
+                    only_with="page_by",
+                ),
+                Piece(
+                    " Hukukataa? Sema kwenye ukurasa wake. Kinabaki hadi tujue.", only_with="page"
+                ),
+                Piece(" Kinarudi. Hukukataa? Sema kwenye ukurasa wake sasa.", only_with="page_now"),
                 Piece(" Hudaiwi chochote na sisi.", 1),
-                Piece(" Hukukikataa? Piga {help} sasa.", 2),
             ],
+            version=2,
         ),
         Kind.PUT_BACK: _t(
             [
@@ -461,6 +492,28 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 _NOT_YOU_SW,
             ],
         ),
+        Kind.TAKEN_BY_ANOTHER: _t(
+            [
+                "{shop}: ",
+                Piece("{collector}", only_with="collector"),
+                Piece("somebody with your code", only_without="collector"),
+                " collected parcel {parcel}, {at}",
+                Piece(", as you allowed.", only_with="collector"),
+                Piece(", not the one you named.", only_with="another"),
+                Piece(".", only_with="unnamed"),
+                Piece(" Not right? Call {help}", 1),
+            ],
+            [
+                "{shop}: ",
+                Piece("{collector}", only_with="collector"),
+                Piece("mtu mwenye msimbo wako", only_without="collector"),
+                " amechukua kifurushi {parcel}, {at}",
+                Piece(", kama ulivyoruhusu.", only_with="collector"),
+                Piece(", siye uliyemtaja.", only_with="another"),
+                Piece(".", only_with="unnamed"),
+                Piece(" Si sawa? Piga {help}", 1),
+            ],
+        ),
         Kind.DO_NOT_SEND: _t(
             [
                 "EasyLocker: the buyer refused parcel {parcel} before it left you.",
@@ -473,15 +526,32 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         ),
         Kind.REFUSED_BY_BUYER: _t(
             [
-                "EasyLocker: the buyer did not take parcel {parcel}: {reason}.",
-                " It comes back to you.",
-                Piece(" We write when you need a code.", 1),
+                Piece(
+                    "EasyLocker: the buyer did not take parcel {parcel}: {reason}.",
+                    only_without="doubt",
+                ),
+                Piece(" It comes back to you, unless they object.", only_without="doubt"),
+                Piece(
+                    "EasyLocker: we were told that the buyer did not take parcel {parcel}.",
+                    only_with="doubt",
+                ),
+                Piece(" We are not sure, so we ask them first.", only_with="doubt"),
+                Piece(" We write when you need a code.", 1, only_without="doubt"),
             ],
             [
-                "EasyLocker: mnunuzi hakuchukua kifurushi {parcel}: {reason}.",
-                " Kinarudi kwako.",
-                Piece(" Tutakuandikia ukihitaji msimbo.", 1),
+                Piece(
+                    "EasyLocker: mnunuzi hakuchukua kifurushi {parcel}: {reason}.",
+                    only_without="doubt",
+                ),
+                Piece(" Kinarudi kwako, asipopinga.", only_without="doubt"),
+                Piece(
+                    "EasyLocker: tumeambiwa mnunuzi hakuchukua kifurushi {parcel}.",
+                    only_with="doubt",
+                ),
+                Piece(" Hatuna uhakika, tunamwuliza kwanza.", only_with="doubt"),
+                Piece(" Tutakuandikia ukihitaji msimbo.", 1, only_without="doubt"),
             ],
+            version=2,
         ),
         Kind.CODE_FOR_PICK_UP: _t(
             [

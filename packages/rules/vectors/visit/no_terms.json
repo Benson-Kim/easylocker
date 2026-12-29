@@ -1,0 +1,56 @@
+{
+  "format_version": 1,
+  "description": "A country can ask for less.",
+  "rule": "judge_visit",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "no calls asked",
+      "input": {
+        "reason": "CLOSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 0,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "no wait asked",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 3,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 0,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    }
+  ]
+}

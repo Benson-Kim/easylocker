@@ -574,6 +574,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "real.kind.REFUSED": "Tuliambiwa umekikataa.",
   "real.kind.NOT_SENT": "Umekikataa, kwa hivyo hakitumwi.",
   "real.kind.OTHER_COLLECTOR": "Umemruhusu mtu mwingine kukichukua.",
+  "real.kind.TAKEN": "Mtu mwingine amekichukua.",
   "real.kind.PHONE_CHECK": "Tarakimu 6 za kuandika kwenye ukurasa wetu. Si msimbo wa kuchukua.",
   "real.kind.SHOP_OUT": "Duka haliwezi kutoa vifurushi kwa sasa.",
   "real.kind.CODE_LOCKED": "Msimbo wako umefungwa.",
@@ -892,10 +893,12 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "someone.needs": "Anachohitaji mtu huyu",
   "someone.needsName": "Anachohitaji {name}",
   "someone.needs.id": "Kitambulisho chake",
-  "someone.needs.id.note": "Mhudumu anaweza kuomba kukiona. Hatuhifadhi nakala wala nambari yake",
+  "someone.needs.id.note":
+    "Mhudumu anaona jina unaloandika hapa, na anaweza kuomba kitambulisho. Hakuna anayehifadhi nakala wala nambari yake",
   "someone.needs.digits.note": "Wewe unamwambia",
   "someone.needs.code.note": "Mtumie yeye tu. Aliye nao anaweza kuchukua kifurushi",
-  "someone.still": "Hii inafanya kazi kwenye duka lenye mhudumu. Bado unaweza kukichukua mwenyewe.",
+  "someone.still":
+    "Hii inafanya kazi kwenye duka lenye mhudumu. Bado unaweza kukichukua mwenyewe. Tutakutumia SMS mtu mwingine akikichukua.",
   "someone.allowed": "{name} anaweza kuchukua kifurushi chako",
   "someone.allowed.body": "Kutoka {shop}, hadi {when}.",
   "someone.change": "Badilisha jina",

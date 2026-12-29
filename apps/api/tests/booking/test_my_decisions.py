@@ -381,6 +381,22 @@ def test_at_the_shop_it_is_the_same_refusal_as_one_said_there(
     assert done(opened.send("GET", "/code"))["kind"] == "ready"
 
 
+def test_what_the_shop_wrote_can_be_said_by_themselves_and_then_nobody_waits(
+    trip, post, waiting, holder
+) -> None:
+    fields = {"parcel_id": waiting, "reason": "NOT_ORDERED"}
+    trip.shop.device.record_unchecked("RECIPIENT_REFUSED", fields)
+    trip.shop.sync()
+    opened = holder(waiting)
+    assert page(opened)["refusal"]["by_themselves"] is False
+    assert refusal(trip.ask_back(waiting)) == (409, "buyer_may_object")
+    for _ in range(2):
+        done(opened.send("POST", "/refuse", {"reason": "CHANGED_MIND"}))
+    assert page(opened)["refusal"]["by_themselves"] is True
+    done(trip.ask_back(waiting))
+    done(opened.send("POST", "/refuse", {"reason": "CHANGED_MIND"}))
+
+
 def test_somebody_else_is_named_and_the_phone_hears_of_it(post, waiting, holder, query) -> None:
     opened = holder(waiting, "other_collector")
     post.clear()

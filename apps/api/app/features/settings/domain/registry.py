@@ -47,6 +47,7 @@ TWO_PEOPLE_DECIDE = (
     "sellers.max_declared_value",
     "sellers.staffed_first_parcels",
     "staff.",
+    "visits.",
     "watch.",
 )
 
@@ -66,10 +67,10 @@ class SettingKey(Generic[T]):
     @property
     def needs_two(self) -> bool:
         """These say when a second person is needed, how hard a code is to guess, who may come in
-        and how much they see. Others move money or say how much is paid for a lost parcel, and
-        when somebody looks for a parcel or a rider that is not heard of, or hears that one is late.
-        One is the number that worried people call. Whoever could change one alone could take
-        something and see to it that nobody asks."""
+        and how much they see. Others move money, say what a rider is paid for or how
+        much is paid for a lost parcel, and when somebody looks for a parcel or a rider that is not
+        heard of, or hears that one is late. One is the number that worried people call. Whoever
+        could change one alone could take something and see to it that nobody asks."""
         return self.name.startswith(TWO_PEOPLE_DECIDE)
 
     def parse(self, raw: Any) -> T:
@@ -142,6 +143,13 @@ CUSTODY_PAPER_MAX_AGE_DAYS = SettingKey(
     "How old the time written on paper may be when it is keyed in.",
     WholeNumber(1, 60),
     7,
+    in_use=True,
+)
+CUSTODY_POSITION_DAYS = SettingKey(
+    "custody.position_days",
+    "How long the exact position of a hand-off or a visit is kept. Its time and its area stay.",
+    WholeNumber(1, 365),
+    90,
     in_use=True,
 )
 CUSTODY_PENDING_WINDOW_HOURS = SettingKey(
@@ -520,6 +528,48 @@ DEVICES_HEAR_WITHIN_HOURS = SettingKey(
     24,
     in_use=True,
 )
+VISITS_WAIT_MINUTES = SettingKey(
+    "visits.wait_minutes",
+    "How long a rider waits at a door before nobody was there. A shorter wait is looked at by a"
+    " person before it is paid.",
+    WholeNumber(0, 60),
+    8,
+    in_use=True,
+)
+VISITS_CALLS = SettingKey(
+    "visits.calls",
+    "How often a rider who was given a number calls before nobody was there.",
+    WholeNumber(0, 10),
+    3,
+    in_use=True,
+)
+VISITS_NEAR_METRES = SettingKey(
+    "visits.near_metres",
+    "How far from the place on the map a rider can be and still have been there.",
+    WholeNumber(50, 10_000),
+    300,
+    in_use=True,
+)
+VISITS_ONE_STOP_METRES = SettingKey(
+    "visits.one_stop_metres",
+    "How close two places are to be one stop of a rider, which is paid once.",
+    WholeNumber(0, 1_000),
+    50,
+    in_use=True,
+)
+VISITS_ONE_STOP_MINUTES = SettingKey(
+    "visits.one_stop_minutes",
+    "The longest pause between two parcels at one place that still makes them one stop.",
+    WholeNumber(0, 240),
+    30,
+    in_use=True,
+)
+VISITS_FURTHER_PARCEL_ADDITION = SettingKey(
+    "visits.further_parcel_addition",
+    "What a rider gets on top for each further parcel of a stop that is paid once.",
+    Amount(),
+    "0.00",
+)
 WATCH_LATE_HOURS = SettingKey(
     "watch.late_hours",
     "How long after the expected hand-off a parcel with a rider becomes a task.",
@@ -705,6 +755,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     CUSTODY_DECIDE_WITHIN_HOURS,
     CUSTODY_GAP_ALERT_HOURS,
     CUSTODY_PAPER_MAX_AGE_DAYS,
+    CUSTODY_POSITION_DAYS,
     CUSTODY_PENDING_WINDOW_HOURS,
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
     PICKUP_LOCKER_WINDOW_HOURS,
@@ -728,6 +779,12 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     RIDERS_CALL_WITHIN_MINUTES,
     RIDERS_EMERGENCY_NUMBER,
     RIDERS_EXPECTED_HAND_OFF_HOURS,
+    VISITS_WAIT_MINUTES,
+    VISITS_CALLS,
+    VISITS_NEAR_METRES,
+    VISITS_ONE_STOP_METRES,
+    VISITS_ONE_STOP_MINUTES,
+    VISITS_FURTHER_PARCEL_ADDITION,
     WATCH_LATE_HOURS,
     WATCH_AT_HUB_HOURS,
     WATCH_EXPIRED_HOURS,

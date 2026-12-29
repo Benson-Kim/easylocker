@@ -133,6 +133,24 @@ export class GrantVault {
     });
   }
 
+  /** How many wrong codes this phone will still take for a grant. Null when it holds none. */
+  triesLeft(grantId: string): Promise<number | null> {
+    return this.options.store.transaction(async (tx) => {
+      const grant = (await readGrant(tx, grantId))?.grant ?? null;
+      if (grant === null) return null;
+      const codes = await readState<VerifierState>(tx, "codes");
+      const { failedAttempts = 0 } = codes?.uses[grantId] ?? {};
+      return Math.max(0, grant.attempt_limit - failedAttempts);
+    });
+  }
+
+  /** The number of the last message applied, which the server is told when the phone asks again. */
+  heldThrough(): Promise<number> {
+    return this.options.store.transaction(
+      async (tx) => (await readState<GrantFeed>(tx, "grant_feed"))?.batchSequence ?? 0,
+    );
+  }
+
   /** Delete grants that expired before the given server time, with their attempt counts. */
   forget(expiredBeforeMs: number): Promise<void> {
     return this.options.store.transaction(async (tx) => {

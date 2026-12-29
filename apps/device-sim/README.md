@@ -71,7 +71,7 @@ An entry that breaks any of this is stored as it came and `QUARANTINED` as `MALF
 
 **Payloads**
 
-Custody kinds have `parcel_id`, `leg_id`, `from_holder`, `to_holder`, `handover_id`, `grant_id`, `position`, `distance_to_place_m` and `evidence_refs`. `DEPOSIT` adds `door`, `PUT_BACK` adds `item_inside`, `TAKE_CUSTODY` adds `approval_id` and `reason` (the server also reads the earlier form, with exactly two different `approver_ids` in place of `approval_id`), `MANUAL` adds `keyed_by`, `paper_code` and `stated_at_ms`. The schemas are in `payloads.py`.
+Custody kinds have `parcel_id`, `leg_id`, `from_holder`, `to_holder`, `handover_id`, `grant_id`, `position_hash`, `distance_to_place_m` and `evidence_refs`. The position itself and its salt are in `positions` of the batch, outside the event, so that they can be deleted (`packages/rules/vectors/position`). The last release signs `position` in place of `position_hash`; the server still reads it. `DEPOSIT` adds `door`, `PUT_BACK` adds `item_inside`, `TAKE_CUSTODY` adds `approval_id` and `reason` (the server also reads the earlier form, with exactly two different `approver_ids` in place of `approval_id`), `MANUAL` adds `keyed_by`, `paper_code` and `stated_at_ms`. The schemas are in `payloads.py`.
 
 **Batch and answer**
 

@@ -6,6 +6,8 @@ from app.features.parcels.ports import (
     ParcelRepository,
     PaymentStandings,
     PutBackParcel,
+    RefusalAnswers,
+    RefusalDoubts,
     RefusedParcel,
     ReturnLegs,
     ReturnNotPricedError,
@@ -18,7 +20,8 @@ ANY_ATTEMPTS = 1
 
 
 class SendingRefusedBack:
-    """A refused parcel goes home without anybody asking for it."""
+    """A refused parcel goes home without anybody asking for it, once its recipient was told and had
+    the time to object. When they could not be told, silence is no answer."""
 
     def __init__(
         self,
@@ -26,12 +29,16 @@ class SendingRefusedBack:
         parcels: ParcelRepository,
         payments: PaymentStandings,
         return_legs: ReturnLegs,
+        answers: RefusalAnswers,
+        doubts: RefusalDoubts,
         journal: ParcelJournal,
     ) -> None:
         self._context = context
         self._parcels = parcels
         self._payments = payments
         self._return_legs = return_legs
+        self._answers = answers
+        self._doubts = doubts
         self._journal = journal
 
     def send_back(self, parcel_id: UUID) -> bool:
@@ -42,9 +49,17 @@ class SendingRefusedBack:
         if parcel is None or parcel.record.route.open_return_leg is not None:
             return False
         refusal = parcel.record.door_refusal
-        if refusal is None or refusal.reason is None:
+        if refusal is None or refusal.reason is None or refusal.in_doubt:
             return False
-        if self._payments.waits_for_answer(parcel_id):
+        answer = "AGREED"
+        if not refusal.by_recipient:
+            answer = self._answers.of(parcel_id, refusal.refused_at).answer
+        if answer == "NOT_TOLD":
+            parcel.doubt_refusal("NOT_TOLD", self._context.now())
+            self._parcels.save(parcel)
+            self._journal.record("parcel.refusal_answered", parcel)
+            self._doubts.ask_a_person(parcel_id)
+        if answer != "AGREED" or self._payments.waits_for_answer(parcel_id):
             return False
         try:
             leg = self._return_legs.plan(parcel.record)
@@ -69,6 +84,7 @@ def refused_notice(parcels: ParcelRepository, parcel_id: UUID) -> RefusedParcel 
         record.tracking_number.value,
         Secret(record.recipient.phone.e164),
         refusal.reason,
+        in_doubt=refusal.in_doubt,
     )
 
 

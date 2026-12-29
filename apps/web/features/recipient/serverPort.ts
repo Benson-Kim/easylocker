@@ -265,6 +265,7 @@ export function serverPort(tools: ServerTools) {
     parcel: async () => parcelFrom(await read<ParcelAnswer>("/parcel")),
     collection: async () => collectionFrom(await read<ParcelAnswer>("/parcel")),
     acceptParcel: (key) => press("/accept", key),
+    denyRefusal: (key) => press("/not-refused", key),
     code: async () => codeFrom(await read<CodeAnswer>("/code")),
     sendCode: (key) => press("/code", key),
   };

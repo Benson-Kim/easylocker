@@ -127,7 +127,7 @@ const refusal = (
   at: at("12-31 13:40"),
   kind,
   objectUntil,
-  mayDeny: kind === "told",
+  mayDeny: kind === "told" || kind === "doubt",
 });
 
 const UNNAMED = { seller: null, contents: null } as const;

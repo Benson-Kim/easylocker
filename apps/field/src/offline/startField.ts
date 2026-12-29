@@ -1,3 +1,4 @@
+import { countUnsent, readLogOwner } from "./eventLog";
 import { FieldCore } from "./fieldCore";
 import { type PairingParts, readPairing } from "./pairing";
 import { type DeviceKey, readMarker } from "./pairingMarker";
@@ -10,7 +11,6 @@ import type {
   TextFile,
   Timer,
 } from "./ports";
-import { RetiredOutbox } from "./retiredOutbox";
 import { DEFAULT_SETTINGS, type FieldSettings } from "./settings";
 import type { LockedReason, StoreOpening } from "./storage/openStore";
 
@@ -30,13 +30,12 @@ export interface StartOptions {
 export type FieldStart =
   | { readonly state: "READY"; readonly core: FieldCore }
   | { readonly state: "NOT_PAIRED"; readonly pairing: PairingParts }
-  /** The keys are gone and the log is not. Send what is signed, then pair as a new device. */
+  /** The keys are gone and the log is not. Pairing as a new device sets its unsent part aside. */
   | {
       readonly state: "PAIR_AGAIN";
       readonly previous: DeviceKey | null;
       /** Null when the log is gone too, so nobody can tell. */
       readonly unsentEvents: number | null;
-      readonly outbox: RetiredOutbox | null;
       readonly pairing: PairingParts;
     }
   /** The log is on the phone and cannot be opened. Nothing here may be deleted or replaced. */
@@ -66,9 +65,10 @@ export async function startField(options: StartOptions): Promise<FieldStart> {
     case "NEVER_PAIRED":
       return { state: "NOT_PAIRED", pairing };
     case "LOST": {
-      const outbox = await RetiredOutbox.open({ ...options, store, settings });
-      const unsentEvents = (await outbox?.unsentEvents()) ?? null;
-      return { state: "PAIR_AGAIN", previous: found.previous, unsentEvents, outbox, pairing };
+      const unsentEvents = await store.transaction(async (tx) =>
+        (await readLogOwner(tx)) === null ? null : countUnsent(tx),
+      );
+      return { state: "PAIR_AGAIN", previous: found.previous, unsentEvents, pairing };
     }
   }
 }
