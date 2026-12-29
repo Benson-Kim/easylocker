@@ -1,5 +1,7 @@
 "use client";
 
+import "../../../lib/i18n/holders";
+
 import { useMemo } from "react";
 
 import { Find } from "../../find/Find";
@@ -125,6 +127,12 @@ const parcelStates = {
   approvedCode: { label: "demo.staff.approvedCode" },
   lostSame: { label: "demo.staff.lostSame" },
   takeInAsk: { label: "demo.staff.takeInAsk" },
+  sendBackCan: { label: "demo.staff.sendBackCan" },
+  sendBackAsk: { label: "demo.staff.sendBackAsk" },
+  sendBackPaid: { label: "demo.staff.sendBackPaid" },
+  sendBackDone: { label: "demo.staff.sendBackDone" },
+  sendBackAwaited: { label: "demo.staff.sendBackAwaited" },
+  sendBackNotYet: { label: "demo.staff.sendBackNotYet" },
   readOnly: { label: "demo.staff.readOnly" },
   notThere: { label: "demo.staff.notThere" },
   loading: { label: "demo.state.loading" },
@@ -151,6 +159,12 @@ const askTwo: readonly DemoAct[] = [
   { write: "Two messages were mixed up. Called back on the number of the booking." },
 ];
 
+const sendBack: readonly DemoAct[] = [
+  { press: "sendBack.open" },
+  { choose: "sendBack.reason.PLACE_CLOSES" },
+];
+const sentBack: readonly DemoAct[] = [...sendBack, { press: "sendBack.confirm" }];
+
 const acts: Partial<Record<ParcelState, readonly DemoAct[]>> = {
   numberShown: [{ press: "phone.show" }],
   againAsk: again,
@@ -164,8 +178,19 @@ const acts: Partial<Record<ParcelState, readonly DemoAct[]>> = {
   asked: [...askTwo, { press: "story.ask.confirm" }],
   approvedCode: newCode,
   lostSame: [...makeIt, { press: "staff.lost.look" }],
+  sendBackAsk: sendBack,
+  sendBackPaid: sendBack,
+  sendBackDone: sentBack,
+  sendBackAwaited: sentBack,
   takeInAsk: [{ press: "story.takeIn" }, { write: "The shop closed and the number is off." }],
 };
+
+const expired = {
+  ...parcel,
+  status: "EXPIRED",
+  pickupDeadline: DEMO_NOW - 5 * HOUR,
+  canRequestReturn: true,
+} as const;
 
 function shown(state: ParcelState): ParcelStory {
   const last = parcel.handoffs.at(-1);
@@ -221,6 +246,20 @@ function shown(state: ParcelState): ParcelStory {
       return { ...story, codes: null, problems: null };
     case "takeInAsk":
       return { ...story, parcel: { ...parcel, status: "RETURNING", pickupDeadline: null } };
+    case "sendBackCan":
+    case "sendBackAsk":
+    case "sendBackDone":
+    case "sendBackAwaited":
+      return { ...story, parcel: expired };
+    case "sendBackPaid":
+      return {
+        ...story,
+        parcel: {
+          ...expired,
+          payOnDelivery: { minor: 250_000, currency: "KES" },
+          payOnDeliveryStatus: "CONFIRMED",
+        },
+      };
     case "stale":
       return { ...story, asOf: DEMO_NOW - 3 * HOUR };
     default:
@@ -259,6 +298,15 @@ function parcelPort(state: ParcelState): StaffParcelPort {
           ],
           hasMore: false,
         },
+      };
+      return null;
+    },
+    sendBack: async () => {
+      await decisionIn(state, { sendBackAwaited: "answer_awaited" });
+      now = {
+        ...now,
+        version: 8,
+        parcel: { ...parcel, status: "RETURNING", pickupDeadline: null },
       };
       return null;
     },

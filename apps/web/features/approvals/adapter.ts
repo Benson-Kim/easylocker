@@ -2,11 +2,14 @@ import { parseTrackingNumber } from "@easylocker/rules";
 
 import type { ApiClient } from "../../lib/api/client";
 import { type PageQuery, type StaffApi, staffApi } from "../../lib/api/staffApi";
-import { manyParcels } from "../../lib/api/failure";
+import { ApiFailure, manyParcels } from "../../lib/api/failure";
+import type { Choice } from "../holders/port";
+import { ridersOf } from "../holders/riders";
 import type { ProblemsPort } from "../problems/port";
 import { parcelStory, type StoryReader } from "../staff-parcel/adapter";
 import type {
   ApprovalsPort,
+  CorrectionStep,
   Evidence,
   PlaceFacts,
   Request,
@@ -16,7 +19,9 @@ import type {
 } from "./port";
 
 const PAGE_SIZE = 50;
-const ABOUT = ["extra_code", "take_custody", "accept_hand_over"] as const;
+const ABOUT = ["extra_code", "take_custody", "accept_hand_over", "correct_holder"] as const;
+const MOST = 100;
+const LATELY = 30 * 24 * 60 * 60_000;
 
 type ApprovalDto = Awaited<ReturnType<StaffApi["approvals"]>>["items"][number];
 type OpeningDto = Awaited<ReturnType<StaffApi["openings"]>>["items"][number];
@@ -154,7 +159,7 @@ export function approvalsAdapter(
   api: ApiClient,
   reader: StoryReader,
   problems: Pick<ProblemsPort, "load">,
-  { seesStaff }: { seesStaff: boolean },
+  { seesStaff, organisationId }: { seesStaff: boolean; organisationId: string },
 ): ApprovalsPort {
   const staff = staffApi(api);
   const names = new Map<string, Promise<string | null>>();
@@ -213,6 +218,74 @@ export function approvalsAdapter(
       : null;
     return { kind: "problem", problem, story };
   }
+
+  async function ridersByName(ids: readonly string[], signal: AbortSignal): Promise<Choice[]> {
+    if (ids.length === 0) return [];
+    const riders = await orNull(ridersOf(api, organisationId, signal), signal);
+    return riders?.filter(({ id }) => ids.includes(id)) ?? [];
+  }
+
+  /** How often this colleague moved a parcel to somebody else by their word. */
+  async function askedLately({ askedBy }: Request, now: number, signal: AbortSignal) {
+    const page = await orNull(
+      staff.approvals({ kind: "correct_holder", limit: MOST }, signal),
+      signal,
+    );
+    return (
+      page?.items.filter(
+        (one) => one.requested_by === askedBy && now - Date.parse(one.created_at) < LATELY,
+      ).length ?? null
+    );
+  }
+
+  async function correctionOf(request: Request, signal: AbortSignal): Promise<Evidence> {
+    const found = await orNull(staff.correction(request.subjectId, signal), signal);
+    if (!found) return { kind: "unread" };
+    const from = { kind: found.from_kind, id: found.from_id };
+    const to = { kind: found.to_kind, id: found.to_id };
+    const riders = [from, to].filter(({ kind }) => kind === "RIDER").map(({ id }) => id);
+    let wait: ReturnType<typeof manyParcels> = null;
+    const [story, named, lately] = await Promise.all([
+      parcelStory(api, reader, found.parcel_id, signal).catch((error: unknown) => {
+        signal.throwIfAborted();
+        wait = manyParcels(error);
+        return null;
+      }),
+      ridersByName(riders, signal),
+      askedLately(request, Date.parse(found.as_of), signal),
+    ]);
+    const places = found.holders.map(({ id, name, area }) => ({
+      ...{ id, name, detail: area, phoneEnd: null },
+    }));
+    return {
+      kind: "correction",
+      story,
+      wait,
+      correction: {
+        ...{ id: found.id, version: found.version, from, to },
+        names: Object.fromEntries([...places, ...named].map((one) => [one.id, one])),
+        happenedAt: Date.parse(found.happened_at),
+        evidence: found.evidence,
+        hasAskedBuyer: found.recipient_agrees,
+        isMade: found.applied_at !== null,
+        askedLately: lately,
+      },
+    };
+  }
+
+  /** The agreement stands, whatever becomes of the record. So the words have to say both. */
+  const correct = (approvalId: string, { id, version }: CorrectionStep, key: string) =>
+    staff.applyCorrection(id, { version, approval_id: approvalId }, key).catch((error: unknown) => {
+      const renamed = {
+        movement_refused: "correction_refused",
+        holder_moved_on: "correction_moved",
+      } as const;
+      if (error instanceof ApiFailure && Object.hasOwn(renamed, error.problem.code)) {
+        const code = renamed[error.problem.code as keyof typeof renamed];
+        throw new ApiFailure({ ...error.problem, code }, error.at);
+      }
+      throw error;
+    });
 
   async function placeFacts(placeId: string, signal: AbortSignal): Promise<Evidence> {
     const [place, hours, terms] = await Promise.all([
@@ -273,6 +346,7 @@ export function approvalsAdapter(
     if (request.about === "open_place") return placeFacts(request.subjectId, signal);
     if (request.about === "unknownStep") return { kind: "notShown" };
     if (request.about === "accept_hand_over") return problemOfRequest(request, signal);
+    if (request.about === "correct_holder") return correctionOf(request, signal);
     if (request.about === "extra_code") return parcelOfCode(request, signal);
     const story = await orNull(parcelStory(api, reader, request.subjectId, signal), signal);
     return story ? { kind: "parcel", story } : { kind: "unread" };
@@ -336,7 +410,11 @@ export function approvalsAdapter(
         evidence: await shownEvidence(request, signal),
       });
     },
-    approve: (group, { id, version }, key) => calls[group].approve(id, { version }, key),
+    approve: async (group, { id, version, correction }, key) => {
+      const agreed = await calls[group].approve(id, { version }, key);
+      return correction ? correct(id, correction, `${key}-correct`) : agreed;
+    },
     decline: (group, { id, version }, key) => calls[group].decline(id, { version }, key),
+    correct,
   };
 }

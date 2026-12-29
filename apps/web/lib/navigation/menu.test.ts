@@ -26,7 +26,7 @@ describe("menu by role, in the order the boards draw it", () => {
         "organisation",
       ],
     ],
-    ["carrier_dispatcher", ["manifests", "parcels", "riders"], ["vehicles", "notifications"]],
+    ["carrier_dispatcher", ["manifests", "riders", "vehicles"], ["notifications"]],
     [
       "operations",
       ["problems", "parcels", "places"],
@@ -68,6 +68,7 @@ describe("menu rules", () => {
       expect(menuOf(role).all.filter((page) => closedPages.includes(page))).toEqual([]);
       expect(menuOf(role).all, role).not.toContain("manifests");
       expect(menuOf(role).all, role).not.toContain("riders");
+      expect(menuOf(role).all, role).not.toContain("returns");
     }
     expect(canOpen("devices", ["devices.read"])).toBe(false);
     expect(canOpen("devices", ["devices.read", "approvals.decide"])).toBe(true);

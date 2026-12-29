@@ -87,6 +87,7 @@ export const story: ParcelStory = {
   asOf: DEMO_NOW,
   version: 7,
   parcel,
+  destinationPlace: { id: demoId("7e0f3a11"), name: "Nakuru", area: "Nakuru" },
   codes: {
     items: [
       code,

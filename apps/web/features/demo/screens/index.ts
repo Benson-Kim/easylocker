@@ -28,6 +28,7 @@ import {
 import { problemScreen, problemsScreen } from "../staff/problems";
 import { sellerScreen, sellersScreen } from "../staff/sellers";
 import { noticesScreen } from "../staff/notices";
+import { correctHolderScreen, giveToRiderScreen } from "../staff/holders";
 import { askRoleScreen, peopleScreen, personScreen } from "../staff/people";
 import { settingScreen, settingsScreen } from "../staff/settings";
 import type { DemoScreen, DemoState } from "./types";
@@ -67,6 +68,8 @@ export const demoScreens = {
   device: deviceScreen,
   settings: settingsScreen,
   setting: settingScreen,
+  correctHolder: correctHolderScreen,
+  giveToRider: giveToRiderScreen,
   people: peopleScreen,
   person: personScreen,
   askRole: askRoleScreen,
@@ -115,6 +118,8 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/sellers$/, { id: "sellers" }],
   [/^\/sellers\/[^/]+$/, { id: "seller" }],
   [/^\/dashboard$/, { id: "dashboard" }],
+  [/^\/parcels\/[^/]+\/correct$/, { id: "correctHolder", isStaffOnly: true }],
+  [/^\/parcels\/[^/]+\/rider$/, { id: "giveToRider", isStaffOnly: true }],
   [/^\/parcels\/[^/]+$/, { id: "staffParcel", isStaffOnly: true }],
   [/^\/approvals$/, { id: "approvals" }],
   [/^\/approvals\/person\/[^/]+$/, { id: "approval", state: "forYouPerson" }],

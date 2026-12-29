@@ -29,6 +29,7 @@ import { placeLine } from "../../lib/format/place";
 import { formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { parcelHref, placeHref, settingHref } from "../../lib/navigation/staffPaths";
+import { sideWords } from "../holders/model";
 import { missingWords } from "../places/words";
 import { comparedSides, problemHref, problemTitle, recordFacts } from "../problems/model";
 import { dayWords } from "../settings/History";
@@ -37,12 +38,14 @@ import { storyEvents } from "../staff-parcel/model";
 import type { ParcelStory } from "../staff-parcel/port";
 import { HolderNow, ParcelFacts, StoryLimits } from "../staff-parcel/StaffParcel";
 import { Story } from "../staff-parcel/Story";
+import { CorrectionEvidence } from "./CorrectionEvidence";
 import { hasMovedSince, requestTitle, whyNotApprove } from "./model";
 import { whoWords } from "./personWords";
 import { RoleEvidence } from "./RoleEvidence";
 import type {
   Answer,
   ApprovalsPort,
+  CorrectionStep,
   Evidence,
   PlaceFacts,
   RequestDetails,
@@ -188,7 +191,7 @@ type Asked = Omit<Answer, "key">;
 export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
   const messages = useLanguage();
   const { t } = messages;
-  const { online, onLoaded, isMe } = useStaff();
+  const { online, onLoaded, isMe, may } = useStaff();
   const format = useTimeFormat();
   const now = useNow();
   const load = useCallback(
@@ -204,6 +207,11 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
   const decline = useDecision<Asked, unknown>({
     step: `request:${requestId}:decline`,
     write: (answer, key) => port.decline(group, answer, key),
+    record,
+  });
+  const correct = useDecision<CorrectionStep, unknown>({
+    step: `request:${requestId}:correct`,
+    write: (correction, key) => port.correct(requestId, correction, key),
     record,
   });
   const when = (at: number) => momentWords(at, format, messages);
@@ -223,9 +231,22 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
         const isMine = request.askedBy !== null && isMe(request.askedBy);
         const isAboutMe = isRefusedAs(approve.problem, "not_for_yourself");
         const isRefused = isRefusedAs(approve.problem, "second_person_needed");
-        const off = whyNotApprove(request, isMine || isRefused, now);
+        const resolves = may("custody_exceptions.resolve");
+        const off = whyNotApprove(request, isMine || isRefused, now, { isMe, resolves });
         const isOpen = status === "open" && off !== "over";
-        const answer = { id, version };
+        const correction = evidence.kind === "correction" ? evidence.correction : null;
+        const step = correction && { id: correction.id, version: correction.version };
+        const answer = { id, version, ...(step ? { correction: step } : {}) };
+        const taker = correction ? sideWords(correction.to, correction.names, messages) : "";
+        const doneWords = correction
+          ? {
+              title: t("approval.correct.done.title"),
+              body: t("approval.correct.done.body"),
+            }
+          : {
+              title: t("approval.approve.done.title"),
+              body: t("approval.approve.done.body"),
+            };
         const offKey = isAboutMe
           ? "approval.off.aboutYou"
           : off === "changed" && about === "change_setting"
@@ -233,17 +254,15 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
             : off && off !== "answered"
               ? (`approval.off.${off}` as const)
               : null;
+        const end = correction?.to.kind;
+        const finalWords =
+          end === "RECIPIENT" || end === "SELLER" ? [t(`approval.correct.final.${end}`)] : [];
         const isDoneAtOnce =
           about !== "extra_code" && about !== "take_custody" && about !== "accept_hand_over";
         return (
           <>
-            <DecisionNews
-              decision={approve}
-              done={{
-                title: t("approval.approve.done.title"),
-                body: t("approval.approve.done.body"),
-              }}
-            />
+            <DecisionNews decision={approve} done={doneWords} />
+            <DecisionNews decision={correct} done={doneWords} />
             <DecisionNews
               decision={decline}
               done={{
@@ -262,6 +281,19 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
             <Section title={t("approval.evidence")}>
               {evidence.kind === "parcel" ? <ParcelEvidence story={evidence.story} /> : null}
               {evidence.kind === "problem" ? <ProblemEvidence {...evidence} /> : null}
+              {evidence.kind === "correction" ? (
+                <>
+                  <CorrectionEvidence
+                    correction={evidence.correction}
+                    reason={request.reason}
+                    isOpen={isOpen}
+                  />
+                  {evidence.story ? <ParcelEvidence story={evidence.story} /> : null}
+                  {evidence.wait ? (
+                    <ManyParcels wait={evidence.wait} onRetry={record.reload} />
+                  ) : null}
+                </>
+              ) : null}
               {evidence.kind === "place" ? (
                 <PlaceEvidence place={evidence.place} missing={request.missing} />
               ) : null}
@@ -349,6 +381,16 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                     </ButtonLink>
                   </>
                 ) : null}
+                {correction && !correction.isMade && status === "approved" && off !== "over" ? (
+                  <>
+                    <p>{t("approval.correct.left")}</p>
+                    {resolves ? (
+                      <Button type="primary" disabled={!online} onClick={correct.open}>
+                        {t("approval.correct.apply")}
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null}
                 {about === "accept_hand_over" && status === "approved" && off !== "over" ? (
                   <>
                     <p>{t("approval.use.problem.body")}</p>
@@ -393,17 +435,35 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                     ? settingChange(evidence.setting, now, messages)
                     : evidence.kind === "role"
                       ? t(evidence.role.isNew ? "approval.role.invited" : "approval.role.at_once")
-                      : t(`approval.approve.change.${about}`),
+                      : t(`approval.approve.change.${about}`, { to: taker }),
+                  ...finalWords,
                   ...(isDoneAtOnce || endsAt === null
                     ? []
                     : [t("approval.approve.once", { when: when(endsAt) })]),
                 ],
                 stays: [t(`approval.approve.stay.${about}`)],
-                told: [t("approval.told")],
+                told: [t(correction ? "approval.correct.told" : "approval.told")],
               }}
               safe={t("approval.back")}
               confirm={t("approval.approve")}
               onConfirm={() => approve.send(answer)}
+            />
+            <DecisionDialog
+              decision={correct}
+              title={t("approval.approve.title.correct_holder")}
+              consequence={{
+                changes: [
+                  t("approval.approve.change.correct_holder", { to: taker }),
+                  ...finalWords,
+                ],
+                stays: [t("approval.approve.stay.correct_holder")],
+                told: [t("approval.correct.told")],
+              }}
+              safe={t("approval.back")}
+              confirm={t("approval.correct.apply")}
+              onConfirm={() => {
+                if (step) correct.send(step);
+              }}
             />
             <DecisionDialog
               decision={decline}

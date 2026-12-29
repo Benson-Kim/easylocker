@@ -1,0 +1,65 @@
+import type { ParcelStory } from "../staff-parcel/port";
+
+/** Who can be written down as having a parcel. The buyer goes by the parcel's own id. */
+export const HOLDER_KINDS = ["LOCATION", "RIDER", "SELLER", "RECIPIENT"] as const;
+export type HolderKind = (typeof HOLDER_KINDS)[number];
+
+export interface Holder {
+  kind: string;
+  id: string;
+}
+
+/** Somebody or some place to choose from. */
+export interface Choice {
+  id: string;
+  /** Null when the server does not say it. */
+  name: string | null;
+  /** The area of a place, or whom a rider rides for. */
+  detail: string | null;
+  /** The last digits, for two of one name. */
+  phoneEnd: string | null;
+}
+
+/** A correction that two people have not finished yet. */
+export interface WaitingCorrection {
+  approvalId: string;
+  isAgreed: boolean;
+}
+
+export interface HolderFacts {
+  asOf: number;
+  version: number;
+  story: ParcelStory;
+  places: readonly Choice[];
+  /** False when this person may only choose among the places that this parcel names. */
+  hasEveryPlace: boolean;
+  /** Known only when a record about this parcel names the seller. */
+  sellerId: string | null;
+  /** Null when they could not be read. */
+  riders: readonly Choice[] | null;
+  /** Null when nobody can tell. */
+  waiting: readonly WaitingCorrection[] | null;
+}
+
+export interface WrittenCorrection {
+  parcelId: string;
+  to: Holder;
+  happenedAt: number;
+  evidence: string;
+  hasAskedBuyer: boolean;
+}
+
+export interface RiderGiven {
+  parcelId: string;
+  version: number;
+  riderId: string;
+}
+
+/** Every call rejects with ApiFailure. */
+export interface HoldersPort {
+  forCorrection: (parcelId: string, signal: AbortSignal) => Promise<HolderFacts>;
+  forRider: (parcelId: string, signal: AbortSignal) => Promise<HolderFacts>;
+  /** Writes it down and asks a colleague to agree. Repeating with the same key does neither twice. */
+  write: (correction: WrittenCorrection, key: string) => Promise<{ approvalId: string }>;
+  giveToRider: (given: RiderGiven, key: string) => Promise<unknown>;
+}

@@ -177,3 +177,8 @@ export const canReplace = ({ status, isReplaced }: CodeRecord) =>
 const CAN_TAKE_IN = new Set(["RETURNING", "EXPIRED"]);
 export const canTakeIn = ({ status }: ParcelDetails) => CAN_TAKE_IN.has(status);
 export const isUnsettled = ({ status }: Problem) => status !== "resolved";
+
+/** The server tells that a way back is planned only by the code that it made for the seller. */
+export const isGoingBack = ({ parcel, codes }: ParcelStory) =>
+  parcel.status === "RETURNING" ||
+  (codes?.items ?? []).some(({ purpose, status }) => purpose === "return" && LIVE.has(status));

@@ -1,5 +1,6 @@
 "use client";
 
+import "../../../lib/i18n/holders";
 import "../../../lib/i18n/people";
 
 import { useMemo, useState } from "react";
@@ -106,6 +107,33 @@ const unagreed = {
   role: "system_admin",
   reason: "Both administrators lost their phones in one robbery.",
 } as const satisfies Request;
+const correcting: Request = {
+  ...base,
+  id: demoId("a9900031"),
+  about: "correct_holder",
+  subjectId: demoId("c0440001"),
+  reason:
+    "The place looked at its shelf. Mary at the bus park read the label to me. Nakuru has an empty shelf.",
+  askedAt: DEMO_NOW - 18 * MINUTE,
+};
+const [here, there, them] = [demoId("7e0f3a11"), demoId("7e0f3a12"), demoId("d0000001")];
+const correction = {
+  id: correcting.subjectId,
+  version: 1,
+  from: { kind: "LOCATION", id: here },
+  to: { kind: "LOCATION", id: there },
+  names: {
+    [here]: { id: here, name: "Nakuru", detail: "Nakuru", phoneEnd: null },
+    [there]: { id: there, name: "Nakuru Bus Park", detail: "Nakuru", phoneEnd: null },
+    [them]: { id: them, name: "Brian Mutiso", detail: "Mwendo Carriers", phoneEnd: null },
+  },
+  happenedAt: DEMO_NOW - DAY,
+  evidence: correcting.reason,
+  hasAskedBuyer: false,
+  isMade: false,
+  askedLately: 6,
+} as const;
+const correctionEvidence = { kind: "correction", correction, story, wait: null } as const;
 const settingEvidence = {
   kind: "setting",
   setting: {
@@ -166,6 +194,7 @@ function ListScreen(props: DemoScreenProps<keyof typeof listStates>) {
         : [
             base,
             goods,
+            correcting,
             { ...base, id: demoId("a9900004"), askedBy: ME, askedAt: DEMO_NOW - HOUR },
             { ...base, id: demoId("a9900005"), status: "lapsed", askedAt: DEMO_NOW - 4 * DAY },
             { ...goods, id: demoId("a9900006"), status: "approved", ...answered },
@@ -216,6 +245,14 @@ const oneStates = {
   forYouSetting: { label: "demo.staff.forYouSetting" },
   forYouPerson: { label: "demo.staff.forYouPerson" },
   forYouMove: { label: "demo.staff.forYouMove" },
+  forYouCorrection: { label: "demo.staff.forYouCorrection" },
+  correctionBuyer: { label: "demo.staff.correctionBuyer" },
+  correctionOwn: { label: "demo.staff.correctionOwn" },
+  correctionAsk: { label: "demo.staff.correctionAsk" },
+  correctionDone: { label: "demo.staff.correctionDone" },
+  correctionRefused: { label: "demo.staff.correctionRefused" },
+  correctionMoved: { label: "demo.staff.correctionMoved" },
+  correctionLeft: { label: "demo.staff.correctionLeft" },
   roleAboutYou: { label: "demo.staff.roleAboutYou" },
   roleEmergency: { label: "demo.staff.roleEmergency" },
   settingTenfold: { label: "demo.staff.settingTenfold" },
@@ -279,6 +316,51 @@ function shown(state: OneState): RequestDetails {
       };
     case "forYouPlace":
       return { ...place, asOf: DEMO_NOW, evidence: placeEvidence };
+    case "forYouCorrection":
+    case "correctionAsk":
+    case "correctionDone":
+    case "correctionRefused":
+    case "correctionMoved":
+      return { ...correcting, asOf: DEMO_NOW, evidence: correctionEvidence };
+    case "correctionBuyer":
+      return {
+        ...correcting,
+        asOf: DEMO_NOW,
+        reason: "I called whoever has it. She has had it since yesterday.",
+        evidence: {
+          ...correctionEvidence,
+          correction: {
+            ...correction,
+            to: { kind: "RECIPIENT", id: PARCEL_ID },
+            evidence: "I called whoever has it. She has had it since yesterday.",
+            hasAskedBuyer: true,
+          },
+        },
+      };
+    case "correctionOwn":
+      return {
+        ...correcting,
+        asOf: DEMO_NOW,
+        evidence: {
+          ...correctionEvidence,
+          correction: {
+            ...correction,
+            from: { kind: "RIDER", id: ME },
+            names: {
+              ...correction.names,
+              [ME]: { id: ME, name: "Amina Juma", detail: null, phoneEnd: null },
+            },
+          },
+        },
+      };
+    case "correctionLeft":
+      return {
+        ...correcting,
+        ...answered,
+        status: "approved",
+        asOf: DEMO_NOW,
+        evidence: correctionEvidence,
+      };
     case "forYouPerson":
     case "roleAboutYou":
       return { ...newcomer, asOf: DEMO_NOW, evidence: newcomerEvidence };
@@ -367,6 +449,10 @@ const acts: Partial<Record<OneState, readonly DemoAct[]>> = {
   withdrawn: approved,
   samePerson: approved,
   settingAsk: approving,
+  correctionAsk: approving,
+  correctionDone: approved,
+  correctionRefused: approved,
+  correctionMoved: approved,
   roleAboutYou: approved,
   settingAskerLeft: approved,
   answerLost: approved,
@@ -381,15 +467,29 @@ function onePort(state: OneState): ApprovalsPort {
     if (state === "answeredFirst" || state === "lostMoved") {
       now = { ...now, ...answered, status: "approved" };
     }
+    if (state === "correctionRefused" || state === "correctionMoved") {
+      now = { ...now, version: 2, status, answeredBy: ME, answeredAt: DEMO_NOW };
+    }
     if (state === "withdrawn") now = { ...now, ...answered, status: "declined" };
     await decisionIn(state, {
       answeredFirst: "request_closed",
       withdrawn: "stale_version",
       samePerson: "second_person_needed",
       settingAskerLeft: "asker_left",
+      correctionRefused: "correction_refused",
+      correctionMoved: "correction_moved",
       roleAboutYou: "not_for_yourself",
     });
     now = { ...now, version: 2, status, answeredBy: ME, answeredAt: DEMO_NOW };
+    if (now.evidence.kind === "correction" && status === "approved") {
+      const { evidence } = now;
+      now = {
+        ...now,
+        status: "used",
+        usedAt: DEMO_NOW,
+        evidence: { ...evidence, correction: { ...evidence.correction, isMade: true } },
+      };
+    }
   };
   return {
     list: () => Promise.reject(noAnswer()),
@@ -399,6 +499,7 @@ function onePort(state: OneState): ApprovalsPort {
         : answerFor(state, null).then(() => now),
     approve: answer("approved"),
     decline: answer("declined"),
+    correct: () => Promise.resolve(null),
   };
 }
 
@@ -407,8 +508,9 @@ function OneScreen(props: DemoScreenProps<OneState>) {
   const port = useMemo(() => onePort(state), [state]);
   useActs(acts[state] ?? nothing);
   const isPlace = state === "forYouPlace" || state === "placeChanged";
+  const isAboutHolder = state === "forYouCorrection" || state.startsWith("correction");
   return (
-    <StaffDemo {...props}>
+    <StaffDemo {...props} extra={isAboutHolder ? ["custody_exceptions.resolve"] : []}>
       <ApprovalPage port={port} group={isPlace ? "places" : "parcels"} requestId={base.id} />
     </StaffDemo>
   );

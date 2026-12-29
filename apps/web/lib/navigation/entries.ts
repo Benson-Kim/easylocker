@@ -66,8 +66,8 @@ export const closedPages: readonly PageId[] = [
  * The one map from menu entry to permission, in menu order. Only sellers may book, so booking also
  * opens the pages that are about booking. Manifests appears twice because
  * dispatchers work from it and operations only look things up in it; the first match wins.
- * `also` is a second permission the page needs: our own staff may change organisations too, and
- * that page is about a seller's own. `unless` keeps out whoever has a page of their own for it.
+ * `also` is a second permission the page needs: our own staff may change organisations and send
+ * parcels back too, and those pages are about a seller's own. `unless` keeps out whoever has a page of their own for it.
  * Our own staff are the only ones who hold `approvals.decide`.
  */
 export const menuEntries = [
@@ -85,7 +85,7 @@ export const menuEntries = [
   { page: "payOnDelivery", permission: "pay_on_delivery.answer" },
   { page: "money", permission: "seller_money.read" },
   { page: "drafts", permission: "parcels.book" },
-  { page: "returns", permission: "parcels.return" },
+  { page: "returns", permission: "parcels.return", also: "parcels.book" },
   { page: "riders", permission: "riders.read", unless: "approvals.decide" },
   { page: "payments", permission: "payments.read" },
   { page: "refunds", permission: "refunds.read" },

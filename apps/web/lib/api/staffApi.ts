@@ -5,6 +5,7 @@ import type {
   ApprovalView,
   AppFeaturesLocationsRouterLocationView as LocationView,
   AreaList,
+  CorrectionView,
   DevicePageView,
   DeviceView,
   DocumentView,
@@ -16,16 +17,21 @@ import type {
   GrantPage,
   HoldPage,
   LocationPage,
+  MemberPageView,
   MemberView,
+  NewCorrection,
   NewLocation,
   NewMember,
   NewSettingRequest,
   NewStaffRequest,
   OccupancyView,
   PointTermsView,
+  ParcelStanding,
   ReplaceRequest,
   ResendRequest,
+  ReturnRequest,
   RevokeDevice,
+  RiderChoice,
   ScheduleReplacement,
   ScheduleView,
   SellerLimitsView,
@@ -120,6 +126,21 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       write<ApprovalView>("POST", "/approvals", key, body),
     approve: step<ApprovalView>("approvals", "approve"),
     decline: step<ApprovalView>("approvals", "decline"),
+    correction: (correctionId: string, signal: AbortSignal) =>
+      read<CorrectionView>(`/custody-corrections/${id(correctionId)}`, signal),
+    writeCorrection: (body: NewCorrection, key: string) =>
+      write<CorrectionView>("POST", "/custody-corrections", key, body),
+    applyCorrection: (
+      correctionId: string,
+      body: Versioned & { approval_id: string },
+      key: string,
+    ) => write<CorrectionView>("POST", `/custody-corrections/${id(correctionId)}/apply`, key, body),
+    sendBack: (parcelId: string, body: ReturnRequest, key: string) =>
+      write<ParcelStanding>("POST", `/parcels/${id(parcelId)}/return`, key, body),
+    giveToRider: (parcelId: string, body: RiderChoice, key: string) =>
+      write<ParcelStanding>("POST", `/parcels/${id(parcelId)}/rider`, key, body),
+    members: (organisationId: string, query: PageQuery, signal: AbortSignal) =>
+      read<MemberPageView>(`/organisations/${id(organisationId)}/members`, signal, { ...query }),
     openings: (query: Query<{ status: string; location_id: string }>, signal: AbortSignal) =>
       read<ActivationRequestPage>("/activation-requests", signal, { ...query }),
     opening: (requestId: string, signal: AbortSignal) =>

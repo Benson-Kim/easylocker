@@ -1,7 +1,6 @@
 "use client";
 
 import { CalendarOutlined, TeamOutlined, WarningOutlined } from "@ant-design/icons";
-import { Button } from "antd";
 import { useCallback, useMemo, useState } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
@@ -29,9 +28,10 @@ import { FIND_PATH } from "../../lib/navigation/entries";
 import { approvalHref } from "../../lib/navigation/staffPaths";
 import { problemHref } from "../problems/model";
 import { CodeButtons, type CodeDecisions, CodeDialogs } from "./CodeSteps";
-import { canTakeIn, holderNow, isUnsettled, sellerName, storyEvents } from "./model";
+import { holderNow, isUnsettled, sellerName, storyEvents } from "./model";
 import type { CodeRecord, ParcelStory, StaffParcelPort } from "./port";
 import { Story } from "./Story";
+import { SendBackDialog, SendBackNews, WhatYouCan } from "./WhatYouCan";
 
 export interface StaffParcelProps {
   port: StaffParcelPort;
@@ -166,7 +166,7 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
   const messages = useLanguage();
   const { t, plural } = messages;
   const format = useTimeFormat();
-  const { online, onLoaded, may } = useStaff();
+  const { online, onLoaded } = useStaff();
   const load = useCallback((signal: AbortSignal) => port.load(parcelId, signal), [port, parcelId]);
   const record = useRecord({ load, online, onLoaded });
   const { state } = record;
@@ -204,6 +204,11 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
     record,
     version: null,
     onDone: onAsked,
+  });
+  const sendBack = useDecision({
+    step: `parcel:${parcelId}:sendBack`,
+    write: port.sendBack,
+    record,
   });
   const decisions: CodeDecisions = {
     chosen,
@@ -247,6 +252,7 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
               decision={replace}
               done={{ title: t("story.replace.done.title"), body: t("story.replace.done.body") }}
             />
+            <SendBackNews decision={sendBack} />
             {[askTwo, takeIn].map((decision, index) =>
               decision.lost ? (
                 <DecisionNews
@@ -290,13 +296,7 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
                 </Section>
               </div>
               <div className={styles.aside}>
-                {may("custody.take") && may("approvals.decide") && canTakeIn(parcel) ? (
-                  <Section title={t("story.can")}>
-                    <Button disabled={!online} onClick={takeIn.open}>
-                      {t("story.takeIn")}
-                    </Button>
-                  </Section>
-                ) : null}
+                <WhatYouCan story={current} sendBack={sendBack} onTakeIn={takeIn.open} />
                 <ParcelFacts story={current} />
               </div>
             </div>
@@ -305,6 +305,7 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
               decisions={decisions}
               trackingNumber={formatTrackingNumber(parcel.trackingNumber)}
             />
+            <SendBackDialog story={current} decision={sendBack} />
             <DecisionDialog
               decision={takeIn}
               title={t("story.takeIn.title")}

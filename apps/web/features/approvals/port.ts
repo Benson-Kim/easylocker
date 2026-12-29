@@ -1,4 +1,5 @@
 import type { Wait } from "../../lib/api/failure";
+import type { Choice, Holder } from "../holders/port";
 import type { ProblemDetails } from "../problems/port";
 import type { SettingValue } from "../settings/port";
 import type { ParcelStory } from "../staff-parcel/port";
@@ -19,6 +20,7 @@ export type RequestAbout =
   | "extra_code"
   | "take_custody"
   | "accept_hand_over"
+  | "correct_holder"
   | "open_place"
   | "change_setting"
   | "give_role"
@@ -91,6 +93,22 @@ export interface RoleFacts {
   isNew: boolean;
 }
 
+/** Who has a parcel by the record, and who has it by what a colleague wrote down. */
+export interface CorrectionFacts {
+  id: string;
+  version: number;
+  from: Holder;
+  to: Holder;
+  /** Those of the two whose names are known, by id. */
+  names: Readonly<Record<string, Choice>>;
+  happenedAt: number;
+  evidence: string;
+  hasAskedBuyer: boolean;
+  isMade: boolean;
+  /** How many corrections whoever asked wanted in the last 30 days. Null when nobody can tell. */
+  askedLately: number | null;
+}
+
 /**
  * What the answer has to rest on. The server names only the id of a code, so the parcel is taken from
  * what the asker wrote and believed only once that parcel turns out to have this very code.
@@ -98,6 +116,12 @@ export interface RoleFacts {
 export type Evidence =
   | { kind: "parcel"; story: ParcelStory }
   | { kind: "problem"; problem: ProblemDetails; story: ParcelStory | null }
+  | {
+      kind: "correction";
+      correction: CorrectionFacts;
+      story: ParcelStory | null;
+      wait: Wait | null;
+    }
   | { kind: "place"; place: PlaceFacts }
   | { kind: "setting"; setting: SettingFacts }
   | { kind: "role"; role: RoleFacts }
@@ -124,9 +148,17 @@ export interface RequestFilter {
   status: RequestStatus;
 }
 
+/** The correction that an agreement is about. */
+export interface CorrectionStep {
+  id: string;
+  version: number;
+}
+
 export interface Answer {
   id: string;
   version: number;
+  /** Set to put a correction on the record as soon as two people agree. */
+  correction?: CorrectionStep;
 }
 
 /** Every call rejects with ApiFailure. */
@@ -135,4 +167,6 @@ export interface ApprovalsPort {
   load: (group: RequestGroup, id: string, signal: AbortSignal) => Promise<RequestDetails>;
   approve: (group: RequestGroup, answer: Answer, key: string) => Promise<unknown>;
   decline: (group: RequestGroup, answer: Answer, key: string) => Promise<unknown>;
+  /** Puts a correction on the record that two people agreed to earlier. */
+  correct: (approvalId: string, correction: CorrectionStep, key: string) => Promise<unknown>;
 }

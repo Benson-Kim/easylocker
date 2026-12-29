@@ -28,6 +28,7 @@ const port = {
   load: vi.fn<StaffParcelPort["load"]>(),
   sendAgain: vi.fn<StaffParcelPort["sendAgain"]>(),
   replace: vi.fn<StaffParcelPort["replace"]>(),
+  sendBack: vi.fn<StaffParcelPort["sendBack"]>(),
   askSecond: vi.fn<StaffParcelPort["askSecond"]>(),
 };
 

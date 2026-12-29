@@ -60,6 +60,11 @@ export async function parcelStory(
     asOf: Date.parse(parcel.as_of),
     version: parcel.version,
     parcel: parcelDetails(parcel),
+    destinationPlace: parcel.destination.location && {
+      id: parcel.destination.location.id,
+      name: parcel.destination.name,
+      area: parcel.destination.location.area,
+    },
     codes: codes && { items: codeRecords(codes.items), hasMore: codes.next_cursor !== null },
     problems: problems && problems.items.map(problemOf),
   };
@@ -86,6 +91,8 @@ export function staffParcelAdapter(api: ApiClient, reader: StoryReader): StaffPa
           key,
         )
         .catch(needingTwo),
+    sendBack: ({ parcelId, version, reason }, key) =>
+      staff.sendBack(parcelId, { version, staff_reason: reason }, key),
     askSecond: async ({ kind, subjectId, reason }, key) => ({
       approvalId: (await staff.askApproval({ kind, subject_id: subjectId, reason }, key)).id,
     }),

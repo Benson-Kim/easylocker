@@ -39,10 +39,20 @@ export interface CodeRecord {
   isReplaced: boolean;
 }
 
+export const SEND_BACK_REASONS = [
+  "SELLER_ASKED",
+  "SELLER_NOT_REACHED",
+  "PLACE_CLOSES",
+  "NOT_DELIVERABLE",
+] as const;
+export type SendBackReason = (typeof SEND_BACK_REASONS)[number];
+
 export interface ParcelStory {
   asOf: number;
   version: number;
   parcel: ParcelDetails;
+  /** The shop or locker it goes to. Null for a door. */
+  destinationPlace: { id: string; name: string | null; area: string | null } | null;
   /** Newest first. Null when this person may not see them, or they could not be read. */
   codes: { items: readonly CodeRecord[]; hasMore: boolean } | null;
   problems: readonly Problem[] | null;
@@ -60,6 +70,10 @@ export interface StaffParcelPort {
       isPersonChecked: boolean;
       approvalId: string | null;
     },
+    key: string,
+  ) => Promise<unknown>;
+  sendBack: (
+    request: { parcelId: string; version: number; reason: SendBackReason },
     key: string,
   ) => Promise<unknown>;
   /** The first of two people asks. Answers with the id of the request. */

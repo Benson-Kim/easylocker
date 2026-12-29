@@ -88,7 +88,9 @@ function lastRecordedAt({ parcel, problems }: ParcelStory): number {
 
 /** Whether the parcel has a record the asker cannot have seen. */
 export function hasMovedSince({ askedAt }: Request, evidence: Evidence): boolean {
-  return evidence.kind === "parcel" && lastRecordedAt(evidence.story) > askedAt;
+  const story =
+    evidence.kind === "parcel" || evidence.kind === "correction" ? evidence.story : null;
+  return story !== null && lastRecordedAt(story) > askedAt;
 }
 
 export type CannotAnswer =
@@ -101,13 +103,18 @@ export type CannotAnswer =
   | "notShown"
   | "unread"
   | "manyParcels"
+  | "ownParcel"
+  | "supportOnly"
   | "unagreed";
+
+const NOBODY = { isMe: () => false, resolves: true };
 
 /** Why this person cannot say yes to this request now. Null when they can. */
 export function whyNotApprove(
   request: RequestDetails,
   isMine: boolean,
   now: number,
+  viewer: { isMe: (id: string) => boolean; resolves: boolean } = NOBODY,
 ): CannotAnswer | null {
   const { status, endsAt, stillApplies, evidence } = request;
   if (status === "alone" || status === "emergency") return "unagreed";
@@ -117,6 +124,12 @@ export function whyNotApprove(
   if (isMine) return "own";
   if (evidence.kind === "problem")
     return evidence.problem.status === "resolved" ? "answered" : null;
+  if (evidence.kind === "correction") {
+    const { correction, story, wait } = evidence;
+    if (!viewer.resolves) return "supportOnly";
+    if (viewer.isMe(correction.from.id) || viewer.isMe(correction.to.id)) return "ownParcel";
+    return story ? null : wait ? "manyParcels" : "unread";
+  }
   const { kind } = evidence;
   return kind === "parcel" || kind === "place" || kind === "setting" || kind === "role"
     ? null

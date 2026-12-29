@@ -20,6 +20,8 @@ export type DemoAct =
   | { choose: MessageKey }
   | { write: string }
   | { fill: MessageKey; with: string }
+  /** The beginning of a line in a list that opens. */
+  | { pick: MessageKey; line: string }
   | { fillLast: "date" | "time" | "text"; with: string };
 
 const WAIT_MS = 50;
@@ -50,6 +52,21 @@ function perform(act: DemoAct, say: (key: MessageKey) => string): boolean {
       ?.querySelector<HTMLInputElement>("input");
     choice?.click();
     return Boolean(choice);
+  }
+  if ("pick" in act) {
+    const wanted = say(act.pick);
+    const list = all<HTMLLabelElement>("label[for]")
+      .filter((one) => one.textContent.trim() === wanted)
+      .map((one) => document.getElementById(one.htmlFor)?.closest(".ant-select"))
+      .at(-1);
+    if (list && !list.classList.contains("ant-select-open")) {
+      list.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    }
+    const line = all<HTMLElement>(".ant-select-item-option").find((one) =>
+      one.textContent.trim().startsWith(act.line),
+    );
+    line?.click();
+    return line !== undefined;
   }
   if ("fillLast" in act) {
     const last = all<HTMLInputElement>(`main input[type="${act.fillLast}"]`).at(-1);

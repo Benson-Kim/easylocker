@@ -1,5 +1,7 @@
 "use client";
 
+import "../../lib/i18n/holders";
+
 import { useMemo } from "react";
 
 import { staffParcelAdapter } from "../staff-parcel/adapter";

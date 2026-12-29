@@ -2,6 +2,8 @@ import type { demoEn } from "./demo.en";
 import type { demoStaffEn } from "./demoStaff.en";
 import { sellerEn } from "./seller.en";
 import type { invitedEn } from "./invited.en";
+import type { correctionsEn } from "./corrections.en";
+import type { holdersEn } from "./holders.en";
 import type { peopleEn } from "./people.en";
 import type { staffEn } from "./staff.en";
 
@@ -789,6 +791,8 @@ export type MessageKey =
   | OwnKey
   | keyof typeof demoEn
   | keyof typeof staffEn
+  | keyof typeof correctionsEn
+  | keyof typeof holdersEn
   | keyof typeof peopleEn
   | keyof typeof invitedEn
   | keyof typeof demoStaffEn;

@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const NOW = Date.now();
-const UNNAMED = { seesStaff: false };
+const UNNAMED = { seesStaff: false, organisationId: "o" };
 const request: RequestDetails = {
   id: "r",
   version: 1,
@@ -49,6 +49,7 @@ const port = {
   load: vi.fn<ApprovalsPort["load"]>(),
   approve: vi.fn<ApprovalsPort["approve"]>(),
   decline: vi.fn<ApprovalsPort["decline"]>(),
+  correct: vi.fn<ApprovalsPort["correct"]>(),
 };
 
 async function open(
@@ -539,7 +540,10 @@ describe("a role for somebody", () => {
     } as unknown as ApiClient;
     const reader = { seesCodes: false, seesProblems: false };
     const load = () => Promise.reject(lost());
-    return { asks, adapter: approvalsAdapter(api, reader, { load }, { seesStaff }) };
+    return {
+      asks,
+      adapter: approvalsAdapter(api, reader, { load }, { seesStaff, organisationId: "o" }),
+    };
   };
 
   test.each([
