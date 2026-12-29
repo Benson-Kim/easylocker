@@ -59,15 +59,17 @@ class Payment:
 @dataclass(frozen=True)
 class PaymentPage:
     """Where to pay is shown only while the parcel can be given to them, because they look at it
-    first, and never once they said that they paid."""
+    first, and never once they said that they paid. `name_withheld` when it would tell who the
+    seller is, and they have not shown that they hold the phone."""
 
     payment: Payment
     when: When
+    name_withheld: bool = False
 
     @property
     def pay_to(self) -> PayTo | None:
         is_open = self.when == "now" and self.payment.status in NOT_PAID
-        return self.payment.pay_to if is_open else None
+        return self.payment.pay_to if is_open and not self.name_withheld else None
 
     @property
     def may_say_paid(self) -> bool:

@@ -70,9 +70,9 @@ export class ApiClient {
       (path, [name, value]) => path.replace(`{${name}}`, encodeURIComponent(value)),
       address,
     );
-    const search = new URLSearchParams(
-      Object.entries(query).map(([name, value]): [string, string] => [name, String(value)]),
-    ).toString();
+    const search = Object.entries(query)
+      .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+      .join("&");
     const at = search === "" ? filled : `${filled}?${search}`;
     return this.exchange(at, body, request) as Promise<ApiResult<Answers[At]>>;
   }

@@ -680,6 +680,32 @@ test(
 );
 
 test(
+  "the buyer says on their own page that they paid, and the shop sees it and gives nothing out",
+  { timeout: 110_000 },
+  async () => {
+    const { takeIn, serve } = await newShop();
+    const { parcel, number, core } = await takeIn({ pay: "500" });
+    await core.sync();
+    await step("work");
+    await onPage(parcel, "POST", "/payment/said-paid");
+    const app = await serve(number);
+    await app.press("Next: they pay the seller");
+    await app.see("The seller has not confirmed yet");
+    expect(app.text()).not.toContain("55501");
+    const { version } = await as<{ version: number }>(
+      "seller",
+      "GET",
+      `/pay-on-delivery/${parcel}`,
+    );
+    await as("seller", "POST", `/pay-on-delivery/${parcel}/dispute`, { version });
+    await app.press("Look for the answer again");
+    await app.see("The seller has not seen the money");
+    expect((await now(parcel)).status).not.toBe("DELIVERED");
+    expect(await setAside()).toEqual([]);
+  },
+);
+
+test(
   "a rider comes in vain, comes again and gives the parcel to its buyer with the code",
   { timeout: 110_000 },
   async () => {

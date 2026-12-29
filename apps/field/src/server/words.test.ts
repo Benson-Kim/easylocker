@@ -26,9 +26,9 @@ test("no answer of the server gets a type by hand", () => {
   expect(asked.filter((place) => !/apiClient|handInLeft/.test(place))).toEqual([]);
 });
 
-test("a made-up server speaks only through what the contract types", () => {
-  const made = findAll([...filesIn("preview"), ...filesIn("demo")], /Response\.json\(/);
-  expect(made).toEqual([]);
+test("a made-up server speaks through what the contract types, in a way that a phone has too", () => {
+  const files = ["src", "preview", "demo"].flatMap(filesIn);
+  expect(findAll(files, /Response\.json\(/)).toEqual([]);
 });
 
 test("a word that nobody here was taught means what the unknown means", () => {

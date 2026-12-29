@@ -38,8 +38,7 @@ import { TheyRefuse } from "../../screens/waiting";
 import { Words } from "../../ui/basics";
 import type { TakenBy } from "../../offline/wire/payloads";
 import type { Answer } from "../../work/answer";
-import type { PayToSeller } from "../../work/ports";
-import type { ShopProblem } from "../../work/shopPorts";
+import type { ShopProblem, WhomToPay } from "../../work/shopPorts";
 import type { HoldReason } from "../holds";
 import { OUT } from "../shelves";
 import { mayTakeBack } from "../../work/takeBack";
@@ -96,13 +95,18 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
   const detail = desk.detailOf(parcelId) ?? before;
   const hold = view.holds.find((one) => one.parcelId === parcelId) ?? null;
   const owes = detail?.owes ?? null;
-  const [payTo, setPayTo] = useState<Answer<PayToSeller | null> | null>(null);
+  const [payTo, setPayTo] = useState<Answer<WhomToPay> | null>(null);
   const isPaid = owes === null || desk.grantFor(parcelId, "HANDOVER") !== null;
   const [step, setStep] = useState<Step>(() => {
     if (hold?.why === "SELLER") return { at: "WAIT_SELLER" };
     return { at: props.scannedAt === undefined ? "FETCH" : "RIGHT" };
   });
-  const [claimedAtMs, setClaimedAt] = useState(hold?.why === "SELLER" ? hold.sinceMs : null);
+  const [claimedHereMs, setClaimedAt] = useState(hold?.why === "SELLER" ? hold.sinceMs : null);
+  const listedAtMs = detail?.saidPaidAtMs ?? null;
+  const saidPaidAtMs = listedAtMs ?? (payTo?.state === "OK" ? payTo.value.saidPaidAtMs : null);
+  const claimedAtMs = claimedHereMs ?? saidPaidAtMs;
+  const [wasSaid, setWasSaid] = useState(false);
+  const isDenied = wasSaid && listedAtMs === null && !isPaid;
   const [answeredAtMs, setAnsweredAt] = useState<number | null>(null);
   const saving = useSaving(go.home);
   const scannedAt = useRef(props.scannedAt ?? null);
@@ -122,6 +126,16 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
     const handle = setInterval(() => void desk.wake(), ANSWER_POLL_MS);
     return () => clearInterval(handle);
   }, [isWaiting, isPaid, desk, clock, feel]);
+
+  useEffect(() => {
+    if (listedAtMs !== null) setWasSaid(true);
+  }, [listedAtMs]);
+
+  /** The other phone, or the buyer on their own page, was quicker. */
+  const isSaidElsewhere = step.at === "TILL" && !isPaid && saidPaidAtMs !== null;
+  useEffect(() => {
+    if (isSaidElsewhere) setStep({ at: "WAIT_SELLER" });
+  }, [isSaidElsewhere]);
 
   const asksWhomToPay = step.at === "TILL" && !isPaid && isOnline && payTo === null;
   useEffect(() => {
@@ -358,10 +372,10 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
     case "TILL":
       if (isPaid) return answered();
       if (isOnline && payTo === null) return <Loading title={t("pay.title")} />;
-      return isOnline && payTo?.state === "OK" && payTo.value !== null ? (
+      return isOnline && payTo?.state === "OK" && payTo.value.pay !== null ? (
         <ShowTill
           person={delivery.person}
-          pay={payTo.value}
+          pay={payTo.value.pay}
           onSaysPaid={saysPaid}
           onNotSame={() => setStep({ at: "NOT_SAME" })}
           onWillNot={() => setStep({ at: "WILL_NOT" })}
@@ -399,7 +413,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
               saidAtMs={claimedAtMs ?? clock.nowMs()}
               waitedMs={waitedMs}
               isOnline={isOnline}
-              answer="NONE"
+              answer={isDenied ? "NOT_SEEN" : "NONE"}
               onCheck={() => desk.wake()}
               onLeave={toHold("SELLER")}
             />

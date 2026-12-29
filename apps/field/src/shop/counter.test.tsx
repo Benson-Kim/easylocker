@@ -15,7 +15,7 @@ import { at, NOW } from "../../preview/sample/work";
 import { CODE, DIGITS, sampleWorld, type World } from "../../preview/sample/world";
 import { answered } from "../work/answer";
 import type { Answer } from "../work/answer";
-import type { PayToSeller } from "../work/ports";
+import type { WhomToPay } from "../work/shopPorts";
 import { notYetAvailable } from "../work/notYetAvailable";
 import type { Actor } from "./people";
 
@@ -271,7 +271,7 @@ test("a server that can read it hears why the buyer does not want it", async () 
 });
 
 test("a buyer is shown nobody to pay while the server does not say whom", async () => {
-  let answer: Answer<PayToSeller | null> = { state: "UNKNOWN" };
+  let answer: Answer<WhomToPay> = { state: "UNKNOWN" };
   const server = sampleShopServer(() => NOW, { payTo: async () => answer });
   const app = onScreen(await shopWorld({ server }));
   await find(app, "55237");
@@ -281,10 +281,46 @@ test("a buyer is shown nobody to pay while the server does not say whom", async 
   await app.press("Next: they pay the seller");
   await app.see("Do not let them pay yet");
   expect(app.text()).not.toContain("000 000");
-  answer = answered({ amount: "KES 500", kind: "TILL", number: "55 501", name: "Njeri" }, NOW);
+  const pay = { amount: "KES 500", kind: "TILL", number: "55 501", name: "Njeri" } as const;
+  answer = answered({ pay, saidPaidAtMs: null }, NOW);
   expect(app.text()).not.toMatch(/no network/i);
   await app.press("Ask again");
   await app.see("55 501");
+});
+
+const SAID_AT = NOW - 4 * 60_000;
+
+async function saidOnThePage() {
+  let saidPaidAtMs: number | null = SAID_AT;
+  const parcels = async () =>
+    answered(
+      DETAILS.map((one) => (one.owes === null ? one : { ...one, saidPaidAtMs })),
+      NOW,
+    );
+  const world = await shopWorld({ server: sampleShopServer(() => NOW, { parcels }) });
+  const answers = (now: number | null) => {
+    saidPaidAtMs = now;
+    world.phone.comeToFront();
+  };
+  return { world, answers };
+}
+
+test("the buyer said on their own page that they paid: it is seen, and it opens nothing", async () => {
+  const { world, answers } = await saidOnThePage();
+  const app = onScreen(world);
+  await find(app, "55237");
+  await app.see("Says they paid. The seller has not confirmed");
+  await app.press("Hand it to the customer");
+  await app.press("Scan the parcel");
+  await app.show("4821664055237");
+  await app.press("Next: they pay the seller");
+  await app.see("The seller has not confirmed yet");
+  expect(app.text()).not.toContain("000 000");
+  expect(app.text()).not.toContain("The code from the SMS");
+  expect(await kinds(world)).toEqual([]);
+  answers(null);
+  await app.see("The seller has not seen the money");
+  expect(app.text()).not.toContain("Handed over");
 });
 
 test("a shelf that the server could not take yet is sent again with the same key, once", async () => {

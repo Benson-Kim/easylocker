@@ -139,6 +139,10 @@ export const shop = {
   "list.lastDay": m("Last day today", "Siku ya mwisho leo"),
   "list.late": m("Past their time", "Muda umepita"),
   "list.pays": m("Pays the seller first", "Alipe muuzaji kwanza"),
+  "list.saysPaid": m(
+    "Says they paid. The seller has not confirmed",
+    "Anasema amelipa. Muuzaji hajathibitisha",
+  ),
   "list.back": m("Goes back to the seller", "Kinarudi kwa muuzaji"),
   "list.evidence": m("Kept as evidence", "Kimehifadhiwa kama ushahidi"),
   "list.lost": m("Not found on its shelf", "Hakikupatikana kwenye rafu"),

@@ -30,6 +30,8 @@ export interface ParcelDetail {
   /** What the buyer still has to pay the seller before the code. Whom to pay is asked when it is
    * shown, and never kept. */
   readonly owes: string | null;
+  /** The buyer said that they paid, and the seller has not answered. Nothing goes out for that. */
+  readonly saidPaidAtMs: number | null;
   readonly isFeeDue: boolean;
   readonly isKeptAsEvidence: boolean;
   readonly isSealed: boolean;
@@ -51,6 +53,12 @@ export interface Leaving {
 export type ShopProblem = Exclude<ReportRequest["what"], "NOT_FOUND">;
 export type NotWanted = "ordered" | "never" | "mind" | "cost" | "damaged" | "none";
 
+export interface WhomToPay {
+  /** Null once somebody said that it was paid, so that nobody pays twice. */
+  readonly pay: PayToSeller | null;
+  readonly saidPaidAtMs: number | null;
+}
+
 /** What a shop needs from the server. An older one cannot do it, and then the app says so. */
 export interface ShopPort {
   parcels(): Promise<Answer<readonly ParcelDetail[]>>;
@@ -59,8 +67,7 @@ export interface ShopPort {
   shelve(parcelId: string, shelf: string | null, key: string): Promise<Answer<true>>;
   notFound(parcelId: string, key: string): Promise<Answer<string>>;
   found(parcelId: string, key: string): Promise<Answer<true>>;
-  /** Null once somebody said that it was paid, so that nobody pays twice. */
-  payTo(parcelId: string): Promise<Answer<PayToSeller | null>>;
+  payTo(parcelId: string): Promise<Answer<WhomToPay>>;
   /** Opens a case. The answer is its number. */
   problem(parcelId: string, what: ShopProblem, words: string, key: string): Promise<Answer<string>>;
   notWanted(parcelId: string, why: NotWanted, words: string, key: string): Promise<Answer<true>>;

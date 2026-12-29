@@ -21,7 +21,7 @@ const ITEM = {
   last_day: "2027-01-02T14:00:00Z",
   is_evidence: false,
   is_sealed: false,
-  pay_on_delivery: { amount: "12500.00", currency: "KES" },
+  pay_on_delivery: { amount: "12500.00", currency: "KES", said_paid_at: null },
   goes_to: null,
   leaves_with: null,
 } as const;
@@ -108,11 +108,27 @@ test("whom to pay is asked with the phone's own signature and without a session"
     return says("POST /pay-on-delivery/pay-to", { amount: "500.00", currency: "KES", payee });
   });
   expect(await shop.payTo("p-1")).toMatchObject({
-    value: { amount: "KES 500", kind: "TILL", number: "55501", name: "Njeri Fabrics" },
+    value: {
+      pay: { amount: "KES 500", kind: "TILL", number: "55501", name: "Njeri Fabrics" },
+      saidPaidAtMs: null,
+    },
   });
   const headers = seen[0]?.headers as Record<string, string>;
   expect(headers["Device-Signature"]).toBeTruthy();
   expect(headers["Authorization"]).toBeUndefined();
+});
+
+test("what the buyer says is kept apart from what they still owe", async () => {
+  const said = "2027-01-01T09:30:00Z";
+  const owed = { amount: "500.00", currency: "KES", said_paid_at: said };
+  const { shop } = await shopWith((path) =>
+    path.includes("pay-to")
+      ? says("POST /pay-on-delivery/pay-to", { payee: null, said_paid_at: said })
+      : page(path.includes("HERE") ? [{ ...ITEM, pay_on_delivery: owed }] : []),
+  );
+  const saidPaidAtMs = Date.UTC(2027, 0, 1, 9, 30);
+  expect(await shop.parcels()).toMatchObject({ value: [{ owes: "KES 500", saidPaidAtMs }] });
+  expect(await shop.payTo("p-1")).toMatchObject({ value: { pay: null, saidPaidAtMs } });
 });
 
 test("nobody was named, somebody was, and a server that does not say are three answers", async () => {

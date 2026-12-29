@@ -79,8 +79,8 @@ class SeenParcel:
     """A parcel as other features know it, without anything that is not the recipient's business."""
 
     number: str
-    seller: str
-    contents: str
+    seller: str | None
+    contents: str | None
     status: ParcelState
     goes_back: bool
     is_in_doubt: bool
@@ -90,7 +90,9 @@ class SeenParcel:
     amount: Decimal
     currency: str
     payment: Payment
+    is_sealed: bool
     sealed_goods: str | None
+    is_discreet: bool
     deadline: datetime | None
     time_stands_still_since: datetime | None
     expected_on: date | None

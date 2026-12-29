@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 import pytest
 from devdb.identity import done, refusal
 from devdb.post import Post
+from devdb.road import pay_to
 
 from app.features.buyers.domain.payment import when_to_pay
 
@@ -122,6 +123,17 @@ def test_saying_it_asks_the_seller_and_releases_nothing(trip, post, waiting, buy
     assert trip.road.status(waiting) == "AT_POINT"
     [(facts,)] = query("SELECT snapshot FROM audit_entry WHERE action = 'pay_on_delivery.claimed'")
     assert facts["heard_by"] == "recipient_page"
+
+
+def test_the_shop_and_the_seller_know_it_at_once(trip, post, waiting, buyer) -> None:
+    done(say(buyer(waiting)))
+    here = done(pay_to(trip.shop, waiting))
+    assert (here["status"], here["payee"]) == ("CLAIMED_PAID", None)
+    assert moment(here["said_paid_at"]) == trip.clock.now()
+    post.work()
+    assert any("says they paid KES 1,500" in message.text for message in post.taken)
+    done(trip.answer(waiting, "dispute"))
+    assert done(pay_to(trip.shop, waiting))["said_paid_at"] is None
 
 
 def test_saying_it_twice_or_also_to_the_shop_is_once(trip, waiting, buyer, query) -> None:

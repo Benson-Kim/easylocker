@@ -1,6 +1,7 @@
 """What a shop's people see of the parcels they have and wait for, and what they can say when one
 cannot be found or something is wrong with it."""
 
+import re
 from datetime import timedelta
 from uuid import UUID, uuid4
 
@@ -131,9 +132,13 @@ def test_a_payment_that_is_open_is_said_and_one_that_came_is_not(counter) -> Non
     trip.take_pay_on_delivery()
     parcel = trip.at_point(trip.book(pay_on_delivery="500"))
     [item] = counter.items()
-    assert item["pay_on_delivery"] == {"amount": "500.00", "currency": "KES"}
+    owed = {"amount": "500.00", "currency": "KES", "said_paid_at": None}
+    assert item["pay_on_delivery"] == owed
 
     trip.paid_by_word(parcel, trip.shop)
+    [item] = counter.items()
+    assert item["pay_on_delivery"].pop("said_paid_at") is not None
+    assert item["pay_on_delivery"] == {"amount": "500.00", "currency": "KES"}
     done(trip.answer(parcel, "confirm"))
 
     assert counter.items()[0]["pay_on_delivery"] is None
@@ -166,6 +171,21 @@ def test_a_first_parcel_that_the_shop_looks_into_names_its_contents_before_it_is
 
     [item] = counter.items("EXPECTED")
     assert item["contents"] == "Leather shoes"
+
+
+def test_goods_that_are_not_to_be_named_are_named_only_to_the_shop_that_looks_into_them(
+    counter,
+) -> None:
+    trip = counter.trip
+    secret = {"contents": "2 lace sets", "sealed_goods": "UNDERWEAR", "is_discreet": True}
+    trip.at_point(trip.book(**secret))
+    [here] = counter.items()
+    assert here["is_sealed"]
+    assert not re.search("lace sets|underwear", str(here), re.IGNORECASE)
+
+    trip.market.set("sellers.staffed_first_parcels", 5, version=1)
+    trip.book(drop_off_location_id=trip.point, **secret)
+    assert [item["contents"] for item in counter.items("EXPECTED")] == ["2 lace sets"]
 
 
 def test_only_the_people_of_the_shop_see_its_list(counter) -> None:

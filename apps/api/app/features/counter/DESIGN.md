@@ -16,12 +16,12 @@ The people behind a counter need to find a parcel while its buyer stands there, 
 | The buyer's first name | Family name, phone number, also not its end |
 | `buyer_key`, the same for all parcels of one buyer on this list: the id of the first of them | Anything made from the number |
 | The last day, null while its time stands still | Why it stands still |
-| Whether money is still owed before the code, and how much | The declared value |
+| Whether money is still owed before the code, how much, and since when the buyer says it is paid | The declared value |
 | Where it goes when that is not here, of a door only the area | The address |
 | Who fetches it next, as planned: first name and carrier | |
 | Whom the buyer lets collect, with the whole name to compare with an ID and since when. Only `HERE`, only when it is collected here, and not for our own staff | That somebody was named, to anybody else |
 
-The contents are left out: a list of what is in a stock room is of use to a thief. The one exception is a parcel that this place has to look into before it is sealed, until it is taken in.
+The contents are left out: a list of what is in a stock room is of use to a thief. The one exception is a parcel that this place has to look into before it is sealed, until it is taken in. That holds for goods the seller asked us not to name as well: whoever looks inside sees them.
 
 ## The shelf
 

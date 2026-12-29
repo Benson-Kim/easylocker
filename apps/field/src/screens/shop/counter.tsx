@@ -34,7 +34,7 @@ import type { IconName } from "../../ui/icons";
 import { AsOfTime, CallSupport, inGroups, Quote, useWhen } from "../../ui/parts";
 import { Shell } from "../../ui/shell";
 import type { Answer } from "../../work/answer";
-import type { GoesTo } from "../../work/shopPorts";
+import type { GoesTo, ParcelDetail } from "../../work/shopPorts";
 import { meaningOf } from "../../work/words";
 import type { Custody } from "../../work/parcelBook";
 import { ending } from "../handover";
@@ -89,6 +89,10 @@ export interface ShopTodayProps {
   readonly onEndDay: () => void;
   readonly onSend: () => unknown;
 }
+
+/** What the buyer said is not the seller's answer, so it opens nothing. */
+const paysWords = ({ saidPaidAtMs }: ParcelDetail) =>
+  saidPaidAtMs ? "list.saysPaid" : "list.pays";
 
 const STOPS: Readonly<Record<PlaceStatus, "counter.stopping" | "counter.fault" | null>> = {
   planned: null,
@@ -310,7 +314,7 @@ export function ParcelTags(props: { readonly parcel: ShopParcel; readonly isLost
           label={t(stage === "LATE" ? "list.late" : "list.lastDay")}
         />
       )}
-      {detail?.owes && <Tag tone="attention" icon="wallet" label={t("list.pays")} />}
+      {detail?.owes && <Tag tone="attention" icon="wallet" label={t(paysWords(detail))} />}
       {goesBack && <Tag tone="attention" icon="turnBack" label={t("list.back")} />}
       {custody?.takeState === "WAITING" && (
         <Tag tone="attention" icon="upload" label={t("record.waiting")} />
@@ -590,7 +594,7 @@ export function OneParcel(props: OneParcelProps) {
       <Notice tone="done" icon="right" title={t("one.here")} />
     ) : (
       <Notice tone="unknown" icon="question" title={t("one.noCheck")}>
-        {t(detail?.owes ? "list.pays" : "one.noCheck.line")}
+        {t(detail?.owes ? paysWords(detail) : "one.noCheck.line")}
       </Notice>
     ),
   );

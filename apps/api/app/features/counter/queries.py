@@ -42,8 +42,11 @@ class GoesTo:
 
 @dataclass(frozen=True)
 class Owed:
+    """said_paid_at is there while the buyer's word waits for the seller."""
+
     amount: Decimal
     currency: str
+    said_paid_at: datetime | None = None
 
 
 @dataclass(frozen=True)

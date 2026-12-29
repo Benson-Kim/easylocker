@@ -3,8 +3,7 @@ import type { Answers, CounterParcelItem, ReportRequest } from "@easylocker/cont
 import type { Clock, Signer } from "../offline/ports";
 import { SIGNATURE_HEADER, signRequest } from "../offline/wire/deviceRequest";
 import { type Answer, answered, NOT_AVAILABLE } from "../work/answer";
-import type { PayToSeller } from "../work/ports";
-import type { Leaving, ParcelDetail, ShopPort, ShopProblem } from "../work/shopPorts";
+import type { Leaving, ParcelDetail, ShopPort, ShopProblem, WhomToPay } from "../work/shopPorts";
 import {
   type Address,
   type ApiClient,
@@ -37,6 +36,9 @@ const moneyText = (amount: string, currency: string) => {
   return `${currency} ${grouped}${/^0*$/.test(cents) ? "" : `.${cents}`}`;
 };
 
+/** An earlier server leaves out what it does not know yet. */
+const momentOf = (text: string | null | undefined) => (text ? Date.parse(text) : null);
+
 const collectorOf = (collector: CounterParcelItem["collector"]) =>
   collector ? { name: collector.name, sinceMs: Date.parse(collector.since) } : null;
 
@@ -52,6 +54,7 @@ function detailOf(item: CounterParcelItem): ParcelDetail {
     shelf: item.shelf,
     lastDayMs: lastDay === null ? null : Date.parse(lastDay),
     owes: owed === null ? null : moneyText(owed.amount, owed.currency),
+    saidPaidAtMs: owed === null ? null : momentOf(owed.said_paid_at),
     isFeeDue: false,
     isKeptAsEvidence: item.is_evidence,
     isSealed: item.is_sealed,
@@ -126,21 +129,22 @@ export class ShopServer implements ShopPort {
     return NOT_AVAILABLE;
   }
 
-  async payTo(parcelId: string): Promise<Answer<PayToSeller | null>> {
+  async payTo(parcelId: string): Promise<Answer<WhomToPay>> {
     const { deviceId, signer } = this.options;
     const asked = question("POST /pay-on-delivery/pay-to", {
       device_id: deviceId,
       parcel_id: parcelId,
     });
     const headers = { [SIGNATURE_HEADER]: await signRequest("pay-to", asked.body, signer) };
-    return this.ask({ ...asked, headers, isAnonymous: true }, ({ amount, currency, payee }) => {
-      if (payee === null) return null;
-      return {
+    return this.ask({ ...asked, headers, isAnonymous: true }, (said) => {
+      const { amount, currency, payee, said_paid_at } = said;
+      const pay = payee && {
         amount: moneyText(amount, currency),
         kind: payee.kind,
         number: payee.number,
         name: payee.registered_name ?? "",
       };
+      return { pay, saidPaidAtMs: momentOf(said_paid_at) };
     });
   }
 
