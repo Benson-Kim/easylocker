@@ -52,6 +52,7 @@ def test_the_same_code_goes_to_the_phone_on_the_parcel(trip, post, parcel, buyer
     shown = state(opened)
     assert (shown["kind"], shown["arrival"], shown["is_another"]) == ("sent", "not_said", False)
     assert moment(shown["sent_at"]) == asked
+    assert shown["is_for_a_place"] is True
     post.arrive()
     assert state(opened)["arrival"] == "arrived"
     trip.clock.advance(timedelta(minutes=31))

@@ -1430,6 +1430,12 @@
             "title": "Is Another",
             "type": "boolean"
           },
+          "is_for_a_place": {
+            "default": false,
+            "description": "False when a rider brings it to a door.",
+            "title": "Is For A Place",
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "ready",

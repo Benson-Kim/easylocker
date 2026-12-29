@@ -1125,6 +1125,12 @@ export interface CodeStateView {
    * @default false
    */
   is_another?: boolean;
+  /**
+   * Is For A Place
+   * False when a rider brings it to a door.
+   * @default false
+   */
+  is_for_a_place?: boolean;
   /** Kind */
   kind:
     | "ready"

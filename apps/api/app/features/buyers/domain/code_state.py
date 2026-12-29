@@ -16,6 +16,7 @@ class Code:
     status: Literal["works", "locked", "over", "to_come", "none"]
     was_told: bool
     is_another: bool
+    is_for_a_place: bool
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class CodeState:
     at: datetime | None = None
     arrival: Arrival | None = None
     is_another: bool = False
+    is_for_a_place: bool = False
     times: int | None = None
     per: Literal["hour", "day"] | None = None
 
@@ -71,5 +73,5 @@ def state_of(
     if is_news:
         sent_at = message.sent_at if message else None
         arrival = message.arrival if message else "not_said"
-        return CodeState("sent", sent_at or asked_at, arrival, code.is_another)
+        return CodeState("sent", sent_at or asked_at, arrival, code.is_another, code.is_for_a_place)
     return CodeState("ready")
