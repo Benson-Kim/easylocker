@@ -6,7 +6,7 @@ Events in the last column are domain events written to the outbox in the same tr
 
 ## 1. Parcel
 
-Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
+Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`, `SEIZED`.
 
 | From | Command | Guard | To | Who | Events |
 |---|---|---|---|---|---|
@@ -48,6 +48,7 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `EXPIRED`, `DISPUTED`, `RETURNING` | apply `TRANSFER` | Custody checks | same; only the holder moves | Custody applier | `CustodyChanged` |
 | `READY`, `IN_TRANSIT`, `AT_HUB`, `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `assign_leg`, `reassign_leg`, `fail_leg` | See section 2 | same | Job handler, dispatcher | `LegAssigned`, `LegReplaced` |
 | any non-terminal | `decide_claim` | Claim approved as lost or damaged | `LOST` or `DAMAGED` | Claim approvers | `ParcelLost`, `ParcelDamaged` |
+| any state in which we have it, on hold | `seize` | Two people agreed to give it to an authority, or wrote down that it was taken (section 20) | `SEIZED` | Operations, second person | `ParcelSeized` |
 
 A refusal is no failed visit. The parcel stays with whoever has it, and the wait ends at once. The seller is told, and so is the recipient, because one person wrote it down. For `delivery.refused_goes_back_minutes` (60) nothing else happens: the recipient's code goes on working, so they can change their mind, and a shop that made the refusal up stops nobody. Then the worker plans the way back (`parcels.send_refused_back`). It waits while the seller still has to say whether a payment came. The seller can plan the way back sooner. A parcel nobody has a price for stands still and becomes a task.
 
@@ -63,6 +64,8 @@ A failed visit has a reason:
 `delivery.attempt_limit` (3) tries are all. Visits less than `delivery.hours_between_attempts` (4) apart are one visit. Visits that used up no try are counted apart (`uncounted_visits`). After as many of them our staff may send the parcel back; the seller cannot, because nothing says that the recipient failed.
 
 Our own staff give a reason when they send a parcel back. The grounds still come from the parcel. A route is not sold when nobody has a price for the way back from each of its two areas.
+
+A parcel on hold (section 20) refuses every command but those that write down what was seen or said. What a device reports is applied.
 
 Notes:
 - A reservation runs out only while the seller still has the parcel. It changes nothing on the parcel, and the seller is told. The seller can take a place again, or hears `no_capacity` or `location_unavailable`. A drop-off or a collection takes one again as well; without room the parcel goes on and the seller is told. From then on the place is kept until the parcel arrives.
@@ -203,7 +206,7 @@ While a claim has no answer the seller is reminded after `pay_on_delivery.remind
 
 The pause has an end. `pay_on_delivery.give_up_after_days` (7) after support took over, the worker starts the time to collect again and tells the recipient. The parcel then expires and goes back like any other. Nobody can release it: what a recipient shows on their phone is still their own word. The claim stays open, and the seller can still answer.
 
-**After a parcel ended without a delivery** (`RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`) its payment stays open when anybody said that it was paid: the status is `CONFIRMED`, the recipient claimed it once, or it was waived as `PAID_ANOTHER_WAY`. The status does not change any more, except by a late answer of the seller. Beside it:
+**After a parcel ended without a delivery** (`RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`, `SEIZED`) its payment stays open when anybody said that it was paid: the status is `CONFIRMED`, the recipient claimed it once, or it was waived as `PAID_ANOTHER_WAY`. The status does not change any more, except by a late answer of the seller. Beside it:
 
 | Step | Guard | Who | Effect |
 |---|---|---|---|
@@ -293,3 +296,20 @@ Statement: `OPEN → CLOSED` at period end; unique on `(organisation, period)`.
 ## 19. Approval
 
 `OPEN → APPROVED → USED`; `OPEN → DECLINED`; `OPEN → LAPSED` when nobody decided in time. The person who asks is the first of the two; a different one approves, in their own session. It is for one step on one record and is used once.
+
+## 20. Hold
+
+Covers one parcel, all of a seller, what lies at a place, or everything.
+
+| From | Command | Guard | To | Who |
+|---|---|---|---|---|
+| — | `place` | No other hold on the same is open; the parcel has not ended | `PLACED` for a parcel, else `ASKED` | Support, operations |
+| `ASKED`, `PLACED` | `agree` | Another person, and the first may still ask; an `ASKED` one is not older than `approvals.valid_hours` | `AGREED` | Support or operations for a parcel, else operations |
+| `ASKED` | `decline` | — | `DECLINED` | Support, operations |
+| `PLACED` | `decline` | Another person | `LIFTED` | Support, operations |
+| `AGREED`, `HANDED_OVER` | `review` | — | same, due again after `holds.review_every_hours` | Support, operations |
+| `AGREED` | `agree_way_out` to lift | Another person than who asked, who may still ask | `LIFTED` | Operations |
+| `AGREED` | `agree_way_out` to hand over | The same; one parcel that we have; a paper and a call to the station, or taken against our will | `CLOSED`; `HANDED_OVER` when nobody may be told | Operations |
+| `HANDED_OVER` | `tell` | — | `CLOSED`, and the parcel `SEIZED` | Operations |
+
+It never ends by a clock. When it is due and nobody came, operations are told.
