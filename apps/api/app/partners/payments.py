@@ -1,4 +1,4 @@
-"""Joins parcels to what is owed for them. The platform's own fee has no payment behind it yet."""
+"""Joins parcels to what is owed for them."""
 
 from collections.abc import Collection, Mapping, Sequence
 from uuid import UUID
@@ -7,10 +7,13 @@ from sqlalchemy.orm import Session
 
 from app.features.identity.queries import holders_of
 from app.features.identity.wiring import phone_of, signed_in_recently, tell_till_changed
-from app.features.parcels.domain.facts import PaymentFacts, PayOnDeliveryStatus
+from app.features.parcels.domain.facts import FeeSettlement, PaymentFacts, PayOnDeliveryStatus
+from app.features.parcels.domain.money import Money as ParcelMoney
 from app.features.parcels.domain.record import ParcelRecord
+from app.features.parcels.wiring import hold_parcel
 from app.features.pay_on_delivery.queries import has_payee, payee_of, payments_of
 from app.features.pay_on_delivery.wiring import expecting
+from app.features.payments.queries import is_fee_paid, paid_for
 from app.shared.access import Permission
 from app.shared.money import Money
 from app.shared.secret import Secret
@@ -18,8 +21,8 @@ from app.shared.uow import UnitOfWork
 
 
 class KnownPayments:
-    """Nothing collects the platform fee yet. A parcel that is past BOOKED had it confirmed when
-    it left that state, and until then it is owed, unless there is none. What is paid on delivery
+    """A parcel that is past BOOKED had our fee confirmed when it left that state. Until then it is
+    owed, unless there is none or its payment was confirmed a moment ago. What is paid on delivery
     is what the seller said about it. Whoever changes that holds the parcel's lock, as the caller
     does here."""
 
@@ -27,8 +30,12 @@ class KnownPayments:
         self._session = session
 
     def facts_for(self, record: ParcelRecord) -> PaymentFacts:
-        settled = record.status != "BOOKED" or record.price.platform_fee.is_zero
         parcel_id = UUID(record.id)
+        settled = (
+            record.status != "BOOKED"
+            or record.price.platform_fee.is_zero
+            or is_fee_paid(self._session, parcel_id)
+        )
         due = not record.expected_on_delivery.is_zero
         found = payments_of(self._session, [parcel_id]).get(parcel_id) if due else None
         return PaymentFacts(
@@ -38,6 +45,14 @@ class KnownPayments:
             answer_overdue=found is not None and found.answer_overdue,
             claimed_before=found is not None and found.claimed_before,
         )
+
+
+def confirm_fee(uow: UnitOfWork, parcel_id: UUID, payment_id: UUID) -> bool:
+    paid, parcel = paid_for(uow.session, parcel_id, payment_id), hold_parcel(uow, parcel_id)
+    if paid is None or parcel is None:
+        return False
+    amount = ParcelMoney(*paid)
+    return parcel.confirm_fee(FeeSettlement("PAYMENT", str(payment_id), amount))
 
 
 class PaymentsOnDelivery:

@@ -6,6 +6,7 @@ from app.features.custody.wiring import custody_jobs
 from app.features.locations.wiring import START_NEW_TERMS
 from app.features.parcels.wiring import parcel_jobs
 from app.features.pay_on_delivery.wiring import CHASE_ANSWERS, RECORD_MISSING
+from app.features.payments.wiring import WATCH_PAYMENTS
 from app.partners import CUSTODY_PARTNERS, PARCEL_PARTNERS
 from app.shared.jobs import Job
 
@@ -15,6 +16,7 @@ JOBS: Sequence[Job] = (
     EXPIRE_OVERDUE,
     CHASE_ANSWERS,
     RECORD_MISSING,
+    WATCH_PAYMENTS,
     *parcel_jobs(PARCEL_PARTNERS),
     *custody_jobs(CUSTODY_PARTNERS),
 )

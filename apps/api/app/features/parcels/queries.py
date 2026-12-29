@@ -716,6 +716,72 @@ def is_from_or_for(
     return session.scalar(within(statement, row, EVERY_PARCEL)) is not None
 
 
+@dataclass(frozen=True)
+class UnpaidFee:
+    parcel_id: UUID
+    amount: Decimal
+    currency: str
+
+
+def _waits_for_its_fee() -> ColumnElement[bool]:
+    return and_(ParcelRow.status == "BOOKED", ParcelRow.platform_fee > 0)
+
+
+def unpaid_fees(
+    session: Session, seller_id: UUID, parcel_ids: Collection[UUID]
+) -> Sequence[UnpaidFee]:
+    """Our own fee, which a seller pays before a parcel travels. Those that ended, or need no fee
+    any more, are left out."""
+    row = ParcelRow
+    wanted = select(row.id, row.platform_fee, row.currency).where(
+        row.id.in_(parcel_ids), _waits_for_its_fee()
+    )
+    statement = within(wanted, row, Scope.organisation(seller_id)).order_by(row.created_at, row.id)
+    return [UnpaidFee(*found) for found in session.execute(statement)]
+
+
+@dataclass(frozen=True)
+class UnpaidParcel:
+    id: UUID
+    tracking_number: str
+    recipient_name: str = field(repr=False)
+    amount: Decimal
+    currency: str
+    created_at: datetime
+
+
+def unpaid_parcels(session: Session, scope: Scope, request: PageRequest) -> Page[UnpaidParcel]:
+    row = ParcelRow
+    statement = within(select(row).where(_waits_for_its_fee()), row, scope)
+    page = fetch_page(
+        session,
+        statement,
+        request,
+        created_at=row.created_at.expression,
+        row_id=row.id.expression,
+        oldest_first=True,
+    )
+    items = [
+        UnpaidParcel(
+            found.id,
+            found.tracking_number,
+            found.recipient_name,
+            found.platform_fee,
+            found.currency,
+            found.created_at,
+        )
+        for found in page.items
+    ]
+    return Page(items, page.next_cursor)
+
+
+def unpaid_total(session: Session, scope: Scope) -> tuple[int, Decimal]:
+    row = ParcelRow
+    wanted = select(func.count(), func.coalesce(func.sum(row.platform_fee), 0))
+    count, total = session.execute(within(wanted.where(_waits_for_its_fee()), row, scope)).one()
+    return count, Decimal(total)
+
+
 def recipient_contact(session: Session, parcel_id: UUID) -> tuple[str, Secret] | None:
     """The tracking number and the recipient's phone, for a message about this parcel."""
     wanted = select(ParcelRow.tracking_number, ParcelRow.recipient_phone)

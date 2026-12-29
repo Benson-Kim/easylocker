@@ -17,6 +17,7 @@ from app.features.devices.wiring import DeviceRegistry
 from app.features.parcels.ports import Objections
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
+from app.features.payments.wiring import PaymentProvider, provider_from
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.partners.answering import PeopleWhoAnswer, holders_spoken_for
@@ -60,7 +61,8 @@ from app.partners.places import (
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
 from app.partners.watching import LockedCodes, WatchedParcels, WatchedRiders
-from app.shared.settings import CodeSettings
+from app.shared.clock import SystemClock
+from app.shared.settings import CodeSettings, PaymentSettings
 from app.shared.uow import UnitOfWork
 
 
@@ -129,6 +131,12 @@ def grant_tools_from_settings() -> AccessGrantTools:
 
 
 CUSTODY_PARTNERS = custody_partners(grant_tools_from_settings)
+
+
+@lru_cache
+def payment_provider_from_settings() -> PaymentProvider:
+    """For the worker. It does not start when nobody could pay."""
+    return provider_from(PaymentSettings(), SystemClock())
 
 
 def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPartners:

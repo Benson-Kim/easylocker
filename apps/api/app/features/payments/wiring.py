@@ -1,0 +1,221 @@
+import logging
+import secrets
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from ipaddress import IPv4Network, IPv6Network, ip_address
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.features.payments.adapters.chosen import NoMoneyCanComeError, provider_from
+from app.features.payments.adapters.storage import (
+    FeesOfParcels,
+    SqlBills,
+    SqlCases,
+    SqlPayments,
+    TimesFromSettings,
+)
+from app.features.payments.commands.asking import AskForFees, AskingForFees
+from app.features.payments.commands.checking import Checking
+from app.features.payments.commands.hearing import Hearing
+from app.features.payments.commands.prompting import Prompting
+from app.features.payments.commands.settling import Settling
+from app.features.payments.commands.throttle import PromptThrottle
+from app.features.payments.commands.unneeded import Unneeded
+from app.features.payments.domain.provider import ProviderEvent, StatusAnswer
+from app.features.payments.events import QUERY_DUE
+from app.features.payments.policy import PaymentPolicy
+from app.features.payments.ports import PaymentProvider, Transfer, UnreadableReport
+from app.features.payments.queries import (
+    FeeQueries,
+    paid_for,
+    unasked_payments,
+    waiting_payments,
+)
+from app.features.settings.queries import SqlSettingValues
+from app.shared.clock import Clock
+from app.shared.consumers import Work
+from app.shared.jobs import Job, job_context
+from app.shared.limits import RateLimiter
+from app.shared.logs import log_event
+from app.shared.network import ClientAddress
+from app.shared.ports import Subject
+from app.shared.settings import PaymentSettings
+from app.shared.uow import Transactions, UnitOfWork
+
+__all__ = [
+    "AskForFees",
+    "NoMoneyCanComeError",
+    "PaymentDesk",
+    "PaymentProvider",
+    "UnreadableReport",
+    "paid_for",
+    "provider_from",
+]
+
+logger = logging.getLogger(__name__)
+AT_ONCE = 200
+
+
+@dataclass(frozen=True)
+class PaymentDesk:
+    """What the web server needs. It sends no prompt itself: the worker does."""
+
+    provider: PaymentProvider | None
+    report_secret: str | None
+    reports_from: Sequence[IPv4Network | IPv6Network]
+    paybill: str | None
+
+    def may_report(self, address: ClientAddress) -> bool:
+        if not self.reports_from:
+            return True
+        return address.value is not None and any(
+            ip_address(address.value) in network for network in self.reports_from
+        )
+
+
+def desk_from(settings: PaymentSettings, clock: Clock) -> PaymentDesk:
+    """Phones and shops need the web server when nobody can pay. So it starts without a provider,
+    and says so in its log. The worker does not start."""
+    try:
+        provider = provider_from(settings, clock)
+    except NoMoneyCanComeError as missing:
+        log_event(logger, logging.ERROR, "payments.nobody_can_pay", failure=missing)
+        provider = None
+    secret = settings.payment_report_secret
+    return PaymentDesk(
+        provider,
+        secret.get_secret_value() if secret else None,
+        settings.payment_reports_from,
+        settings.mpesa_shortcode,
+    )
+
+
+def _payments(uow: UnitOfWork) -> SqlPayments:
+    return SqlPayments(uow.session, uow.context.now())
+
+
+def _bills(uow: UnitOfWork) -> SqlBills:
+    return SqlBills(uow.session, uow.context.now())
+
+
+def _settling(uow: UnitOfWork, payments: SqlPayments, bills: SqlBills) -> Settling:
+    return Settling(uow.context, bills, payments, SqlCases(uow.session), uow.outbox, uow.audit)
+
+
+def asking_for_fees(uow: UnitOfWork, provider: PaymentProvider) -> AskingForFees:
+    return AskingForFees(
+        uow.context,
+        PaymentPolicy(),
+        FeesOfParcels(uow.session),
+        _bills(uow),
+        _payments(uow),
+        uow.outbox,
+        uow.audit,
+        provider.name,
+        secrets.randbelow,
+    )
+
+
+def prompt_throttle(limiter: RateLimiter) -> PromptThrottle:
+    return PromptThrottle(limiter)
+
+
+def _hearing(uow: UnitOfWork) -> Hearing:
+    payments, bills = _payments(uow), _bills(uow)
+    return Hearing(uow.context, _settling(uow, payments, bills), bills, payments)
+
+
+def hear_prompt(uow: UnitOfWork, event: ProviderEvent) -> bool:
+    return _hearing(uow).prompt_answered(event)
+
+
+def hear_transfer(uow: UnitOfWork, transfer: Transfer) -> bool:
+    return _hearing(uow).transfer_came(transfer)
+
+
+def _prompting(uow: UnitOfWork) -> Prompting:
+    payments = _payments(uow)
+    return Prompting(uow.context, _settling(uow, payments, _bills(uow)), payments)
+
+
+def _checking(uow: UnitOfWork) -> Checking:
+    payments = _payments(uow)
+    rules = TimesFromSettings(SqlSettingValues(uow.session))
+    return Checking(uow.context, _settling(uow, payments, _bills(uow)), payments, rules)
+
+
+def send_prompt(work: Work, provider: PaymentProvider, payment_id: UUID) -> None:
+    """No transaction is open while the provider is called."""
+    with work.unit_of_work() as uow:
+        request = _prompting(uow).begin(payment_id)
+    if request is None:
+        return
+    reply = provider.request_prompt(request)
+    with work.unit_of_work() as uow:
+        _prompting(uow).finish(payment_id, reply)
+    log_event(
+        logger,
+        logging.INFO,
+        "payment.prompted",
+        payment_id=str(payment_id),
+        reply=type(reply).__name__,
+        because=getattr(reply, "because", None),
+    )
+
+
+def ask_provider(work: Work, provider: PaymentProvider, payment_id: UUID) -> None:
+    with work.unit_of_work() as uow:
+        query = _checking(uow).begin(payment_id)
+    if query is None:
+        return
+    answer = provider.query_status(query)
+    if not isinstance(answer, StatusAnswer):
+        return
+    with work.unit_of_work() as uow:
+        _checking(uow).finish(answer)
+    log_event(
+        logger,
+        logging.INFO,
+        "payment.asked_about",
+        payment_id=str(payment_id),
+        verdict=answer.verdict.value,
+        because=answer.because.value if answer.because else None,
+    )
+
+
+ConfirmFee = Callable[[UnitOfWork, UUID, UUID], bool]
+"""Lets a parcel travel. False when it was cancelled by then."""
+
+
+def fee_settled(uow: UnitOfWork, parcel_id: UUID, payment_id: UUID, confirm: ConfirmFee) -> None:
+    if not confirm(uow, parcel_id, payment_id):
+        Unneeded(uow.context, SqlCases(uow.session), uow.audit).note(payment_id, parcel_id)
+
+
+def fee_queries(session: Session, desk: PaymentDesk) -> FeeQueries:
+    return FeeQueries(session, PaymentPolicy(), desk.paybill)
+
+
+def watch_payments(transactions: Transactions, clock: Clock) -> int:
+    """Ends the waiting for those that nobody told us of, and asks again where a question was
+    lost."""
+    now: datetime = clock.now()
+    with transactions.sessions() as session:
+        times = TimesFromSettings(SqlSettingValues(session)).at(now)
+        waiting = waiting_payments(
+            session, now - times.callback_wait, now - times.unknown_deadline, AT_ONCE
+        )
+        unasked = unasked_payments(session, now, AT_ONCE)
+    changed = 0
+    for payment_id in waiting:
+        with transactions.begin(job_context(clock)) as uow:
+            changed += _checking(uow).watch(payment_id)
+    for payment_id in set(unasked) - set(waiting):
+        with transactions.begin(job_context(clock)) as uow:
+            uow.outbox.enqueue(QUERY_DUE, {}, subject=Subject("payment", payment_id))
+    return changed
+
+
+WATCH_PAYMENTS = Job("payments.watch", watch_payments)

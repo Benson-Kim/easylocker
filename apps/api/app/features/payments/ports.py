@@ -1,10 +1,22 @@
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
+from app.features.payments.domain.bill import FeeBill
+from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.money import Money
-from app.features.payments.domain.provider import PromptReply, QueryAsked, StatusAnswer
-from app.features.payments.domain.terms import Direction, PaymentMethod
+from app.features.payments.domain.payment import Payment
+from app.features.payments.domain.provider import (
+    PromptReply,
+    ProviderEvent,
+    QueryAsked,
+    StatusAnswer,
+)
+from app.features.payments.domain.query_budget import QueryBudget
+from app.features.payments.domain.terms import Direction, PaymentMethod, PaymentSubject
+from app.shared.scope import Scope
 
 
 @dataclass(frozen=True)
@@ -14,6 +26,7 @@ class PromptRequest:
     money: Money
     method: PaymentMethod
     payer_phone: str | None = field(repr=False)
+    account_reference: str | None = None
 
 
 @dataclass(frozen=True)
@@ -40,10 +53,14 @@ class StatusQuery:
     prompt_reference: str | None
     receipt: str | None = field(repr=False)
     account_reference: str | None = None
+    money: Money | None = None
+    begun_at: datetime | None = None
+    not_receipts: frozenset[str] = field(default=frozenset(), repr=False)
+    """Of other payments with the same account reference."""
 
 
 class PaymentGateway(Protocol):
-    """Expected trouble is an answer, not an exception.
+    """How money comes in and goes out. Expected trouble is an answer, not an exception.
 
     The provider does not remove duplicates: every request may reach the payer again. Send each
     payment's request once, after `Payment.begin_prompt` is committed.
@@ -59,3 +76,110 @@ class PaymentGateway(Protocol):
     def request_refund(self, request: RefundRequest) -> PromptReply: ...
 
     def query_status(self, query: StatusQuery) -> StatusAnswer | QueryAsked: ...
+
+
+@dataclass(frozen=True)
+class Transfer:
+    """Money that somebody sent to our PayBill by themselves, as a callback tells it. `typed` is
+    what they gave as the account, which can be anything, their own phone number too."""
+
+    provider: str
+    receipt: str = field(repr=False)
+    money: Money
+    typed: str = field(repr=False)
+    received_at: datetime
+
+
+class UnreadableReport(Exception):
+    """A callback that is not in the form the provider documents."""
+
+
+class PaymentProvider(PaymentGateway, Protocol):
+    """A gateway that also calls us. Its callbacks are unsigned: they are hints."""
+
+    @property
+    def name(self) -> str: ...
+
+    def read_prompt_report(self, body: bytes) -> ProviderEvent:
+        """Raises UnreadableReport."""
+
+    def read_transfer_report(self, body: bytes) -> Transfer:
+        """Raises UnreadableReport."""
+
+
+class Payments(Protocol):
+    """Remembers the version of each payment it loaded, and refuses to save over a newer one."""
+
+    def add(self, payment: Payment, seller_id: UUID) -> None: ...
+
+    def save(self, payment: Payment) -> None: ...
+
+    def subject_of(self, payment_id: UUID) -> PaymentSubject | None:
+        """Takes no lock. Lock the subject first, then load the payment."""
+
+    def with_prompt(self, provider: str, reference: str) -> UUID | None: ...
+
+    def with_key(self, idempotency_key: str) -> UUID | None: ...
+
+    def lock(self, payment_id: UUID) -> Payment | None: ...
+
+    def of(self, subject: PaymentSubject) -> Sequence[Payment]:
+        """All of them, locked, the oldest first."""
+
+    def store_event(self, payment_id: UUID | None, event: ProviderEvent, typed: str | None) -> None:
+        """Kept for good. A repeat changes nothing."""
+
+    def unmatched(self, provider: str, prompt_reference: str) -> Sequence[ProviderEvent]:
+        """What was heard about a prompt before we knew its reference."""
+
+    def recent_queries(self, provider: str, since: datetime) -> Sequence[datetime]:
+        """Locked for the provider until the transaction ends, so that the budget holds."""
+
+
+class Bills(Protocol):
+    def hold_seller(self, seller_id: UUID) -> None:
+        """Until the transaction ends nobody else makes a bill for this seller."""
+
+    def add(self, bill: FeeBill) -> bool:
+        """False when the reference is taken."""
+
+    def save(self, bill: FeeBill) -> None: ...
+
+    def lock(self, bill_id: UUID, scope: Scope) -> FeeBill | None: ...
+
+    def with_reference(self, reference: str) -> UUID | None: ...
+
+    def open_with(self, parcel_ids: Collection[UUID]) -> Sequence[FeeBill]:
+        """Open bills that hold any of these parcels, locked."""
+
+    def are_free(self, bill: FeeBill) -> bool:
+        """Whether no other bill holds a parcel of this one."""
+
+
+@dataclass(frozen=True)
+class DueFee:
+    """What a seller has to pay before we carry a parcel."""
+
+    parcel_id: UUID
+    money: Money
+
+
+class FeesDue(Protocol):
+    def among(self, seller_id: UUID, parcel_ids: Collection[UUID]) -> Sequence[DueFee]:
+        """Only those that still wait for it. Any other is left out."""
+
+
+class Cases(Protocol):
+    def open(self, payment_id: UUID, reason: FinanceCaseReason, now: datetime) -> None:
+        """For finance, with a last day. A repeat changes nothing."""
+
+
+@dataclass(frozen=True)
+class PaymentTimes:
+    callback_wait: timedelta
+    unknown_deadline: timedelta
+    budget: QueryBudget
+
+
+class PaymentRules(Protocol):
+    def at(self, moment: datetime) -> PaymentTimes: ...

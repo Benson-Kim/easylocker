@@ -1,0 +1,184 @@
+"""Our fee for a booking: bills, payments, what a provider said about them, and what finance has to
+look at
+
+Revision ID: 0043
+Revises: 0034
+"""
+
+import sqlalchemy as sa
+from alembic import op
+from sqlalchemy.dialects import postgresql
+
+from app.shared.table_access import allow_insert_update, make_append_only
+
+revision = "0043"
+down_revision = "0034"
+branch_labels = None
+depends_on = None
+
+MOMENT = sa.DateTime(timezone=True)
+AMOUNT = sa.Numeric(precision=12, scale=2)
+
+
+def upgrade() -> None:
+    op.create_table('fee_bill',
+    sa.Column('seller_organisation_id', sa.Uuid(), nullable=False),
+    sa.Column('reference', sa.Text(), nullable=False),
+    sa.Column('amount', AMOUNT, nullable=False),
+    sa.Column('currency', sa.CHAR(length=3), nullable=False),
+    sa.Column('status', sa.Text(), nullable=False),
+    sa.Column('asked_by_id', sa.Uuid(), nullable=True),
+    sa.Column('paid_by_payment_id', sa.Uuid(), nullable=True),
+    sa.Column('ended_at', MOMENT, nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('updated_at', MOMENT, nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.CheckConstraint("(status = 'open') = (ended_at IS NULL) AND (status = 'paid') = (paid_by_payment_id IS NOT NULL)", name=op.f('ck_fee_bill_ended')),
+    sa.CheckConstraint("reference ~ '^[1-9][0-9]{9}$'", name=op.f('ck_fee_bill_reference')),
+    sa.CheckConstraint("status IN ('open', 'paid', 'closed')", name=op.f('ck_fee_bill_status')),
+    sa.CheckConstraint('amount > 0', name=op.f('ck_fee_bill_amount')),
+    sa.ForeignKeyConstraint(['asked_by_id'], ['user.id'], name=op.f('fk_fee_bill_asked_by_id_user')),
+    sa.ForeignKeyConstraint(['seller_organisation_id'], ['organisation.id'], name=op.f('fk_fee_bill_seller_organisation_id_organisation')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_fee_bill')),
+    sa.UniqueConstraint('paid_by_payment_id', name=op.f('uq_fee_bill_paid_by_payment_id')),
+    sa.UniqueConstraint('reference', name=op.f('uq_fee_bill_reference')),
+    )
+    op.create_index(op.f('ix_fee_bill_seller_organisation_id_created_at_id'), 'fee_bill', ['seller_organisation_id', 'created_at', 'id'], unique=False)
+    op.create_table('payment',
+    sa.Column('seller_organisation_id', sa.Uuid(), nullable=False),
+    sa.Column('subject_kind', sa.Text(), nullable=False),
+    sa.Column('subject_id', sa.Uuid(), nullable=False),
+    sa.Column('direction', sa.Text(), nullable=False),
+    sa.Column('kind', sa.Text(), nullable=False),
+    sa.Column('amount', AMOUNT, nullable=False),
+    sa.Column('currency', sa.CHAR(length=3), nullable=False),
+    sa.Column('method', sa.Text(), nullable=False),
+    sa.Column('provider', sa.Text(), nullable=False),
+    sa.Column('idempotency_key', sa.Text(), nullable=False),
+    sa.Column('payer_phone', sa.Text(), nullable=True),
+    sa.Column('account_reference', sa.Text(), nullable=True),
+    sa.Column('refund_of_id', sa.Uuid(), nullable=True),
+    sa.Column('status', sa.Text(), nullable=False),
+    sa.Column('failed_because', sa.Text(), nullable=True),
+    sa.Column('prompt_sent_at', MOMENT, nullable=True),
+    sa.Column('prompt_reference', sa.Text(), nullable=True),
+    sa.Column('first_heard_at', MOMENT, nullable=True),
+    sa.Column('unknown_since', MOMENT, nullable=True),
+    sa.Column('settled_at', MOMENT, nullable=True),
+    sa.Column('reported_amount', AMOUNT, nullable=True),
+    sa.Column('reported_currency', sa.CHAR(length=3), nullable=True),
+    sa.Column('reported_receipt', sa.Text(), nullable=True),
+    sa.Column('confirmed_amount', AMOUNT, nullable=True),
+    sa.Column('confirmed_currency', sa.CHAR(length=3), nullable=True),
+    sa.Column('confirmed_receipt', sa.Text(), nullable=True),
+    sa.Column('paid_but_unsettled', sa.Boolean(), nullable=False),
+    sa.Column('held_amount', AMOUNT, nullable=True),
+    sa.Column('held_currency', sa.CHAR(length=3), nullable=True),
+    sa.Column('query_due', sa.Boolean(), nullable=False),
+    sa.Column('queries_asked', sa.Integer(), nullable=False),
+    sa.Column('next_query_at', MOMENT, nullable=True),
+    sa.Column('cases_raised', postgresql.ARRAY(sa.Text()), nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('version', sa.Integer(), nullable=False),
+    sa.Column('updated_at', MOMENT, nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.CheckConstraint("(direction = 'out') = (kind = 'refund') AND (direction = 'out') = (refund_of_id IS NOT NULL)", name=op.f('ck_payment_only_a_refund_goes_out')),
+    sa.CheckConstraint("direction IN ('in', 'out')", name=op.f('ck_payment_direction')),
+    sa.CheckConstraint("failed_because IN ('not_enough_money', 'wrong_pin', 'over_a_limit', 'phone_not_reached', 'not_answered', 'cancelled_by_payer', 'too_soon_again', 'provider_down', 'not_said')", name=op.f('ck_payment_failed_because')),
+    sa.CheckConstraint("kind IN ('platform_fee', 'storage_extension', 'subscription', 'site_rent', 'penalty', 'refund')", name=op.f('ck_payment_kind')),
+    sa.CheckConstraint("method IN ('mpesa_stk', 'mpesa_paybill', 'bank_transfer', 'card')", name=op.f('ck_payment_method')),
+    sa.CheckConstraint("status IN ('pending', 'unknown', 'paid', 'failed', 'cancelled', 'expired', 'partially_refunded', 'refunded')", name=op.f('ck_payment_status')),
+    sa.CheckConstraint("subject_kind IN ('parcel', 'storage_extension', 'invoice', 'fee_bill', 'fee_topup')", name=op.f('ck_payment_subject_kind')),
+    sa.CheckConstraint('amount > 0', name=op.f('ck_payment_amount')),
+    sa.CheckConstraint('num_nulls(reported_amount, reported_currency) IN (0, 2) AND num_nulls(confirmed_amount, confirmed_currency) IN (0, 2) AND num_nulls(held_amount, held_currency) IN (0, 2)', name=op.f('ck_payment_amounts_have_a_currency')),
+    sa.ForeignKeyConstraint(['refund_of_id'], ['payment.id'], name=op.f('fk_payment_refund_of_id_payment')),
+    sa.ForeignKeyConstraint(['seller_organisation_id'], ['organisation.id'], name=op.f('fk_payment_seller_organisation_id_organisation')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_payment')),
+    sa.UniqueConstraint('idempotency_key', name=op.f('uq_payment_idempotency_key')),
+    sa.UniqueConstraint('provider', 'prompt_reference', name=op.f('uq_payment_provider_prompt_reference')),
+    )
+    op.create_index('ix_payment_open', 'payment', ['created_at', 'id'], unique=False, postgresql_where=sa.text("status IN ('pending', 'unknown')"))
+    op.create_index('ix_payment_query_due', 'payment', ['next_query_at'], unique=False, postgresql_where=sa.text('query_due'))
+    op.create_index(op.f('ix_payment_subject_kind_subject_id'), 'payment', ['subject_kind', 'subject_id'], unique=False)
+    op.create_index('uq_payment_confirmed_receipt', 'payment', ['provider', 'direction', 'confirmed_receipt'], unique=True, postgresql_where=sa.text('confirmed_receipt IS NOT NULL'))
+    op.create_index('uq_payment_one_prompt', 'payment', ['subject_kind', 'subject_id'], unique=True, postgresql_where=sa.text("direction = 'in' AND method = 'mpesa_stk' AND (status IN ('pending', 'unknown') OR paid_but_unsettled)"))
+    op.create_foreign_key(
+        'fk_fee_bill_paid_by_payment_id_payment', 'fee_bill', 'payment', ['paid_by_payment_id'], ['id']
+    )
+    op.create_table('finance_case',
+    sa.Column('payment_id', sa.Uuid(), nullable=False),
+    sa.Column('reason', sa.Text(), nullable=False),
+    sa.Column('due_at', MOMENT, nullable=False),
+    sa.Column('closed_at', MOMENT, nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('updated_at', MOMENT, nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.CheckConstraint("reason IN ('unresolved', 'amount_not_confirmed', 'paid_after_closing', 'paid_twice', 'receipt_conflict', 'over_refunded', 'contradicted', 'paid_for_nothing')", name=op.f('ck_finance_case_reason')),
+    sa.ForeignKeyConstraint(['payment_id'], ['payment.id'], name=op.f('fk_finance_case_payment_id_payment')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_finance_case')),
+    sa.UniqueConstraint('payment_id', 'reason', name=op.f('uq_finance_case_payment_id_reason'))
+    )
+    op.create_index('ix_finance_case_open', 'finance_case', ['due_at', 'id'], unique=False, postgresql_where=sa.text('closed_at IS NULL'))
+    op.create_table('payment_event',
+    sa.Column('payment_id', sa.Uuid(), nullable=True),
+    sa.Column('provider', sa.Text(), nullable=False),
+    sa.Column('provider_event_id', sa.Text(), nullable=False),
+    sa.Column('prompt_reference', sa.Text(), nullable=False),
+    sa.Column('verdict', sa.Text(), nullable=False),
+    sa.Column('amount', AMOUNT, nullable=True),
+    sa.Column('currency', sa.CHAR(length=3), nullable=True),
+    sa.Column('receipt', sa.Text(), nullable=True),
+    sa.Column('typed_account', sa.Text(), nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.CheckConstraint("verdict IN ('paid', 'failed', 'cancelled', 'expired', 'undecided')", name=op.f('ck_payment_event_verdict')),
+    sa.ForeignKeyConstraint(['payment_id'], ['payment.id'], name=op.f('fk_payment_event_payment_id_payment')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_payment_event')),
+    sa.UniqueConstraint('provider', 'provider_event_id', name=op.f('uq_payment_event_provider_provider_event_id')),
+    )
+    op.create_index(op.f('ix_payment_event_payment_id'), 'payment_event', ['payment_id'], unique=False)
+    op.create_index(op.f('ix_payment_event_provider_prompt_reference'), 'payment_event', ['provider', 'prompt_reference'], unique=False)
+    op.create_index('ix_payment_event_unmatched', 'payment_event', ['created_at', 'id'], unique=False, postgresql_where=sa.text('payment_id IS NULL'))
+    op.create_table('payment_query',
+    sa.Column('payment_id', sa.Uuid(), nullable=False),
+    sa.Column('provider', sa.Text(), nullable=False),
+    sa.Column('answered_at', MOMENT, nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('updated_at', MOMENT, nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.ForeignKeyConstraint(['payment_id'], ['payment.id'], name=op.f('fk_payment_query_payment_id_payment')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_payment_query'))
+    )
+    op.create_index(op.f('ix_payment_query_payment_id'), 'payment_query', ['payment_id'], unique=False)
+    op.create_index(op.f('ix_payment_query_provider_created_at'), 'payment_query', ['provider', 'created_at'], unique=False)
+    op.create_table('fee_bill_line',
+    sa.Column('seller_organisation_id', sa.Uuid(), nullable=False),
+    sa.Column('fee_bill_id', sa.Uuid(), nullable=False),
+    sa.Column('parcel_id', sa.Uuid(), nullable=False),
+    sa.Column('amount', AMOUNT, nullable=False),
+    sa.Column('is_held', sa.Boolean(), nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('updated_at', MOMENT, nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.CheckConstraint('amount > 0', name=op.f('ck_fee_bill_line_amount')),
+    sa.ForeignKeyConstraint(['fee_bill_id'], ['fee_bill.id'], name=op.f('fk_fee_bill_line_fee_bill_id_fee_bill')),
+    sa.ForeignKeyConstraint(['parcel_id'], ['parcel.id'], name=op.f('fk_fee_bill_line_parcel_id_parcel')),
+    sa.ForeignKeyConstraint(['seller_organisation_id'], ['organisation.id'], name=op.f('fk_fee_bill_line_seller_organisation_id_organisation')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_fee_bill_line')),
+    sa.UniqueConstraint('fee_bill_id', 'parcel_id', name=op.f('uq_fee_bill_line_fee_bill_id_parcel_id')),
+    )
+    op.create_index('uq_fee_bill_line_held', 'fee_bill_line', ['parcel_id'], unique=True, postgresql_where=sa.text('is_held'))
+
+    for table in ("fee_bill", "fee_bill_line", "payment", "payment_query", "finance_case"):
+        allow_insert_update(table)
+    make_append_only("payment_event")
+
+
+def downgrade() -> None:
+    op.drop_table("fee_bill_line")
+    op.drop_table("payment_query")
+    op.drop_table("payment_event")
+    op.drop_table("finance_case")
+    op.drop_constraint("fk_fee_bill_paid_by_payment_id_payment", "fee_bill", type_="foreignkey")
+    op.drop_table("payment")
+    op.drop_table("fee_bill")

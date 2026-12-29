@@ -3,7 +3,7 @@ from uuid import UUID
 
 from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.domain.errors import GuardRefusedError
-from app.features.parcels.domain.facts import ExpiryCheck
+from app.features.parcels.domain.facts import ExpiryCheck, FeeSettlement
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.ports import (
     CodeStandings,
@@ -61,6 +61,15 @@ class HeldParcel:
         if self._parcel.deadline_is_paused:
             self._parcel.resume_deadline(self._context.now())
             self._save("parcel.deadline_resumed")
+
+    def confirm_fee(self, settlement: FeeSettlement) -> bool:
+        """Lets it travel. Harmless when it does already. False when it ended before it left."""
+        if self._parcel.status == "CANCELLED":
+            return False
+        if self._parcel.status == "BOOKED":
+            self._parcel.confirm_fee(settlement, self._context.now())
+            self._save("parcel.fee_confirmed")
+        return True
 
     def leave_time_to_collect(self, at_least: timedelta) -> None:
         """Harmless when more is left, or when nobody has to collect it."""

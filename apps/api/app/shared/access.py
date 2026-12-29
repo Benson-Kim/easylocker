@@ -26,6 +26,8 @@ class Permission(str, Enum):
     DEVICES_MANAGE = "devices.manage"
     DEVICES_PAIR = "devices.pair"
     DEVICES_READ = "devices.read"
+    FEES_PAY = "fees.pay"
+    FEES_READ = "fees.read"
     INVOICES_READ = "invoices.read"
     LOCATIONS_ACTIVATE = "locations.activate"
     LOCATIONS_MAINTAIN = "locations.maintain"

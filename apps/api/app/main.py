@@ -21,6 +21,8 @@ from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.router import router as pay_on_delivery_router
 from app.features.pay_on_delivery.wiring import PayeePartners
+from app.features.payments.router import router as payments_router
+from app.features.payments.wiring import desk_from
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import ROUTERS as SETTING_ROUTERS
 from app.partners import (
@@ -56,6 +58,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     pricing_router,
     *PARCEL_ROUTERS,
     pay_on_delivery_router,
+    payments_router,
     devices_router,
     custody_router,
     access_grants_router,
@@ -113,6 +116,7 @@ def create_app(
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
+        app.state.payment_desk = desk_from(active, time)
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

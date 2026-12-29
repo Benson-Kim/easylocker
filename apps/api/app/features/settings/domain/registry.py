@@ -407,6 +407,20 @@ STAFF_DAY_LOOKS_AT_MOST = SettingKey(
     1200,
     in_use=True,
 )
+PAYMENT_CALLBACK_WAIT_SECONDS = SettingKey(
+    "payment.callback_wait_seconds",
+    "How long to wait for the provider before asking it.",
+    WholeNumber(15, 600),
+    90,
+    in_use=True,
+)
+PAYMENT_UNKNOWN_DEADLINE_HOURS = SettingKey(
+    "payment.unknown_deadline_hours",
+    "How long a payment may stay unknown before finance gets a case.",
+    WholeNumber(1, 24 * 7),
+    24,
+    in_use=True,
+)
 SELLERS_MAX_DECLARED_VALUE = SettingKey(
     "sellers.max_declared_value",
     "The most a seller may declare one parcel to be worth, in the quote currency.",
@@ -620,18 +634,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         30,
         DOWN_TO_LOCATION,
     ),
-    SettingKey(
-        "payment.callback_wait_seconds",
-        "How long to wait for the provider before asking it.",
-        WholeNumber(15, 600),
-        90,
-    ),
-    SettingKey(
-        "payment.unknown_deadline_hours",
-        "How long a payment may stay unknown before finance gets a case.",
-        WholeNumber(1, 24 * 7),
-        24,
-    ),
+    PAYMENT_CALLBACK_WAIT_SECONDS,
+    PAYMENT_UNKNOWN_DEADLINE_HOURS,
     PICKUP_EXPIRY_GRACE_MINUTES,
 )
 

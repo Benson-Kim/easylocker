@@ -2,8 +2,17 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, PostgresDsn, RedisDsn, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import (
+    AfterValidator,
+    Field,
+    HttpUrl,
+    IPvAnyNetwork,
+    PostgresDsn,
+    RedisDsn,
+    SecretStr,
+    field_validator,
+)
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.shared.keys import KeyRing
 from app.shared.request_hash import RequestHasher
@@ -50,7 +59,31 @@ class CodeSettings(DatabaseSettings):
         return KeyRing.parse(self.grant_code_keys.get_secret_value())
 
 
-class Settings(CodeSettings):
+class PaymentSettings(DatabaseSettings):
+    """Who collects our fee. Nothing here has a value of its own, so a server without them knows
+    that nobody can pay."""
+
+    payment_provider: Literal["mpesa", "pretend"] | None = None
+    payment_report_secret: SecretStr | None = Field(default=None, min_length=32, max_length=128)
+    payment_reports_from: Annotated[tuple[IPvAnyNetwork, ...], NoDecode] = Field(
+        default=(), description="Where the provider's reports come from."
+    )
+    public_api_url: HttpUrl | None = None
+    mpesa_is_live: bool = False
+    mpesa_shortcode: str | None = Field(default=None, pattern=r"^[0-9]{5,7}$")
+    mpesa_consumer_key: SecretStr | None = None
+    mpesa_consumer_secret: SecretStr | None = None
+    mpesa_passkey: SecretStr | None = None
+
+    @field_validator("payment_reports_from", mode="before")
+    @classmethod
+    def split_the_networks(cls, value: object) -> object:
+        if isinstance(value, str):
+            return tuple(name.strip() for name in value.split(",") if name.strip())
+        return value
+
+
+class Settings(CodeSettings, PaymentSettings):
     redis_url: RedisDsn = Field(repr=False)
     request_hash_keys: Keys
     tax_id_keys: Keys

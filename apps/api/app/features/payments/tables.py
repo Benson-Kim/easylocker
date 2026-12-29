@@ -1,0 +1,224 @@
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID
+
+from sqlalchemy import (
+    CHAR,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Numeric,
+    Text,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.features.payments.domain.bill import BillStatus
+from app.features.payments.domain.events import FinanceCaseReason
+from app.features.payments.domain.payment import PaymentStatus
+from app.features.payments.domain.provider import Because, Verdict
+from app.features.payments.domain.terms import Direction, PaymentKind, PaymentMethod, SubjectKind
+from app.shared.database import APPEND_ONLY, Base, Created, Identified, Updated, one_of
+from app.shared.tenancy import OrganisationOwned
+from app.shared.versioning import Versioned
+
+AMOUNT = Numeric(12, 2)
+OPEN = "status IN ('pending', 'unknown')"
+UNDERWAY = f"({OPEN} OR paid_but_unsettled)"
+IS_PROMPT = "direction = 'in' AND method = 'mpesa_stk'"
+
+
+class FeeBillRow(Identified, OrganisationOwned, Updated, Base):
+    """Our fee for one parcel or several, which a seller pays at once. The payments for it are in
+    `payment`, with this as their subject."""
+
+    __tablename__ = "fee_bill"
+    __table_args__ = (
+        one_of("status", *(status.value for status in BillStatus), name="status"),
+        CheckConstraint("amount > 0", name="amount"),
+        CheckConstraint("reference ~ '^[1-9][0-9]{9}$'", name="reference"),
+        CheckConstraint(
+            "(status = 'open') = (ended_at IS NULL)"
+            " AND (status = 'paid') = (paid_by_payment_id IS NOT NULL)",
+            name="ended",
+        ),
+        Index(None, "seller_organisation_id", "created_at", "id"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        "seller_organisation_id", ForeignKey("organisation.id")
+    )
+    reference: Mapped[str] = mapped_column(Text, unique=True)
+    amount: Mapped[Decimal] = mapped_column(AMOUNT)
+    currency: Mapped[str] = mapped_column(CHAR(3))
+    status: Mapped[str] = mapped_column(Text)
+    asked_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    paid_by_payment_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("payment.id", use_alter=True, name="fk_fee_bill_paid_by_payment_id_payment"),
+        unique=True,
+    )
+    ended_at: Mapped[datetime | None]
+
+
+class FeeBillLineRow(Identified, OrganisationOwned, Updated, Base):
+    """`is_held` is true while the bill is open or paid. The index on it is what keeps a parcel
+    from being paid for twice."""
+
+    __tablename__ = "fee_bill_line"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="amount"),
+        UniqueConstraint("fee_bill_id", "parcel_id"),
+        Index("uq_fee_bill_line_held", "parcel_id", unique=True, postgresql_where=text("is_held")),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        "seller_organisation_id", ForeignKey("organisation.id")
+    )
+    fee_bill_id: Mapped[UUID] = mapped_column(ForeignKey("fee_bill.id"))
+    parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))
+    amount: Mapped[Decimal] = mapped_column(AMOUNT)
+    is_held: Mapped[bool]
+
+
+class PaymentRow(Identified, Versioned, OrganisationOwned, Updated, Base):
+    """One prompt, one transfer that a payer made, or one refund. Never what a buyer pays a seller:
+    no kind for it exists."""
+
+    __tablename__ = "payment"
+    __table_args__ = (
+        one_of("subject_kind", *(kind.value for kind in SubjectKind), name="subject_kind"),
+        one_of("direction", *(direction.value for direction in Direction), name="direction"),
+        one_of("kind", *(kind.value for kind in PaymentKind), name="kind"),
+        one_of("method", *(method.value for method in PaymentMethod), name="method"),
+        one_of("status", *(status.value for status in PaymentStatus), name="status"),
+        one_of("failed_because", *(reason.value for reason in Because), name="failed_because"),
+        CheckConstraint("amount > 0", name="amount"),
+        CheckConstraint(
+            "(direction = 'out') = (kind = 'refund')"
+            " AND (direction = 'out') = (refund_of_id IS NOT NULL)",
+            name="only_a_refund_goes_out",
+        ),
+        CheckConstraint(
+            "num_nulls(reported_amount, reported_currency) IN (0, 2)"
+            " AND num_nulls(confirmed_amount, confirmed_currency) IN (0, 2)"
+            " AND num_nulls(held_amount, held_currency) IN (0, 2)",
+            name="amounts_have_a_currency",
+        ),
+        UniqueConstraint("provider", "prompt_reference"),
+        Index(
+            "uq_payment_one_prompt",
+            "subject_kind",
+            "subject_id",
+            unique=True,
+            postgresql_where=text(f"{IS_PROMPT} AND {UNDERWAY}"),
+        ),
+        Index(
+            "uq_payment_confirmed_receipt",
+            "provider",
+            "direction",
+            "confirmed_receipt",
+            unique=True,
+            postgresql_where=text("confirmed_receipt IS NOT NULL"),
+        ),
+        Index(None, "subject_kind", "subject_id"),
+        Index("ix_payment_query_due", "next_query_at", postgresql_where=text("query_due")),
+        Index("ix_payment_open", "created_at", "id", postgresql_where=text(OPEN)),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        "seller_organisation_id", ForeignKey("organisation.id")
+    )
+    subject_kind: Mapped[str] = mapped_column(Text)
+    subject_id: Mapped[UUID]
+    direction: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(AMOUNT)
+    currency: Mapped[str] = mapped_column(CHAR(3))
+    method: Mapped[str] = mapped_column(Text)
+    provider: Mapped[str] = mapped_column(Text)
+    idempotency_key: Mapped[str] = mapped_column(Text, unique=True)
+    payer_phone: Mapped[str | None] = mapped_column(Text)
+    account_reference: Mapped[str | None] = mapped_column(Text)
+    refund_of_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment.id"))
+    status: Mapped[str] = mapped_column(Text)
+    failed_because: Mapped[str | None] = mapped_column(Text)
+    prompt_sent_at: Mapped[datetime | None]
+    prompt_reference: Mapped[str | None] = mapped_column(Text)
+    first_heard_at: Mapped[datetime | None]
+    unknown_since: Mapped[datetime | None]
+    settled_at: Mapped[datetime | None]
+    reported_amount: Mapped[Decimal | None] = mapped_column(AMOUNT)
+    reported_currency: Mapped[str | None] = mapped_column(CHAR(3))
+    reported_receipt: Mapped[str | None] = mapped_column(Text)
+    confirmed_amount: Mapped[Decimal | None] = mapped_column(AMOUNT)
+    confirmed_currency: Mapped[str | None] = mapped_column(CHAR(3))
+    confirmed_receipt: Mapped[str | None] = mapped_column(Text)
+    paid_but_unsettled: Mapped[bool]
+    held_amount: Mapped[Decimal | None] = mapped_column(AMOUNT)
+    held_currency: Mapped[str | None] = mapped_column(CHAR(3))
+    query_due: Mapped[bool]
+    queries_asked: Mapped[int]
+    next_query_at: Mapped[datetime | None]
+    cases_raised: Mapped[list[str]] = mapped_column(ARRAY(Text))
+
+
+class PaymentQueryRow(Identified, Updated, Base):
+    """A question we asked a provider. Its id comes back with the answer."""
+
+    __tablename__ = "payment_query"
+    __table_args__ = (
+        Index(None, "provider", "created_at"),
+        Index(None, "payment_id"),
+    )
+
+    payment_id: Mapped[UUID] = mapped_column(ForeignKey("payment.id"))
+    provider: Mapped[str] = mapped_column(Text)
+    answered_at: Mapped[datetime | None]
+
+
+class PaymentEventRow(Identified, Created, Base):
+    """What a callback said, for good. It has no phone number and no name. Without a payment it is
+    money or news that fits nothing we know."""
+
+    __tablename__ = "payment_event"
+    __table_args__ = (
+        one_of("verdict", *(verdict.value for verdict in Verdict), name="verdict"),
+        UniqueConstraint("provider", "provider_event_id"),
+        Index(None, "payment_id"),
+        Index(None, "provider", "prompt_reference"),
+        Index(
+            "ix_payment_event_unmatched",
+            "created_at",
+            "id",
+            postgresql_where=text("payment_id IS NULL"),
+        ),
+        {"info": {APPEND_ONLY: True}},
+    )
+
+    payment_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment.id"))
+    provider: Mapped[str] = mapped_column(Text)
+    provider_event_id: Mapped[str] = mapped_column(Text)
+    prompt_reference: Mapped[str] = mapped_column(Text)
+    verdict: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal | None] = mapped_column(AMOUNT)
+    currency: Mapped[str | None] = mapped_column(CHAR(3))
+    receipt: Mapped[str | None] = mapped_column(Text)
+    typed_account: Mapped[str | None] = mapped_column(Text)
+
+
+class FinanceCaseRow(Identified, Updated, Base):
+    """Something about a payment that a person of finance has to settle by `due_at`."""
+
+    __tablename__ = "finance_case"
+    __table_args__ = (
+        one_of("reason", *(reason.value for reason in FinanceCaseReason), name="reason"),
+        UniqueConstraint("payment_id", "reason"),
+        Index("ix_finance_case_open", "due_at", "id", postgresql_where=text("closed_at IS NULL")),
+    )
+
+    payment_id: Mapped[UUID] = mapped_column(ForeignKey("payment.id"))
+    reason: Mapped[str] = mapped_column(Text)
+    due_at: Mapped[datetime]
+    closed_at: Mapped[datetime | None]

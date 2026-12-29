@@ -1,0 +1,385 @@
+from collections.abc import Collection, Mapping, Sequence
+from datetime import datetime, timedelta
+from functools import partial
+from typing import Any
+from uuid import UUID, uuid4
+
+from sqlalchemy import exists, func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.features.parcels.queries import unpaid_fees
+from app.features.payments.domain.bill import BillLine, BillStatus, FeeBill
+from app.features.payments.domain.events import FinanceCaseReason
+from app.features.payments.domain.money import Money
+from app.features.payments.domain.payment import (
+    Payment,
+)
+from app.features.payments.domain.provider import ProviderEvent, Verdict
+from app.features.payments.domain.query_budget import QueryBudget
+from app.features.payments.domain.terms import (
+    PaymentSubject,
+    SubjectKind,
+)
+from app.features.payments.ports import DueFee, PaymentTimes
+from app.features.payments.rows import money_of, payment_of, state_values, terms_values
+from app.features.payments.tables import (
+    FeeBillLineRow,
+    FeeBillRow,
+    FinanceCaseRow,
+    PaymentEventRow,
+    PaymentQueryRow,
+    PaymentRow,
+)
+from app.features.settings.queries import (
+    PAYMENT_CALLBACK_WAIT_SECONDS,
+    PAYMENT_UNKNOWN_DEADLINE_HOURS,
+    SqlSettingValues,
+)
+from app.shared.scope import Scope
+from app.shared.tenancy import SCOPED, within
+from app.shared.versioning import update_versioned
+
+EVERYONE = Scope.all_organisations()
+WHOLE_ROW = {"populate_existing": True}
+SETTLED_WITHIN = timedelta(days=1)
+"""How long finance has for a case before it is late."""
+
+QUERIES = QueryBudget(
+    max_per_payment=30,
+    first_wait=timedelta(seconds=10),
+    longest_wait=timedelta(hours=1),
+    max_per_provider=60,
+    provider_window=timedelta(minutes=1),
+)
+"""The first answers come within a minute, when somebody waits at the page. Thirty of them reach
+beyond a day, which is longer than any payment may stay unknown."""
+
+
+def _insert(session: Session, table: Any, **values: Any) -> None:
+    session.execute(
+        insert(table).values(**values).execution_options(**{SCOPED: frozenset({table.__table__})})
+    )
+
+
+class SqlPayments:
+    def __init__(self, session: Session, now: datetime) -> None:
+        self._session = session
+        self._now = now
+        self._loaded: dict[UUID, tuple[int, frozenset[UUID]]] = {}
+
+    def add(self, payment: Payment, seller_id: UUID) -> None:
+        self._session.add(
+            PaymentRow(
+                id=payment.id,
+                organisation_id=seller_id,
+                version=1,
+                created_at=payment.created_at,
+                updated_at=self._now,
+                **terms_values(payment.terms),
+                **state_values(payment),
+            )
+        )
+        self._session.flush()
+        self._loaded[payment.id] = (1, frozenset())
+
+    def save(self, payment: Payment) -> None:
+        version, asked = self._loaded[payment.id]
+        update_versioned(
+            self._session,
+            PaymentRow,
+            payment.id,
+            expected_version=version,
+            new_version=version + 1,
+            values={**state_values(payment), "updated_at": self._now},
+            reach=EVERYONE,
+        )
+        for query_id in payment.open_query_ids - asked:
+            _insert(
+                self._session,
+                PaymentQueryRow,
+                id=query_id,
+                payment_id=payment.id,
+                provider=payment.terms.provider,
+                created_at=self._now,
+                updated_at=self._now,
+            )
+        answered = asked - payment.open_query_ids
+        if answered:
+            self._session.execute(
+                update(PaymentQueryRow)
+                .where(PaymentQueryRow.id.in_(answered))
+                .values(answered_at=self._now, updated_at=self._now)
+            )
+        self._loaded[payment.id] = (version + 1, payment.open_query_ids)
+
+    def subject_of(self, payment_id: UUID) -> PaymentSubject | None:
+        row = PaymentRow
+        found = self._session.execute(
+            within(
+                select(row.subject_kind, row.subject_id).where(row.id == payment_id), row, EVERYONE
+            )
+        ).one_or_none()
+        return PaymentSubject(SubjectKind(found[0]), found[1]) if found else None
+
+    def with_prompt(self, provider: str, reference: str) -> UUID | None:
+        return self._id_where(
+            PaymentRow.provider == provider, PaymentRow.prompt_reference == reference
+        )
+
+    def with_key(self, idempotency_key: str) -> UUID | None:
+        return self._id_where(PaymentRow.idempotency_key == idempotency_key)
+
+    def _id_where(self, *conditions: Any) -> UUID | None:
+        statement = within(select(PaymentRow.id).where(*conditions), PaymentRow, EVERYONE)
+        return self._session.scalars(statement).one_or_none()
+
+    def lock(self, payment_id: UUID) -> Payment | None:
+        return next(iter(self._locked(PaymentRow.id == payment_id)), None)
+
+    def of(self, subject: PaymentSubject) -> Sequence[Payment]:
+        return self._locked(
+            PaymentRow.subject_kind == subject.kind.value, PaymentRow.subject_id == subject.id
+        )
+
+    def _locked(self, *conditions: Any) -> list[Payment]:
+        statement = (
+            within(select(PaymentRow).where(*conditions), PaymentRow, EVERYONE)
+            .order_by(PaymentRow.created_at, PaymentRow.id)
+            .with_for_update()
+            .execution_options(**WHOLE_ROW)
+        )
+        return [self._payment(row) for row in self._session.scalars(statement)]
+
+    def _payment(self, row: PaymentRow) -> Payment:
+        queries = select(PaymentQueryRow.id).where(
+            PaymentQueryRow.payment_id == row.id, PaymentQueryRow.answered_at.is_(None)
+        )
+        heard = select(PaymentEventRow.provider_event_id).where(
+            PaymentEventRow.payment_id == row.id
+        )
+        asked = frozenset(self._session.scalars(queries))
+        self._loaded[row.id] = (row.version, asked)
+        return payment_of(row, asked, frozenset(self._session.scalars(heard)))
+
+    def store_event(self, payment_id: UUID | None, event: ProviderEvent, typed: str | None) -> None:
+        self._session.execute(
+            insert(PaymentEventRow)
+            .values(
+                id=uuid4(),
+                payment_id=payment_id,
+                provider=event.provider,
+                provider_event_id=event.event_id,
+                prompt_reference=event.prompt_reference,
+                verdict=event.verdict.value,
+                amount=event.amount.amount if event.amount else None,
+                currency=event.amount.currency if event.amount else None,
+                receipt=event.receipt,
+                typed_account=typed,
+                created_at=event.received_at,
+            )
+            .on_conflict_do_nothing()
+        )
+
+    def unmatched(self, provider: str, prompt_reference: str) -> Sequence[ProviderEvent]:
+        row = PaymentEventRow
+        statement = (
+            select(row)
+            .where(
+                row.provider == provider,
+                row.prompt_reference == prompt_reference,
+                row.payment_id.is_(None),
+            )
+            .order_by(row.created_at, row.id)
+        )
+        return [
+            ProviderEvent(
+                found.provider,
+                found.prompt_reference,
+                Verdict(found.verdict),
+                found.created_at,
+                money_of(found.amount, found.currency),
+                found.receipt,
+            )
+            for found in self._session.scalars(statement)
+        ]
+
+    def recent_queries(self, provider: str, since: datetime) -> Sequence[datetime]:
+        self._session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtext(f"payment_query:{provider}")))
+        )
+        row = PaymentQueryRow
+        return self._session.scalars(
+            select(row.created_at).where(row.provider == provider, row.created_at > since)
+        ).all()
+
+
+class SqlBills:
+    def __init__(self, session: Session, now: datetime) -> None:
+        self._session = session
+        self._now = now
+
+    def hold_seller(self, seller_id: UUID) -> None:
+        self._session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtext(f"fee_bill:{seller_id}")))
+        )
+
+    def add(self, bill: FeeBill) -> bool:
+        written = {"created_at": bill.created_at, "updated_at": self._now}
+        added = self._session.execute(
+            insert(FeeBillRow)
+            .values(
+                id=bill.id,
+                seller_organisation_id=bill.seller_id,
+                reference=bill.reference,
+                amount=bill.total.amount,
+                currency=bill.total.currency,
+                asked_by_id=bill.asked_by,
+                status=bill.status.value,
+                **written,
+            )
+            .on_conflict_do_nothing(index_elements=["reference"])
+            .returning(FeeBillRow.id)
+            .execution_options(**{SCOPED: frozenset({FeeBillRow.__table__})})
+        ).first()
+        if added is None:
+            return False
+        for line in bill.lines:
+            _insert(
+                self._session,
+                FeeBillLineRow,
+                id=uuid4(),
+                seller_organisation_id=bill.seller_id,
+                fee_bill_id=bill.id,
+                parcel_id=line.parcel_id,
+                amount=line.money.amount,
+                is_held=True,
+                **written,
+            )
+        return True
+
+    def save(self, bill: FeeBill) -> None:
+        bills, lines = FeeBillRow, FeeBillLineRow
+        self._session.execute(
+            within(update(bills).where(bills.id == bill.id), bills, EVERYONE)
+            .values(
+                status=bill.status.value,
+                paid_by_payment_id=bill.paid_by,
+                ended_at=bill.ended_at,
+                updated_at=self._now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        self._session.execute(
+            within(update(lines).where(lines.fee_bill_id == bill.id), lines, EVERYONE)
+            .values(is_held=bill.status is not BillStatus.CLOSED, updated_at=self._now)
+            .execution_options(synchronize_session=False)
+        )
+
+    def lock(self, bill_id: UUID, scope: Scope) -> FeeBill | None:
+        return next(iter(self._locked(scope, FeeBillRow.id == bill_id)), None)
+
+    def with_reference(self, reference: str) -> UUID | None:
+        statement = select(FeeBillRow.id).where(FeeBillRow.reference == reference)
+        return self._session.scalars(within(statement, FeeBillRow, EVERYONE)).one_or_none()
+
+    def open_with(self, parcel_ids: Collection[UUID]) -> Sequence[FeeBill]:
+        lines = FeeBillLineRow
+        holding = within(
+            select(lines.fee_bill_id).where(lines.parcel_id.in_(parcel_ids), lines.is_held),
+            lines,
+            EVERYONE,
+        )
+        return self._locked(
+            EVERYONE, FeeBillRow.id.in_(holding), FeeBillRow.status == BillStatus.OPEN.value
+        )
+
+    def are_free(self, bill: FeeBill) -> bool:
+        lines = FeeBillLineRow
+        held = within(
+            select(lines.id).where(
+                lines.parcel_id.in_(bill.parcel_ids), lines.is_held, lines.fee_bill_id != bill.id
+            ),
+            lines,
+            EVERYONE,
+        )
+        return not self._session.scalar(select(exists(held)))
+
+    def _locked(self, scope: Scope, *conditions: Any) -> list[FeeBill]:
+        statement = (
+            within(select(FeeBillRow).where(*conditions), FeeBillRow, scope)
+            .order_by(FeeBillRow.id)
+            .with_for_update()
+            .execution_options(**WHOLE_ROW)
+        )
+        rows = self._session.scalars(statement).all()
+        lines = self._lines_of([row.id for row in rows])
+        return [_bill(row, lines[row.id]) for row in rows]
+
+    def _lines_of(self, bill_ids: Collection[UUID]) -> Mapping[UUID, list[FeeBillLineRow]]:
+        row = FeeBillLineRow
+        found: dict[UUID, list[FeeBillLineRow]] = {bill_id: [] for bill_id in bill_ids}
+        statement = within(select(row).where(row.fee_bill_id.in_(bill_ids)), row, EVERYONE)
+        for line in self._session.scalars(statement.order_by(row.created_at, row.id)):
+            found[line.fee_bill_id].append(line)
+        return found
+
+
+class FeesOfParcels:
+    """What the parcels say is due. Whoever changes the amount that a seller pays changes it
+    there."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def among(self, seller_id: UUID, parcel_ids: Collection[UUID]) -> Sequence[DueFee]:
+        return [
+            DueFee(due.parcel_id, Money(due.amount, due.currency))
+            for due in unpaid_fees(self._session, seller_id, parcel_ids)
+        ]
+
+
+class SqlCases:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def open(self, payment_id: UUID, reason: FinanceCaseReason, now: datetime) -> None:
+        self._session.execute(
+            insert(FinanceCaseRow)
+            .values(
+                id=uuid4(),
+                payment_id=payment_id,
+                reason=reason.value,
+                due_at=now + SETTLED_WITHIN,
+                created_at=now,
+                updated_at=now,
+            )
+            .on_conflict_do_nothing()
+        )
+
+
+class TimesFromSettings:
+    def __init__(self, values: SqlSettingValues) -> None:
+        self._values = values
+
+    def at(self, moment: datetime) -> PaymentTimes:
+        value = partial(self._values.value, at=moment)
+        return PaymentTimes(
+            timedelta(seconds=value(PAYMENT_CALLBACK_WAIT_SECONDS)),
+            timedelta(hours=value(PAYMENT_UNKNOWN_DEADLINE_HOURS)),
+            QUERIES,
+        )
+
+
+def _bill(row: FeeBillRow, lines: Sequence[FeeBillLineRow]) -> FeeBill:
+    return FeeBill(
+        id=row.id,
+        seller_id=row.organisation_id,
+        reference=row.reference,
+        lines=tuple(BillLine(line.parcel_id, Money(line.amount, row.currency)) for line in lines),
+        asked_by=row.asked_by_id,
+        created_at=row.created_at,
+        status=BillStatus(row.status),
+        paid_by=row.paid_by_payment_id,
+        ended_at=row.ended_at,
+    )
