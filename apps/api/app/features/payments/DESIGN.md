@@ -72,6 +72,16 @@ What is in `domain` came first and covers more than is used: refunds are not con
 - Lock the original before its refund, always in that order.
 - After any payment becomes `PAID`, run `flag_double_payments` under the subject lock.
 
+## Paying what a claim decides (after refunds, not built)
+
+Claims decide and never move money. Payments move it and never decide. What has to hold here:
+
+- Goods and our fee are two payments with two endings. One can be confirmed while nobody knows of the other.
+- Our fee goes back only to the number that paid it, and never more than is left of that payment. A payment by hand names its payer only in part, so it can only be returned by reversing it.
+- Money for goods is no refund. It needs a kind of its own, and M-Pesa's way of paying out, which cannot be reversed.
+- What may be paid is asked again right before the call. Once the call was made, the answer of the provider counts, also when somebody objected in between.
+- Whoever starts it is none of those who decided. The number was on record before the claim and has not changed since, or a second person confirms it.
+
 ## Left for later
 
 The list for finance, refunds, the daily match, statements, entitlements. Fixtures recorded from the real sandbox.

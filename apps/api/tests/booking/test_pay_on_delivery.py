@@ -6,7 +6,7 @@ import pytest
 from devdb.identity import done, refusal
 
 from app.features.pay_on_delivery.wiring import RECORD_MISSING
-from app.features.payments.domain.terms import PaymentKind
+from app.features.payments.domain.terms import PaymentKind, SubjectKind
 from app.models import metadata
 
 CANCEL = {"version": 1, "reason": "OTHER"}
@@ -167,8 +167,12 @@ def test_the_list_shows_what_is_not_settled_page_by_page(counter) -> None:
 def test_cod_never_creates_payment(counter, query) -> None:
     done(counter.answer(counter.book(), "confirm"))
 
-    assert not any("delivery" in kind.value or "cod" in kind.value for kind in PaymentKind)
-    assert not any("payment" in table for table in metadata.tables)
+    names = [kind.value for kind in (*PaymentKind, *SubjectKind)]
+    assert not any("delivery" in name or "cod" in name for name in names)
+    for table in ("payment", "payment_event", "fee_bill"):
+        assert query(f"SELECT count(*) FROM {table}") == [(0,)]  # noqa: S608
+        targets = {key.target_fullname for key in metadata.tables[table].foreign_keys}
+        assert not any("cod_record" in target for target in targets)
     columns = {column.name for column in metadata.tables["cod_record"].columns}
     assert not {name for name in columns if "balance" in name or "received" in name}
     assert query("SELECT count(*) FROM outbox WHERE lane = 'payment'") == [(0,)]
