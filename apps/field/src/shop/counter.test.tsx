@@ -472,3 +472,21 @@ test("without network the shop is told how old a name is, and an older server is
   await app.see("The buyer named nobody");
   await app.see("may have changed this since 14:12");
 });
+
+test("a parcel that was scanned first says whom the buyer named as well", async () => {
+  const named = { name: "Mary Wanjiku", sinceMs: at(9) };
+  const list = DETAILS.map((one) => (one.parcelId === PETERS.parcelId ? { ...one, named } : one));
+  const server = sampleShopServer(() => NOW);
+  if (server.shop === null) throw new Error("no shop");
+  const shop = { ...server.shop, parcels: async () => answered(list, NOW) };
+  const app = onScreen(await shopWorld({ server: { ...server, shop } }));
+  await app.settle();
+  await app.press("Scan");
+  await app.show(PETER);
+  await app.press("Hand it to the customer");
+  await app.see("The buyer lets Mary Wanjiku collect it");
+  await app.press("Someone else collects it");
+  await app.press("They have the digits and the code");
+  await typeProof(app);
+  await app.see("Peter has it");
+});
