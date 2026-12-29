@@ -82,6 +82,7 @@ from app.features.settings.tables import SettingRequestRow, SettingRow, stored_k
 from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
+from app.shared.standing import NamesOf
 
 __all__ = [
     "APPROVALS_VALID_HOURS",
@@ -326,15 +327,18 @@ class SettingRequestCard:
     reason: str = field(repr=False)
     status: str
     requested_by: UUID
+    requested_by_name: str | None
     created_at: datetime
     expires_at: datetime
     decided_by: UUID | None
+    decided_by_name: str | None
     decided_at: datetime | None
 
 
 class SettingRequestQueries:
-    def __init__(self, session: Session, policy: SettingsPolicy) -> None:
+    def __init__(self, session: Session, policy: SettingsPolicy, names_of: NamesOf) -> None:
         self._session = session
+        self._names_of = names_of
         self._policy = policy
 
     def one(self, actor: Actor, request_id: UUID, now: datetime) -> SettingRequestCard:
@@ -345,7 +349,7 @@ class SettingRequestQueries:
         ).one_or_none()
         if row is None:
             raise NotFound("Request not found.")
-        return _request_card(row, now)
+        return self._cards([row], now)[0]
 
     def page(
         self, actor: Actor, status: RequestStatus | None, request: PageRequest, now: datetime
@@ -362,10 +366,17 @@ class SettingRequestQueries:
             created_at=SettingRequestRow.created_at,
             row_id=SettingRequestRow.id,
         )
-        return Page([_request_card(row, now) for row in found.items], found.next_cursor)
+        return Page(self._cards(found.items, now), found.next_cursor)
+
+    def _cards(self, rows: Sequence[SettingRequestRow], now: datetime) -> list[SettingRequestCard]:
+        people = {row.requested_by for row in rows} | {row.decided_by for row in rows}
+        names = self._names_of(self._session, [one for one in people if one is not None])
+        return [_request_card(row, now, names) for row in rows]
 
 
-def _request_card(row: SettingRequestRow, now: datetime) -> SettingRequestCard:
+def _request_card(
+    row: SettingRequestRow, now: datetime, names: Mapping[UUID, str]
+) -> SettingRequestCard:
     """One that nobody decided in time is shown as lapsed, also before it is asked for again."""
     overdue = row.status == RequestStatus.OPEN.value and row.expires_at <= now
     kind = row.scope_kind
@@ -381,8 +392,10 @@ def _request_card(row: SettingRequestRow, now: datetime) -> SettingRequestCard:
         reason=row.reason,
         status=RequestStatus.LAPSED.value if overdue else row.status,
         requested_by=row.requested_by,
+        requested_by_name=names.get(row.requested_by),
         created_at=row.created_at,
         expires_at=row.expires_at,
         decided_by=row.decided_by,
+        decided_by_name=names.get(row.decided_by) if row.decided_by else None,
         decided_at=row.decided_at,
     )

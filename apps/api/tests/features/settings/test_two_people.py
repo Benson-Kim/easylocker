@@ -93,6 +93,9 @@ def test_nobody_changes_one_alone_and_two_do(two, name) -> None:
         first.user_id,
         second.user_id,
     )
+    assert (asked["requested_by_name"], asked["decided_by_name"]) == ("Test Person", None)
+    listed = ok(second.get("/setting-requests"))["items"]
+    assert [one["decided_by_name"] for one in listed] == ["Test Person"]
     assert ok(first.get(f"/settings/{name}"))["value"] == NEW[name]
     [kept] = ok(first.get(f"/settings/{name}/history"))["items"]
     assert (kept["changed_by"], kept["approved_by"]) == (first.user_id, second.user_id)

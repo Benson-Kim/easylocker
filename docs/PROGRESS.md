@@ -56,3 +56,5 @@ One line per finished prompt.
 - Colleagues hear when one person of the staff opens very many parcels, and there is a most for an hour (2026-12-27). `GET /staff-notices` keeps that, an emergency administrator and a first colleague in front of the others until one of them has seen it. Revision 0032.
 - What a place gave to a recipient or a seller while it was in fault is written down as before, and somebody of support makes sure who has it (2026-12-28). Revision 0033.
 - A hand-off that two people wrote down later is shown as one (`correction_id`), and support reads the places and businesses in a task by name (2026-12-28). No migration.
+- Staff are counted by the buyers they see, in an hour and in a day: names on lists, parcels and phone numbers (2026-12-29). A number is a read of its own, `GET /parcels/{id}/recipient-contact`, and `recipient.phone` is null for staff.
+- More settings take two people, removing a colleague needs a recent sign-in, invitations end after seven days or when somebody behind them leaves, and the others hear of every new administrator and colleague of operations (2026-12-29). Requests name who asked and who decided. Revision 0034.

@@ -591,6 +591,8 @@ export interface ApprovalItem {
   decided_at: string | null;
   /** Decided By */
   decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
   /**
    * Expires At
    * @format date-time
@@ -610,6 +612,8 @@ export interface ApprovalItem {
    * @format uuid
    */
   requested_by: string;
+  /** Requested By Name */
+  requested_by_name: string | null;
   status: ApprovalStatus;
   /**
    * Subject Id
@@ -661,6 +665,8 @@ export interface ApprovalView {
   decided_at: string | null;
   /** Decided By */
   decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
   /**
    * Expires At
    * @format date-time
@@ -680,6 +686,8 @@ export interface ApprovalView {
    * @format uuid
    */
   requested_by: string;
+  /** Requested By Name */
+  requested_by_name: string | null;
   status: ApprovalStatus;
   /**
    * Subject Id
@@ -4767,6 +4775,8 @@ export interface SettingRequestItem {
   decided_at: string | null;
   /** Decided By */
   decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
   /**
    * Effective From
    * Null for at once.
@@ -4795,6 +4805,8 @@ export interface SettingRequestItem {
    * @format uuid
    */
   requested_by: string;
+  /** Requested By Name */
+  requested_by_name: string | null;
   /** Setting Version */
   setting_version: number;
   status: RequestStatus;
@@ -4833,6 +4845,8 @@ export interface SettingRequestView {
   decided_at: string | null;
   /** Decided By */
   decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
   /**
    * Effective From
    * Null for at once.
@@ -4861,6 +4875,8 @@ export interface SettingRequestView {
    * @format uuid
    */
   requested_by: string;
+  /** Requested By Name */
+  requested_by_name: string | null;
   /** Setting Version */
   setting_version: number;
   status: RequestStatus;

@@ -13,7 +13,7 @@ from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.router import router as devices_router
 from app.features.devices.wiring import build_registry
-from app.features.identity.queries import staff_hold
+from app.features.identity.queries import staff_hold, staff_names
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
 from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
@@ -100,6 +100,7 @@ def create_app(
             hasher=active.request_hasher,
             authenticate=authenticate or identity.authenticator(transactions, time),
             still_hold=still_hold,
+            names_of=staff_names,
         )
         grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring), still_hold=still_hold)
         app.state.access_grant_tools = grant_tools

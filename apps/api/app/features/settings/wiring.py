@@ -8,7 +8,7 @@ from app.features.settings.queries import (
     SettingRequestQueries,
     SqlSettingValues,
 )
-from app.shared.standing import StillHold, nobody_known
+from app.shared.standing import NamesOf, StillHold, nobody_known
 from app.shared.uow import UnitOfWork
 
 
@@ -31,8 +31,8 @@ def setting_requests(
     )
 
 
-def setting_request_queries(session: Session) -> SettingRequestQueries:
-    return SettingRequestQueries(session, SettingsPolicy())
+def setting_request_queries(session: Session, names_of: NamesOf) -> SettingRequestQueries:
+    return SettingRequestQueries(session, SettingsPolicy(), names_of)
 
 
 def setting_queries(session: Session) -> SettingQueries:

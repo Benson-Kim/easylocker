@@ -476,6 +476,17 @@
             ],
             "title": "Decided By"
           },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -497,6 +508,17 @@
             "format": "uuid",
             "title": "Requested By",
             "type": "string"
+          },
+          "requested_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By Name"
           },
           "status": {
             "$ref": "#/components/schemas/ApprovalStatus"
@@ -531,9 +553,11 @@
           "reason",
           "status",
           "requested_by",
+          "requested_by_name",
           "created_at",
           "expires_at",
           "decided_by",
+          "decided_by_name",
           "decided_at",
           "used_at"
         ],
@@ -648,6 +672,17 @@
             ],
             "title": "Decided By"
           },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -669,6 +704,17 @@
             "format": "uuid",
             "title": "Requested By",
             "type": "string"
+          },
+          "requested_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By Name"
           },
           "status": {
             "$ref": "#/components/schemas/ApprovalStatus"
@@ -704,9 +750,11 @@
           "reason",
           "status",
           "requested_by",
+          "requested_by_name",
           "created_at",
           "expires_at",
           "decided_by",
+          "decided_by_name",
           "decided_at",
           "used_at"
         ],
@@ -10757,6 +10805,17 @@
             ],
             "title": "Decided By"
           },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
           "effective_from": {
             "anyOf": [
               {
@@ -10817,6 +10876,17 @@
             "title": "Requested By",
             "type": "string"
           },
+          "requested_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By Name"
+          },
           "setting_version": {
             "title": "Setting Version",
             "type": "integer"
@@ -10855,9 +10925,11 @@
           "reason",
           "status",
           "requested_by",
+          "requested_by_name",
           "created_at",
           "expires_at",
           "decided_by",
+          "decided_by_name",
           "decided_at"
         ],
         "title": "SettingRequestItem",
@@ -10933,6 +11005,17 @@
             ],
             "title": "Decided By"
           },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
           "effective_from": {
             "anyOf": [
               {
@@ -10993,6 +11076,17 @@
             "title": "Requested By",
             "type": "string"
           },
+          "requested_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By Name"
+          },
           "setting_version": {
             "title": "Setting Version",
             "type": "integer"
@@ -11032,9 +11126,11 @@
           "reason",
           "status",
           "requested_by",
+          "requested_by_name",
           "created_at",
           "expires_at",
           "decided_by",
+          "decided_by_name",
           "decided_at"
         ],
         "title": "SettingRequestView",
