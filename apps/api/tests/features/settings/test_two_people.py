@@ -16,6 +16,7 @@ NEW = {
     VALUE: "9000.00",
     "locations.interim_activation": False,
     "staff.fresh_minutes": 5,
+    "visits.wait_minutes": 10,
 }
 
 
@@ -45,7 +46,7 @@ def two(places: Places):
 
 def test_these_and_only_these_take_two() -> None:
     guarded = {name for name, key in REGISTRY.items() if key.needs_two}
-    begins = ("grants.", "approvals.", "staff.")
+    begins = ("grants.", "approvals.", "staff.", "visits.")
     assert guarded == {
         name
         for name in REGISTRY
