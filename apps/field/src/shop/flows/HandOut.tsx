@@ -313,7 +313,8 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
     case "REFUSE":
       return (
         <TheyRefuse
-          onNext={(said, words) =>
+          isAtCounter
+          onNext={({ said }, words) =>
             save(async () => {
               await desk.refused(parcelId, said, refusal.key());
               await desk.shelve([parcelId], OUT);

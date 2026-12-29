@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useText } from "../../i18n/translate";
 import { OfflineError } from "../../offline/errors";
 import type { StopReason } from "../../offline/wire/payloads";
-import type { AttemptReason, RefusalWords } from "../../screens/waiting";
+import type { AttemptReason } from "../../screens/waiting";
+import type { Refusal } from "../riderDesk";
 import {
   CheckAttempt,
   LeaveEarly,
@@ -26,7 +27,7 @@ type Step =
   | {
       readonly at: "CHECK";
       readonly reason: AttemptReason;
-      readonly said?: RefusalWords;
+      readonly refused?: Refusal;
       readonly from: "WHY" | "NOBODY" | "REFUSED";
     };
 
@@ -34,7 +35,12 @@ const FIRST: Readonly<Record<CouldNotProps["start"], Step>> = {
   ASK: { at: "WHY" },
   NOBODY: { at: "NOBODY" },
   UNSAFE: { at: "UNSAFE" },
-  NOT_ORDERED: { at: "CHECK", reason: "REFUSED", said: "ordered", from: "REFUSED" },
+  NOT_ORDERED: {
+    at: "CHECK",
+    reason: "REFUSED",
+    refused: { said: "ordered", how: "MET" },
+    from: "REFUSED",
+  },
 };
 
 export interface CouldNotProps {
@@ -80,12 +86,12 @@ export function CouldNot(props: CouldNotProps) {
   }, [since, clock, phone]);
   const waitedMs = useTick(read, 1_000);
 
-  const save = async (reason: AttemptReason, said?: RefusalWords): Promise<boolean> => {
+  const save = async (reason: AttemptReason, refused?: Refusal): Promise<boolean> => {
     try {
-      const event = await tell(reason);
+      const event = await tell(reason, { refused });
       setSavedAt(event?.occurred_at_ms ?? null);
       setProblem(null);
-      const why = said === undefined ? {} : { refusedBecause: said };
+      const why = refused === undefined ? {} : { refusedBecause: refused.said };
       await desk.visits.leave(parcelId, clock.nowMs(), why).catch(() => undefined);
       await desk.refresh();
       return true;
@@ -97,14 +103,17 @@ export function CouldNot(props: CouldNotProps) {
       return false;
     }
   };
-  const tell = (reason: StopReason, because?: EarlyReason) =>
+  const tell = (
+    reason: StopReason,
+    more: { readonly because?: EarlyReason; readonly refused?: Refusal | undefined } = {},
+  ) =>
     desk.couldNot({
       parcelId,
       reason,
       visit,
       waitedMs: visit === null ? 0 : read(),
       hasNumber: number !== null,
-      ...(because === undefined ? {} : { because }),
+      ...more,
       idempotencyKey: key(),
     });
   const unsafe = async () => {
@@ -154,12 +163,13 @@ export function CouldNot(props: CouldNotProps) {
     return (
       <CheckAttempt
         reason={step.reason}
-        said={step.said}
+        refused={step.refused}
+        isTold={step.reason === "REFUSED" ? view.tellsRefusals : view.tellsStops}
         visit={visit}
         waitedMs={waitedMs}
         problem={problem}
         onSave={async () => {
-          if (await save(step.reason, step.said)) setStep({ at: "SAVED" });
+          if (await save(step.reason, step.refused)) setStep({ at: "SAVED" });
         }}
         onBack={() => setStep({ at: step.from })}
       />
@@ -168,7 +178,7 @@ export function CouldNot(props: CouldNotProps) {
   if (step.at === "REFUSED") {
     return (
       <TheyRefuse
-        onNext={(said) => setStep({ at: "CHECK", reason: "REFUSED", said, from: "REFUSED" })}
+        onNext={(refused) => setStep({ at: "CHECK", reason: "REFUSED", refused, from: "REFUSED" })}
         onBack={() => setStep({ at: "WHY" })}
       />
     );
@@ -199,7 +209,7 @@ export function CouldNot(props: CouldNotProps) {
         onLeave={async (reason) => {
           if (reason === "NOT_SAFE") return unsafe();
           try {
-            const isTold = (await tell("LEFT_EARLY", reason)) !== null;
+            const isTold = (await tell("LEFT_EARLY", { because: reason })) !== null;
             const left = desk.visits.leave(parcelId, clock.nowMs(), { leftEarly: reason });
             await (isTold ? left.catch(() => undefined) : left);
             setProblem(null);
@@ -222,6 +232,7 @@ export function CouldNot(props: CouldNotProps) {
       onRecord={() => setStep(checkNobody)}
       onLeave={() => setStep({ at: "EARLY" })}
       onCame={() => go.swap({ name: "deliver", parcelId })}
+      onRefused={() => setStep({ at: "REFUSED" })}
       onNotSafe={unsafe}
     />
   );

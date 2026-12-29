@@ -267,6 +267,7 @@ A server sets aside for good what it cannot read. So its answer to every batch l
 | Form | With it | Without it |
 |---|---|---|
 | `ATTEMPT_FAILED.visit` | The whole stop: arrival, wait, calls, why the rider left early. Also a silent seller | The reason alone. Leaving early stays on this phone |
+| `RECIPIENT_REFUSED.visit` | A refusal is one, with the visit and whether the rider met the buyer or heard it on the phone. A buyer who gives no reason is recorded as that | The refusal without a visit from a shop, and a failed visit from a rider |
 | `position_hash` | Every record signs a hash of the exact position. The position and its salt go beside the records in the batch, and leave the phone's store once the server has them | The exact position inside the record |
 
 `src/realServer.test.tsx` runs this app, screens and all, against a server that really runs. It is skipped unless `FIELD_REAL_SERVER` names one and `FIELD_REAL_STEPS` names who moves its clock and plays the hub.

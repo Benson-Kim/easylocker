@@ -421,3 +421,19 @@ test("a parcel kept as evidence can go to nobody", async () => {
   await app.see("Nobody may have it or open it");
   expect(app.text()).not.toContain("Hand it to the customer");
 });
+
+test("a buyer who gives no reason is not said to have changed their mind", async () => {
+  const world = await shopWorld({ accepts: ["RECIPIENT_REFUSED", "RECIPIENT_REFUSED.visit"] });
+  const app = onScreen(world);
+  await find(app, "31074");
+  await app.press("Hand it to the customer");
+  await app.press("Scan the parcel");
+  await app.show(PETER);
+  await app.press("Not what they ordered");
+  expect(app.text()).not.toContain("How did they tell you?");
+  await app.choose("They did not say");
+  await app.press("Next");
+  await app.see("It goes back to the seller");
+  const [event] = await made(world);
+  expect(event?.payload).toEqual({ parcel_id: "p-peter", reason: "NOT_SAID", visit: null });
+});

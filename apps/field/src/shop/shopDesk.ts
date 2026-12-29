@@ -11,6 +11,8 @@ import { type Place, type PlaceState, readPlace, worksAt } from "../server/place
 import type { Person, Session } from "../server/session";
 import { type Answer, answered } from "../work/answer";
 import { type Book, type Custody, isBack } from "../work/parcelBook";
+import { REFUSED_AT_THE_DOOR } from "../offline/wire/payloads";
+import { inEarlierWords, REFUSED_AS } from "../work/refusals";
 import type { Leaving, NotWanted, ParcelDetail, ShopPort } from "../work/shopPorts";
 import { isFullCountDue, isSameDay, type ShelfToday } from "./closing";
 import { type Hold, type HoldReason, Holds } from "./holds";
@@ -68,15 +70,6 @@ export interface ShopView extends WorkView {
   readonly duty: Duty | null;
   readonly days: Days;
 }
-
-const REFUSED_AS = {
-  ordered: "NOT_ORDERED",
-  never: "NOT_ORDERED",
-  damaged: "DAMAGED",
-  mind: "CHANGED_MIND",
-  cost: "CHANGED_MIND",
-  none: "CHANGED_MIND",
-} as const satisfies Record<NotWanted, string>;
 
 const NO_DAYS: Days = { lastFullCountMs: null, closedMs: null };
 const NOTHING_YET: ShopView = {
@@ -284,8 +277,13 @@ export class ShopDesk extends WorkDesk<ShopView> {
 
   /** The buyer saw it and does not want it. An earlier server knows only that they refused. */
   async refused(parcelId: string, said: NotWanted, idempotencyKey: string): Promise<void> {
+    if (await this.core.serverReads(REFUSED_AT_THE_DOOR)) {
+      const payload = { parcel_id: parcelId, reason: REFUSED_AS[said], visit: null };
+      await this.record({ kind: "RECIPIENT_REFUSED", payload, idempotencyKey });
+      return;
+    }
     if (await this.core.serverReads("RECIPIENT_REFUSED")) {
-      const payload = { parcel_id: parcelId, reason: REFUSED_AS[said] };
+      const payload = { parcel_id: parcelId, reason: inEarlierWords(said) };
       await this.record({ kind: "RECIPIENT_REFUSED", payload, idempotencyKey });
       return;
     }

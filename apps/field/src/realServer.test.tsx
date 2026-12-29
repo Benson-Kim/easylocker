@@ -209,6 +209,34 @@ test.skipIf(isMissing)(
 );
 
 test.skipIf(isMissing)(
+  "a real server hears a refusal at the door as one, pays the visit and costs the buyer no try",
+  { timeout: 110_000 },
+  async () => {
+    const { take, atTheDoor } = await newRider();
+    const parcel = await take();
+    const app = await atTheDoor();
+    await app.press("They do not want it");
+    await app.choose("They did not say");
+    await app.choose("They stood in front of me");
+    await app.press("Next");
+    await app.see("It is not a try");
+    await app.press("Save it");
+    await app.see("You still have it");
+    await vi.waitFor(async () => expect(await seen(parcel)).toHaveLength(1), { timeout: 20_000 });
+    expect(await seen(parcel)).toMatchObject([
+      { reason: "REFUSED", tries: "NOT_COUNTED", pay: "DUE" },
+    ]);
+    expect(await step("tries", { parcel })).toEqual({ tries: [0, 0] });
+    expect(await step("status", { parcel })).toMatchObject({
+      status: "IN_TRANSIT",
+      refusal_reason: "NOT_SAID",
+      refusal_in_doubt: false,
+    });
+    expect(await setAside()).toEqual([]);
+  },
+);
+
+test.skipIf(isMissing)(
   "a real shop finds a parcel by its shelf, and says when it is missing and when it turned up",
   { timeout: 110_000 },
   async () => {

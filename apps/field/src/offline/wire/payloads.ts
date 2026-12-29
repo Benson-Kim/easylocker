@@ -68,6 +68,10 @@ export type StopReason = (typeof REASONS_OF_A_STOP)[number];
 /** Written only for a server that says it can read `visit`. */
 export const WHOLE_STOP = "ATTEMPT_FAILED.visit";
 
+/** A refusal with the visit of the rider who heard it. */
+export const REFUSED_AT_THE_DOOR = "RECIPIENT_REFUSED.visit";
+const REFUSALS = ["NOT_ORDERED", "DAMAGED", "CHANGED_MIND"] as const;
+
 /** A server that names it reads a hash in place of the exact position, which then lies beside. */
 export const SIGNS_HASH = "position_hash";
 
@@ -96,7 +100,9 @@ export interface Payloads {
   /** The recipient saw the parcel, before they gave their code, and does not want it. */
   RECIPIENT_REFUSED: {
     readonly parcel_id: string;
-    readonly reason: "NOT_ORDERED" | "DAMAGED" | "CHANGED_MIND";
+    readonly reason: (typeof REFUSALS)[number] | "NOT_SAID";
+    /** Null from a place. Only for a server that reads `REFUSED_AT_THE_DOOR`. */
+    readonly visit?: (ToldStop & { readonly met: boolean }) | null;
   };
   /** What the recipient said, as evidence. Only the seller can confirm a payment. */
   PAYMENT_CLAIMED: { readonly parcel_id: string };
@@ -146,21 +152,28 @@ const isReasonAlone = hasExactly({
   leg_id: orNull(isText),
   reason: isOneOf(...REASONS),
 });
+const stopFields = {
+  id: isText,
+  arrived_at_ms: isWhole(0),
+  waited_ms: isWhole(0),
+  has_number: isFlag,
+  calls: isListOf(hasExactly({ at_ms: isWhole(0), result: isOneOf(...CALL_RESULTS) })),
+  left_because: orNull(isOneOf(...LEFT_BECAUSE)),
+  position: movementFields.position,
+  distance_to_place_m: movementFields.distance_to_place_m,
+  evidence_refs: movementFields.evidence_refs,
+};
 const isWholeStop = hasExactly({
   parcel_id: isText,
   leg_id: orNull(isText),
   reason: isOneOf(...REASONS_OF_A_STOP),
-  visit: hasExactly({
-    id: isText,
-    arrived_at_ms: isWhole(0),
-    waited_ms: isWhole(0),
-    has_number: isFlag,
-    calls: isListOf(hasExactly({ at_ms: isWhole(0), result: isOneOf(...CALL_RESULTS) })),
-    left_because: orNull(isOneOf(...LEFT_BECAUSE)),
-    position: movementFields.position,
-    distance_to_place_m: movementFields.distance_to_place_m,
-    evidence_refs: movementFields.evidence_refs,
-  }),
+  visit: hasExactly(stopFields),
+});
+const isRefusalAlone = hasExactly({ parcel_id: isText, reason: isOneOf(...REFUSALS) });
+const isWholeRefusal = hasExactly({
+  parcel_id: isText,
+  reason: isOneOf(...REFUSALS, "NOT_SAID"),
+  visit: orNull(hasExactly({ ...stopFields, left_because: isOneOf(null), met: isFlag })),
 });
 const saysWhyLeft: Check = (payload) => {
   const { reason, visit } = payload as { reason: StopReason; visit: ToldStop };
@@ -183,10 +196,7 @@ const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
   }),
   ATTEMPT_FAILED: (payload) =>
     isReasonAlone(payload) || (isWholeStop(payload) && saysWhyLeft(payload)),
-  RECIPIENT_REFUSED: hasExactly({
-    parcel_id: isText,
-    reason: isOneOf("NOT_ORDERED", "DAMAGED", "CHANGED_MIND"),
-  }),
+  RECIPIENT_REFUSED: (payload) => isRefusalAlone(payload) || isWholeRefusal(payload),
   PAYMENT_CLAIMED: hasExactly({ parcel_id: isText }),
   CODE_REJECTED: hasExactly({
     reason: isOneOf("WRONG_CODE", "ALREADY_USED", "LOCKED", "NOT_YET_VALID", "EXPIRED"),

@@ -13,6 +13,7 @@ import {
   type Visit,
   VISIT_RULES,
 } from "../work/visits";
+import { type HowRefused, REFUSAL_WORDS, type RefusalWords } from "../work/refusals";
 import { type Delivery, ending, firstName } from "./handover";
 import { type ToldState, WhoKnows } from "./told";
 
@@ -112,6 +113,7 @@ export function NobodyAnswers(props: {
   readonly onRecord: () => void;
   readonly onLeave: () => void;
   readonly onCame: () => void;
+  readonly onRefused: () => void;
   readonly onNotSafe: () => unknown;
 }) {
   const { t, times } = useText();
@@ -161,6 +163,7 @@ export function NobodyAnswers(props: {
             : t("wait.opens", { time: opensAt })}
         </Words>
       )}
+      <Button kind="link" label={t("not.refused")} onPress={props.onRefused} />
       {isOnlyDialler && (
         <Notice tone="neutral" icon="info" title={t("wait.dialler")}>
           {t("wait.dialler.line")}
@@ -266,10 +269,18 @@ const reasonWords = {
 
 export { reasonWords };
 
+/** An earlier server counts a refusal as a try, so nothing else is promised there. */
+function countsAs(reason: AttemptReason, isTold: boolean) {
+  if (reason === "UNSAFE") return "check.noTry";
+  return reason === "REFUSED" && isTold ? "check.refused" : "check.counts";
+}
+
 /** Only what is really recorded stands above the line; what stays on the phone stands below it. */
 export function CheckAttempt(props: {
   readonly reason: AttemptReason;
-  readonly said?: RefusalWords | undefined;
+  readonly refused?: { readonly said: RefusalWords; readonly how: HowRefused } | undefined;
+  /** All of it goes to the server. An earlier one takes only the reason. */
+  readonly isTold: boolean;
   readonly visit: Visit | null;
   readonly waitedMs: number;
   readonly problem: "NOT_SAVED" | "FULL" | "STOPPED" | null;
@@ -277,7 +288,7 @@ export function CheckAttempt(props: {
   readonly onBack: () => void;
 }) {
   const { t, times } = useText();
-  const { visit, problem } = props;
+  const { visit, problem, refused } = props;
   const distance = visit?.distanceM ?? null;
   return (
     <Screen
@@ -306,13 +317,14 @@ export function CheckAttempt(props: {
       )}
       <Card title={t("check.sent")}>
         <Facts rows={[[t("check.reason"), t(reasonWords[props.reason])]]} />
-        <Words>{t("check.counts")}</Words>
+        <Words>{t(countsAs(props.reason, props.isTold))}</Words>
       </Card>
       {visit !== null && (
-        <Card title={t("check.onPhone")}>
+        <Card title={t(props.isTold ? "check.with" : "check.onPhone")}>
           <Facts
             rows={[
-              props.said === undefined ? null : [t("refuse.what"), t(`refuse.${props.said}`)],
+              refused === undefined ? null : [t("refuse.what"), t(`refuse.${refused.said}`)],
+              refused === undefined ? null : [t("refuse.how"), t(`refuse.how.${refused.how}`)],
               [t("check.arrived"), times.clock(visit.arrivedAtMs)],
               [t("check.waited"), times.length(props.waitedMs)],
               visit.calls.length === 0 ? null : [t("check.calls"), String(visit.calls.length)],
@@ -327,7 +339,7 @@ export function CheckAttempt(props: {
               [t("check.photo"), t("check.noPhoto")],
             ]}
           />
-          <Words tint={color.textSecondary}>{t("check.onPhone.line")}</Words>
+          {!props.isTold && <Words tint={color.textSecondary}>{t("check.onPhone.line")}</Words>}
         </Card>
       )}
       <Words>{t("check.noChange")}</Words>
@@ -386,16 +398,19 @@ export function StillHaveIt(props: {
   );
 }
 
-const saidWords = ["ordered", "never", "mind", "cost", "damaged", "none"] as const;
-export type RefusalWords = (typeof saidWords)[number];
-
 export function TheyRefuse(props: {
-  readonly onNext: (said: RefusalWords, words: string) => void;
+  readonly onNext: (
+    refused: { readonly said: RefusalWords; readonly how: HowRefused },
+    words: string,
+  ) => void;
   readonly onBack: () => void;
+  /** Nobody phones a counter to refuse. Only a shop can send its own words. */
+  readonly isAtCounter?: boolean;
 }) {
   const { t } = useText();
   const [said, setSaid] = useState<RefusalWords | null>(null);
   const [words, setWords] = useState("");
+  const [how, setHow] = useState<HowRefused | null>(props.isAtCounter === true ? "MET" : null);
   return (
     <Screen
       title={t("not.refused")}
@@ -403,8 +418,8 @@ export function TheyRefuse(props: {
       footer={
         <Button
           label={t("next")}
-          isDisabled={said === null}
-          onPress={() => said && props.onNext(said, words)}
+          isDisabled={said === null || how === null}
+          onPress={() => said && how && props.onNext({ said, how }, words)}
         />
       }
     >
@@ -414,9 +429,25 @@ export function TheyRefuse(props: {
       <Choice
         value={said}
         onChange={setSaid}
-        options={saidWords.map((value) => ({ value, label: t(`refuse.${value}`) }))}
+        options={REFUSAL_WORDS.map((value) => ({ value, label: t(`refuse.${value}`) }))}
       />
-      <Field label={t("ownWords")} value={words} onChange={setWords} isLong />
+      {props.isAtCounter === true ? (
+        <Field label={t("ownWords")} value={words} onChange={setWords} isLong />
+      ) : (
+        <>
+          <Words kind="heading" isHeading>
+            {t("refuse.how")}
+          </Words>
+          <Choice
+            value={how}
+            onChange={setHow}
+            options={(["MET", "PHONED"] as const).map((value) => ({
+              value,
+              label: t(`refuse.how.${value}`),
+            }))}
+          />
+        </>
+      )}
       <Notice tone="neutral" icon="info" title={t("refuse.after")}>
         {t("refuse.after.line")}
       </Notice>

@@ -324,6 +324,27 @@ test("not what they ordered: the record says that they refused, and the words st
   expect(await count(world, "HANDOVER")).toBe(0);
 });
 
+test("a refusal goes to a server that reads it with how the rider heard it, and is not called a try", async () => {
+  const world = await sampleWorld({ accepts: ["RECIPIENT_REFUSED.visit"] });
+  const app = await atBriansDoor(world);
+  await app.press("Not what they ordered");
+  await app.see("It is not a try");
+  expect(app.text()).not.toContain("It counts as one try");
+  expect(app.text()).not.toContain("Kept on this phone");
+  await app.see("They stood in front of me");
+  await app.press("Save it");
+  await app.see("You still have it");
+  const refused = (await world.device.provenEvents()).find(
+    ({ kind }) => kind === "RECIPIENT_REFUSED",
+  );
+  expect(refused?.payload).toMatchObject({
+    parcel_id: "p-brian",
+    reason: "NOT_ORDERED",
+    visit: { met: true, left_because: null },
+  });
+  expect(await count(world, "ATTEMPT_FAILED")).toBe(0);
+});
+
 test("no check on this phone: nothing is asked of a walk, and the parcel stays", async () => {
   const world = await sampleWorld({ holds: ["p-brian", "p-peter", "p-dress"] });
   const app = onScreen(world);

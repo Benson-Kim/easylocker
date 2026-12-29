@@ -8,7 +8,8 @@ import type { Book, Custody } from "../work/parcelBook";
 import type { Job, JobParcel, Shift, Trip, Work } from "../work/ports";
 import { type Day, dayOf, type SeenTrip, seenNow, tripNews, type TripNews } from "./trips";
 import type { DeviceEvent } from "../offline/wire/deviceEvent";
-import { type StopReason, WHOLE_STOP } from "../offline/wire/payloads";
+import { REFUSED_AT_THE_DOOR, type StopReason, WHOLE_STOP } from "../offline/wire/payloads";
+import { type HowRefused, REFUSED_AS, type RefusalWords } from "../work/refusals";
 import { type Door, type EarlyReason, toldStop, type Visit, Visits } from "../work/visits";
 
 export interface RiderView extends WorkView {
@@ -21,12 +22,19 @@ export interface RiderView extends WorkView {
   readonly visits: readonly Visit[];
   /** The server can read a whole stop, also one that the rider broke off. */
   readonly tellsStops: boolean;
+  /** The server hears a refusal as one, with how the rider heard it. */
+  readonly tellsRefusals: boolean;
   readonly work: Answer<Work> | null;
   readonly shift: Answer<Shift> | null;
   readonly time: WorkTime;
   /** Null while no trips are planned for this rider. */
   readonly day: Day | null;
   readonly tripNews: readonly TripNews[];
+}
+
+export interface Refusal {
+  readonly said: RefusalWords;
+  readonly how: HowRefused;
 }
 
 const NOTHING_YET: RiderView = {
@@ -39,6 +47,7 @@ const NOTHING_YET: RiderView = {
   given: [],
   visits: [],
   tellsStops: false,
+  tellsRefusals: false,
   work: null,
   shift: null,
   time: { startedAtMs: null, breakSinceMs: null },
@@ -77,6 +86,7 @@ export class RiderDesk extends WorkDesk<RiderView> {
     readonly waitedMs: number;
     readonly hasNumber: boolean;
     readonly because?: EarlyReason;
+    readonly refused?: Refusal | undefined;
     readonly idempotencyKey: string;
   }): Promise<DeviceEvent | null> {
     const { parcelId, reason, idempotencyKey, because = null } = stop;
@@ -86,6 +96,16 @@ export class RiderDesk extends WorkDesk<RiderView> {
       reason,
     };
     const visit = stop.visit ?? this.passingBy(parcelId, idempotencyKey);
+    if (stop.refused !== undefined && (await this.core.serverReads(REFUSED_AT_THE_DOOR))) {
+      const { said, how } = stop.refused;
+      const seen = toldStop(visit, stop.waitedMs, stop.hasNumber, null);
+      const payload = {
+        parcel_id: parcelId,
+        reason: REFUSED_AS[said],
+        visit: { ...seen, met: how === "MET" },
+      };
+      return this.record({ kind: "RECIPIENT_REFUSED", payload, idempotencyKey });
+    }
     const isWhole = await this.core.serverReads(WHOLE_STOP);
     if (!isWhole && (reason === "LEFT_EARLY" || reason === "PAYMENT_NOT_ANSWERED")) return null;
     const told = isWhole ? { visit: toldStop(visit, stop.waitedMs, stop.hasNumber, because) } : {};
@@ -145,6 +165,7 @@ export class RiderDesk extends WorkDesk<RiderView> {
       ...this.placed(book),
       visits: await this.visits.allOpen(),
       tellsStops: await this.core.serverReads(WHOLE_STOP),
+      tellsRefusals: await this.core.serverReads(REFUSED_AT_THE_DOOR),
       time: time ?? NOTHING_YET.time,
     };
   }

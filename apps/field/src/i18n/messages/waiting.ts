@@ -102,6 +102,12 @@ export const waiting = {
   "check.sent": m("This is what we record", "Hiki ndicho tunachorekodi"),
   "check.reason": m("Reason", "Sababu"),
   "check.counts": m("It counts as one try.", "Inahesabiwa kama jaribio moja."),
+  "check.noTry": m("It is not a try for the buyer.", "Si jaribio kwa mnunuzi."),
+  "check.refused": m(
+    "It is not a try. The buyer gets a message and can object. If this phone does not show that you were there, support asks them first.",
+    "Si jaribio. Mnunuzi anapata ujumbe na anaweza kupinga. Simu hii isipoonyesha kuwa ulikuwa hapo, huduma inamwuliza kwanza.",
+  ),
+  "check.with": m("This goes with it", "Hivi vinaenda pamoja nayo"),
   "check.onPhone": m("Kept on this phone", "Kinabaki kwenye simu hii"),
   "check.onPhone.line": m(
     "Our system cannot take these yet. Show them to support if someone asks.",
@@ -143,6 +149,9 @@ export const waiting = {
   "refuse.cost": m("It costs too much", "Ni ghali mno"),
   "refuse.damaged": m("The parcel looks damaged", "Kifurushi kinaonekana kimeharibika"),
   "refuse.none": m("They did not say", "Hawakusema"),
+  "refuse.how": m("How did they tell you?", "Walikuambia vipi?"),
+  "refuse.how.MET": m("They stood in front of me", "Walisimama mbele yangu"),
+  "refuse.how.PHONED": m("On the phone", "Kwa simu"),
   "refuse.after": m("No new try by itself", "Hakuna jaribio jipya lenyewe"),
   "refuse.after.line": m(
     "It goes back to the seller, unless the buyer tells us they want it after all.",

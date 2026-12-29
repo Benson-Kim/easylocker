@@ -184,7 +184,8 @@ export class ParcelBook {
     const from = payload["from_holder"] as unknown as HolderRef;
     const to = payload["to_holder"] as unknown as HolderRef;
     if (kind === "ATTEMPT_FAILED" || kind === "RECIPIENT_REFUSED") {
-      if (known) await save({ ...known, lastTry: { atMs, reason: String(payload["reason"]) } });
+      const reason = kind === "RECIPIENT_REFUSED" ? "REFUSED" : String(payload["reason"]);
+      if (known) await save({ ...known, lastTry: { atMs, reason } });
     } else if (this.isMe(to)) {
       await save({
         parcelId,

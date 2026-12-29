@@ -303,9 +303,10 @@ const nobodyHome = {
   onRecord: no,
   onLeave: no,
   onCame: no,
+  onRefused: no,
   onNotSafe: no,
 };
-const attempt = { waitedMs: 9 * MINUTE, problem: null, onSave: no, onBack: no };
+const attempt = { waitedMs: 9 * MINUTE, problem: null, isTold: true, onSave: no, onBack: no };
 const myShift = {
   server: answered(shift, NOW),
   held: 2,
@@ -900,7 +901,12 @@ export const states: Readonly<Record<string, State>> = {
     <not.StillHaveIt delivery={toBrian} leftEarly="RAIN" isSent={false} takeTo={null} onNext={no} />
   )),
   "a6-check-ordered": s("new", () => (
-    <not.CheckAttempt {...attempt} reason="REFUSED" said="ordered" visit={quiet} />
+    <not.CheckAttempt
+      {...attempt}
+      reason="REFUSED"
+      refused={{ said: "ordered", how: "MET" }}
+      visit={quiet}
+    />
   )),
   "a6-ready": s("A6-Ready", () => (
     <not.NobodyAnswers {...nobodyHome} visit={waited} waitedMs={544_000} />
