@@ -4,7 +4,7 @@ import { type ReactNode, useId } from "react";
 
 import { excess } from "../lib/format/limits";
 import { useLanguage } from "../lib/i18n/LanguageProvider";
-import { ProblemText } from "./ProblemText";
+import { ProblemText, WarningText } from "./ProblemText";
 import styles from "./Field.module.css";
 
 export interface FieldControl {
@@ -19,6 +19,8 @@ export interface FieldProps {
   hint?: string | undefined;
   /** What is wrong with the value, already in the person's language. */
   problem?: string | null | undefined;
+  /** Better changed, but nothing stops anybody. Null while there is none, so it is heard when it comes. */
+  warning?: string | null | undefined;
   /**
    * What is in it, and the most the server takes. Nothing pasted is cut off: the end of an address
    * is often the part that leads to the door. The form has to refuse what is too long.
@@ -29,7 +31,7 @@ export interface FieldProps {
 
 /** A label, a control, a hint and the problem with it, tied together for screen readers. */
 export function Field(props: FieldProps) {
-  const { label, hint, limit, children } = props;
+  const { label, hint, warning, limit, children } = props;
   const { t, plural } = useLanguage();
   const id = useId();
   const tooMany = limit ? excess(limit.value, limit.longest) : 0;
@@ -37,7 +39,10 @@ export function Field(props: FieldProps) {
     limit && tooMany > 0 ? t("field.tooLong", { longest: limit.longest }) : props.problem;
   const hintId = `${id}-hint`;
   const problemId = `${id}-problem`;
-  const describedBy = [problem ? problemId : "", hint ? hintId : ""].filter(Boolean).join(" ");
+  const warningId = `${id}-warning`;
+  const describedBy = [problem ? problemId : "", warning ? warningId : "", hint ? hintId : ""]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.label}>
@@ -54,6 +59,11 @@ export function Field(props: FieldProps) {
         ...(problem ? { "aria-invalid": true, status: "error" } : {}),
       })}
       {problem ? <ProblemText id={problemId}>{problem}</ProblemText> : null}
+      {warning === undefined ? null : (
+        <div role="status" className={styles.said}>
+          {warning ? <WarningText id={warningId}>{warning}</WarningText> : null}
+        </div>
+      )}
       {tooMany > 0 ? <p className={styles.hint}>{plural("field.tooMany", tooMany)}</p> : null}
     </div>
   );

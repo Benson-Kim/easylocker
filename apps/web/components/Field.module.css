@@ -12,3 +12,8 @@
 .hint {
   color: var(--el-color-text-secondary);
 }
+
+/* Takes no room, and stays there for screen readers. */
+.said:empty {
+  position: absolute;
+}

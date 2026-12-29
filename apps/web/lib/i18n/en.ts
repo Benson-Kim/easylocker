@@ -380,6 +380,8 @@ export const en = {
   "signIn.help":
     "After several wrong tries, sign-in stops for a while. If you still cannot get in, ask an administrator of your organisation.",
   "field.tooLong": "Keep this to {longest} characters. Shorten it to go on.",
+  "field.holdsPhone":
+    "There is a phone number in this. Everybody who handles the parcel can read it, so leave it out. The buyer’s number has a field of its own.",
   "field.tooMany.one": "{count} character too many",
   "field.tooMany.other": "{count} characters too many",
   "signIn.problem.email": "Type an email address, such as name@example.com.",

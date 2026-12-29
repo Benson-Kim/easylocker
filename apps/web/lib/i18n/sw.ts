@@ -385,6 +385,8 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "signIn.help":
     "Ukikosea mara kadhaa, kuingia kunasimama kwa muda. Kama bado huwezi kuingia, mwulize msimamizi wa shirika lako.",
   "field.tooLong": "Isizidi herufi {longest}. Fupisha ili uendelee.",
+  "field.holdsPhone":
+    "Kuna nambari ya simu hapa. Kila anayeshughulikia kifurushi anaweza kuisoma, kwa hivyo iache. Nambari ya mnunuzi ina sehemu yake.",
   "field.tooMany.one": "Herufi {count} imezidi",
   "field.tooMany.other": "Herufi {count} zimezidi",
   "signIn.problem.email": "Andika barua pepe, kama vile name@example.com.",
