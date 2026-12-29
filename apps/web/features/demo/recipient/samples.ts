@@ -891,16 +891,18 @@ const payments: Record<StatesOf<"payment">, Sample> = {
   offline: away({ reads: { sellerPayment: payment() } }),
 };
 
-const nothingYet: Reporting = {
-  seller: NJERI,
-  handedOver: null,
-  open: null,
-  daysSinceCollected: null,
-};
+const nothingYet: Reporting = { seller: NJERI, handedOver: null, open: null };
 const handedOver: Reporting = {
   ...nothingYet,
-  handedOver: { at: at("01-02 14:05"), shop: SHOP, town: "Thika" },
+  handedOver: { at: at("01-02 14:05"), place: `${SHOP}, Thika` },
 };
+const reported = {
+  number: REPORT,
+  at: at("01-02 14:12"),
+  status: "OPEN",
+  readBy: at("01-03 14:12"),
+  isSellerTold: true,
+} as const;
 const reporting = (data: Reporting, more: Sample = {}): Sample => ({
   now: at("01-02 14:12"),
   reads: { reporting: data },
@@ -909,7 +911,7 @@ const reporting = (data: Reporting, more: Sample = {}): Sample => ({
 });
 const justSent: Reporting = {
   ...handedOver,
-  open: { number: REPORT, at: at("01-02 14:12"), status: "OPEN" },
+  open: reported,
 };
 const WHAT_HAPPENED = said.first.words;
 const telling = { do: "send", kind: "WRONG_OR_EMPTY", words: WHAT_HAPPENED };
@@ -929,16 +931,12 @@ const reports: Record<StatesOf<"report">, Sample> = {
   sent: reporting(justSent, { step: { step: "sent" } }),
   open: reporting({
     ...justSent,
-    open: { number: REPORT, at: at("01-02 14:12"), status: "IN_PROGRESS" },
+    open: { ...reported, status: "IN_PROGRESS" },
   }),
-  late: reporting(
-    {
-      ...handedOver,
-      open: { number: REPORT, at: at("01-05 09:30"), status: "OPEN" },
-      daysSinceCollected: 3,
-    },
-    { now: at("01-05 09:30"), step: { step: "sent" } },
-  ),
+  otherPhone: reporting({
+    ...justSent,
+    open: { ...reported, number: null, isSellerTold: false },
+  }),
   loading,
   error: reporting(handedOver, { typed: telling, writes: { sendReport: failed } }),
   photosFailed: reporting(handedOver, {
@@ -965,41 +963,50 @@ const mine = (now: string, more: Parameters<typeof report>[0]): Sample => ({
   reads: { myReport: report({ asOf: at(now), ...more }) },
   writes: {
     addToReport: () => "noteSent",
-    answerReport: (isSettled) => (isSettled ? "closed" : "noteSent"),
+    answerReport: (isSettled) => (isSettled ? "closed" : "objected"),
+    letSellerSee: (maySee) => (maySee ? "objected" : "working"),
   },
 });
-const talk = [said.question, said.thanks, said.first];
+const talk = [said.question, said.first];
 const myReports: Record<StatesOf<"myReport">, Sample> = {
   ready: mine("01-03 09:20", {
     status: "WAITING_FOR_YOU",
-    summary: {
-      title: "Please send a photo of the bag and its label",
-      body: "Is the bag torn?",
-      question: "Is the bag torn?",
-    },
+    readBy: null,
+    waitsUntil: at("01-10 09:15"),
     entries: talk,
   }),
-  open: mine("01-02 14:15", { status: "OPEN", entries: [said.first] }),
+  open: mine("01-02 14:15", { status: "OPEN" }),
   working: mine("01-02 15:45", {}),
-  noteSent: mine("01-03 10:02", {
-    addedAt: at("01-03 10:02"),
-    entries: [said.answer, ...talk],
-  }),
+  tooLate: mine("01-03 16:00", { status: "OPEN" }),
+  noteSent: {
+    ...mine("01-03 10:02", {
+      status: "OPEN",
+      readBy: at("01-04 10:02"),
+      entries: [said.answer, ...talk],
+    }),
+    step: { step: "added" },
+  },
   answered: mine("01-05 11:30", {
     status: "ANSWERED",
-    summary: {
-      title: "Njeri Fabrics packed only 1 dress",
-      body: "They will send the second one. You pay nothing for it.",
-      question: null,
-    },
-    entries: [said.result, ...talk],
+    readBy: null,
+    waitsUntil: at("01-12 11:28"),
+    entries: [said.result, said.answer, ...talk],
+  }),
+  objected: mine("01-05 11:41", {
+    status: "OPEN",
+    readBy: at("01-08 11:40"),
+    hasObjected: true,
+    maySellerSee: true,
+    entries: [said.objected, said.result, said.answer, ...talk],
   }),
   closed: mine("01-05 12:00", {
     status: "CLOSED",
+    readBy: null,
     closedAt: at("01-05 12:00"),
-    summary: { title: "Njeri Fabrics is sending the second dress", body: "", question: null },
-    entries: [said.fine, ...talk],
+    entries: [said.fine, said.result, said.answer, ...talk],
   }),
+  needsPhone: { now: at("01-05 12:00"), reads: { myReport: null } },
+  unknown: mine("01-02 15:45", { status: "UNKNOWN", readBy: null }),
   loading,
   error: { reads: { myReport: failed() } },
   offline: away(mine("01-02 15:45", {})),

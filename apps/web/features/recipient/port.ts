@@ -149,6 +149,8 @@ export interface Parcel {
     mayDeny: boolean;
   } | null;
   hasReport: boolean;
+  /** The pages about a door, a rider or another place, once the server can answer them. */
+  canOpen: Readonly<Record<"place" | "missed" | "rider", boolean>>;
   history: readonly HistoryStep[];
 }
 
@@ -429,24 +431,43 @@ export const REPORT_KINDS = [
   "NOT_RECEIVED",
   "WRONG_OR_EMPTY",
   "DAMAGED",
+  "NOT_ORDERED",
   "CANNOT_COLLECT",
   "PAYMENT",
   "OTHER",
 ] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
-export const PAYMENT_TROUBLES = ["SELLER_SAYS_NO", "WRONG_TILL", "ASKED_FOR_MORE"] as const;
+export const PAYMENT_TROUBLES = [
+  "SELLER_SAYS_NO",
+  "SELLER_IS_SILENT",
+  "WRONG_TILL",
+  "ASKED_FOR_MORE",
+] as const;
 export type PaymentTrouble = (typeof PAYMENT_TROUBLES)[number];
 
-export type ReportStatus = "OPEN" | "IN_PROGRESS" | "WAITING_FOR_YOU" | "ANSWERED" | "CLOSED";
+export type ReportStatus =
+  | "OPEN"
+  | "IN_PROGRESS"
+  | "WAITING_FOR_YOU"
+  | "ANSWERED"
+  | "CLOSED"
+  /** The server says something this page has no words for. */
+  | "UNKNOWN";
 
 export interface Reporting {
-  seller: string;
-  handedOver: { at: number; shop: string; town: string } | null;
-  /** The report that is open already, or the one just sent. */
-  open: { number: string; at: number; status: ReportStatus } | null;
-  /** Set when the parcel can no longer go back to the shop as proof. */
-  daysSinceCollected: number | null;
+  seller: string | null;
+  /** Null while nobody was given it. The place is null at a door. */
+  handedOver: { at: number; place: string | null } | null;
+  /** The one that is not closed yet, such as the one just sent. */
+  open: {
+    /** Only for the browser that sent it, and for whoever holds the phone. */
+    number: string | null;
+    at: number;
+    status: ReportStatus;
+    readBy: number | null;
+    isSellerTold: boolean;
+  } | null;
 }
 
 export interface NewReport {
@@ -455,10 +476,20 @@ export interface NewReport {
   trouble: PaymentTrouble | null;
   mpesaNumber: string | null;
   photos: readonly File[];
+  maySellerSee: boolean;
 }
 
+/** A photo the server cannot use. Nothing was sent then. */
+export interface PhotoTrouble {
+  why: "kind" | "large";
+  name: string;
+}
+
+export type EntryKind = "opened" | "added" | "objected" | "settled" | "question" | "answer";
+
 export interface ReportEntry {
-  by: "you" | "us";
+  kind: EntryKind;
+  isOurs: boolean;
   at: number;
   words: string;
   photos: number;
@@ -468,12 +499,21 @@ export interface MyReport {
   asOf: number;
   number: string;
   parcelNumber: string;
+  seller: string | null;
   kind: ReportKind;
+  trouble: PaymentTrouble | null;
   status: ReportStatus;
-  /** What we ask, what we answered or how it ended, in a line and a sentence. */
-  summary: { title: string; body: string; question: string | null } | null;
+  /** While it is with us: until then a person has read it. */
+  readBy: number | null;
+  /** While it is with them: then it goes on without them. */
+  waitsUntil: number | null;
+  hasObjected: boolean;
+  isSellerTold: boolean;
+  maySellerSee: boolean;
+  photosGoneAt: number | null;
   closedAt: number | null;
-  addedAt: number | null;
+  wasSilent: boolean;
+  /** The newest first. */
   entries: readonly ReportEntry[];
 }
 
@@ -542,10 +582,15 @@ export interface RecipientPort {
    * and will not, however late it arrives. Only then may the same thing be sent under a new key.
    */
   whatBecameOf: (key: string) => Promise<"done" | "never">;
-  sendReport: (report: NewReport, key: string) => Promise<void>;
-  myReport: () => Promise<MyReport>;
-  addToReport: (note: { words: string; photos: readonly File[] }, key: string) => Promise<void>;
+  sendReport: (report: NewReport, key: string) => Promise<PhotoTrouble | null>;
+  /** Null until they have shown that they hold the phone: others know the number and digits too. */
+  myReport: () => Promise<MyReport | null>;
+  addToReport: (
+    note: { words: string; photos: readonly File[] },
+    key: string,
+  ) => Promise<PhotoTrouble | null>;
   answerReport: (isSettled: boolean, key: string) => Promise<void>;
+  letSellerSee: (maySee: boolean, key: string) => Promise<void>;
 }
 
 export type FailureKind =

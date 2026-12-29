@@ -49,4 +49,5 @@ export const notBuiltPort: RecipientPort = {
   myReport: refuse,
   addToReport: refuse,
   answerReport: refuse,
+  letSellerSee: refuse,
 };

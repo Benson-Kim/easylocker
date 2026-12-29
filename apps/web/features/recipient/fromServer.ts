@@ -7,13 +7,19 @@ import {
   type Destination,
   type HistoryStep,
   type MissedReason,
+  type EntryKind,
   type MoreTime,
+  type MyReport,
   type OptionalMessage,
   type Parcel,
   type ParcelStatus,
+  type PaymentTrouble,
   type Preferences,
   RecipientFailure,
   type Refusal,
+  type Reporting,
+  type ReportKind,
+  type ReportStatus,
   type SellerPayment,
   type SentKind,
   type SentMessages,
@@ -29,6 +35,9 @@ export type MoreTimeAnswer = MyParcel.WhetherThereIsMoreTimeMyParcelMoreTimeGet.
 export type PaymentAnswer = MyParcel.WhatIPayTheSellerMyParcelPaymentGet.ResponseBody;
 export type SentAnswer = MyParcel.WhatWeSentMyParcelMessagesGet.ResponseBody;
 export type ChosenAnswer = MyParcel.WhichMessagesIWantMyParcelPreferencesGet.ResponseBody;
+export type KnownReportAnswer = MyParcel.WhetherThereIsAReportMyParcelReportsGet.ResponseBody;
+export type MyReportAnswer = MyParcel.ReadMyReportMyParcelReportGet.ResponseBody;
+export type SentReport = MyParcel.SayWhatIsWrongMyParcelReportsPost.RequestBody;
 type Place = NonNullable<ParcelAnswer["place"]>;
 
 const moment = (at: string | null | undefined) => (at ? Date.parse(at) : null);
@@ -138,7 +147,8 @@ export function parcelFrom(answer: ParcelAnswer): Parcel {
     isShopOut: place !== null && !place.gives_out,
     isCodeLocked: answer.is_code_locked,
     refusal: whatIsSaid(answer),
-    hasReport: false,
+    hasReport: answer.has_report,
+    canOpen: { place: false, missed: false, rider: false },
     history: answer.steps.map((step) =>
       stepOf(step, step.kind === "HANDED_OVER" && !place ? null : towards),
     ),
@@ -384,3 +394,98 @@ export function preferencesFrom(answer: ChosenAnswer): Preferences {
 
 export const stoppedBy = (wanted: readonly OptionalMessage[]) =>
   optional.filter((one) => !wanted.includes(one)).map((one) => OPTIONAL[one]);
+
+type ServerKind = MyReportAnswer["kind"];
+type ServerTrouble = NonNullable<MyReportAnswer["trouble"]>;
+
+export const KIND_SENT: Readonly<Record<ReportKind, ServerKind>> = {
+  NOT_RECEIVED: "not_received",
+  WRONG_OR_EMPTY: "wrong_or_empty",
+  DAMAGED: "damaged",
+  NOT_ORDERED: "not_ordered",
+  CANNOT_COLLECT: "cannot_collect",
+  PAYMENT: "payment_query",
+  OTHER: "other",
+};
+export const TROUBLE_SENT: Readonly<Record<PaymentTrouble, ServerTrouble>> = {
+  SELLER_SAYS_NO: "seller_says_no",
+  SELLER_IS_SILENT: "seller_is_silent",
+  WRONG_TILL: "wrong_till",
+  ASKED_FOR_MORE: "asked_for_more",
+};
+const KINDS: Readonly<Record<ServerKind, ReportKind>> = {
+  not_received: "NOT_RECEIVED",
+  wrong_or_empty: "WRONG_OR_EMPTY",
+  damaged: "DAMAGED",
+  not_ordered: "NOT_ORDERED",
+  cannot_collect: "CANNOT_COLLECT",
+  payment_query: "PAYMENT",
+  other: "OTHER",
+};
+const TROUBLES: Readonly<Record<ServerTrouble, PaymentTrouble>> = {
+  seller_says_no: "SELLER_SAYS_NO",
+  seller_is_silent: "SELLER_IS_SILENT",
+  wrong_till: "WRONG_TILL",
+  asked_for_more: "ASKED_FOR_MORE",
+};
+const REPORT_STATUSES: Readonly<Record<MyReportAnswer["status"], ReportStatus>> = {
+  open: "OPEN",
+  in_progress: "IN_PROGRESS",
+  waiting_on_customer: "WAITING_FOR_YOU",
+  resolved: "ANSWERED",
+  closed: "CLOSED",
+};
+
+/** A newer server may say a word that this page does not know yet. */
+const wordFor = <Word extends string, Ours, Unknown>(
+  words: Readonly<Record<Word, Ours>>,
+  said: Word,
+  unknown: Unknown,
+): Ours | Unknown => (Object.hasOwn(words, said) ? words[said] : unknown);
+
+export function reportingFrom(answer: ParcelAnswer, { report }: KnownReportAnswer): Reporting {
+  const handedOver = answer.steps.find(({ kind }) => kind === "HANDED_OVER");
+  const spot = handedOver?.spot;
+  return {
+    seller: answer.seller,
+    handedOver: handedOver
+      ? { at: Date.parse(handedOver.at), place: spot ? `${spot.name}, ${spot.area}` : null }
+      : null,
+    open: report && {
+      number: report.reference,
+      at: Date.parse(report.at),
+      status: wordFor(REPORT_STATUSES, report.status, "UNKNOWN"),
+      readBy: moment(report.due_at),
+      isSellerTold: report.seller_is_told ?? false,
+    },
+  };
+}
+
+export function myReportFrom(answer: ParcelAnswer, report: MyReportAnswer): MyReport {
+  return {
+    asOf: Date.parse(report.as_of),
+    number: report.reference,
+    parcelNumber: answer.number,
+    seller: answer.seller,
+    kind: wordFor(KINDS, report.kind, "OTHER"),
+    trouble: report.trouble && wordFor(TROUBLES, report.trouble, null),
+    status: wordFor(REPORT_STATUSES, report.status, "UNKNOWN"),
+    readBy: moment(report.due_at),
+    waitsUntil: moment(report.waits_until),
+    hasObjected: report.has_objected,
+    isSellerTold: report.seller_is_told,
+    maySellerSee: report.seller_may_see,
+    photosGoneAt: moment(report.photos_gone_at),
+    closedAt: moment(report.closed_at),
+    wasSilent: report.closed_because === "silent",
+    entries: report.entries
+      .map(({ kind, is_ours, words, at, photos }) => ({
+        kind: kind satisfies EntryKind,
+        isOurs: is_ours,
+        at: Date.parse(at),
+        words,
+        photos,
+      }))
+      .reverse(),
+  };
+}

@@ -91,6 +91,9 @@ class Stage:
             "waiting": self._parcel_that_waits,
             "shop_refuses": self._shop_refuses,
             "seller_answers": self._seller_answers,
+            "seller_sees_report": self._seller_sees_report,
+            "support_reads_report": self._support_reads_report,
+            "support_says": self._support_says,
             "last_text": self._last_text,
         }
 
@@ -211,6 +214,34 @@ class Stage:
         self._seller()
         answer: dict[str, Any] = done(self.trip.answer(body["parcel"], body["answer"]))
         return answer
+
+    def _supporter(self) -> Person:
+        """Another person each time, as after a change of shift."""
+        self.trip.sign_staff_in()
+        return self.trip.support()
+
+    def _support_reads_report(self, body: Body) -> dict[str, Any]:
+        """With the photos of the last thing the buyer wrote."""
+        support = self._supporter()
+        [found] = done(support.get(f"/cases?status=open&parcel_id={body['parcel']}"))["items"]
+        case: dict[str, Any] = done(support.get(f"/cases/{found['id']}"))
+        photos = f"/cases/{case['id']}/photos"
+        shown = [
+            done(support.get(f"{photos}/{one['id']}")) for one in case["entries"][-1]["photos"]
+        ]
+        return {**case, "photos": shown}
+
+    def _support_says(self, body: Body) -> dict[str, Any]:
+        """`step` is question or answer."""
+        support, case = self._supporter(), body["case"]
+        path = f"/cases/{case['id']}/{body['step']}"
+        sent = {"version": case["version"], "text": body["text"]}
+        said: dict[str, Any] = done(support.send("POST", path, sent))
+        return said
+
+    def _seller_sees_report(self, body: Body) -> dict[str, Any]:
+        seen: dict[str, Any] = done(self._seller().get(f"/parcels/{body['parcel']}/case"))
+        return seen
 
     def _last_text(self, body: Body) -> dict[str, Any]:
         texts = self._texts(body)["texts"]

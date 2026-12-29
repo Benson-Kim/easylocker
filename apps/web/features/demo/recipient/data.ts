@@ -122,6 +122,7 @@ export const parcel = (more: Partial<Parcel> = {}): Parcel => ({
   isCodeLocked: false,
   refusal: null,
   hasReport: false,
+  canOpen: { place: true, missed: true, rider: true },
   history: [been.shop, been.left, been.hub, been.collected, been.booked],
   ...more,
 });
@@ -291,46 +292,52 @@ export const CLAIM = {
   isWaitOver: false,
 } satisfies PaymentClaim;
 
-const entry = (by: ReportEntry["by"], when: string, words: string, photos = 0): ReportEntry => ({
-  by,
+const entry = (
+  kind: ReportEntry["kind"],
+  when: string,
+  words: string,
+  photos = 0,
+): ReportEntry => ({
+  kind,
+  isOurs: kind === "question" || kind === "answer",
   at: at(when),
   words,
   photos,
 });
 
-const first = entry("you", "01-02 14:12", "I ordered 2 dresses. The bag had only 1.");
-const thanks = entry(
-  "us",
-  "01-02 15:40",
-  "Thank you. We have asked the shop and Njeri Fabrics what was packed.",
-);
-const question = entry(
-  "us",
-  "01-03 09:15",
-  "Please send a photo of the bag and its label. Is the bag torn?",
-);
 export const said = {
-  first,
-  thanks,
-  question,
-  answer: entry("you", "01-03 10:02", "The bag is not torn.", 1),
-  result: entry(
-    "us",
-    "01-05 11:28",
-    "Njeri Fabrics packed only 1 dress. They will send the second one.",
+  first: entry("opened", "01-02 14:12", "I ordered 2 dresses. The bag had only 1.", 1),
+  question: entry(
+    "question",
+    "01-03 09:15",
+    "Please send a photo of the bag and its label. Is the bag torn?",
   ),
-  fine: entry("you", "01-05 12:00", "That is fine."),
+  answer: entry("added", "01-03 10:02", "The bag is not torn.", 1),
+  result: entry(
+    "answer",
+    "01-05 11:28",
+    "Njeri Fabrics packed only 1 dress. They will send the second one. You pay nothing for it.",
+  ),
+  objected: entry("objected", "01-05 11:40", ""),
+  fine: entry("settled", "01-05 12:00", ""),
 };
 
 export const report = (more: Partial<MyReport> = {}): MyReport => ({
   asOf: at("01-02 15:45"),
   number: REPORT,
   parcelNumber: FIRST,
+  seller: NJERI,
   kind: "WRONG_OR_EMPTY",
+  trouble: null,
   status: "IN_PROGRESS",
-  summary: null,
+  readBy: at("01-03 14:12"),
+  waitsUntil: null,
+  hasObjected: false,
+  isSellerTold: true,
+  maySellerSee: false,
+  photosGoneAt: null,
   closedAt: null,
-  addedAt: null,
-  entries: [thanks, first],
+  wasSilent: false,
+  entries: [said.first],
   ...more,
 });

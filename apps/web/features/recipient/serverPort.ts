@@ -8,6 +8,10 @@ import {
   codeFrom,
   collectionFrom,
   type CollectorAnswer,
+  KIND_SENT,
+  type KnownReportAnswer,
+  type MyReportAnswer,
+  myReportFrom,
   type ParcelAnswer,
   type MoreTimeAnswer,
   moreTimeFrom,
@@ -16,13 +20,16 @@ import {
   type PaymentAnswer,
   paymentFrom,
   refusalFrom,
+  reportingFrom,
+  type SentReport,
   type SentAnswer,
   sentFrom,
   someoneFrom,
   stoppedBy,
+  TROUBLE_SENT,
 } from "./fromServer";
 import { notBuiltPort } from "./notBuilt";
-import { type Match, RecipientFailure, type RecipientPort } from "./port";
+import { type Match, type PhotoTrouble, RecipientFailure, type RecipientPort } from "./port";
 
 /** The prefix makes browsers refuse it unless it is Secure, host-only and for every path. */
 export const PARCEL_COOKIE = "__Host-parcel";
@@ -34,6 +41,8 @@ const SECOND = 1000;
 type Entered = MyParcel.OpenMyParcelMyParcelOpenPost.ResponseBody;
 type Standing = MyParcel.HowFarThisBrowserIsMyParcelGet.ResponseBody;
 type Asked = MyParcel.AskForTheWayInPastALockMyParcelPhoneChecksLockedNumberPost.ResponseBody;
+type KeptPhoto = MyParcel.SendAPhotoMyParcelPhotosPost.ResponseBody;
+type Became = MyParcel.WhatBecameOfMySendingMyParcelSendingsPost.ResponseBody;
 type Glimpse = MyParcel.GlimpseMyParcelGlimpseGet.ResponseBody;
 
 export interface ServerTools {
@@ -57,6 +66,19 @@ const CHANGED = [
   "digits_needed",
   "not_for_collecting",
 ];
+/** Another browser was faster, or the report is not here any more. */
+const REPORT_CHANGED = [
+  ...CHANGED,
+  "report_open",
+  "report_closed",
+  "no_report",
+  "nothing_answered",
+];
+const PHOTO_TROUBLES: Readonly<Record<string, PhotoTrouble["why"]>> = {
+  photo_kind: "kind",
+  photo_broken: "kind",
+  photo_large: "large",
+};
 const NO_WORD_FROM_THE_SERVER = [502, 504];
 
 /** What the server refused, for the calls that have an answer for it. */
@@ -171,6 +193,33 @@ export function serverPort(tools: ServerTools) {
       return null;
     });
 
+  /** They go ahead of the words, so only the words can be in doubt. What no report names is deleted. */
+  async function sendPhotos(photos: readonly File[]): Promise<string[] | PhotoTrouble> {
+    const kept: string[] = [];
+    for (const photo of photos) {
+      const content = Buffer.from(await photo.arrayBuffer()).toString("base64");
+      const answer = await unlessRefused(
+        call<KeptPhoto>("POST", "/photos", { photo: content }),
+        ({ code, status }) => {
+          if (CHANGED.includes(code)) throw new RecipientFailure("changed");
+          const why = PHOTO_TROUBLES[code] ?? (status === 413 ? "large" : null);
+          return why && { why, name: photo.name };
+        },
+      );
+      if ("why" in answer) return answer;
+      kept.push(answer.photo_id);
+    }
+    return kept;
+  }
+
+  /** Nothing is taken for done here but what the server says is done. */
+  async function writeReport(path: string, key: string, body: object): Promise<void> {
+    await unlessRefused(call("POST", path, body, key, true), ({ code }) => {
+      if (REPORT_CHANGED.includes(code)) throw new RecipientFailure("changed");
+      return null;
+    });
+  }
+
   async function matching(path: string, body: object): Promise<Match> {
     const answer = await unlessRefused(call<Entered>("POST", path, body), (refused) => {
       if (refused.code === "too_many_tries") {
@@ -262,6 +311,44 @@ export function serverPort(tools: ServerTools) {
       if (standing === "nobody" || standing === "link") return null;
       return sentFrom(await read<ParcelAnswer>("/parcel"), await read<SentAnswer>("/messages"));
     },
+    reporting: async () =>
+      reportingFrom(await read<ParcelAnswer>("/parcel"), await read<KnownReportAnswer>("/reports")),
+    whatBecameOf: async (key) => {
+      const { became } = await unlessRefused(call<Became>("POST", "/sendings", { key }));
+      if (became !== "done" && became !== "never") throw new RecipientFailure("noAnswer");
+      return became;
+    },
+    sendReport: async (report, key) => {
+      const photos = await sendPhotos(report.photos);
+      if ("why" in photos) return photos;
+      await writeReport("/reports", key, {
+        kind: KIND_SENT[report.kind],
+        words: report.words,
+        trouble: report.trouble && TROUBLE_SENT[report.trouble],
+        mpesa_number: report.mpesaNumber,
+        photo_ids: photos,
+        seller_may_see: report.maySellerSee,
+      } satisfies SentReport);
+      return null;
+    },
+    myReport: async () => {
+      const answer = await unlessRefused(call<MyReportAnswer>("GET", "/report"), ({ code }) => {
+        if (code === "phone_check_needed") return "needsPhone" as const;
+        if (REPORT_CHANGED.includes(code)) throw new RecipientFailure("changed");
+        return null;
+      });
+      if (answer === "needsPhone") return null;
+      return myReportFrom(await read<ParcelAnswer>("/parcel"), answer);
+    },
+    addToReport: async ({ words, photos }, key) => {
+      const kept = await sendPhotos(photos);
+      if ("why" in kept) return kept;
+      await writeReport("/report/additions", key, { words, photo_ids: kept });
+      return null;
+    },
+    answerReport: (isSettled, key) =>
+      writeReport(isSettled ? "/report/settle" : "/report/disagree", key, {}),
+    letSellerSee: (maySee, key) => writeReport("/report/seller-may-see", key, { may_see: maySee }),
     parcel: async () => parcelFrom(await read<ParcelAnswer>("/parcel")),
     collection: async () => collectionFrom(await read<ParcelAnswer>("/parcel")),
     acceptParcel: (key) => press("/accept", key),

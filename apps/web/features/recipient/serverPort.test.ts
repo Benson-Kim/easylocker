@@ -1,7 +1,18 @@
+import type { MyParcel } from "@easylocker/contracts";
 import { describe, expect, test, vi } from "vitest";
 
 import { proxySettings } from "../../lib/bff/settings";
 import { addressOf, linkTokenIn, pageAt } from "./address";
+import type {
+  CodeAnswer,
+  CollectorAnswer,
+  KnownReportAnswer,
+  MoreTimeAnswer,
+  MyReportAnswer,
+  ParcelAnswer,
+  PaymentAnswer,
+  SentAnswer,
+} from "./fromServer";
 import { respond } from "./respond";
 import { PARCEL_COOKIE, serverPort } from "./serverPort";
 import type { PageId, Step } from "./view";
@@ -15,7 +26,29 @@ const settings = proxySettings({
   WEB_ORIGIN: "https://example.test",
   WEB_TRUSTED_PROXIES: "1",
 });
-const matched = { result: "matched", standing: "owner", tries_left: null, visit_token: TOKEN };
+type Entered = MyParcel.OpenMyParcelMyParcelOpenPost.ResponseBody;
+type Standing = MyParcel.HowFarThisBrowserIsMyParcelGet.ResponseBody;
+type Asked = MyParcel.AskForTheWayInPastALockMyParcelPhoneChecksLockedNumberPost.ResponseBody;
+type Kept = MyParcel.SendAPhotoMyParcelPhotosPost.ResponseBody;
+type Became = MyParcel.WhatBecameOfMySendingMyParcelSendingsPost.ResponseBody;
+type Glimpse = MyParcel.GlimpseMyParcelGlimpseGet.ResponseBody;
+const AS_OF = "2025-12-31T11:06:00Z";
+
+/** What the server says, held to the contract. A word it never sends does not compile. */
+const says =
+  <Body>(body: Body) =>
+  () =>
+    Response.json(body);
+const standingIs = (standing: Standing["standing"], holds_the_phone = false) =>
+  says<Standing>({ as_of: AS_OF, standing, holds_the_phone });
+const DONE = says<{ done: true }>({ done: true });
+
+const matched: Entered = {
+  result: "matched",
+  standing: "owner",
+  tries_left: null,
+  visit_token: TOKEN,
+};
 const refused = (status: number, code: string, headers = {}) =>
   Response.json(
     { error: { code, message: code, reference: "E7K4MQ29", fields: [] } },
@@ -79,7 +112,7 @@ describe("finding a parcel on the server", () => {
   test("keeps the token where no script reads it, and shows it nowhere", async () => {
     const { answer, html, kept, send } = await visit(
       "find",
-      { "POST /my-parcel/open": () => Response.json(matched) },
+      { "POST /my-parcel/open": says(matched) },
       { fields: looking },
     );
     expect(answer.headers.get("location")).toBe("/my-parcel/parcel");
@@ -95,7 +128,7 @@ describe("finding a parcel on the server", () => {
   test("takes the number out of a whole message", async () => {
     const { send } = await visit(
       "find",
-      { "POST /my-parcel/open": () => Response.json(matched) },
+      { "POST /my-parcel/open": says(matched) },
       { fields: { ...looking, number: "Njeri: parcel 4821 7093 44156 is on its way. 0712345678" } },
     );
     expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toEqual({
@@ -107,7 +140,7 @@ describe("finding a parcel on the server", () => {
   test("says how many tries are left, and keeps what was typed", async () => {
     const { html, kept } = await visit(
       "find",
-      { "POST /my-parcel/open": () => Response.json({ result: "no_match", tries_left: 3 }) },
+      { "POST /my-parcel/open": says<Entered>({ result: "no_match", tries_left: 3 }) },
       { fields: looking },
     );
     expect(html).toContain("You can try 3 more times.");
@@ -156,8 +189,7 @@ describe("a browser that opened a parcel", () => {
     const { answer, kept, send } = await visit(
       "parcel",
       {
-        "GET /my-parcel": () =>
-          Response.json({ as_of: "2025-12-31T11:06:00Z", standing: "nobody" }),
+        "GET /my-parcel": standingIs("nobody"),
       },
       { cookie: open },
     );
@@ -173,9 +205,8 @@ describe("a browser that opened a parcel", () => {
     const { html } = await visit(
       "parcel",
       {
-        "GET /my-parcel": () => Response.json({ as_of: "2025-12-31T11:06:00Z", standing: "link" }),
-        "GET /my-parcel/glimpse": () =>
-          Response.json({ as_of: "2025-12-31T11:06:00Z", progress: "waiting" }),
+        "GET /my-parcel": standingIs("link"),
+        "GET /my-parcel/glimpse": says<Glimpse>({ as_of: AS_OF, progress: "waiting" }),
       },
       { cookie: open },
     );
@@ -200,7 +231,7 @@ describe("a link from the seller", () => {
   test("opens when somebody presses", async () => {
     const { answer, kept } = await visit(
       "link",
-      { "POST /my-parcel/link": () => Response.json({ ...matched, standing: "reader" }) },
+      { "POST /my-parcel/link": says<Entered>({ ...matched, standing: "reader" }) },
       { fields: { do: "openIt" } },
     );
     expect(answer.headers.get("location")).toBe("/my-parcel/parcel");
@@ -220,8 +251,7 @@ describe("a link from the seller", () => {
     const { answer } = await visit(
       "link",
       {
-        "GET /my-parcel": () =>
-          Response.json({ as_of: "2025-12-31T11:06:00Z", standing: "reader" }),
+        "GET /my-parcel": standingIs("reader"),
         "POST /my-parcel/link": () => refused(409, "response_not_kept"),
       },
       { fields: { do: "openIt", key: "key-of-the-form" }, cookie: open },
@@ -238,7 +268,7 @@ describe("a link from the seller", () => {
   });
 });
 
-const waiting = {
+const waiting: ParcelAnswer = {
   as_of: "2025-12-31T11:05:00Z",
   number: NUMBER,
   seller: "Njeri Fabrics",
@@ -281,17 +311,18 @@ const waiting = {
     { kind: "BOOKED", at: "2025-12-27T07:05:00Z", spot: null, is_confirmed: true },
   ],
   has_earlier_steps: false,
+  has_report: false,
 };
 const owner = {
-  "GET /my-parcel": () => Response.json({ as_of: waiting.as_of, standing: "owner" }),
+  "GET /my-parcel": standingIs("owner"),
 };
-const see = (page: PageId, more: object = {}) =>
+const see = (page: PageId, more: Partial<ParcelAnswer> = {}) =>
   visit(
     page,
-    { ...owner, "GET /my-parcel/parcel": () => Response.json({ ...waiting, ...more }) },
+    { ...owner, "GET /my-parcel/parcel": says<ParcelAnswer>({ ...waiting, ...more }) },
     { cookie: open },
   );
-const { place } = waiting;
+const place = waiting.place as NonNullable<ParcelAnswer["place"]>;
 const heading = (html: string) => /<h1[^>]*>(.*?)<\/h1>/s.exec(html)?.[1];
 
 describe("the parcel on the server", () => {
@@ -302,7 +333,7 @@ describe("the parcel on the server", () => {
     expect(html).toContain("Next to the petrol station");
   });
 
-  test.each([
+  test.each<[string, Partial<ParcelAnswer>, string]>([
     ["the shop is out of use", { place: { ...place, gives_out: false } }, "Do not go to"],
     ["the code is locked", { is_code_locked: true }, "Call us before you go to"],
     ["nobody confirmed it", { is_in_doubt: true }, "Your parcel may be at"],
@@ -322,7 +353,7 @@ describe("the parcel on the server", () => {
     expect(heading((await see("parcel", more)).html)).toContain(title);
   });
 
-  test.each([
+  test.each<[NonNullable<ParcelAnswer["missed"]>["reason"], string]>([
     ["LEFT_EARLY", "could not finish the visit"],
     ["PAYMENT_NOT_ANSWERED", "the seller did not confirm it"],
     ["NOT_ANSWERING", "says nobody answered"],
@@ -340,7 +371,7 @@ describe("the parcel on the server", () => {
   });
 
   test("nobody is asked to pay again what they said they paid", async () => {
-    const money = { amount: "1500.00", currency: "KES", state: "said_paid" };
+    const money = { amount: "1500.00", currency: "KES", state: "said_paid" } as const;
     for (const page of ["parcel", "collect"] as const) {
       const { html } = await see(page, { money, wait: { until: null, days_left: 2 } });
       expect(html).toMatch(/do not pay again/i);
@@ -367,12 +398,12 @@ describe("the parcel on the server", () => {
 describe("the code on the server", () => {
   const press = (server: Server) =>
     visit("code", { ...owner, ...server }, { cookie: open, fields: { do: "send", key: "key-1" } });
-  const state = (more: object) => ({
-    "GET /my-parcel/code": () => Response.json({ as_of: waiting.as_of, ...more }),
+  const state = (more: Omit<CodeAnswer, "as_of">) => ({
+    "GET /my-parcel/code": says<CodeAnswer>({ as_of: waiting.as_of, ...more }),
   });
 
   test("goes out once under the key of the press", async () => {
-    const { answer, send } = await press({ "POST /my-parcel/code": () => Response.json({}) });
+    const { answer, send } = await press({ "POST /my-parcel/code": DONE });
     expect(answer.status).toBe(303);
     const [, sent] = send.mock.calls.find(([, init]) => init?.method === "POST") ?? [];
     expect(new Headers(sent?.headers).get("idempotency-key")).toBe("key-1");
@@ -395,7 +426,7 @@ describe("the code on the server", () => {
     expect(html).toContain('name="key" value="key-1"');
   });
 
-  test.each([
+  test.each<[Omit<CodeAnswer, "as_of">, string]>([
     [{ kind: "sent", sent_at: "2025-12-31T11:04:00Z", arrival: "not_said" }, "Sent at 14:04"],
     [{ kind: "sent", sent_at: "2025-12-31T11:04:00Z", arrival: "failed" }, "did not reach"],
     [
@@ -413,12 +444,11 @@ describe("the code on the server", () => {
 
 describe("deciding with the phone", () => {
   const holder = {
-    "GET /my-parcel": () =>
-      Response.json({ as_of: waiting.as_of, standing: "owner", holds_the_phone: true }),
+    "GET /my-parcel": standingIs("owner", true),
   };
-  const ok = () => Response.json({ done: true });
-  const parcelIs = (more: object = {}) => ({
-    "GET /my-parcel/parcel": () => Response.json({ ...waiting, ...more }),
+  const ok = DONE;
+  const parcelIs = (more: Partial<ParcelAnswer> = {}) => ({
+    "GET /my-parcel/parcel": says<ParcelAnswer>({ ...waiting, ...more }),
   });
   const sentTo = (send: Awaited<ReturnType<typeof visit>>["send"], path: string) =>
     send.mock.calls
@@ -453,7 +483,7 @@ describe("deciding with the phone", () => {
         "GET /my-parcel": () => (isHolder ? holder : owner)["GET /my-parcel"](),
         "POST /my-parcel/phone-checks/answer": () => {
           isHolder = true;
-          return Response.json({ ...matched, visit_token: null });
+          return says<Entered>({ ...matched, visit_token: null })();
         },
         "POST /my-parcel/refuse": ok,
       },
@@ -473,8 +503,12 @@ describe("deciding with the phone", () => {
       {
         ...owner,
         ...parcelIs(),
-        "POST /my-parcel/phone-checks/answer": () =>
-          Response.json({ result: "no_match", standing: null, tries_left: 3, visit_token: null }),
+        "POST /my-parcel/phone-checks/answer": says<Entered>({
+          result: "no_match",
+          standing: null,
+          tries_left: 3,
+          visit_token: null,
+        }),
       },
       {
         cookie: open,
@@ -527,7 +561,7 @@ describe("deciding with the phone", () => {
     expect(locked.html).not.toContain('value="0000"');
     const asked = await visit(
       "find",
-      { "POST /my-parcel/phone-checks/locked-number": () => Response.json({ check_token: LINK }) },
+      { "POST /my-parcel/phone-checks/locked-number": says<Asked>({ check_token: LINK }) },
       { fields: { do: "askToOpen", number: NUMBER } },
     );
     expect(sentTo(asked.send, "/phone-checks/locked-number")[0]?.body).toEqual({
@@ -538,14 +572,14 @@ describe("deciding with the phone", () => {
     expect(asked.html).toContain("If this parcel number is right");
     const opened = await visit(
       "find",
-      { "POST /my-parcel/phone-checks/locked-number/answer": () => Response.json(matched) },
+      { "POST /my-parcel/phone-checks/locked-number/answer": says(matched) },
       { fields: { do: "openWithProof", number: NUMBER, asked: LINK, code: "482916" } },
     );
     expect(opened.answer.headers.get("location")).toBe("/my-parcel/parcel");
     expect(opened.kept).toContain(TOKEN);
   });
 
-  test.each([
+  test.each<[Partial<ParcelAnswer>, string]>([
     [{ status: "BOOKED", wait: null }, "You did not order this?"],
     [{}, "You do not want this parcel?"],
     [{ status: "IN_TRANSIT", wait: null }, "It has already left the seller"],
@@ -568,15 +602,14 @@ describe("deciding with the phone", () => {
       {
         ...holder,
         ...parcelIs(),
-        "GET /my-parcel/collector": () =>
-          Response.json({
-            as_of: waiting.as_of,
-            name: null,
-            since: null,
-            removed_at: null,
-            code_was_replaced: false,
-            can_be_named: true,
-          }),
+        "GET /my-parcel/collector": says<CollectorAnswer>({
+          as_of: waiting.as_of,
+          name: null,
+          since: null,
+          removed_at: null,
+          code_was_replaced: false,
+          can_be_named: true,
+        }),
         "POST /my-parcel/collector": () => refused(422, "invalid_name"),
       },
       { cookie: open, fields: { do: "allow", name: "Mary www.x.co" } },
@@ -587,14 +620,13 @@ describe("deciding with the phone", () => {
 
   test("what we sent is listed by kind, and without a parcel only the advice is there", async () => {
     const messages = {
-      "GET /my-parcel/messages": () =>
-        Response.json({
-          as_of: waiting.as_of,
-          items: [
-            { kind: "phone_check", at: "2025-12-31T10:00:00Z" },
-            { kind: "something_new", at: "2025-12-31T09:00:00Z" },
-          ],
-        }),
+      "GET /my-parcel/messages": says<SentAnswer>({
+        as_of: waiting.as_of,
+        items: [
+          { kind: "phone_check", at: "2025-12-31T10:00:00Z" },
+          { kind: "something_new", at: "2025-12-31T09:00:00Z" },
+        ],
+      }),
     };
     const listed = await visit(
       "realSms",
@@ -617,7 +649,7 @@ test("what was refused at the shop still lies there", async () => {
 describe("the badge and the title say the same", () => {
   const badgeIn = (html: string) =>
     /<span class="tag[^"]*"[^>]*>(?:<svg.*?<\/svg>)?(.*?)<\/span>/s.exec(html)?.[1];
-  test.each([
+  test.each<[Partial<ParcelAnswer>, string]>([
     [{ status: "EXPIRED", refusal: { at: waiting.as_of, by_themselves: false } }, "Refused"],
     [{ status: "IN_TRANSIT", refusal: { at: waiting.as_of, by_themselves: false } }, "Refused"],
     [{ place: { ...place, is_silent: true } }, "Last known at the shop"],
@@ -630,7 +662,7 @@ describe("the badge and the title say the same", () => {
 
 describe("more time", () => {
   const seen = "2026-12-31T18:00:00.123456Z";
-  const isOwner = { "GET /my-parcel": () => Response.json({ standing: "owner" }) };
+  const isOwner = { "GET /my-parcel": standingIs("owner") };
   const none = {
     was_given: false,
     last_day: null,
@@ -644,21 +676,21 @@ describe("more time", () => {
     new_last_day: "2027-01-02T18:00:00.123456Z",
     times_left: 2,
   };
-  const says = (more: object, parcel: object = {}) => ({
+  const offers = (more: Partial<MoreTimeAnswer>, parcel: Partial<ParcelAnswer> = {}) => ({
     ...isOwner,
-    "GET /my-parcel/parcel": () => Response.json({ ...waiting, ...parcel }),
-    "GET /my-parcel/more-time": () => Response.json({ as_of: waiting.as_of, ...none, ...more }),
+    "GET /my-parcel/parcel": says<ParcelAnswer>({ ...waiting, ...parcel }),
+    "GET /my-parcel/more-time": says<MoreTimeAnswer>({ as_of: waiting.as_of, ...none, ...more }),
   });
   const press = { do: "ask", key: "key-1", seen };
 
   test("the last day goes back exactly as the server said it", async () => {
-    const { html } = await visit("time", says(offered), { cookie: open });
+    const { html } = await visit("time", offers(offered), { cookie: open });
     expect(heading(html)).toBe("Do you need more time?");
     expect(html).toContain(`name="seen" value="${seen}"`);
     expect(html).toContain("2 more times");
     const { answer, send } = await visit(
       "time",
-      { ...isOwner, "POST /my-parcel/more-time": () => Response.json({ done: true }) },
+      { ...isOwner, "POST /my-parcel/more-time": DONE },
       { cookie: open, fields: press },
     );
     expect(answer.headers.get("location")).toBe("/my-parcel/more-time?step=given");
@@ -678,21 +710,21 @@ describe("more time", () => {
 
   test("an address alone does not say that time was given", async () => {
     const step = { step: "given" };
-    const before = await visit("time", says(offered), { cookie: open, step });
+    const before = await visit("time", offers(offered), { cookie: open, step });
     expect(heading(before.html)).toBe("Do you need more time?");
-    const after = await visit("time", says({ ...offered, was_given: true }), {
+    const after = await visit("time", offers({ ...offered, was_given: true }), {
       cookie: open,
       step,
     });
     expect(heading(after.html)).toContain("You now have until");
     expect(after.html).toContain("I need even more time");
-    const most = says({ was_given: true, not_possible: "no_more_time" });
+    const most = offers({ was_given: true, not_possible: "no_more_time" });
     const last = await visit("time", most, { cookie: open, step });
     expect(heading(last.html)).toContain("You now have until");
     expect(last.html).not.toContain("I need even more time");
   });
 
-  test.each([
+  test.each<[MoreTimeAnswer["not_possible"], Partial<ParcelAnswer>, string]>([
     ["goes_back", { goes_back: true, status: "RETURNING" }, "It goes back to"],
     ["goes_back", { status: "EXPIRED" }, "The time to collect has passed"],
     ["not_waiting", { status: "IN_TRANSIT", wait: null }, "It is not waiting at a shop yet"],
@@ -703,15 +735,17 @@ describe("more time", () => {
     ["no_more_time", {}, "You already have the most time we can give"],
     ["place_is_full", {}, "The shop cannot keep it longer"],
   ])("%s has words of its own: %#", async (not_possible, parcel, title) => {
-    const { answer, html } = await visit("time", says({ not_possible }, parcel), { cookie: open });
+    const { answer, html } = await visit("time", offers({ not_possible }, parcel), {
+      cookie: open,
+    });
     expect(answer.status).toBe(200);
     expect(heading(html)).toContain(title);
     expect(html).not.toContain('name="seen"');
   });
 
   test("a parcel that was handed over leads back to its page", async () => {
-    const parcel = { status: "DELIVERED", wait: null };
-    const { answer } = await visit("time", says({ not_possible: "not_waiting" }, parcel), {
+    const parcel = { status: "DELIVERED", wait: null } as const;
+    const { answer } = await visit("time", offers({ not_possible: "not_waiting" }, parcel), {
       cookie: open,
     });
     expect(answer.headers.get("location")).toBe("/my-parcel/parcel");
@@ -719,8 +753,13 @@ describe("more time", () => {
 });
 
 describe("paying the seller", () => {
-  const till = { kind: "TILL", number: "55501", ends_in: "01", name: "Njeri Fabrics" };
-  const paid = {
+  const till = {
+    kind: "TILL",
+    number: "55501",
+    ends_in: "01",
+    name: "Njeri Fabrics",
+  } as const;
+  const paid: PaymentAnswer = {
     as_of: waiting.as_of,
     amount: "1500.00",
     currency: "KES",
@@ -733,7 +772,7 @@ describe("paying the seller", () => {
     may_say_paid: true,
     money_back: null,
   };
-  const claim = {
+  const claim: NonNullable<PaymentAnswer["claim"]> = {
     at: "2025-12-31T11:00:00Z",
     seller_asked_at: null,
     seller_reminded_at: null,
@@ -742,13 +781,13 @@ describe("paying the seller", () => {
     support_asks_at: "2026-01-01T11:00:00Z",
     wait_ended_at: null,
   };
-  const says = (more: object, parcel: object = {}) => ({
-    "GET /my-parcel": () => Response.json({ standing: "owner" }),
-    "GET /my-parcel/parcel": () => Response.json({ ...waiting, ...parcel }),
-    "GET /my-parcel/payment": () => Response.json({ ...paid, ...more }),
+  const asksFor = (more: Partial<PaymentAnswer>, parcel: Partial<ParcelAnswer> = {}) => ({
+    "GET /my-parcel": standingIs("owner"),
+    "GET /my-parcel/parcel": says<ParcelAnswer>({ ...waiting, ...parcel }),
+    "GET /my-parcel/payment": says<PaymentAnswer>({ ...paid, ...more }),
   });
-  const page = async (more: object, parcel: object = {}) =>
-    (await visit("payment", says(more, parcel), { cookie: open })).html;
+  const page = async (more: Partial<PaymentAnswer>, parcel: Partial<ParcelAnswer> = {}) =>
+    (await visit("payment", asksFor(more, parcel), { cookie: open })).html;
 
   test("names the till, and that nobody checked the name", async () => {
     const html = await page({});
@@ -765,7 +804,7 @@ describe("paying the seller", () => {
   });
 
   test("before it is there nobody is told where to pay", async () => {
-    const more = { when: "not_yet", pay_to: null, may_say_paid: false };
+    const more = { when: "not_yet", pay_to: null, may_say_paid: false } as const;
     const html = await page(more, { status: "IN_TRANSIT", wait: null });
     expect(heading(html)).toMatch(/^You pay KES\s1,500 to/);
     expect(html).toContain("Do not pay anyone who asks for the money before");
@@ -775,7 +814,7 @@ describe("paying the seller", () => {
   test("one press asks the seller, once for each key", async () => {
     const { answer, send } = await visit(
       "payment",
-      { ...says({}), "POST /my-parcel/payment/said-paid": () => Response.json({ done: true }) },
+      { ...asksFor({}), "POST /my-parcel/payment/said-paid": DONE },
       { cookie: open, fields: { do: "sayPaid", key: "key-1" } },
     );
     expect(answer.headers.get("location")).toBe("/my-parcel/pay-the-seller");
@@ -784,14 +823,14 @@ describe("paying the seller", () => {
   });
 
   test("it says that the seller was asked only once somebody was", async () => {
-    const claimed = { status: "CLAIMED_PAID", pay_to: null, may_say_paid: false };
+    const claimed = { status: "CLAIMED_PAID", pay_to: null, may_say_paid: false } as const;
     expect(await page({ ...claimed, claim })).toContain("We are asking the seller now");
     const told = { ...claim, seller_asked_at: "2025-12-31T11:01:00Z" };
     expect(await page({ ...claimed, claim: told })).toContain("We asked the seller at 14:01");
   });
 
   test("the days are said to stand still only while they do", async () => {
-    const claimed = { status: "CLAIMED_PAID", pay_to: null, may_say_paid: false };
+    const claimed = { status: "CLAIMED_PAID", pay_to: null, may_say_paid: false } as const;
     const late = { ...claim, at: "2025-12-31T10:30:00Z", wait_until: "2025-12-31T10:45:00Z" };
     expect(await page({ ...claimed, claim: late })).toContain("The days are not counted");
     const over = await page({
@@ -808,7 +847,7 @@ describe("paying the seller", () => {
   test("a parcel with nothing to pay leads back to its page", async () => {
     const { answer } = await visit(
       "payment",
-      { ...says({}), "GET /my-parcel/payment": () => refused(409, "nothing_to_pay") },
+      { ...asksFor({}), "GET /my-parcel/payment": () => refused(409, "nothing_to_pay") },
       { cookie: open },
     );
     expect(answer.headers.get("location")).toBe("/my-parcel/parcel");
@@ -823,10 +862,10 @@ describe("a parcel whose seller asked for no names", () => {
     is_sealed: true,
     names_withheld: true,
   };
-  const isOwner = { "GET /my-parcel": () => Response.json({ standing: "owner" }) };
-  const parcel = (more: object = {}) => ({
+  const isOwner = { "GET /my-parcel": standingIs("owner") };
+  const parcel = (more: Partial<ParcelAnswer> = {}) => ({
     ...isOwner,
-    "GET /my-parcel/parcel": () => Response.json({ ...waiting, ...unnamed, ...more }),
+    "GET /my-parcel/parcel": says<ParcelAnswer>({ ...waiting, ...unnamed, ...more }),
   });
 
   test("is a parcel from the seller, and says how to see more", async () => {
@@ -846,7 +885,7 @@ describe("a parcel whose seller asked for no names", () => {
   test("one press sends the code, and the right one leads back to the page", async () => {
     const asked = await visit(
       "parcel",
-      { ...parcel(), "POST /my-parcel/phone-checks": () => Response.json({ done: true }) },
+      { ...parcel(), "POST /my-parcel/phone-checks": DONE },
       { cookie: open, fields: { do: "seeNames", key: "key-1" } },
     );
     expect(heading(asked.html)).toBe("Show that you have the phone");
@@ -856,10 +895,10 @@ describe("a parcel whose seller asked for no names", () => {
     const typed = await visit(
       "parcel",
       {
-        "GET /my-parcel": () => Response.json({ standing: "owner", holds_the_phone: isHolder }),
+        "GET /my-parcel": () => standingIs("owner", isHolder)(),
         "POST /my-parcel/phone-checks/answer": () => {
           isHolder = true;
-          return Response.json({ ...matched, visit_token: null });
+          return says<Entered>({ ...matched, visit_token: null })();
         },
       },
       {
@@ -886,7 +925,7 @@ describe("a parcel whose seller asked for no names", () => {
     };
     const { html } = await visit(
       "payment",
-      { ...parcel(), "GET /my-parcel/payment": () => Response.json(paid) },
+      { ...parcel(), "GET /my-parcel/payment": says(paid) },
       { cookie: open },
     );
     expect(heading(html)).toBe("Paying the seller");
@@ -897,12 +936,18 @@ describe("a parcel whose seller asked for no names", () => {
 });
 
 describe("a refusal that somebody else wrote down", () => {
-  const refusal = { at: "2025-12-31T10:50:00Z", reason: "NOT_ORDERED", by_themselves: false };
-  const step = (kind: string, at: string) => ({ kind, at, spot: null, is_confirmed: true });
+  const refusal = { at: "2025-12-31T10:50:00Z", by_themselves: false };
+  type Step = ParcelAnswer["steps"][number];
+  const step = (kind: Step["kind"], at: string): Step => ({
+    kind,
+    at,
+    spot: null,
+    is_confirmed: true,
+  });
   const refusedAt = step("REFUSED", refusal.at);
   const DENY = 'value="deny"';
 
-  test.each([
+  test.each<[string, Partial<ParcelAnswer>, Step[], string, boolean]>([
     ["was only written down", {}, [], "We were told that you do not want your parcel", true],
     ["nobody could show", { refusal_in_doubt: true }, [], "We are checking whether you", true],
     [
@@ -944,8 +989,8 @@ describe("a refusal that somebody else wrote down", () => {
     const { answer, send } = await visit(
       "parcel",
       {
-        "GET /my-parcel": () => Response.json({ standing: "reader" }),
-        "POST /my-parcel/not-refused": () => Response.json({ done: true }),
+        "GET /my-parcel": standingIs("reader"),
+        "POST /my-parcel/not-refused": DONE,
       },
       { cookie: open, fields: { do: "deny", key: "key-1" } },
     );
@@ -953,4 +998,191 @@ describe("a refusal that somebody else wrote down", () => {
     const write = send.mock.calls.find(([, init]) => init?.method === "POST");
     expect(new Headers(write?.[1]?.headers).get("idempotency-key")).toBe("key-1");
   });
+});
+
+describe("a report on the server", () => {
+  const report: MyReportAnswer = {
+    as_of: waiting.as_of,
+    reference: "E7K4MQ29",
+    kind: "wrong_or_empty",
+    trouble: null,
+    status: "open",
+    due_at: "2026-01-02T11:06:00Z",
+    waits_until: null,
+    has_objected: false,
+    seller_is_told: true,
+    seller_may_see: false,
+    photos_gone_at: null,
+    created_at: "2025-12-31T11:00:00Z",
+    closed_at: null,
+    closed_because: null,
+    entries: [
+      { kind: "opened", is_ours: false, words: "A brick.", at: "2025-12-31T11:00:00Z", photos: 1 },
+    ],
+  };
+  const holder = { "GET /my-parcel": standingIs("owner", true) };
+  const mine = (more: Partial<MyReportAnswer> = {}) => ({
+    ...holder,
+    "GET /my-parcel/parcel": says(waiting),
+    "GET /my-parcel/report": says<MyReportAnswer>({ ...report, ...more }),
+  });
+  const known = (found: KnownReportAnswer["report"]) => ({
+    ...owner,
+    "GET /my-parcel/parcel": says(waiting),
+    "GET /my-parcel/reports": says<KnownReportAnswer>({ as_of: waiting.as_of, report: found }),
+  });
+  const fields = { do: "send", key: "key-1", kind: "DAMAGED", words: "It is wet." };
+  const bodyOf = (send: Awaited<ReturnType<typeof visit>>["send"], path: string) =>
+    send.mock.calls
+      .filter(([input]) => new URL(String(input)).pathname === path)
+      .map(([, init]) => JSON.parse(String(init?.body)) as unknown);
+
+  test("goes out in the words of the server, and is not shown to the seller unasked", async () => {
+    const { answer, send } = await visit(
+      "report",
+      { ...known(null), "POST /my-parcel/reports": DONE },
+      { cookie: open, fields },
+    );
+    expect(answer.headers.get("location")).toBe("/my-parcel/report?step=sent");
+    expect(bodyOf(send, "/my-parcel/reports")).toEqual([
+      {
+        kind: "damaged",
+        words: "It is wet.",
+        trouble: null,
+        mpesa_number: null,
+        photo_ids: [],
+        seller_may_see: false,
+      },
+    ]);
+  });
+
+  test("that somebody else sent first is read again, and never taken for this one", async () => {
+    const { answer } = await visit(
+      "report",
+      { ...known(null), "POST /my-parcel/reports": () => refused(409, "report_open") },
+      { cookie: open, fields },
+    );
+    expect(answer.headers.get("location")).toBe("/my-parcel/report");
+  });
+
+  test.each(["asked_too_often", "a_new_refusal"])(
+    "a refusal is a failure with its reference, never success: %s",
+    async (code) => {
+      const { answer, html } = await visit(
+        "report",
+        { ...known(null), "POST /my-parcel/reports": () => refused(429, code) },
+        { cookie: open, fields },
+      );
+      expect(answer.status).toBe(503);
+      expect(html).toContain("We could not send your report");
+      expect(html).toContain("E7K4\u00a0MQ29");
+    },
+  );
+
+  test("of another browser has no number, and says that the phone comes first", async () => {
+    const found = {
+      reference: null,
+      at: waiting.as_of,
+      status: "open",
+      due_at: null,
+      seller_is_told: null,
+    } as const;
+    const { html } = await visit("report", known(found), { cookie: open });
+    expect(heading(html)).toBe("You already have a report for this parcel");
+    expect(html).toContain("we check that you hold the phone");
+    const sent = await visit("report", known(found), { cookie: open, step: { step: "sent" } });
+    expect(heading(sent.html)).toBe("You already have a report for this parcel");
+  });
+
+  test("is read only with the phone", async () => {
+    const { html } = await visit(
+      "myReport",
+      { ...owner, "GET /my-parcel/report": () => refused(403, "phone_check_needed") },
+      { cookie: open },
+    );
+    expect(heading(html)).toBe("Your report");
+    expect(html).toContain('value="see"');
+  });
+
+  test("says when it was not read in time", async () => {
+    const { html } = await visit("myReport", mine({ due_at: "2025-12-31T11:01:00Z" }), {
+      cookie: open,
+    });
+    expect(html).toContain("That did not happen. We are sorry.");
+  });
+
+  test("a status or a kind it does not know is unknown, and ours stays ours", async () => {
+    const strange = {
+      status: "handed_to_a_lawyer",
+      kind: "stolen",
+      entries: [{ ...report.entries[0], kind: "call_note", is_ours: true, words: "We called." }],
+    } as unknown as Partial<MyReportAnswer>;
+    const { html } = await visit("myReport", mine(strange), { cookie: open });
+    expect(heading(html)).toBe("We cannot show how your report stands");
+    expect(html).toContain("Not known");
+    expect(html).toMatch(/<b>EasyLocker<\/b>[\s\S]*We called\./);
+    expect(html).not.toContain('value="settle"');
+  });
+
+  test("an addition carries the numbers of its photos, and a file that is none is named", async () => {
+    const photo = { "POST /my-parcel/photos": says<Kept>({ photo_id: "photo-1" }) };
+    const { port } = serverPort({
+      request: new Request("https://example.test", { headers: { cookie: open } }),
+      settings: () => settings,
+      fetch: async (input) => {
+        const { pathname } = new URL(String(input));
+        return pathname.endsWith("/photos") ? photo["POST /my-parcel/photos"]() : DONE();
+      },
+      now: NOW,
+      newKey: () => "new-key",
+      linkToken: null,
+    });
+    const photos = [new File(["x"], "bag.jpg", { type: "image/jpeg" })];
+    expect(await port.addToReport({ words: "", photos }, "key-1")).toBeNull();
+    photo["POST /my-parcel/photos"] = () => refused(422, "photo_broken");
+    expect(await port.addToReport({ words: "", photos }, "key-1")).toEqual({
+      why: "kind",
+      name: "bag.jpg",
+    });
+  });
+
+  test.each<[Became["became"] | "perhaps", string]>([
+    ["done", "done"],
+    ["never", "never"],
+    ["perhaps", "unknown"],
+  ])("what became of a sending is what the server says: %s", async (became, taken) => {
+    const { port } = serverPort({
+      request: new Request("https://example.test", { headers: { cookie: open } }),
+      settings: () => settings,
+      fetch: async () => Response.json({ became }),
+      now: NOW,
+      newKey: () => "new-key",
+      linkToken: null,
+    });
+    await expect(port.whatBecameOf("key-1").catch(() => "unknown")).resolves.toBe(taken);
+  });
+});
+
+test("no page of the server's parcel leads to a page that the server cannot answer", async () => {
+  const states: Partial<ParcelAnswer>[] = [
+    { status: "BOOKED", wait: null },
+    { status: "IN_TRANSIT", wait: null },
+    { status: "AT_HUB", wait: null, missed: { at: waiting.as_of, reason: "NOT_FOUND" } },
+    { status: "OUT_FOR_DELIVERY", wait: null },
+    {},
+    { status: "DELIVERED", wait: null },
+    { status: "DELIVERED", wait: null, has_report: true },
+    { status: "DISPUTED", wait: null },
+    { status: "LOST", wait: null },
+    { status: "RETURNING", wait: null, goes_back: true },
+  ];
+  for (const state of states) {
+    const { html } = await see("parcel", state);
+    const links = [...html.matchAll(/href="\/my-parcel\/([a-z-]+)/g)].map(([, page]) => page);
+    for (const page of ["place", "door", "rider", "missed"] as const) {
+      const [, , name] = addressOf("/my-parcel", page).split("/");
+      expect(links, JSON.stringify(state)).not.toContain(name);
+    }
+    expect(html).toMatch(/\/my-parcel\/(report|my-report)/);
+  }
 });

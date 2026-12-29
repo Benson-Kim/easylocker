@@ -19,7 +19,7 @@ import {
   Tag,
   TextLink,
 } from "../parts";
-import type { HistoryStep, Parcel, ShopDay } from "../port";
+import type { HistoryStep, Parcel, ParcelStatus, ShopDay } from "../port";
 import { knownStatus, type Look, statusTag } from "../statusTag";
 import type { View } from "../view";
 import { seeNames, WhoSentIt } from "./names";
@@ -48,7 +48,6 @@ function ElseLinks({ view }: { view: View }) {
         <TextLink to={href("time")}>{words.t("parcel.moreTime")}</TextLink>
         <TextLink to={href("someone")}>{words.t("parcel.someone")}</TextLink>
         <TextLink to={href("refuse")}>{words.t("parcel.notWanted")}</TextLink>
-        <TextLink to={href("report")}>{words.t("parcel.wrong")}</TextLink>
         <TextLink to={href("realSms")}>{words.t("shell.realSms")}</TextLink>
       </div>
     </Box>
@@ -151,10 +150,12 @@ function onItsWay(parcel: Parcel, view: View): Told {
     return {
       title: t(words.isSameDay(at, now) ? "parcel.missed.title" : "parcel.missed.titlePast"),
       lead: runs(missedWords(parcel), { time: words.recent(at, now) }),
-      next: (
+      next: parcel.canOpen.missed ? (
         <Go to={href("missed")} look="main">
           {t("parcel.missed.choose")}
         </Go>
+      ) : (
+        <p>{t("parcel.missed.next", { seller: parcel.seller })}</p>
       ),
     };
   }
@@ -350,23 +351,38 @@ function handedOver(parcel: Parcel, { words, href }: View): Told {
       <>
         <p>{t("code.meaning")}</p>
         <Actions>
-          <Go to={href("report", { step: "not-me" })}>{t("parcel.delivered.notMe")}</Go>
-          <Go to={href("report")}>{t("parcel.delivered.wrong")}</Go>
+          {parcel.hasReport ? (
+            <Go to={href("myReport")}>{t("parcel.seeReport")}</Go>
+          ) : (
+            <>
+              <Go to={href("report", { step: "not-me" })}>{t("parcel.delivered.notMe")}</Go>
+              <Go to={href("report")}>{t("parcel.delivered.wrong")}</Go>
+            </>
+          )}
         </Actions>
       </>
     ),
   };
 }
 
-function ReportOrCall({ hasReport, view }: { hasReport: boolean; view: View }) {
+function MyReportOrANewOne({ hasReport, view }: { hasReport: boolean; view: View }) {
+  const { words, href } = view;
   return hasReport ? (
-    <Go to={view.href("myReport")} look="main">
-      {view.words.t("parcel.seeReport")}
+    <Go to={href("myReport")} look="main">
+      {words.t("parcel.seeReport")}
     </Go>
   ) : (
-    <CallUs words={view.words} />
+    <Actions>
+      <Go to={href("report")} look="main">
+        {words.t("parcel.wrong")}
+      </Go>
+      <CallUs words={words} look="plain" />
+    </Actions>
   );
 }
+
+/** Where the page says it already, it is not said again at the end. */
+const ASKED_ABOVE: readonly ParcelStatus[] = ["DELIVERED", "DISPUTED", "LOST", "DAMAGED"];
 
 /** One plain sentence first: where it is, and what to do. */
 export function tell(parcel: Parcel, view: View): Told {
@@ -392,9 +408,11 @@ export function tell(parcel: Parcel, view: View): Told {
         ...(door ? { lead: runs("parcel.out.lead", { near: door.near }) } : {}),
         next: (
           <Actions>
-            <Go to={view.href("rider")} look="main">
-              {t("parcel.out.see")}
-            </Go>
+            {parcel.canOpen.rider ? (
+              <Go to={view.href("rider")} look="main">
+                {t("parcel.out.see")}
+              </Go>
+            ) : null}
             <Go to={view.href("code")} icon="message">
               {t("parcel.codeAgain")}
             </Go>
@@ -410,7 +428,7 @@ export function tell(parcel: Parcel, view: View): Told {
       return {
         title: t("parcel.disputed.title"),
         lead: runs("parcel.disputed.lead"),
-        next: <ReportOrCall hasReport={parcel.hasReport} view={view} />,
+        next: <MyReportOrANewOne hasReport={parcel.hasReport} view={view} />,
       };
     case "EXPIRED":
       return {
@@ -477,7 +495,7 @@ export function tell(parcel: Parcel, view: View): Told {
         lead: runs(`parcel.${kind}.lead`, { seller }),
         next: (
           <>
-            <ReportOrCall hasReport={parcel.hasReport} view={view} />
+            <MyReportOrANewOne hasReport={parcel.hasReport} view={view} />
             <p>{t("parcel.lost.body", { seller })}</p>
           </>
         ),
@@ -655,6 +673,7 @@ export const parcelPage = definePage<Parcel>({
     const [look, label] = badge(parcel);
     const isBeforeItLeaves = status === "BOOKED" || status === "READY";
     const mayMove =
+      parcel.canOpen.place &&
       (status === "IN_TRANSIT" || status === "AT_HUB") &&
       parcel.destination?.kind === "shop" &&
       parcel.question === null &&
@@ -685,6 +704,11 @@ export const parcelPage = definePage<Parcel>({
           {parcel.toPay && isUnderway(parcel) ? (
             <TextLink to={view.href("payment")}>{t("parcel.pay.how")}</TextLink>
           ) : null}
+          {ASKED_ABOVE.includes(status) ? null : (
+            <TextLink to={view.href(parcel.hasReport ? "myReport" : "report")}>
+              {t(parcel.hasReport ? "parcel.seeReport" : "parcel.wrong")}
+            </TextLink>
+          )}
           {mayMove ? <TextLink to={view.href("place")}>{t("parcel.elsewhere")}</TextLink> : null}
           <History parcel={parcel} words={view.words} />
         </>

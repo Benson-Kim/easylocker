@@ -55,6 +55,7 @@ const parcel = (more: Partial<Parcel> = {}): Parcel => ({
   isCodeLocked: false,
   refusal: null,
   hasReport: false,
+  canOpen: { place: false, missed: false, rider: false },
   history: [],
   ...more,
 });
@@ -324,7 +325,6 @@ describe("a report", () => {
     seller: "Njeri Fabrics",
     handedOver: null,
     open: null,
-    daysSinceCollected: null,
   });
 
   test("with a photo that is too large keeps the words and is not sent", async () => {
@@ -341,7 +341,7 @@ describe("a report", () => {
   });
 
   test("goes out with its photo", async () => {
-    const sendReport = vi.fn<RecipientPort["sendReport"]>().mockResolvedValue();
+    const sendReport = vi.fn<RecipientPort["sendReport"]>().mockResolvedValue(null);
     const photos = new File(["x"], "bag.jpg", { type: "image/jpeg" });
     await open("report", {
       port: as("owner", { reporting, sendReport }),
@@ -354,8 +354,7 @@ describe("a report", () => {
 });
 
 describe("a report with photos that did not get through", () => {
-  const reporting = () =>
-    Promise.resolve({ open: null, seller: "Njeri", handedOver: null, daysSinceCollected: null });
+  const reporting = () => Promise.resolve({ open: null, seller: "Njeri", handedOver: null });
   const photo = () => new File(["x"], "bag.jpg", { type: "image/jpeg" });
   const sent = (photos = photo()) => ({
     do: "send",
@@ -372,7 +371,7 @@ describe("a report with photos that did not get through", () => {
     vi
       .fn<RecipientPort["sendReport"]>()
       .mockRejectedValueOnce(new RecipientFailure(kind, "E7K4MQ29"))
-      .mockResolvedValue();
+      .mockResolvedValue(null);
 
   test("comes back as a form with its words, a new key, and a plain word about the photos", async () => {
     const sendReport = failing("failed");
@@ -432,7 +431,7 @@ describe("a report with photos that did not get through", () => {
   });
 
   describe("from a phone that has to give the digits first", () => {
-    const proving = (sendReport = vi.fn<RecipientPort["sendReport"]>().mockResolvedValue()) => {
+    const proving = (sendReport = vi.fn<RecipientPort["sendReport"]>().mockResolvedValue(null)) => {
       let standing: "reader" | "owner" = "reader";
       const proveItIsMe = vi
         .fn<RecipientPort["proveItIsMe"]>()
@@ -571,7 +570,6 @@ test("words that are too long come back whole, with how many are too many", asyn
       open: null,
       seller: "Njeri Fabrics",
       handedOver: null,
-      daysSinceCollected: null,
     });
   const said = `${"torn ".repeat(200)}at the end`;
   const { html } = await open("report", {

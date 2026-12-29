@@ -13,6 +13,7 @@ import {
   Tag,
   TextBox,
   TextField,
+  TextLink,
 } from "../parts";
 import { PhotoField, photoProblem, photosIn } from "../photos";
 import {
@@ -24,10 +25,17 @@ import {
 } from "../port";
 import { reportLooks } from "../statusTag";
 import { typed, type View } from "../view";
-import { unbroken } from "../words";
 
-const AFTER: readonly ReportKind[] = ["NOT_RECEIVED", "WRONG_OR_EMPTY", "DAMAGED"];
-const BEFORE: readonly ReportKind[] = ["CANNOT_COLLECT", "PAYMENT", "OTHER"];
+const AFTER: readonly ReportKind[] = [
+  "NOT_RECEIVED",
+  "WRONG_OR_EMPTY",
+  "DAMAGED",
+  "NOT_ORDERED",
+  "PAYMENT",
+  "OTHER",
+];
+const BEFORE: readonly ReportKind[] = ["CANNOT_COLLECT", "NOT_ORDERED", "PAYMENT", "OTHER"];
+const WITHOUT_NOTE: readonly ReportKind[] = ["PAYMENT", "OTHER"];
 
 const MPESA_NUMBER = /^[A-Z0-9]{10}$/;
 const LONGEST_MPESA_NUMBER = 14;
@@ -43,6 +51,10 @@ function choose({ form, view }: Asked): Promise<Outcome> {
   if (kind === null) {
     return Promise.resolve(wrong("about", view.words.t("chooseOne")));
   }
+  // Nobody has it yet, so it is refused, which costs nothing and needs no report.
+  if (kind === "NOT_ORDERED" && form.text("when") === "before") {
+    return Promise.resolve({ go: "refuse" });
+  }
   return Promise.resolve({
     go: "report",
     step: kind === "NOT_RECEIVED" ? { step: "not-me" } : { about: kind },
@@ -53,15 +65,20 @@ const TO_SENT = { go: "report", step: { step: "sent" } } as const;
 
 async function send({ port, form, key, view }: Asked): Promise<Outcome> {
   const { t } = view.words;
-  const kind = kindIn(form.text("kind")) ?? "OTHER";
+  const kind = kindIn(form.text("kind"));
+  if (kind === null) return { go: "report" };
   const words = form.text("words").trim();
   if (words === "") return wrong("words", t("report.what.missing"));
   const photos = photosIn(form);
   const problem = photoProblem(photos);
   if (problem) return { problem };
-  await port.sendReport({ kind, words, trouble: null, mpesaNumber: null, photos }, key);
-  return TO_SENT;
+  const maySellerSee = form.text("share") === "yes";
+  const report = { kind, words, trouble: null, mpesaNumber: null, photos, maySellerSee };
+  const trouble = await port.sendReport(report, key);
+  return trouble ? { problem: { kind: "photo", ...trouble } } : TO_SENT;
 }
+
+const NOTHING_MORE = { words: "", photos: [], maySellerSee: false } as const;
 
 async function sendPayment({ port, form, key, view }: Asked): Promise<Outcome> {
   const { t } = view.words;
@@ -71,52 +88,42 @@ async function sendPayment({ port, form, key, view }: Asked): Promise<Outcome> {
   if (mpesaNumber !== null && !MPESA_NUMBER.test(mpesaNumber)) {
     return wrong("mpesa", t("report.pay.mpesa.wrong"));
   }
-  await port.sendReport({ kind: "PAYMENT", words: "", trouble, mpesaNumber, photos: [] }, key);
-  return { go: "report", step: { step: "sent" } };
+  await port.sendReport({ ...NOTHING_MORE, kind: "PAYMENT", trouble, mpesaNumber }, key);
+  return TO_SENT;
 }
 
 async function notMine({ port, key }: Asked): Promise<Outcome> {
-  await port.sendReport(
-    { kind: "NOT_RECEIVED", words: "", trouble: null, mpesaNumber: null, photos: [] },
-    key,
-  );
-  return { go: "report", step: { step: "sent" } };
+  const nothing = { trouble: null, mpesaNumber: null } as const;
+  await port.sendReport({ ...NOTHING_MORE, ...nothing, kind: "NOT_RECEIVED" }, key);
+  return TO_SENT;
 }
 
-function sent(reporting: Reporting, view: View): Shown | null {
+function sent({ open, seller, handedOver }: Reporting, view: View): Shown | null {
   const { words, href } = view;
   const { t } = words;
-  const { open, seller, daysSinceCollected } = reporting;
-  const { call } = words.contact;
-  if (!open) return null;
-  const isLate = daysSinceCollected !== null;
+  if (!open || open.number === null) return null;
+  const { number, at, readBy, isSellerTold } = open;
   return {
     title: t("report.sent"),
     mark: <Done />,
     body: (
       <>
-        <Reference code={open.number} at={open.at} words={words} label="report.number" />
-        {isLate ? (
-          <>
-            <p>{t("report.window", { days: words.count("days", daysSinceCollected) })}</p>
-            <p>{t("report.window.still")}</p>
-          </>
-        ) : (
-          <>
-            <Box title={t("report.next")}>
-              <Steps
-                steps={[
-                  call
-                    ? [t("report.next.1"), t("report.next.1.note", { phone: unbroken(call.phone) })]
-                    : [t("report.next.1")],
-                  [t("report.next.2")],
-                  [t("report.next.3")],
-                ]}
-              />
-            </Box>
-            <p>{t("report.noPromise", { seller })}</p>
-          </>
-        )}
+        <Reference code={number} at={at} words={words} label="report.number" />
+        <Box title={t("report.next")}>
+          <Steps
+            steps={[
+              readBy === null
+                ? [t("report.next.1")]
+                : [t("report.next.1"), t("report.next.1.note", { when: words.moment(readBy) })],
+              isSellerTold
+                ? [t("report.next.seller", { seller }), t("report.next.seller.note")]
+                : [t("report.next.look")],
+              [t("report.next.3")],
+            ]}
+          />
+        </Box>
+        {handedOver ? <p>{t("report.keep")}</p> : null}
+        <p>{t("report.noPromise", { seller })}</p>
         <Go to={href("myReport")} look="main">
           {t("parcel.seeReport")}
         </Go>
@@ -132,22 +139,24 @@ function alreadyOpen(open: NonNullable<Reporting["open"]>, view: View): Shown {
     title: t("report.open"),
     body: (
       <>
-        <Reference
-          code={open.number}
-          at={open.at}
-          words={words}
-          label="report.number"
-          prefix="report.open.sent"
-        />
+        {open.number === null ? (
+          <p>{t("report.open.sent", { when: words.moment(open.at) })}</p>
+        ) : (
+          <Reference
+            code={open.number}
+            at={open.at}
+            words={words}
+            label="report.number"
+            prefix="report.open.sent"
+          />
+        )}
         <div>
           <Tag {...reportLooks[open.status]}>{t(`mine.${open.status}`)}</Tag>
         </div>
-        <Actions>
-          <Go to={href("myReport", { step: "add" })} look="main">
-            {t("report.open.add")}
-          </Go>
-          <Go to={href("myReport")}>{t("report.open.see")}</Go>
-        </Actions>
+        <Go to={href("myReport")} look="main">
+          {t("parcel.seeReport")}
+        </Go>
+        {open.number === null ? <p>{t("report.open.phone")}</p> : null}
       </>
     ),
   };
@@ -165,7 +174,7 @@ function notReceived({ handedOver, seller }: Reporting, view: View): Shown {
             <Facts
               facts={[
                 [t("report.notMe.at"), words.moment(handedOver.at)],
-                [t("report.notMe.where"), `${handedOver.shop}, ${handedOver.town}`],
+                handedOver.place === null ? null : [t("report.notMe.where"), handedOver.place],
                 [t("report.notMe.with"), t("report.notMe.code")],
               ]}
             />
@@ -186,7 +195,7 @@ function notReceived({ handedOver, seller }: Reporting, view: View): Shown {
   };
 }
 
-function paymentQuestion(view: View): Shown {
+function paymentQuestion({ seller }: Reporting, view: View): Shown {
   const { t } = view.words;
   return {
     title: t("report.pay.title"),
@@ -209,42 +218,73 @@ function paymentQuestion(view: View): Shown {
           {t("report.send")}
         </Press>
         <p>{t("report.pay.pin")}</p>
+        <Box title={t("report.pay.wrongTill")}>
+          <p>{t("report.pay.wrongTill.body")}</p>
+        </Box>
+        <p>{t("report.noPromise", { seller })}</p>
       </Ask>
     ),
   };
 }
 
-function tellMore(kind: ReportKind, view: View): Shown {
-  const { t } = view.words;
+function tellMore(kind: ReportKind, { seller }: Reporting, view: View): Shown {
+  const { words, href } = view;
+  const { t } = words;
   const hasPhotoProblem = view.attempt?.problem?.kind === "photo";
   return {
     title: t("report.tell"),
     takesPhotos: true,
     body: (
-      <Ask view={view} sendsPhotos>
-        <Facts facts={[[t("report.chose"), t(`report.kind.${kind}`)]]} />
-        <input type="hidden" name="kind" value={kind} />
-        <TextBox view={view} name="words" label={t("report.what")} hint={t("report.what.hint")} />
-        <PhotoField view={view} />
-        <Press action="send" look="main">
-          {t(hasPhotoProblem ? "report.sendWithout" : "report.send")}
-        </Press>
-      </Ask>
+      <>
+        {kind === "CANNOT_COLLECT" ? (
+          <Box title={t("report.quicker")}>
+            <div className="col stack">
+              <TextLink to={href("time")}>{t("parcel.moreTime")}</TextLink>
+              <TextLink to={href("someone")}>{t("parcel.someone")}</TextLink>
+            </div>
+          </Box>
+        ) : null}
+        <Ask view={view} sendsPhotos>
+          <Facts facts={[[t("report.chose"), t(`report.kind.${kind}`)]]} />
+          <input type="hidden" name="kind" value={kind} />
+          <TextBox view={view} name="words" label={t("report.what")} hint={t("report.what.hint")} />
+          <PhotoField view={view} />
+          <label className="pick plain">
+            <input
+              type="checkbox"
+              name="share"
+              value="yes"
+              defaultChecked={typed(view, "share") === "yes"}
+            />
+            <span>
+              {t("report.share", { seller })}
+              <span className="quiet"> {t("report.share.note")}</span>
+            </span>
+          </label>
+          <Press action="send" look="main">
+            {t(hasPhotoProblem ? "report.sendWithout" : "report.send")}
+          </Press>
+        </Ask>
+      </>
     ),
   };
 }
+
+const hasNote = (kind: ReportKind): kind is Exclude<ReportKind, "PAYMENT" | "OTHER"> =>
+  !WITHOUT_NOTE.includes(kind);
 
 function whatIsWrong(isHandedOver: boolean, view: View): Shown {
   const { t } = view.words;
   const choices = (isHandedOver ? AFTER : BEFORE).map((value) => ({
     value,
     label: t(`report.kind.${value}`),
-    ...(value === "PAYMENT" || value === "OTHER" ? {} : { note: t(`report.kind.${value}.note`) }),
+    ...(hasNote(value) ? { note: t(`report.kind.${value}.note`) } : {}),
   }));
   return {
     title: t("report.title"),
     body: (
       <Ask view={view}>
+        <input type="hidden" name="when" value={isHandedOver ? "after" : "before"} />
         <Choices view={view} name="about" legend={t("door.choose")} choices={choices} />
         <Press action="choose" look="main">
           {t("report.go")}
@@ -270,10 +310,10 @@ export const reportPage = definePage<Reporting>({
     }
     if (reporting.open) return alreadyOpen(reporting.open, view);
     if (step.step === "not-me") return notReceived(reporting, view);
-    if (attempt?.action === "sendPayment") return paymentQuestion(view);
+    if (attempt?.action === "sendPayment") return paymentQuestion(reporting, view);
     const kind = attempt?.action === "send" ? kindIn(typed(view, "kind")) : kindIn(step.about);
-    if (kind === "PAYMENT") return paymentQuestion(view);
-    if (kind !== null) return tellMore(kind, view);
+    if (kind === "PAYMENT") return paymentQuestion(reporting, view);
+    if (kind !== null) return tellMore(kind, reporting, view);
     return whatIsWrong(reporting.handedOver !== null, view);
   },
 });

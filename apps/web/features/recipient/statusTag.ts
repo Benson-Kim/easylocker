@@ -39,6 +39,7 @@ export const reportLooks: Readonly<Record<ReportStatus, Look>> = {
   WAITING_FOR_YOU: { tone: "attention", icon: "warning" },
   ANSWERED: { tone: "done", icon: "message" },
   CLOSED: { tone: "neutral", icon: "done" },
+  UNKNOWN: { tone: "unknown", icon: "question" },
 };
 
 export const paymentLooks: Readonly<Record<Exclude<SellerPayment["status"], "WAIVED">, Look>> = {

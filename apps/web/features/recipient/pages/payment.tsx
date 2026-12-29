@@ -13,6 +13,7 @@ import {
   Row,
   Steps,
   Tag,
+  TextLink,
 } from "../parts";
 import type { PaymentClaim, SellerPayment } from "../port";
 import { paymentLooks } from "../statusTag";
@@ -160,6 +161,7 @@ function silent(payment: SellerPayment, claim: PaymentClaim, view: View): Shown 
         ) : null}
         <p>{t("pay.keepSms")}</p>
         <CallUs words={words} look={claim.isWaitOver ? "main" : "plain"} />
+        {claim.isWaitOver ? <ReportPayment view={view} /> : null}
       </>
     ),
   };
@@ -205,6 +207,10 @@ function claimed(payment: SellerPayment, view: View): Shown {
   };
 }
 
+function ReportPayment({ view: { words, href } }: { view: View }) {
+  return <TextLink to={href("report", { about: "PAYMENT" })}>{words.t("pay.report")}</TextLink>;
+}
+
 function disputed(payment: SellerPayment, view: View): Shown {
   const { words, now } = view;
   const { t } = words;
@@ -248,6 +254,7 @@ function disputed(payment: SellerPayment, view: View): Shown {
           <p>{t("pay.say.enough")}</p>
         )}
         <CallUs words={words} look={maySayPaid ? "plain" : "main"} />
+        <ReportPayment view={view} />
       </>
     ),
   };
@@ -275,6 +282,7 @@ function backAgain(payment: SellerPayment, view: View): Shown | null {
         <p>{body}</p>
         {isSettled ? null : <p>{t("pay.keepSms")}</p>}
         <CallUs words={words} look="plain" />
+        {isSettled ? null : <ReportPayment view={view} />}
       </>
     ),
   };
