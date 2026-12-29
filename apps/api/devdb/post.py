@@ -7,6 +7,7 @@ from uuid import UUID
 
 from app.features.access_grants.consumers import GrantDelivery, access_grant_consumers
 from app.features.access_grants.events import CODE_LOCKED
+from app.features.buyers.consumers import buyer_consumers
 from app.features.custody.consumers import custody_consumers
 from app.features.devices.consumers import device_consumers
 from app.features.identity.consumers import notice_consumer, sign_in_code_consumer
@@ -92,6 +93,7 @@ class Post:
 
         self.consumers = Consumers(
             [
+                *buyer_consumers(lambda: state.buyer_partners),
                 sign_in_code_consumer(QueuedSignInMessages),
                 notice_consumer(QueuedSignInMessages),
                 *device_consumers(),

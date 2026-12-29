@@ -9,9 +9,9 @@ import pytest
 from devdb.identity import done, refusal
 from devdb.post import Post
 from devdb.written import without_random
+from sqlalchemy import event
 
-from app.features.buyers.commands import throttle
-from app.shared.limits import Limit
+from app.features.buyers.commands import sending_checks
 from easylocker_rules import generate_tracking_number
 
 BUYER = "5678"
@@ -236,6 +236,57 @@ def test_nothing_is_sent_for_a_number_that_is_open_or_unknown_and_nobody_can_tel
     assert proofs(post) == []
 
 
+@pytest.fixture
+def statements(trip):
+    """What the database was asked, without the values."""
+    engine = trip.market.service.kernel.transactions.sessions.kw["bind"]
+
+    def during(work) -> list[str]:
+        asked: list[str] = []
+
+        def note(connection, cursor, statement, *rest) -> None:
+            asked.append(statement)
+
+        event.listen(engine, "before_cursor_execute", note)
+        try:
+            work()
+        finally:
+            event.remove(engine, "before_cursor_execute", note)
+        return asked
+
+    return during
+
+
+@pytest.mark.parametrize("is_locked", [False, True])
+def test_a_number_that_nobody_has_takes_the_same_work(
+    browser, number, limits, statements, is_locked
+) -> None:
+    """Else the time an answer takes says which numbers exist."""
+
+    def work_for(typed: str) -> tuple[list[str], list[str]]:
+        opened, tokens = browser("41.90.7.7"), []
+        for _ in range(5 if is_locked else 0):
+            opened.open(typed, "0000")
+        asking = statements(lambda: tokens.append(done(past_a_lock(opened, typed))["check_token"]))
+        path = "/phone-checks/locked-number/answer"
+        body = {"check_token": tokens[0], "code": "123456"}
+        return asking, statements(lambda: opened.send("POST", path, body))
+
+    assert work_for(number) == work_for(generate_tracking_number(lambda _: 4))
+
+
+def test_numbers_that_nobody_has_use_up_nothing_for_everybody(
+    trip, post, booked, browser, buyer, limits, monkeypatch
+) -> None:
+    monkeypatch.setattr(sending_checks, "MOST_IN_AN_HOUR", 1)
+    unknown = generate_tracking_number(lambda _: 4)
+    locked(browser, unknown)
+    done(past_a_lock(browser("41.90.7.7"), unknown))
+    post.work()
+    ask(buyer(booked))
+    assert len(proofs(post)) == 1
+
+
 def test_whoever_holds_a_label_leaves_the_buyer_a_check(
     trip, post, booked, browser, buyer, number, limits
 ) -> None:
@@ -255,15 +306,17 @@ def test_whoever_holds_a_label_leaves_the_buyer_a_check(
 def test_above_a_limit_for_all_nothing_leaves_and_staff_hear_of_it(
     trip, post, booked, buyer, limits, monkeypatch, query
 ) -> None:
-    few = Limit("buyers.phone_check.all", 1, timedelta(hours=1))
-    monkeypatch.setattr(throttle, "CHECKS_BY_EVERYBODY", few)
+    monkeypatch.setattr(sending_checks, "MOST_IN_AN_HOUR", 1)
     ask(buyer(booked))
-    another = buyer(trip.book())
-    for _ in range(3):
-        assert ask(another) == {"done": True}
     assert len(proofs(post)) == 1
-    told = "SELECT DISTINCT kind FROM message WHERE kind = 'many_phone_checks'"
-    assert query(told) == [("many_phone_checks",)]
+    for _ in range(3):
+        assert ask(buyer(trip.book())) == {"done": True}
+    assert len(proofs(post)) == 1
+    told = (
+        "SELECT count(DISTINCT person_id), count(*) FROM message WHERE kind = 'many_phone_checks'"
+    )
+    [[people, texts]] = query(told)
+    assert people == texts > 0
 
 
 def test_what_is_refused_before_it_leaves_is_not_sent(trip, post, booked, holder, query) -> None:

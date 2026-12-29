@@ -107,13 +107,15 @@ def upgrade() -> None:
     op.create_table(
         "buyer_phone_check",
         sa.Column("id", sa.Uuid(), nullable=False),
-        sa.Column("parcel_id", sa.Uuid(), nullable=False),
+        sa.Column("parcel_id", sa.Uuid(), nullable=True),
         sa.Column("visit_id", sa.Uuid(), nullable=True),
         sa.Column("token_hash", sa.LargeBinary(), nullable=True),
         sa.Column("wish", sa.Text(), nullable=False),
         sa.Column("wrong_tries", sa.Integer(), nullable=False),
         sa.Column("expires_at", MOMENT, nullable=False),
         sa.Column("used_at", MOMENT, nullable=True),
+        sa.Column("sent_at", MOMENT, nullable=True),
+        sa.Column("was_held", sa.Boolean(), nullable=False),
         sa.Column("created_at", MOMENT, nullable=False),
         sa.Column("updated_at", MOMENT, nullable=False),
         sa.CheckConstraint(
@@ -135,6 +137,7 @@ def upgrade() -> None:
         ["parcel_id", "created_at"],
     )
     op.create_index(op.f("ix_buyer_phone_check_expires_at"), "buyer_phone_check", ["expires_at"])
+    op.create_index(op.f("ix_buyer_phone_check_created_at"), "buyer_phone_check", ["created_at"])
     allow_insert_update("buyer_phone_check")
     allow_delete("buyer_phone_check")
     _kinds_of_messages(KINDS_NOW)

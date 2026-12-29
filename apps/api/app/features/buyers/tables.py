@@ -55,15 +55,18 @@ class PhoneCheckRow(Identified, Guarded, Updated, Base):
         one_of("wish", *(wish.value for wish in Wish), name="wish"),
         Index(None, "parcel_id", "created_at"),
         Index(None, "expires_at"),
+        Index(None, "created_at"),
     )
 
-    parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))
+    parcel_id: Mapped[UUID | None] = mapped_column(ForeignKey("parcel.id"))
     visit_id: Mapped[UUID | None]
     token_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
     wish: Mapped[str] = mapped_column(Text)
     wrong_tries: Mapped[int]
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
+    sent_at: Mapped[datetime | None]
+    was_held: Mapped[bool]
 
 
 class BuyerLinkRow(Identified, Guarded, Updated, Base):

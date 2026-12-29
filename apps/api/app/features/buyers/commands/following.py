@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from app.features.buyers.commands.entering import OpenVisit
 from app.features.buyers.commands.refusals import already_left
 from app.features.buyers.commands.throttle import CodeThrottle
@@ -37,9 +39,10 @@ class Following:
         self._said.save(said)
         self._record("parcel.accepted_by_recipient", opened)
 
-    def ask_for_the_code(self, opened: OpenVisit, throttle: CodeThrottle) -> None:
-        """Two presses close together are one."""
-        now, parcel_id = self._context.now(), opened.parcel.id
+    def ask_for_the_code(self, parcel_id: UUID, throttle: CodeThrottle) -> None:
+        """Two presses close together are one, from whichever channel. The caller has let this
+        recipient in."""
+        now = self._context.now()
         said = self._said.lock(parcel_id)
         if was_just_sent(said.code_asked_at, now):
             return

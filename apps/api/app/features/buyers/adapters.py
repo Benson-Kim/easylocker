@@ -6,11 +6,11 @@ from datetime import datetime
 from typing import cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, delete, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.features.buyers.domain.phone_check import PhoneCheck, Wish
+from app.features.buyers.domain.phone_check import KEPT_FOR, PhoneCheck, Wish
 from app.features.buyers.domain.visit import ParcelLink, Standing, Visit
 from app.features.buyers.ports import KnownParcel, Said
 from app.features.buyers.tables import BuyerLinkRow, BuyerParcelRow, BuyerVisitRow, PhoneCheckRow
@@ -187,7 +187,11 @@ class SqlPhoneChecks:
         self._session.execute(
             within(update(PhoneCheckRow), PhoneCheckRow, PhoneCheckRow.id == check.id)
             .values(
-                wrong_tries=check.wrong_tries, used_at=check.used_at, updated_at=check.updated_at
+                wrong_tries=check.wrong_tries,
+                used_at=check.used_at,
+                sent_at=check.sent_at,
+                was_held=check.was_held,
+                updated_at=check.updated_at,
             )
             .execution_options(synchronize_session=False)
         )
@@ -200,6 +204,17 @@ class SqlPhoneChecks:
 
     def with_id(self, check_id: UUID) -> PhoneCheck | None:
         return self._one(PhoneCheckRow.id == check_id)
+
+    def sent_since(self, moment: datetime) -> int:
+        return self._count(PhoneCheckRow.sent_at >= moment)
+
+    def any_held_since(self, moment: datetime) -> bool:
+        held = and_(PhoneCheckRow.was_held, PhoneCheckRow.created_at >= moment)
+        return self._count(held) > 0
+
+    def _count(self, condition: ColumnElement[bool]) -> int:
+        counted = within(select(func.count()).select_from(PhoneCheckRow), PhoneCheckRow, condition)
+        return self._session.scalar(counted) or 0
 
     def _one(self, condition: ColumnElement[bool]) -> PhoneCheck | None:
         row = self._session.scalars(
@@ -252,9 +267,11 @@ class SqlLinks:
 
 
 def forget_expired(session: Session, now: datetime, limit: int) -> int:
+    """Checks are kept a little longer, to count how many were sent."""
     removed = 0
-    for row in (BuyerVisitRow, BuyerLinkRow, PhoneCheckRow):
-        over = row.expires_at <= now
+    ends = ((BuyerVisitRow, now), (BuyerLinkRow, now), (PhoneCheckRow, now - KEPT_FOR))
+    for row, end in ends:
+        over = row.expires_at <= end
         due = within(select(row.id), row, over).limit(limit).with_for_update(skip_locked=True)
         gone = session.scalars(
             within(delete(row), row, row.id.in_(due))

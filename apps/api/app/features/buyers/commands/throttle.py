@@ -5,10 +5,8 @@ from app.features.buyers.domain.code_state import UsedUp
 from app.features.buyers.domain.limits import (
     CHANGES_OF_COLLECTOR,
     CHECK_ANSWERS,
-    CHECKS_BY_EVERYBODY,
     CHECKS_FROM_THE_WAY_IN,
     CHECKS_PER_PARCEL,
-    CHECKS_TOLD,
     CODES_AGAIN,
     FLOOD_FROM,
     FLOOD_TOLD,
@@ -101,23 +99,12 @@ class CheckThrottle:
     def __init__(self, limiter: RateLimiter) -> None:
         self._limiter = limiter
 
-    def may_send(self, parcel_id: UUID, *, from_the_way_in: bool) -> bool:
-        """Counts one when it may. Nothing is counted for a parcel that everybody together keeps
-        from being sent one."""
-        if self._limiter.wait_left(CHECKS_BY_EVERYBODY, EVERYBODY) is not None:
-            return False
-        who = str(parcel_id)
+    def may_ask(self, number: Secret, *, from_the_way_in: bool) -> bool:
+        """Counts one when they may. By the number, whether or not there is such a parcel."""
+        who = number.reveal()
         if from_the_way_in and self._limiter.wait_for(CHECKS_FROM_THE_WAY_IN, who) is not None:
             return False
-        if self._limiter.wait_for(CHECKS_PER_PARCEL, who) is not None:
-            return False
-        self._limiter.wait_for(CHECKS_BY_EVERYBODY, EVERYBODY)
-        return True
-
-    def is_time_to_tell_staff(self) -> bool:
-        if self._limiter.wait_left(CHECKS_BY_EVERYBODY, EVERYBODY) is None:
-            return False
-        return self._limiter.wait_for(CHECKS_TOLD, EVERYBODY) is None
+        return self._limiter.wait_for(CHECKS_PER_PARCEL, who) is None
 
     def answers_of(self, who: str) -> Tries:
         return CheckTries(self._limiter, (CHECK_ANSWERS, who))

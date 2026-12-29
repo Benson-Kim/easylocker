@@ -42,8 +42,6 @@ What staff send again is counted apart, so that nobody can use it up."""
 CHECKS_PER_PARCEL = Limit("buyers.phone_check", 3, timedelta(days=1))
 CHECKS_FROM_THE_WAY_IN = Limit("buyers.phone_check.way_in", 2, timedelta(days=1))
 """Of the three. Whoever holds a label can ask for these, and must leave the recipient one."""
-CHECKS_BY_EVERYBODY = Limit("buyers.phone_check.all", 500, timedelta(hours=1))
-CHECKS_TOLD = Limit("buyers.phone_check.told", 1, timedelta(hours=1))
 CHECK_ANSWERS = Limit("buyers.phone_check.answers", 5, timedelta(minutes=10))
 """For whoever asked, whether or not anything was sent, so that the answers never tell."""
 

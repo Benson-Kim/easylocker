@@ -577,7 +577,7 @@ def send_my_code_again(
     it succeeds and nothing more is sent."""
 
     def work(uow: UnitOfWork) -> DoneView:
-        following(uow, partners).ask_for_the_code(opened, codes)
+        following(uow, partners).ask_for_the_code(opened.parcel.id, codes)
         return DoneView()
 
     return writes.run(work, view=DoneView, whose=str(opened.visit.id))
