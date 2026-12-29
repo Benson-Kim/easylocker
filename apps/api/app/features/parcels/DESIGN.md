@@ -83,7 +83,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 | `CancelParcel` | `answer_payment_first`, `pay_back_first`, `not_possible_in_this_state`, `stale_version` |
 | `RequestReturn` | `return_not_possible`, `return_already_planned`, `return_not_priced`, `answer_payment_first`, `pay_back_first`, `reason_required` and `answer_awaited` (our staff), `stale_version` |
 | `CollectHere` | `not_at_a_point`, `location_unavailable`, `not_possible_in_this_state`, `stale_version` |
-| `SellerDidNotAsk` | `nobody_said_so`, `already_said` |
+| `SellerDidNotAsk` | `only_the_seller`, `nobody_said_so`, `already_said` |
 | `GiveToRider` | `rider_not_found`, `rider_has_no_phone`, `no_leg_to_give`, `not_possible_in_this_state`, `stale_version` |
 | `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |
 | `AddAddress` | |

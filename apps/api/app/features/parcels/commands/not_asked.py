@@ -30,10 +30,11 @@ class SellerDidNotAsk:
         self._audit = audit
 
     def permit(self, parcel_id: UUID) -> None:
-        if not self._parcels.is_owned(
-            self._policy.answer_for_return(self._context.actor), parcel_id
-        ):
+        scope = self._policy.request_return(self._context.actor)
+        if not self._parcels.is_owned(scope, parcel_id):
             raise refusals.parcel_not_found()
+        if scope.organisation_id is None:
+            raise Conflict("Only the seller can say whether they asked.", code="only_the_seller")
 
     def handle(self, parcel_id: UUID) -> None:
         self.permit(parcel_id)

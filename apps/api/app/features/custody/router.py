@@ -26,7 +26,7 @@ from app.features.devices.commands import Purpose
 from app.features.devices.queries import DeviceSignatures
 from app.shared.access import Permission
 from app.shared.errors import Unauthenticated, ValidationFailed
-from app.shared.http.access import requires, signed_by_a_device
+from app.shared.http.access import for_anyone_signed_in, requires, signed_by_a_device
 from app.shared.http.dependencies import CurrentKernel, Paging, RawBody, RequestModel
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
@@ -582,7 +582,9 @@ class ObjectionView(ReadView):
     objection: ExceptionStatus
 
 
-@router.get("/account/corrections", response_model=PutDownPage)
+@router.get(
+    "/account/corrections", response_model=PutDownPage, dependencies=[for_anyone_signed_in()]
+)
 def read_what_was_put_down_to_me(reads: SignedInReads, paging: Paging, partners: Partners) -> Any:
     """For a rider, or somebody who works at a shop: the parcels that our staff wrote down as
     theirs, newest first."""
@@ -594,7 +596,11 @@ def read_what_was_put_down_to_me(reads: SignedInReads, paging: Paging, partners:
     )
 
 
-@router.post("/custody-corrections/{correction_id}/objection", response_model=ObjectionView)
+@router.post(
+    "/custody-corrections/{correction_id}/objection",
+    response_model=ObjectionView,
+    dependencies=[for_anyone_signed_in()],
+)
 def say_it_was_never_with_me(
     correction_id: UUID, writes: SignedInWrites, partners: Partners
 ) -> Any:

@@ -269,7 +269,7 @@ def test_a_seller_reads_who_sent_it_back_and_can_deny_that_they_asked(trip, desk
     assert first.session()["person"]["id"] not in text
     stranger = trip.market.seller("Other Shop")
     assert stranger.send("POST", denied).status_code == 404
-    assert first.send("POST", denied).status_code == 403
+    assert refusal(first.send("POST", denied)) == (409, "only_the_seller")
     done(trip.seller.send("POST", denied))
     assert refusal(trip.seller.send("POST", denied)) == (409, "already_said")
     [task] = done(first.get(f"/custody-exceptions?parcel_id={parcel}&kind=unconfirmed"))["items"]
