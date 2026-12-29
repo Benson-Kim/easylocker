@@ -173,7 +173,7 @@ class SentLink(RequestModel):
 
 
 class AskedWish(RequestModel):
-    wish: Literal["other_collector", "other_place", "refuse"]
+    wish: Literal["other_collector", "other_place", "refuse", "see"]
     language: Literal["en", "sw"] | None = None
 
 
@@ -268,6 +268,10 @@ class PaymentView(ReadView):
     status: PaymentStatus
     when: When = Field(description="`now` while the parcel can be given to them.")
     pay_to: PayToView | None = Field(description="Only `now`, and not once they said they paid.")
+    name_withheld: bool = Field(
+        description="`pay_to` would name a seller who asked for no names. It comes once the phone"
+        " was checked, and the counter shows it to whoever pays."
+    )
     claim: ClaimView | None = Field(description="While the seller has not answered.")
     answered_at: datetime | None
     may_say_paid: bool
@@ -384,8 +388,8 @@ class StepView(BaseModel):
 
 class MyParcelView(ReadView):
     number: str
-    seller: str
-    contents: str
+    seller: str | None
+    contents: str | None
     status: ParcelState
     goes_back: bool
     is_in_doubt: bool = Field(
@@ -397,7 +401,12 @@ class MyParcelView(ReadView):
     place: WaitingPlaceView | None = Field(description="Where it is collected.")
     door: DoorView | None = Field(description="Where it is brought.")
     money: MoneyView | None = Field(description="What the recipient pays the seller.")
-    sealed_goods: str | None = Field(description="Stays shut until the code was given.")
+    is_sealed: bool = Field(description="Stays shut until the seller was paid.")
+    sealed_goods: str | None = Field(description="Why it is sealed.")
+    names_withheld: bool = Field(
+        description="The seller asked for it. `seller`, `contents` and `sealed_goods` are empty"
+        " until the phone was checked, for which the wish is `see`."
+    )
     wait: WaitView | None = Field(description="While it waits at its place.")
     expected_on: date | None
     is_late: bool
@@ -469,11 +478,13 @@ def _page(page: ParcelPage) -> dict[str, Any]:
         "goes_back",
         "is_in_doubt",
         "is_code_locked",
+        "is_sealed",
         "sealed_goods",
     )
     money = MoneyView(amount=parcel.amount, currency=parcel.currency, state=parcel.payment)
     return {
         **{name: getattr(parcel, name) for name in named},
+        "names_withheld": page.names_withheld,
         "expected_on": parcel.expected_on,
         "is_late": parcel.is_late,
         "place": _place(parcel.place) if parcel.place else None,
@@ -501,6 +512,7 @@ def _payment(page: PaymentPage) -> dict[str, Any]:
         "currency": payment.currency,
         "status": payment.status,
         "when": page.when,
+        "name_withheld": page.name_withheld,
         "pay_to": PayToView(**vars(page.pay_to)) if page.pay_to else None,
         "claim": ClaimView(**vars(payment.claim)) if payment.claim else None,
         "answered_at": payment.answered_at,
@@ -611,7 +623,11 @@ def see_my_parcel(reads: AnonymousReads, opened: Readable, partners: Partners) -
     """403 `digits_needed` for a browser that opened a link after somebody else had."""
     now = reads.context.now()
     return reads.run(
-        lambda session: _page(buyer_queries(session, partners, now).parcel(opened.parcel.id)),
+        lambda session: _page(
+            buyer_queries(session, partners, now).parcel(
+                opened.parcel.id, holds_the_phone=opened.visit.holds_the_phone(now)
+            )
+        ),
         view=MyParcelView,
     )
 
@@ -825,8 +841,10 @@ def give_me_more_time(
 @router.get("/payment", response_model=PaymentView)
 def what_i_pay_the_seller(reads: AnonymousReads, opened: Owned, partners: Partners) -> Any:
     """409 `nothing_to_pay` when nothing was agreed."""
+    holds = opened.visit.holds_the_phone(reads.context.now())
     return reads.run_recorded(
-        lambda uow: _payment(paying(uow, partners).page(opened.parcel.id)), view=PaymentView
+        lambda uow: _payment(paying(uow, partners).page(opened.parcel.id, holds_the_phone=holds)),
+        view=PaymentView,
     )
 
 

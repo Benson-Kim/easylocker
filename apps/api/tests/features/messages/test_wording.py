@@ -28,6 +28,7 @@ from app.features.messages.domain.wording import (
     safe_name,
     septets,
 )
+from app.partners.messages import NOBODY_NAMED
 
 NAIROBI = ZoneInfo("Africa/Nairobi")
 LONG_HOURS = opening_words([[(time(8, 30), time(18, 30))]] * 5 + [[(time(9), time(13, 30))], []])
@@ -103,6 +104,22 @@ CROWDED = {
     (Kind.PLACE_OUT, Language.SWAHILI),
 }
 """With the longest names there is no room to say that we never send payment links."""
+
+
+@pytest.mark.parametrize("numbers", [NUMBERS[:1], NEW[:1]])
+@pytest.mark.parametrize("language", list(Language))
+@pytest.mark.parametrize("kind", sorted(FOR_THE_RECIPIENT))
+def test_a_parcel_without_names_says_that_it_was_ordered_and_from_us(
+    kind, language, numbers
+) -> None:
+    """Whoever reads it over a shoulder learns nothing, and the buyer that it is no trick."""
+    fields = {**LONGEST, **NOBODY_NAMED, "count": None}
+    text = render(kind, language, fields, NAIROBI, numbers).text
+    assert text.startswith("EasyLocker: ")
+    assert {"en": "you ordered", "sw": "ulichoagiza"}[language.value] in text
+    assert parts_of(text) == 1, (len(text), text)
+    for hidden in ("Wanjiku", "food", "bidhaa", "None", "  ", "you ordered for you"):
+        assert hidden not in text
 
 
 @pytest.mark.parametrize("language", list(Language))

@@ -855,7 +855,8 @@
             "enum": [
               "other_collector",
               "other_place",
-              "refuse"
+              "refuse",
+              "see"
             ],
             "title": "Wish",
             "type": "string"
@@ -5896,8 +5897,15 @@
             "type": "string"
           },
           "contents": {
-            "title": "Contents",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contents"
           },
           "door": {
             "anyOf": [
@@ -5944,6 +5952,11 @@
             "title": "Is Late",
             "type": "boolean"
           },
+          "is_sealed": {
+            "description": "Stays shut until the seller was paid.",
+            "title": "Is Sealed",
+            "type": "boolean"
+          },
           "missed": {
             "anyOf": [
               {
@@ -5964,6 +5977,11 @@
               }
             ],
             "description": "What the recipient pays the seller."
+          },
+          "names_withheld": {
+            "description": "The seller asked for it. `seller`, `contents` and `sealed_goods` are empty until the phone was checked, for which the wish is `see`.",
+            "title": "Names Withheld",
+            "type": "boolean"
           },
           "number": {
             "title": "Number",
@@ -6013,12 +6031,19 @@
                 "type": "null"
               }
             ],
-            "description": "Stays shut until the code was given.",
+            "description": "Why it is sealed.",
             "title": "Sealed Goods"
           },
           "seller": {
-            "title": "Seller",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller"
           },
           "status": {
             "enum": [
@@ -6075,7 +6100,9 @@
           "place",
           "door",
           "money",
+          "is_sealed",
           "sealed_goods",
+          "names_withheld",
           "wait",
           "expected_on",
           "is_late",
@@ -6256,6 +6283,12 @@
             ],
             "description": "A staffed point where you hand the parcel over yourself.",
             "title": "Drop Off Location Id"
+          },
+          "is_discreet": {
+            "default": false,
+            "description": "Do not name the goods. Our messages and the recipient's page then name neither them nor you until the recipient has shown that they hold the phone. Support still sees both, and a counter names the payee to whoever pays there.",
+            "title": "Is Discreet",
+            "type": "boolean"
           },
           "option_id": {
             "maxLength": 2600,
@@ -7960,6 +7993,11 @@
             "title": "Id",
             "type": "string"
           },
+          "is_discreet": {
+            "description": "The recipient reads who sent it and what it is only with the phone in hand.",
+            "title": "Is Discreet",
+            "type": "boolean"
+          },
           "liability_cap": {
             "anyOf": [
               {
@@ -8172,6 +8210,7 @@
           "contents_check_required",
           "refused_goods_version",
           "sealed_goods",
+          "is_discreet",
           "refused_at",
           "refusal_reason",
           "failed_attempts",
@@ -14508,6 +14547,11 @@
             ],
             "description": "The parcel never came to them, and the seller may have the money."
           },
+          "name_withheld": {
+            "description": "`pay_to` would name a seller who asked for no names. It comes once the phone was checked, and the counter shows it to whoever pays.",
+            "title": "Name Withheld",
+            "type": "boolean"
+          },
           "pay_to": {
             "anyOf": [
               {
@@ -14548,6 +14592,7 @@
           "status",
           "when",
           "pay_to",
+          "name_withheld",
           "claim",
           "answered_at",
           "may_say_paid",

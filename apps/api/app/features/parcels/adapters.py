@@ -138,6 +138,7 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "prohibited_ack_at": contents.prohibited_items_accepted_at,
         "refused_goods_version": contents.refused_goods_version,
         "sealed_goods": contents.sealed_goods,
+        "is_discreet": contents.is_discreet,
         "pickup_area": record.acceptance.pickup_area,
         "drop_off_location_id": _optional(record.acceptance.drop_off_location_id),
         "contents_check_required": record.acceptance.contents_check_required,
@@ -251,6 +252,7 @@ def to_record(row: ParcelRow, legs: Collection[ParcelLegRow]) -> ParcelRecord:
             row.prohibited_ack_at,
             row.refused_goods_version,
             row.sealed_goods,  # type: ignore[arg-type]
+            row.is_discreet,
         ),
         acceptance=Acceptance(
             row.pickup_area, _text(row.drop_off_location_id), row.contents_check_required

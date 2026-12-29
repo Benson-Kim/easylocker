@@ -230,6 +230,7 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     prohibited_ack_at: Mapped[datetime]
     refused_goods_version: Mapped[int | None]
     sealed_goods: Mapped[str | None] = mapped_column(Text)
+    is_discreet: Mapped[bool] = mapped_column(server_default=text("false"))
     pickup_area: Mapped[str | None] = mapped_column(Text)
     drop_off_location_id: Mapped[UUID | None]
     contents_check_required: Mapped[bool] = mapped_column(server_default=text("false"))

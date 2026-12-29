@@ -17,7 +17,7 @@ class Paying:
         self._seen = seen
         self._payments = payments
 
-    def page(self, parcel_id: UUID) -> PaymentPage:
+    def page(self, parcel_id: UUID, *, holds_the_phone: bool = False) -> PaymentPage:
         parcel, payment = self._seen.parcel(parcel_id), self._payments.of(parcel_id)
         if payment is None:
             raise nothing_to_pay()
@@ -27,7 +27,7 @@ class Paying:
             goes_back=parcel.goes_back,
             is_in_doubt=parcel.is_in_doubt,
         )
-        return PaymentPage(payment, when)
+        return PaymentPage(payment, when, parcel.is_discreet and not holds_the_phone)
 
     def say_paid(self, parcel_id: UUID) -> None:
         """Said again while the seller has not answered, it changes nothing."""
