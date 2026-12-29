@@ -114,7 +114,7 @@ def test_a_number_at_once_a_time_for_an_answer_and_a_person_who_has_the_task(
     assert done(report(opened)) == {"done": True}
     known = done(opened.send("GET", REPORTS))["report"]
     assert re.fullmatch(r"[2-9A-Z]{8}", known["reference"])
-    assert known["status"] == "open"
+    assert (known["status"], known["seller_is_told"]) == ("open", True)
     assert timedelta(0) < moment(known["due_at"]) - trip.clock.now() <= timedelta(days=6)
     assert done(opened.send("GET", "/parcel"))["has_report"] is True
     post.work()
@@ -146,7 +146,7 @@ def test_reading_it_needs_the_phone_because_the_seller_knows_the_digits_too(
     done(report(buyer(parcel)))
     stranger = buyer(parcel)
     known = done(stranger.send("GET", REPORTS))["report"]
-    assert (known["reference"], known["status"]) == (None, "open")
+    assert (known["reference"], known["seller_is_told"], known["status"]) == (None, None, "open")
     assert refusal(stranger.send("GET", "/report")) == NEEDS_CHECK
     for path, body in (
         (ADDITIONS, {"words": "All is well"}),

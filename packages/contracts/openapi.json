@@ -5309,6 +5309,18 @@
             "description": "For the browser that sent it, and for whoever holds the phone.",
             "title": "Reference"
           },
+          "seller_is_told": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty where `reference` is.",
+            "title": "Seller Is Told"
+          },
           "status": {
             "$ref": "#/components/schemas/CaseStatus"
           }
@@ -5317,7 +5329,8 @@
           "reference",
           "at",
           "status",
-          "due_at"
+          "due_at",
+          "seller_is_told"
         ],
         "title": "KnownReportView",
         "type": "object"

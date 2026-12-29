@@ -64,6 +64,7 @@ class KnownCase:
     created_at: datetime
     due_at: datetime | None
     closed_at: datetime | None
+    is_for_the_seller: bool
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,7 @@ class CaseQueries:
             row.created_at,
             row.due_at,
             row.closed_at,
+            is_for_the_seller(row.kind, row.trouble),
         )
 
     def of_buyer(self, parcel_id: UUID) -> CaseCard:
