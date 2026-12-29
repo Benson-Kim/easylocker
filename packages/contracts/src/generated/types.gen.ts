@@ -42,7 +42,9 @@ export type StaffRequestStatus =
 export type StaffNoticeKind =
   | "emergency_admin"
   | "first_colleague"
-  | "many_parcels";
+  | "many_parcels"
+  | "many_parcels_in_a_day"
+  | "new_approver";
 
 /**
  * Settlement
@@ -3052,6 +3054,10 @@ export interface ParcelView {
   /** Pickup Deadline */
   pickup_deadline: string | null;
   price: PriceView;
+  /**
+   * Our own staff get neither the number nor the email here. With `contact_withheld`, a read of
+   * /parcels/{parcel_id}/recipient-contact gives them, and leaves a record.
+   */
   recipient: RecipientOnParcel;
   /** Refusal Reason */
   refusal_reason: "NOT_ORDERED" | "DAMAGED" | "CHANGED_MIND" | null;
@@ -3954,6 +3960,24 @@ export interface RecipientChanges {
   version: number;
 }
 
+/** RecipientContact */
+export interface RecipientContact {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Email */
+  email: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Phone */
+  phone: string;
+}
+
 /** RecipientItem */
 export interface RecipientItem {
   address: AddressItem | null;
@@ -3977,14 +4001,26 @@ export interface RecipientItem {
   version: number;
 }
 
-/** RecipientOnParcel */
+/**
+ * RecipientOnParcel
+ * Our own staff get neither the number nor the email here. With `contact_withheld`, a read of
+ * /parcels/{parcel_id}/recipient-contact gives them, and leaves a record.
+ */
 export interface RecipientOnParcel {
-  /** Email */
+  /** Contact Withheld */
+  contact_withheld: boolean;
+  /**
+   * Email
+   * Null when the parcel has none, or when `contact_withheld` is set.
+   */
   email: string | null;
   /** Name */
   name: string;
-  /** Phone */
-  phone: string;
+  /**
+   * Phone
+   * Null only when `contact_withheld` is set.
+   */
+  phone: string | null;
 }
 
 /** RecipientPage */
@@ -7908,7 +7944,7 @@ export namespace Organisations {
 
 export namespace Parcels {
   /**
-   * @description Newest first. `search` takes a tracking number, a phone number, its last four digits, or words of the recipient's name.
+   * @description Newest first. `search` takes a tracking number, a phone number, its last four digits, or words of the recipient's name. Our own staff get at most 25 to a page, and each name counts: `too_many_parcels` says when they may go on.
    * @tags parcels
    * @name ListParcelsParcelsGet
    * @summary List Parcels
@@ -8218,6 +8254,34 @@ export namespace Parcels {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PlaceView;
+  }
+
+  /**
+   * @description Ask for it only when somebody wants to call or write. For our own staff each one is written down with who saw it and when, and counts: `too_many_parcels` says when they may go on.
+   * @tags parcels
+   * @name ReadRecipientContactParcelsParcelIdRecipientContactGet
+   * @summary Read Recipient Contact
+   * @request GET:/parcels/{parcel_id}/recipient-contact
+   * @secure
+   */
+  export namespace ReadRecipientContactParcelsParcelIdRecipientContactGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = RecipientContact;
   }
 
   /**

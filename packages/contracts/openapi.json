@@ -8914,6 +8914,43 @@
         "title": "RecipientChanges",
         "type": "object"
       },
+      "RecipientContact": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "phone",
+          "email"
+        ],
+        "title": "RecipientContact",
+        "type": "object"
+      },
       "RecipientItem": {
         "properties": {
           "address": {
@@ -8973,7 +9010,12 @@
         "type": "object"
       },
       "RecipientOnParcel": {
+        "description": "Our own staff get neither the number nor the email here. With `contact_withheld`, a read of\n/parcels/{parcel_id}/recipient-contact gives them, and leaves a record.",
         "properties": {
+          "contact_withheld": {
+            "title": "Contact Withheld",
+            "type": "boolean"
+          },
           "email": {
             "anyOf": [
               {
@@ -8983,6 +9025,7 @@
                 "type": "null"
               }
             ],
+            "description": "Null when the parcel has none, or when `contact_withheld` is set.",
             "title": "Email"
           },
           "name": {
@@ -8990,14 +9033,23 @@
             "type": "string"
           },
           "phone": {
-            "title": "Phone",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null only when `contact_withheld` is set.",
+            "title": "Phone"
           }
         },
         "required": [
           "name",
           "phone",
-          "email"
+          "email",
+          "contact_withheld"
         ],
         "title": "RecipientOnParcel",
         "type": "object"
@@ -11554,7 +11606,9 @@
         "enum": [
           "emergency_admin",
           "first_colleague",
-          "many_parcels"
+          "many_parcels",
+          "many_parcels_in_a_day",
+          "new_approver"
         ],
         "title": "StaffNoticeKind",
         "type": "string"
@@ -20171,7 +20225,7 @@
     },
     "/parcels": {
       "get": {
-        "description": "Newest first. `search` takes a tracking number, a phone number, its last four digits, or\nwords of the recipient's name.",
+        "description": "Newest first. `search` takes a tracking number, a phone number, its last four digits, or\nwords of the recipient's name. Our own staff get at most 25 to a page, and each name counts:\n`too_many_parcels` says when they may go on.",
         "operationId": "list_parcels_parcels_get",
         "parameters": [
           {
@@ -21125,6 +21179,94 @@
           }
         ],
         "summary": "Keep Place",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/recipient-contact": {
+      "get": {
+        "description": "Ask for it only when somebody wants to call or write. For our own staff each one is written\ndown with who saw it and when, and counts: `too_many_parcels` says when they may go on.",
+        "operationId": "read_recipient_contact_parcels__parcel_id__recipient_contact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientContact"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Recipient Contact",
         "tags": [
           "parcels"
         ]

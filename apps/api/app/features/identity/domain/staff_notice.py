@@ -12,6 +12,8 @@ class StaffNoticeKind(str, Enum):
     EMERGENCY_ADMIN = "emergency_admin"
     FIRST_COLLEAGUE = "first_colleague"
     MANY_PARCELS = "many_parcels"
+    MANY_PARCELS_IN_A_DAY = "many_parcels_in_a_day"
+    NEW_APPROVER = "new_approver"
 
 
 @dataclass

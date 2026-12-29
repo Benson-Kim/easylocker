@@ -35,7 +35,7 @@ from app.features.identity.commands.documents import DocumentCommands
 from app.features.identity.commands.emergency import NamingSomebody
 from app.features.identity.commands.emergency_admin import EmergencyAdminCommands
 from app.features.identity.commands.first_admin import FirstAdminCommands
-from app.features.identity.commands.looks import LookRules, Looks, ManyLooks
+from app.features.identity.commands.looks import LookRule, LookRules, Looks, ManyLooks
 from app.features.identity.commands.members import MemberCommands
 from app.features.identity.commands.organisations import OrganisationCommands
 from app.features.identity.commands.review import SellerReviews
@@ -53,6 +53,8 @@ from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds,
 from app.features.identity.queries import IdentityQueries, holders_of_staff_role, staff_hold
 from app.features.identity.queries.staff import StaffQueries
 from app.features.settings.queries import (
+    STAFF_DAY_LOOKS_AT_MOST,
+    STAFF_DAY_LOOKS_TOLD_AFTER,
     STAFF_IDLE_MINUTES,
     STAFF_LOOKS_AT_MOST,
     STAFF_LOOKS_TOLD_AFTER,
@@ -206,11 +208,19 @@ class Identity:
     def looks(self, transactions: Transactions, limiter: RateLimiter) -> Looks:
         def rules(now: datetime) -> LookRules:
             with transactions.sessions() as session:
-                keys = (STAFF_LOOKS_TOLD_AFTER, STAFF_LOOKS_AT_MOST)
+                keys = (
+                    STAFF_LOOKS_TOLD_AFTER,
+                    STAFF_LOOKS_AT_MOST,
+                    STAFF_DAY_LOOKS_TOLD_AFTER,
+                    STAFF_DAY_LOOKS_AT_MOST,
+                )
                 found = SqlSettingValues(session).values(keys, now)
-            return LookRules(*(found[key.name] for key in keys))
+            tell, most, tell_in_a_day, most_in_a_day = (found[key.name] for key in keys)
+            return LookRules(LookRule(tell, most), LookRule(tell_in_a_day, most_in_a_day))
 
-        def tell_others(context: RequestContext, person_id: UUID, looks: int) -> None:
+        def tell_others(
+            context: RequestContext, person_id: UUID, looks: int, *, in_a_day: bool
+        ) -> None:
             with transactions.begin(context) as uow:
                 ManyLooks(
                     uow.context,
@@ -218,7 +228,7 @@ class Identity:
                     SqlStaffNotices(uow.session),
                     uow.audit,
                     lambda about: _tell_approvers(uow, about, Notice.MANY_PARCELS),
-                ).notice(person_id, looks)
+                ).notice(person_id, looks, in_a_day=in_a_day)
 
         return Looks(limiter, rules, tell_others)
 

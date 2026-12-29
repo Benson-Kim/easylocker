@@ -1,18 +1,17 @@
-import shutil
 import socket
-import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
 from devdb.clock import FrozenClock
-from redis.exceptions import RedisError
 
 from app.shared.limits import Limit
 from app.shared.rate_limits import LocalRateLimiter, SharedRateLimiter, connect
 
 THREE = Limit("test.three", 3, timedelta(minutes=1))
 KEY = b"k" * 32
+HOUR = timedelta(hours=1)
 LIMITED = (429, "too_many_requests")
 
 
@@ -49,53 +48,6 @@ def test_the_local_counter_forgets_the_least_recent_when_full() -> None:
     assert tries(limiter, "b") == [None]
 
 
-@pytest.fixture
-def redis_server(tmp_path_factory):
-    """A private server on a unix socket. It has no port, so it cannot meet another Redis."""
-    program = shutil.which("redis-server")
-    if program is None:
-        pytest.skip("redis-server is not installed")
-    folder = tmp_path_factory.mktemp("r")
-    address = folder / "r.sock"
-    running = []
-
-    def start() -> None:
-        running.append(
-            subprocess.Popen(  # noqa: S603
-                [
-                    program,
-                    "--port",
-                    "0",
-                    "--unixsocket",
-                    str(address),
-                    "--save",
-                    "",
-                    "--dir",
-                    folder,
-                ],
-                stdout=subprocess.DEVNULL,
-            )
-        )
-        redis = connect(f"unix://{address}")
-        ends = time.monotonic() + 10
-        while True:
-            try:
-                redis.ping()
-                return
-            except RedisError:
-                assert time.monotonic() < ends, "redis-server did not start"
-                time.sleep(0.02)
-
-    def stop() -> None:
-        running[-1].terminate()
-        running[-1].wait(10)
-
-    start()
-    yield connect(f"unix://{address}"), start, stop
-    if running[-1].poll() is None:
-        stop()
-
-
 def test_servers_share_one_count(redis_server) -> None:
     redis, _, _ = redis_server
     clock = FrozenClock()
@@ -105,6 +57,66 @@ def test_servers_share_one_count(redis_server) -> None:
     assert tries(second, count=2) == [None, timedelta(seconds=40)]
     clock.advance(timedelta(seconds=40))
     assert tries(first) == [None]
+
+
+HOUR_AND_DAY = [Limit("test.seen", 3, timedelta(hours=1)), Limit("test.seen", 5, timedelta(days=1))]
+
+
+@pytest.fixture(params=["here", "shared"])
+def two_servers(request):
+    """Two that count together: one program, or two with one Redis."""
+    clock = FrozenClock()
+    if request.param == "here":
+        limiter = LocalRateLimiter(clock)
+        return clock, limiter, limiter
+    redis, _, _ = request.getfixturevalue("redis_server")
+    return clock, SharedRateLimiter(redis, clock, KEY), SharedRateLimiter(redis, clock, KEY)
+
+
+def test_different_things_are_counted_all_or_none(two_servers) -> None:
+    clock, first, second = two_servers
+
+    def see(limiter, *what, who="me"):
+        found = limiter.see(HOUR_AND_DAY, who, what)
+        return found.new, found.seen, found.wait
+
+    assert see(first, "a", "b") == (2, (2, 2), None)
+    clock.advance(timedelta(minutes=10))
+    assert see(second, "a", "b", "b") == (0, (2, 2), None)
+    for limiter in (first, second, first):
+        assert see(limiter, "c", "d") == (2, (4, 4), timedelta(minutes=50))
+    assert see(second, "c") == (1, (3, 3), None)
+    assert see(first, "d", who="you") == (1, (1, 1), None)
+
+    clock.advance(timedelta(minutes=50))
+    assert see(second, "a") == (1, (2, 3), None)
+    assert see(first, "d", "e") == (2, (4, 5), timedelta(minutes=10))
+    clock.advance(timedelta(minutes=10))
+    assert see(first, "d", "e") == (2, (3, 5), None)
+    clock.advance(timedelta(hours=2))
+    wait = timedelta(days=1) - timedelta(hours=3, minutes=10)
+    assert see(second, "f") == (1, (1, 6), wait)
+    assert see(second, "f")[2] == wait
+    assert see(first, "b") == (1, (1, 5), None)
+
+
+def test_two_servers_never_let_more_through_at_the_same_moment(two_servers) -> None:
+    _, *servers = two_servers
+
+    def see(number):
+        what = [f"{number}-{part}" for part in range(2)]
+        return servers[number % 2].see([Limit("test.seen", 20, HOUR)], "me", what).wait is None
+
+    with ThreadPoolExecutor(8) as pool:
+        first = list(pool.map(see, range(60)))
+    assert sum(first) == 10
+    assert [see(number) for number in range(60)] == first
+
+
+def test_more_than_the_limit_at_once_waits_for_all_of_it(two_servers) -> None:
+    _, limiter, _ = two_servers
+    found = limiter.see(HOUR_AND_DAY, "me", "abcd")
+    assert (found.new, found.wait) == (4, timedelta(hours=1))
 
 
 def test_redis_holds_no_readable_contact_and_forgets(redis_server) -> None:

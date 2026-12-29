@@ -354,18 +354,32 @@ STAFF_IDLE_MINUTES = SettingKey(
 )
 STAFF_LOOKS_TOLD_AFTER = SettingKey(
     "staff.looks_told_after",
-    "How many parcels and searches one person of the staff opens in an hour before their"
-    " colleagues are told.",
+    "How many buyers one person of the staff sees in an hour before their colleagues are told: each"
+    " name on a list, each parcel opened and each phone number shown.",
     WholeNumber(20, 5000),
     200,
     in_use=True,
 )
 STAFF_LOOKS_AT_MOST = SettingKey(
     "staff.looks_at_most",
-    "The most parcels and searches one person of the staff may open in an hour. A parcel they"
-    " have open already goes on.",
+    "The most buyers one person of the staff may see in an hour. A parcel they have open already"
+    " goes on.",
     WholeNumber(50, 10_000),
     400,
+    in_use=True,
+)
+STAFF_DAY_LOOKS_TOLD_AFTER = SettingKey(
+    "staff.day_looks_told_after",
+    "How many buyers one person of the staff sees in 24 hours before their colleagues are told.",
+    WholeNumber(20, 20_000),
+    600,
+    in_use=True,
+)
+STAFF_DAY_LOOKS_AT_MOST = SettingKey(
+    "staff.day_looks_at_most",
+    "The most buyers one person of the staff may see in 24 hours.",
+    WholeNumber(50, 40_000),
+    1200,
     in_use=True,
 )
 SELLERS_MAX_DECLARED_VALUE = SettingKey(
@@ -520,6 +534,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     SELLERS_STAFFED_FIRST_PARCELS,
     STAFF_FRESH_MINUTES,
     STAFF_IDLE_MINUTES,
+    STAFF_DAY_LOOKS_AT_MOST,
+    STAFF_DAY_LOOKS_TOLD_AFTER,
     STAFF_LOOKS_AT_MOST,
     STAFF_LOOKS_TOLD_AFTER,
     PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS,

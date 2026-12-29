@@ -40,7 +40,7 @@ _TEXTS = {
         " second person. If you do not know about this, call your colleagues now."
     ),
     Notice.MANY_PARCELS: (
-        "A colleague opened far more parcels in an hour than usual in EasyLocker. Look at the"
+        "A colleague looked at far more parcels than usual in EasyLocker. Look at the"
         " notices on the staff page, and ask them why."
     ),
     Notice.TILL_CHANGED: (
