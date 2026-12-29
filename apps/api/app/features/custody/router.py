@@ -365,8 +365,9 @@ class Resolution(ExceptionStep):
         Field(
             description="accepted applies the refused event now, rejected leaves the chain as it "
             "is. resumed lets goods that were put back be handed over again, and sent_back sends "
-            "them to their seller. noted ends anything else, such as a quarantined event. settled "
-            "is what the server writes when nothing is left to decide."
+            "them to their seller. A refusal in doubt is `resumed` when the recipient wants the "
+            "parcel, and sent_back when it was true. noted ends anything else, such as a "
+            "quarantined event. settled is what the server writes when nothing is left to decide."
         ),
     ]
     resolution: Reason
@@ -415,6 +416,26 @@ def resolve_exception(
         exception_id, sent.version, sent.ruling, sent.resolution, sent.approval_id
     )
     return _decide(exception_id, writes, partners, lambda it: it.resolve(command))
+
+
+@router.post(
+    "/parcels/{parcel_id}/refusal-denied", response_model=ExceptionView, dependencies=RESOLVES
+)
+def deny_refusal(parcel_id: UUID, writes: SignedInWrites, partners: Partners) -> Any:
+    """The recipient says that they never refused the parcel. It goes nowhere until the task that
+    this answers with is `resumed` or `sent_back`. When it is on its way back already the task is
+    made all the same."""
+    actor = writes.context.actor
+
+    def deny(uow: UnitOfWork) -> Any:
+        task_id = support_commands(uow, partners).refusal_denied(parcel_id)
+        return exception_queries(uow.session, partners, uow.context.now()).one(actor, task_id)
+
+    return writes.run(
+        deny,
+        permit=lambda uow: support_commands(uow, partners).permit_resolving(),
+        view=ExceptionView,
+    )
 
 
 def _decide(exception_id: UUID, writes: Writes, partners: CustodyPartners, decide: Any) -> Any:

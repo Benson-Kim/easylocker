@@ -28,11 +28,14 @@ class VisitFacts:
     has_number: bool
     distance_m: int | None = None
     accuracy_m: int | None = None
+    met: bool = False
+    """Asked for a refusal only: whether the recipient stood in front of the rider."""
 
     def __post_init__(self) -> None:
         require_integer(self.waited_ms)
         require_integer(self.calls)
         require_flag(self.has_number)
+        require_flag(self.met)
         for value in (self.distance_m, self.accuracy_m):
             if value is not None:
                 require_integer(value)
@@ -72,8 +75,7 @@ def judge_visit(
     if reason == "PAYMENT_NOT_ANSWERED" and not said_paid:
         missing.append("NO_CLAIM")
     if facts is None:
-        if reason != "REFUSED":
-            missing.append("NOT_SAID")
+        missing.append("NOT_SAID")
     else:
         missing.extend(_missing(reason, facts, terms))
     return VisitJudgement("UNCLEAR" if missing else "DONE", tuple(missing))
@@ -87,6 +89,8 @@ def _missing(reason: VisitReason, facts: VisitFacts, terms: VisitTerms) -> list[
     calls = terms.calls if reason in NEEDS_CALLS else min(1, terms.calls)
     asks_for_calls = reason in NEEDS_CALLS or reason == "CLOSED"
     if asks_for_calls and facts.has_number and facts.calls < calls:
+        missing.append("CALLS")
+    if reason == "REFUSED" and not facts.met and facts.calls < calls:
         missing.append("CALLS")
     if reason != "NOT_FOUND" and _is_far(facts, terms):
         missing.append("FAR")

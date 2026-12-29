@@ -14,6 +14,7 @@ from sqlalchemy import (
     Numeric,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
 )
@@ -258,6 +259,7 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     last_visit_at: Mapped[datetime | None]
     door_refused_at: Mapped[datetime | None]
     refusal_reason: Mapped[str | None] = mapped_column(Text)
+    refusal_in_doubt: Mapped[bool] = mapped_column(server_default=false())
     redirect_consent_at: Mapped[datetime | None]
     cancel_reason: Mapped[str | None] = mapped_column(Text)
     cancel_note: Mapped[str | None] = mapped_column(Text)

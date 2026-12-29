@@ -17,6 +17,7 @@ from app.features.parcels.queries import (
     changed_at,
     is_for_its_recipient,
     last_move_of,
+    refusal_in_doubt,
     riders_overdue,
     standing_still,
 )
@@ -89,6 +90,9 @@ class WatchedParcels:
     def moved_since(self, parcel_id: UUID, moment: datetime) -> bool:
         changed = changed_at(self._session, parcel_id)
         return changed is not None and changed > moment
+
+    def refusal_in_doubt(self, parcel_id: UUID) -> bool:
+        return refusal_in_doubt(self._session, parcel_id)
 
     def has_no_code(self, parcel_id: UUID) -> bool:
         is_locked = locked_since(self._session, parcel_id) is not None

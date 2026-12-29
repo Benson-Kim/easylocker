@@ -203,7 +203,8 @@ OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
         },
         RECIPIENT_REFUSED: {
             "parcel_id": _id,
-            "reason": _among("NOT_ORDERED", "DAMAGED", "CHANGED_MIND"),
+            "reason": _among("NOT_ORDERED", "DAMAGED", "CHANGED_MIND", "NOT_SAID"),
+            "visit": _maybe(_record({**_VISIT, "met": _flag})),
         },
         "DOOR_OPENED": {
             "compartment_id": _id,
@@ -253,13 +254,22 @@ EARLIER_OBSERVATION_FIELDS: Mapping[str, tuple[Fields, ...]] = MappingProxyType(
         ATTEMPT_FAILED: (
             {**_FAILED, "visit": _record(_with_position_inside(_VISIT))},
             {name: check for name, check in _FAILED.items() if name != "visit"},
-        )
+        ),
+        RECIPIENT_REFUSED: (
+            {"parcel_id": _id, "reason": _among("NOT_ORDERED", "DAMAGED", "CHANGED_MIND")},
+        ),
     }
 )
 """One earlier app signs the exact position in its visit. The one before says only why, so nobody
-can tell from it whether the rider waited."""
+can tell from it whether the rider waited. The earlier refusal has no visit, which is enough from a
+place."""
 
-ACCEPTS = ("ATTEMPT_FAILED.visit", "RECIPIENT_REFUSED", "position_hash")
+ACCEPTS = (
+    "ATTEMPT_FAILED.visit",
+    "RECIPIENT_REFUSED",
+    "RECIPIENT_REFUSED.visit",
+    "position_hash",
+)
 """What a device may send although an earlier release of this server would set it aside. A device
 that was never told so keeps to the older form."""
 
@@ -348,7 +358,7 @@ def read_payload(
     known = (OBSERVATION_FIELDS[kind], *EARLIER_OBSERVATION_FIELDS.get(kind, ()))
     if not any(_record(form)(payload) for form in known):
         return None
-    if kind == ATTEMPT_FAILED and not _says_why_left(payload):
+    if kind in (ATTEMPT_FAILED, RECIPIENT_REFUSED) and not _says_why_left(payload):
         return None
     return Observation(kind, payload)
 

@@ -319,7 +319,8 @@
           "calls": 0,
           "has_number": true,
           "distance_m": 10,
-          "accuracy_m": 5
+          "accuracy_m": 5,
+          "met": true
         },
         "said_paid": false,
         "terms": {
@@ -335,10 +336,42 @@
       }
     },
     {
-      "name": "refused, from an app that says no more",
+      "name": "refused on the phone from the gate",
       "input": {
         "reason": "REFUSED",
-        "facts": null,
+        "facts": {
+          "waited_ms": 0,
+          "calls": 1,
+          "has_number": true,
+          "distance_m": 10,
+          "accuracy_m": 5,
+          "met": false
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "refused to their face where nobody can say how far it is",
+      "input": {
+        "reason": "REFUSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null,
+          "met": true
+        },
         "said_paid": false,
         "terms": {
           "wait_ms": 480000,

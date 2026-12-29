@@ -322,6 +322,7 @@ class ParcelQueries:
                 leg.kind == "RETURN" and leg.status in OPEN_LEG_STATUSES for leg in legs
             ),
             refused_at_door=row.door_refused_at is not None,
+            refusal_in_doubt=row.door_refused_at is not None and row.refusal_in_doubt,
             failed_attempts=row.failed_attempts,
             attempt_limit=self._attempt_limit,
             destination_unavailable=location is not None and not location.accepts_parcels,
@@ -780,14 +781,26 @@ def is_held_at(session: Session, parcel_id: UUID, location_id: UUID) -> bool:
     return session.scalars(within(statement, row, EVERY_PARCEL)).one_or_none() is not None
 
 
+def refusal_in_doubt(session: Session, parcel_id: UUID) -> bool:
+    row = ParcelRow
+    statement = select(row.id).where(
+        row.id == parcel_id,
+        row.door_refused_at.is_not(None),
+        row.refusal_in_doubt,
+        row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED"]),
+    )
+    return session.scalars(within(statement, row, EVERY_PARCEL)).one_or_none() is not None
+
+
 def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:
-    """Refused with a reason, and nobody has planned the way back."""
+    """Refused with a reason and without a doubt, and nobody has planned the way back."""
     row, leg = ParcelRow, ParcelLegRow
     going_back = and_(
         leg.parcel_id == row.id, leg.kind == "RETURN", leg.status.in_(OPEN_LEG_STATUSES)
     )
     statement = select(row.id).where(
         row.refusal_reason.is_not(None),
+        ~row.refusal_in_doubt,
         row.door_refused_at <= moment,
         row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED"]),
         ~within(select(leg.id), leg, going_back).exists(),

@@ -2,10 +2,16 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from app.features.custody.commands.alerts import Alerts
 from app.features.custody.commands.applier import Applier, KnownDevices
 from app.features.custody.commands.movements import Movements
 from app.features.custody.domain.chain import ChainLink
-from app.features.custody.domain.exception import CODE_WAS_RIGHT, CustodyException, Ruling
+from app.features.custody.domain.exception import (
+    CODE_WAS_RIGHT,
+    CustodyException,
+    ExceptionKind,
+    Ruling,
+)
 from app.features.custody.domain.log import ClosedGap
 from app.features.custody.domain.outcome import EventOutcome
 from app.features.custody.domain.payloads import CustodyReport, read_payload
@@ -66,7 +72,9 @@ class SupportCommands:
         two_people: TwoPeople,
         audit: AuditTrail,
         policy: CustodyPolicy,
+        alerts: Alerts,
     ) -> None:
+        self._alerts = alerts
         self._context = context
         self._devices = devices
         self._known_devices = known_devices
@@ -125,6 +133,25 @@ class SupportCommands:
             alert.gap_closed(command.reason, person, now)
             self._saved("custody_exception.resolved", alert, before)
 
+    def refusal_denied(self, parcel_id: UUID) -> UUID:
+        """The recipient told support that they never refused it."""
+        self.permit_resolving()
+        self._outcomes.lock_parcel(parcel_id)
+        parcel = self._parcels.lock(parcel_id)
+        if parcel is None:
+            raise NotFound("Parcel not found.")
+        task_id = self._alerts.refusal_denied(parcel_id)
+        try:
+            parcel.refusal_denied(task_id)
+        except MovementRefusedError:
+            raise Conflict("Nobody wrote down a refusal.", code="not_refused") from None
+        self._audit.record(
+            AuditRecord(
+                "parcel.refusal_denied", Subject("parcel", parcel_id), {"task_id": str(task_id)}
+            )
+        )
+        return task_id
+
     def review(self, exception_id: UUID, version: int) -> None:
         found = self._locked(exception_id, version)
         found.review(self._person(), self._context.now())
@@ -138,7 +165,8 @@ class SupportCommands:
     def resolve(self, command: ResolveException) -> None:
         """Accepting applies the refused event now. Rejecting leaves the chain as it is. Either
         way a corrective entry names the event it settles, and nothing is edited. Goods that were
-        put back go on to their recipient or back to their seller."""
+        put back go on to their recipient or back to their seller, and so does a parcel whose
+        refusal was in doubt."""
         found = self._locked(command.exception_id, command.version)
         person, now = self._person(), self._context.now()
         self._require_uninvolved(found, person)
@@ -151,7 +179,7 @@ class SupportCommands:
             self._accept(found, parcel, person, command.approval_id)
             moved = True
         elif command.ruling in (Ruling.RESUMED, Ruling.SENT_BACK) and parcel is not None:
-            _end_dispute(found, parcel, command.ruling)
+            _go_on_or_back(found, parcel, command.ruling)
         elif command.ruling is Ruling.REJECTED and parcel is not None and found.parcel_id:
             stays = parcel.holder
             self._chain.add(
@@ -256,9 +284,12 @@ def _when(outcome: EventOutcome, received_at: datetime) -> datetime:
     return usable or received_at
 
 
-def _end_dispute(found: CustodyException, parcel: LockedParcel, ruling: Ruling) -> None:
+def _go_on_or_back(found: CustodyException, parcel: LockedParcel, ruling: Ruling) -> None:
     try:
-        if ruling is Ruling.RESUMED:
+        if found.kind is ExceptionKind.REFUSAL_IN_DOUBT:
+            answer = parcel.refusal_withdrawn if ruling is Ruling.RESUMED else parcel.refusal_stands
+            answer(found.id)
+        elif ruling is Ruling.RESUMED:
             parcel.go_on(found.id)
         else:
             parcel.go_back(found.id)

@@ -305,23 +305,37 @@ class RefusedParcel:
     tracking_number: str
     recipient_phone: Secret = field(repr=False)
     reason: RefusalReason
+    in_doubt: bool
+    until: datetime
+    at_a_door: bool
 
     @property
     def for_seller(self) -> str:
+        if self.in_doubt:
+            return (
+                f"We were told that the buyer did not take parcel {self.tracking_number}. We ask"
+                " the buyer before anything happens to it."
+            )
         said = {
-            "NOT_ORDERED": "it is not what they ordered",
-            "DAMAGED": "it is damaged",
-            "CHANGED_MIND": "they do not want it any more",
+            "NOT_ORDERED": ": it is not what they ordered",
+            "DAMAGED": ": it is damaged",
+            "CHANGED_MIND": ": they do not want it any more",
+            "NOT_SAID": "",
         }[self.reason]
-        return (
-            f"The buyer did not take parcel {self.tracking_number}: {said}. It comes back to you."
-        )
+        return f"The buyer did not take parcel {self.tracking_number}{said}. It comes back to you."
 
     @property
     def for_recipient(self) -> str:
+        wrote = f"Parcel {self.tracking_number} was written down as refused by you"
+        if self.in_doubt:
+            return (
+                f"{wrote}. If you did not refuse it, call us. It goes nowhere until we have asked."
+            )
+        until = self.until.astimezone(KENYA)
+        what = "call us" if self.at_a_door else "collect it with your code or call us"
         return (
-            f"Parcel {self.tracking_number} was written down as refused by you, and goes back to"
-            " its seller. If you did not refuse it, collect it with your code now or call us."
+            f"{wrote}, and goes back to its seller. If you did not refuse it, {what} before"
+            f" {until:%H:%M}."
         )
 
 

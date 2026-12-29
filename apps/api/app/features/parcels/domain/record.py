@@ -98,10 +98,12 @@ class Cancellation:
 @dataclass(frozen=True)
 class DoorRefusal:
     """The recipient said no, at the door or at the counter. Cleared by a redirect or by newer
-    consent. Only one with a reason goes back by itself."""
+    consent. One with a reason goes back by itself, unless a person has to find out first whether
+    it is true."""
 
     refused_at: datetime
     reason: RefusalReason | None = None
+    in_doubt: bool = False
 
 
 @dataclass(frozen=True)

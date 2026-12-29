@@ -184,6 +184,7 @@ def support_commands(uow: UnitOfWork, partners: CustodyPartners) -> SupportComma
         partners.two_people(uow),
         uow.audit,
         CustodyPolicy(),
+        alerts(uow, partners),
     )
 
 

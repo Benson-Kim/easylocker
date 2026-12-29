@@ -22,12 +22,12 @@ from easylocker_rules import CustodyEvent, Decision, ParcelSize
 from easylocker_rules.custody import MovementKind
 
 PayOnDeliveryStatus = Literal["EXPECTED", "CLAIMED_PAID", "CONFIRMED", "DISPUTED", "WAIVED"]
-RefusalReason = Literal["NOT_ORDERED", "DAMAGED", "CHANGED_MIND"]
-"""Why a recipient does not take a parcel that they were shown."""
+RefusalReason = Literal["NOT_ORDERED", "DAMAGED", "CHANGED_MIND", "NOT_SAID"]
+"""Why a recipient does not take a parcel that they were shown. NOT_SAID as well when an earlier app
+could not say it."""
 AttemptFailure = Literal[
     "NOT_FOUND",
     "NOT_ANSWERING",
-    "REFUSED",
     "UNSAFE",
     "CLOSED",
     "PAYMENT_NOT_ANSWERED",

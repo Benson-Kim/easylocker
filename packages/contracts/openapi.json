@@ -3503,7 +3503,8 @@
           "rider_silent",
           "released_in_fault",
           "not_found_at_shop",
-          "shop_problem"
+          "shop_problem",
+          "refusal_in_doubt"
         ],
         "title": "ExceptionKind",
         "type": "string"
@@ -6937,7 +6938,8 @@
                 "enum": [
                   "NOT_ORDERED",
                   "DAMAGED",
-                  "CHANGED_MIND"
+                  "CHANGED_MIND",
+                  "NOT_SAID"
                 ],
                 "type": "string"
               },
@@ -9982,7 +9984,7 @@
           },
           "ruling": {
             "$ref": "#/components/schemas/Ruling",
-            "description": "accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide."
+            "description": "accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. A refusal in doubt is `resumed` when the recipient wants the parcel, and sent_back when it was true. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide."
           },
           "version": {
             "maximum": 2147483646.0,
@@ -23031,6 +23033,106 @@
         "summary": "Keep Place",
         "tags": [
           "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/refusal-denied": {
+      "post": {
+        "description": "The recipient says that they never refused the parcel. It goes nowhere until the task that\nthis answers with is `resumed` or `sent_back`. When it is on its way back already the task is\nmade all the same.",
+        "operationId": "deny_refusal_parcels__parcel_id__refusal_denied_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Deny Refusal",
+        "tags": [
+          "custody"
         ]
       }
     },

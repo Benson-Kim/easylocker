@@ -13,6 +13,8 @@ from app.features.custody.ports import (
 from app.features.devices.commands import DeviceLogs
 from app.shared.request_context import RequestContext
 
+DENIED = "DENIED"
+
 
 class Alerts:
     """Tells support about what will not settle by itself."""
@@ -117,6 +119,18 @@ class Alerts:
             self._exceptions.add(found)
         return found.id
 
+    def refusal_denied(self, parcel_id: UUID) -> UUID:
+        """One task for each parcel. The caller holds the parcel."""
+        kind, now = ExceptionKind.REFUSAL_IN_DOUBT, self._context.now()
+        found = self._exceptions.open_about_parcel(parcel_id, kind)
+        if found is None:
+            due_at = now + self._rules.at(now).answer_locked_within
+            found = CustodyException.open(
+                kind, now, parcel_id=parcel_id, detail=DENIED, due_at=due_at
+            )
+            self._exceptions.add(found)
+        return found.id
+
     def found_at_shop(self, parcel_id: UUID) -> None:
         found = self._exceptions.open_about_parcel(parcel_id, ExceptionKind.NOT_FOUND_AT_SHOP)
         if found is not None:
@@ -204,6 +218,8 @@ class Alerts:
             return False
         if found.kind is ExceptionKind.CODE_LOCKED:
             is_over = not self._watched.has_no_code(found.parcel_id)
+        elif found.kind is ExceptionKind.REFUSAL_IN_DOUBT:
+            is_over = found.detail != DENIED and not self._watched.refusal_in_doubt(found.parcel_id)
         else:
             is_over = self._watched.moved_since(found.parcel_id, found.created_at)
         if is_over:

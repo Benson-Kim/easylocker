@@ -196,7 +196,9 @@ def place_outages(uow: UnitOfWork, partners: ParcelPartners) -> PlaceOutages:
 
 
 def refused_parcel(uow: UnitOfWork, parcel_id: UUID) -> RefusedParcel | None:
-    return refused_notice(parcels(uow), parcel_id)
+    values = SqlSettingValues(uow.session)
+    stays = values.value(DELIVERY_REFUSED_GOES_BACK_MINUTES, uow.context.now())
+    return refused_notice(parcels(uow), parcel_id, timedelta(minutes=stays))
 
 
 def put_back_parcel(uow: UnitOfWork, parcel_id: UUID) -> PutBackParcel | None:

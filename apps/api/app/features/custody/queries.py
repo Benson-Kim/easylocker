@@ -307,6 +307,7 @@ def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -
         ExceptionKind.CODE_LOCKED.value,
         ExceptionKind.STANDING_STILL.value,
         ExceptionKind.NOT_FOUND_AT_SHOP.value,
+        ExceptionKind.REFUSAL_IN_DOUBT.value,
     )
     statement = select(row.id).where(row.status != "resolved", row.kind.in_(kinds))
     if after is not None:

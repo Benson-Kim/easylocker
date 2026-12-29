@@ -235,7 +235,76 @@
           "calls": 0,
           "has_number": true,
           "distance_m": 2000,
-          "accuracy_m": 20
+          "accuracy_m": 20,
+          "met": true
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["FAR"]
+      }
+    },
+    {
+      "name": "refused, from an app that cannot say how",
+      "input": {
+        "reason": "REFUSED",
+        "facts": null,
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["NOT_SAID"]
+      }
+    },
+    {
+      "name": "refused by a recipient that the rider neither met nor called",
+      "input": {
+        "reason": "REFUSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": 10,
+          "accuracy_m": 5,
+          "met": false
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "UNCLEAR",
+        "missing": ["CALLS"]
+      }
+    },
+    {
+      "name": "refused on the phone and far away",
+      "input": {
+        "reason": "REFUSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 2,
+          "has_number": true,
+          "distance_m": 2000,
+          "accuracy_m": 5,
+          "met": false
         },
         "said_paid": false,
         "terms": {

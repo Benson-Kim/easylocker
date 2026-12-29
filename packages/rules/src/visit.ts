@@ -21,6 +21,8 @@ export interface VisitFacts {
   readonly hasNumber: boolean;
   readonly distanceM: number | null;
   readonly accuracyM: number | null;
+  /** Asked for a refusal only: whether the recipient stood in front of the rider. */
+  readonly met?: boolean;
 }
 
 export interface VisitTerms {
@@ -59,7 +61,7 @@ export function judgeVisit(
   const missing: VisitMissing[] = [];
   if (reason === "PAYMENT_NOT_ANSWERED" && !saidPaid) missing.push("NO_CLAIM");
   if (facts !== null) missing.push(...missingFrom(reason, facts, terms));
-  else if (reason !== "REFUSED") missing.push("NOT_SAID");
+  else missing.push("NOT_SAID");
   return { part: missing.length > 0 ? "UNCLEAR" : "DONE", missing };
 }
 
@@ -67,6 +69,7 @@ function requireFacts(facts: VisitFacts) {
   requireInteger(facts.waitedMs);
   requireInteger(facts.calls);
   requireFlag(facts.hasNumber);
+  if (facts.met !== undefined) requireFlag(facts.met);
   for (const value of [facts.distanceM, facts.accuracyM]) {
     if (value !== null) requireInteger(value);
   }
@@ -83,6 +86,7 @@ function missingFrom(reason: VisitReason, facts: VisitFacts, terms: VisitTerms):
   const calls = asksForAll ? terms.calls : Math.min(1, terms.calls);
   const asksForCalls = asksForAll || reason === "CLOSED";
   if (asksForCalls && facts.hasNumber && facts.calls < calls) missing.push("CALLS");
+  if (reason === "REFUSED" && facts.met !== true && facts.calls < calls) missing.push("CALLS");
   if (reason !== "NOT_FOUND" && isFar(facts, terms)) missing.push("FAR");
   return missing;
 }

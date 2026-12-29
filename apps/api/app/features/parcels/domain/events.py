@@ -179,6 +179,11 @@ class RecipientRefusedParcel(ParcelEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class RefusalAnswered(ParcelEvent):
+    in_doubt: bool
+
+
+@dataclass(frozen=True, kw_only=True)
 class DeliveryAttemptFailed(ParcelEvent):
     """`uses_up_a_try` is false for a visit that was not the recipient's doing, and for one that
     came right after another."""

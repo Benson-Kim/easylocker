@@ -78,6 +78,14 @@ class ToldVisit:
     """The rider had handed the parcel on by then, as far as two clocks can say."""
 
 
+@dataclass(frozen=True)
+class Refused:
+    """counts is false when nobody was offering the parcel to its recipient."""
+
+    counts: bool
+    in_doubt: bool = False
+
+
 class LockedParcel(Protocol):
     """One parcel, held until the transaction ends. Each command saves and records itself."""
 
@@ -119,8 +127,18 @@ class LockedParcel(Protocol):
         releases nothing. made_at is the device's effective time. Harmless when it was said before
         or nothing is owed."""
 
-    def refused(self, reason: str, event_id: UUID) -> bool:
-        """The recipient does not want it. False when nobody was offering it to them."""
+    def refused(self, reason: str, event_id: UUID, visit: ToldVisit | None) -> Refused:
+        """The recipient does not want it. A rider's visit is written down in any case."""
+
+    def refusal_denied(self, case_id: UUID) -> None:
+        """The recipient says that they never refused it. Raises MovementRefusedError when it was
+        not refused. A parcel on its way back stays on it."""
+
+    def refusal_stands(self, case_id: UUID) -> None:
+        """A person found that it is true. Raises MovementRefusedError."""
+
+    def refusal_withdrawn(self, case_id: UUID) -> None:
+        """The recipient wants it after all. Raises MovementRefusedError."""
 
     def visit_failed(self, visit: ToldVisit) -> bool:
         """A rider who has the parcel, or had it, was at the door in vain. It is written down in
@@ -198,6 +216,9 @@ class Watched(Protocol):
     def longest_in(self, status: str) -> timedelta: ...
 
     def moved_since(self, parcel_id: UUID, moment: datetime) -> bool: ...
+
+    def refusal_in_doubt(self, parcel_id: UUID) -> bool:
+        """Whether a person still has to find out if the recipient refused it."""
 
     def has_no_code(self, parcel_id: UUID) -> bool:
         """The recipient's code was locked and nobody has made another."""

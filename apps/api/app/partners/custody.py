@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 from typing import NoReturn, Protocol, get_args
 from uuid import UUID, uuid4
 
@@ -12,6 +13,7 @@ from app.features.custody.ports import (
     ApplyFaultError,
     Evidence,
     MovementRefusedError,
+    Refused,
     ToldVisit,
 )
 from app.features.parcels.domain.custody_failures import StoreConflict, after_failure
@@ -26,6 +28,7 @@ from app.features.parcels.domain.facts import (
     DualApproval,
     FailedVisit,
     PaymentFacts,
+    RecipientConsent,
     Resumption,
 )
 from app.features.parcels.domain.money import Money
@@ -43,7 +46,7 @@ from app.partners.returns import where_it_is
 from app.shared.uow import UnitOfWork
 from easylocker_rules import CustodyEvent, Decision, Holder, ParcelSize
 from easylocker_rules import Parcel as RuleParcel
-from easylocker_rules.custody import LegKind
+from easylocker_rules.custody import TERMINAL_STATES, LegKind
 
 PLACES = ("LOCATION", "COMPARTMENT")
 NO_LONGER_EXPECTED = ("HANDOVER", "RETURN", "RETURN_HANDOVER", "TAKE_CUSTODY")
@@ -94,8 +97,9 @@ class RiderVisits(Protocol):
 
     def keep(
         self, visit: ToldVisit, before: ParcelRecord, after: ParcelRecord | None, *, said_paid: bool
-    ) -> None:
-        """after is None when the visit counts for nothing."""
+    ) -> bool:
+        """after is None when the visit counts for nothing. Whether the phone showed that the rider
+        was at the door and met or called the recipient."""
 
 
 class CompartmentSites(Protocol):
@@ -267,13 +271,52 @@ class ParcelInHand:
     def payment_claimed(self, event_id: UUID, made_at: datetime) -> None:
         self._facts.claims(self._uow).paid(UUID(self._parcel.id), event_id, made_at)
 
-    def refused(self, reason: str, event_id: UUID) -> bool:
+    def refused(self, reason: str, event_id: UUID, visit: ToldVisit | None) -> Refused:
+        now, before, in_doubt, late = self._uow.context.now(), self._parcel.record, False, False
+        if visit is not None:
+            said_paid = self._payments.claimed_before
+            kept = self._facts.kept_visits(self._uow)
+            in_doubt = not kept.keep(visit, before, None, said_paid=said_paid)
+            late = before.holder != Holder("RIDER", str(visit.rider_id))
+            if visit.after_hand_on:
+                return Refused(counts=False)
+        was = before.door_refusal
         try:
-            self._parcel.refuse(reason, self._uow.context.now())  # type: ignore[arg-type]
+            self._parcel.refuse(
+                reason,  # type: ignore[arg-type]
+                now,
+                in_doubt=in_doubt,
+                by_an_earlier_rider=late,
+            )
         except RefusedError:
-            return False
+            return Refused(counts=False)
+        if self._parcel.record.door_refusal is was:
+            return Refused(counts=True)
         self._record("parcel.refused", event_id)
-        return True
+        return Refused(counts=True, in_doubt=in_doubt)
+
+    def refusal_denied(self, case_id: UUID) -> None:
+        if self._parcel.record.door_refusal is None:
+            raise MovementRefusedError("NotRefused")
+        if self._parcel.record.route.open_return_leg is None:
+            self._answer_refusal(self._parcel.doubt_refusal, case_id)
+
+    def refusal_stands(self, case_id: UUID) -> None:
+        """Nothing is left to do when it is on its way back, or was delivered after all."""
+        record = self._parcel.record
+        if record.route.open_return_leg is None and record.status not in TERMINAL_STATES:
+            self._answer_refusal(self._parcel.uphold_refusal, case_id)
+
+    def refusal_withdrawn(self, case_id: UUID) -> None:
+        consent = RecipientConsent(str(case_id), self._uow.context.now())
+        self._answer_refusal(partial(self._parcel.accept_redelivery, consent), case_id)
+
+    def _answer_refusal(self, answer: Callable[[datetime], None], case_id: UUID) -> None:
+        try:
+            answer(self._uow.context.now())
+        except ParcelError as error:
+            _give_up(error)
+        self._record("parcel.refusal_answered", case_id)
 
     def visit_failed(self, visit: ToldVisit) -> bool:
         now, said_paid = self._uow.context.now(), self._payments.claimed_before

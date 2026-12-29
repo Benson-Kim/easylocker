@@ -441,7 +441,7 @@ def test_a_leg_named_by_the_event_is_the_one_that_ends_here(world):
 def test_a_refused_parcel_does_not_go_out_again(world):
     parcel = Parcel(world.record("IN_TRANSIT", world.door_destination, "assigned"))
     parcel.start_final_leg(world.now)
-    world.visit(parcel, "REFUSED")
+    parcel.refuse("NOT_SAID", world.now)
     parcel.pull_events()
     later = world.now + HOUR
     refuses(parcel, errors.RecipientRefusedError, lambda: parcel.start_final_leg(later))
@@ -459,7 +459,7 @@ def test_a_refused_parcel_does_not_go_out_again(world):
 
 def test_a_refusal_is_not_forgotten_when_nobody_opens_the_next_day(world):
     parcel = Parcel(world.record("IN_TRANSIT", world.door_destination, "assigned"))
-    world.visit(parcel, "REFUSED")
+    parcel.refuse("NOT_SAID", world.now)
     world.visit(parcel, "NOT_ANSWERING", world.now + 24 * HOUR)
     assert parcel.record.door_refusal is not None
 
@@ -469,7 +469,6 @@ def test_a_refusal_is_not_forgotten_when_nobody_opens_the_next_day(world):
     [
         ("NOT_ANSWERING", False, 1, 0),
         ("CLOSED", True, 1, 0),
-        ("REFUSED", False, 1, 0),
         ("UNSAFE", False, 0, 1),
         ("PAYMENT_NOT_ANSWERED", True, 0, 1),
         ("PAYMENT_NOT_ANSWERED", False, 1, 0),
@@ -496,7 +495,7 @@ def test_one_doorstep_is_one_visit_however_often_it_is_recorded(world):
 def test_a_visit_told_late_counts_and_moves_nothing(world):
     parcel = Parcel(world.record("AT_HUB", world.door_destination))
     rules = VisitRules(3, 4 * HOUR)
-    late = FailedVisit("REFUSED", world.now - 20 * HOUR)
+    late = FailedVisit("CLOSED", world.now - 20 * HOUR)
     parcel.record_late_visit(FailedVisit("NOT_ANSWERING", world.now), rules, world.now)
     parcel.record_late_visit(late, rules, world.now)
     parcel.record_late_visit(replace(late, with_another=True), rules, world.now)
@@ -563,7 +562,7 @@ def test_a_parcel_left_at_a_shop_near_the_door_can_be_collected_there(world):
 
 def test_a_redirect_clears_the_refusal(world):
     parcel = Parcel(world.record("OUT_FOR_DELIVERY", route="assigned"))
-    world.visit(parcel, "REFUSED")
+    parcel.refuse("NOT_SAID", world.now)
     other_door = Destination("DOOR", address_id="address-2")
     consent = RecipientConsent("consent-1", world.now)
     stale = RecipientConsent("consent-0", world.now - HOUR)

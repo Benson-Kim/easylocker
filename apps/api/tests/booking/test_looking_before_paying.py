@@ -91,7 +91,7 @@ def test_a_shop_that_lies_about_a_refusal_does_not_stop_the_buyer(trip) -> None:
     assert trip.road.status(parcel) == "DELIVERED"
 
 
-def test_a_refusal_at_a_door_is_no_failed_visit_and_stays_with_the_rider(trip) -> None:
+def test_a_refusal_at_a_door_without_a_word_on_how_waits_for_a_person_with_the_rider(trip) -> None:
     parcel = trip.at_hub(trip.book_to_door())
     trip.rider.take(parcel, trip.hub_desk.holder)
     trip.rider.sync()
@@ -101,7 +101,7 @@ def test_a_refusal_at_a_door_is_no_failed_visit_and_stays_with_the_rider(trip) -
     shown = seen(trip, parcel)
     assert (shown["status"], shown["failed_attempts"]) == ("IN_TRANSIT", 0)
     trip.clock.advance(timedelta(minutes=60))
-    assert send_back(trip) == 1
+    assert send_back(trip) == 0
 
 
 def test_a_refusal_on_the_road_to_a_shop_counts_for_nothing(trip, query) -> None:

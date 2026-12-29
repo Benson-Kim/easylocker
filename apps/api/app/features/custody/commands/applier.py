@@ -48,6 +48,7 @@ from easylocker_rules import Device as RuleDevice
 from easylocker_rules.custody import TERMINAL_STATES
 
 KnownDevices = Callable[[UUID], Device]
+REFUSED = "REFUSED"
 NOT_COUNTED: Mapping[str, ServerFlag] = MappingProxyType(
     {
         PAYMENT_CLAIMED: "CLAIM_NOT_COUNTED",
@@ -408,7 +409,7 @@ class Applier:
         is_claim = heard.kind == PAYMENT_CLAIMED
         in_vain = NOT_COUNTED[heard.kind]
         ended = parcel is not None and parcel.for_rule().state in TERMINAL_STATES
-        is_visit = heard.kind == ATTEMPT_FAILED
+        is_visit = heard.kind in (ATTEMPT_FAILED, RECIPIENT_REFUSED)
         counts = parcel is not None and not ended and _speaks_for(device, parcel.holder)
         counts = counts or (is_visit and self._rode_with_it(device, parcel_id))
         decision = Decision("APPLY")
@@ -416,12 +417,7 @@ class Applier:
         if parcel is not None and counts and is_claim:
             parcel.payment_claimed(stored.id, at)
         elif parcel is not None and counts:
-            reason = heard.fields["reason"]
-            if heard.kind == RECIPIENT_REFUSED:
-                happened = parcel.refused(reason, stored.id)
-            else:
-                happened = parcel.visit_failed(self._told_visit(device, stored, heard, at, parcel))
-            if not happened:
+            if not self._heard_at_the_door(device, stored, heard, at, parcel):
                 waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))
         elif ended or is_over:
             waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))
@@ -431,6 +427,39 @@ class Applier:
             waiting.decided(decision, self._context.now(), parcel_known=parcel is not None)
         )
         return decision.outcome != "PENDING"
+
+    def _heard_at_the_door(
+        self,
+        device: Device,
+        stored: StoredEvent,
+        heard: Observation,
+        at: datetime,
+        parcel: LockedParcel,
+    ) -> bool:
+        """Whether it counts. An earlier app writes a refusal down as a failed visit."""
+        reason = heard.fields["reason"]
+        visit = self._told_visit(device, stored, heard, at, parcel)
+        if heard.kind == ATTEMPT_FAILED and reason != REFUSED:
+            return parcel.visit_failed(visit)
+        said = "NOT_SAID" if heard.kind == ATTEMPT_FAILED else reason
+        by_rider = device.owner.user_id is not None
+        refused = parcel.refused(
+            said, stored.id, replace(visit, reason=REFUSED) if by_rider else None
+        )
+        if refused.in_doubt:
+            now = self._context.now()
+            self._tools.exceptions.add(
+                CustodyException.open(
+                    ExceptionKind.REFUSAL_IN_DOUBT,
+                    now,
+                    parcel_id=UUID(heard.fields["parcel_id"]),
+                    device_id=device.id,
+                    device_event_ids=(stored.id,),
+                    detail="NOT_SHOWN",
+                    due_at=now + self._tools.rules.at(now).decide_within,
+                )
+            )
+        return refused.counts
 
     def _rode_with_it(self, device: Device, parcel_id: UUID) -> bool:
         rider = device.owner.user_id

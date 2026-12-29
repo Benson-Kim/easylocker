@@ -1,3 +1,4 @@
+from datetime import timedelta
 from uuid import UUID
 
 from app.features.parcels.commands.journal import ParcelJournal
@@ -42,7 +43,7 @@ class SendingRefusedBack:
         if parcel is None or parcel.record.route.open_return_leg is not None:
             return False
         refusal = parcel.record.door_refusal
-        if refusal is None or refusal.reason is None:
+        if refusal is None or refusal.reason is None or refusal.in_doubt:
             return False
         if self._payments.waits_for_answer(parcel_id):
             return False
@@ -56,7 +57,9 @@ class SendingRefusedBack:
         return True
 
 
-def refused_notice(parcels: ParcelRepository, parcel_id: UUID) -> RefusedParcel | None:
+def refused_notice(
+    parcels: ParcelRepository, parcel_id: UUID, stays: timedelta
+) -> RefusedParcel | None:
     """None once the recipient took it after all, or agreed to another place."""
     parcel = parcels.get_for_custody(parcel_id)
     refusal = parcel.record.door_refusal if parcel else None
@@ -69,6 +72,9 @@ def refused_notice(parcels: ParcelRepository, parcel_id: UUID) -> RefusedParcel 
         record.tracking_number.value,
         Secret(record.recipient.phone.e164),
         refusal.reason,
+        in_doubt=refusal.in_doubt,
+        until=refusal.refused_at + stays,
+        at_a_door=record.destination.kind == "DOOR",
     )
 
 

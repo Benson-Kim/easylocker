@@ -32,6 +32,7 @@ class ExceptionKind(str, Enum):
     RELEASED_IN_FAULT = "released_in_fault"
     NOT_FOUND_AT_SHOP = "not_found_at_shop"
     SHOP_PROBLEM = "shop_problem"
+    REFUSAL_IN_DOUBT = "refusal_in_doubt"
 
 
 CONFLICTS = frozenset(
@@ -178,6 +179,6 @@ class CustodyException:
 def _ways_to_end(kind: ExceptionKind) -> tuple[Ruling, ...]:
     if kind in CONFLICTS:
         return Ruling.ACCEPTED, Ruling.REJECTED
-    if kind is ExceptionKind.PUT_BACK:
+    if kind in (ExceptionKind.PUT_BACK, ExceptionKind.REFUSAL_IN_DOUBT):
         return Ruling.RESUMED, Ruling.SENT_BACK
     return (Ruling.NOTED,)

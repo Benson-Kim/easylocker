@@ -137,6 +137,7 @@ class RequestReturnHandler:
             destination_unavailable=card is not None and not card.accepts_parcels,
             uncounted_visits=record.uncounted_visits,
             by_our_staff=by_staff,
+            refusal_in_doubt=record.door_refusal is not None and record.door_refusal.in_doubt,
         )
 
 

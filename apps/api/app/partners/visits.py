@@ -31,16 +31,17 @@ class KeptVisits:
 
     def keep(
         self, visit: ToldVisit, before: ParcelRecord, after: ParcelRecord | None, *, said_paid: bool
-    ) -> None:
+    ) -> bool:
         if visit.rider_id is None:
-            return
+            return False
         whose = Whose(
             UUID(before.id),
             UUID(before.seller_organisation_id),
             visit.rider_id,
             visit.organisation_id,
         )
-        self._recording.record(
+        door = self._meant_for(before)
+        kept = self._recording.record(
             MadeVisit(
                 visit.event_id,
                 whose,
@@ -48,10 +49,12 @@ class KeptVisits:
                 _tries(before, after),
                 said_paid,
                 seen_at=_seen_at(visit.position),
-                meant_for=self._meant_for(before),
+                meant_for=door,
                 after_hand_on=visit.after_hand_on,
             )
         )
+        nobody_could_measure = door is None
+        return kept.shows_who_was_there and (nobody_could_measure or visit.position is not None)
 
     def _meant_for(self, record: ParcelRecord) -> Place | None:
         place = record.destination.place
@@ -123,6 +126,7 @@ def _stop(visit: ToldVisit) -> Stop:
             has_number=told["has_number"],
             distance_m=told["distance_to_place_m"],
             accuracy_m=position.accuracy_m if position else None,
+            met=told.get("met", False),
         ),
         calls=tuple(told["calls"]),
         evidence=tuple(told["evidence_refs"]),

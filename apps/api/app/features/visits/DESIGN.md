@@ -26,7 +26,7 @@ A rider was at a door and nobody took the parcel. This feature keeps what their 
 
 ## Tries of the recipient
 
-The parcel decides (`Parcel.record_failed_attempt`, `record_late_visit`). Here is only what came of it: `USED`, `KEPT`, `SAME_VISIT`, `NOT_COUNTED`, `GIVEN_BACK`.
+The parcel decides (`Parcel.record_failed_attempt`, `record_late_visit`). Here is only what came of it: `USED`, `KEPT`, `SAME_VISIT`, `NOT_COUNTED`, `GIVEN_BACK`. A refusal is no try, so it is `NOT_COUNTED`, and it is paid all the same. It arrives as `RECIPIENT_REFUSED` with a `visit` that also says whether they met.
 
 ## Is it paid
 
@@ -38,7 +38,7 @@ The parcel decides (`Parcel.record_failed_attempt`, `record_late_visit`). Here i
 | `NOT_ANSWERING` | They waited `visits.wait_minutes` (8), called `visits.calls` (3) times if they had a number, and were near |
 | `NOT_FOUND` | They called as often, if they had a number. Far from the map pin is no fault: that is what not found means |
 | `CLOSED` | They called once, if they had a number, and were near |
-| `REFUSED` | They were near |
+| `REFUSED` | They were near, and met the recipient or called them once |
 | `PAYMENT_NOT_ANSWERED` | The buyer had said that they paid, and the rider waited `pay_on_delivery.wait_or_leave_minutes` (15) |
 | `LEFT_EARLY` | Never |
 

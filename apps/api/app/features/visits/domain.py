@@ -216,6 +216,11 @@ class Visit:
         self.version += 1
         self.updated_at = now
 
+    @property
+    def shows_who_was_there(self) -> bool:
+        """What is only a question of pay is left out."""
+        return not set(self.missing) - {ONE_STOP}
+
     def snapshot(self) -> dict[str, Any]:
         """For the audit trail, without what somebody typed."""
         return {

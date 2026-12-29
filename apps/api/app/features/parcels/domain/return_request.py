@@ -18,6 +18,7 @@ class ReturnGrounds:
     destination_unavailable: bool
     uncounted_visits: int = 0
     by_our_staff: bool = False
+    refusal_in_doubt: bool = False
 
     def reason(self) -> ReturnReason | None:
         """None when nothing justifies one yet. `Parcel.plan_return` still checks its guards."""
@@ -25,6 +26,8 @@ class ReturnGrounds:
             return None
         if self.status == "IN_CUSTODY":
             return "RECLAIMED_BY_SELLER"
+        if self.refusal_in_doubt:
+            return None
         if self.status == "EXPIRED":
             return "REFUSED_BY_RECIPIENT" if self.refused_at_door else "UNCLAIMED"
         if self.status == "RETURNING":

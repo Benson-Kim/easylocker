@@ -330,7 +330,8 @@ export type ExceptionKind =
   | "rider_silent"
   | "released_in_fault"
   | "not_found_at_shop"
-  | "shop_problem";
+  | "shop_problem"
+  | "refusal_in_doubt";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -3268,7 +3269,12 @@ export interface ParcelView {
   price: PriceView;
   recipient: RecipientOnParcel;
   /** Refusal Reason */
-  refusal_reason: "NOT_ORDERED" | "DAMAGED" | "CHANGED_MIND" | null;
+  refusal_reason:
+    | "NOT_ORDERED"
+    | "DAMAGED"
+    | "CHANGED_MIND"
+    | "NOT_SAID"
+    | null;
   /**
    * Refused At
    * The recipient did not take it. With a reason, it goes back by itself.
@@ -4451,7 +4457,7 @@ export interface Resolution {
    * @pattern \S
    */
   resolution: string;
-  /** accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide. */
+  /** accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. A refusal in doubt is `resumed` when the recipient wants the parcel, and sent_back when it was true. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide. */
   ruling: Ruling;
   /**
    * Version
@@ -8978,6 +8984,41 @@ export namespace Parcels {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PlaceView;
+  }
+
+  /**
+   * @description The recipient says that they never refused the parcel. It goes nowhere until the task that this answers with is `resumed` or `sent_back`. When it is on its way back already the task is made all the same.
+   * @tags custody
+   * @name DenyRefusalParcelsParcelIdRefusalDeniedPost
+   * @summary Deny Refusal
+   * @request POST:/parcels/{parcel_id}/refusal-denied
+   * @secure
+   */
+  export namespace DenyRefusalParcelsParcelIdRefusalDeniedPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ExceptionView;
   }
 
   /**
