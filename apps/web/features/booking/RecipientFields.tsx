@@ -9,6 +9,7 @@ import { Field } from "../../components/Field";
 import { PartFailed } from "../../components/PartFailed";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { formatPhone, phoneInField } from "../../lib/format/phone";
+import { holdsPhone } from "../../lib/format/phonesInText";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -227,6 +228,7 @@ export function RecipientFields({ workflow, port, access }: RecipientSectionProp
             label={t(label)}
             hint={"hint" in rest ? t(rest.hint) : undefined}
             problem={problem && t(problem)}
+            warning={name === "name" && holdsPhone(form.name) ? t("field.holdsPhone") : null}
             {...("longest" in rest ? { limit: { value: form[name], longest: rest.longest } } : {})}
           >
             {(control) => (

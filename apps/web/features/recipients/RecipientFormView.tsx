@@ -16,6 +16,7 @@ import { DialogActions } from "../../components/DialogActions";
 import { ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { WriteProblem } from "../../components/WriteProblem";
 import { phoneInField } from "../../lib/format/phone";
+import { holdsPhone } from "../../lib/format/phonesInText";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { LONGEST } from "../../lib/format/limits";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
@@ -65,6 +66,7 @@ function Inputs({ workflow }: { workflow: Workflow }) {
             label={t(label)}
             hint={"hint" in rest ? t(rest.hint) : undefined}
             problem={problem && t(problem)}
+            warning={name === "name" && holdsPhone(form.name) ? t("field.holdsPhone") : null}
             {...("longest" in rest ? { limit: { value: form[name], longest: rest.longest } } : {})}
           >
             {(control) => (
@@ -91,6 +93,7 @@ function Inputs({ workflow }: { workflow: Workflow }) {
               label={t(label)}
               hint={"hint" in rest ? t(rest.hint) : undefined}
               problem={problem && t(problem)}
+              warning={holdsPhone(form[name]) ? t("field.holdsPhone") : null}
               limit={{ value: form[name], longest }}
             >
               {(control) => (

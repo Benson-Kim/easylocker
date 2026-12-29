@@ -1,8 +1,13 @@
-.problem {
+.problem,
+.warning {
   display: flex;
   align-items: flex-start;
   gap: var(--el-space-xs);
   color: var(--el-tone-failed-text);
+}
+
+.warning {
+  color: var(--el-tone-attention-text);
 }
 
 .icon {

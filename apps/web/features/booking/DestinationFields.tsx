@@ -7,6 +7,7 @@ import { Choice } from "../../components/Choice";
 import { Field } from "../../components/Field";
 import { ProblemText } from "../../components/ProblemText";
 import { LONGEST } from "../../lib/format/limits";
+import { holdsPhone } from "../../lib/format/phonesInText";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
 import { CollectionAddressFields } from "./CollectionAddressFields";
@@ -40,6 +41,7 @@ function DoorFields({ workflow, areaList }: { workflow: BookingWorkflow; areaLis
         label={t(label)}
         hint={hint && t(hint)}
         problem={problem && t(problem)}
+        warning={holdsPhone(form[name]) ? t("field.holdsPhone") : null}
         limit={{ value: form[name], longest }}
       >
         {(control) => (

@@ -1,4 +1,5 @@
 import { sizeWords, weightWords } from "../../lib/format/parcel";
+import { withoutPhones } from "../../lib/format/phonesInText";
 import { formatTrackingNumber } from "../../lib/format/values";
 import type { Translator } from "../../lib/i18n/translate";
 import type { LabelParcel } from "./port";
@@ -32,27 +33,6 @@ export function crowding({ recipient, destination }: LabelWords): "long" | "long
   return length > LONG ? "long" : null;
 }
 
-const BETWEEN = "[\\s().-]*";
-/** Kenyan numbers however they are written, and any other with its country in front. */
-const PHONE = new RegExp(
-  [
-    `[(+]*(?<!\\d)(?:254|0)${BETWEEN}[17](?:${BETWEEN}\\d){8}`,
-    "(?<!\\d)[17]\\d{8}(?!\\d)",
-    "\\+\\d(?:[\\s().-]*\\d){8,}",
-  ].join("|"),
-  "g",
-);
-
-/**
- * People type phone numbers into names and addresses. The end of the buyer's number opens a parcel
- * together with the number printed here, so none of it goes on a label, not even one digit.
- */
-const withoutPhones = (text: string) =>
-  text
-    .replace(PHONE, " ")
-    .replace(/\s+(?=[\s,]|$)/g, "")
-    .trim();
-
 /** Not a name by itself: "Mama Njeri" is not looked for under "Mama". */
 const TITLES = new Set(
   (
@@ -80,6 +60,10 @@ const kinds = {
   LOCKER: "destination.locker",
 } as const;
 
+/**
+ * People type phone numbers into names and addresses. The end of the buyer's number opens a parcel
+ * together with the number printed here, so none of it goes on a label, not even one digit.
+ */
 export function labelWords(parcel: LabelParcel, { t }: Pick<Translator, "t">): LabelWords {
   const { trackingNumber, recipientName, destination, size } = parcel;
   return {

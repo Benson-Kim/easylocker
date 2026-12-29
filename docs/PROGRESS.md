@@ -77,3 +77,4 @@ One line per finished prompt.
 - Buyers ask for more time to collect on their page (2026-12-29), with words for each reason why there is none, and nothing there promises that a shop looks at an ID, because it does not see the name yet.
 - Buyers see what they pay the seller, where once the parcel is in front of them, and what the seller answered, and can say that they paid (2026-12-29). The pages take our phone number and the names our messages come from from the server; without a number no page offers a call.
 - A tick in the booking form asks us not to name the goods, and says who still learns it (2026-12-29). The buyer's pages then say “a parcel” and “the seller”, and one press sends the code that shows both. No page offers a call while there is no number, and none offers a report before that works.
+- Sellers are warned while they type a phone number into a name or an address, and a label drops the number together with the words that led to it (2026-12-29).

@@ -328,6 +328,20 @@ describe("the browser's own Back and Forward", () => {
     expect(port.book.mock.calls[0]?.[0].isDiscreet).toBe(true);
   });
 
+  test("warn while a phone number is typed into an address, and still go on", async () => {
+    open(draftOf(doorForm));
+    const warned = () => screen.queryAllByText(/There is a phone number in this/).length;
+    expect(warned()).toBe(0);
+    const box = field("Address");
+    fireEvent.change(box, { target: { value: "Blue gate, call 0712 000 41" } });
+    expect(warned()).toBe(0);
+    fireEvent.change(box, { target: { value: "Blue gate, call 0712 000 419" } });
+    expect(warned()).toBe(1);
+    expect(box.getAttribute("aria-invalid")).toBeNull();
+    expect(box.getAttribute("aria-describedby")).toContain("warning");
+    await toReview();
+  });
+
   test("lead from the review back to the form on a wide screen", async () => {
     open();
     await toReview();
