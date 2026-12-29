@@ -137,7 +137,7 @@ describe("somebody says that what we wrote down is wrong", () => {
     expect(
       screen.getByRole("heading", { name: "They say that they never had this parcel" }),
     ).toBeTruthy();
-    expect(screen.getByText("Paul Gitonga, Ruth Wambui")).toBeTruthy();
+    expect(await screen.findByText("Paul Gitonga, Ruth Wambui")).toBeTruthy();
     expect(screen.getByText("Mary read it to me")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Someone else has it" }).getAttribute("href")).toBe(
       "/parcels/parcel/correct",
@@ -161,7 +161,7 @@ describe("somebody says that what we wrote down is wrong", () => {
 
   test("a colleague who sent it back is not taken for somebody with parcels", async () => {
     await open(denied);
-    expect(screen.getByText("The seller asked for it")).toBeTruthy();
+    expect(await screen.findByText("The seller asked for it")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "List their parcels" })).toBeNull();
   });
 });

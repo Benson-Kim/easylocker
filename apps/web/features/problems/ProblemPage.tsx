@@ -8,6 +8,7 @@ import {
   TeamOutlined,
 } from "@ant-design/icons";
 import { Button } from "antd";
+import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
@@ -40,7 +41,6 @@ import { approvalHref, deviceHref } from "../../lib/navigation/staffPaths";
 import "../../lib/i18n/calls";
 import { DeviceTag } from "../devices/DeviceTag";
 import { TheirParcels, WhomToCall } from "./CallThem";
-import { Objection } from "./Objection";
 import {
   comparedSides,
   gapView,
@@ -54,6 +54,9 @@ import {
   waysToEnd,
 } from "./model";
 import type { ProblemDetails, ProblemsPort, Ruling, Step } from "./port";
+
+/** Kept out of the first download, because few problems are about what our staff wrote. */
+const Objection = dynamic(() => import("./Objection").then((one) => one.Objection));
 
 export interface ProblemPageProps {
   port: ProblemsPort;
@@ -645,7 +648,7 @@ function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; ste
             <TheirParcels port={port} personId={personId} />
           ) : null}
           <Settled problem={problem} />
-          <Objection problem={problem} />
+          {objection ? <Objection problem={problem} /> : null}
           {personId || objection ? null : <Evidence problem={problem} />}
           {isGap(problem) && isOpen ? <Gap problem={problem} steps={steps} /> : null}
           {canDecide && isOwn ? <OffWhy>{t("problem.own")}</OffWhy> : null}
