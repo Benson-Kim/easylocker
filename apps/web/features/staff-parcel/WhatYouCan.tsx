@@ -15,7 +15,7 @@ import type { Decision } from "../../components/staff/useDecision";
 import { useKept } from "../../components/staff/useKept";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { correctHref, riderHref } from "../../lib/navigation/staffPaths";
-import { canGiveToRider, correctableTo, isUnderWay } from "../holders/model";
+import { canGiveToRider, correctableTo, isUnderWay, isWaiting } from "../holders/model";
 import { canTakeIn, isGoingBack } from "./model";
 import {
   type ParcelStory,
@@ -58,7 +58,7 @@ export function WhatYouCan({ story, sendBack, onTakeIn }: WhatYouCanProps) {
   const isPlanned = isGoingBack(story);
   const whyNotBack =
     mayReturn && !canSendBack && (isPlanned || isUnderWay(parcel))
-      ? t(isPlanned ? "sendBack.planned" : "sendBack.notYet")
+      ? t(isPlanned ? "sendBack.planned" : isWaiting(parcel) ? "sendBack.waits" : "sendBack.notYet")
       : null;
   if (!canCorrect && !canSendBack && !canGive && !canAskCare && !whyNotBack) return null;
   return (

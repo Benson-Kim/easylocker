@@ -34,6 +34,10 @@ const CARRIED = new Set([
 ]);
 export const canGiveToRider = ({ status }: ParcelDetails) => CARRIED.has(status);
 
+/** At the shop or in the locker where its recipient collects it. */
+export const isWaiting = ({ status }: ParcelDetails) =>
+  status === "AT_POINT" || status === "IN_LOCKER";
+
 /** On its way, so that somebody may well ask why it cannot go back. */
 const UNDER_WAY = new Set(["IN_TRANSIT", "OUT_FOR_DELIVERY", "AT_HUB", "AT_POINT", "IN_LOCKER"]);
 export const isUnderWay = ({ status }: ParcelDetails) => UNDER_WAY.has(status);

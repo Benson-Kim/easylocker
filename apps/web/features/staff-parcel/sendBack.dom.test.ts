@@ -82,6 +82,9 @@ describe("sending a parcel back", () => {
   test("says why it is not possible yet, or that it goes back already", async () => {
     await open(story);
     expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+    expect(screen.getByText(/^It waits for the recipient now/)).toBeTruthy();
+    cleanup();
+    await open({ ...story, parcel: { ...parcel, status: "AT_HUB" } });
     expect(screen.getByText(/^It cannot go back yet/)).toBeTruthy();
     cleanup();
     const items = [{ ...code, purpose: "return" } as const];

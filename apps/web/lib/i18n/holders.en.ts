@@ -109,6 +109,8 @@ export const holdersEn = {
   "sendBack.done.ask": "Ask operations to give it to a rider.",
   "sendBack.notYet":
     "It cannot go back yet. That is possible once the recipient refused it, the tries are used up, the time to collect is over, or the place takes no parcels any more.",
+  "sendBack.waits":
+    "It waits for the recipient now. It can go back once their time to collect is over, also when the place closes.",
   "sendBack.planned": "It goes back to the seller already.",
   "staff.refused.holder_is_right.title": "The record says that already",
   "staff.refused.holder_is_right.body": "Nothing changed. The parcel is recorded there now.",

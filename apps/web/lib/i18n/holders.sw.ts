@@ -109,6 +109,8 @@ export const holdersSw: Record<keyof typeof holdersEn, string> = {
   "sendBack.done.ask": "Waombe uendeshaji wampe mwendeshaji.",
   "sendBack.notYet":
     "Bado hakiwezi kurudi. Inawezekana mpokeaji akikikataa, majaribio yakiisha, muda wa kukichukua ukipita, au kituo kikiacha kupokea vifurushi.",
+  "sendBack.waits":
+    "Sasa kinamsubiri mpokeaji. Kinaweza kurudi muda wake wa kukichukua ukiisha, hata kituo kikifungwa.",
   "sendBack.planned": "Tayari kinarudi kwa muuzaji.",
   "staff.refused.holder_is_right.title": "Rekodi tayari inasema hivyo",
   "staff.refused.holder_is_right.body": "Hakuna kilichobadilika. Kifurushi kimerekodiwa huko sasa.",
