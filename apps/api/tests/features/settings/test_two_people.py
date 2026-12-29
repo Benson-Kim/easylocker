@@ -29,6 +29,7 @@ NEW = {
     "messages.closed_days": "12-25 12-26 12-27",
     "pickup.more_time_times": 3,
     "pickup.more_time_hours": 48,
+    "recipients.number_wait_minutes": 60,
 }
 
 

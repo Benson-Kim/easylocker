@@ -447,15 +447,15 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         ),
         Kind.NUMBER_WILL_CHANGE: _t(
             [
-                "{shop}: we were asked to send the code for parcel {parcel} to another phone.",
+                "{shop}: another phone will get the code of parcel {parcel}.",
                 Piece(" Not you? Call {help} before {until}.", only_with="help"),
-                Piece(" Not you? Tell {shop} before {until}.", only_without="help"),
+                Piece(" Not you? Tell the seller before {until}.", only_without="help"),
                 Piece(" Your code has stopped.", 1),
             ],
             [
-                "{shop}: tumeombwa kutuma msimbo wa kifurushi {parcel} kwa simu nyingine.",
-                Piece(" Si wewe? Piga {help} kabla ya {until}.", only_with="help"),
-                Piece(" Si wewe? Mwambie {shop} kabla ya {until}.", only_without="help"),
+                "{shop}: simu nyingine itapata msimbo wa kifurushi {parcel}.",
+                Piece(" Si wewe? Piga {help} hadi {until}.", only_with="help"),
+                Piece(" Si wewe? Ambia muuzaji kabla ya {until}.", only_without="help"),
                 Piece(" Msimbo wako umesimama.", 1),
             ],
         ),

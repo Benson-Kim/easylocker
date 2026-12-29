@@ -150,6 +150,7 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
         "locations.interim_activation",
         "pricing.currency",
         "pricing.quote_valid_minutes",
+        "recipients.number_wait_minutes",
         "sellers.max_declared_value",
         "sellers.parcels_per_day",
         "sellers.staffed_first_parcels",

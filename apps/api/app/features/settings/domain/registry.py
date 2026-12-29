@@ -69,7 +69,8 @@ class SettingKey(Generic[T]):
         """These say when a second person is needed, how hard a code is to guess, who may come in
         and how much they see. Others move money or say how much is paid for a lost parcel, and
         when somebody looks for a parcel or a rider that is not heard of, or hears that one is late.
-        One is the number that worried people call. Whoever could change one alone could take
+        One is the number that worried people call, and one how long a recipient has to object
+        before another phone gets their code. Whoever could change one alone could take
         something and see to it that nobody asks."""
         return self.name.startswith(TWO_PEOPLE_DECIDE)
 

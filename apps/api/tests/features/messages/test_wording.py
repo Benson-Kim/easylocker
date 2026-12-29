@@ -151,6 +151,22 @@ def test_the_code_at_the_shop_keeps_what_matters_with_the_longest_names(language
         assert needed in text
 
 
+@pytest.mark.parametrize("help_line", ["0712345678", None])
+@pytest.mark.parametrize("language", list(Language))
+def test_a_changed_number_always_says_that_we_send_no_payment_links(language, help_line) -> None:
+    usual = {**LONGEST, "help": help_line}
+    unwarned = [replace(NUMBERS[0], is_warned=False)]
+    for numbers in (NEW[:1], unwarned):
+        text = render(Kind.NUMBER_WILL_CHANGE, language, usual, NAIROBI, numbers).text
+        assert parts_of(text) == 1
+        for needed in (
+            NO_LINKS[language],
+            "18:30",
+            help_line or {"en": "seller", "sw": "muuzaji"}[language],
+        ):
+            assert needed in text
+
+
 @pytest.mark.parametrize("language", list(Language))
 def test_a_new_code_names_the_place_and_the_last_day_with_the_longest_names(language) -> None:
     text = render(Kind.CODE_REPLACED, language, LONGEST, NAIROBI, NUMBERS[:1]).text
