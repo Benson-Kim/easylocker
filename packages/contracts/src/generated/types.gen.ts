@@ -6131,7 +6131,6 @@ export interface StepView {
     | "WITH_RIDER"
     | "TRIED"
     | "REFUSED"
-    | "REFUSAL_CHECKED"
     | "WANTED_AFTER_ALL"
     | "HANDED_OVER"
     | "REPORTED"
