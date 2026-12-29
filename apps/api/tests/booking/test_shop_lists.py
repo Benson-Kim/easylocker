@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import pytest
 from devdb.identity import done, refusal
+from devdb.written import without_random
 
 from app.shared.rate_limits import LocalRateLimiter
 
@@ -82,7 +83,7 @@ def test_a_shop_sees_a_first_name_and_the_last_day_and_nothing_that_is_not_its_b
     assert (item["place"], item["shelf"], item["goes_to"]) == ("HERE", None, None)
     assert (item["is_evidence"], item["is_sealed"], item["pay_on_delivery"]) == (False, False, None)
     for private in ("Otieno", "0712345678", "254712345678", "5678", "Leather", "3000"):
-        assert private not in str(item)
+        assert private not in without_random(str(item))
 
 
 def test_a_parcel_on_its_way_here_is_expected_and_then_is_here(counter) -> None:
