@@ -1,8 +1,10 @@
 """No seller books without having agreed to the text in force, and nobody can say later that it
 was another one."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from hashlib import sha256
+from threading import Barrier
 from uuid import uuid4
 
 import pytest
@@ -122,6 +124,72 @@ def test_one_writes_and_another_publishes_exactly_that(market, texts) -> None:
         assert texts.write(person=person).status_code == 403
         assert texts.step("publish", published, person).status_code == 403
     done(support.get(f"/terms/{published['id']}"))
+
+
+def at_once(*steps):
+    together = Barrier(len(steps))
+
+    def one(step):
+        together.wait()
+        return step()
+
+    with ThreadPoolExecutor(len(steps)) as pool:
+        return list(pool.map(one, steps))
+
+
+def numbers(query):
+    found = query("SELECT number FROM terms WHERE status = 'published' ORDER BY number")
+    return [number for (number,) in found]
+
+
+def test_two_who_write_or_publish_at_once_make_one_text(market, texts, query) -> None:
+    third = market.service.join(market.admin, "operations")
+    written = at_once(texts.write, lambda: texts.write("Another", third))
+    assert sorted(answer.status_code for answer in written) == [201, 409]
+    [draft] = [done(answer) for answer in written if answer.is_success]
+    done(texts.step("withdraw", draft))
+
+    draft = done(texts.write())
+    published = at_once(
+        lambda: texts.step("publish", draft), lambda: texts.step("publish", draft, third)
+    )
+    assert sorted(answer.status_code for answer in published) == [200, 409]
+    assert numbers(query) == [1]
+
+
+def test_two_drafts_published_at_the_same_moment_do_not_both_wait(market, texts, query) -> None:
+    """The second one can be written only once the first is no draft any more, so it follows as
+    closely as it can."""
+    third = market.service.join(market.admin, "operations")
+    texts.published()
+    draft = done(texts.write("The first"))
+
+    def write_and_publish():
+        while not (written := texts.write("The second", third)).is_success:
+            assert refusal(written) == (409, "draft_exists")
+        return texts.step("publish", done(written), texts.first)
+
+    first, second = at_once(lambda: texts.step("publish", draft), write_and_publish)
+    done(first)
+    assert refusal(second) == (409, "terms_coming")
+    assert numbers(query) == [1, 2]
+
+
+def test_a_draft_is_nobodys_business_and_words_stay_words(market, texts) -> None:
+    seller, words = market.seller(), "<script>alert(1)</script>\n<b>& more</b>"
+    draft = done(texts.write(words))
+    client = market.service.client
+    for _ in range(2):
+        assert refusal(texts.agree(seller, draft))[0] == 404
+        for path in (f"/terms/published/{draft['id']}", "/terms/in-force", "/terms/coming"):
+            assert client.get(path).status_code == 404
+        assert seller.get(f"/terms/{draft['id']}").status_code == 403
+    published = done(texts.step("publish", draft))
+    shown = client.get("/terms/in-force")
+    assert shown.json()["text"] == words
+    assert shown.headers["content-type"].startswith("application/json")
+    assert shown.headers["x-content-type-options"] == "nosniff"
+    done(texts.agree(seller, published))
 
 
 def test_new_terms_are_told_first_and_stop_nothing_on_its_way(market, texts, query) -> None:
