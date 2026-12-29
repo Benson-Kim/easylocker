@@ -112,8 +112,8 @@ export function parcelFrom(answer: ParcelAnswer): Parcel {
     isCodeLocked: answer.is_code_locked,
     refusal: answer.refusal && {
       at: Date.parse(answer.refusal.at),
-      isTheirs: answer.refusal.by_themselves,
-      isInDoubt: false,
+      kind: answer.refusal.by_themselves ? "yours" : "told",
+      objectUntil: null,
       mayDeny: false,
     },
     hasReport: false,

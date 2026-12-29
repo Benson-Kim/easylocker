@@ -590,6 +590,13 @@ describe("deciding with the phone", () => {
   });
 });
 
+test("what was refused at the shop still lies there", async () => {
+  const refusal = { at: waiting.as_of, by_themselves: true };
+  const { html } = await see("parcel", { status: "EXPIRED", refusal });
+  expect(html).toContain("Collect it at");
+  expect(html).not.toContain("Going to");
+});
+
 describe("the badge and the title say the same", () => {
   const badgeIn = (html: string) =>
     /<span class="tag[^"]*"[^>]*>(?:<svg.*?<\/svg>)?(.*?)<\/span>/s.exec(html)?.[1];

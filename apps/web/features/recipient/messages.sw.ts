@@ -133,7 +133,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
     "Hili linaamua kuhusu kifurushi, kwa hivyo tarakimu 4 za mwisho hazitoshi: watu wengine wanaweza kuzijua. Ikiwa SMS inaweza kufika kwenye simu ya kifurushi hiki, tarakimu 6 ziko njiani sasa. Tunauliza hivi mara moja kwa kila simu.",
   "proof.open.why":
     "Kama nambari ya kifurushi ni sahihi, SMS yenye tarakimu 6 iko njiani kwenda kwenye simu ya kifurushi. Itafungua kifurushi chako hapa.",
-  "proof.code": 'Tarakimu 6 baada ya neno "andika" kwenye SMS yetu',
+  "proof.code": "Tarakimu 6 kutoka kwenye SMS yetu mpya zaidi",
   "proof.hint": "Zinatumika dakika 10. Huu si msimbo unaotoa dukani.",
   "proof.missing": "Andika tarakimu 6 kutoka kwenye SMS yetu.",
   "proof.noMatch.one":
@@ -225,11 +225,20 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "parcel.refused.yours": "Umekataa kifurushi hiki",
   "parcel.refused.yours.lead": "Ulisema hivyo hapa **{when}**. Kinarudi kwa {seller}.",
   "parcel.refused.yours.body":
-    "Umebadilisha nia? Msimbo wako unafanya kazi hadi kiondoke. Si wewe? Tupigie sasa.",
+    "Kinaondoka mara tu mtu anapoweza kukichukua. Kabla hakijaondoka, msimbo wako bado unafanya kazi. Baada ya hapo haiwezi kubatilishwa. Si wewe? Tupigie sasa.",
   "parcel.refused.doubt": "Tunaangalia kama ulikataa kifurushi hiki",
   "parcel.refused.doubt.lead": "Iliandikwa **{when}**.",
   "parcel.refused.doubt.body":
     "Kinabaki kilipo hadi mtu achunguze. Hakirudi kwa {seller} kabla ya hapo. Msimbo wako bado unafanya kazi.",
+  "parcel.refused.told.until":
+    "Si kweli? Sema kabla ya **{until}**. Hadi hapo hakiendi popote, na msimbo wako bado unafanya kazi. Baada ya hapo kinarudi kwa {seller}.",
+  "parcel.refused.denied": "Umesema hukukikataa. Tunaangalia",
+  "parcel.refused.denied.lead": "Mtu alikuwa ameiandika **{when}**.",
+  "parcel.refused.denied.body":
+    "Kinabaki kilipo hadi mtu achunguze, na hakirudi kwa {seller} kabla ya hapo. Msimbo wako bado unafanya kazi, kwa hivyo unaweza kukichukua.",
+  "parcel.refused.upheld": "Tumeangalia: kifurushi hiki kilikataliwa",
+  "parcel.refused.upheld.lead": "Iliandikwa **{when}**. Kinarudi kwa {seller}.",
+  "parcel.refused.upheld.body": "Unaona tofauti? Tupigie kabla hakijaondoka.",
   "parcel.refused.deny": "Sikukikataa",
   "parcel.unknown.title": "Tunaangalia kifurushi chako kiko wapi",
   "parcel.unknown.lead": "Tutakutumia SMS mara tu tutakapojua.",
@@ -273,6 +282,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
     "Kinarudi kwa {seller}. Ukiwa bado unakitaka, tupigie simu kabla hakijaondoka.",
   "parcel.returning.title": "Kifurushi chako kinarudi kwa {seller}",
   "parcel.returning.lead": "Hakikuchukuliwa kufikia {day}.",
+  "parcel.returning.refused": "Kilikataliwa {when}, kwa tulivyoambiwa. Si wewe? Tupigie simu.",
   "parcel.returned.title": "Kifurushi chako kimerudi kwa {seller}",
   "parcel.returned.lead": "Walikipokea {when}.",
   "parcel.back.ask": "Bado unakitaka? Mwombe {seller} akitume tena, kwa njia ile ile uliyoagiza.",
@@ -315,7 +325,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "history.WITH_RIDER": "Kimeondoka na rider",
   "history.TRIED": "Tulijaribu kukifikisha",
   "history.REFUSED": "Imeandikwa kwamba hakitakiwi",
-  "history.REFUSAL_CHECKED": "Kukataliwa kulichunguzwa",
+  "history.REFUSAL_DENIED": "Umesema hukukikataa",
+  "history.REFUSAL_TRUE": "Tumeangalia: kilikataliwa",
   "history.WANTED_AFTER_ALL": "Unakitaka baada ya yote",
   "history.HANDED_OVER": "Kilikabidhiwa kwa msimbo wako",
   "history.REPORTED": "Uliripoti tatizo",
@@ -467,14 +478,14 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "refuse.no": "Kiache. Nakitaka",
   "refuse.home": "Ni cha mtu wa nyumbani kwako? Muulize kwanza.",
   "refuse.titleShop": "Hutaki kifurushi hiki?",
-  "refuse.warningShop": "Kitarudi kwa muuzaji",
+  "refuse.warningShop": "Haiwezi kubatilishwa kikishaondoka dukani",
   "refuse.warningShop.body":
-    "Kinaweza kuondoka ndani ya saa moja. Hadi hapo, msimbo wako bado unafanya kazi. Hudaiwi chochote na sisi. Ulishalipa {seller}? Malizana nao kwanza.",
+    "Kinarudi kwa {seller} mara tu mtu anapoweza kukichukua, na inaweza kuwa hivi karibuni. Hudaiwi chochote na sisi. Ulishalipa {seller}? Malizana nao kwanza.",
   "refuse.notOrdered": "Sikukiagiza. Kirudisheni",
   "refuse.changedMind": "Sikitaki tena. Kirudisheni",
   "refuse.doneShop": "Umekikataa. Kinarudi kwa muuzaji",
   "refuse.doneShop.body":
-    "Umekataa kifurushi {number} kutoka {seller} {when}. Umebadilisha nia? Msimbo wako unafanya kazi hadi kiondoke dukani.",
+    "Umekataa kifurushi {number} kutoka {seller} {when}. Umebadilisha nia? Msimbo wako unafanya kazi hadi kiondoke dukani tu. Baada ya hapo haiwezi kubatilishwa.",
   "refuse.done": "Umekikataa. Hakitatumwa",
   "refuse.done.body":
     "Ulikataa kifurushi {number} kutoka {seller} {when}. Tumewaambia. Hudaiwi chochote.",

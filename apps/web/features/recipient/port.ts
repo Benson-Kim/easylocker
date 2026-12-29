@@ -70,7 +70,8 @@ export type HistoryKind =
   | "WITH_RIDER"
   | "TRIED"
   | "REFUSED"
-  | "REFUSAL_CHECKED"
+  | "REFUSAL_DENIED"
+  | "REFUSAL_TRUE"
   | "WANTED_AFTER_ALL"
   | "HANDED_OVER"
   | "REPORTED"
@@ -135,10 +136,14 @@ export interface Parcel {
   /** It is not wanted, by what was said. It says more than the status does. */
   refusal: {
     at: number;
-    /** They said so here. Else whoever holds the parcel wrote it. */
-    isTheirs: boolean;
-    /** They denied it, or nobody could show it. It goes nowhere until a person knows. */
-    isInDoubt: boolean;
+    /**
+     * `told`: whoever holds the parcel wrote it. `yours`: they said so here.
+     * `doubt`: nobody could show it. `denied`: they said that it is not so. Both wait for a person.
+     * `upheld`: a person found out that it is so.
+     */
+    kind: "told" | "yours" | "doubt" | "denied" | "upheld";
+    /** Until then it goes nowhere, as our SMS promised. Null when no such moment was said. */
+    objectUntil: number | null;
     mayDeny: boolean;
   } | null;
   hasReport: boolean;

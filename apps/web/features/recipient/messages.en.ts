@@ -129,7 +129,7 @@ export const messagesEn = {
     "This decides about the parcel, so the last 4 digits are not enough: other people may know them. If an SMS can reach the phone of this parcel, it has 6 digits on its way there now. We ask this once on each phone.",
   "proof.open.why":
     "If this parcel number is right, an SMS with 6 digits is on its way to the phone the parcel was sent to. It opens your parcel here.",
-  "proof.code": 'The 6 digits after the word "type" in our SMS',
+  "proof.code": "The 6 digits from our newest SMS",
   "proof.hint": "They work for 10 minutes. This is not the code you give at the shop.",
   "proof.missing": "Write the 6 digits from our SMS.",
   "proof.noMatch.one": "These digits did not work. You can try 1 more time. Use the newest SMS.",
@@ -216,11 +216,20 @@ export const messagesEn = {
   "parcel.refused.yours": "You refused this parcel",
   "parcel.refused.yours.lead": "You said so here at **{when}**. It goes back to {seller}.",
   "parcel.refused.yours.body":
-    "Changed your mind? Your code works until it leaves. Was it not you? Call us now.",
+    "It leaves as soon as somebody can take it. Until it has left, your code still works. After that this cannot be undone. Was it not you? Call us now.",
   "parcel.refused.doubt": "We are checking whether you refused this parcel",
   "parcel.refused.doubt.lead": "It was written down at **{when}**.",
   "parcel.refused.doubt.body":
     "It stays where it is until a person has found out. It does not go back to {seller} before that. Your code still works.",
+  "parcel.refused.told.until":
+    "Is that wrong? Say so before **{until}**. Until then it goes nowhere, and your code still works. After that it goes back to {seller}.",
+  "parcel.refused.denied": "You said that you did not refuse it. We are checking",
+  "parcel.refused.denied.lead": "Somebody had written it down at **{when}**.",
+  "parcel.refused.denied.body":
+    "It stays where it is until a person has found out, and does not go back to {seller} before that. Your code still works, so you can collect it.",
+  "parcel.refused.upheld": "We checked: this parcel was refused",
+  "parcel.refused.upheld.lead": "It was written down at **{when}**. It goes back to {seller}.",
+  "parcel.refused.upheld.body": "Do you see it differently? Call us before it leaves.",
   "parcel.refused.deny": "I did not refuse it",
   "parcel.unknown.title": "We are checking where your parcel is",
   "parcel.unknown.lead": "We will SMS you as soon as we know.",
@@ -263,6 +272,8 @@ export const messagesEn = {
     "It goes back to {seller}. If you still want it, call us before it leaves.",
   "parcel.returning.title": "Your parcel is going back to {seller}",
   "parcel.returning.lead": "It was not collected by {day}.",
+  "parcel.returning.refused":
+    "It was refused on {when}, by what we were told. Was that not you? Call us.",
   "parcel.returned.title": "Your parcel is back with {seller}",
   "parcel.returned.lead": "They got it on {when}.",
   "parcel.back.ask":
@@ -306,7 +317,8 @@ export const messagesEn = {
   "history.WITH_RIDER": "Left with a rider",
   "history.TRIED": "Tried to deliver",
   "history.REFUSED": "Written down as not wanted",
-  "history.REFUSAL_CHECKED": "The refusal was looked into",
+  "history.REFUSAL_DENIED": "You said that you did not refuse it",
+  "history.REFUSAL_TRUE": "We checked: it was refused",
   "history.WANTED_AFTER_ALL": "You want it after all",
   "history.HANDED_OVER": "Handed over with your code",
   "history.REPORTED": "You reported a problem",
@@ -454,14 +466,14 @@ export const messagesEn = {
   "refuse.no": "Keep it. I want it",
   "refuse.home": "Is it for someone in your home? Ask them first.",
   "refuse.titleShop": "You do not want this parcel?",
-  "refuse.warningShop": "It will go back to the seller",
+  "refuse.warningShop": "This cannot be undone once it has left the shop",
   "refuse.warningShop.body":
-    "It can leave within the hour. Until it does, your code still works. You owe us nothing. Did you pay {seller} already? Settle that with them first.",
+    "It goes back to {seller} as soon as somebody can take it, and that can be soon. You owe us nothing. Did you pay {seller} already? Settle that with them first.",
   "refuse.notOrdered": "I did not order it. Send it back",
   "refuse.changedMind": "I do not want it any more. Send it back",
   "refuse.doneShop": "Refused. It goes back to the seller",
   "refuse.doneShop.body":
-    "You refused parcel {number} from {seller} at {when}. Changed your mind? Your code works until it leaves the shop.",
+    "You refused parcel {number} from {seller} at {when}. Changed your mind? Your code works only until it leaves the shop. After that this cannot be undone.",
   "refuse.done": "Refused. It will not be sent",
   "refuse.done.body":
     "You refused parcel {number} from {seller} at {when}. We have told them. You owe nothing.",

@@ -1,4 +1,4 @@
-import type { Preferences, RecipientPort, Reporting, Standing } from "../../recipient/port";
+import type { Parcel, Preferences, RecipientPort, Reporting, Standing } from "../../recipient/port";
 import { LARGEST_PHOTO_BYTES } from "../../recipient/photos";
 import { RecipientFailure } from "../../recipient/port";
 import type { PageId, Step, View } from "../../recipient/view";
@@ -119,6 +119,16 @@ const stranger = (progress: "moving" | "waiting" | "ended"): Sample => ({
   reads: { glimpse: { asOf: at("12-31 14:05"), progress } },
 });
 
+const refusal = (
+  kind: NonNullable<Parcel["refusal"]>["kind"],
+  objectUntil: number | null = null,
+) => ({
+  at: at("12-31 13:40"),
+  kind,
+  objectUntil,
+  mayDeny: kind === "told",
+});
+
 const parcels: Record<StatesOf<"parcel">, Sample> = {
   atShop: { reads: { parcel: parcel() } },
   booked: { reads: { parcel: booked }, writes: { acceptParcel: () => "right" } },
@@ -187,7 +197,7 @@ const parcels: Record<StatesOf<"parcel">, Sample> = {
     reads: {
       parcel: parcel({
         status: "EXPIRED",
-        refusal: { at: at("12-31 13:40"), isTheirs: false, isInDoubt: false, mayDeny: true },
+        refusal: refusal("told", at("12-31 14:40")),
         history: [been.refused, been.shop, been.left],
       }),
     },
@@ -197,7 +207,7 @@ const parcels: Record<StatesOf<"parcel">, Sample> = {
     reads: {
       parcel: parcel({
         status: "EXPIRED",
-        refusal: { at: at("12-31 13:40"), isTheirs: true, isInDoubt: false, mayDeny: false },
+        refusal: refusal("yours"),
         history: [been.refused, been.shop, been.left],
       }),
     },
@@ -205,9 +215,34 @@ const parcels: Record<StatesOf<"parcel">, Sample> = {
   refusalChecked: {
     reads: {
       parcel: doorParcel({
-        refusal: { at: at("12-31 13:40"), isTheirs: false, isInDoubt: true, mayDeny: false },
+        refusal: refusal("doubt"),
       }),
     },
+  },
+  refusalDenied: {
+    reads: {
+      parcel: parcel({
+        status: "EXPIRED",
+        refusal: refusal("denied"),
+        history: [been.denied, been.refused, been.shop],
+      }),
+    },
+  },
+  refusalTrue: {
+    reads: {
+      parcel: parcel({
+        status: "EXPIRED",
+        refusal: refusal("upheld"),
+        history: [been.wasTrue, been.denied, been.refused, been.shop],
+      }),
+    },
+  },
+  refusedReturning: later("01-05 11:30", {
+    status: "RETURNING",
+    history: [been.leftForSeller, been.refused, been.shop],
+  }),
+  wantedAfterAll: {
+    reads: { parcel: parcel({ history: [been.wanted, been.denied, been.refused, been.shop] }) },
   },
   shopOut: { leads: { collect: "outOfUse" }, reads: { parcel: parcel({ isShopOut: true }) } },
   stands: {

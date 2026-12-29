@@ -750,3 +750,75 @@ test("no script and no font is fetched, and no page stores anything in the brows
   expect(read("shrink.ts")).not.toMatch(/localStorage|sessionStorage|indexedDB|cookie|fetch\(/);
   expect(read("enhance.ts")).not.toMatch(/localStorage|sessionStorage|indexedDB|cookie|fetch\(/);
 });
+
+describe("a refusal somebody wrote down", () => {
+  const written = (more: Partial<NonNullable<Parcel["refusal"]>> = {}) => ({
+    at: at("2025-12-31T13:40"),
+    kind: "told" as const,
+    objectUntil: at("2025-12-31T14:40"),
+    mayDeny: true,
+    ...more,
+  });
+  const show = async (more: Partial<Parcel>, port: Partial<RecipientPort> = {}, fields?: object) =>
+    open("parcel", {
+      port: as("owner", { parcel: async () => parcel({ status: "EXPIRED", ...more }), ...port }),
+      ...(fields ? { fields: fields as Record<string, string> } : {}),
+    });
+
+  test("can be denied, and until when is said", async () => {
+    const denyRefusal = vi.fn(async () => undefined);
+    const { html } = await show({ refusal: written() });
+    expect(words(html)).toContain("Say so before 14:40");
+    expect(html).toContain('value="deny"');
+    const { answer } = await show(
+      { refusal: written() },
+      { denyRefusal },
+      { do: "deny", key: "k1" },
+    );
+    expect(answer.status).toBe(303);
+    expect(denyRefusal).toHaveBeenCalledExactlyOnceWith("k1");
+  });
+
+  test("no moment that is over is named", async () => {
+    const { html } = await show({ refusal: written({ objectUntil: at("2025-12-31T14:00") }) });
+    expect(words(html)).not.toContain("14:00");
+    expect(words(html)).toContain("Your code still works until the parcel leaves");
+  });
+
+  test.each([
+    ["denied", "You said that you did not refuse it. We are checking", "Being checked"],
+    ["doubt", "We are checking whether you refused this parcel", "Being checked"],
+    ["upheld", "We checked: this parcel was refused", "Refused"],
+    ["yours", "You refused this parcel", "Refused"],
+  ] as const)(
+    "%s has a title and a badge that agree, and nothing to deny",
+    async (kind, title, badge) => {
+      const { html } = await show({ refusal: written({ kind, objectUntil: null }) });
+      expect(words(html)).toContain(title);
+      expect(words(html)).toContain(badge);
+      expect(words(html)).not.toContain("Expired");
+      expect(html).not.toContain('value="deny"');
+    },
+  );
+
+  test("their own says that it cannot be undone once it left", async () => {
+    const { html } = await show({ refusal: written({ kind: "yours", objectUntil: null }) });
+    expect(words(html)).toContain("After that this cannot be undone");
+  });
+
+  test("on its way back the page still says why, and whom to call", async () => {
+    const refusedAt = {
+      kind: "REFUSED",
+      at: at("2025-12-31T13:40"),
+      town: null,
+      place: null,
+    } as const;
+    const { html } = await show({
+      status: "RETURNING",
+      collectBy: null,
+      history: [{ ...refusedAt, isBeingConfirmed: false }],
+    });
+    expect(words(html)).toContain("It was refused on");
+    expect(html).toContain("tel:");
+  });
+});

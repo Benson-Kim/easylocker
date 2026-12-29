@@ -80,6 +80,8 @@ function missedWords({ missed }: Parcel): RecipientKey {
   return `parcel.missed.${missed?.reason ?? "NO_ANSWER"}`;
 }
 
+const WAITS_FOR_US = ["doubt", "denied"];
+
 /**
  * Whoever holds it can have made it up, so this person hears of it and how to stop it. What was
  * said decides what is shown here, whatever state the parcel is in.
@@ -87,16 +89,25 @@ function missedWords({ missed }: Parcel): RecipientKey {
 function refused(refusal: NonNullable<Parcel["refusal"]>, parcel: Parcel, view: View): Told {
   const { words, now } = view;
   const { t, runs } = words;
-  const { at, isTheirs, isInDoubt, mayDeny } = refusal;
+  const { at, kind, objectUntil, mayDeny } = refusal;
   const { seller } = parcel;
-  const which = isInDoubt ? "doubt" : isTheirs ? "yours" : "told";
+  const until = objectUntil !== null && objectUntil > now ? words.recent(objectUntil, now) : null;
+  const isDated = kind === "told" && until !== null;
   return {
-    title: t(`parcel.refused.${which}`),
-    lead: runs(`parcel.refused.${which}.lead`, { when: words.recent(at, now), seller }),
+    title: t(`parcel.refused.${kind}`),
+    lead: runs(`parcel.refused.${kind}.lead`, { when: words.recent(at, now), seller }),
     next: (
       <>
-        <p>{t(`parcel.refused.${which}.body`, { seller })}</p>
-        {mayDeny && !isTheirs && !isInDoubt ? (
+        <p>
+          <Rich
+            runs={
+              isDated
+                ? runs("parcel.refused.told.until", { until, seller })
+                : runs(`parcel.refused.${kind}.body`, { seller })
+            }
+          />
+        </p>
+        {mayDeny && kind === "told" ? (
           <Ask view={view}>
             <Actions>
               <Press action="deny" look="main">
@@ -106,7 +117,7 @@ function refused(refusal: NonNullable<Parcel["refusal"]>, parcel: Parcel, view: 
             </Actions>
           </Ask>
         ) : (
-          <CallUs words={words} />
+          <CallUs words={words} {...(WAITS_FOR_US.includes(kind) ? { look: "plain" } : {})} />
         )}
       </>
     ),
@@ -116,7 +127,7 @@ function refused(refusal: NonNullable<Parcel["refusal"]>, parcel: Parcel, view: 
 /** The badge never says less than the title: a place that fell silent is only where it was. */
 function badge({ status, refusal, shopSilentSince }: Parcel): readonly [Look, RecipientKey] {
   if (refusal !== null) {
-    return refusal.isInDoubt
+    return WAITS_FOR_US.includes(refusal.kind)
       ? [statusTag("UNKNOWN"), "status.refusalInDoubt"]
       : [{ tone: "attention", icon: "stop" }, "status.refused"];
   }
@@ -360,6 +371,7 @@ export function tell(parcel: Parcel, view: View): Told {
   const { t, runs } = words;
   const { seller, collectBy } = parcel;
   const shop = shopOf(parcel);
+  const wasRefused = lastStep(parcel, "REFUSED");
   if (parcel.refusal !== null) return refused(parcel.refusal, parcel, view);
   switch (knownStatus(parcel.status)) {
     case "BOOKED":
@@ -417,7 +429,17 @@ export function tell(parcel: Parcel, view: View): Told {
         ...(collectBy !== null && collectBy < now
           ? { lead: runs("parcel.returning.lead", { day: words.day(collectBy) }) }
           : {}),
-        next: <p>{t("parcel.back.ask", { seller })}</p>,
+        next: (
+          <>
+            {wasRefused ? (
+              <>
+                <p>{t("parcel.returning.refused", { when: words.moment(wasRefused.at) })}</p>
+                <CallUs words={words} look="plain" />
+              </>
+            ) : null}
+            <p>{t("parcel.back.ask", { seller })}</p>
+          </>
+        ),
       };
     case "RETURNED": {
       const step = lastStep(parcel, "BACK_WITH_SELLER");
@@ -517,7 +539,9 @@ function About({ parcel, view }: { parcel: Parcel; view: View }) {
   const { words, now } = view;
   const { t } = words;
   const { destination, toPay, saidPaid, seller } = parcel;
-  const isThere = parcel.status === "AT_POINT";
+  // Refused at the shop it is written down as expired, and still lies there.
+  const wasThere = parcel.refusal !== null && parcel.status === "EXPIRED";
+  const isThere = parcel.status === "AT_POINT" || wasThere;
   const shop = isUnderway(parcel) && destination?.kind === "shop" ? destination : null;
   const door = isUnderway(parcel) && destination?.kind === "door" ? destination.address : null;
   return (
