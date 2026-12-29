@@ -5,7 +5,7 @@ import { GrantVault } from "./grantVault";
 import { LeftBehind } from "./leftBehind";
 import type { Pairing } from "./pairing";
 import type { Clock, DurableStore, RandomSource, SyncTransport, Timer } from "./ports";
-import { readState } from "./records";
+import { serverReads } from "./records";
 import { type FieldRecord, type RecordableKind, Recorder } from "./recorder";
 import { DEFAULT_SETTINGS, type FieldSettings } from "./settings";
 import { StatusFeed } from "./statusFeed";
@@ -39,7 +39,7 @@ export class FieldCore {
   static async open(options: FieldCoreOptions): Promise<FieldCore> {
     const { store, clock, transport, timer, random, settings = DEFAULT_SETTINGS } = options;
     const { deviceId, signer, verifierKey, platform } = options.pairing;
-    const log = await EventLog.open({ deviceId, signer, store, clock });
+    const log = await EventLog.open({ deviceId, signer, store, clock, random });
     const grants = new GrantVault({ deviceId, platform, store });
     const status = new StatusFeed({ store, clock, health: log.health, caps: settings.caps });
     await status.refresh();
@@ -70,15 +70,8 @@ export class FieldCore {
     return newId(this.random);
   }
 
-  /**
-   * Whether the server said in its last answer that it can read this newer form. An earlier server
-   * would set it aside for good, so without a word from it the older form is written.
-   */
-  async serverReads(form: string): Promise<boolean> {
-    const said = await this.store.transaction((tx) =>
-      readState<{ readonly forms: readonly string[] }>(tx, "server_reads"),
-    );
-    return said?.forms.includes(form) ?? false;
+  serverReads(form: string): Promise<boolean> {
+    return this.store.transaction((tx) => serverReads(tx, form));
   }
 
   async record<Kind extends RecordableKind>(entry: FieldRecord<Kind>): Promise<DeviceEvent> {

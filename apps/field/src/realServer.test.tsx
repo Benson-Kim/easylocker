@@ -30,6 +30,7 @@ interface Shown {
     readonly waited_ms: number | null;
     readonly calls: number | null;
     readonly left_because: string | null;
+    readonly accuracy_m: number | null;
   }[];
 }
 
@@ -158,6 +159,10 @@ test.skipIf(isMissing)(
     expect(await seen(parcel)).toMatchObject([
       { reason: "LEFT_EARLY", left_because: "RAIN", waited_ms: 2 * MINUTE, pay: "NOT_DUE" },
     ]);
+    const spot = await world.phone.position.read();
+    expect((await seen(parcel))[0]?.accuracy_m).toBe(spot?.accuracy_m);
+    const { rows } = await step<{ rows: readonly (readonly string[])[] }>("events");
+    expect(JSON.stringify(rows)).not.toContain(String(spot?.lat_e7));
 
     await pass(30);
     app = await atTheDoor();

@@ -68,6 +68,10 @@ export type StopReason = (typeof REASONS_OF_A_STOP)[number];
 /** Written only for a server that says it can read `visit`. */
 export const WHOLE_STOP = "ATTEMPT_FAILED.visit";
 
+/** A server that names it reads a hash in place of the exact position, which then lies beside. */
+export const SIGNS_HASH = "position_hash";
+
+/** What the app says. The log takes the position apart from it before it signs. */
 export interface Payloads {
   COLLECT: Movement;
   TRANSFER: Movement;

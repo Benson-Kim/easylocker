@@ -1,6 +1,14 @@
 import { ALGORITHMS, isPublicKeyText } from "./crypto";
 import { OfflineError } from "./errors";
-import type { Clock, DurableStore, PublicKey, RecordTransaction, Signer } from "./ports";
+import type {
+  Clock,
+  DurableStore,
+  PublicKey,
+  RandomSource,
+  RecordTransaction,
+  Signer,
+} from "./ports";
+import { asStored, forgetEverySpot, keepSpot, readSpot, takeApart } from "./positions";
 import { countLeft, setAside } from "./leftBehind";
 import {
   emptyOut,
@@ -11,6 +19,7 @@ import {
   readState,
   removeState,
   sequenceKey,
+  serverReads,
   writeState,
 } from "./records";
 import { signedProperly } from "./signing";
@@ -25,6 +34,7 @@ import {
   parseEvent,
   signEvent,
 } from "./wire/deviceEvent";
+import { SIGNS_HASH } from "./wire/payloads";
 
 const STORED_EVENT_DOMAIN = "easylocker-field/stored-event/v1";
 
@@ -111,6 +121,7 @@ export interface EventLogOptions {
   readonly signer: Signer;
   readonly store: DurableStore;
   readonly clock: Clock;
+  readonly random: RandomSource;
 }
 
 /** Exactly how many hand-overs the caller accepts to lose. */
@@ -158,6 +169,7 @@ export async function createLog(tx: RecordTransaction, identity: LogIdentity): P
     await setAside(tx, log, EVENTS);
   }
   for (const collection of [EVENTS, EVENT_KEYS, GRANTS]) await emptyOut(tx, collection);
+  await forgetEverySpot(tx);
   for (const name of ["anchor", "grant_feed", "last_sync"] as const) await removeState(tx, name);
   await writeState(tx, "log", identity);
   await writeState(tx, "head", START);
@@ -211,15 +223,21 @@ export class EventLog {
     this.requireSound();
     const existing = await this.findByKey(tx, draft.idempotencyKey);
     if (existing !== null) {
-      if (isSameRecord(existing, draft)) return existing;
+      const spot = await readSpot(tx, existing.sequence);
+      const payload = asStored(draft.payload, existing.payload, spot);
+      if (isSameRecord(existing, { ...draft, payload })) return existing;
       throw new OfflineError("KEY_REUSED", "this idempotency key belongs to another record");
     }
     await requireMayRecord(tx);
     const head = await readHead(tx);
-    const event = await this.nextEvent(head, draft);
+    const { payload, spot } = (await serverReads(tx, SIGNS_HASH))
+      ? takeApart(draft.payload, this.options.random)
+      : { payload: draft.payload, spot: null };
+    const event = await this.nextEvent(head, { ...draft, payload });
     const key = sequenceKey(event.sequence);
     await tx.insert(EVENTS, key, storedForm(event));
     await tx.insert(EVENT_KEYS, event.idempotency_key, key);
+    if (spot !== null) await keepSpot(tx, event.sequence, spot);
     await writeState(tx, "head", {
       sequence: event.sequence,
       hash: eventHash(event),

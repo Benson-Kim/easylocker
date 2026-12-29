@@ -6,6 +6,8 @@ export const EVENT_KEYS = "event_keys";
 export const GRANTS = "grants";
 /** What a device with a lost key signed and the server has not got yet. */
 export const LEFT_EVENTS = "left_events";
+/** Exact positions of events the server has not got yet. */
+export const POSITIONS = "positions";
 const STATE = "state";
 
 export type StateName =
@@ -41,6 +43,15 @@ export async function emptyOut(tx: RecordTransaction, collection: string): Promi
 
 export function removeState(tx: RecordTransaction, name: StateName): Promise<void> {
   return tx.delete(STATE, name);
+}
+
+/**
+ * Whether the server said in its last answer that it can read this newer form. An earlier server
+ * would set it aside for good, so without a word from it the older form is written.
+ */
+export async function serverReads(tx: RecordTransaction, form: string): Promise<boolean> {
+  const said = await readState<{ readonly forms: readonly string[] }>(tx, "server_reads");
+  return said?.forms.includes(form) ?? false;
 }
 
 /** Pads so that text order is number order for every safe integer. */

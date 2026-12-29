@@ -132,3 +132,19 @@ test("two positions close together are one visit when no job says where the parc
   const next = await visits.arrive("b", { ...seen, arrivedAtMs: MINUTE, position: near }, "two");
   expect(next.id).toBe("one");
 });
+
+test("the phone keeps no position of a visit that is long over", async () => {
+  const { disk, visits } = visitsOn();
+  await visits.arrive("a", { ...seen, position: GATE }, "one");
+  await visits.leave("a", 9 * MINUTE);
+  await visits.arrive("b", { ...seen, arrivedAtMs: 10 * MINUTE }, "two");
+  const kept = async () => {
+    const all = await new AppRecords(new MemoryStore(disk)).within((tx) =>
+      tx.list("app_visits", { limit: 10 }),
+    );
+    return all.filter(({ value }) => value.includes("12676000")).length;
+  };
+  expect(await kept()).toBe(1);
+  await visits.arrive("c", { ...seen, arrivedAtMs: 60 * MINUTE }, "three");
+  expect(await kept()).toBe(0);
+});

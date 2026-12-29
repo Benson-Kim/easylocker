@@ -7,7 +7,7 @@ import { afterAll, describe, expect, test } from "vitest";
 import { signerOf } from "../crypto";
 import { createLog, EventLog } from "../eventLog";
 import type { DurableStore, RecordTransaction } from "../ports";
-import { FakeClock, seedOf } from "../testing/fakes";
+import { CountingRandom, FakeClock, seedOf } from "../testing/fakes";
 import { MemoryDisk, MemoryStore } from "../testing/memoryStore";
 import { openNodeConnection } from "../testing/nodeSqlite";
 import { type SqlConnection, SqlError, SqliteRecordStore } from "./sqliteRecordStore";
@@ -118,7 +118,12 @@ describe.each(kinds)("the %s store", (_, make) => {
 test("an event log on SQLite is whole after it is opened again", async () => {
   const path = newPath();
   const signer = signerOf("ed25519", seedOf(5));
-  const options = { deviceId: "device-1", signer, clock: new FakeClock() };
+  const options = {
+    deviceId: "device-1",
+    signer,
+    clock: new FakeClock(),
+    random: new CountingRandom(),
+  };
   const store = await SqliteRecordStore.open(connect(path), null);
   await store.transaction((tx) =>
     createLog(tx, { deviceId: "device-1", publicKey: signer.publicKey }),

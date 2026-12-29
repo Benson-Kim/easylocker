@@ -79,6 +79,9 @@ export class Visits {
         leftAtMs: null,
       };
       await tx.put("app_visits", parcelId, JSON.stringify(visit));
+      for (const other of others.filter((one) => isOver(one, seen.arrivedAtMs))) {
+        await tx.put("app_visits", other.parcelId, JSON.stringify({ ...other, position: null }));
+      }
       return visit;
     });
   }
@@ -130,6 +133,10 @@ export class Visits {
     });
   }
 }
+
+/** Then where it was matters to nobody on this phone. What was recorded has it already. */
+const isOver = ({ leftAtMs, position }: Visit, nowMs: number) =>
+  position !== null && leftAtMs !== null && nowMs - leftAtMs > ONE_STOP.pauseMs;
 
 /**
  * One stop is one visit, however many parcels it is for. The server decides about the pay by the

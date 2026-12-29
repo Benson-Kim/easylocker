@@ -33,6 +33,12 @@ To change a rule, change its vector first, watch both suites fail, then change b
 - On a runtime without Web Crypto (React Native), pass an `HmacSha256` implementation.
 - Never log a `CodeEntry`, a verifier or a device key.
 
+**Positions**
+- An event holds `position_hash`, never the position. Position and salt travel beside the event in the batch and are kept apart from it, so that they can be deleted.
+- Take 16 new random bytes for each event. A salt used twice lets somebody see that two events were at one place.
+- `positionText` returns what is hashed, because each TypeScript runtime brings its own SHA-256. The value is the hash in lower-case hexadecimal.
+- A position that does not match its hash counts as missing. It is no reason to refuse the event.
+
 **Custody**
 - Validate each payload before building the event, and pass `null` when it does not parse. Both languages take `1.0` as `1`, because JavaScript cannot tell them apart.
 - Present one device's events in sequence order and hold back anything after a gap.

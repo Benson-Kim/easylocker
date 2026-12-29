@@ -1,6 +1,7 @@
 import type { DeviceStatus } from "@easylocker/rules";
 
 import type { DeviceEvent } from "./deviceEvent";
+import type { Position } from "./payloads";
 import { hasAtLeast, isOneOf, isText, isWhole, orNull } from "./shape";
 
 export interface EventBatch {
@@ -8,6 +9,8 @@ export interface EventBatch {
   readonly device_id: string;
   readonly sent_at_ms: number;
   readonly events: readonly DeviceEvent[];
+  /** Where the phone was at events that hold only a hash of it. The hash says which is which. */
+  readonly positions?: readonly (Position & { readonly salt: string })[];
 }
 
 /** `acknowledged_through` is the highest sequence up to which the server holds every event. */

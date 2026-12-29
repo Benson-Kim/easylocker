@@ -5,4 +5,5 @@ export * from "./handoverCode";
 export * from "./identifiers";
 export * from "./parcelFit";
 export * from "./phone";
+export * from "./position";
 export * from "./trackingNumber";

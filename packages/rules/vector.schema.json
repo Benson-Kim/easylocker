@@ -32,7 +32,8 @@
         "rejudge_pending_event",
         "canonical_json",
         "sign_event",
-        "read_event"
+        "read_event",
+        "position_hash"
       ]
     },
     "runtimes": {
@@ -1290,6 +1291,36 @@
                     "alg": {},
                     "public_key": {},
                     "event_json": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "position_hash"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["lat_e7", "lon_e7", "accuracy_m", "salt"],
+                  "properties": {
+                    "lat_e7": {},
+                    "lon_e7": {},
+                    "accuracy_m": {},
+                    "salt": {}
                   }
                 }
               }
