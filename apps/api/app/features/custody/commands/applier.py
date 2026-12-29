@@ -27,6 +27,7 @@ from app.features.custody.ports import (
     EventLog,
     Exceptions,
     Faults,
+    HoldsOnParcels,
     LockedParcel,
     Outcomes,
     Parcels,
@@ -68,6 +69,7 @@ class Tools:
     chain: Chain
     exceptions: Exceptions
     faults: Faults
+    holds: HoldsOnParcels
     movements: Movements
     rules: RulesInForce
     savepoint: Callable[[], AbstractContextManager[object]]
@@ -180,6 +182,7 @@ class Applier:
     ) -> bool:
         """Whether the parcel moved."""
         now, detail = self._context.now(), None
+        held_since = self._held_since(report)
         after_cancel = (
             parcel is not None
             and decision.reason == "AFTER_TERMINAL"
@@ -204,11 +207,25 @@ class Applier:
         applied = decision.outcome == "APPLY"
         if applied and after_cancel:
             self._give_to_support(ExceptionKind.COLLECTED_AFTER_CANCEL, stored, waiting, now)
+        elif applied and held_since is not None:
+            when = (
+                "AFTER" if waiting.effective_at and waiting.effective_at >= held_since else "BEFORE"
+            )
+            kind = ExceptionKind.RELEASED_ON_HOLD
+            self._give_to_support(kind, stored, waiting, now, detail=f"{when}_THE_HOLD")
         elif applied and decision.movement == "PUT_BACK":
             self._give_to_support(ExceptionKind.PUT_BACK, stored, waiting, now)
         elif applied and self._left_a_faulty_place(report, waiting):
             self._give_to_support(ExceptionKind.RELEASED_IN_FAULT, stored, waiting, now)
         return applied
+
+    def _held_since(self, report: CustodyReport) -> datetime | None:
+        """Only of what leaves us. A phone that was offline did not know of the hold, so what it
+        reports stands, and somebody goes after the goods. Another place may take them in."""
+        event = report.event
+        if event.to_holder.kind not in ("RECIPIENT", "SELLER"):
+            return None
+        return self._tools.holds.since(UUID(event.parcel_id), event.from_holder)
 
     def _left_a_faulty_place(self, report: CustodyReport, waiting: EventOutcome) -> bool:
         """The record says where the parcel is, so it stands. The place should have given nothing
@@ -224,7 +241,13 @@ class Applier:
         return self._tools.faults.was_in_fault(giver, moment)
 
     def _give_to_support(
-        self, kind: ExceptionKind, stored: StoredEvent, waiting: EventOutcome, now: datetime
+        self,
+        kind: ExceptionKind,
+        stored: StoredEvent,
+        waiting: EventOutcome,
+        now: datetime,
+        *,
+        detail: str | None = None,
     ) -> None:
         """The movement stands. Somebody has to decide what becomes of the goods, by a day."""
         self._tools.exceptions.add(
@@ -234,6 +257,7 @@ class Applier:
                 parcel_id=waiting.parcel_id,
                 device_id=stored.device_id,
                 device_event_ids=(stored.id,),
+                detail=detail,
                 due_at=now + self._tools.rules.at(now).decide_within,
             )
         )

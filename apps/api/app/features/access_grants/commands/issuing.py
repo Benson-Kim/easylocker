@@ -2,7 +2,7 @@ from dataclasses import dataclass, replace
 from uuid import UUID, uuid4
 
 from app.features.access_grants.commands.journal import GrantJournal
-from app.features.access_grants.commands.refusals import refusals
+from app.features.access_grants.commands.refusals import refusals, require_no_hold
 from app.features.access_grants.domain.errors import TooManyCodesError
 from app.features.access_grants.domain.grant import (
     AccessGrant,
@@ -91,6 +91,7 @@ class Issuing:
         parcel = self._parcels.lock(Scope.all_organisations(), asked.scope.parcel_id)
         if parcel is None:
             raise NotFound("Parcel not found.")
+        require_no_hold(parcel)
         if parcel.has_ended or not parcel.has_open_leg(asked.scope.leg_id):
             raise Conflict("The parcel has moved on.", code="grant_not_needed")
         latest = self._latest(asked.scope)

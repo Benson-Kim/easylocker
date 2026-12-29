@@ -33,6 +33,7 @@ from app.features.custody.ports import (
     Faults,
     Grants,
     HolderNames,
+    HoldsOnParcels,
     KnownHolders,
     PaperCodes,
     Parcels,
@@ -81,6 +82,7 @@ class CustodyPartners:
     two_people: Callable[[UnitOfWork], TwoPeople]
     holders: Callable[[Session, datetime], KnownHolders]
     faults: Callable[[Session], Faults]
+    holds: Callable[[Session], HoldsOnParcels]
     names: Callable[[Session, datetime], HolderNames]
     watched: Callable[[Session, datetime], Watched]
     people: Callable[[UnitOfWork], WatchedPeople]
@@ -157,6 +159,7 @@ def applier(
             chain=SqlChain(session),
             exceptions=SqlExceptions(session),
             faults=partners.faults(session),
+            holds=partners.holds(session),
             movements=_movements(uow, partners),
             rules=rules or _rules(uow),
             savepoint=session.begin_nested,

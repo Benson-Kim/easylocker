@@ -6,6 +6,7 @@ from app.features.access_grants.domain.errors import (
     GrantNotLiveError,
     TooManyCodesError,
 )
+from app.features.access_grants.domain.needs import ParcelFacts
 from app.shared.errors import Conflict, ValidationFailed
 
 
@@ -26,3 +27,9 @@ def refusals() -> Iterator[None]:
         ) from None
     except AccessGrantError as error:
         raise ValidationFailed(code=error.code) from None
+
+
+def require_no_hold(parcel: ParcelFacts) -> None:
+    """The same words whatever the reason is."""
+    if parcel.is_on_hold:
+        raise Conflict("This parcel cannot move for now.", code="parcel_on_hold")

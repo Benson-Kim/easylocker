@@ -39,6 +39,10 @@ class OpenGrant:
     scope: GrantScope
 
 
+class HoldsOnParcels(Protocol):
+    def is_on_hold(self, parcel_id: UUID) -> bool: ...
+
+
 class AccessGrants(Protocol):
     """Every read but `parcel_of`, `overdue` and `latest_live` locks the rows, always the lower
     generation first, so that a grant is locked before its replacement."""
@@ -59,6 +63,9 @@ class AccessGrants(Protocol):
 
     def announce(self, grant_id: UUID) -> bool:
         """True the first time: its holder has to be sent the code now."""
+
+    def take_back_announcement(self, grant_id: UUID) -> None:
+        """It was not sent after all, so it can be announced again."""
 
     def latest(self, scope: GrantScope) -> Stored | None:
         """The newest grant for the same parcel, leg and purpose, whatever its status."""

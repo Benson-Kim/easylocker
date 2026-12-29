@@ -10,6 +10,7 @@ from app.features.access_grants.adapters import (
     ApprovedByTwo,
     BookedParcels,
     GrantKeys,
+    HoldsNow,
     ParcelsOfHolder,
     PlatformSigner,
     RandomCodes,
@@ -233,7 +234,7 @@ def grants_for_custody(uow: UnitOfWork, tools: AccessGrantTools) -> GrantsForCus
 
 
 def delivering(uow: UnitOfWork, tools: AccessGrantTools) -> Delivering:
-    return Delivering(uow.context, _grants(uow), tools.keys, _journal(uow))
+    return Delivering(uow.context, _grants(uow), tools.keys, _journal(uow), HoldsNow(uow.session))
 
 
 def standing(session: Session, grant_id: UUID, now: datetime) -> GrantStanding:

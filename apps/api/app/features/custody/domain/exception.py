@@ -30,6 +30,7 @@ class ExceptionKind(str, Enum):
     LEFT_WITH_PARCELS = "left_with_parcels"
     RIDER_SILENT = "rider_silent"
     RELEASED_IN_FAULT = "released_in_fault"
+    RELEASED_ON_HOLD = "released_on_hold"
 
 
 CONFLICTS = frozenset(

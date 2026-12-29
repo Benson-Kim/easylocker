@@ -153,6 +153,11 @@ class Faults(Protocol):
         """Whether this is a place that should have given nothing out then."""
 
 
+class HoldsOnParcels(Protocol):
+    def since(self, parcel_id: UUID, giver: Holder) -> datetime | None:
+        """Since when nobody should let this parcel go. None when it may."""
+
+
 @dataclass(frozen=True)
 class NamedHolder:
     """name is None for somebody who is not shown by name."""

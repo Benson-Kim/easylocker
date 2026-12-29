@@ -2,7 +2,7 @@ from dataclasses import replace
 from uuid import UUID
 
 from app.features.access_grants.commands.journal import GrantJournal
-from app.features.access_grants.ports import AccessGrants, CodeMessage, CodeVault
+from app.features.access_grants.ports import AccessGrants, CodeMessage, CodeVault, HoldsOnParcels
 from app.shared.request_context import RequestContext
 from app.shared.secret import Secret
 
@@ -14,11 +14,13 @@ class Delivering:
         grants: AccessGrants,
         vault: CodeVault,
         journal: GrantJournal,
+        holds: HoldsOnParcels,
     ) -> None:
         self._context = context
         self._grants = grants
         self._vault = vault
         self._journal = journal
+        self._holds = holds
 
     def message_for_bundle(self, bundle: UUID) -> CodeMessage | None:
         """None when none of them can be handed on any more. It says how many still can."""
@@ -35,13 +37,17 @@ class Delivering:
         return replace(message, parcels=len(live)) if message else None
 
     def message_for(self, grant_id: UUID) -> CodeMessage | None:
-        """None when the code was used, replaced or timed out while the message waited. Opening
-        the code leaves an audit entry, which commits before anything is sent."""
+        """None when the code was used, replaced or timed out while the message waited, and while
+        its parcel is on hold: then it is sent once the parcel goes on. Opening the code leaves an
+        audit entry, which commits before anything is sent."""
         stored = self._grants.find(grant_id)
         sealed = self._grants.sealed_code(grant_id)
         if stored is None or sealed is None or stored.grant.has_expired(self._context.now()):
             return None
         grant = stored.grant
+        if self._holds.is_on_hold(grant.scope.parcel_id):
+            self._grants.take_back_announcement(grant_id)
+            return None
         self._journal.note("access_grant.opened_to_send", grant, holder=stored.holder.kind.value)
         return CodeMessage(
             holder=stored.holder,

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from app.features.access_grants.commands.issuing import Issuing
+from app.features.access_grants.commands.refusals import require_no_hold
 from app.features.access_grants.domain.grant import DeliveryMode, GrantPurpose, GrantScope
 from app.features.access_grants.domain.holder import CodeHolder, HolderKind
 from app.features.access_grants.ports import CodeGenerator, Colleague, Parcels
@@ -41,6 +42,7 @@ class HandingOn:
             parcel = self._parcels.lock(EVERY_PARCEL, parcel_id)
             if parcel is None or parcel.has_ended or parcel.held_by != giver:
                 raise NotFound("You do not have one of these parcels, by the record.")
+            require_no_hold(parcel)
             if not parcel.open_legs:
                 raise Conflict("One of these parcels has nowhere to go now.", code="no_open_leg")
             scope = GrantScope(

@@ -60,7 +60,9 @@ class Supplying:
 
     def _for(self, parcels: Sequence[ParcelFacts], holder: Holder) -> Iterator[ArmGrant]:
         """The recipient's code stays here until a payment on delivery was answered. A device
-        without it cannot let the parcel go, also when it is offline."""
+        without it cannot let the parcel go, also when it is offline. None of a parcel's codes
+        reaches a device while it is on hold."""
+        parcels = [parcel for parcel in parcels if not parcel.is_on_hold]
         answered = self._payments.among([item.id for item in parcels if item.pays_on_delivery])
         ready: dict[GrantScope, UUID] = {
             grant.scope: grant.id

@@ -46,7 +46,7 @@ from app.features.access_grants.tables import (
     GrantRejectionRow,
 )
 from app.features.approvals.commands import ApprovalKind, ApprovalsInUse
-from app.features.parcels.queries import parcel_labels, sealed_goods_of
+from app.features.parcels.queries import hold_on, on_hold_among, parcel_labels, sealed_goods_of
 from app.features.parcels.wiring import hold_parcel, parcels
 from app.features.settings.queries import (
     CUSTODY_CLOCK_SKEW_MINUTES,
@@ -310,6 +310,14 @@ class SqlAccessGrants:
             .execution_options(synchronize_session=False)
         )
         return told.first() is not None
+
+    def take_back_announcement(self, grant_id: UUID) -> None:
+        one = AccessGrantRow.id == grant_id
+        self._session.execute(
+            within(update(AccessGrantRow), AccessGrantRow, one)
+            .values(announced_at=None)
+            .execution_options(synchronize_session=False)
+        )
 
     def save(self, stored: Stored) -> int:
         grant, version = stored.grant, stored.version + 1
@@ -643,7 +651,7 @@ class BookedParcels:
 
     def lock(self, reach: Scope, parcel_id: UUID) -> ParcelFacts | None:
         found = self._parcels.get_owned(reach, parcel_id)
-        return _facts(found.record) if found else None
+        return _facts(found.record, is_on_hold=found.is_on_hold) if found else None
 
     def is_owned(self, reach: Scope, parcel_id: UUID) -> bool:
         return self._parcels.is_owned(reach, parcel_id)
@@ -658,13 +666,23 @@ class BookedParcels:
             )
 
 
+class HoldsNow:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def is_on_hold(self, parcel_id: UUID) -> bool:
+        return hold_on(self._session, parcel_id) is not None
+
+
 class ParcelsOfHolder:
     def __init__(self, uow: UnitOfWork) -> None:
         self._session = uow.session
         self._parcels = parcels(uow)
 
     def page(self, holder: Holder, after: UUID | None, limit: int) -> Sequence[ParcelFacts]:
-        return [_facts(record) for record in self._parcels.concerning(holder, after, limit)]
+        records = self._parcels.concerning(holder, after, limit)
+        on_hold = on_hold_among(self._session, [UUID(record.id) for record in records])
+        return [_facts(record, is_on_hold=UUID(record.id) in on_hold) for record in records]
 
     def tracking_numbers(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, str]:
         labels = parcel_labels(self._session, Scope.all_organisations(), parcel_ids)
@@ -674,7 +692,7 @@ class ParcelsOfHolder:
         return dict(sealed_goods_of(self._session, parcel_ids))
 
 
-def _facts(record: Any) -> ParcelFacts:
+def _facts(record: Any, *, is_on_hold: bool) -> ParcelFacts:
     declared, end = record.contents.declared_value, record.destination
     return ParcelFacts(
         id=UUID(record.id),
@@ -694,6 +712,7 @@ def _facts(record: Any) -> ParcelFacts:
         ),
         phone=record.recipient.phone.e164,
         declared_value=declared.amount if declared else None,
+        is_on_hold=is_on_hold,
     )
 
 

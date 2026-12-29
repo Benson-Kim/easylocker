@@ -1,7 +1,7 @@
 """Which codes a parcel needs in the state it is in."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from uuid import UUID
 
@@ -41,6 +41,9 @@ class ParcelFacts:
     open_legs: tuple[OpenLeg, ...]
     phone: str = field(repr=False)
     declared_value: Decimal | None = None
+    is_on_hold: bool = False
+    """Its codes stay as they are and open nothing until it goes on. No device keeps one, and
+    nobody is sent one."""
 
     @property
     def goes_to_door(self) -> bool:
@@ -70,7 +73,10 @@ class Need:
 
 
 def needs_of(parcel: ParcelFacts) -> tuple[Need, ...]:
-    return tuple(_needs(parcel))
+    needs = tuple(_needs(parcel))
+    if parcel.is_on_hold:
+        return tuple(replace(need, tell_now=False) for need in needs)
+    return needs
 
 
 def _needs(parcel: ParcelFacts) -> Iterator[Need]:
