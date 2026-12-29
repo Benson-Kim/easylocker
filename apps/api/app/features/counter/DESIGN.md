@@ -48,7 +48,7 @@ When the staff were asked who collects, the hand-over says so in `taken_by`: `RE
 
 The shop is not asked for an ID because a parcel is worth much. That question alone would tell everybody at the counter which parcels to steal, and the list does not show a value for the same reason.
 
- The right code is what opens the parcel in each case, and nobody is refused for a name: people have married names, short names and no ID with them. The buyer gets an SMS. It names the person only when the moment is that of the name in force, because a shop without network may have read an earlier one.
+The right code is what opens the parcel in each case, and nobody is refused for a name: people have married names, short names and no ID with them. The buyer gets an SMS. It names the person only when the moment is that of the name in force, because a shop without network may have read an earlier one.
 
 ## Left for later
 

@@ -142,8 +142,10 @@ describe("the list", () => {
     setScreen("wide");
     open();
     expect(await received()).toBeTruthy();
-    expect(screen.getAllByRole("columnheader", { name: "Did it arrive?" })).toHaveLength(2);
-    expect(screen.getAllByRole("columnheader", { name: "Buyer" })).toHaveLength(3);
+    await waitFor(() => {
+      expect(screen.getAllByRole("columnheader", { name: "Did it arrive?" })).toHaveLength(2);
+      expect(screen.getAllByRole("columnheader", { name: "Buyer" })).toHaveLength(3);
+    });
     expect(screen.queryByRole("columnheader", { name: "Recipient" })).toBeNull();
   });
 
