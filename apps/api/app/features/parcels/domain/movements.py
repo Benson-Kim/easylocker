@@ -74,6 +74,8 @@ def is_arrival(record: ParcelRecord, movement: MovementKind, to: Holder) -> bool
         return True
     if movement not in ("COLLECT", "TRANSFER") or not _is_destination_point(record, to):
         return False
+    if record.route.open_return_leg is not None:
+        return False
     state = record.dispute.resume_status if record.dispute else record.status
     return state not in ("EXPIRED", "RETURNING")
 
@@ -144,6 +146,9 @@ def _transfer(move: Movement) -> Change:
 def _landed(move: Movement) -> Change:
     moved, to = move.moved, move.to
     if _is_destination_point(moved, to):
+        if moved.route.open_return_leg is not None:
+            back = replace(moved, status="RETURNING", pickup_deadline=None)
+            return Change(back, (partial(events.ParcelReturning),))
         return arrived_at_point(moved, to.id, move.facts.arrival)
     left = replace(moved, pickup_deadline=None)
     if to.kind == "RIDER":
@@ -204,7 +209,9 @@ def _put_back(move: Movement) -> Change:
         if move.facts.door is None:
             raise DoorEvidenceError("no door events were reported for the return of the item")
         move.facts.door.require_put_back_into(move.to.id)
-    dispute = Dispute("PUT_BACK", None, move.now, delivery.status_before)
+    at_a_door = move.to.kind == "RIDER"
+    resumes_as = "IN_TRANSIT" if at_a_door else delivery.status_before
+    dispute = Dispute("PUT_BACK", None, move.now, resumes_as)
     return Change(
         replace(move.moved, status="DISPUTED", delivery=None, dispute=dispute),
         (partial(events.ParcelDisputed, reason="PUT_BACK", case_id=None),),

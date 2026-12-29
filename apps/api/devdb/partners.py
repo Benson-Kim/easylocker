@@ -7,7 +7,15 @@ from app.features.parcels.fakes import FakePartners
 from app.features.parcels.wiring import ParcelPartners
 from app.partners import PARCEL_FACTS, PARCEL_PARTNERS
 from app.partners.custody import ParcelsForCustody
-from app.partners.organisations import RegisteredSellers
+from app.partners.organisations import (
+    ApprovedDecisions,
+    NamesOfHolders,
+    RegisteredRiders,
+    RegisteredSellers,
+    RidersAndPlaces,
+)
+from app.partners.places import FaultsOfPlaces
+from app.partners.watching import WatchedParcels, WatchedRiders
 
 
 def _always(partner: Any) -> Any:
@@ -23,11 +31,16 @@ def stand_ins(fakes: FakePartners) -> ParcelPartners:
         standings=_always(fakes.standings),
         parties=_always(fakes.parties),
         return_legs=_always(fakes.return_legs),
+        riders=RegisteredRiders,
         sellers=RegisteredSellers,
         rules=_always(fakes.rules),
         limit_changes=PARCEL_PARTNERS.limit_changes,
         pay_on_delivery=_always(fakes.payments),
         payment_standings=_always(fakes.payments),
+        codes=_always(fakes.codes),
+        visit_rules=_always(fakes.visit_rules),
+        arrivals=_always(fakes.arrivals),
+        outages=PARCEL_PARTNERS.outages,
     )
 
 
@@ -39,4 +52,10 @@ def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
         grants=_always(fakes.grants),
         papers=_always(fakes.papers),
         compartments=_always(fakes.compartments),
+        two_people=ApprovedDecisions,
+        holders=RidersAndPlaces,
+        faults=FaultsOfPlaces,
+        names=NamesOfHolders,
+        watched=WatchedParcels,
+        people=WatchedRiders,
     )

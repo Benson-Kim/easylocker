@@ -1,21 +1,24 @@
 import json
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
+from app.features.custody.commands.correcting import ApplyCorrection, WriteCorrection
 from app.features.custody.commands.support import CloseGap, ResolveException, SupportCommands
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
 from app.features.custody.domain.log import Ambiguous, Entry, to_ms
-from app.features.custody.queries import ExceptionFilter
+from app.features.custody.queries import ExceptionFilter, ExceptionOrder
 from app.features.custody.wiring import (
     CustodyPartners,
+    correcting,
     exception_queries,
     support_commands,
     sync,
+    whom_to_call,
 )
 from app.features.devices.commands import Purpose
 from app.features.devices.queries import DeviceSignatures
@@ -35,6 +38,7 @@ from app.shared.http.writes import (
 from app.shared.ports import Subject
 from app.shared.request_context import Actor
 from app.shared.uow import UnitOfWork
+from easylocker_rules import Holder
 
 router = APIRouter(tags=["custody"])
 
@@ -248,6 +252,11 @@ class ExceptionItem(BaseModel):
     resolution: str | None
     resolved_by: UUID | None
     resolved_at: datetime | None
+    due_at: datetime | None = Field(description="By when somebody has to decide.")
+    person_id: UUID | None = Field(
+        description="Whom it is about: hear them, fetch what they have, or find them. What they"
+        " have by the record is in `GET /parcels?held_by_rider=`."
+    )
     created_at: datetime
 
 
@@ -266,8 +275,20 @@ class ReportedEventView(BaseModel):
     facts: dict[str, Any] | None
 
 
+class NamedHolderView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: str
+    id: UUID
+    name: str | None = Field(description="Null for a recipient and for a rider.")
+    area: str | None
+
+
 class ExceptionView(ExceptionItem, ReadView):
     events: list[ReportedEventView]
+    holders: list[NamedHolderView] = Field(
+        description="Everyone the events name as giver or taker, once each, to show by name."
+    )
 
 
 class ExceptionPageView(ReadView):
@@ -284,23 +305,30 @@ RESOLVES = [requires(Permission.CUSTODY_EXCEPTIONS_RESOLVE)]
 @router.get("/custody-exceptions", response_model=ExceptionPageView, dependencies=READS)
 def list_exceptions(
     reads: SignedInReads,
+    partners: Partners,
     paging: Paging,
     status: ExceptionStatus | None = None,
     kind: ExceptionKind | None = None,
     device_id: UUID | None = None,
     parcel_id: UUID | None = None,
+    sort: ExceptionOrder = ExceptionOrder.NEWEST,
 ) -> Any:
-    actor = reads.context.actor
-    wanted = ExceptionFilter(status, kind, device_id, parcel_id)
+    """`sort=oldest` starts with what waits longest. A `next_cursor` belongs to the order it was
+    given in."""
+    actor, now = reads.context.actor, reads.context.now()
+    wanted = ExceptionFilter(status, kind, device_id, parcel_id, sort)
     return reads.run(
-        lambda db: exception_queries(db).page(actor, wanted, paging), view=ExceptionPageView
+        lambda db: exception_queries(db, partners, now).page(actor, wanted, paging),
+        view=ExceptionPageView,
     )
 
 
 @router.get("/custody-exceptions/{exception_id}", response_model=ExceptionView, dependencies=READS)
-def read_exception(exception_id: UUID, reads: SignedInReads) -> Any:
-    actor = reads.context.actor
-    return reads.run(lambda db: exception_queries(db).one(actor, exception_id), view=ExceptionView)
+def read_exception(exception_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
+    actor, now = reads.context.actor, reads.context.now()
+    return reads.run(
+        lambda db: exception_queries(db, partners, now).one(actor, exception_id), view=ExceptionView
+    )
 
 
 class ExceptionStep(RequestModel):
@@ -312,10 +340,17 @@ class Resolution(ExceptionStep):
         Ruling,
         Field(
             description="accepted applies the refused event now, rejected leaves the chain as it "
-            "is, and noted ends anything else, such as a quarantined event."
+            "is. resumed lets goods that were put back be handed over again, and sent_back sends "
+            "them to their seller. noted ends anything else, such as a quarantined event. settled "
+            "is what the server writes when nothing is left to decide."
         ),
     ]
     resolution: Reason
+    approval_id: UUID | None = Field(
+        default=None,
+        description="For a hand-over without a code that was checked: the approval of this"
+        " exception.",
+    )
 
 
 @router.post(
@@ -348,18 +383,23 @@ def escalate_exception(
 def resolve_exception(
     exception_id: UUID, sent: Resolution, writes: SignedInWrites, partners: Partners
 ) -> Any:
-    """Final. The decision is added to the parcel's chain, and no earlier entry changes."""
-    command = ResolveException(exception_id, sent.version, sent.ruling, sent.resolution)
+    """Final. The decision is added to the parcel's chain, and no earlier entry changes. To accept a
+    hand-over without a code that was checked, a second person approves this exception first
+    (`accept_hand_over`), else `approval_needed`. Goods that were put back are `resumed` or
+    `sent_back`."""
+    command = ResolveException(
+        exception_id, sent.version, sent.ruling, sent.resolution, sent.approval_id
+    )
     return _decide(exception_id, writes, partners, lambda it: it.resolve(command))
 
 
 def _decide(exception_id: UUID, writes: Writes, partners: CustodyPartners, decide: Any) -> Any:
-    actor = writes.context.actor
+    actor, now = writes.context.actor, writes.context.now()
 
     def decided(uow: UnitOfWork) -> Any:
         commands: SupportCommands = support_commands(uow, partners)
         decide(commands)
-        return exception_queries(uow.session).one(actor, exception_id)
+        return exception_queries(uow.session, partners, uow.context.now()).one(actor, exception_id)
 
     return writes.run(
         decided,
@@ -367,6 +407,137 @@ def _decide(exception_id: UUID, writes: Writes, partners: CustodyPartners, decid
         view=ExceptionView,
         latest=Latest(
             Subject("custody_exception", exception_id),
-            lambda db: exception_queries(db).one(actor, exception_id),
+            lambda db: exception_queries(db, partners, now).one(actor, exception_id),
         ),
+    )
+
+
+class HolderSent(RequestModel):
+    kind: Literal["SELLER", "RIDER", "LOCATION", "RECIPIENT"]
+    id: UUID = Field(description="The parcel's own id for a recipient.")
+
+
+class NewCorrection(RequestModel):
+    parcel_id: UUID
+    to_holder: HolderSent = Field(description="Who really has the parcel now.")
+    happened_at: AwareDatetime
+    evidence: Reason = Field(description="What you saw or heard, and from whom. No codes.")
+    recipient_agrees: bool = Field(
+        default=False,
+        description="Needed when the recipient has it: you asked them, and they said yes.",
+    )
+
+
+class CorrectionApplied(RequestModel):
+    version: Version
+    approval_id: UUID
+
+
+class CorrectionView(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    version: int
+    parcel_id: UUID
+    from_kind: str
+    from_id: UUID
+    to_kind: str
+    to_id: UUID
+    happened_at: datetime
+    evidence: str
+    recipient_agrees: bool
+    written_by: UUID
+    created_at: datetime
+    applied_at: datetime | None
+    applied_by: UUID | None
+    holders: list[NamedHolderView]
+
+
+@router.post(
+    "/custody-corrections", status_code=201, response_model=CorrectionView, dependencies=RESOLVES
+)
+def write_correction(sent: NewCorrection, writes: SignedInWrites, partners: Partners) -> Any:
+    """Writes down who really has a parcel, when its record is lost or was refused for good. It
+    changes nothing until a second person approved it (`correct_holder`, with its id) and it is
+    applied."""
+    actor = writes.context.actor
+    command = WriteCorrection(
+        sent.parcel_id,
+        Holder(sent.to_holder.kind, str(sent.to_holder.id)),
+        sent.happened_at,
+        sent.evidence,
+        sent.recipient_agrees,
+    )
+    return writes.run(
+        lambda uow: exception_queries(uow.session, partners, uow.context.now()).correction(
+            actor, correcting(uow, partners).write(command)
+        ),
+        permit=lambda uow: correcting(uow, partners).permit(),
+        view=CorrectionView,
+        status_code=201,
+    )
+
+
+@router.get(
+    "/custody-corrections/{correction_id}", response_model=CorrectionView, dependencies=READS
+)
+def read_correction(correction_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
+    """Read it before you approve it."""
+    actor, now = reads.context.actor, reads.context.now()
+    return reads.run(
+        lambda db: exception_queries(db, partners, now).correction(actor, correction_id),
+        view=CorrectionView,
+    )
+
+
+@router.post(
+    "/custody-corrections/{correction_id}/apply",
+    response_model=CorrectionView,
+    dependencies=RESOLVES,
+)
+def apply_correction(
+    correction_id: UUID, sent: CorrectionApplied, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """Moves the parcel by a new entry in its chain. Refused with `holder_moved_on` when the parcel
+    went elsewhere since, and with `movement_refused` when a payment is still open."""
+    actor, now = writes.context.actor, writes.context.now()
+    command = ApplyCorrection(correction_id, sent.version, sent.approval_id)
+
+    def work(uow: UnitOfWork) -> Any:
+        correcting(uow, partners).apply(command)
+        return exception_queries(uow.session, partners, uow.context.now()).correction(
+            actor, correction_id
+        )
+
+    return writes.run(
+        work,
+        permit=lambda uow: correcting(uow, partners).permit(),
+        view=CorrectionView,
+        latest=Latest(
+            Subject("custody_correction", correction_id),
+            lambda db: exception_queries(db, partners, now).correction(actor, correction_id),
+        ),
+    )
+
+
+class CallView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    who: Literal["RIDER", "NAMED_PERSON", "CARRIER", "EMERGENCY"]
+    name: str | None
+    phone: str | None = Field(description="Null when nobody gave one. Go on to the next.")
+
+
+class CallsView(ReadView):
+    calls: list[CallView]
+
+
+@router.get(
+    "/custody-exceptions/{exception_id}/calls", response_model=CallsView, dependencies=RESOLVES
+)
+def read_whom_to_call(exception_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
+    """For a rider who fell silent: whom to call, in this order, until somebody has heard of them.
+    The person they named is for this and nothing else. Who read it is written down."""
+    return reads.run_recorded(
+        lambda uow: {"calls": whom_to_call(uow, partners, exception_id)}, view=CallsView
     )

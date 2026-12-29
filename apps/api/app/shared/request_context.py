@@ -31,6 +31,7 @@ class Actor:
     role: str | None = None
     provider_name: str | None = None
     access: Access = NO_ACCESS
+    signed_in_at: datetime | None = None
 
     def __post_init__(self) -> None:
         identified = self.kind in {ActorKind.PERSON, ActorKind.DEVICE}
@@ -52,8 +53,17 @@ class Actor:
         role: str | None = None,
         on_behalf_of: UUID | None = None,
         access: Access = NO_ACCESS,
+        signed_in_at: datetime | None = None,
     ) -> "Actor":
-        return cls(ActorKind.PERSON, user_id, organisation_id, on_behalf_of, role, access=access)
+        return cls(
+            ActorKind.PERSON,
+            user_id,
+            organisation_id,
+            on_behalf_of,
+            role,
+            access=access,
+            signed_in_at=signed_in_at,
+        )
 
     @classmethod
     def device(cls, device_id: UUID, organisation_id: UUID | None) -> "Actor":

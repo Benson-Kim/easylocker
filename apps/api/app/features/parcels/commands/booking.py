@@ -13,6 +13,7 @@ from app.features.parcels.domain.parcel import Booking, Parcel
 from app.features.parcels.domain.quote import ChosenOption
 from app.features.parcels.domain.record import Acceptance, BookedVia
 from app.features.parcels.domain.refused_goods import RefusedGoodsAnswer
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.values import (
     ConfirmedPhone,
     DeclaredContents,
@@ -71,6 +72,7 @@ class BookParcel:
     booked_via: BookedVia
     refused_goods: RefusedGoodsAnswer
     drop_off_location_id: UUID | None = None
+    sealed_goods: SealedGoods | None = None
 
 
 @dataclass(frozen=True)
@@ -136,13 +138,13 @@ class BookParcelHandler:
                 booking.contents.declared_value, rules, option.total.currency
             )
             self._limits.require_room_today(seller_id, rules, self._context.now())
-            payee = None
-            if not booking.expected_on_delivery.is_zero:
-                payee = self._payee(seller_id)
+            pays_on_delivery = not booking.expected_on_delivery.is_zero
+            if pays_on_delivery:
+                self._require_payee(seller_id)
                 self._require_good_standing(booking.recipient.phone.e164, seller_id, rules)
             parcel = self._store(booking)
-        if payee is not None:
-            self._partners.pay_on_delivery.expect(parcel.record, payee)
+        if pays_on_delivery:
+            self._partners.pay_on_delivery.expect(parcel.record)
         self._partners.places.keep(parcel)
         self._journal.record("parcel.booked", parcel)
         return parcel
@@ -205,11 +207,9 @@ class BookParcelHandler:
             raise refusals.location_unavailable(location)
         return Goal(destination, location.area)
 
-    def _payee(self, seller_id: UUID) -> str:
-        payee = self._partners.pay_on_delivery.payee_of(seller_id)
-        if payee is None:
+    def _require_payee(self, seller_id: UUID) -> None:
+        if not self._partners.pay_on_delivery.has_payee(seller_id):
             raise refusals.till_needed()
-        return payee
 
     def _require_good_standing(self, phone: str, seller_id: UUID, rules: SellerRules) -> None:
         self._throttle.standing_lookup(seller_id, rules)
@@ -246,6 +246,7 @@ class BookParcelHandler:
                 Money(declared, currency) if declared is not None else None,
                 accepts_prohibited_items_rule=command.accepts_prohibited_items_rule,
                 refused_goods=command.refused_goods,
+                sealed_goods=command.sealed_goods,
                 now=self._context.now(),
             ),
             option=option,

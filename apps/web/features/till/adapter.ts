@@ -3,10 +3,7 @@ import type { Till, TillPort } from "./port";
 
 type TillDto = Awaited<ReturnType<ApiClient["till"]>>;
 
-/** The part of the answer that this page is about. */
-type TillNow = Pick<TillDto, "as_of" | "version" | "till" | "changed_at">;
-
-function tillOf({ as_of, version, till, changed_at }: TillNow): Till {
+function tillOf({ as_of, version, till, changed_at }: TillDto): Till {
   return {
     asOf: Date.parse(as_of),
     version,
@@ -30,6 +27,8 @@ export function tillAdapter(api: ApiClient): TillPort {
         version: clash.version,
         as_of: as_of ?? changedAt ?? "",
         changed_at: changedAt,
+        payee: null,
+        pay_on_delivery_available: true,
       });
     },
   };

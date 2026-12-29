@@ -2,22 +2,34 @@ from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, Header, Request
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.features.access_grants.commands.sending import ReplaceCode, ResendCode
+from app.features.access_grants.commands.throttle import SendingThrottle
 from app.features.access_grants.domain.grant import GrantPurpose, GrantStatus
 from app.features.access_grants.domain.holder import HolderKind
 from app.features.access_grants.ports import ReplaceReason, ResendReason
-from app.features.access_grants.wiring import AccessGrantTools, sending, show_grants, standing
+from app.features.access_grants.wiring import (
+    AccessGrantTools,
+    SupplyPartners,
+    hand_on,
+    sending,
+    show_grants,
+    standing,
+    supply,
+)
 from app.shared.access import Permission
-from app.shared.http.access import requires
-from app.shared.http.dependencies import Paging, RequestModel
+from app.shared.errors import Unauthenticated
+from app.shared.http.access import requires, signed_by_a_device
+from app.shared.http.dependencies import CurrentKernel, Paging, RawBody, RequestModel
+from app.shared.http.looks import COUNTED_PARCEL
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
-from app.shared.http.writes import Latest, SignedInWrites
+from app.shared.http.writes import EventIntake, Latest, SignedInWrites, event_intake_from
 from app.shared.limits import RateLimiter
 from app.shared.ports import Subject
+from app.shared.request_context import Actor
 from app.shared.uow import UnitOfWork
 
 router = APIRouter(tags=["access grants"])
@@ -92,7 +104,7 @@ class ReplaceRequest(RequestModel):
 @router.get(
     "/parcels/{parcel_id}/access-grants",
     response_model=GrantPage,
-    dependencies=[requires(Permission.ACCESS_GRANTS_MANAGE)],
+    dependencies=[requires(Permission.ACCESS_GRANTS_MANAGE), COUNTED_PARCEL],
 )
 def list_grants(parcel_id: UUID, reads: SignedInReads, paging: Paging) -> Any:
     """Newest first."""
@@ -175,3 +187,181 @@ def resend_collect_code(
         permit=lambda uow: sending(uow, tools, limiter).permit_resending_own(),
         view=SentToSeller,
     )
+
+
+class CodesAsked(BaseModel):
+    """`held_through` is the number of the last message the device has applied, and 0 before the
+    first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: UUID
+    held_through: Annotated[int, Field(ge=0, le=2**53 - 1, strict=True)]
+
+
+class ArmedParcel(BaseModel):
+    parcel_id: UUID
+    tracking_number: str
+    sealed_goods: str | None = Field(
+        description="Null: the recipient may look inside before they give their code. Else why"
+        " they may not."
+    )
+
+
+class CodesForDevice(ReadView):
+    device_id: UUID
+    device_status: str = Field(description="Only an ACTIVE device is given codes.")
+    batches: list[dict[str, Any]] = Field(
+        description="Signed messages, oldest first, as easylocker/grant-batch/v1 fixes them. "
+        "Apply them in order, then ask again with the number of the last one, until none comes."
+    )
+    parcels: list[ArmedParcel] = Field(
+        description="What is written on the parcels that these messages arm a code for."
+    )
+
+
+def current_supply(request: Request) -> SupplyPartners:
+    partners: SupplyPartners = request.app.state.supply_partners
+    return partners
+
+
+class HandOnAsked(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: UUID
+    colleague_phone: Annotated[str, Field(min_length=1, max_length=30)]
+    parcel_ids: Annotated[list[UUID], Field(min_length=1, max_length=50)]
+
+
+class ColleagueAsked(ReadView):
+    colleague_name: str
+    parcels: int
+
+
+def _asked(body: bytes) -> CodesAsked | None:
+    try:
+        return CodesAsked.model_validate_json(body)
+    except ValidationError:
+        return None
+
+
+def asking_device(
+    kernel: CurrentKernel,
+    body: RawBody,
+    partners: Annotated[SupplyPartners, Depends(current_supply)],
+    device_signature: Annotated[
+        str | None,
+        Header(
+            description="Over 'easylocker/device-request/v1', a new line, 'grants', a new line "
+            "and the body as it is sent, with the device's key, in lower-case hexadecimal."
+        ),
+    ] = None,
+) -> Actor:
+    """An unknown device, a wrong signature and an unreadable request get the same answer."""
+    asked, signature = _asked(body), device_signature
+    if asked is not None and signature is not None:
+        sender = kernel.read(lambda db: partners.sender(db, asked.device_id, body, signature))
+        if sender is not None:
+            return sender
+    raise Unauthenticated("This request is not signed by a known device.")
+
+
+@router.post(
+    "/device-grants",
+    response_model=CodesForDevice,
+    dependencies=[signed_by_a_device()],
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": CodesAsked.model_json_schema()}},
+        }
+    },
+)
+def send_codes_to_device(
+    intake: Annotated[EventIntake, Depends(event_intake_from(asking_device))],
+    body: RawBody,
+    tools: Tools,
+    partners: Annotated[SupplyPartners, Depends(current_supply)],
+) -> Any:
+    """What a phone or a desk needs to check codes without network: the codes of parcels on their
+    way to it, or that its rider has or fetches next, and which ones to forget. Asking again
+    changes nothing. A recipient's code comes only once a payment on delivery was confirmed or
+    waived. `unknown_batch` means that the device names a message it was never sent."""
+    asked = CodesAsked.model_validate_json(body)
+    sent = supply(intake.apply, tools, partners, asked.device_id, asked.held_through)
+    return intake.answer(
+        {
+            "device_id": asked.device_id,
+            "device_status": sent.device_status.upper(),
+            "batches": [batch.to_wire() for batch in sent.batches],
+            "parcels": [
+                {
+                    "parcel_id": parcel_id,
+                    "tracking_number": number,
+                    "sealed_goods": sent.sealed_goods.get(parcel_id),
+                }
+                for parcel_id, number in sorted(sent.tracking_numbers.items())
+            ],
+        },
+        view=CodesForDevice,
+    )
+
+
+def handing_device(
+    kernel: CurrentKernel,
+    body: RawBody,
+    partners: Annotated[SupplyPartners, Depends(current_supply)],
+    device_signature: Annotated[
+        str | None,
+        Header(
+            description="Over 'easylocker/device-request/v1', a new line, 'hand-on', a new line "
+            "and the body as it is sent, with the device's key, in lower-case hexadecimal."
+        ),
+    ] = None,
+) -> Actor:
+    """An unknown device, a wrong signature and an unreadable request get the same answer."""
+    signature = device_signature
+    try:
+        asked = HandOnAsked.model_validate_json(body)
+    except ValidationError:
+        asked = None
+    if asked is not None and signature is not None:
+        sender = kernel.read(
+            lambda db: partners.asks_to_hand_on(db, asked.device_id, body, signature)
+        )
+        if sender is not None:
+            return sender
+    raise Unauthenticated("This request is not signed by a known device.")
+
+
+@router.post(
+    "/device-hand-ons",
+    response_model=ColleagueAsked,
+    dependencies=[signed_by_a_device()],
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": HandOnAsked.model_json_schema()}},
+        }
+    },
+)
+def ask_colleague(
+    intake: Annotated[EventIntake, Depends(event_intake_from(handing_device))],
+    body: RawBody,
+    tools: Tools,
+    limiter: Limiter,
+    partners: Annotated[SupplyPartners, Depends(current_supply)],
+) -> Any:
+    """A rider gives parcels to a colleague of the same organisation. The colleague is sent one
+    code, and how many parcels it is for. They count them and say the code. The giver's phone gets
+    what it checks the code with from `/device-grants`, and records a hand-off for each parcel.
+    Asking again ends the code from before. `not_a_colleague` for every other number."""
+    asked = HandOnAsked.model_validate_json(body)
+    SendingThrottle(limiter).count_hand_on(asked.device_id)
+    name = intake.apply(
+        lambda uow: hand_on(
+            uow, tools, partners, asked.device_id, asked.colleague_phone, asked.parcel_ids
+        )
+    )
+    answer = {"colleague_name": name, "parcels": len(set(asked.parcel_ids))}
+    return intake.answer(answer, view=ColleagueAsked)

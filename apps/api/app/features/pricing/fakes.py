@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 from app.features.pricing.domain.quoting import (
@@ -15,6 +16,9 @@ from app.features.pricing.domain.quoting import (
 )
 from app.features.pricing.domain.rates import Rate
 from app.shared.clock import Clock
+from app.shared.money import Money
+
+LIABILITY_CAP = Money(Decimal("5000.00"), "KES")
 
 
 class InMemoryQuotes:
@@ -55,7 +59,9 @@ class InMemoryQuotes:
             option = pick(self.quote(request), asked.service)
         to_area = place.area if place else request.to_area or ""
         route = route_between(request.from_area, to_area, self._hubs)
-        return ChosenAgain(option, stands, asked.total, request.from_area, to_area, route)
+        return ChosenAgain(
+            option, stands, asked.total, LIABILITY_CAP, request.from_area, to_area, route
+        )
 
     def _priced(self, request: QuoteRequest, expires_at: datetime) -> Quote:
         place = self._place(request)

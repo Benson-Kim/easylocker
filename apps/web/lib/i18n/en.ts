@@ -626,6 +626,7 @@ export const en = {
   "book.missing.no_rate": "Not offered on this route yet.",
   "book.missing.location_unavailable": "This place cannot take parcels right now.",
   "book.missing.parcel_too_big": "The parcel is too big or too heavy.",
+  "book.missing.no_way_back": "Nobody has set a price yet for bringing a parcel back from there.",
   "book.payOnDelivery": "Amount the recipient pays you, if any",
   "book.payOnDelivery.hint": "In shillings. Leave it empty if the recipient pays you nothing.",
   "book.payOnDelivery.locker":
@@ -715,8 +716,6 @@ export const en = {
     "Someone there sees the contents before it is sealed. The price stays the same.",
   "book.handOver.at": "You take it to {place}",
   "book.handOver.area": "Area to take it to",
-  "book.missing.no_way_back":
-    "We have no way back from {to} to {from} yet, in case nobody collects it, so it cannot be sent there. Choose a place in another area.",
   "book.missing.no_route":
     "We have no route from {from} to {to} yet, so there is no price. Choose a place in another area.",
   "book.refused.collectionNeeded":

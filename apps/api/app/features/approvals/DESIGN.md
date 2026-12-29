@@ -30,7 +30,7 @@ To add a kind: add it to `ApprovalKind`, give it a permission in `policy.NEEDED`
 | Two different people | `Approval.approve`; CHECK `two_people` |
 | One use | `Approval.use` in the transaction of the step, under the row's lock. If the step fails, the approval is not spent |
 | One open request for one step on one record | Partial unique index `uq_approval_open` |
-| Someone who lost the permission since does not count | For `take_custody`, checked again when it is used (`all_hold`) |
+| Someone who lost the permission since does not count | For every kind, both people are looked up again when it is used: still staff, not disabled, and still with both permissions (`Standing`, answered by `staff_hold` of identity) |
 | Nobody approves for someone else | Every command takes the person from the session |
 
 `approvals.valid_hours` (72) counts from the request. It is as long as a device may be without network.

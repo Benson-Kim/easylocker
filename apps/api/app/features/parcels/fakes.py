@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID, uuid4, uuid5
 
-from app.features.parcels.domain.facts import PayOnDeliveryStatus
+from app.features.parcels.domain.facts import Arrival, PayOnDeliveryStatus, VisitRules
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.quote import ChosenOption, LegPlan, PriceLine, RuleVersion
 from app.features.parcels.domain.record import ParcelRecord
@@ -218,10 +218,10 @@ class FakePayments:
     till: str | None = "55501"
     statuses: dict[UUID, PayOnDeliveryStatus] = field(default_factory=dict)
 
-    def payee_of(self, seller_id: UUID) -> str | None:
-        return self.till
+    def has_payee(self, seller_id: UUID) -> bool:
+        return self.till is not None
 
-    def expect(self, record: ParcelRecord, payee: str) -> None:
+    def expect(self, record: ParcelRecord) -> None:
         self.statuses[UUID(record.id)] = "EXPECTED"
 
     def of(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, PayOnDeliveryStatus]:
@@ -230,9 +230,33 @@ class FakePayments:
     def is_available(self, seller_id: UUID) -> bool:
         return self.till is not None
 
+    def waits_for_answer(self, parcel_id: UUID) -> bool:
+        return self.statuses.get(parcel_id) == "CLAIMED_PAID"
+
+    def was_received(self, parcel_id: UUID) -> bool:
+        return self.statuses.get(parcel_id) == "CONFIRMED"
+
+
+class FakeCodes:
+    def holds_time_still(self, parcel_id: UUID) -> bool:
+        return False
+
+
+class FakeVisits:
+    def visits(self) -> VisitRules:
+        return VisitRules(3, timedelta(0))
+
+
+class FakeArrivals:
+    def arrive(self, parcel_id: UUID, location_id: UUID, at: datetime) -> Arrival | None:
+        return Arrival(at + timedelta(hours=48), capacity_reserved=True)
+
 
 @dataclass(frozen=True)
 class FakePartners:
+    codes: FakeCodes = field(default_factory=FakeCodes)
+    visit_rules: FakeVisits = field(default_factory=FakeVisits)
+    arrivals: FakeArrivals = field(default_factory=FakeArrivals)
     quotes: FakeQuotes = field(default_factory=FakeQuotes)
     capacity: FakeCapacity = field(default_factory=FakeCapacity)
     locations: FakeLocations = field(default_factory=FakeLocations)

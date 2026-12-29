@@ -111,7 +111,7 @@ def test_a_changed_price_is_shown_and_can_be_confirmed(market) -> None:
     seller = market.seller()
     booking = market.to_point(seller, location)
     market.service.clock.advance(timedelta(minutes=1))
-    market.publish(rule("collect", "120.00"))
+    market.publish(rule("collect", "120.00"), rule("return", "80.00"))
 
     refused = seller.send("POST", "/parcels", booking)
 

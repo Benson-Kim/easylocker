@@ -12,6 +12,7 @@ Both use the format in [kernel.md](kernel.md#request-hash-key), with a different
 ## A phone is lost
 
 1. Revoke it: `POST /devices/{id}/revoke` with `REPORTED_LOST`. Without `after_sequence` the point is the last number held.
+   Its codes end within seconds, and the people who hold them get new ones by message.
 2. If you know the phone was gone before it sent its last events, give the last number you trust. Events that already moved a parcel stay applied, so look at them yourself.
 3. Later events come in as exceptions of kind `revoked_device`. Accept or reject each one.
 

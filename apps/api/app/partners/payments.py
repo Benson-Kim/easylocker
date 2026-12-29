@@ -1,15 +1,17 @@
 """Joins parcels to what is owed for them. The platform's own fee has no payment behind it yet."""
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.features.identity.wiring import signed_in_recently, tell_till_changed
+from app.features.identity.queries import holders_of
+from app.features.identity.wiring import phone_of, signed_in_recently, tell_till_changed
 from app.features.parcels.domain.facts import PaymentFacts, PayOnDeliveryStatus
 from app.features.parcels.domain.record import ParcelRecord
-from app.features.pay_on_delivery.queries import has_till, payments_of, till_of
+from app.features.pay_on_delivery.queries import has_payee, payee_of, payments_of
 from app.features.pay_on_delivery.wiring import expecting
+from app.shared.access import Permission
 from app.shared.money import Money
 from app.shared.secret import Secret
 from app.shared.uow import UnitOfWork
@@ -34,6 +36,7 @@ class KnownPayments:
             release_fee_outstanding=False,
             pay_on_delivery=found.status.value if found else None,
             answer_overdue=found is not None and found.answer_overdue,
+            claimed_before=found is not None and found.claimed_before,
         )
 
 
@@ -43,21 +46,21 @@ class PaymentsOnDelivery:
     def __init__(self, uow: UnitOfWork) -> None:
         self._uow = uow
 
-    def payee_of(self, seller_id: UUID) -> str | None:
-        return till_of(self._uow.session, seller_id)
+    def has_payee(self, seller_id: UUID) -> bool:
+        return has_payee(self._uow.session, seller_id)
 
-    def expect(self, record: ParcelRecord, payee: str) -> None:
-        amount = record.expected_on_delivery
+    def expect(self, record: ParcelRecord) -> None:
+        amount, seller_id = record.expected_on_delivery, UUID(record.seller_organisation_id)
         expecting(self._uow).expect(
             UUID(record.id),
-            UUID(record.seller_organisation_id),
+            seller_id,
             Money(amount.amount, amount.currency),
-            payee,
+            payee_of(self._uow.session, seller_id),
         )
 
 
 class StandingOfPayments:
-    """What the seller's screens show."""
+    """What the seller's screens show, and what is asked before a parcel goes back."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -66,8 +69,16 @@ class StandingOfPayments:
         found = payments_of(self._session, parcel_ids)
         return {parcel_id: payment.status.value for parcel_id, payment in found.items()}
 
+    def waits_for_answer(self, parcel_id: UUID) -> bool:
+        found = payments_of(self._session, [parcel_id]).get(parcel_id)
+        return found is not None and found.waits_for_answer
+
+    def was_received(self, parcel_id: UUID) -> bool:
+        found = payments_of(self._session, [parcel_id]).get(parcel_id)
+        return found is not None and found.was_received
+
     def is_available(self, seller_id: UUID) -> bool:
-        return has_till(self._session, seller_id)
+        return has_payee(self._session, seller_id)
 
 
 class AdministratorsOfSellers:
@@ -79,3 +90,14 @@ class AdministratorsOfSellers:
 
     def tell_till_changed(self, seller_id: UUID) -> None:
         tell_till_changed(self._uow, seller_id)
+
+
+class AnswerersOfSellers:
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    def of(self, seller_id: UUID) -> Sequence[UUID]:
+        return holders_of(self._uow.session, seller_id, Permission.PAY_ON_DELIVERY_ANSWER)
+
+    def phone_of(self, seller_id: UUID, person_id: UUID) -> Secret | None:
+        return phone_of(self._uow, person_id) if person_id in self.of(seller_id) else None

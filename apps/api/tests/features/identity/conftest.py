@@ -44,3 +44,18 @@ def seller(service: Service, admin: Person) -> Person:
 @pytest.fixture
 def rival(service: Service, admin: Person) -> Person:
     return service.seller(admin, "Duka la Pili")
+
+
+@pytest.fixture
+def let_in_anyway(database):
+    """Makes an invited person a member, as was possible for staff before it was refused."""
+
+    def let_in(member_id: str) -> None:
+        with database.cluster.connect_admin(database.name) as connection:
+            connection.execute(
+                "UPDATE organisation_member SET status = 'active', invited_name = NULL,"
+                " invited_phone = NULL WHERE id = %s",
+                (member_id,),
+            )
+
+    return let_in

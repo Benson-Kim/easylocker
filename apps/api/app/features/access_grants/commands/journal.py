@@ -2,8 +2,13 @@ from typing import Any
 from uuid import UUID
 
 from app.features.access_grants.domain.events import GrantEvent, GrantLocked
-from app.features.access_grants.domain.grant import AccessGrant
-from app.features.access_grants.events import CODE_READY, GRANTS_NEEDED
+from app.features.access_grants.domain.grant import AccessGrant, GrantPurpose
+from app.features.access_grants.events import (
+    CODE_LOCKED,
+    CODE_READY,
+    GRANTS_NEEDED,
+    HAND_ON_READY,
+)
 from app.features.access_grants.ports import AccessGrants, Stored
 from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 
@@ -23,7 +28,6 @@ class GrantJournal:
     def add(self, stored: Stored, sealed_code: bytes) -> None:
         self._grants.add(stored.grant, stored.holder, sealed_code)
         self._record("access_grant.issued", stored.grant, stored.version, {})
-        self.send_code(stored.grant.id)
 
     def save(
         self, stored: Stored, action: str, events: tuple[GrantEvent, ...] = (), **facts: Any
@@ -32,6 +36,10 @@ class GrantJournal:
         self._record(action, stored.grant, version, facts)
         if any(isinstance(event, GrantLocked) for event in events):
             self._record("access_grant.locked", stored.grant, None, {})
+            if stored.grant.scope.purpose is GrantPurpose.HANDOVER:
+                self._outbox.enqueue(
+                    CODE_LOCKED, {}, subject=Subject("parcel", stored.grant.scope.parcel_id)
+                )
         return Stored(stored.grant, stored.holder, version)
 
     def note(self, action: str, grant: AccessGrant, **facts: Any) -> None:
@@ -40,6 +48,9 @@ class GrantJournal:
 
     def send_code(self, grant_id: UUID) -> None:
         self._outbox.enqueue(CODE_READY, {}, subject=subject_of(grant_id))
+
+    def send_bundle(self, bundle: UUID) -> None:
+        self._outbox.enqueue(HAND_ON_READY, {}, subject=Subject("hand_on", bundle))
 
     def ask_for_grants(self, parcel_id: UUID) -> None:
         self._outbox.enqueue(GRANTS_NEEDED, {}, subject=Subject("parcel", parcel_id))

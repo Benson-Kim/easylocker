@@ -70,6 +70,13 @@ class StaleVersion(Conflict):
     message = "Someone else changed this since you opened it. Reload and try again."
 
 
+class AskerLeft(Conflict):
+    """For the second of two people, when the first may not ask for this any more."""
+
+    code = "asker_left"
+    message = "Whoever asked for this may not any more. Decline it and ask again."
+
+
 class IdempotencyKeyReused(ValidationFailed):
     code = "idempotency_key_reused"
     message = "This idempotency key was already used for a different request."

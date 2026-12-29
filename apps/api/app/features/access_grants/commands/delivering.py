@@ -1,3 +1,4 @@
+from dataclasses import replace
 from uuid import UUID
 
 from app.features.access_grants.commands.journal import GrantJournal
@@ -19,6 +20,20 @@ class Delivering:
         self._vault = vault
         self._journal = journal
 
+    def message_for_bundle(self, bundle: UUID) -> CodeMessage | None:
+        """None when none of them can be handed on any more. It says how many still can."""
+        now = self._context.now()
+        ids = self._grants.in_bundle(bundle)
+        live = [
+            stored
+            for stored in self._grants.find_all(ids)
+            if stored.grant.is_live and not stored.grant.has_expired(now)
+        ]
+        if not live or len(live) < len(ids):
+            return None
+        message = self.message_for(live[0].grant.id)
+        return replace(message, parcels=len(live)) if message else None
+
     def message_for(self, grant_id: UUID) -> CodeMessage | None:
         """None when the code was used, replaced or timed out while the message waited. Opening
         the code leaves an audit entry, which commits before anything is sent."""
@@ -34,4 +49,5 @@ class Delivering:
             parcel_id=grant.scope.parcel_id,
             expires_at=grant.validity.expires_at,
             code=Secret(self._vault.open(grant_id, sealed).code),
+            is_another=grant.generation > 1,
         )

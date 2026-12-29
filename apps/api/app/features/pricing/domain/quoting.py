@@ -34,6 +34,7 @@ class NotOffered(str, Enum):
     NO_ROUTE = "no_route"
     LOCATION_UNAVAILABLE = "location_unavailable"
     PARCEL_TOO_BIG = "parcel_too_big"
+    NO_WAY_BACK = "no_way_back"
 
 
 @dataclass(frozen=True)
@@ -119,17 +120,19 @@ class Quote:
 
     options: tuple[QuotedOption, ...] = ()
     missing: tuple[MissingOption, ...] = ()
+    liability_cap: Money | None = None
     quote_id: UUID = field(default_factory=uuid4, compare=False)
 
 
 @dataclass(frozen=True)
 class ChosenAgain:
     """An option a client chose, priced again. When it does not stand, option is what the same
-    choice costs now, under its own id."""
+    choice costs now, under its own id. liability_cap is what the quote named."""
 
     option: QuotedOption
     stands: bool
     quoted_total: Money
+    liability_cap: Money
     from_area: str
     to_area: str
     route: "Route"
@@ -167,8 +170,9 @@ def compose(
     expires_at: datetime,
 ) -> Quote:
     """Prices every service to every destination asked for. An option with a leg nobody has a
-    rate for is left out with the reason, never priced as if that leg were free. hubs has the hub
-    that serves each area, by area key."""
+    rate for is left out with the reason, never priced as if that leg were free. So is one whose
+    way back nobody has a rate for: a parcel must be able to come home from every stop. hubs has
+    the hub that serves each area, by area key."""
     options: list[QuotedOption] = []
     missing: list[MissingOption] = []
     goals: list[_Goal] = []
@@ -194,6 +198,9 @@ def compose(
             lines = _lines(request, goal, legs, service, usable, currency)
             if lines is None:
                 reason = NotOffered.NO_RATE
+                missing.append(MissingOption(goal.kind, goal.location_id, service, reason))
+            elif not _comes_back(request, goal, service, usable):
+                reason = NotOffered.NO_WAY_BACK
                 missing.append(MissingOption(goal.kind, goal.location_id, service, reason))
             else:
                 options.append(_option(request, goal, service, lines, expires_at))
@@ -236,20 +243,31 @@ def _lines(
 ) -> tuple[PriceLine, ...] | None:
     weight = request.size.weight_g
     origin = request.from_area
-    lines = [_priced(leg, best_rate(rates, leg, service, weight)) for leg in legs]
+    lines = [price_line(leg, best_rate(rates, leg, service, weight)) for leg in legs]
     if goal.kind is DestinationKind.LOCKER and goal.place:
         leg = Leg(LegKind.LOCKER_HANDLING, goal.area, goal.area)
         host = goal.place.organisation_id
-        lines.append(_priced(leg, best_rate(rates, leg, service, weight, payee=host)))
+        lines.append(price_line(leg, best_rate(rates, leg, service, weight, payee=host)))
     elif goal.place:
         lines.append(_handled(goal.place, currency))
     fee = Leg(LegKind.PLATFORM_FEE, origin, goal.area)
-    lines.append(_priced(fee, best_rate(rates, fee, service, weight)))
+    lines.append(price_line(fee, best_rate(rates, fee, service, weight)))
     found = tuple(line for line in lines if line is not None)
     return found if len(found) == len(lines) else None
 
 
-def _priced(leg: Leg, rate: Rate | None) -> PriceLine | None:
+def _comes_back(
+    request: QuoteRequest, goal: _Goal, service: Service, rates: Collection[Rate]
+) -> bool:
+    """Every hub and place on the route lies in one of its two areas."""
+    home, weight = request.from_area, request.size.weight_g
+    return all(
+        best_rate(rates, Leg(LegKind.RETURN, stop, home), service, weight) is not None
+        for stop in (home, goal.area)
+    )
+
+
+def price_line(leg: Leg, rate: Rate | None) -> PriceLine | None:
     if rate is None:
         return None
     return PriceLine(
@@ -422,6 +440,12 @@ def pick(quote: Quote, service: Service) -> QuotedOption:
     for option in quote.options:
         if option.service is service:
             return option
-    if any(missing.reason is NotOffered.NO_ROUTE for missing in quote.missing):
+    reasons = {missing.reason for missing in quote.missing if missing.service in (None, service)}
+    if NotOffered.NO_ROUTE in reasons:
         raise Conflict("Nobody can take a parcel to that area at the moment.", code="no_route")
+    if NotOffered.NO_WAY_BACK in reasons:
+        raise Conflict(
+            "Nobody has set a price yet for bringing a parcel back from there. Try again later.",
+            code="no_way_back",
+        )
     raise Conflict("The price has changed. Ask for a new quote.", code="quote_changed")

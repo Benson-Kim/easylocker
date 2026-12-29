@@ -6,7 +6,7 @@ The rule every device and the server must agree on. It is implemented once in `p
 
 At any moment a parcel has exactly one holder, and the holder changes only through a custody event that the current holder's side released and the next holder's side accepted.
 
-Acceptance is what ends the releasing side's liability. An event reported by the receiving side alone is complete. An event reported by the releasing side alone, without the receiver's code, changes the holder but is marked `unconfirmed`: the releasing side stays liable until a device that speaks for the receiving holder reports the same `handover_id`. Two devices of the same holder never confirm each other. An event still unconfirmed after `custody.unconfirmed_alert_hours` (default 24) opens a custody exception.
+Acceptance is what ends the releasing side's liability. An event reported by the receiving side alone is complete. An event reported by the releasing side alone, without the receiver's code, changes the holder but is marked `unconfirmed`: the releasing side stays liable until a device that speaks for the receiving holder reports the same `handover_id`. Two devices of the same holder never confirm each other. A release is also confirmed when a device of the receiving holder hands the same parcel on: whoever gives it away had it. An event still unconfirmed after `custody.unconfirmed_alert_hours` (default 24) opens a custody exception.
 
 ## 2. Holders
 
@@ -29,15 +29,17 @@ Acceptance is what ends the releasing side's liability. An event reported by the
 | `TRANSFER` | rider ↔ location, location ↔ location (manifest line), hub ↔ rider, rider ↔ rider | Both devices sign the same `handover_id`, or one device with the other party's code (grant purpose `transfer`). Rider to rider always needs the code. A release reported alone without a code applies as `unconfirmed` (section 1) |
 | `DEPOSIT` | rider → compartment | Reported by the locker controller only. Deposit code on the keypad, plus door-opened and door-closed events from the controller, plus occupancy or a photo by capability. If the power was out while the door moved, the controller may report the deposit from the accepted code and the occupancy sensor alone, with no door event numbers |
 | `HANDOVER` | rider, location or compartment → recipient | Recipient's phone suffix and one-time code, verified on the releasing device. At a staffed location a named proxy adds an ID check. At a locker the controller records `HANDOVER` only when it has seen the door open. If the power failed around the opening, it records `HANDOVER` at the next start when the door stands open or the compartment is found empty |
-| `PUT_BACK` | recipient → compartment or location | Only inside the dispute window after a `HANDOVER`, on the same device, door closed with the item reported inside |
+| `PUT_BACK` | recipient → compartment, location or rider | Only inside the dispute window (30 minutes) after a `HANDOVER`, on the same device, back to whoever handed it over. At a locker the door is closed with the item reported inside. A rider says why: `WRONG_PARCEL`, `DAMAGED` or `OTHER`, with a photo in `evidence_refs` once photos exist |
 | `RETURN` | any holder → rider or location on the return leg | Same as `TRANSFER`, on a leg of kind return |
 | `RETURN_HANDOVER` | rider or location → seller | Return code held by the seller |
 | `TAKE_CUSTODY` | any holder → operator | Operations device, reason, and the approval of two different people of operations, each given in their own session before. The device names the approval, not the people |
 | `MANUAL` | a `COLLECT`, `TRANSFER` or `RETURN` keyed in from paper | The paper manifest's printed per-parcel code, which resolves to the manifest line's `handover_id`; flagged `manual`, with the person who keyed it. Without a grant or a valid paper code it is `BAD_GRANT`. A paper code never stands in for the recipient's or the seller's own code: `HANDOVER`, `DEPOSIT`, `PUT_BACK`, `RETURN_HANDOVER` and `TAKE_CUSTODY` cannot be reported as `MANUAL`. `occurred_at` is the time of keying; the time written on the paper goes in `stated_at` |
 
-Events that do not move the parcel are also logged by devices and synced the same way, but are not custody events: `ATTEMPT_FAILED` (with reason), `DOOR_OPENED`, `DOOR_CLOSED`, `CODE_REJECTED`, `TAMPER`, `HEARTBEAT`, `CODE_ACCEPTED` (a locker accepted a code; stored together with the code's use, before the door moves), `OPEN_FAILED` (a door was told to open and no opening was seen: `LOCK_DID_NOT_MOVE`, `DOOR_NOT_SEEN_OPEN` or `POWER_LOST`), `CONTENTS_UNKNOWN` (the controller cannot say whether the parcel is inside; opens a custody exception), `PAYMENT_CLAIMED` (the recipient says they paid the seller; holds only `parcel_id`).
+Events that do not move the parcel are also logged by devices and synced the same way, but are not custody events: `ATTEMPT_FAILED` (with reason), `RECIPIENT_REFUSED` (with reason), `DOOR_OPENED`, `DOOR_CLOSED`, `CODE_REJECTED`, `TAMPER`, `HEARTBEAT`, `CODE_ACCEPTED` (a locker accepted a code; stored together with the code's use, before the door moves), `OPEN_FAILED` (a door was told to open and no opening was seen: `LOCK_DID_NOT_MOVE`, `DOOR_NOT_SEEN_OPEN` or `POWER_LOST`), `CONTENTS_UNKNOWN` (the controller cannot say whether the parcel is inside; opens a custody exception), `PAYMENT_CLAIMED` (the recipient says they paid the seller; holds only `parcel_id`).
 
 `PAYMENT_CLAIMED` is evidence of what was said. It moves the pay-on-delivery record from `EXPECTED` to `CLAIMED_PAID` and releases nothing. It counts only from a device that speaks for the parcel's holder. Until that device is the holder it is `PENDING`, for as long as a hand-off would be. After that, or once the parcel has ended, it is `APPLIED` with the flag `CLAIM_NOT_COUNTED` and nobody has to look at it. No event says that a payment was confirmed: such a kind is unknown and `QUARANTINED`.
+
+`CODE_REJECTED` with the reason `WRONG_CODE` counts as a wrong try on the grant it names, once for its number and only when that device was sent the grant. At the limit the grant is `LOCKED` for every device.
 
 ## 4. What a device records
 
@@ -114,6 +116,9 @@ Two devices can be offline for different lengths of time, so a later hand-off ca
 - Every time another event for that parcel is applied, pending events for it are re-checked in server receipt order, repeating until none changes. Device time never orders events (I65).
 - The pending window starts at server receipt.
 - A pending event still unresolved after `custody.pending_window_hours` (default 48) becomes `CONFLICT: NOT_HOLDER` and opens a custody exception.
+- While nobody has decided about it, such a conflict is judged again each time the parcel moves. If the hand-off it waited for has come, it applies, and its exception ends by itself (`settled`). So a flood that keeps phones offline for a week leaves no work behind.
+
+What a recipient told the holder (`PAYMENT_CLAIMED`), a visit to a door in vain (`ATTEMPT_FAILED`) and a refusal (`RECIPIENT_REFUSED`) count only from a device of the parcel's holder. They wait in the same way for the hand-off that made it the holder. After the window they are kept, flagged as not counted, and need nobody.
 
 ## 7. Conflicts
 
@@ -126,12 +131,20 @@ A conflict never overwrites anything. Both events are kept, the parcel keeps its
 | `BAD_GRANT` | Code used after its offline cap; clock rolled back | Accept with reason, or reject and open a case |
 | `REVOKED_DEVICE` | Events from a phone reported lost | Review each; accept those before the loss was reported |
 | `WRONG_DEVICE` | Rider signed in on someone else's phone | Accept with reason; flag the account |
-| `AFTER_TERMINAL` | Late event for a delivered or cancelled parcel | Usually discard with reason |
+| `AFTER_TERMINAL` | Late event for a delivered or cancelled parcel | Usually discard with reason. A `COLLECT` of a cancelled parcel is no conflict: see below |
 | `WRONG_STATE` | Handover of a disputed or unpaid parcel; goods taken into our care that two people did not approve; a new seller's first parcel that did not pass its staffed point | Resolve the dispute or payment first; accept with reason or open a case |
 | `BAD_TIME` | Device clock ahead of the server | Correct the time from evidence; accept with reason |
 | `DEVICE_NOT_ACTIVE` | Events from a suspended or not yet activated device | Review once the device's status is settled |
 
 Resolution writes a new `CORRECTIVE` event signed by the resolver's session, naming the events it settles. History is never edited.
+
+**A hand-over without a code that was checked.** To accept a `HANDOVER` or `RETURN_HANDOVER` whose code was wrong, used or never looked at, a second person of support approves that exception first (kind `accept_hand_over`). Checks 1 to 8 come before the code, so only `NOT_HOLDER`, `AFTER_TERMINAL` and `WRONG_STATE` say that the code was right; one person is enough for those. Neither of the two may use or have registered the device.
+
+**When there is no event to accept.** The phone is gone, the event came behind a closed gap, or it was rejected by mistake. Support writes a correction: who has the parcel now, when it happened, and the evidence. A second person approves exactly that record (kind `correct_holder`). Applying it adds a `CORRECTIVE` entry that names the correction. The parcel's own rules hold as for a device: no delivery while a payment is open, and no return to the seller before a way back is planned. For a recipient somebody has asked them, and they said yes. A correction that waited while the parcel moved is refused. It does not undo a delivery.
+
+**Taken in while the seller cancelled.** The code, if one is needed, was right. The `COLLECT` applies and is flagged `AFTER_CANCEL`. The cancellation and its reason stand, whoever has the parcel is recorded and counts it, and a way back without a price is planned. Support gets a task (`collected_after_cancel`).
+
+**Put back at a counter or a door.** The recipient is told that somebody says they gave it back, because a rider or a shop could make that up to keep the goods. Support gets a task (`put_back`) with a last day, `custody.decide_within_hours` (24) later. They let it be handed over again, with a new code (`resumed`; a rider then has a new last leg, at no cost to the seller), or send it to the seller (`sent_back`).
 
 A used revoked code inside its offline cap is **not** a conflict. It applies normally and is also logged as a known-risk event (H46, C32).
 
@@ -145,7 +158,7 @@ A used revoked code inside its offline cap is **not** a conflict. It applies nor
 
 **D. One code, two devices.** A recipient's code is valid at a point. The point's first phone hands over the parcel offline. Someone then reads the code to a second point phone, also offline. Both events arrive. The first applies; the second is `GRANT_REUSED`. The device-side used-code set prevents this on a single device; across devices it is caught here.
 
-**E. Lost phone.** A rider reports a phone lost at 14:00 and the device is revoked. At 20:00 the phone syncs events 211 to 219. The revocation point is the last sequence the server had seen, 210. All nine are `REVOKED_DEVICE` conflicts for review.
+**E. Lost phone.** A rider reports a phone lost at 14:00 and the device is revoked. Every code it had ends, and the people who hold those codes get new ones. At 20:00 the phone syncs events 211 to 219. The revocation point is the last sequence the server had seen, 210. All nine are `REVOKED_DEVICE` conflicts for review.
 
 **F. Paper.** A desk's phone is dead. It receives twelve parcels against a printed manifest, ticking each and noting the per-parcel code. Next morning the desk keys them in as `MANUAL` events, dated when they are keyed, with yesterday's time as the stated time. They go through the same checks; `manual` is shown on the timeline.
 

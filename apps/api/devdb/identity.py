@@ -11,12 +11,13 @@ from uuid import UUID, uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from sqlalchemy.orm import Session
 
 from app.features.identity.commands.first_admin import CreateFirstAdmin
 from app.features.identity.consumers import CodeDelivery, notice_consumer, sign_in_code_consumer
 from app.features.identity.domain.notices import Notice
 from app.features.identity.domain.roles import Role
-from app.features.identity.domain.staff import STAFF_ROLES
+from app.features.identity.domain.staff import APPROVERS, STAFF_ROLES
 from app.features.identity.ports import SignInCode
 from app.features.identity.wiring import Identity
 from app.shared.consumers import Consumers, Lane
@@ -63,6 +64,10 @@ class Person:
     token: str
     organisation_id: str = ""
     email: str | None = None
+    signed_in_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        self.signed_in_at = self.signed_in_at or self.service.clock.now()
 
     def send(self, method: str, path: str, body: Any = None, *, key: str | None = None) -> Response:
         return self.service.send(method, path, body, token=self.token, key=key)
@@ -111,6 +116,8 @@ class Service:
         self.clock = clock
         self.phone = Outbox()
         self._numbers = count(100)
+        self.founder: Person | None = None
+        self.approver: Person | None = None
 
     @property
     def identity(self) -> Identity:
@@ -131,6 +138,14 @@ class Service:
     def lift_limits(self) -> None:
         self.app.state.rate_limiter = NoLimits()
         self.app.state.identity = replace(self.identity, limiter=NoLimits())
+        self.rest_for(lambda database, now: timedelta(days=1))
+
+    def rest_for(self, rest: Callable[[Session, datetime], timedelta]) -> None:
+        """How long staff stay signed in without doing anything."""
+        self.app.state.identity = replace(self.identity, rest=rest)
+        transactions = self.kernel.transactions
+        authenticate = self.identity.authenticator(transactions, self.clock)
+        self.app.state.kernel = replace(self.kernel, authenticate=authenticate)
 
     def count_everything(self) -> None:
         """Real limits at their full values, as when Redis answers."""
@@ -223,6 +238,7 @@ class Service:
     def administrator(self) -> Person:
         admin = self.sign_in_staff(ADMIN_EMAIL, ADMIN_PHONE)
         admin.organisation_id = admin.session()["active_organisation_id"]
+        self.founder = self.founder or admin
         return admin
 
     def member(self, admin: Person) -> Person:
@@ -239,16 +255,57 @@ class Service:
     ) -> Person:
         """Invites someone into the inviter's organisation, who signs in and accepts."""
         phone = phone or self.new_number()
-        body = {"full_name": name, "phone": phone, "role": role}
-        invited = done(inviter.send("POST", inviter.members, body))
         staff = Role(role) in STAFF_ROLES
+        if staff:
+            inviter = self.fresh(inviter)
+            invited = self.give_staff(inviter, phone, role, name)
+        else:
+            body = {"full_name": name, "phone": phone, "role": role}
+            invited = done(inviter.send("POST", inviter.members, body))
         email = self.set_password(phone) if staff else ""
         person = self.sign_in(phone)
         if invited["status"] == "invited":
             done(person.send("POST", f"/invitations/{invited['id']}/accept"))
         if staff:
             person = self.sign_in_staff(email, phone)
-        return person.act_for(inviter.organisation_id)
+        joined = person.act_for(inviter.organisation_id)
+        if self.approver is None and Role(role) in APPROVERS:
+            self.approver = joined
+        return joined
+
+    def fresh(self, person: Person) -> Person:
+        """The same person, signed in minutes ago."""
+        since = self.clock.now() - (person.signed_in_at or self.clock.now())
+        return person if since < timedelta(minutes=10) else self.sign_in_again(person)
+
+    def give_staff(self, inviter: Person, phone: str, role: str, name: str = "New Person") -> Any:
+        """A staff role as it is given: the first colleague by the administrator alone, and every
+        other by two people. Answers with the member."""
+        if self.approver is None and Role(role) not in APPROVERS:
+            self.join(inviter, "operations", name="Second Person")
+        if self.approver is None:
+            body = {"full_name": name, "phone": phone, "role": role}
+            return done(inviter.send("POST", inviter.members, body))
+        body = {
+            "organisation_id": inviter.organisation_id,
+            "full_name": name,
+            "phone": phone,
+            "role": role,
+            "reason": "We need more people",
+        }
+        asked = done(inviter.send("POST", "/staff-requests", body))
+        return self.agree(inviter, asked)
+
+    def agree(self, inviter: Person, asked: Any) -> Any:
+        """The second person approves. Answers with the member."""
+        second = self.approver
+        if second is None or second.phone == inviter.phone:
+            second = self.founder
+        assert second is not None  # noqa: S101
+        path = f"/staff-requests/{asked['id']}/approve"
+        given = done(self.fresh(second).send("POST", path, {"version": asked["version"]}))
+        members = done(inviter.get(f"{inviter.members}?limit=100"))["items"]
+        return next(member for member in members if member["id"] == given["member_id"])
 
     def seller(self, admin: Person, name: str = "Mama Mboga") -> Person:
         """Someone who registered a business of their own and acts for it."""

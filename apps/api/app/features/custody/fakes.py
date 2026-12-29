@@ -15,6 +15,7 @@ class FakeGrants:
     known: dict[str, Grant] = field(default_factory=dict)
     replacements: dict[str, str] = field(default_factory=dict)
     sent_to: dict[str, set[str]] = field(default_factory=dict)
+    wrong_codes: list[tuple[UUID, UUID, int]] = field(default_factory=list)
 
     def issue(self, grant: Grant, *devices: UUID, replaces: str | None = None) -> None:
         self.known[grant.id] = grant
@@ -48,6 +49,12 @@ class FakeGrants:
         for grant_id in live:
             self.revoke(grant_id)
         return len(live)
+
+    def reject(
+        self, grant_id: UUID, device_id: UUID, sequence: int, location_id: UUID | None
+    ) -> bool:
+        self.wrong_codes.append((grant_id, device_id, sequence))
+        return True
 
 
 @dataclass

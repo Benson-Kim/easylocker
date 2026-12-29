@@ -107,7 +107,7 @@ _ROUTES: tuple[
     (
         "PUT_BACK",
         ("RECIPIENT",),
-        ("LOCATION", "COMPARTMENT"),
+        ("RIDER", "LOCATION", "COMPARTMENT"),
         Credential(None, False, ("RECEIVING",)),
     ),
     ("RETURN", ("RIDER",), ("RIDER",), _EITHER_SIDE_WITH_CODE),

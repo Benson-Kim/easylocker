@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from app.features.pay_on_delivery.commands.journal import note
+from app.features.pay_on_delivery.domain.payee import Payee
 from app.features.pay_on_delivery.domain.record import CodRecord
 from app.features.pay_on_delivery.ports import CodRecords
 from app.shared.money import Money
@@ -18,8 +19,8 @@ class Expecting:
         self._audit = audit
 
     def expect(
-        self, parcel_id: UUID, seller_id: UUID, expected: Money, payee_till: str | None
+        self, parcel_id: UUID, seller_id: UUID, expected: Money, payee: Payee | None
     ) -> None:
-        record = CodRecord.expect(parcel_id, seller_id, expected, payee_till, self._context.now())
+        record = CodRecord.expect(parcel_id, seller_id, expected, payee, self._context.now())
         self._records.add(record)
         note(self._audit, "expected", record)

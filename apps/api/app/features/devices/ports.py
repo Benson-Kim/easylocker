@@ -25,6 +25,9 @@ class Devices(Protocol):
     def owner_has_any(self, owner: Owner) -> bool:
         """In any status, so a revoked device does not make the next one a first one."""
 
+    def active_of(self, user_id: UUID, organisation_id: UUID) -> Sequence[UUID]:
+        """A person's own phones there that work, or wait to be approved."""
+
     def save(self, device: Device, expected_version: int) -> None: ...
 
     def save_log(self, device: Device) -> None:
@@ -42,6 +45,11 @@ class VerifierKeys(Protocol):
     def seal(self, device_id: UUID, secret: Secret) -> bytes: ...
 
     def open(self, device_id: UUID, sealed: bytes) -> Secret: ...
+
+
+class People(Protocol):
+    def work_with_a_phone(self, user_id: UUID, organisation_id: UUID) -> bool:
+        """Whether a role of theirs there still lets them pair one."""
 
 
 class Sites(Protocol):

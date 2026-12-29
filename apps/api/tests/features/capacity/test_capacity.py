@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from devdb.places import NAIROBI, SIZE, Places, terms_of
+from devdb.places import NAIROBI, SIZE, Places
 
 from app.features.capacity.domain.hold import Space
 from app.features.capacity.fakes import InMemoryCapacity
@@ -312,7 +312,7 @@ def test_point_limit_stops_offers(places: Places) -> None:
     reserve(places, location)
     assert offered(places) == [location]
 
-    places.operations().send("PUT", f"/locations/{location}/terms", terms_of(1, max_parcels=1))
+    places.new_terms(location, max_parcels=1)
 
     assert offered(places) == []
     assert refusal(lambda: reserve(places, location)) == "location_full"

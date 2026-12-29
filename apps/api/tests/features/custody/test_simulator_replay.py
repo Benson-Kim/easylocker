@@ -237,7 +237,9 @@ def field_world(postgres_cluster, migrated_template):
     yield from replay_world(postgres_cluster, migrated_template, "field_replay")
 
 
-DIFFERENCES: dict[str, list[str]] = {}
+DIFFERENCES: dict[str, list[str]] = {"city-outage": ["1 confirmed: False became True"]}
+"""The simulator's own server waits for the other device's receipt. Ours also takes it as confirmed
+when that device hands the parcel on."""
 
 
 @pytest.mark.parametrize("name", SCENARIOS)
