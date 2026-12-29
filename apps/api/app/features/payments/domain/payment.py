@@ -122,6 +122,9 @@ class Payment:
     first_heard_at: datetime | None = None
     unknown_since: datetime | None = None
     settled_at: datetime | None = None
+    confirmed_at: datetime | None = None
+    """When the provider first said that the money is there. A statement dates it by this, so that
+    no month changes later."""
     failed_because: Because | None = None
     evidence: Evidence = field(default_factory=Evidence)
     paid_but_unsettled: bool = False
@@ -442,6 +445,7 @@ class Payment:
     def _note_success(self, answer: StatusAnswer) -> Outcome:
         cases = self._check_receipt(answer.receipt)
         self.evidence = self.evidence.with_answer(answer.amount, answer.receipt)
+        self.confirmed_at = self.confirmed_at or answer.answered_at
         if self.status not in _OPEN | _CLOSED_UNPAID or self._has_returned_held_money():
             return Outcome(Disposition.IGNORED, cases + self._check_amount())
         amount = self._confirmed_amount()

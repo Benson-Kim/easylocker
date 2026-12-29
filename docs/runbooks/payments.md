@@ -31,6 +31,10 @@ In development the pretend till takes no money. The last two digits of the phone
 
 `GET /finance/summary` says how many cases are open and late, how much money belongs to nobody, and until when M-Pesa's list was read. `list_known_until` older than half an hour means that the list cannot be read: look for `payments.list_unavailable`. `list_has_a_gap` means that it stood still for more than 47 hours, longer than the list reaches back. Then compare those days with M-Pesa's portal by hand.
 
+`GET /finance/differences/summary` says what differs between M-Pesa's list and our records, in the order in which to look. Start with `refund_by_hand`: look for the receipt in the portal, with the amount and the payer. If it is there, `explained`. If not, `wrong`, and call the owner the same day: somebody wrote down a return that was never made. `only_ours` is as serious: we carried a parcel for money that M-Pesa does not have. A day with `is_whole` false has to be compared with the portal by hand.
+
+Once a week look through the money that went out in the portal. A reversal that somebody agreed to there, and did not write down here, shows nowhere else.
+
 A case `unresolved` can be asked about again (`…/ask-again`). A case `paid_after_closing` for the right amount can pay its bill after all (`…/accept`).
 
 ## Giving money back
@@ -46,4 +50,4 @@ A case `unresolved` can be asked about again (`…/ask-again`). A case `paid_aft
 
 ## In the log
 
-`payment.prompted` (reply and why), `payment.asked_about` (verdict), `payment.refund_sent` (reply), `payments.swept` (how many lines, how many new), `payments.list_unavailable`, `payments.nobody_can_pay`. None has a phone, a receipt or a key.
+`payment.prompted` (reply and why), `payment.asked_about` (verdict), `payments.matched` (day, whether it is whole, how many differences), `payment.refund_sent` (reply), `payments.swept` (how many lines, how many new), `payments.list_unavailable`, `payments.nobody_can_pay`. None has a phone, a receipt or a key.

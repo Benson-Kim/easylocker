@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.features.payments.adapters.chosen import NoMoneyCanComeError, provider_from
+from app.features.payments.adapters.matches import SqlMatches
 from app.features.payments.adapters.storage import (
     FeesOfParcels,
     ParcelsWaiting,
@@ -26,6 +27,7 @@ from app.features.payments.commands.asking import AskForFees, AskingForFees
 from app.features.payments.commands.checking import Checking
 from app.features.payments.commands.finance import FinanceDesk
 from app.features.payments.commands.hearing import Hearing
+from app.features.payments.commands.matching import MatchDesk
 from app.features.payments.commands.prompting import Prompting
 from app.features.payments.commands.refunding import (
     GiveBackForParcel,
@@ -55,6 +57,8 @@ from app.features.payments.queries import (
     unasked_payments,
     waiting_payments,
 )
+from app.features.payments.queries.matches import MatchQueries
+from app.features.payments.queries.statements import StatementQueries
 from app.features.settings.queries import SqlSettingValues
 from app.shared.clock import Clock
 from app.shared.consumers import Work
@@ -65,7 +69,7 @@ from app.shared.network import ClientAddress
 from app.shared.pagination import Page, PageRequest
 from app.shared.ports import AuditRecord, Subject
 from app.shared.settings import PaymentSettings
-from app.shared.standing import IsOwn
+from app.shared.standing import IsOwn, NamesOf
 from app.shared.uninvolved import Uninvolved
 from app.shared.uow import Transactions, UnitOfWork
 
@@ -274,6 +278,32 @@ def place_received(transactions: Transactions, clock: Clock) -> int:
 
 
 PLACE_RECEIVED = Job("payments.place_received", place_received)
+
+
+def match_days(provider: Callable[[], PaymentProvider]) -> Job:
+    """One day at each run, the oldest first, so that a week without a worker is caught up."""
+
+    def run(transactions: Transactions, clock: Clock) -> int:
+        name = provider().name
+        with transactions.begin(job_context(clock)) as uow:
+            matches = SqlMatches(uow.session, clock.now())
+            changed = matches.close_settled()
+            due = matches.next_day(name, clock.now())
+            found = matches.match(name, due[0], is_whole=due[1]) if due else None
+        if due is not None and found is not None:
+            log_event(
+                logger,
+                logging.INFO,
+                "payments.matched",
+                day=due[0].isoformat(),
+                is_whole=due[1],
+                differences=found,
+            )
+        return changed + (found is not None)
+
+    return Job("payments.match_days", run)
+
+
 ConfirmFee = Callable[[UnitOfWork, UUID, UUID], bool]
 """Lets a parcel travel. False when it was cancelled by then."""
 
@@ -290,6 +320,16 @@ def _refunding(uow: UnitOfWork, *, can_send: bool) -> Refunding:
         uow.outbox,
         uow.audit,
         can_send=can_send,
+    )
+
+
+def match_desk(uow: UnitOfWork, is_own: IsOwn) -> MatchDesk:
+    return MatchDesk(
+        uow.context,
+        PaymentPolicy(),
+        SqlMatches(uow.session, uow.context.now()),
+        uow.audit,
+        Uninvolved(partial(is_own, uow.session)),
     )
 
 
@@ -359,6 +399,14 @@ def send_refund(work: Work, provider: PaymentProvider, refund_id: UUID) -> None:
 
 def fee_queries(session: Session, desk: PaymentDesk) -> FeeQueries:
     return FeeQueries(session, PaymentPolicy(), desk.paybill)
+
+
+def match_queries(session: Session, names_of: NamesOf, now: datetime) -> MatchQueries:
+    return MatchQueries(session, PaymentPolicy(), names_of, now)
+
+
+def statement_queries(session: Session) -> StatementQueries:
+    return StatementQueries(session, PaymentPolicy())
 
 
 def finance_queries(session: Session, now: datetime) -> FinanceQueries:

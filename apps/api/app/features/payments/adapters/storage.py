@@ -76,6 +76,9 @@ SWEPT_AT_FIRST = timedelta(hours=47)
 """As far back as M-Pesa's list reaches."""
 SEEN_TWICE = timedelta(hours=3)
 """What was swept before is read again, because a payment can enter the list late."""
+ALL_OF_IT_EVERY = timedelta(hours=6)
+"""The list is read as far back as it goes, for what entered it very late. When that fails, the
+short readings go on."""
 SETTLED_WITHIN = timedelta(days=1)
 """How long finance has for a case before it is late."""
 
@@ -609,7 +612,13 @@ class SqlSweeps:
                 row.provider == provider, row.finished_at.is_not(None)
             )
         )
-        since = known_until - SEEN_TWICE if known_until else now - SWEPT_AT_FIRST
+        read_all = self._session.scalar(
+            select(func.max(row.created_at)).where(
+                row.provider == provider, row.created_at - row.since >= SWEPT_AT_FIRST
+            )
+        )
+        reads_little = known_until and read_all and now < read_all + ALL_OF_IT_EVERY
+        since = known_until - SEEN_TWICE if known_until and reads_little else now - SWEPT_AT_FIRST
         sweep = Sweep(uuid4(), since)
         self._session.add(
             row(id=sweep.id, provider=provider, since=since, created_at=now, updated_at=now)

@@ -1,5 +1,5 @@
 from collections.abc import Collection, Mapping, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -21,6 +21,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from app.features.payments.domain.bill import BillStatus, TakenAs
 from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.evidence import Evidence
+from app.features.payments.domain.matching import Difference, Finding
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.payment import Payment, PaymentStatus, RefundLine
 from app.features.payments.domain.provider import Because, Verdict
@@ -158,6 +159,8 @@ class PaymentRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         ),
         Index(None, "subject_kind", "subject_id"),
         Index(None, "refund_of_id"),
+        Index(None, "provider", "confirmed_at"),
+        Index("ix_payment_statement", "seller_organisation_id", "confirmed_at"),
         Index("ix_payment_query_due", "next_query_at", postgresql_where=text("query_due")),
         Index("ix_payment_open", "created_at", "id", postgresql_where=text(OPEN)),
     )
@@ -184,6 +187,7 @@ class PaymentRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     first_heard_at: Mapped[datetime | None]
     unknown_since: Mapped[datetime | None]
     settled_at: Mapped[datetime | None]
+    confirmed_at: Mapped[datetime | None]
     reported_amount: Mapped[Decimal | None] = mapped_column(AMOUNT)
     reported_currency: Mapped[str | None] = mapped_column(CHAR(3))
     reported_receipt: Mapped[str | None] = mapped_column(Text)
@@ -255,6 +259,7 @@ class ReceivedMoneyRow(Identified, Updated, Base):
         CheckConstraint("amount > 0", name="amount"),
         CheckConstraint("ended_at IS NULL OR ended_by_id IS NOT NULL", name="ended_by_a_person"),
         Index(None, "payment_id"),
+        Index(None, "provider", "listed_at"),
         Index(
             "ix_received_money_to_place",
             "created_at",
@@ -351,6 +356,62 @@ class RefundOrderRow(Identified, Updated, Base):
     ended_at: Mapped[datetime | None]
 
 
+class DailyMatchRow(Identified, Updated, Base):
+    """One day of the provider's list against our records. `is_whole` is false when
+    nobody could read all of the list for that day."""
+
+    __tablename__ = "daily_match"
+    __table_args__ = (UniqueConstraint("provider", "day"),)
+
+    provider: Mapped[str] = mapped_column(Text)
+    day: Mapped[date]
+    is_whole: Mapped[bool]
+    lines: Mapped[int]
+    lines_total: Mapped[Decimal] = mapped_column(AMOUNT)
+    payments: Mapped[int]
+    payments_total: Mapped[Decimal] = mapped_column(AMOUNT)
+    refunds: Mapped[int]
+    refunds_total: Mapped[Decimal] = mapped_column(AMOUNT)
+
+
+class MatchDifferenceRow(Identified, Updated, Base):
+    """Something that one side has and the other has not, until somebody of finance looked."""
+
+    __tablename__ = "match_difference"
+    __table_args__ = (
+        one_of("kind", *(kind.value for kind in Difference), name="kind"),
+        one_of("finding", *(finding.value for finding in Finding), name="finding"),
+        CheckConstraint(
+            "num_nonnulls(payment_id, received_money_id, refund_order_id) = 1", name="of_one_thing"
+        ),
+        CheckConstraint("num_nulls(finding, found_by_id, found_at) IN (0, 3)", name="who_looked"),
+        UniqueConstraint("kind", "payment_id"),
+        UniqueConstraint("kind", "received_money_id"),
+        UniqueConstraint("kind", "refund_order_id"),
+        Index(None, "daily_match_id"),
+        Index(
+            "ix_match_difference_open",
+            "created_at",
+            "id",
+            postgresql_where=text("closed_at IS NULL"),
+        ),
+    )
+
+    daily_match_id: Mapped[UUID] = mapped_column(ForeignKey("daily_match.id"))
+    kind: Mapped[str] = mapped_column(Text)
+    payment_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment.id"))
+    received_money_id: Mapped[UUID | None] = mapped_column(ForeignKey("received_money.id"))
+    refund_order_id: Mapped[UUID | None] = mapped_column(ForeignKey("refund_order.id"))
+    ours: Mapped[Decimal | None] = mapped_column(AMOUNT)
+    theirs: Mapped[Decimal | None] = mapped_column(AMOUNT)
+    currency: Mapped[str] = mapped_column(CHAR(3))
+    due_at: Mapped[datetime]
+    finding: Mapped[str | None] = mapped_column(Text)
+    found_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    found_at: Mapped[datetime | None]
+    closed_at: Mapped[datetime | None]
+
+
 class FinanceCaseRow(Identified, Updated, Base):
     """Something about a payment that a person of finance has to settle by `due_at`."""
 
@@ -399,6 +460,7 @@ def state_values(payment: Payment) -> dict[str, Any]:
         "first_heard_at": payment.first_heard_at,
         "unknown_since": payment.unknown_since,
         "settled_at": payment.settled_at,
+        "confirmed_at": payment.confirmed_at,
         "reported_amount": reported.amount if reported else None,
         "reported_currency": reported.currency if reported else None,
         "reported_receipt": evidence.reported_receipt,
@@ -447,6 +509,7 @@ def payment_of(
         first_heard_at=row.first_heard_at,
         unknown_since=row.unknown_since,
         settled_at=row.settled_at,
+        confirmed_at=row.confirmed_at,
         failed_because=Because(row.failed_because) if row.failed_because else None,
         evidence=Evidence(
             money_of(row.reported_amount, row.reported_currency),

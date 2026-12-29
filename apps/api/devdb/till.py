@@ -11,7 +11,13 @@ from httpx2 import Response
 from app.features.payments.adapters.daraja import SANDBOX, Daraja, DarajaAccount
 from app.features.payments.consumers import payment_consumers
 from app.features.payments.ports import RefundNotice
-from app.features.payments.wiring import PLACE_RECEIVED, WATCH_PAYMENTS, PaymentDesk, start_sweep
+from app.features.payments.wiring import (
+    PLACE_RECEIVED,
+    WATCH_PAYMENTS,
+    PaymentDesk,
+    match_days,
+    start_sweep,
+)
 from app.partners import CARRIAGE_TERMS
 from app.partners.payments import confirm_fee
 from app.shared.consumers import Consumers, Lane
@@ -87,6 +93,11 @@ class Till:
         self.work()
         PLACE_RECEIVED.run(transactions, clock)
         self.work()
+
+    def match(self) -> int:
+        """Compares one day with M-Pesa's list, when one is due."""
+        transactions, clock = self.service.kernel.transactions, self.service.clock
+        return match_days(lambda: self.provider).run(transactions, clock)
 
     def pass_time(self, minutes: int, step: int = 1) -> None:
         """With the worker running all the while."""

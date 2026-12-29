@@ -259,6 +259,9 @@ export type LocationStatus =
 /** LocationKind */
 export type LocationKind = "point" | "desk" | "hub" | "locker";
 
+/** LineKind */
+export type LineKind = "paid" | "not_used" | "given_back";
+
 /** LegalType */
 export type LegalType = "individual" | "business";
 
@@ -320,6 +323,9 @@ export type GrantPurpose =
   | "return"
   | "service";
 
+/** Finding */
+export type Finding = "explained" | "wrong";
+
 /** FinanceCaseReason */
 export type FinanceCaseReason =
   | "unresolved"
@@ -370,6 +376,16 @@ export type DocumentKind =
   | "permit"
   | "contract"
   | "evidence";
+
+/**
+ * Difference
+ * In the order in which a person should look.
+ */
+export type Difference =
+  | "refund_by_hand"
+  | "only_ours"
+  | "other_amount"
+  | "only_theirs";
 
 /** DeviceStatus */
 export type DeviceStatus = "registered" | "active" | "suspended" | "revoked";
@@ -1746,6 +1762,101 @@ export interface DeviceView {
   version: number;
 }
 
+/**
+ * DifferenceItem
+ * `refund_by_hand`: somebody wrote down a return, and somebody else has to see it in the
+ * portal. `only_ours`: we counted money that M-Pesa's list does not have. `other_amount`: both
+ * have it and differ. `only_theirs`: nobody knows whose it is; settle it at `received_id`.
+ */
+export interface DifferenceItem {
+  /** Bill Id */
+  bill_id: string | null;
+  /** Closed At */
+  closed_at: string | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /**
+   * Day
+   * @format date
+   */
+  day: string;
+  /**
+   * Due At
+   * @format date-time
+   */
+  due_at: string;
+  finding: Finding | null;
+  /** Found At */
+  found_at: string | null;
+  /** Found By Name */
+  found_by_name: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Is Late */
+  is_late: boolean;
+  /** In the order in which a person should look. */
+  kind: Difference;
+  /** Ours */
+  ours: string | null;
+  /** Payment Id */
+  payment_id: string | null;
+  /**
+   * Receipt
+   * What to look for in the portal.
+   */
+  receipt: string | null;
+  /** Received Id */
+  received_id: string | null;
+  /**
+   * Recorded By Id
+   * This person cannot look at it themselves.
+   */
+  recorded_by_id: string | null;
+  /** Recorded By Name */
+  recorded_by_name: string | null;
+  /** Refund Id */
+  refund_id: string | null;
+  /** Seller Id */
+  seller_id: string | null;
+  /** Theirs */
+  theirs: string | null;
+}
+
+/** DifferencePage */
+export interface DifferencePage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: DifferenceItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** DifferenceSummary */
+export interface DifferenceSummary {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Kinds
+   * In the order in which to look.
+   */
+  kinds: KindOfDifference[];
+}
+
 /** DocumentItem */
 export interface DocumentItem {
   /**
@@ -2381,6 +2492,21 @@ export interface KeyModel {
   publicKey: string;
 }
 
+/** KindOfDifference */
+export interface KindOfDifference {
+  /** In the order in which a person should look. */
+  kind: Difference;
+  /** Late */
+  late: number;
+  /** Open */
+  open: number;
+  /**
+   * Wrong
+   * Somebody looked, and it is not right. It stays open.
+   */
+  wrong: number;
+}
+
 /**
  * LocationChanges
  * Only the fields that are sent change. The kind and the code never do.
@@ -2485,6 +2611,68 @@ export interface LocationVersion {
    * @max 2147483646
    */
   version: number;
+}
+
+/** Looked */
+export interface Looked {
+  /** `explained`: it is right, and closed. `wrong`: it is not, and stays open until somebody can say `explained`. */
+  finding: Finding;
+}
+
+/**
+ * MatchedDayItem
+ * `lines` and `payments` can differ by those around midnight. Look at the differences.
+ */
+export interface MatchedDayItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Day
+   * @format date
+   */
+  day: string;
+  /** Differences */
+  differences: number;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Is Whole
+   * False when some of M-Pesa's list was never read for that day. Compare it with the portal by hand.
+   */
+  is_whole: boolean;
+  /** Lines */
+  lines: number;
+  /** Lines Total */
+  lines_total: string;
+  /** Open Differences */
+  open_differences: number;
+  /** Payments */
+  payments: number;
+  /** Payments Total */
+  payments_total: string;
+  /** Refunds */
+  refunds: number;
+  /** Refunds Total */
+  refunds_total: string;
+}
+
+/** MatchedDays */
+export interface MatchedDays {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: MatchedDayItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
 }
 
 /** MeantParcel */
@@ -6199,6 +6387,108 @@ export interface StaffStepItem {
   role: Role;
 }
 
+/** StatementItem */
+export interface StatementItem {
+  /** Amount */
+  amount: string;
+  /**
+   * Created At
+   * When the money came or went.
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: LineKind;
+  /** Parcel Id */
+  parcel_id: string | null;
+  /** Parts */
+  parts: StatementPart[];
+  /** Receipt */
+  receipt: string | null;
+  /** Tracking Number */
+  tracking_number: string | null;
+}
+
+/** StatementLines */
+export interface StatementLines {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: StatementItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** StatementPart */
+export interface StatementPart {
+  /** Amount */
+  amount: string;
+  /** Label */
+  label: string;
+}
+
+/**
+ * StatementView
+ * This is no invoice and no receipt for tax. Say so on the page.
+ */
+export interface StatementView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Begins On
+   * @format date
+   */
+  begins_on: string;
+  /** Currency */
+  currency: string;
+  /**
+   * Ends Before
+   * @format date
+   */
+  ends_before: string;
+  /** Given Back */
+  given_back: string;
+  /**
+   * Is Closed
+   * The month is over and its last day was compared with M-Pesa's list. Before that, lines can still be added.
+   */
+  is_closed: boolean;
+  /** Month */
+  month: string;
+  /**
+   * Not Used
+   * It came and paid nothing: twice, or another amount.
+   */
+  not_used: string;
+  /** Paid */
+  paid: string;
+  /**
+   * Parts
+   * What the paid prices are made of. It does not say whose money a part is.
+   */
+  parts: StatementPart[];
+  /**
+   * Remains
+   * Paid and not used, less given back. Can be below zero.
+   */
+  remains: string;
+  /**
+   * Seller Id
+   * @format uuid
+   */
+  seller_id: string;
+}
+
 /** SuspendDevice */
 export interface SuspendDevice {
   /**
@@ -7980,6 +8270,87 @@ export namespace FeeBills {
   }
 }
 
+export namespace FeeStatements {
+  /**
+   * @description What a seller paid us in a month and what went back, by the days of Nairobi.
+   * @tags fees
+   * @name ShowStatementFeeStatementsMonthGet
+   * @summary Show Statement
+   * @request GET:/fee-statements/{month}
+   * @secure
+   */
+  export namespace ShowStatementFeeStatementsMonthGet {
+    export type RequestParams = {
+      /**
+       * Month
+       * As 2026-12.
+       * @pattern ^20[0-9]{2}-(0[1-9]|1[0-2])$
+       */
+      month: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Seller Id
+       * For our staff, who say whose. A seller always gets their own.
+       */
+      seller_id?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StatementView;
+  }
+
+  /**
+   * @description The oldest first.
+   * @tags fees
+   * @name ListStatementLinesFeeStatementsMonthLinesGet
+   * @summary List Statement Lines
+   * @request GET:/fee-statements/{month}/lines
+   * @secure
+   */
+  export namespace ListStatementLinesFeeStatementsMonthLinesGet {
+    export type RequestParams = {
+      /**
+       * Month
+       * As 2026-12.
+       * @pattern ^20[0-9]{2}-(0[1-9]|1[0-2])$
+       */
+      month: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Seller Id
+       * For our staff, who say whose. A seller always gets their own.
+       */
+      seller_id?: string | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StatementLines;
+  }
+}
+
 export namespace Fees {
   /**
    * @description The seller's parcels that wait for our fee, the oldest first.
@@ -8155,6 +8526,134 @@ export namespace Finance {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RefundAsked;
+  }
+
+  /**
+   * @description The oldest first. Load `refund_by_hand` before the others.
+   * @tags finance
+   * @name ListDifferencesFinanceDifferencesGet
+   * @summary List Differences
+   * @request GET:/finance/differences
+   * @secure
+   */
+  export namespace ListDifferencesFinanceDifferencesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Kind */
+      kind?: Difference | null;
+      /**
+       * Is Open
+       * @default true
+       */
+      is_open?: boolean;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = DifferencePage;
+  }
+
+  /**
+   * No description
+   * @tags finance
+   * @name CountDifferencesFinanceDifferencesSummaryGet
+   * @summary Count Differences
+   * @request GET:/finance/differences/summary
+   * @secure
+   */
+  export namespace CountDifferencesFinanceDifferencesSummaryGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = DifferenceSummary;
+  }
+
+  /**
+   * @description Somebody looked in M-Pesa's portal.
+   * @tags finance
+   * @name RecordFindingFinanceDifferencesDifferenceIdFindingPost
+   * @summary Record Finding
+   * @request POST:/finance/differences/{difference_id}/finding
+   * @secure
+   */
+  export namespace RecordFindingFinanceDifferencesDifferenceIdFindingPost {
+    export type RequestParams = {
+      /**
+       * Difference Id
+       * @format uuid
+       */
+      differenceId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Looked;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = Settled;
+  }
+
+  /**
+   * @description Each day of M-Pesa's list against our records, the newest first.
+   * @tags finance
+   * @name ListMatchedDaysFinanceMatchesGet
+   * @summary List Matched Days
+   * @request GET:/finance/matches
+   * @secure
+   */
+  export namespace ListMatchedDaysFinanceMatchesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = MatchedDays;
   }
 
   /**

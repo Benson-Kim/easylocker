@@ -96,6 +96,18 @@ def nothing_to_ask() -> Conflict:
     return Conflict("The provider has answered. Load it again.", code="nothing_to_ask")
 
 
+def place_or_return_it() -> Conflict:
+    return Conflict(
+        "This money has no owner. Give it to its bill, or give it back.", code="needs_an_owner"
+    )
+
+
+def somebody_else_looks() -> Forbidden:
+    return Forbidden(
+        "You wrote this return down. Somebody else has to look at it.", code="same_person"
+    )
+
+
 def nothing_to_give_back() -> Conflict:
     return Conflict("There is no money here to give back.", code="nothing_to_give_back")
 

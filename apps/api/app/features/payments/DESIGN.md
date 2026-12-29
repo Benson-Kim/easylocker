@@ -48,7 +48,7 @@ What is in `domain` came first and covers more than is used.
 | I33 | `ensure_allows_another_charge`; `begin_prompt` works once | Unique `release_entitlement.payment_id`; partial unique index for open prompts per subject |
 | I34 | `PaymentKind` has no pay-on-delivery value | Column check |
 | I35 | Held plus paid refunds never exceed the money received | Built: the bill's lock and a trigger |
-| I37 | A property test follows late, held, returned and refunded money | Reconciliation with statements |
+| I37 | A property test follows late, held, returned and refunded money; the daily match (ADR 0026) | The portal's own statement |
 
 ## Choices where the documents differ or are silent
 
@@ -59,7 +59,7 @@ What is in `domain` came first and covers more than is used.
 - **Paid after closing.** The status does not move. The money is held, blocks new charges for the subject, and waits for finance to accept or return it.
 - **PayBill.** Each transfer that comes is a payment of its own (`note_transfer`), under its receipt. A transfer that fits a prompt whose receipt we never heard is that prompt's money, because M-Pesa reports a paid prompt in both ways.
 - **A refund's result is an answer.** `apply_refund_result` settles, although it comes as a callback: it names our request by an id that M-Pesa gave us in the reply to it and that nobody else has seen. No query can find out more yet, so a refund without a result waits for a person.
-- **A return by hand** is a person's word with a receipt (`note_returned_by_hand`), kept as reported and not as confirmed. The daily match has to check it.
+- **A return by hand** is a person's word with a receipt (`note_returned_by_hand`), kept as reported and not as confirmed. The daily match gives it to a second person.
 - **The list settles.** `apply_listed` is an answer to one question about everything that came in since a moment. It goes the same way as any other answer.
 - **A receipt named for the wrong bill.** A callback can claim a real receipt for another bill. The list says what the payer typed, and the money moves there. The first payment finds nothing under its account and expires.
 - **A no against a receipt** keeps the payment unknown (`CONTRADICTED`), unless the provider was asked for that very receipt and does not know it (`denies_report`).
@@ -88,4 +88,4 @@ Claims decide and never move money. Payments move it and never decide. What has 
 
 ## Left for later
 
-The daily match, statements, entitlements. Fixtures recorded from the real sandbox.
+Asking M-Pesa about a reversal, reading in the portal's statement, entitlements. Fixtures recorded from the real sandbox.

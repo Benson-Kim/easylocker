@@ -320,3 +320,7 @@ Who wanted money to go back and who agreed (`refund_order`, ADR 0025). The refun
 | `DUE`, by M-Pesa | M-Pesa refuses, or could not be reached again | `FAILED`, and a new one by hand is `DUE` |
 | `DUE`, by M-Pesa | No result for an hour | stays `DUE`; a person may record the receipt they find in the portal. After `payment.unknown_deadline_hours` it is a finance case |
 | `DUE`, by hand | Finance records the receipt of the return | `DONE` |
+
+## 21. Difference of a daily match
+
+`OPEN → CLOSED` when somebody of finance explains it, when the other side comes, or when money without an owner got one or went back. A finding `wrong` keeps it `OPEN`. A return by hand is looked at by somebody else than the one who wrote it down.

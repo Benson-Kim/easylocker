@@ -288,3 +288,19 @@ def test_another_amount_by_hand_does_not_pay_and_finance_sees_it(
     assert query(STATUS) == [("BOOKED",)]
     refused = finance.send("POST", f"/finance/cases/{case['id']}/accept", {})
     assert refusal(refused) == (409, "another_amount")
+
+
+def test_a_long_reading_that_fails_does_not_stop_the_short_ones(till, unpaid, query) -> None:
+    """Two days of a busy account can be more than can be read at once."""
+    bill = unpaid()
+    till.sweep()
+    till.service.clock.advance(timedelta(hours=7))
+    till.daraja.list_is_down = True
+    till.sweep()
+    till.daraja.list_is_down = False
+    till.daraja.pay_by_hand(bill["by_hand"]["account"], PRICE)
+    till.service.clock.advance(timedelta(minutes=11))
+    till.sweep()
+    reach = "SELECT extract(epoch FROM created_at - since) / 3600 FROM provider_sweep ORDER BY 1"
+    assert [round(float(hours)) for (hours,) in query(reach)] == [10, 47, 47]
+    assert query(STATUS) == [("READY",)]

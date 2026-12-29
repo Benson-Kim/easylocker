@@ -1,22 +1,24 @@
 import hmac
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.features.payments.domain.bill import MOST_LINES
 from app.features.payments.domain.events import FinanceCaseReason
+from app.features.payments.domain.matching import Difference, Finding
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.progress import BillState
 from app.features.payments.domain.provider import Because
 from app.features.payments.domain.refund import RefundReason, RefundStanding, RefundWay
 from app.features.payments.domain.terms import PaymentMethod
 from app.features.payments.queries import NextStep, RefundStep
+from app.features.payments.queries.statements import LineKind
 from app.features.payments.wiring import (
     AskForFees,
     GiveBackForParcel,
@@ -32,10 +34,13 @@ from app.features.payments.wiring import (
     hear_prompt,
     hear_refund,
     hear_transfer,
+    match_desk,
+    match_queries,
     prompt_throttle,
     refund_desk,
     show_nobodys_money,
     show_payer,
+    statement_queries,
 )
 from app.shared.access import Permission
 from app.shared.errors import NotFound, TooLarge, Unavailable, ValidationFailed
@@ -341,6 +346,101 @@ def take_report(
     except UnreadableReport:
         raise ValidationFailed("This is not a report we can read.") from None
     return intake.answer({}, view=ReportTaken)
+
+
+class StatementPart(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    label: str
+    amount: Decimal
+
+
+class StatementView(ReadView):
+    """This is no invoice and no receipt for tax. Say so on the page."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    seller_id: UUID
+    month: str
+    begins_on: date
+    ends_before: date
+    is_closed: bool = Field(
+        description="The month is over and its last day was compared with M-Pesa's list. Before"
+        " that, lines can still be added."
+    )
+    currency: str
+    paid: Decimal
+    not_used: Decimal = Field(description="It came and paid nothing: twice, or another amount.")
+    given_back: Decimal
+    remains: Decimal = Field(description="Paid and not used, less given back. Can be below zero.")
+    parts: list[StatementPart] = Field(
+        description="What the paid prices are made of. It does not say whose money a part is."
+    )
+
+
+class StatementItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    created_at: datetime = Field(description="When the money came or went.")
+    kind: LineKind
+    amount: Decimal
+    receipt: str | None
+    parcel_id: UUID | None
+    tracking_number: str | None
+    parts: list[StatementPart]
+
+
+class StatementLines(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[StatementItem]
+    next_cursor: str | None
+
+
+def month_asked(
+    month: Annotated[str, Path(pattern=r"^20[0-9]{2}-(0[1-9]|1[0-2])$", description="As 2026-12.")],
+) -> date:
+    return date.fromisoformat(f"{month}-01")
+
+
+Month = Annotated[date, Depends(month_asked)]
+SELLER_OF = Query(description="For our staff, who say whose. A seller always gets their own.")
+
+
+@router.get(
+    "/fee-statements/{month}",
+    response_model=StatementView,
+    dependencies=[requires(Permission.FEES_READ)],
+)
+def show_statement(
+    month: Month, reads: SignedInReads, seller_id: Annotated[UUID | None, SELLER_OF] = None
+) -> Any:
+    """What a seller paid us in a month and what went back, by the days of Nairobi."""
+    now, actor = reads.context.now(), reads.context.actor
+    return reads.run(
+        lambda session: statement_queries(session).one(actor, month, seller_id, now, "KES"),
+        view=StatementView,
+    )
+
+
+@router.get(
+    "/fee-statements/{month}/lines",
+    response_model=StatementLines,
+    dependencies=[requires(Permission.FEES_READ)],
+)
+def list_statement_lines(
+    month: Month,
+    reads: SignedInReads,
+    paging: Paging,
+    seller_id: Annotated[UUID | None, SELLER_OF] = None,
+) -> Any:
+    """The oldest first."""
+    actor = reads.context.actor
+    return reads.run(
+        lambda session: statement_queries(session).lines(actor, month, seller_id, paging),
+        view=StatementLines,
+    )
 
 
 finance_router = APIRouter(prefix="/finance", tags=["finance"])
@@ -710,3 +810,149 @@ def record_return(refund_id: UUID, body: RecordReturn, writes: SignedInWrites, d
     """Somebody returned it in M-Pesa's portal."""
     done = Returned(refund_id, body.receipt)
     return _does(writes, desk, refund_id, lambda refunds: refunds.returned(done))
+
+
+class MatchedDayItem(BaseModel):
+    """`lines` and `payments` can differ by those around midnight. Look at the differences."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    day: date
+    is_whole: bool = Field(
+        description="False when some of M-Pesa's list was never read for that day. Compare it with"
+        " the portal by hand."
+    )
+    lines: int
+    lines_total: Decimal
+    payments: int
+    payments_total: Decimal
+    refunds: int
+    refunds_total: Decimal
+    differences: int
+    open_differences: int
+    created_at: datetime
+
+
+class MatchedDays(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[MatchedDayItem]
+    next_cursor: str | None
+
+
+class KindOfDifference(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: Difference
+    open: int
+    late: int
+    wrong: int = Field(description="Somebody looked, and it is not right. It stays open.")
+
+
+class DifferenceSummary(ReadView):
+    kinds: list[KindOfDifference] = Field(description="In the order in which to look.")
+
+
+class DifferenceItem(BaseModel):
+    """`refund_by_hand`: somebody wrote down a return, and somebody else has to see it in the
+    portal. `only_ours`: we counted money that M-Pesa's list does not have. `other_amount`: both
+    have it and differ. `only_theirs`: nobody knows whose it is; settle it at `received_id`."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    kind: Difference
+    day: date
+    ours: Decimal | None
+    theirs: Decimal | None
+    currency: str
+    created_at: datetime
+    due_at: datetime
+    is_late: bool
+    seller_id: UUID | None
+    bill_id: UUID | None
+    payment_id: UUID | None
+    received_id: UUID | None
+    refund_id: UUID | None
+    receipt: str | None = Field(description="What to look for in the portal.")
+    recorded_by_id: UUID | None = Field(description="This person cannot look at it themselves.")
+    recorded_by_name: str | None
+    finding: Finding | None
+    found_by_name: str | None
+    found_at: datetime | None
+    closed_at: datetime | None
+
+
+class DifferencePage(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[DifferenceItem]
+    next_cursor: str | None
+
+
+@finance_router.get(
+    "/matches", response_model=MatchedDays, dependencies=[requires(Permission.PAYMENTS_READ)]
+)
+def list_matched_days(reads: SignedInReads, paging: Paging) -> Any:
+    """Each day of M-Pesa's list against our records, the newest first."""
+    now, actor = reads.context.now(), reads.context.actor
+    return reads.run(
+        lambda session: match_queries(session, reads.names_of, now).days(actor, paging),
+        view=MatchedDays,
+    )
+
+
+@finance_router.get(
+    "/differences/summary",
+    response_model=DifferenceSummary,
+    dependencies=[requires(Permission.PAYMENTS_READ)],
+)
+def count_differences(reads: SignedInReads) -> Any:
+    now, actor = reads.context.now(), reads.context.actor
+    return reads.run(
+        lambda session: {"kinds": match_queries(session, reads.names_of, now).summary(actor)},
+        view=DifferenceSummary,
+    )
+
+
+@finance_router.get(
+    "/differences",
+    response_model=DifferencePage,
+    dependencies=[requires(Permission.PAYMENTS_READ)],
+)
+def list_differences(
+    reads: SignedInReads, paging: Paging, kind: Difference | None = None, is_open: bool = True
+) -> Any:
+    """The oldest first. Load `refund_by_hand` before the others."""
+    now, actor = reads.context.now(), reads.context.actor
+    return reads.run(
+        lambda session: match_queries(session, reads.names_of, now).differences(
+            actor, paging, kind, is_open=is_open
+        ),
+        view=DifferencePage,
+    )
+
+
+class Looked(RequestModel):
+    finding: Finding = Field(
+        description="`explained`: it is right, and closed. `wrong`: it is not, and stays open until"
+        " somebody can say `explained`."
+    )
+
+
+@finance_router.post(
+    "/differences/{difference_id}/finding",
+    response_model=Settled,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def record_finding(difference_id: UUID, body: Looked, writes: SignedInWrites) -> Any:
+    """Somebody looked in M-Pesa's portal."""
+
+    def look(uow: UnitOfWork) -> Any:
+        match_desk(uow, writes.is_own).look(difference_id, body.finding)
+        return {"id": difference_id}
+
+    return writes.run(
+        look, permit=lambda uow: match_desk(uow, writes.is_own).permit(), view=Settled
+    )

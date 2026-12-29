@@ -1,12 +1,13 @@
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
 from app.features.payments.domain.bill import BillPart, FeeBill, TakenAs
 from app.features.payments.domain.events import FinanceCaseReason
+from app.features.payments.domain.matching import OpenDifference
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.payment import Payment
 from app.features.payments.domain.provider import (
@@ -299,6 +300,22 @@ class Cases(Protocol):
         self, payment_id: UUID, reasons: Collection[FinanceCaseReason], now: datetime
     ) -> None:
         """Nobody has to look any more, because the provider answered after all."""
+
+
+class Matches(Protocol):
+    def next_day(self, provider: str, now: datetime) -> tuple[date, bool] | None:
+        """The oldest day that is over, was not matched, and whose lines are all there. After two
+        days it is matched all the same, and the second value is false. None when nothing is due."""
+
+    def match(self, provider: str, day: date, *, is_whole: bool) -> int | None:
+        """Writes down what differs. None when another worker did it. Returns how many."""
+
+    def close_settled(self) -> int:
+        """Those where the other side has come by now, or the money has an owner."""
+
+    def lock(self, difference_id: UUID) -> OpenDifference | None: ...
+
+    def save(self, difference: OpenDifference) -> None: ...
 
 
 class RefundOrders(Protocol):
