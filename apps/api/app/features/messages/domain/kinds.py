@@ -32,6 +32,9 @@ class Kind(str, Enum):
     PLACE_OUT = "place_out"
     PLACE_BACK = "place_back"
     PHONE_CHECK = "phone_check"
+    MORE_TIME = "more_time"
+    NOT_SENT = "not_sent"
+    OTHER_COLLECTOR = "other_collector"
 
     CODE_FOR_PICK_UP = "code_for_pick_up"
     CODE_FOR_RETURN = "code_for_return"
@@ -42,6 +45,7 @@ class Kind(str, Enum):
     MONEY_TO_PAY_BACK = "money_to_pay_back"
     PLACE_LOST = "place_lost"
     REFUSED_BY_BUYER = "refused_by_buyer"
+    DO_NOT_SEND = "do_not_send"
 
     SIGN_IN_CODE = "sign_in_code"
     PASSWORD_CHANGED = "password_changed"  # noqa: S105
@@ -51,7 +55,9 @@ class Kind(str, Enum):
     TERMS_WILL_CHANGE = "terms_will_change"
     EMERGENCY_ADMIN = "emergency_admin"
     MANY_PARCELS = "many_parcels"
+    NEW_APPROVER = "new_approver"
     WAY_IN_SEARCHED = "way_in_searched"
+    MANY_PHONE_CHECKS = "many_phone_checks"
 
 
 class Wish(str, Enum):
@@ -60,6 +66,7 @@ class Wish(str, Enum):
     OTHER_COLLECTOR = "other_collector"
     OTHER_PLACE = "other_place"
     REFUSE = "refuse"
+    SEE = "see"
 
 
 COLLECTION_CODES = frozenset({Kind.CODE_AT_SHOP, Kind.CODE_FOR_DOOR, Kind.CODE_REPLACED})

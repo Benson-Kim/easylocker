@@ -25,7 +25,7 @@ def limits(market, seller):
     return done(market.operations.get(f"/seller-limits/{seller.organisation_id}"))
 
 
-def raise_limits(market, seller, version=0, per_day=50, highest="50000.00", by=None):
+def raise_limits(market, seller, version=0, per_day=50, highest="10000.00", by=None):
     body = {
         "version": version,
         "parcels_per_day": per_day,
@@ -106,7 +106,13 @@ def test_raising_one_sellers_limits_is_audited_and_changes_nobody_else(market, q
     assert (before["version"], before["parcels_per_day"]) == (0, 10)
     assert before["may_be_raised"] is False
 
-    raised = done(raise_limits(market, seller))
+    alone = raise_limits(market, seller, highest="50000.00")
+    assert refusal(alone) == (409, "second_person_needed")
+    assert limits(market, seller) | {"as_of": 0} == before | {"as_of": 0}
+    scope = {"organisation_id": seller.organisation_id}
+    market.set("sellers.max_declared_value", "50000.00", **scope)
+
+    raised = done(raise_limits(market, seller, version=1, highest="50000.00"))
 
     assert (raised["parcels_per_day"], raised["max_declared_value"]) == (50, "50000.00")
     assert raised["version"] == 2
@@ -121,7 +127,7 @@ def test_raising_one_sellers_limits_is_audited_and_changes_nobody_else(market, q
     )
     assert actor == person
     assert (facts["parcels_per_day"], facts["had_earned_it"]) == (50, False)
-    reasons = query("SELECT DISTINCT reason FROM setting WHERE scope_kind = 'organisation'")
+    reasons = query("SELECT reason FROM setting WHERE name = 'sellers.parcels_per_day'")
     assert reasons == [("Known business, checked by phone",)]
 
 

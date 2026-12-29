@@ -2,11 +2,13 @@
 cannot be found or something is wrong with it."""
 
 from datetime import timedelta
+from uuid import UUID, uuid4
 
 import pytest
 from devdb.identity import done, refusal
 from devdb.written import without_random
 
+from app.features.buyers.adapters import SqlWhatTheySaid
 from app.shared.rate_limits import LocalRateLimiter
 
 APPLIED = ("APPLIED", None)
@@ -323,16 +325,98 @@ def test_who_may_read_what_a_shop_said(counter) -> None:
         assert person.get(f"/counter-reports?parcel_id={parcel}").status_code == 403
 
 
-def test_staff_who_look_at_very_many_lists_are_stopped_and_a_shop_never_is(counter) -> None:
+def test_our_staff_are_counted_by_the_buyers_on_a_list_and_a_shop_never_is(counter) -> None:
     trip = counter.trip
+    for _ in range(3):
+        parcel = trip.at_point(trip.book())
+    done(counter.report(parcel, "NOT_FOUND"))
     trip.market.set("staff.looks_told_after", 20)
     trip.market.set("staff.looks_at_most", 50)
     support, operations = counter.support(), trip.market.operations
     trip.market.service.app.state.rate_limiter = LocalRateLimiter(trip.clock)
 
     assert {counter.list().status_code for _ in range(60)} == {200}
-    for _ in range(50):
-        assert counter.list(person=operations).status_code == 200
-        assert support.get("/counter-reports").status_code == 200
+    for person, looks in ((operations, 48), (support, 50)):
+        for _ in range(looks):
+            person.get(f"/parcels/{uuid4()}")
     assert refusal(counter.list(person=operations)) == (429, "too_many_parcels")
     assert refusal(support.get("/counter-reports")) == (429, "too_many_parcels")
+
+    trip.clock.advance(timedelta(hours=1))
+    for _ in range(18):
+        assert len(done(counter.list(person=operations))["items"]) == 3
+
+
+class TestWhoCollects:
+    """The buyer named somebody. Only the counter where it waits needs to know."""
+
+    @pytest.fixture
+    def named(self, counter, post):
+        def name(parcel, who="Mary Wanjiku"):
+            def said(uow, _):
+                now = uow.context.now()
+                kept = SqlWhatTheySaid(uow.session, now)
+                known = kept.lock(UUID(parcel))
+                known.collector_name, known.collector_at = who, now if who else None
+                kept.save(known)
+
+            post._with(said)
+
+        return name
+
+    def seen(self, counter, place="HERE", **changes):
+        return [(item["collector"] or {}).get("name") for item in counter.items(place, **changes)]
+
+    def test_the_shop_that_has_it_is_told(self, counter, named) -> None:
+        trip = counter.trip
+        parcel = trip.at_point(trip.book())
+        assert self.seen(counter) == [None]
+        named(parcel)
+        assert self.seen(counter) == ["Mary Wanjiku"]
+        named(parcel, "Grace Njeri Mwangi")
+        assert self.seen(counter) == ["Grace Njeri Mwangi"]
+        named(parcel, None)
+        assert self.seen(counter) == [None]
+
+    def test_nobody_is_told_before_it_is_there_or_after_it_has_left(self, counter, named) -> None:
+        trip = counter.trip
+        parcel = trip.at_hub(trip.book())
+        named(parcel)
+        assert self.seen(counter, "EXPECTED") == [None]
+        trip.rider.take(parcel, trip.hub_desk.holder)
+        trip.rider.sync()
+        assert self.seen(counter, "EXPECTED") == [None]
+        trip.shop.take(parcel, trip.rider.holder)
+        trip.shop.sync()
+        assert self.seen(counter) == ["Mary Wanjiku"]
+        trip.rider.take(parcel, trip.shop.holder)
+        trip.rider.sync()
+        assert self.seen(counter) == []
+
+    def test_another_shop_the_hub_the_rider_and_our_staff_never_are(self, counter, named) -> None:
+        trip = counter.trip
+        at_hub, waiting = trip.at_hub(trip.book()), trip.at_point(trip.book())
+        for parcel in (at_hub, waiting):
+            named(parcel)
+        others = counter.host("Duka la Pili")
+        assert counter.list(person=others).status_code == 404
+        trip.sign_staff_in()
+        operations = trip.market.operations
+        assert self.seen(counter, person=operations) == [None]
+        assert self.seen(counter, person=operations, at=trip.hub_desk.holder.id) == [None]
+        rider = trip.market.service.join(trip.market.admin, "rider")
+        assert counter.list(person=rider).status_code == 403
+        for person in (operations, trip.support(), trip.seller, rider):
+            for path in (f"/parcels/{waiting}", "/parcels", "/visits"):
+                assert "Wanjiku" not in person.get(path).text
+
+    def test_a_shop_on_the_way_to_another_one_is_not(self, counter, named) -> None:
+        trip = counter.trip
+        parcel = trip.at_hub(trip.book())
+        named(parcel)
+        first = counter.host("Duka la Pili")
+        between = trip.market.place(area="Westlands", host_organisation_id=counter.keeper_of)
+        desk = trip.road.desk(between)
+        desk.take(parcel, trip.hub_desk.holder)
+        desk.sync()
+        assert self.seen(counter, person=first, at=between) == [None]

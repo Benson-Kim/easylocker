@@ -1,10 +1,13 @@
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from uuid import UUID
 
 from app.features.identity.commands.members import ChangeRole, InviteMember, MemberCommands
 from app.features.identity.domain.contact import phone_number
+from app.features.identity.domain.membership import Membership
 from app.features.identity.domain.roles import OrganisationKind, Role
-from app.features.identity.domain.staff import makes_staff
+from app.features.identity.domain.staff import APPROVERS, makes_staff
+from app.features.identity.domain.staff_notice import StaffNotice, StaffNoticeKind
 from app.features.identity.domain.staff_request import (
     NewColleague,
     PresentRole,
@@ -12,7 +15,7 @@ from app.features.identity.domain.staff_request import (
     already_asked,
 )
 from app.features.identity.policy import IdentityPolicy
-from app.features.identity.ports import StaffRequests, StaffRules
+from app.features.identity.ports import StaffNotices, StaffRequests, StaffRules
 from app.shared.errors import AskerLeft, Conflict, NotFound, Unauthenticated
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import RequestContext
@@ -44,13 +47,17 @@ class StaffRequestCommands:
         requests: StaffRequests,
         members: MemberCommands,
         rules: StaffRules,
+        notices: StaffNotices,
         audit: AuditTrail,
         policy: IdentityPolicy,
+        tell_others: Callable[[Collection[UUID]], None],
     ) -> None:
         self._context = context
         self._requests = requests
         self._members = members
         self._rules = rules
+        self._notices = notices
+        self._tell_others = tell_others
         self._audit = audit
         self._policy = policy
 
@@ -96,9 +103,12 @@ class StaffRequestCommands:
         request.approve(self._person(), self._context.now())
         if request.requested_by is None or not self._rules.still_manages(request.requested_by):
             raise AskerLeft
-        request.gave(self._give(request))
+        member = self._give(request)
+        request.gave(member.id)
         self._requests.save(request, command.version)
         self._record("staff.request_approved", request)
+        if request.role in APPROVERS:
+            self._announce(request, member.user_id)
         return request
 
     def decline(self, command: StaffDecision) -> StaffRequest:
@@ -109,15 +119,21 @@ class StaffRequestCommands:
         self._record("staff.request_declined", request)
         return request
 
-    def _give(self, request: StaffRequest) -> UUID:
+    def _announce(self, request: StaffRequest, person_id: UUID) -> None:
+        """Whoever can agree to things from now on is made known to those who had no part in it."""
+        now, kind = self._context.now(), StaffNoticeKind.NEW_APPROVER
+        self._notices.add(StaffNotice.about(kind, person_id, now, request.id))
+        self._tell_others({person_id, request.requested_by or person_id, self._person()})
+
+    def _give(self, request: StaffRequest) -> Membership:
         about, role, reason = request.about, request.role, request.reason
         if isinstance(about, NewColleague):
             invited = InviteMember(
                 request.organisation_id, about.full_name, about.phone, role, reason
             )
-            return self._members.give_agreed(invited).id
+            return self._members.give_agreed(invited)
         change = ChangeRole(request.organisation_id, about.member_id, about.version, role, reason)
-        return self._members.change_agreed(change).id
+        return self._members.change_agreed(change)
 
     def _replace_expired(self, organisation_id: UUID, about: NewColleague | PresentRole) -> None:
         earlier = self._requests.open_about(organisation_id, about)

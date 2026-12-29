@@ -4,12 +4,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-from devdb.identity import done, refusal
+from devdb.identity import done, moment, refusal
 
 FOR_ME = (403, "not_for_yourself")
 SECOND = (409, "second_person_needed")
 APART = (409, "roles_kept_apart")
 PROOF = (403, "proof_needed")
+ENDED = (409, "invitation_ended")
 
 
 def direct(admin, phone, role):
@@ -161,6 +162,22 @@ def test_a_change_of_role_takes_two_and_taking_one_away_takes_one(service, admin
     done(change(admin, held, "rider"))
 
 
+def test_a_change_of_role_to_operations_is_told_too(service, admin, second) -> None:
+    honest, clerk = service.join(admin, "operations"), service.join(admin, "support")
+
+    def waiting():
+        return done(honest.get("/staff-notices?seen=false"))["waiting"]
+
+    before = waiting()
+    held = held_by(admin, clerk)
+    asked = done(ask(admin, "operations", member(held)))
+    done(decide(second, asked))
+    assert waiting() == before + 1
+    held = held_by(admin, clerk)
+    done(decide(second, done(ask(admin, "finance", member(held)))))
+    assert waiting() == before + 1
+
+
 def test_the_role_that_was_seen_is_the_one_that_changes(service, admin, second) -> None:
     clerk = service.join(admin, "support")
     held = held_by(admin, clerk)
@@ -221,6 +238,9 @@ def test_every_one_of_these_needs_a_fresh_sign_in(service, admin, second) -> Non
     assert refusal(change(admin, held, "rider")) == PROOF
     assert refusal(ask(admin, "support", phone=service.new_number())) == PROOF
     assert refusal(decide(second, asked)) == PROOF
+    assert refusal(remove(admin, held)) == PROOF
+    assert held_by(admin, clerk)["status"] == "active"
+    done(remove(service.sign_in_again(admin), held))
     done(direct(admin, service.new_number(), "rider"))
     done(decide(service.sign_in_again(second), asked))
 
@@ -237,6 +257,58 @@ def test_an_invitation_that_one_person_sent_before_is_not_enough(service, admin,
     assert refusal(person.send("POST", path)) == SECOND
     service.give_staff(admin, phone, "support")
     done(person.send("POST", path))
+
+
+def accept(service, phone, given):
+    person = service.sign_in(phone)
+    return person.send("POST", f"/invitations/{given['id']}/accept")
+
+
+def test_an_invitation_ends_after_a_week_and_is_easily_given_again(service, admin, second) -> None:
+    phone = service.new_number()
+    given = service.give_staff(admin, phone, "support")
+    service.set_password(phone)
+    ends = service.clock.now() + timedelta(days=7)
+    assert moment(given["invitation_ends_at"]) == ends
+    service.clock.advance(timedelta(days=7) - timedelta(seconds=1))
+    assert len(service.sign_in(phone).session()["invitations"]) == 1
+    service.clock.advance(timedelta(seconds=1))
+    assert service.sign_in(phone).session()["invitations"] == []
+    assert refusal(accept(service, phone, given)) == ENDED
+
+    admin = service.sign_in_again(admin)
+    again = service.give_staff(admin, phone, "support")
+    assert again["id"] == given["id"]
+    assert moment(again["invitation_ends_at"]) == service.clock.now() + timedelta(days=7)
+    done(accept(service, phone, again))
+    listed = done(admin.get(f"{admin.members}?limit=100"))["items"]
+    [joined] = [item for item in listed if item["phone"] == phone]
+    assert (joined["status"], joined["invitation_ends_at"]) == ("active", None)
+
+
+@pytest.mark.parametrize("gone", ["asker", "approver"])
+def test_an_invitation_ends_when_somebody_behind_it_leaves(service, admin, second, gone) -> None:
+    other, third = service.join(admin, "system_admin"), service.join(admin, "operations")
+    phone = service.new_number()
+    given = done(decide(third, done(ask(other, "support", phone=phone))))
+    given = {"id": given["member_id"]}
+    service.set_password(phone)
+    done(remove(admin, held_by(admin, other if gone == "asker" else third)))
+    assert refusal(accept(service, phone, given)) == ENDED
+    service.clock.advance(timedelta(seconds=1))
+    done(decide(second, done(ask(admin, "support", phone=phone))))
+    done(accept(service, phone, given))
+
+
+def test_a_seller_invites_again_after_a_week(service, seller) -> None:
+    body = {"full_name": "Asha", "phone": service.new_number(), "role": "seller_staff"}
+    invited = done(seller.send("POST", seller.members, body))
+    assert refusal(seller.send("POST", seller.members, body)) == (409, "already_a_member")
+    service.clock.advance(timedelta(days=7))
+    seller = service.sign_in_again(seller)
+    assert refusal(accept(service, body["phone"], invited)) == ENDED
+    done(seller.send("POST", seller.members, body))
+    done(accept(service, body["phone"], invited))
 
 
 def test_the_trail_of_a_request_has_no_phone_and_no_typed_reason(service, admin, second, query):

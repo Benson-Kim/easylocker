@@ -1,3 +1,4 @@
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Protocol
@@ -19,6 +20,17 @@ class Limit:
         return Limit(self.name, max(1, self.count // 2), self.per)
 
 
+@dataclass(frozen=True)
+class Sight:
+    """What a look came to. new counts what was not seen in the shortest time yet. seen has the
+    different things in each time, with the new ones. With a wait none of the new ones may be
+    shown, and none of them was written down as seen."""
+
+    new: int
+    seen: tuple[int, ...]
+    wait: timedelta | None
+
+
 class RateLimiter(Protocol):
     def wait_for(self, limit: Limit, who: str) -> timedelta | None:
         """Counts one attempt, or returns how long to wait when the limit is reached."""
@@ -31,6 +43,10 @@ class RateLimiter(Protocol):
 
     def give_back(self, limit: Limit, who: str) -> None:
         """Takes the newest attempt back, for one that should not have counted."""
+
+    def see(self, limits: Sequence[Limit], who: str, what: Collection[str]) -> Sight:
+        """Counts different things, all of them or none. What was seen in the shortest time is
+        free. The limits have one name and go from the shortest time to the longest."""
 
 
 def count_attempt(limiter: RateLimiter, limit: Limit, who: str) -> None:

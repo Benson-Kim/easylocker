@@ -13,7 +13,7 @@ from devdb.identity import done, refusal
 from app.features.buyers.commands import throttle
 from app.features.buyers.router import ROUTERS
 from app.features.buyers.wiring import FORGET_VISITS
-from app.shared.http.looks import look_at_list, look_at_parcel
+from app.shared.http.looks import look_at_number, look_at_parcel, names_on_list
 from app.shared.limits import Limit
 from easylocker_rules import generate_tracking_number
 
@@ -451,7 +451,7 @@ def test_old_visits_and_links_are_deleted(browser, market, query, seller, parcel
 
 
 def test_buyers_do_not_use_up_what_staff_may_look_at() -> None:
-    counted = {look_at_list, look_at_parcel}
+    counted = {look_at_number, look_at_parcel, names_on_list}
     for router in ROUTERS:
         for route in router.routes:
             assert not counted & {needed.call for needed in route.dependant.dependencies}

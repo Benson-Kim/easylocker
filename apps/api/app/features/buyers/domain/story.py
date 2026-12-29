@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, get_args
 
-from easylocker_rules.custody import ParcelState
+from easylocker_rules.custody import TERMINAL_STATES, ParcelState
 
 StepKind = Literal[
     "BOOKED",
@@ -136,11 +136,29 @@ def missed_visit(status: ParcelState, news: Sequence[Happening]) -> Missed | Non
     return None
 
 
-def refused_at(
-    status: ParcelState, reason: str | None, news: Sequence[Happening]
-) -> datetime | None:
-    """When whoever holds the parcel wrote down that the recipient does not want it. They can
-    change their mind as long as it has not left for its seller."""
-    if reason is None or status not in ("EXPIRED", "IN_TRANSIT", "AT_HUB"):
+@dataclass(frozen=True)
+class Refusal:
+    """`by_themselves` when they said it on their own page or phone, not somebody for them."""
+
+    at: datetime
+    by_themselves: bool
+
+
+def refusal_of(
+    status: ParcelState,
+    reason: str | None,
+    news: Sequence[Happening],
+    said_at: datetime | None,
+) -> Refusal | None:
+    """`reason` is empty once they took it after all. What state the parcel is in says nothing about
+    a refusal."""
+    if reason is None or status in TERMINAL_STATES:
         return None
-    return next((item.at for item in news if item.type == "RecipientRefusedParcel"), None)
+    at = next((item.at for item in news if item.type == "RecipientRefusedParcel"), None)
+    return Refusal(at, said_at is not None and said_at >= at) if at else None
+
+
+def refused_early_at(news: Sequence[Happening]) -> datetime | None:
+    """When its recipient refused it, before it left the seller."""
+    early = (item.at for item in news if item.type == "ParcelRefusedBeforeDispatch")
+    return next(early, None)

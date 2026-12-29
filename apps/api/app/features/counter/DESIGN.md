@@ -19,6 +19,7 @@ The people behind a counter need to find a parcel while its buyer stands there, 
 | Whether money is still owed before the code, and how much | The declared value |
 | Where it goes when that is not here, of a door only the area | The address |
 | Who fetches it next, as planned: first name and carrier | |
+| Whom the buyer lets collect, with the whole name to compare with an ID and since when. Only `HERE`, only when it is collected here, and not for our own staff | That somebody was named, to anybody else |
 
 The contents are left out: a list of what is in a stock room is of use to a thief. The one exception is a parcel that this place has to look into before it is sealed, until it is taken in.
 
@@ -43,6 +44,6 @@ A report freezes nothing and proves nothing. The buyer's own refusal, before the
 
 ## Left for later
 
-- A person the buyer named to collect for them.
+- A hand-over does not say yet whether the buyer, the one they named or somebody else took it.
 - When riders come: `leaves_with` has no time until there are trips.
 - The seller is not told that a shop searches for a parcel. Support decides whether to call.

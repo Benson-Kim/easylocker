@@ -59,6 +59,8 @@ class Standing:
     code: Secret | None = None
     fields: Mapping[str, Any] = field(default_factory=dict, repr=False)
     language: Language | None = None
+    reads_now_in: Language | None = None
+    """Of the page in front of them. It goes before what they chose for messages."""
     numbers: Sequence[ParcelNumber] = ()
     needed: bool = True
 
@@ -70,6 +72,7 @@ NOT_NEEDED = Standing(needed=False)
 class PhoneCheck:
     code: Secret
     works_until: datetime
+    language: Language | None = None
 
 
 class PhoneChecks(Protocol):

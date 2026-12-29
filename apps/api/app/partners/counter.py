@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.features.counter.domain import CounterPlace, Said
-from app.features.counter.queries import GoesTo, KnownParcel, LeavesWith, Owed, Whoever
+from app.features.counter.queries import Collects, GoesTo, KnownParcel, LeavesWith, Owed, Whoever
 from app.features.custody.queries import last_moves, searches_open, was_at
 from app.features.custody.wiring import CustodyPartners, alerts
 from app.features.identity.queries import organisation_names, person_card
@@ -17,6 +17,7 @@ from app.features.parcels.queries import ShopParcel, is_held_at, shop_parcels
 from app.features.parcels.wiring import hold_parcel
 from app.features.pay_on_delivery.queries import payments_of
 from app.features.settings.queries import PICKUP_MINIMUM_NOTICE_HOURS, SqlSettingValues
+from app.partners.buyers import collectors_for_the_counter
 from app.shared.pagination import Page, PageRequest
 from app.shared.scope import Scope
 from app.shared.uow import UnitOfWork
@@ -49,6 +50,7 @@ class ParcelsOnTheList:
         paid = payments_of(self._session, [item.id for item in parcels if item.cod_expected])
         names = self._names(parcels)
         riders = self._riders(parcels)
+        collectors = {} if is_expected else self._collectors(location_id, parcels)
         places = {
             entry.id: entry.name
             for entry in directory(
@@ -76,6 +78,7 @@ class ParcelsOnTheList:
                 pay_on_delivery=Owed(item.cod_expected, item.currency) if is_owed else None,
                 goes_to=_goes_to(item, location_id, names, places),
                 leaves_with=None if is_expected else _leaves_with(item, names, riders),
+                collector=collectors.get(item.id),
                 stay_id=stays.get(item.id),
             )
 
@@ -85,6 +88,12 @@ class ParcelsOnTheList:
         wanted = {item.seller_id for item in parcels if item.is_going_back}
         wanted |= {item.next_leg[1] for item in parcels if item.next_leg and item.next_leg[1]}
         return organisation_names(self._session, wanted) if wanted else {}
+
+    def _collectors(self, here: UUID, parcels: Collection[ShopParcel]) -> Mapping[UUID, Collects]:
+        """Only where it is collected: a hub or a shop on the way has no use for the name."""
+        ends_here = [item.id for item in parcels if item.destination_location_id == here]
+        named = collectors_for_the_counter(self._session, ends_here)
+        return {parcel_id: Collects(who.name, who.since) for parcel_id, who in named.items()}
 
     def _riders(self, parcels: Collection[ShopParcel]) -> Mapping[UUID, Whoever]:
         ids = {item.next_leg[0] for item in parcels if item.next_leg and item.next_leg[0]}

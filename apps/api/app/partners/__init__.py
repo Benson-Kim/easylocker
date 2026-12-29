@@ -17,7 +17,7 @@ from app.features.counter.wiring import CounterPeers
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.wiring import DeviceRegistry
 from app.features.identity.ports import Codes
-from app.features.identity.wiring import sign_in_codes
+from app.features.identity.wiring import sign_in_codes, tell_staff_of_many_phone_checks
 from app.features.messages.ports import PhoneChecks
 from app.features.messages.wiring import MessagePartners
 from app.features.parcels.wiring import ParcelPartners
@@ -26,7 +26,15 @@ from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.features.visits.wiring import VisitPartners
 from app.partners.booking import BookableQuotes
-from app.partners.buyers import CodesForBuyers, ParcelsOfBuyers
+from app.partners.buyers import (
+    CodesForBuyers,
+    LivePhoneChecks,
+    MessagesOfRecipients,
+    MoreTimeForBuyers,
+    NewsForRecipients,
+    ParcelsOfBuyers,
+    RefusedParcels,
+)
 from app.partners.counter import (
     CasesOfStaff,
     ParcelsOnTheList,
@@ -67,6 +75,7 @@ from app.partners.places import (
     DirectoryOfPlaces,
     FaultsOfPlaces,
     HeldPlaces,
+    MoreTimeAtPlaces,
     OccupiedPlaces,
     OutagesOfPlaces,
 )
@@ -75,6 +84,7 @@ from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
 from app.partners.visits import DoorsOfParcels, KeptVisits, TriesOfParcels
 from app.partners.watching import LockedCodes, WatchedParcels, WatchedRiders
+from app.shared.keys import KeyRing
 from app.shared.settings import CodeSettings
 from app.shared.uow import UnitOfWork
 
@@ -89,7 +99,7 @@ PARCEL_PARTNERS = ParcelPartners(
     sellers=RegisteredSellers,
     rules=RulesFromSettings,
     limit_changes=lambda uow: LimitsAsSettings(
-        SqlSettingValues(uow.session), setting_commands(uow)
+        SqlSettingValues(uow.session), setting_commands(uow), uow.context.now()
     ),
     pay_on_delivery=PaymentsOnDelivery,
     payment_standings=StandingOfPayments,
@@ -99,6 +109,7 @@ PARCEL_PARTNERS = ParcelPartners(
     outages=OutagesOfPlaces,
     refusals=AnswersOfRecipients,
     doubts=DoubtsAboutRefusals,
+    more_time=MoreTimeAtPlaces,
 )
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)
@@ -150,13 +161,24 @@ def counter_peers(custody: CustodyPartners) -> CounterPeers:
     )
 
 
-def buyer_partners(tools: Callable[[], AccessGrantTools]) -> BuyerPartners:
+def buyer_partners(
+    tools: Callable[[], AccessGrantTools], messages: MessagePartners
+) -> BuyerPartners:
     custody = custody_partners(tools)
     return BuyerPartners(
         seen=ParcelsOfBuyers,
         codes=lambda uow: CodesForBuyers(uow, tools()),
         denials=lambda uow: DenialsOfBuyers(uow, custody),
+        refuses=RefusedParcels,
+        tells=NewsForRecipients,
+        chooses=lambda uow: MessagesOfRecipients(uow, messages),
+        more_time=lambda uow: MoreTimeForBuyers(uow, PARCEL_PARTNERS),
+        tell_staff_of_many_checks=tell_staff_of_many_phone_checks,
     )
+
+
+def live_checks(keys: Callable[[], KeyRing]) -> Callable[[UnitOfWork], PhoneChecks]:
+    return lambda uow: LivePhoneChecks(uow, keys())
 
 
 def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPartners:
@@ -187,4 +209,9 @@ def message_partners(
     )
 
 
-MESSAGE_PARTNERS = message_partners(grant_tools_from_settings, sign_in_codes_from_settings)
+MESSAGE_PARTNERS = message_partners(
+    grant_tools_from_settings,
+    sign_in_codes_from_settings,
+    live_checks(lambda: CodeSettings().login_code_key_ring),
+)
+BUYER_PARTNERS = buyer_partners(grant_tools_from_settings, MESSAGE_PARTNERS)

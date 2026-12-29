@@ -6,8 +6,8 @@ from uuid import UUID
 
 class Standing(str, Enum):
     """How well a browser has shown whose parcel it is, weakest first. Even `owner` knows only the
-    number and the digits, which a housemate, a rider or a shop may know too. It never proves that
-    somebody holds the phone."""
+    number and the digits, which a housemate, a rider or a shop may know too. Whether they hold the
+    phone is `Visit.holds_the_phone`."""
 
     LINK = "link"
     READER = "reader"
@@ -34,9 +34,19 @@ class Visit:
     expires_at: datetime
     created_at: datetime
     updated_at: datetime
+    phone_checked_until: datetime | None = None
+    """Until then they are known to hold the recipient's phone."""
 
     def is_live(self, now: datetime) -> bool:
         return now < self.expires_at
+
+    def holds_the_phone(self, now: datetime) -> bool:
+        return self.phone_checked_until is not None and now < self.phone_checked_until
+
+    def phone_was_checked(self, now: datetime) -> None:
+        """More than the digits, so it stands for them too."""
+        self.prove(now)
+        self.phone_checked_until = self.expires_at
 
     def prove(self, now: datetime) -> None:
         self.standing = Standing.OWNER

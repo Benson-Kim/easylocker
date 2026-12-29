@@ -24,6 +24,7 @@ from app.features.parcels.commands.deadlines import Expiring, HeldParcel
 from app.features.parcels.commands.disclosure import DisclosureLog, Shown
 from app.features.parcels.commands.dispatching import DispatchHandler
 from app.features.parcels.commands.journal import ParcelJournal
+from app.features.parcels.commands.more_time import MoreTime
 from app.features.parcels.commands.new_sellers import NewSellerLimits
 from app.features.parcels.commands.outages import (
     PlaceOutages,
@@ -39,6 +40,7 @@ from app.features.parcels.commands.refused import (
     refused_notice,
     sealed_notice,
 )
+from app.features.parcels.commands.refusing import Refusing
 from app.features.parcels.commands.seller_limits import SellerLimitsHandler
 from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.policy import ParcelPolicy
@@ -48,6 +50,7 @@ from app.features.parcels.ports import (
     CodeStandings,
     LimitChanges,
     Locations,
+    MoreTimeRules,
     Outages,
     Parties,
     PaymentStandings,
@@ -70,6 +73,7 @@ from app.features.parcels.ports import (
 )
 from app.features.parcels.queries import (
     CollectionAddressQueries,
+    ContactCard,
     ParcelDetail,
     ParcelFilter,
     ParcelQueries,
@@ -116,6 +120,7 @@ class ParcelPartners:
     outages: Callable[[Session], Outages]
     refusals: Callable[[Session, datetime], RefusalAnswers]
     doubts: Callable[[UnitOfWork], RefusalDoubts]
+    more_time: Callable[[UnitOfWork], MoreTimeRules]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -199,6 +204,19 @@ def place_outages(uow: UnitOfWork, partners: ParcelPartners) -> PlaceOutages:
     )
 
 
+def more_time(uow: UnitOfWork, partners: ParcelPartners) -> MoreTime:
+    session, now = uow.session, uow.context.now()
+    return MoreTime(
+        uow.context,
+        parcels(uow),
+        partners.locations(session, now),
+        partners.outages(session),
+        partners.more_time(uow),
+        journal(uow),
+        uow.outbox,
+    )
+
+
 def refused_parcel(uow: UnitOfWork, parcel_id: UUID) -> RefusedParcel | None:
     return refused_notice(parcels(uow), parcel_id)
 
@@ -232,6 +250,10 @@ def cancel_parcel(uow: UnitOfWork, partners: ParcelPartners) -> CancelParcelHand
         partners.payment_standings(uow.session),
         journal(uow),
     )
+
+
+def refusing(uow: UnitOfWork) -> Refusing:
+    return Refusing(uow.context, parcels(uow), journal(uow))
 
 
 def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHandler:
@@ -350,6 +372,14 @@ def show_parcel(uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID) -> P
     found = queries.one(uow.context.actor, parcel_id)
     shown = Shown(found.row.id, found.row.organisation_id)
     DisclosureLog(uow.context, uow.audit).opened("parcels", shown)
+    return found
+
+
+def show_contact(uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID) -> ContactCard:
+    queries = parcel_queries(uow.session, partners, uow.context.now())
+    found = queries.contact(uow.context.actor, parcel_id)
+    shown = Shown(found.parcel_id, found.organisation_id)
+    DisclosureLog(uow.context, uow.audit).told_the_contact("parcels", shown)
     return found
 
 

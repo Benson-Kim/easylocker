@@ -83,9 +83,15 @@ class ParcelPage(ReadView):
 
 
 class RecipientOnParcel(BaseModel):
+    """Our own staff get neither the number nor the email here. With `contact_withheld`, a read of
+    /parcels/{parcel_id}/recipient-contact gives them, and leaves a record."""
+
     name: str
-    phone: str
-    email: str | None
+    phone: str | None = Field(description="Null only when `contact_withheld` is set.")
+    email: str | None = Field(
+        description="Null when the parcel has none, or when `contact_withheld` is set."
+    )
+    contact_withheld: bool
 
 
 class SizeView(BaseModel):
@@ -201,6 +207,14 @@ class ParcelView(ReadView):
     can_request_return: bool
 
 
+class RecipientContact(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    parcel_id: UUID
+    phone: str
+    email: str | None
+
+
 class ParcelStanding(ReadView):
     """What changes when a seller cancels a parcel or asks for it back. Kept whole for a repeat,
     so it has nothing personal in it. Read the parcel for the rest."""
@@ -260,8 +274,9 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
         "refusal_in_doubt": row.door_refused_at is not None and row.refusal_in_doubt,
         "recipient": {
             "name": row.recipient_name,
-            "phone": row.recipient_phone,
-            "email": row.recipient_email,
+            "phone": None if detail.contact_withheld else row.recipient_phone,
+            "email": None if detail.contact_withheld else row.recipient_email,
+            "contact_withheld": detail.contact_withheld,
         },
         "size": {name: getattr(row, name) for name in SizeView.model_fields},
         "destination": detail.destination,

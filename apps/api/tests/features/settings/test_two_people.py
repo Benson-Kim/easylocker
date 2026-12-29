@@ -17,6 +17,19 @@ NEW = {
     "locations.interim_activation": False,
     "staff.fresh_minutes": 5,
     "visits.wait_minutes": 10,
+    "liability.cap_amount": "9000.00",
+    "sellers.max_declared_value": "20000.00",
+    "watch.late_hours": 700,
+    "custody.unconfirmed_alert_hours": 300,
+    "riders.emergency_number": 112,
+    "invitations.valid_days": 30,
+    "messages.support_phone": "0712 000 999",
+    "messages.alarm_after_minutes": 120,
+    "messages.take_over_minutes": 1440,
+    "messages.expected_after_days": 14,
+    "messages.closed_days": "12-25 12-26 12-27",
+    "pickup.more_time_times": 3,
+    "pickup.more_time_hours": 48,
 }
 
 
@@ -46,11 +59,37 @@ def two(places: Places):
 
 def test_these_and_only_these_take_two() -> None:
     guarded = {name for name, key in REGISTRY.items() if key.needs_two}
-    begins = ("grants.", "approvals.", "staff.", "visits.")
-    assert guarded == {
-        name
-        for name in REGISTRY
-        if name.startswith(begins) or name == "locations.interim_activation"
+    alone = {name for name in REGISTRY if name not in guarded}
+    assert alone == {
+        "bookings.per_person_per_minute",
+        "bookings.per_seller_per_minute",
+        "bookings.prepay_refusals_per_day",
+        "capacity.reservation_hours",
+        "delivery.attempt_limit",
+        "delivery.hours_between_attempts",
+        "delivery.left_early_counts",
+        "delivery.refused_goes_back_minutes",
+        "devices.hear_within_hours",
+        "locations.offline_after_minutes",
+        "messages.code_report_seconds",
+        "messages.cut_off_hour",
+        "messages.last_hour",
+        "messages.late_from_hour",
+        "messages.most_late_notices",
+        "messages.most_sends",
+        "messages.provider_timeout_seconds",
+        "messages.quiet_from_hour",
+        "messages.quiet_until_hour",
+        "messages.report_minutes",
+        "messages.support_closes_hour",
+        "messages.support_opens_hour",
+        "messages.swahili_first",
+        "pickup.expiry_grace_minutes",
+        "pickup.locker_window_hours",
+        "pickup.minimum_notice_hours",
+        "pickup.staffed_window_hours",
+        "pricing.quote_valid_minutes",
+        "sellers.parcels_per_day",
     }
     assert set(NEW) <= guarded
 
@@ -75,6 +114,9 @@ def test_nobody_changes_one_alone_and_two_do(two, name) -> None:
         first.user_id,
         second.user_id,
     )
+    assert (asked["requested_by_name"], asked["decided_by_name"]) == ("Test Person", None)
+    listed = ok(second.get("/setting-requests"))["items"]
+    assert [one["decided_by_name"] for one in listed] == ["Test Person"]
     assert ok(first.get(f"/settings/{name}"))["value"] == NEW[name]
     [kept] = ok(first.get(f"/settings/{name}/history"))["items"]
     assert (kept["changed_by"], kept["approved_by"]) == (first.user_id, second.user_id)

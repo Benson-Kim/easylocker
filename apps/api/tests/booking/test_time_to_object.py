@@ -258,7 +258,7 @@ def test_what_the_buyer_refused_themselves_goes_back_at_once(shop) -> None:
     assert shop.goes_back()
     shop.at("08:00")
     shop.post.work()
-    assert [text for text in shop.post.to("5678") if "refused" in text] == []
+    assert "It goes back. You did not refuse it? Call" in shop.text()
 
 
 def test_a_buyer_who_agrees_with_what_was_written_ends_the_wait(shop) -> None:
@@ -309,7 +309,7 @@ def test_the_page_says_when_they_get_it_after_all(shop, page) -> None:
     done(support.send("POST", f"/custody-exceptions/{task['id']}/resolve", body))
 
     seen = done(page("GET", "/parcel"))
-    assert (seen["status"], seen["refused_at"], seen["refusal_in_doubt"]) == (
+    assert (seen["status"], seen["refusal"], seen["refusal_in_doubt"]) == (
         "AT_POINT",
         None,
         False,

@@ -15,7 +15,7 @@ from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.router import router as devices_router
 from app.features.devices.wiring import build_registry
-from app.features.identity.queries import staff_hold
+from app.features.identity.queries import staff_hold, staff_names
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
 from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
@@ -36,6 +36,7 @@ from app.partners import (
     buyer_partners,
     counter_peers,
     custody_partners,
+    live_checks,
     message_partners,
     supply_partners,
 )
@@ -103,9 +104,9 @@ def create_app(
         app.state.devices = registry
         app.state.supply_partners = supply_partners(registry, active.platform_signing_secret)
         app.state.rate_limiter = limiter
-        app.state.count_look = lambda context, parcel_id: app.state.identity.looks(
+        app.state.look_counter = lambda: app.state.identity.looks(
             transactions, app.state.rate_limiter
-        ).count(context, parcel_id)
+        )
         app.state.kernel = Kernel(
             settings=active,
             engine=engine,
@@ -114,14 +115,21 @@ def create_app(
             hasher=active.request_hasher,
             authenticate=authenticate or identity.authenticator(transactions, time),
             still_hold=still_hold,
+            names_of=staff_names,
         )
         grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring), still_hold=still_hold)
         app.state.access_grant_tools = grant_tools
         app.state.parcel_partners = partners or PARCEL_PARTNERS
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
         app.state.message_desk = message_desk or desk_from(active)
-        app.state.message_partners = message_partners(lambda: grant_tools, lambda: identity.codes)
-        app.state.buyer_partners = buyer_partners(lambda: grant_tools)
+        app.state.phone_check_keys = active.login_code_key_ring
+        messages = message_partners(
+            lambda: grant_tools,
+            lambda: identity.codes,
+            live_checks(lambda: active.login_code_key_ring),
+        )
+        app.state.message_partners = messages
+        app.state.buyer_partners = buyer_partners(lambda: grant_tools, messages)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
         app.state.visit_partners = VISIT_PARTNERS

@@ -4,6 +4,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from devdb.limits import NoLimits
 from devdb.written import without_random
 
 from app.features.access_grants.commands.throttle import SENDS_PER_PARCEL, SENDS_PER_PERSON
@@ -23,6 +24,9 @@ class SmallLimits:
 
     def wait_left(self, limit, who):
         return None
+
+    def see(self, limits, who, what):
+        return NoLimits().see(limits, who, what)
 
 
 @pytest.fixture

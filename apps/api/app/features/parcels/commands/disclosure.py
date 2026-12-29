@@ -28,6 +28,9 @@ class DisclosureLog:
     def opened(self, records: Records, shown: Shown) -> None:
         self._write(records, [shown], {"view": "detail"})
 
+    def told_the_contact(self, records: Records, shown: Shown) -> None:
+        self._write(records, [shown], {"view": "contact"})
+
     def listed(self, records: Records, shown: Iterable[Shown], search_by: str | None) -> None:
         self._write(records, shown, {"view": "list", "search_by": search_by})
 

@@ -144,6 +144,15 @@ class ParcelDetail:
     can_cancel: bool
     can_request_return: bool
     buyer_may_object_until: datetime | None
+    contact_withheld: bool
+
+
+@dataclass(frozen=True)
+class ContactCard:
+    parcel_id: UUID
+    organisation_id: UUID
+    phone: str = field(repr=False)
+    email: str | None = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -310,7 +319,17 @@ class ParcelQueries:
             and self._grounds(actor, row, legs, destination).reason() is not None
             and objection.answer == "AGREED",
             buyer_may_object_until=objection.until if objection.answer == "NOT_YET" else None,
+            contact_withheld=scope.everything,
         )
+
+    def contact(self, actor: Actor, parcel_id: UUID) -> ContactCard:
+        """How to reach the recipient, as the seller typed it at booking."""
+        row, scope = ParcelRow, self._policy.read_parcels(actor)
+        wanted = select(row.id, row.organisation_id, row.recipient_phone, row.recipient_email)
+        found = self._session.execute(within(wanted.where(row.id == parcel_id), row, scope)).first()
+        if found is None:
+            raise NotFound("Parcel not found.")
+        return ContactCard(*found)
 
     def takes_pay_on_delivery(self, actor: Actor) -> bool:
         """Whether the organisation this person acts for can book with pay on delivery."""
@@ -1244,6 +1263,7 @@ class RecipientParcel:
     sealed_goods: str | None
     pickup_deadline: datetime | None
     time_stands_still_since: datetime | None
+    times_extended: int
     refusal_reason: str | None
     news: Sequence[ParcelNews]
     has_earlier_news: bool
@@ -1271,6 +1291,7 @@ def parcel_for_its_recipient(session: Session, parcel_id: UUID) -> RecipientParc
         sealed_goods=row.sealed_goods,
         pickup_deadline=row.pickup_deadline,
         time_stands_still_since=row.deadline_paused_since,
+        times_extended=row.deadline_extensions,
         refusal_reason=row.refusal_reason,
         news=news,
         has_earlier_news=has_earlier,
@@ -1305,3 +1326,10 @@ def _news_of(session: Session, row: ParcelRow) -> tuple[Sequence[ParcelNews], bo
         for found in newest[:MAX_HANDOFFS]
     ]
     return news, len(newest) > MAX_HANDOFFS
+
+
+def was_refused_early(session: Session, parcel_id: UUID) -> bool:
+    """By its recipient, before it left the seller."""
+    row = ParcelEventRow
+    mine = and_(row.parcel_id == parcel_id, row.type == "ParcelRefusedBeforeDispatch")
+    return session.scalar(within(select(row.id), row, mine).limit(1)) is not None

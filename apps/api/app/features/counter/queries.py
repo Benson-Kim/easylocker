@@ -47,6 +47,14 @@ class Owed:
 
 
 @dataclass(frozen=True)
+class Collects:
+    """Whom the buyer named instead of themselves, and when."""
+
+    name: str = field(repr=False)
+    since: datetime
+
+
+@dataclass(frozen=True)
 class KnownParcel:
     """What a shop may know. stay_id is the hand-off that brought it in, None on its way."""
 
@@ -62,6 +70,7 @@ class KnownParcel:
     pay_on_delivery: Owed | None
     goes_to: GoesTo | None
     leaves_with: LeavesWith | None
+    collector: Collects | None
     stay_id: UUID | None
 
 
@@ -91,6 +100,7 @@ class CounterCard:
     pay_on_delivery: Owed | None
     goes_to: GoesTo | None
     leaves_with: LeavesWith | None
+    collector: Collects | None
     search_number: str | None
     created_at: datetime
 
@@ -124,8 +134,10 @@ class CounterQueries:
     def page(
         self, actor: Actor, location_id: UUID, place: CounterPlace, request: PageRequest
     ) -> Page[CounterCard]:
-        """Newest booking first."""
-        if not self._shops.is_within(self._policy.serve(actor), location_id):
+        """Newest booking first. Who collects for a buyer is for the people at the counter, and not
+        for our own staff."""
+        scope = self._policy.serve(actor)
+        if not self._shops.is_within(scope, location_id):
             raise NotFound("There is no such place.")
         found = self._parcels.page(location_id, place, request)
         ids = [parcel.id for parcel in found.items]
@@ -148,6 +160,7 @@ class CounterQueries:
                 pay_on_delivery=parcel.pay_on_delivery,
                 goes_to=parcel.goes_to,
                 leaves_with=parcel.leaves_with,
+                collector=None if scope.everything else parcel.collector,
                 search_number=reference_for(str(search)) if search else None,
                 created_at=parcel.created_at,
             )

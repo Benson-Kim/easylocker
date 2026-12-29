@@ -18,7 +18,7 @@ from app.features.counter.wiring import (
 from app.shared.access import Permission
 from app.shared.http.access import requires
 from app.shared.http.dependencies import Paging, RequestModel
-from app.shared.http.looks import COUNTED_LIST
+from app.shared.http.looks import CountedNames
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
 from app.shared.http.writes import SignedInWrites
@@ -71,6 +71,17 @@ class OwedView(BaseModel):
         return f"{amount:.2f}"
 
 
+class CollectorView(BaseModel):
+    """Whom the buyer lets collect. The code is what opens the parcel, whoever brings it, and the
+    buyer may still come themselves. The place compares the name with an ID and writes no number
+    of it down."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    since: datetime
+
+
 class CounterParcelItem(BaseModel):
     """A parcel as the people of a shop see it: a first name, never a number."""
 
@@ -97,6 +108,9 @@ class CounterParcelItem(BaseModel):
     )
     goes_to: GoesToView | None = Field(description="Null when it is collected here.")
     leaves_with: LeavesWithView | None = Field(description="Who is to fetch it next, as planned.")
+    collector: CollectorView | None = Field(
+        description="Only for the people of the place that has it now and gives it to its buyer."
+    )
     search_number: str | None = Field(description="Somebody of this place cannot find it.")
     created_at: datetime
 
@@ -169,20 +183,29 @@ SERVES = [requires(Permission.LOCATIONS_OPERATE)]
 @router.get(
     "/locations/{location_id}/parcels",
     response_model=CounterParcelPage,
-    dependencies=[*SERVES, COUNTED_LIST],
+    dependencies=SERVES,
 )
 def list_parcels_at_place(
-    location_id: UUID, place: CounterPlace, reads: SignedInReads, paging: Paging, peers: Peers
+    location_id: UUID,
+    place: CounterPlace,
+    reads: SignedInReads,
+    paging: Paging,
+    peers: Peers,
+    names: CountedNames,
 ) -> Any:
     """`HERE` is what the place has by the record. `EXPECTED` is on its way to be collected here,
     or is to be dropped off here by its seller."""
     actor, now = reads.context.actor, reads.context.now()
-    return reads.run(
-        lambda session: counter_queries(session, peers, now).page(
-            actor, location_id, place, paging
-        ),
-        view=CounterParcelPage,
-    )
+
+    def found(session: Any) -> Any:
+        page = counter_queries(session, peers, now).page(
+            actor, location_id, place, names.page(paging)
+        )
+        names.count([item.parcel_id for item in page.items])
+        return page
+
+    with names:
+        return reads.run(found, view=CounterParcelPage)
 
 
 @router.put(
@@ -248,18 +271,23 @@ def say_found(
 @router.get(
     "/counter-reports",
     response_model=CounterReportPage,
-    dependencies=[requires(Permission.CUSTODY_EXCEPTIONS_READ), COUNTED_LIST],
+    dependencies=[requires(Permission.CUSTODY_EXCEPTIONS_READ)],
 )
 def list_counter_reports(
     reads: SignedInReads,
     paging: Paging,
+    names: CountedNames,
     number: Annotated[str | None, Query(max_length=20)] = None,
     exception_id: UUID | None = None,
     parcel_id: UUID | None = None,
 ) -> Any:
     """What shops said, in their own words, for the staff who look at the case."""
     actor, wanted = reads.context.actor, ReportFilter(number, exception_id, parcel_id)
-    return reads.run(
-        lambda session: report_queries(session).page(actor, wanted, paging),
-        view=CounterReportPage,
-    )
+
+    def found(session: Any) -> Any:
+        page = report_queries(session).page(actor, wanted, names.page(paging))
+        names.count([item.parcel_id for item in page.items])
+        return page
+
+    with names:
+        return reads.run(found, view=CounterReportPage)

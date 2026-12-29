@@ -102,12 +102,17 @@ class Market:
 
     def two_of_operations(self) -> tuple[Person, Person]:
         """Both signed in just now."""
-        service = self.service
-        admin, first = service.sign_in_again(self.admin), service.sign_in_again(self.operations)
         if self.colleague is None:
-            self.colleague = service.join(admin, "operations")
-        self.colleague = service.sign_in_again(self.colleague)
-        return first, self.colleague
+            admin = self.signed_in_just_now(self.admin)
+            self.colleague = self.service.join(admin, "operations")
+        self.colleague = self.signed_in_just_now(self.colleague)
+        return self.signed_in_just_now(self.operations), self.colleague
+
+    def signed_in_just_now(self, person: Person) -> Person:
+        now = self.service.clock.now()
+        if person.signed_in_at and now - person.signed_in_at < timedelta(minutes=1):
+            return person
+        return self.service.sign_in_again(person)
 
     def with_real_limits(self) -> Any:
         """Counts bookings from now on, and answers with the status code."""

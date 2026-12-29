@@ -118,6 +118,8 @@ CROWDED = {
     (Kind.MONEY_TO_COME_BACK, Language.ENGLISH),
     (Kind.PHONE_CHECK, Language.ENGLISH),
     (Kind.PHONE_CHECK, Language.SWAHILI),
+    (Kind.MORE_TIME, Language.ENGLISH),
+    (Kind.MORE_TIME, Language.SWAHILI),
     (Kind.CODE_REPLACED, Language.ENGLISH),
     (Kind.CODE_REPLACED, Language.SWAHILI),
     (Kind.PLACE_OUT, Language.ENGLISH),
@@ -135,6 +137,19 @@ def test_whichever_text_is_the_first_holds_the_whole_number(kind, language) -> N
     assert first.given_whole == (NEW[0].parcel_id,)
     assert (NO_LINKS[language] in first.text) is ((kind, language) not in CROWDED)
     assert first.text.count(NO_LINKS[language]) <= 1
+
+
+@pytest.mark.parametrize("language", list(Language))
+@pytest.mark.parametrize("kind", TO_THE_BUYER)
+def test_the_next_text_says_it_when_the_first_had_no_room(kind, language) -> None:
+    unwarned = [replace(NUMBERS[0], is_warned=False)]
+    crowded = render(kind, language, {**LONGEST, "count": None}, NAIROBI, unwarned)
+    assert crowded.warned == ([NUMBERS[0].parcel_id] if NO_LINKS[language] in crowded.text else [])
+    usual = {**LONGEST, "count": None, "shop": "Asha", "place": "Duka Moja", "amount": "KES 500"}
+    text = render(kind, language, usual, NAIROBI, unwarned).text
+    assert parts_of(text) == 1
+    has_room = (kind, language) != (Kind.PHONE_CHECK, Language.ENGLISH)
+    assert (NO_LINKS[language] in text) is has_room
 
 
 @pytest.mark.parametrize("language", list(Language))

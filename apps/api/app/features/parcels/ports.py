@@ -341,6 +341,9 @@ class RecipientNotices(Protocol):
 
     def place_news(self, news: PlaceNews, *, event_id: UUID) -> None: ...
 
+    def more_time(self, parcel_id: UUID, *, event_id: UUID) -> None:
+        """The last day is read when the message leaves."""
+
 
 @dataclass(frozen=True)
 class PlaceOutage:
@@ -387,6 +390,22 @@ class CodeStandings(Protocol):
     def holds_time_still(self, parcel_id: UUID) -> bool:
         """The recipient has no code that works, because somebody typed too many wrong ones, and
         support has not had enough time yet to give them another."""
+
+
+class MoreTimeRules(Protocol):
+    """How long a parcel may wait beyond its last day, and what stands in the way of that."""
+
+    def times(self) -> int:
+        """How often for one parcel. 0 while nobody is given more time."""
+
+    def last_day(self, location_id: UUID, start: datetime) -> datetime:
+        """The new one. Only opening hours count."""
+
+    def has_room(self, location_id: UUID) -> bool:
+        """For one more parcel than it keeps or expects."""
+
+    def is_in_doubt(self, parcel_id: UUID) -> bool:
+        """Somebody looks into where it is, or it has to stay for another reason."""
 
 
 class RecipientStandings(Protocol):

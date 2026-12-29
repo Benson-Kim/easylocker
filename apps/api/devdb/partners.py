@@ -43,6 +43,7 @@ def stand_ins(fakes: FakePartners) -> ParcelPartners:
         outages=PARCEL_PARTNERS.outages,
         refusals=PARCEL_PARTNERS.refusals,
         doubts=PARCEL_PARTNERS.doubts,
+        more_time=PARCEL_PARTNERS.more_time,
     )
 
 

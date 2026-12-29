@@ -98,7 +98,9 @@ def _permit(identity: Identity) -> Any:
 @router.get("/session", response_model=SessionView)
 def read_session(reads: SignedInReads, identity: CurrentIdentity, token: OwnToken) -> Any:
     actor = reads.context.actor
-    return reads.run(lambda db: identity.queries(db).session(actor, token), view=SessionView)
+    return reads.run(
+        lambda db: identity.queries(db, reads.context.now()).session(actor, token), view=SessionView
+    )
 
 
 @router.put("/session/organisation", response_model=SessionView)
@@ -107,7 +109,7 @@ def switch_organisation(
     sent: OrganisationChoice, writes: SignedInWrites, identity: CurrentIdentity, token: OwnToken
 ) -> Any:
     def now_shown(uow: UnitOfWork) -> Any:
-        return identity.queries(uow.session).session(uow.context.actor, token)
+        return identity.queries(uow.session, uow.context.now()).session(uow.context.actor, token)
 
     def work(uow: UnitOfWork) -> Any:
         identity.account(uow).switch_organisation(token, sent.organisation_id)
@@ -182,7 +184,9 @@ def decline_invitation(
 
 def _answer(member_id: UUID, writes: Writes, identity: Identity, *, accepted: bool) -> Any:
     def shown(uow: UnitOfWork) -> Any:
-        return identity.queries(uow.session).own_membership(uow.context.actor, member_id)
+        return identity.queries(uow.session, uow.context.now()).own_membership(
+            uow.context.actor, member_id
+        )
 
     def work(uow: UnitOfWork) -> Any:
         identity.members(uow).answer_invitation(member_id, accepted=accepted)

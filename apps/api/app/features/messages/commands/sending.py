@@ -9,6 +9,7 @@ from app.features.messages.domain.failure import Failure, Unsent
 from app.features.messages.domain.kinds import CAN_BE_STOPPED, CAN_WAIT
 from app.features.messages.domain.message import (
     GIVEN_WHOLE,
+    WARNED,
     Accepted,
     Answer,
     Attempt,
@@ -123,7 +124,8 @@ class Sending:
             message.wait_until(morning, now)
             send_due(self._outbox, message, morning)
             return Settled(taken=False)
-        message.language = (chosen.language if chosen else standing.language) or rules.language
+        usual = (chosen.language if chosen else standing.language) or rules.language
+        message.language = standing.reads_now_in or usual
         return self._choose(message, standing, standing.phone, rules, now)
 
     def _choose(
@@ -163,7 +165,13 @@ class Sending:
         rendered = render(message.kind, message.language, said, rules.zone, standing.numbers)
         message.write(rendered.version, None if message.holds_a_code else rendered.text)
         whole = [str(parcel_id) for parcel_id in rendered.given_whole]
-        message.fields = {**message.fields, **standing.fields, GIVEN_WHOLE: whole}
+        warned = [str(parcel_id) for parcel_id in rendered.warned]
+        message.fields = {
+            **message.fields,
+            **standing.fields,
+            GIVEN_WHOLE: whole,
+            WARNED: warned,
+        }
         attempt = message.begin(
             provider.name,
             now,

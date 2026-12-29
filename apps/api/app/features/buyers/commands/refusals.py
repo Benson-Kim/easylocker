@@ -36,3 +36,17 @@ def already_left() -> Conflict:
 
 def asked_too_often(wait: timedelta) -> TooManyRequests:
     return TooManyRequests(wait, code="asked_too_often")
+
+
+def phone_check_needed() -> Forbidden:
+    return Forbidden(
+        "Type the code we send to the phone of this parcel first.", code="phone_check_needed"
+    )
+
+
+def not_a_name() -> ValidationFailed:
+    return ValidationFailed("Write the name as on the ID, first and last.", code="invalid_name")
+
+
+def nobody_collects_it() -> Conflict:
+    return Conflict("This parcel is not waiting for anybody at a shop.", code="not_for_collecting")
