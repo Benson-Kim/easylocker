@@ -115,9 +115,8 @@ describe("our own staff in the portal", () => {
     permissions = samplePermissions.system_admin;
     await open(createElement(ApprovalsPage, { query: { about: "settings" } }));
     expect(await screen.findAllByText("Change “Wrong tries that lock one code”")).toHaveLength(2);
-    expect(screen.getAllByRole("radio").map((one) => one.closest("label")?.textContent)).toEqual([
-      ...["People", "Settings"],
-    ]);
+    const groups = within(screen.getByRole("group", { name: "About what" })).getAllByRole("button");
+    expect(groups.map((one) => one.textContent)).toEqual(["People", "Settings"]);
     expect((await screen.findAllByText("1 waits for you")).length).toBeGreaterThan(0);
     expect(asked.filter((path) => /^\/(approvals|activation-requests)/.test(path))).toEqual([]);
   });

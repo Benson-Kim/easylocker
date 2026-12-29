@@ -3,7 +3,6 @@
 import { CheckCircleOutlined } from "@ant-design/icons";
 import { useCallback, useMemo } from "react";
 
-import { Choice } from "../../components/Choice";
 import { Chips } from "../../components/staff/Chips";
 import { useStaff } from "../../components/staff/StaffContext";
 import { type StaffColumn, StaffList, type StaffRow } from "../../components/staff/StaffList";
@@ -88,7 +87,7 @@ export function ApprovalList({ port, groups, filter, onFilter }: ApprovalListPro
       controls={
         <>
           {groups.length > 1 ? (
-            <Choice
+            <Chips
               label={t("approvals.group")}
               value={group}
               options={groups.map((value) => ({
