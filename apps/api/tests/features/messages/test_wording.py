@@ -95,6 +95,8 @@ CROWDED = {
     (Kind.MONEY_TO_COME_BACK, Language.ENGLISH),
     (Kind.PHONE_CHECK, Language.ENGLISH),
     (Kind.PHONE_CHECK, Language.SWAHILI),
+    (Kind.MORE_TIME, Language.ENGLISH),
+    (Kind.MORE_TIME, Language.SWAHILI),
     (Kind.CODE_REPLACED, Language.ENGLISH),
     (Kind.CODE_REPLACED, Language.SWAHILI),
     (Kind.PLACE_OUT, Language.ENGLISH),

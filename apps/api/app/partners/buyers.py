@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
-from typing import Literal, cast
+from typing import Literal, cast, get_args
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -10,17 +10,21 @@ from sqlalchemy.orm import Session
 from app.features.access_grants.queries import locked_since, recipient_code
 from app.features.access_grants.wiring import AccessGrantTools, asking_again
 from app.features.buyers.domain.code_state import Code, LastMessage
+from app.features.buyers.domain.collector import Collector
 from app.features.buyers.domain.phone_check import Wish
 from app.features.buyers.domain.story import Happening, Spot
 from app.features.buyers.domain.waiting import DAYS_SHOWN, NEWS_IS_OLD_AFTER, Place, PlaceDay
 from app.features.buyers.ports import (
     Door,
+    MoreTime,
+    NoMoreTime,
     Payment,
     Preferences,
     RefusalReason,
     SeenParcel,
     SentMessage,
 )
+from app.features.buyers.queries import named_collectors
 from app.features.buyers.wiring import live_phone_check
 from app.features.custody.queries import is_arrival_in_doubt
 from app.features.devices.queries import place_last_heard_of
@@ -53,20 +57,22 @@ from app.features.messages.wiring import (
     tell_phone_check,
     usual_language,
 )
+from app.features.parcels.commands.more_time import AskForMoreTime
 from app.features.parcels.queries import (
     AddressCard,
     ParcelNews,
+    ParcelToTellAbout,
     RecipientParcel,
     parcel_for_its_recipient,
     parcels_to_tell_about,
     phones_corrected_at,
     was_refused_early,
 )
-from app.features.parcels.wiring import refusing
+from app.features.parcels.wiring import ParcelPartners, more_time, refusing
 from app.features.pay_on_delivery.domain.record import CodStatus
 from app.features.pay_on_delivery.queries import payments_of
 from app.shared.access import Permission
-from app.shared.errors import NotFound
+from app.shared.errors import Conflict, NotFound
 from app.shared.keys import KeyRing
 from app.shared.uow import UnitOfWork
 from easylocker_rules.custody import ParcelState
@@ -80,6 +86,21 @@ PAYMENTS: dict[CodStatus, Payment] = {
     CodStatus.CONFIRMED: "settled",
     CodStatus.WAIVED: "settled",
 }
+
+
+def _is_for_the_counter(parcel: ParcelToTellAbout) -> bool:
+    is_going_there = parcel.is_with_the_seller or parcel.is_on_its_way or parcel.is_there
+    return parcel.destination_location_id is not None and is_going_there
+
+
+def collectors_for_the_counter(
+    session: Session, parcel_ids: Collection[UUID]
+) -> dict[UUID, Collector]:
+    """Whom to expect at the counter instead of the recipient, for the parcels where somebody was
+    named. The caller shows it only to the place that holds the parcel."""
+    parcels = parcels_to_tell_about(session, parcel_ids)
+    awaited = [parcel_id for parcel_id, parcel in parcels.items() if _is_for_the_counter(parcel)]
+    return named_collectors(session, awaited, phones_corrected_at(session, awaited))
 
 
 class ParcelsOfBuyers:
@@ -141,9 +162,7 @@ class ParcelsOfBuyers:
         return found.was_refused or was_refused_early(self._session, parcel_id)
 
     def can_be_collected(self, parcel_id: UUID) -> bool:
-        parcel = parcels_to_tell_about(self._session, [parcel_id])[parcel_id]
-        is_going_there = parcel.is_with_the_seller or parcel.is_on_its_way or parcel.is_there
-        return parcel.destination_location_id is not None and is_going_there
+        return _is_for_the_counter(parcels_to_tell_about(self._session, [parcel_id])[parcel_id])
 
     def sent(self, parcel_id: UUID) -> Sequence[SentMessage]:
         since = self.phone_corrected_at(parcel_id)
@@ -236,6 +255,26 @@ class RefusedParcels:
         return self._refusing.refuse(parcel_id, reason, proved_by)
 
 
+class MoreTimeForBuyers:
+    def __init__(self, uow: UnitOfWork, partners: ParcelPartners) -> None:
+        self._session = uow.session
+        self._command = more_time(uow, partners)
+
+    def of(self, parcel_id: UUID) -> MoreTime:
+        parcel = parcel_for_its_recipient(self._session, parcel_id)
+        was_given = parcel is not None and parcel.times_extended > 0
+        try:
+            offer = self._command.offer(parcel_id)
+        except Conflict as refusal:
+            if refusal.code not in get_args(NoMoreTime):
+                raise
+            return MoreTime(was_given, not_possible=cast(NoMoreTime, refusal.code))
+        return MoreTime(was_given, offer.last_day, offer.new_last_day, offer.times_left)
+
+    def give(self, parcel_id: UUID, last_day: datetime) -> None:
+        self._command.give(AskForMoreTime(parcel_id, last_day, "recipient_on_the_page"))
+
+
 class NewsForRecipients:
     def __init__(self, uow: UnitOfWork) -> None:
         self._uow = uow
@@ -275,7 +314,10 @@ class LivePhoneChecks:
 
     def live(self, check_id: UUID) -> PhoneCheck | None:
         found = live_phone_check(self._uow, self._keys, check_id, self._corrected_at)
-        return PhoneCheck(*found) if found else None
+        if found is None:
+            return None
+        code, works_until, language = found
+        return PhoneCheck(code, works_until, Language(language) if language else None)
 
     def _corrected_at(self, parcel_id: UUID) -> datetime | None:
         return phones_corrected_at(self._uow.session, [parcel_id]).get(parcel_id)

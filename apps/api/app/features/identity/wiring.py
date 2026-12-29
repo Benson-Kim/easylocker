@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -35,7 +35,7 @@ from app.features.identity.commands.documents import DocumentCommands
 from app.features.identity.commands.emergency import NamingSomebody
 from app.features.identity.commands.emergency_admin import EmergencyAdminCommands
 from app.features.identity.commands.first_admin import FirstAdminCommands
-from app.features.identity.commands.looks import LookRules, Looks, ManyLooks
+from app.features.identity.commands.looks import LookRule, LookRules, Looks, ManyLooks
 from app.features.identity.commands.members import MemberCommands
 from app.features.identity.commands.organisations import OrganisationCommands
 from app.features.identity.commands.review import SellerReviews
@@ -51,8 +51,12 @@ from app.features.identity.events import NOTICE_DUE
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
 from app.features.identity.queries import IdentityQueries, holders_of_staff_role, staff_hold
+from app.features.identity.queries.invitations import Invitations
 from app.features.identity.queries.staff import StaffQueries
 from app.features.settings.queries import (
+    INVITATIONS_VALID_DAYS,
+    STAFF_DAY_LOOKS_AT_MOST,
+    STAFF_DAY_LOOKS_TOLD_AFTER,
     STAFF_IDLE_MINUTES,
     STAFF_LOOKS_AT_MOST,
     STAFF_LOOKS_TOLD_AFTER,
@@ -70,10 +74,15 @@ from app.shared.uow import Transactions, UnitOfWork
 
 
 def _staff_rules(uow: UnitOfWork) -> StaffRulesFromSettings:
-    def still_manages(person_id: UUID) -> bool:
-        return staff_hold(uow.session, [person_id], Permission.STAFF_MANAGE)
+    def still_holds(person_id: UUID, permission: Permission) -> bool:
+        return staff_hold(uow.session, [person_id], permission)
 
-    return StaffRulesFromSettings(uow.session, still_manages)
+    return StaffRulesFromSettings(uow.session, still_holds)
+
+
+def _invitations(database: Database, now: datetime) -> Invitations:
+    days = SqlSettingValues(database).value(INVITATIONS_VALID_DAYS, now)
+    return Invitations(timedelta(days=days), now)
 
 
 def rest_of_staff(database: Database, now: datetime) -> timedelta:
@@ -200,26 +209,36 @@ class Identity:
             SqlStaffRequests(uow.session),
             self.members(uow),
             _staff_rules(uow),
+            SqlStaffNotices(uow.session),
             uow.audit,
             self.policy,
+            lambda besides: _tell_approvers(uow, besides, Notice.NEW_APPROVER),
         )
 
     def looks(self, transactions: Transactions, limiter: RateLimiter) -> Looks:
         def rules(now: datetime) -> LookRules:
             with transactions.sessions() as session:
-                keys = (STAFF_LOOKS_TOLD_AFTER, STAFF_LOOKS_AT_MOST)
+                keys = (
+                    STAFF_LOOKS_TOLD_AFTER,
+                    STAFF_LOOKS_AT_MOST,
+                    STAFF_DAY_LOOKS_TOLD_AFTER,
+                    STAFF_DAY_LOOKS_AT_MOST,
+                )
                 found = SqlSettingValues(session).values(keys, now)
-            return LookRules(*(found[key.name] for key in keys))
+            tell, most, tell_in_a_day, most_in_a_day = (found[key.name] for key in keys)
+            return LookRules(LookRule(tell, most), LookRule(tell_in_a_day, most_in_a_day))
 
-        def tell_others(context: RequestContext, person_id: UUID, looks: int) -> None:
+        def tell_others(
+            context: RequestContext, person_id: UUID, looks: int, *, in_a_day: bool
+        ) -> None:
             with transactions.begin(context) as uow:
                 ManyLooks(
                     uow.context,
                     SqlUsers(uow.session),
                     SqlStaffNotices(uow.session),
                     uow.audit,
-                    lambda about: _tell_approvers(uow, about, Notice.MANY_PARCELS),
-                ).notice(person_id, looks)
+                    lambda about: _tell_approvers(uow, {about}, Notice.MANY_PARCELS),
+                ).notice(person_id, looks, in_a_day=in_a_day)
 
         return Looks(limiter, rules, tell_others)
 
@@ -247,12 +266,17 @@ class Identity:
         contacts = SqlEmergencyContacts(uow.session)
         return NamingSomebody(uow.context, contacts, uow.audit, self.policy)
 
-    def staff_queries(self, database: Database) -> StaffQueries:
-        return StaffQueries(database, self.policy)
+    def staff_queries(self, database: Database, now: datetime) -> StaffQueries:
+        return StaffQueries(database, self.policy, _invitations(database, now))
 
-    def queries(self, database: Database) -> IdentityQueries:
+    def queries(self, database: Database, now: datetime) -> IdentityQueries:
         return IdentityQueries(
-            database, SqlOrganisations(database), self.tax_ids, self.tokens, self.policy
+            database,
+            SqlOrganisations(database),
+            self.tax_ids,
+            self.tokens,
+            self.policy,
+            _invitations(database, now),
         )
 
 
@@ -284,10 +308,10 @@ def signed_in_recently(uow: UnitOfWork, token: Secret) -> bool:
     return session is not None and session.is_fresh(uow.context.now())
 
 
-def _tell_approvers(uow: UnitOfWork, about: UUID, notice: Notice) -> None:
-    """Everyone who can approve a colleague, but not the person it is about."""
+def _tell_approvers(uow: UnitOfWork, besides: Collection[UUID], notice: Notice) -> None:
+    """Everyone who can approve a colleague, but not those who know already."""
     for person_id in holders_of_staff_role(uow.session, APPROVERS):
-        if person_id != about:
+        if person_id not in besides:
             payload = {"notice": notice.value}
             uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
 

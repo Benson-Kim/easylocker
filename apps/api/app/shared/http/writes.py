@@ -150,6 +150,7 @@ class _KeyedWrites:
         self, kernel: Kernel, context: RequestContext, request: WriteRequest, replay: Replay
     ) -> None:
         self._kernel = kernel
+        self.names_of = kernel.names_of
         self.context = context
         self._request = request
         self._replay = replay

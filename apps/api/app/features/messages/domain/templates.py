@@ -186,6 +186,20 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 Piece(" Unahitaji muda? Piga {help}", 2),
             ],
         ),
+        Kind.MORE_TIME: _t(
+            [
+                "{shop}: new last day to collect parcel {parcel} at {place}: {until}.",
+                Piece(" It costs nothing for now.", 2),
+                " If the shop sees another day, show this.",
+                Piece(" You did not ask? Call {help}", 1),
+            ],
+            [
+                "{shop}: siku mpya ya mwisho ya kifurushi {parcel} {place}: {until}.",
+                Piece(" Ni bure kwa sasa.", 2),
+                " Waonyeshe duka SMS hii.",
+                Piece(" Hukuomba? Piga {help}", 1),
+            ],
+        ),
         Kind.LATE: _t(
             [
                 Piece("{shop}: sorry, parcel {parcel} is late.", only_without="count"),
@@ -637,12 +651,22 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         ),
         Kind.MANY_PARCELS: _t(
             [
-                "EasyLocker: a colleague opened far more parcels in an hour than usual.",
+                "EasyLocker: a colleague looked at far more parcels than usual.",
                 " Look at the notices on the staff page and ask them why.",
             ],
             [
-                "EasyLocker: mwenzako amefungua vifurushi vingi kuliko kawaida ndani ya saa moja.",
+                "EasyLocker: mwenzako ametazama vifurushi vingi kuliko kawaida.",
                 " Tazama taarifa kwenye ukurasa wa wafanyakazi na umuulize sababu.",
+            ],
+        ),
+        Kind.NEW_APPROVER: _t(
+            [
+                "EasyLocker: two colleagues made somebody administrator or operations.",
+                " Not expected? See the notices on the staff page and ask them.",
+            ],
+            [
+                "EasyLocker: wenzako wawili wamempa mtu jukumu la msimamizi au operesheni.",
+                " Hukutarajia? Tazama taarifa za wafanyakazi na uwaulize.",
             ],
         ),
         Kind.WAY_IN_SEARCHED: _t(

@@ -28,6 +28,7 @@ from app.partners.buyers import (
     CodesForBuyers,
     LivePhoneChecks,
     MessagesOfRecipients,
+    MoreTimeForBuyers,
     NewsForRecipients,
     ParcelsOfBuyers,
     RefusedParcels,
@@ -65,6 +66,7 @@ from app.partners.places import (
     DirectoryOfPlaces,
     FaultsOfPlaces,
     HeldPlaces,
+    MoreTimeAtPlaces,
     OccupiedPlaces,
     OutagesOfPlaces,
 )
@@ -86,7 +88,7 @@ PARCEL_PARTNERS = ParcelPartners(
     sellers=RegisteredSellers,
     rules=RulesFromSettings,
     limit_changes=lambda uow: LimitsAsSettings(
-        SqlSettingValues(uow.session), setting_commands(uow)
+        SqlSettingValues(uow.session), setting_commands(uow), uow.context.now()
     ),
     pay_on_delivery=PaymentsOnDelivery,
     payment_standings=StandingOfPayments,
@@ -94,6 +96,7 @@ PARCEL_PARTNERS = ParcelPartners(
     visit_rules=VisitsFromSettings,
     arrivals=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     outages=OutagesOfPlaces,
+    more_time=MoreTimeAtPlaces,
 )
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)
@@ -142,6 +145,7 @@ def buyer_partners(
         refuses=RefusedParcels,
         tells=NewsForRecipients,
         chooses=lambda uow: MessagesOfRecipients(uow, messages),
+        more_time=lambda uow: MoreTimeForBuyers(uow, PARCEL_PARTNERS),
         tell_staff_of_many_checks=tell_staff_of_many_phone_checks,
     )
 

@@ -45,7 +45,9 @@ class Proving:
         self._outbox = outbox
         self._audit = audit
 
-    def ask(self, opened: OpenVisit, wish: Wish, throttle: CheckThrottle) -> None:
+    def ask(
+        self, opened: OpenVisit, wish: Wish, throttle: CheckThrottle, language: str | None = None
+    ) -> None:
         newest = self._checks.newest_of(opened.parcel.id)
         if (
             newest is not None
@@ -54,15 +56,21 @@ class Proving:
         ):
             return
         if throttle.may_ask(opened.parcel.number, from_the_way_in=False):
-            self._add(opened.parcel.id, wish, visit_id=opened.visit.id)
+            self._add(opened.parcel.id, wish, language, visit_id=opened.visit.id)
 
-    def ask_to_see(self, number: Secret, throttle: CheckThrottle, way_in: WayInThrottle) -> Secret:
+    def ask_to_see(
+        self,
+        number: Secret,
+        throttle: CheckThrottle,
+        way_in: WayInThrottle,
+        language: str | None = None,
+    ) -> Secret:
         """For somebody whose number was locked by too many tries, theirs or of others. The same is
         done for a number that nobody has."""
         token, parcel = self._tokens.new(), self._entering.known(number)
         if way_in.is_closed_for(number) and throttle.may_ask(number, from_the_way_in=True):
             parcel_id = parcel.id if parcel else None
-            self._add(parcel_id, Wish.SEE, token_hash=self._tokens.hash(token))
+            self._add(parcel_id, Wish.SEE, language, token_hash=self._tokens.hash(token))
         return token
 
     def answer(
@@ -99,6 +107,7 @@ class Proving:
         self,
         parcel_id: UUID | None,
         wish: Wish,
+        language: str | None,
         *,
         visit_id: UUID | None = None,
         token_hash: bytes | None = None,
@@ -115,6 +124,7 @@ class Proving:
             used_at=None,
             created_at=now,
             updated_at=now,
+            language=language,
         )
         self._checks.add(check)
         subject = Subject("phone_check", check.id)

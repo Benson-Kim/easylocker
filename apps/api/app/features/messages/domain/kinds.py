@@ -32,6 +32,7 @@ class Kind(str, Enum):
     PLACE_OUT = "place_out"
     PLACE_BACK = "place_back"
     PHONE_CHECK = "phone_check"
+    MORE_TIME = "more_time"
     NOT_SENT = "not_sent"
     OTHER_COLLECTOR = "other_collector"
 
@@ -54,6 +55,7 @@ class Kind(str, Enum):
     TERMS_WILL_CHANGE = "terms_will_change"
     EMERGENCY_ADMIN = "emergency_admin"
     MANY_PARCELS = "many_parcels"
+    NEW_APPROVER = "new_approver"
     WAY_IN_SEARCHED = "way_in_searched"
     MANY_PHONE_CHECKS = "many_phone_checks"
 

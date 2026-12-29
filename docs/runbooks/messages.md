@@ -8,7 +8,7 @@ Design: ADR 0020. States: `docs/domain/state-machines.md`, section 17. What happ
 2. Set `SMS_PROVIDERS`, `SMS_REPORT_SECRET`, `PUBLIC_API_URL` and the values of each provider in the environment of the API and the worker (`.env.example`). The worker names what is missing and does not start. The API starts without them and logs `messages.nothing_can_be_sent`. Give both the same values: an API that does not know a provider refuses its reports, and then every message is sent twice.
 3. In the account of Africa's Talking, set the address for delivery reports to `https://<api>/message-reports/africastalking/<SMS_REPORT_SECRET>`. Infobip is told its address with each message.
 4. The secret is in the address, so the proxy in front of the API must not write the path of `/message-reports/` to its log. The API itself does not.
-5. Set `messages.support_phone`, `messages.support_opens_hour` and `messages.support_closes_hour`. Until there is a number, no message names one.
+5. Set `messages.support_phone`, `messages.support_opens_hour` and `messages.support_closes_hour`. Until there is a number, no message names one. The number takes two people, at `/setting-requests`: whoever changes it alone would answer every worried buyer.
 6. Send a message to a phone of your own on Safaricom, Airtel and Telkom, and look at `/messages/summary`.
 
 To change the secret: set the new one, restart, change the address at Africa's Talking. Reports that come to the old address in between are refused, and those messages are sent once more by the other provider.
@@ -22,6 +22,7 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `code_for_door` | Recipient | The last leg to a door is the next one |
 | `code_replaced` | Recipient, seller | A new code after an earlier one was sent |
 | `pay_seller` | Recipient | With the arrival, when money is due. Never in the message with the code |
+| `more_time` | Recipient | They asked for more time and got it. The new last day, to show to a shop that still sees the old one |
 | `last_day` | Recipient | 24 hours before the time to collect ends. Again when that moves |
 | `late`, `late_to_buyers` | Recipient, seller | From `messages.late_from_hour` on the expected day, or `messages.last_hour` when a rider is out with it. One for all parcels of a seller to one person. Again only when the new day is over, and at most `messages.most_late_notices` times |
 | `going_back`, `refused`, `refused_by_buyer`, `put_back`, `sealed`, `place_out`, `place_back` | Recipient or seller | As it happens |
@@ -31,7 +32,7 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `code_for_pick_up`, `code_for_return`, `place_lost` | Everybody who runs the seller's account | As it happens |
 | `code_for_hand_on` | The colleague who takes parcels over | When they are asked. One code for all of them |
 | `phone_on_hold`, `terms_will_change` | The person who works with the phone; whoever runs the shop | As it happens |
-| `emergency_admin`, `many_parcels` | Everyone who can approve a colleague, not the person it is about. Both are in `GET /staff-notices` too | At once, also at night |
+| `emergency_admin`, `many_parcels`, `new_approver` | Everyone who can approve a colleague, not the person it is about. All are in `GET /staff-notices` too | At once, also at night |
 | `way_in_searched`, `many_phone_checks` | Everyone in operations and the administrators | At once, also at night, at most once an hour. After the second no more of these codes leave until the hour is over |
 | `not_sent`, `do_not_send` | The recipient; everybody who runs the seller's account | When the recipient refuses a parcel before it was sent |
 | `other_collector` | Recipient | Each time they let somebody else collect |

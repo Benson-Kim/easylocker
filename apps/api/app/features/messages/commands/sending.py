@@ -124,7 +124,8 @@ class Sending:
             message.wait_until(morning, now)
             send_due(self._outbox, message, morning)
             return Settled(taken=False)
-        message.language = (chosen.language if chosen else standing.language) or rules.language
+        usual = (chosen.language if chosen else standing.language) or rules.language
+        message.language = standing.reads_now_in or usual
         return self._choose(message, standing, standing.phone, rules, now)
 
     def _choose(

@@ -53,6 +53,7 @@ class PhoneCheckRow(Identified, Guarded, Updated, Base):
         UniqueConstraint("token_hash"),
         CheckConstraint("num_nonnulls(visit_id, token_hash) = 1", name="asked_by"),
         one_of("wish", *(wish.value for wish in Wish), name="wish"),
+        one_of("language", "en", "sw", name="language"),
         Index(None, "parcel_id", "created_at"),
         Index(None, "expires_at"),
         Index(None, "created_at"),
@@ -67,6 +68,7 @@ class PhoneCheckRow(Identified, Guarded, Updated, Base):
     used_at: Mapped[datetime | None]
     sent_at: Mapped[datetime | None]
     was_held: Mapped[bool]
+    language: Mapped[str | None] = mapped_column(Text)
 
 
 class BuyerLinkRow(Identified, Guarded, Updated, Base):

@@ -2,7 +2,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy import ColumnElement, and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as Database
 
@@ -17,9 +17,11 @@ from app.features.identity.domain.staff_request import (
 from app.features.identity.tables import StaffRequestRow
 from app.features.settings.queries import (
     APPROVALS_VALID_HOURS,
+    INVITATIONS_VALID_DAYS,
     STAFF_FRESH_MINUTES,
     SqlSettingValues,
 )
+from app.shared.access import Permission
 from app.shared.scope import Scope
 from app.shared.tenancy import Reach, within
 from app.shared.versioning import update_versioned
@@ -74,14 +76,17 @@ class SqlStaffRequests:
         still_open = StaffRequestRow.status == StaffRequestStatus.OPEN.value
         return self._one(Scope.organisation(organisation_id), and_(same, still_open))
 
-    def was_agreed(self, member_id: UUID, role: Role) -> bool:
+    def last_given(self, member_id: UUID, role: Role) -> StaffRequest | None:
         mine = and_(
             StaffRequestRow.member_id == member_id,
             StaffRequestRow.role == role.value,
             StaffRequestRow.status.in_(GIVEN),
         )
-        statement = within(select(func.count(StaffRequestRow.id)), StaffRequestRow, mine)
-        return (self._database.scalar(statement) or 0) > 0
+        newest = within(select(StaffRequestRow), StaffRequestRow, mine).order_by(
+            StaffRequestRow.updated_at.desc(), StaffRequestRow.id
+        )
+        row = self._database.scalars(newest.limit(1)).one_or_none()
+        return _to_request(row) if row else None
 
     def _one(self, reach: Reach, wanted: ColumnElement[bool]) -> StaffRequest | None:
         statement = within(select(StaffRequestRow).where(wanted), StaffRequestRow, reach)
@@ -135,9 +140,9 @@ def _to_request(row: StaffRequestRow) -> StaffRequest:
 
 
 class StaffRulesFromSettings:
-    def __init__(self, database: Database, still_manages: Callable[[UUID], bool]) -> None:
+    def __init__(self, database: Database, still_holds: Callable[[UUID, Permission], bool]) -> None:
         self._values = SqlSettingValues(database)
-        self._still_manages = still_manages
+        self._still_holds = still_holds
 
     def fresh_for(self, now: datetime) -> timedelta:
         return timedelta(minutes=self._values.value(STAFF_FRESH_MINUTES, now))
@@ -146,4 +151,10 @@ class StaffRulesFromSettings:
         return timedelta(hours=self._values.value(APPROVALS_VALID_HOURS, now))
 
     def still_manages(self, person_id: UUID) -> bool:
-        return self._still_manages(person_id)
+        return self._still_holds(person_id, Permission.STAFF_MANAGE)
+
+    def still_approves(self, person_id: UUID) -> bool:
+        return self._still_holds(person_id, Permission.STAFF_APPROVE)
+
+    def invitation_valid_for(self, now: datetime) -> timedelta:
+        return timedelta(days=self._values.value(INVITATIONS_VALID_DAYS, now))
