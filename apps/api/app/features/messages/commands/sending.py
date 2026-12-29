@@ -9,6 +9,7 @@ from app.features.messages.domain.failure import Failure, Unsent
 from app.features.messages.domain.kinds import CAN_BE_STOPPED, CAN_WAIT
 from app.features.messages.domain.message import (
     GIVEN_WHOLE,
+    WARNED,
     Accepted,
     Answer,
     Attempt,
@@ -163,7 +164,13 @@ class Sending:
         rendered = render(message.kind, message.language, said, rules.zone, standing.numbers)
         message.write(rendered.version, None if message.holds_a_code else rendered.text)
         whole = [str(parcel_id) for parcel_id in rendered.given_whole]
-        message.fields = {**message.fields, **standing.fields, GIVEN_WHOLE: whole}
+        warned = [str(parcel_id) for parcel_id in rendered.warned]
+        message.fields = {
+            **message.fields,
+            **standing.fields,
+            GIVEN_WHOLE: whole,
+            WARNED: warned,
+        }
         attempt = message.begin(
             provider.name,
             now,

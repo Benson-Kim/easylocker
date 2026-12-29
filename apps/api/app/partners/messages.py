@@ -29,7 +29,7 @@ from app.features.messages.ports import (
     Standing,
     WaitingParcel,
 )
-from app.features.messages.queries import given_whole_numbers, was_sent_a_code, was_told
+from app.features.messages.queries import heard_by_recipients, was_sent_a_code, was_told
 from app.features.messages.wiring import (
     About,
     Kind,
@@ -142,13 +142,17 @@ class WhatIsTrue:
         self, parcels: Sequence[ParcelToTellAbout], *, to_recipient: bool = False
     ) -> Sequence[ParcelNumber]:
         """A recipient may not have the whole number yet. A corrected phone starts again."""
+        if not to_recipient:
+            return [ParcelNumber(parcel.id, parcel.tracking_number) for parcel in parcels]
         ids = [parcel.id for parcel in parcels]
-        known = set(ids)
-        if to_recipient:
-            corrected = phones_corrected_at(self._session, ids)
-            known = given_whole_numbers(self._session, ids, corrected)
+        heard = heard_by_recipients(self._session, ids, phones_corrected_at(self._session, ids))
         return [
-            ParcelNumber(parcel.id, parcel.tracking_number, parcel.id not in known)
+            ParcelNumber(
+                parcel.id,
+                parcel.tracking_number,
+                is_new=parcel.id not in heard.whole_number,
+                is_warned=parcel.id in heard.warning,
+            )
             for parcel in parcels
         ]
 
