@@ -27,7 +27,8 @@ KINDS = (
     "'emergency_admin', 'many_parcels', 'new_approver', "
     "'way_in_searched', 'many_phone_checks'"
 )
-NEW_KIND = "'taken_by_another'"
+BEFORE = "'other_collector'"
+KINDS_NOW = KINDS.replace(BEFORE, f"{BEFORE}, 'taken_by_another'")
 
 
 def _allow(kinds: str) -> None:
@@ -44,7 +45,7 @@ def upgrade() -> None:
         CHAIN,
         "taken_by IS NULL OR (kind = 'HANDOVER' AND taken_by IN ('NAMED', 'OTHER'))",
     )
-    _allow(f"{KINDS}, {NEW_KIND}")
+    _allow(KINDS_NOW)
     op.execute("ALTER TABLE message VALIDATE CONSTRAINT ck_message_kind")
 
 
