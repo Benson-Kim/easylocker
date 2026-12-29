@@ -2601,6 +2601,11 @@ export interface MyParcelView {
   /** Has Earlier Steps */
   has_earlier_steps: boolean;
   /**
+   * Is Code Locked
+   * Too many wrong codes were typed. Nobody is given it before a person checked.
+   */
+  is_code_locked: boolean;
+  /**
    * Is In Doubt
    * Somebody looks into whether the place really has it. Do not send anyone there.
    */

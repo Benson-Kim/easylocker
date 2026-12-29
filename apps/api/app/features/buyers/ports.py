@@ -82,6 +82,7 @@ class SeenParcel:
     status: ParcelState
     goes_back: bool
     is_in_doubt: bool
+    is_code_locked: bool
     place: Place | None
     door: Door | None
     amount: Decimal
