@@ -1,8 +1,9 @@
 import type { PageId } from "../../lib/navigation/entries";
-import { isPageId } from "../../lib/navigation/menu";
+import { isOurStaff, isPageId } from "../../lib/navigation/menu";
 import { currentOrganisation } from "../shell/model";
 import { PERSON_IDS, type PersonId, sampleSession } from "./sampleData";
 import { DEMO_SCREEN_IDS, type DemoScreenId, demoScreens, screenAt, screenState } from "./screens";
+import type { DemoScreen } from "./screens/types";
 import { SCENARIO_IDS, type ScenarioId, scenarios } from "./scenarios";
 
 export const PREVIEW_PATH = "/demo/preview";
@@ -25,6 +26,11 @@ function oneOf<Value extends string>(options: readonly Value[], value: unknown):
   return options.find((option) => option === value) ?? null;
 }
 
+const personOf = (screen: DemoScreenId): PersonId | null => {
+  const { person }: DemoScreen = demoScreens[screen];
+  return person ?? null;
+};
+
 function parsePlace(value: unknown): DemoPlace {
   return isPageId(value) ? value : oneOf(["booking", "signedOut"], value);
 }
@@ -35,7 +41,7 @@ export function parseSelection(query: QueryValues): DemoSelection {
   return {
     screen: screen && { id: screen, state: screenState(screen, query.state) },
     scenario: (screen ? null : oneOf(SCENARIO_IDS, query.state)) ?? "ready",
-    person: oneOf(PERSON_IDS, query.person) ?? "seller",
+    person: oneOf(PERSON_IDS, query.person) ?? (screen && personOf(screen)) ?? "seller",
     organisation: typeof query.organisation === "string" ? query.organisation : null,
     place: parsePlace(query.place),
   };
@@ -55,7 +61,10 @@ const isSeller = ({ person, organisation }: DemoSelection) =>
 
 /** Turns an address inside the app into one inside the preview. */
 export function resolveInPreview(selection: DemoSelection, path: string): string {
-  const target = screenAt(path);
+  const { permissions } = currentOrganisation(
+    sampleSession(selection.person, selection.organisation),
+  );
+  const target = screenAt(path, isOurStaff(permissions));
   if (target && (!target.isSellersOnly || isSeller(selection))) {
     const { id } = target;
     const wasOffline = selection.screen?.state === "offline" && "offline" in demoScreens[id].states;

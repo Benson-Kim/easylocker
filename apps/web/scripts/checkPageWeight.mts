@@ -70,6 +70,7 @@ const port = await freePort();
 const next = fileURLToPath(import.meta.resolve("next/dist/bin/next"));
 const server = spawn(process.execPath, [next, "start", "-p", String(port), "-H", "127.0.0.1"], {
   cwd: root,
+  env: { ...process.env, WEB_DEMO: "on", RECIPIENT_PAGES: "on" },
   stdio: ["ignore", "ignore", "inherit"],
 });
 try {

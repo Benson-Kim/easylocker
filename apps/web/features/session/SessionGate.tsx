@@ -22,6 +22,8 @@ export interface SessionGateProps {
   onSignedOut: () => void;
   /** The way in for someone who belongs to no organisation. */
   registration: (leave: () => void) => ReactNode;
+  /** For somebody who was invited and belongs to nothing yet. */
+  invited: (session: SignedInSession) => ReactNode;
   /** Offered when the server cannot be reached to sign out. */
   clearDevice: ReactNode;
   children: (session: CurrentSession, notice: ReactNode) => ReactNode;
@@ -59,7 +61,7 @@ function FailedNotice({ state, title, body, action }: FailedNoticeProps) {
 }
 
 export function SessionGate(props: SessionGateProps) {
-  const { session, onSignedOut, registration, clearDevice, children } = props;
+  const { session, onSignedOut, registration, invited, clearDevice, children } = props;
   const { t } = useLanguage();
   const [isRegistering, setIsRegistering] = useState(false);
   const { state, switching, signingOut } = session;
@@ -120,6 +122,7 @@ export function SessionGate(props: SessionGateProps) {
           onChoose={(id) => void session.switchOrganisation(id)}
           onSignOut={() => void session.signOut()}
           onRegister={() => setIsRegistering(true)}
+          invited={invited(state.value)}
         />
       </>
     );

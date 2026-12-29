@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 
+import type { ApiClient } from "../../lib/api/client";
 import type { BookingPort } from "../booking/port";
 import type { CollectionArea } from "../booking/useBooking";
 import type { Outbox } from "../booking/useOutbox";
@@ -20,6 +21,9 @@ import type { HeldOrganisation } from "../session/port";
 
 /** What the pages of one organisation share. It is thrown away when the organisation changes. */
 export interface Workspace {
+  /** For the pages of our own staff, which make their own ports. */
+  api: ApiClient;
+  personId: string;
   organisation: HeldOrganisation;
   parcelList: ParcelListPort;
   parcelDetail: ParcelDetailPort;
@@ -38,6 +42,8 @@ export interface Workspace {
   online: boolean;
   filters: ParcelFilters;
   setFilters: (filters: ParcelFilters) => void;
+  /** What our own staff typed in the top bar. Kept here because an address is kept by browsers. */
+  lookingFor: { text: string; turn: number };
   onSynced: (asOf: number) => void;
   collectionArea: CollectionArea;
   /** What was just done to a recipient, for the list to say once. */

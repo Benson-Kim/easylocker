@@ -10,6 +10,8 @@ export function proxy(request: NextRequest): NextResponse {
     isDevelopment: process.env.NODE_ENV === "development",
     isHttps: (forwardedProtocol ?? request.nextUrl.protocol).startsWith("https"),
     allowSameOriginFraming: isDemoPath(request.nextUrl.pathname),
+    isPublicParcelPage: PUBLIC_PARCEL_PAGE.test(request.nextUrl.pathname),
+    mayAskPosition: DOOR_PAGE.test(request.nextUrl.pathname),
   });
 
   const forwarded = new Headers(request.headers);
@@ -19,6 +21,9 @@ export function proxy(request: NextRequest): NextResponse {
   for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
   return response;
 }
+
+const PUBLIC_PARCEL_PAGE = /^(?:\/demo)?\/my-parcel(?:\/|$)/;
+const DOOR_PAGE = /^(?:\/demo)?\/my-parcel\/address$/;
 
 function isDemoPath(pathname: string): boolean {
   return pathname === "/demo" || pathname.startsWith("/demo/");

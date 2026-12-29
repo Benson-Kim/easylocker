@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.features.approvals.commands import ApprovalKind
 from app.features.approvals.wiring import approvals_in_use
 from app.features.custody.ports import Evidence, NamedHolder
+from app.features.devices.queries import has_a_phone_in_use
 from app.features.identity.queries import (
     organisation_names,
     organisation_status,
@@ -59,6 +60,9 @@ class RegisteredRiders:
 
     def employers_of(self, rider_id: UUID) -> Sequence[str]:
         return [str(organisation) for organisation in rides_for(self._session, rider_id)]
+
+    def can_fetch_codes(self, rider_id: UUID) -> bool:
+        return has_a_phone_in_use(self._session, rider_id)
 
 
 class NoFlaggedRecipients:
@@ -120,6 +124,9 @@ class RidersAndPlaces:
         if holder.kind == "RIDER":
             return bool(rides_for(self._session, UUID(holder.id)))
         return bool(directory(self._session, [UUID(holder.id)], self._now))
+
+    def has_a_phone(self, holder: Holder) -> bool:
+        return holder.kind != "RIDER" or has_a_phone_in_use(self._session, UUID(holder.id))
 
 
 class NamesOfHolders:

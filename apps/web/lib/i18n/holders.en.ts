@@ -1,0 +1,160 @@
+/** Kept apart, so that only the pages where somebody moves a parcel download it. */
+export const holdersEn = {
+  "holder.open": "Someone else has it",
+  "holder.title": "Write down who has it",
+  "holder.intro":
+    "For when no device can say it any more: a phone is gone, a record never came, or the wrong label was scanned.",
+  "holder.readOnly": "Support writes this down. You can read the parcel.",
+  "holder.ended":
+    "This parcel has ended, so its record cannot be corrected here. If the recipient or the seller says something else, that is a complaint.",
+  "holder.notThisWay": "Goods in our own care change hands at the hub, not here.",
+  "holder.problem.title": "A record about this parcel waits for a decision",
+  "holder.problem.body":
+    "If that record is right, let it count there. A correction is for when no record says it.",
+  "holder.waiting.title": "A correction of this parcel waits already",
+  "holder.waiting.body":
+    "Two at once would contradict each other. Have that one answered, or taken back, first.",
+  "holder.waiting.agreed":
+    "A colleague agreed to it, and it is not on the record yet. Open it to finish.",
+  "holder.waiting.unread":
+    "We could not see whether a correction of this parcel waits already. Look under Approvals.",
+  "holder.who": "Who really has it?",
+  "holder.who.legend": "The parcel is with",
+  "holder.kind.LOCATION": "A place",
+  "holder.kind.LOCATION.help": "A shop, a hub or a locker.",
+  "holder.kind.RIDER": "A rider",
+  "holder.kind.RIDER.help": "Ours, or one of a carrier.",
+  "holder.kind.SELLER": "The seller",
+  "holder.kind.SELLER.help": "Only for a parcel that is on its way back. It then ends as returned.",
+  "holder.seller.unknown":
+    "The seller cannot be chosen here yet. If they have the parcel, let them take it back with their code.",
+  "holder.kind.RECIPIENT": "The recipient",
+  "holder.kind.RECIPIENT.help": "It then ends as delivered, and nobody can undo that here.",
+  "holder.kind.problem": "Say who has it.",
+  "holder.place": "Which place?",
+  "holder.place.limited":
+    "Here are only the places that the records of this parcel name. You cannot choose another one yet.",
+  "holder.place.none":
+    "No record of this parcel names a place, and you may not read the list of places.",
+  "holder.rider": "Which rider?",
+  "holder.rider.own": "You are not in this list. A colleague writes down what you have.",
+  "holder.rider.unread": "We could not read who rides now. Try again.",
+  "holder.rider.none": "Nobody rides now.",
+  "holder.choose": "Choose",
+  "holder.choose.problem": "Choose one from the list.",
+  "holder.noMatch": "Nothing with this name",
+  "holder.buyer.asked": "I called the recipient, and they said that they have it",
+  "holder.buyer.asked.help": "On the number of this parcel, not on one that somebody gave you.",
+  "holder.buyer.asked.problem":
+    "Call the recipient first. Without their word this is not possible.",
+  "holder.buyer.pay.title": "The payment is still open",
+  "holder.buyer.pay.body":
+    "The record cannot say delivered before the seller has confirmed the payment, or given it up.",
+  "holder.when": "When did it get there?",
+  "holder.when.day": "Day",
+  "holder.when.time": "Time",
+  "holder.when.hint": "As exactly as you know it, in Nairobi time.",
+  "holder.when.missing": "Say on which day and at what time.",
+  "holder.when.future": "That is still to come.",
+  "holder.when.early": "That is before the parcel was booked.",
+  "holder.last.title": "The record says that it changed hands after that",
+  "holder.last.body":
+    "{from} gave it to {to}, {when}, and both sides recorded it. If your time is wrong, change it above.",
+  "holder.last.wrong": "That last hand-over is itself wrong",
+  "holder.last.wrong.help":
+    "It never happened, or not with this parcel. Say below how you know it.",
+  "holder.last.problem": "Correct the time, or say that the last hand-over is wrong.",
+  "holder.proof": "What this rests on",
+  "holder.how": "How do you know?",
+  "holder.how.CALLED": "I called whoever has it",
+  "holder.how.COUNTED": "The place looked at its shelf",
+  "holder.how.PHOTO": "I have seen a photo of the label",
+  "holder.how.PAPER": "It stands on paper",
+  "holder.how.problem": "Say how you know it.",
+  "holder.evidence": "What did you see or hear, and from whom?",
+  "holder.evidence.said": "{how}. {note}",
+  "holder.ask.title": "Ask a colleague to agree: {to} has it?",
+  "holder.ask.change": "A request waits under Approvals. A colleague of support answers it.",
+  "holder.ask.then": "If they agree, {to} answers for this parcel, and {from} does not any more.",
+  "holder.ask.last": "It says as well that the last hand-over on record is wrong.",
+  "holder.ask.stay": "Until then the record says: {from}.",
+  "holder.ask.safe": "Do not ask yet",
+  "rider.open": "Give it to a rider",
+  "rider.title": "Give it to a rider",
+  "rider.intro":
+    "Names who carries it on the next part of its way. If somebody was named already, this one takes their place.",
+  "rider.readOnly": "Operations gives parcels to riders.",
+  "rider.notNow": "Nobody can be named for this parcel now.",
+  "rider.ask.title": "Give this parcel to {name}?",
+  "rider.ask.change": "{name} is named for the next part of the way.",
+  "rider.ask.stay":
+    "It stays where it is until they take it, and their phone or the place records that.",
+  "rider.ask.told": "Their phone fetches the code by itself. They get no message, so call them.",
+  "rider.ask.safe": "Not yet",
+  "rider.ask.confirm": "Give it to this rider",
+  "rider.done.title": "The rider is named",
+  "rider.done.body": "Call them. The parcel moves only when they take it.",
+  "rider.back": "Back to the parcel",
+  "sendBack.open": "Send it back to the seller",
+  "sendBack.title": "Send this back to the seller?",
+  "sendBack.why": "Why does it go back?",
+  "sendBack.reason.SELLER_ASKED": "The seller asked for it",
+  "sendBack.reason.SELLER_NOT_REACHED": "The seller cannot be reached",
+  "sendBack.reason.PLACE_CLOSES": "The place closes",
+  "sendBack.reason.NOT_DELIVERABLE": "It cannot be delivered",
+  "sendBack.change.buyer":
+    "The recipient cannot collect it any more: their code stops working. If they may still want it, call them first, because it does not turn round.",
+  "sendBack.change.seller": "The seller gets a code, and takes it back only with that code.",
+  "sendBack.change.paid":
+    "The recipient has paid. The seller owes them the money, and it stays open until that is settled.",
+  "sendBack.stay": "It stays where it is until a rider or the seller fetches it.",
+  "sendBack.told":
+    "The seller gets their code by message. The recipient gets no message, so call them.",
+  "sendBack.safe": "Leave it where it is",
+  "sendBack.confirm": "Send it back",
+  "sendBack.done.title": "It goes back to the seller",
+  "sendBack.done.body": "The seller gets a code. Somebody has to carry it there now.",
+  "sendBack.done.ask": "Ask operations to give it to a rider.",
+  "sendBack.notYet":
+    "It cannot go back yet. That is possible once the recipient refused it, the tries are used up, the time to collect is over, or the place takes no parcels any more.",
+  "sendBack.waits":
+    "It waits for the recipient now. It can go back once their time to collect is over, also when the place closes.",
+  "sendBack.planned": "It goes back to the seller already.",
+  "staff.refused.holder_is_right.title": "The record says that already",
+  "staff.refused.holder_is_right.body": "Nothing changed. The parcel is recorded there now.",
+  "staff.refused.holder_not_correctable.title": "This cannot be corrected here",
+  "staff.refused.holder_not_correctable.body":
+    "The parcel is with somebody by now from whom it cannot go there. Look at its story.",
+  "staff.refused.holder_not_found.title": "This rider or place is not there any more",
+  "staff.refused.holder_not_found.body": "Nothing changed. Open the page again and choose anew.",
+  "staff.refused.return_not_possible.title": "It cannot go back yet",
+  "staff.refused.return_not_possible.body":
+    "Nothing changed. The page now shows where the parcel stands.",
+  "staff.refused.return_already_planned.title": "It goes back already",
+  "staff.refused.return_already_planned.body": "Somebody was faster. Nothing else is needed.",
+  "staff.refused.answer_awaited.title": "The seller is still being asked",
+  "staff.refused.answer_awaited.body":
+    "The recipient says that they paid. Until the seller answers, or we give up asking, the parcel stays for the recipient.",
+  "staff.refused.return_not_priced.title": "This way back has no price yet",
+  "staff.refused.return_not_priced.body": "Nothing changed. Operations has to set the price first.",
+  "staff.refused.no_leg_to_give.title": "There is no part of the way to give",
+  "staff.refused.no_leg_to_give.body":
+    "A rider is on it already, or nothing is left to carry. Look at its story.",
+  "staff.refused.rider_not_found.title": "This person does not ride any more",
+  "staff.refused.rider_not_found.body": "Nothing changed. Choose somebody else.",
+  "rider.own": "You are not in this list. A colleague names you.",
+  "rider.noPhone.problem": "This rider cannot be sent now. Choose somebody else.",
+  "staff.refused.rider_has_no_phone.title": "This rider cannot be sent now",
+  "staff.refused.rider_has_no_phone.body":
+    "They have no phone in use that can show codes, so nobody could give them the parcel. Nothing changed. Choose somebody else.",
+  "staff.refused.before_the_booking.title": "The parcel was not booked yet then",
+  "staff.refused.before_the_booking.body": "Nothing was written down. Correct the time.",
+  "staff.refused.before_the_last_handoff.title": "It changed hands after that",
+  "staff.refused.before_the_last_handoff.body":
+    "Both sides recorded it. Nothing was written down. Correct the time, or refresh the page and say that the last hand-over is wrong.",
+  "rider.noPhone.title": "We know of no working phone of this rider",
+  "rider.noPhone.body":
+    "It may be on hold, or was never set up here. Then it can fetch no code, and they cannot take the parcel. Choose somebody else, or look under Devices first.",
+  "holder.rider.noPhone":
+    "It may be lost or on hold. If they really have the parcel, write it down all the same: the record says what is true. They cannot pass it on with that phone, so call them.",
+} as const;

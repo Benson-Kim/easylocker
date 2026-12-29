@@ -44,3 +44,5 @@ The reason is typed text. It stays on the approval and never enters the audit tr
 
 - Nobody is told that a request waits. Staff find it in `GET /approvals?status=open`.
 - Opening a location without its records has its own request in the locations feature, which also remembers the version of the location.
+
+Who asks and who approves have no part in the parcel it is about (`own_parcel`). Approvals know no parcel, so the kernel's `is_own` answers for the subject.

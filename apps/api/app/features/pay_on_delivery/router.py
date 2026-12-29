@@ -406,12 +406,12 @@ def settle(parcel_id: UUID, sent: SettlementRequest, writes: SignedInWrites) -> 
     command = Settle(parcel_id, sent.version, sent.settlement, sent.note)
 
     def work(uow: UnitOfWork) -> Any:
-        settling(uow).settle(command)
+        settling(uow, writes.is_own).settle(command)
         return _stored(uow, parcel_id)
 
     return writes.run(
         work,
-        permit=lambda uow: settling(uow).permit(),
+        permit=lambda uow: settling(uow, writes.is_own).permit(),
         view=PaymentAnswered,
         latest=_latest(writes.context, parcel_id),
     )

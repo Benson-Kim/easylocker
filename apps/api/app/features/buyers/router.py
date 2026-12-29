@@ -29,7 +29,7 @@ from app.features.buyers.domain.progress import Progress, progress_of
 from app.features.buyers.domain.story import MissedReason, Spot, StepKind
 from app.features.buyers.domain.visit import Standing
 from app.features.buyers.domain.waiting import Place, Wait
-from app.features.buyers.ports import NoMoreTime, Payment, RefusalReason
+from app.features.buyers.ports import Found, NoMoreTime, Payment, RefusalReason
 from app.features.buyers.queries import ParcelPage
 from app.features.buyers.wiring import (
     BuyerPartners,
@@ -334,6 +334,13 @@ class NumberChangeView(BaseModel):
     is_stopped: bool
 
 
+class OurWordView(BaseModel):
+    written_at: datetime
+    object_until: datetime = Field(description="By when they can say that they never got it.")
+    denied_at: datetime | None
+    found: Found | None = Field(description="What came out, once somebody has looked at it.")
+
+
 class MissedView(BaseModel):
     at: datetime
     reason: MissedReason
@@ -368,6 +375,10 @@ class MyParcelView(ReadView):
     number_change: NumberChangeView | None = Field(
         description="We were asked to send the code to another phone. Until it is settled no code"
         " works. `is_stopped` once somebody said that it is not right."
+    )
+    our_word: OurWordView | None = Field(
+        description="Our staff wrote down that the recipient has it, and no device recorded that."
+        " If it is not so they say it with `POST /my-parcel/not-received`."
     )
     accepted_at: datetime | None
     missed: MissedView | None
@@ -451,6 +462,7 @@ def _page(page: ParcelPage) -> dict[str, Any]:
         "number_change": NumberChangeView(**vars(page.number_change))
         if page.number_change
         else None,
+        "our_word": OurWordView(**vars(parcel.our_word)) if parcel.our_word else None,
         "accepted_at": page.accepted_at,
         "missed": MissedView(**vars(page.missed)) if page.missed else None,
         "refusal": RefusalView(**vars(page.refusal)) if page.refusal else None,
@@ -727,6 +739,18 @@ def this_was_not_me(writes: AnonymousWrites, opened: Owned, partners: Partners) 
     def work(uow: UnitOfWork) -> DoneView:
         if not partners.number_changes(uow).stop(opened.parcel.id):
             raise no_change_to_stop()
+        return DoneView()
+
+    return writes.run(work, view=DoneView, whose=str(opened.visit.id))
+
+
+@router.post("/not-received", response_model=DoneView)
+def i_never_got_it(writes: AnonymousWrites, opened: Owned, partners: Partners) -> Any:
+    """For `our_word`. Number and digits are enough to say it, because a person looks before
+    anything changes. 409 `not_by_our_word`, `already_said`, `too_late_to_object`."""
+
+    def work(uow: UnitOfWork) -> DoneView:
+        partners.denies(uow).never_got_it(opened.parcel.id)
         return DoneView()
 
     return writes.run(work, view=DoneView, whose=str(opened.visit.id))

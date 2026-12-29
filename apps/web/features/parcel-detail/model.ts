@@ -1,12 +1,13 @@
 import type { DetailItem } from "../../components/DetailList";
 import type { MutationState } from "../../lib/api/useMutation";
+import { moneyFromApi } from "../../lib/format/amount";
 import { type HoursLine, openingHoursLines } from "../../lib/format/openingHours";
-import { formatPhone } from "../../lib/format/phone";
 import { sizeWords, weightWords, priceLineLabel } from "../../lib/format/parcel";
+import { placeLine } from "../../lib/format/place";
 import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
 import { hasEnded } from "../../lib/status/parcelStates";
-import type { ParcelDetails, Party } from "./port";
+import type { AskedBack, ParcelDetails, Party } from "./port";
 
 type Words = Pick<Translator, "t" | "plural" | "language">;
 
@@ -36,6 +37,7 @@ export interface TimelineEntry {
   when: string;
   isUnconfirmed: boolean;
   isOnPaper: boolean;
+  isCorrection: boolean;
 }
 
 function moment(at: number, { t }: Words, format: TimeFormat): string {
@@ -70,6 +72,7 @@ export function timelineOf(
     when: moment(bookedAt, words, format),
     isUnconfirmed: false,
     isOnPaper: false,
+    isCorrection: false,
   };
   const moves = handoffs.map((handoff, index) => ({
     key: `${index}-${handoff.occurredAt}`,
@@ -81,6 +84,7 @@ export function timelineOf(
     when: moment(handoff.occurredAt, words, format),
     isUnconfirmed: handoff.isUnconfirmed,
     isOnPaper: handoff.isOnPaper,
+    isCorrection: handoff.isCorrection,
   }));
   return [booked, ...moves].reverse();
 }
@@ -96,10 +100,8 @@ function recipientItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
   const { address, place, name } = destination;
   // The API names an address after its landmark or its text, so the name would be said twice.
   const parts = address ? [address.text, address.landmark] : [name, place?.area];
-  const where = parts.filter(Boolean).join(", ");
+  const where = placeLine(...parts);
   return [
-    { label: t("parcel.recipient.name"), value: recipient.name },
-    { label: t("parcel.recipient.phone"), value: formatPhone(recipient.phone) },
     ...(recipient.email ? [{ label: t("parcel.recipient.email"), value: recipient.email }] : []),
     { label: t(destinationLabels[destination.kind]), value: where || "–" },
   ];
@@ -137,6 +139,9 @@ function priceItems({ price }: ParcelDetails, { t }: Words): DetailItem[] {
 export interface ParcelScreen {
   code: string;
   status: string;
+  recipientName: string;
+  /** Shown only once somebody asks for it. */
+  recipientPhone: string;
   recipient: DetailItem[];
   hours: HoursLine[];
   placeStatus: string | null;
@@ -157,6 +162,9 @@ export interface ParcelScreen {
   cancelled: { reason: string; note: string | null } | null;
   canCancel: boolean;
   canRequestReturn: boolean;
+  askedBack: AskedBack | null;
+  /** The seller has it back by the word of our staff, and by no device. */
+  isBackByOurWord: boolean;
   needsContentsCheck: boolean;
   /** The point or locker, while the seller still has the parcel and a place can run out. */
   placeToKeep: string | null;
@@ -172,6 +180,15 @@ function claimOn({ status, payOnDelivery, payOnDeliveryStatus, recipient }: Parc
     : null;
 }
 
+const backByOurWord = ({ handoffs }: ParcelDetails) => {
+  const last = handoffs.at(-1);
+  return last !== undefined && last.isCorrection && last.to.kind === "SELLER";
+};
+
+const NOT_WAITING = new Set(["EXPIRED", "RETURNING"]);
+/** Its recipient can collect it no more, so the last day says nothing. */
+const goesBack = ({ status }: ParcelDetails) => NOT_WAITING.has(status) || hasEnded(status);
+
 const WITH_SELLER = new Set(["BOOKED", "READY"]);
 const isStillWithSeller = ({ status }: ParcelDetails) => WITH_SELLER.has(status);
 
@@ -184,6 +201,8 @@ export function parcelScreen(
   return {
     code: formatTrackingNumber(parcel.trackingNumber),
     status: parcel.status,
+    recipientName: parcel.recipient.name,
+    recipientPhone: parcel.recipient.phone,
     recipient: recipientItems(parcel, words),
     hours: place ? openingHoursLines(place.hours, words.language) : [],
     placeStatus:
@@ -201,7 +220,10 @@ export function parcelScreen(
     timeline: timelineOf(parcel, words, format),
     hasEarlierHandoffs: parcel.hasEarlierHandoffs,
     hasUnconfirmed: parcel.handoffs.some(({ isUnconfirmed }) => isUnconfirmed),
-    deadline: parcel.pickupDeadline ? moment(parcel.pickupDeadline, words, format) : null,
+    deadline:
+      parcel.pickupDeadline && !goesBack(parcel)
+        ? moment(parcel.pickupDeadline, words, format)
+        : null,
     failedAttempts:
       parcel.failedAttempts > 0
         ? words.plural("parcel.failedAttempts", parcel.failedAttempts)
@@ -212,6 +234,8 @@ export function parcelScreen(
     },
     canCancel: parcel.canCancel,
     canRequestReturn: parcel.canRequestReturn,
+    askedBack: hasEnded(parcel.status) ? null : parcel.askedBack,
+    isBackByOurWord: backByOurWord(parcel),
     needsContentsCheck: parcel.needsContentsCheck && isStillWithSeller(parcel),
     placeToKeep: place && isStillWithSeller(parcel) ? parcel.destination.name : null,
     canPrintLabel: isStillWithSeller(parcel),
@@ -223,6 +247,9 @@ export type ActionProblem =
   | { kind: "tooLate" }
   | { kind: "placeFull" }
   | { kind: "placeClosed" }
+  | { kind: "alreadySaid" }
+  /** The recipient has paid the seller, who has to promise it back. Null when no sum was said. */
+  | { kind: "payBack"; amount: string | null }
   | { kind: "unknown" }
   | { kind: "broken"; reference: string | null };
 
@@ -232,11 +259,23 @@ const TOO_LATE = new Set([
   "return_already_planned",
 ]);
 
+function owedIn({ owed }: Readonly<Record<string, unknown>>): string | null {
+  if (typeof owed !== "object" || owed === null) return null;
+  const { amount, currency } = owed as Record<string, unknown>;
+  return typeof amount === "string" && typeof currency === "string"
+    ? formatMoney(moneyFromApi(amount, currency))
+    : null;
+}
+
 export function actionProblem(state: MutationState): ActionProblem | null {
   if (state.kind !== "failed") return null;
   const { problem, isRefusal } = state.failure;
   if (!isRefusal) return { kind: "unknown" };
-  if (problem.code === "stale_version") return { kind: "changed" };
+  if (problem.code === "stale_version" || problem.code === "nobody_said_so")
+    return { kind: "changed" };
+  if (problem.code === "already_said") return { kind: "alreadySaid" };
+  if (problem.code === "pay_back_first")
+    return { kind: "payBack", amount: owedIn(problem.details) };
   if (problem.code === "no_capacity") return { kind: "placeFull" };
   if (problem.code === "location_unavailable") return { kind: "placeClosed" };
   return TOO_LATE.has(problem.code)

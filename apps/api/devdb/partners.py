@@ -4,9 +4,12 @@ from typing import Any
 from app.features.custody.fakes import FakeCustodyPartners
 from app.features.custody.wiring import CustodyPartners
 from app.features.parcels.fakes import FakePartners
+from app.features.parcels.queries import number_ends
 from app.features.parcels.wiring import ParcelPartners
 from app.partners import PARCEL_FACTS, PARCEL_PARTNERS
+from app.partners.answering import PeopleWhoAnswer, holders_spoken_for
 from app.partners.custody import ParcelsForCustody
+from app.partners.messages import NewsOfOurWord, TimeToObject
 from app.partners.organisations import (
     ApprovedDecisions,
     NamesOfHolders,
@@ -15,6 +18,7 @@ from app.partners.organisations import (
     RegisteredSellers,
     RidersAndPlaces,
 )
+from app.partners.own_parcels import is_own_parcel
 from app.partners.places import FaultsOfPlaces
 from app.partners.watching import WatchedParcels, WatchedRiders
 
@@ -43,6 +47,8 @@ def stand_ins(fakes: FakePartners) -> ParcelPartners:
         arrivals=_always(fakes.arrivals),
         outages=PARCEL_PARTNERS.outages,
         more_time=PARCEL_PARTNERS.more_time,
+        is_own=is_own_parcel,
+        objections=PARCEL_PARTNERS.objections,
     )
 
 
@@ -61,4 +67,10 @@ def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
         watched=WatchedParcels,
         people=WatchedRiders,
         colleagues=PeopleOfSupport,
+        is_own=is_own_parcel,
+        answering=PeopleWhoAnswer,
+        spoken_for=holders_spoken_for,
+        number_ends=number_ends,
+        time_to_object=TimeToObject,
+        telling=NewsOfOurWord,
     )

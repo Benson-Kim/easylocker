@@ -119,6 +119,7 @@ export const measure = {
   tagGap: 6,
   avatar: 32,
   avatarLarge: 36,
+  photo: 88,
   tabPillWidth: 56,
   tabPillHeight: 28,
   choiceRow: 60,
@@ -128,6 +129,8 @@ export const measure = {
   cardWidth: 640,
   formWidth: 720,
   asideWidth: 360,
+  /** Below this a comparison of two sides does not fit beside the narrow column. */
+  mainWidth: 500,
   phoneWidth: 360,
   phoneHeight: 760,
   tabletWidth: 768,

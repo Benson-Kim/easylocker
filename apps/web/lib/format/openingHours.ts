@@ -1,4 +1,4 @@
-import type { Language } from "../i18n/translate";
+import { type Language, translatorFor } from "../i18n/translate";
 
 export interface WeekdayHours {
   /** 0 is Monday. */
@@ -16,8 +16,12 @@ const A_MONDAY = Date.UTC(2024, 0, 1);
 const DAY = 24 * 60 * 60_000;
 const locales: Record<Language, string> = { en: "en-GB", sw: "sw-KE" };
 
-function hoursOf({ opens, closes }: WeekdayHours): string {
-  return `${opens.slice(0, 5)}–${closes.slice(0, 5)}`;
+/** A place that closes at 00:00 is open until the end of the day. */
+export function hoursWords(hours: Omit<WeekdayHours, "weekday">, language: Language): string {
+  const [opens, closes] = [hours.opens.slice(0, 5), hours.closes.slice(0, 5)];
+  return opens === "00:00" && closes === "00:00"
+    ? translatorFor(language).t("hours.allDay")
+    : `${opens}–${closes}`;
 }
 
 /** One line for each run of days with the same hours. A day that is not listed is closed. */
@@ -30,7 +34,7 @@ export function openingHoursLines(
   const runs: { first: number; last: number; hours: string }[] = [];
   for (const day of [...weekly].sort((a, b) => a.weekday - b.weekday)) {
     const run = runs.at(-1);
-    const hours = hoursOf(day);
+    const hours = hoursWords(day, language);
     if (run && run.hours === hours && run.last + 1 === day.weekday) run.last = day.weekday;
     else runs.push({ first: day.weekday, last: day.weekday, hours });
   }

@@ -27,6 +27,8 @@ export function useDemoGallery() {
     setScreen: (id: DemoScreenId | null) =>
       setSelection((current) => ({
         ...current,
+        person: parseSelection(id ? { screen: id } : {}).person,
+        organisation: null,
         screen: id && { id, state: screenState(id, null) },
       })),
     setScreenState: (state: string) =>

@@ -9,6 +9,7 @@ import {
   DashboardOutlined,
   EnvironmentOutlined,
   ExclamationCircleOutlined,
+  FileDoneOutlined,
   FileTextOutlined,
   HomeOutlined,
   InboxOutlined,
@@ -19,6 +20,7 @@ import {
   SafetyCertificateOutlined,
   SettingOutlined,
   ShopOutlined,
+  TabletOutlined,
   TeamOutlined,
   TransactionOutlined,
   WalletOutlined,
@@ -59,4 +61,7 @@ export const pageIcons: Record<
   settings: SettingOutlined,
   notifications: BellOutlined,
   organisation: ShopOutlined,
+  approvals: FileDoneOutlined,
+  sellers: ShopOutlined,
+  devices: TabletOutlined,
 };

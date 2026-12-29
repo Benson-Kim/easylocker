@@ -68,7 +68,6 @@ function draw(pen: Pen, words: LabelWords, square: HTMLCanvasElement): number {
   pen.textAlign = "start";
   rule();
   write(words.recipient, font.lead, font.bold);
-  write(words.phone, font.body, font.regular);
   top += space.sm;
   write(words.kind, font.lead, font.bold);
   write(words.destination, font.body, font.regular);

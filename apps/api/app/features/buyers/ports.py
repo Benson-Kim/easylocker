@@ -73,6 +73,19 @@ class Door:
     near: str = field(repr=False)
 
 
+Found = Literal["record_found", "taker_described", "found_elsewhere", "our_mistake", "not_found"]
+
+
+@dataclass(frozen=True)
+class OurWord:
+    """Our staff wrote down that the recipient has it. No device recorded that."""
+
+    written_at: datetime
+    object_until: datetime
+    denied_at: datetime | None
+    found: Found | None
+
+
 @dataclass(frozen=True)
 class SeenParcel:
     """A parcel as other features know it, without anything that is not the recipient's business."""
@@ -97,6 +110,12 @@ class SeenParcel:
     refusal_reason: str | None
     news: Sequence[Happening]
     has_earlier_news: bool
+    our_word: OurWord | None = None
+
+
+class DeniesDeliveries(Protocol):
+    def never_got_it(self, parcel_id: UUID) -> None:
+        """Raises Conflict: not_by_our_word, already_said or too_late_to_object."""
 
 
 @dataclass(frozen=True)

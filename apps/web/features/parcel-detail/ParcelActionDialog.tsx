@@ -88,7 +88,13 @@ export function ParcelActionDialog({ dialog, action, onClosed }: ParcelActionDia
         </Button>
         {isStillPossible ? (
           <Button danger loading={isBusy} onClick={dialog.confirm}>
-            {t(problem?.kind === "unknown" ? "parcel.action.checkAgain" : `${action}.confirm`)}
+            {t(
+              problem?.kind === "unknown"
+                ? "parcel.action.checkAgain"
+                : problem?.kind === "payBack"
+                  ? "parcel.action.payBack.confirm"
+                  : `${action}.confirm`,
+            )}
           </Button>
         ) : null}
       </div>

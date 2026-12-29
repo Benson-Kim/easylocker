@@ -30,6 +30,7 @@ NEW = {
     "pickup.more_time_times": 3,
     "pickup.more_time_hours": 48,
     "recipients.number_wait_minutes": 60,
+    "recipients.object_within_hours": 48,
 }
 
 

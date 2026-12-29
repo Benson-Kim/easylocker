@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.features.access_grants.queries import locked_since
 from app.features.custody.ports import ToCall
+from app.features.custody.queries import our_word_on
 from app.features.devices.queries import last_heard_of
 from app.features.identity.queries import organisation_card, person_card, rides_for
 from app.features.identity.wiring import named_person_of
@@ -100,7 +101,12 @@ class WatchedParcels:
         return is_locked and is_for_its_recipient(self._session, parcel_id)
 
     def reached_nobody(self, parcel_id: UUID) -> bool:
-        return is_going_on(self._session, parcel_id) and reached_nobody(self._session, parcel_id)
+        """Also after a delivery that stands on our word, while its recipient can deny it."""
+        if not reached_nobody(self._session, parcel_id):
+            return False
+        word = our_word_on(self._session, parcel_id)
+        is_our_word = word is not None and word.objected_at is None
+        return is_our_word or is_going_on(self._session, parcel_id)
 
 
 class WatchedRiders:

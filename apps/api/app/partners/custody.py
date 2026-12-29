@@ -142,6 +142,10 @@ class ParcelInHand:
     def holder(self) -> Holder:
         return self._parcel.holder
 
+    @property
+    def booked_at(self) -> datetime:
+        return self._parcel.record.booked_at
+
     def for_rule(self) -> RuleParcel:
         return self._parcel.for_custody_rule(self._payments)
 

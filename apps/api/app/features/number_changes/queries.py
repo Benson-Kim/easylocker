@@ -12,6 +12,7 @@ from app.features.number_changes.tables import NumberChangeRow
 from app.shared.errors import NotFound
 from app.shared.request_context import Actor
 from app.shared.scope import Scope
+from app.shared.secret import Secret
 from app.shared.standing import NamesOf
 from app.shared.tenancy import within
 
@@ -255,3 +256,30 @@ def seller_to_ask(session: Session, change_id: UUID) -> tuple[UUID, UUID] | None
     )
     found = session.execute(statement).one_or_none()
     return (found.parcel_id, found.organisation_id) if found else None
+
+
+def last_change_of(session: Session, parcel_id: UUID) -> UUID | None:
+    """The newest one that gave the parcel another number."""
+    row = NumberChangeRow
+    newest = (
+        select(row.id)
+        .where(row.parcel_id == parcel_id, row.status == ChangeStatus.DONE.value)
+        .order_by(row.ended_at.desc())
+        .limit(1)
+    )
+    found: UUID | None = session.scalar(within(newest, row, Scope.all_organisations()))
+    return found
+
+
+def parcel_of_change(session: Session, change_id: UUID) -> UUID | None:
+    row = NumberChangeRow
+    statement = select(row.parcel_id).where(row.id == change_id)
+    found: UUID | None = session.scalar(within(statement, row, Scope.all_organisations()))
+    return found
+
+
+def phone_before(session: Session, change_id: UUID) -> Secret | None:
+    row = NumberChangeRow
+    statement = select(row.from_phone).where(row.id == change_id)
+    found: str | None = session.scalar(within(statement, row, Scope.all_organisations()))
+    return Secret(found) if found else None

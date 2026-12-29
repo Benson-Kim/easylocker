@@ -43,6 +43,10 @@ class SentTo(str, Enum):
     PERSON = "person"
 
 
+EARLIER = "earlier"
+"""The field of a message that also goes to the number which its recipient had before a change."""
+
+
 class MessageStateError(Exception):
     """A programming error: this step does not fit the state the message is in."""
 

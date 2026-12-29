@@ -40,8 +40,8 @@ describe("values", () => {
     const at = Date.parse("2026-12-24T21:30:00Z");
     const nairobi = createTimeFormat("en", "Africa/Nairobi");
     expect(nairobi.time(at)).toBe("00:30");
-    expect(nairobi.date(at)).toBe("25 December");
-    expect(createTimeFormat("sw", "Africa/Nairobi").date(at)).toBe("25 Desemba");
+    expect(plain(nairobi.date(at))).toBe("25 December");
+    expect(plain(createTimeFormat("sw", "Africa/Nairobi").date(at))).toBe("25 Desemba");
     expect(nairobi.isSameDay(at, at - 60 * 60_000)).toBe(false);
   });
 });

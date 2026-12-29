@@ -2,10 +2,9 @@
 
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 
-/** Milliseconds since the epoch. Reading it never happens outside this module. */
-export type Clock = () => number;
+import { type Clock, systemClock } from "./system";
 
-export const systemClock: Clock = () => Date.now();
+export { type Clock, systemClock };
 
 const ClockContext = createContext<Clock>(systemClock);
 

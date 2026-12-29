@@ -5,10 +5,12 @@ from datetime import datetime
 from uuid import UUID
 
 from app.features.custody.commands.applier import Applier
+from app.features.custody.commands.our_word import OurWord
 from app.features.custody.domain.chain import ChainLink
 from app.features.custody.domain.correction import Correction
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import (
+    Answering,
     Chain,
     Corrections,
     Evidence,
@@ -18,10 +20,12 @@ from app.features.custody.ports import (
     Outcomes,
     Parcels,
     TwoPeople,
+    WordsOfOurs,
 )
-from app.shared.errors import Conflict, Forbidden, NotFound, Unauthenticated
+from app.shared.errors import Conflict, NotFound, Unauthenticated, ValidationFailed
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import RequestContext
+from app.shared.uninvolved import Uninvolved, own_parcel
 from easylocker_rules import Decision, Holder
 
 
@@ -34,6 +38,8 @@ class WriteCorrection:
     happened_at: datetime
     evidence: str = field(repr=False)
     recipient_agrees: bool = False
+    corrects_last_handoff: bool = False
+    """The newest hand-off on record is itself wrong, so this may have happened before it."""
 
 
 @dataclass(frozen=True)
@@ -60,6 +66,10 @@ class Correcting:
         savepoint: Callable[[], AbstractContextManager[object]],
         audit: AuditTrail,
         policy: CustodyPolicy,
+        uninvolved: Uninvolved,
+        answering: Answering,
+        words: WordsOfOurs,
+        our_word: OurWord,
     ) -> None:
         self._context = context
         self._parcels = parcels
@@ -72,6 +82,10 @@ class Correcting:
         self._savepoint = savepoint
         self._audit = audit
         self._policy = policy
+        self._uninvolved = uninvolved
+        self._answering = answering
+        self._words = words
+        self._our_word = our_word
 
     def permit(self) -> None:
         self._policy.resolve_exceptions(self._context.actor)
@@ -79,7 +93,10 @@ class Correcting:
     def write(self, command: WriteCorrection) -> UUID:
         """Changes nothing yet. The second person approves this record, and so exactly this."""
         self.permit()
-        parcel = self._parcel(command.parcel_id)
+        parcel, person = self._parcel(command.parcel_id), self._person()
+        self._uninvolved.require(Subject("parcel", command.parcel_id), person)
+        if command.to_holder.id == str(person):
+            raise own_parcel()
         if command.to_holder.kind in ("RIDER", "LOCATION") and not self._holders.exists(
             command.to_holder
         ):
@@ -90,12 +107,21 @@ class Correcting:
             command.to_holder,
             command.happened_at,
             command.evidence,
-            self._person(),
+            person,
             self._context.now(),
             recipient_agrees=command.recipient_agrees,
+            undoes=self._words.lock_latest(command.parcel_id)
+            if parcel.holder.kind == "RECIPIENT"
+            else None,
         )
+        self._require_possible(correction, parcel, but_the_last=command.corrects_last_handoff)
         self._corrections.add(correction)
-        self._record("custody.correction_written", correction)
+        self._record(
+            "custody.correction_written",
+            correction,
+            corrects_last_handoff=command.corrects_last_handoff,
+            taker_has_no_device=not self._holders.has_a_phone(command.to_holder),
+        )
         return correction.id
 
     def apply(self, command: ApplyCorrection) -> None:
@@ -106,15 +132,38 @@ class Correcting:
             raise NotFound("Correction not found.")
         self._outcomes.lock_parcel(correction.parcel_id)
         parcel = self._parcel(correction.parcel_id)
-        correction.apply(command.version, parcel.holder, person, now)
+        moved_on = self._chain.moved_since(correction.parcel_id, correction.created_at)
+        correction.apply(command.version, parcel.holder, person, now, moved_on=moved_on)
         people = self._two_people.correcting(correction.id, command.approval_id)
         sides = {correction.from_holder.id, correction.to_holder.id}
         if sides & {str(one) for one in (*people, person)}:
-            raise Forbidden("Someone else has to decide about this.", code="own_parcel")
+            raise own_parcel()
+        self._uninvolved.require(Subject("parcel", correction.parcel_id), *people, person)
         self._move(parcel, correction, person, now)
         self._corrections.save(correction, command.version)
         self._record("custody.corrected", correction)
+        self._answering.tell(correction.to_holder)
+        if correction.to_holder.kind == "RECIPIENT":
+            giver = correction.from_holder
+            wrote = (correction.written_by, *people, person)
+            self._our_word.given(correction.parcel_id, correction.id, giver, wrote)
+        elif correction.undoes_a_delivery:
+            parcel.go_on(correction.id)
+            self._our_word.undo(correction.parcel_id, correction.to_holder)
         self._applier.recheck(correction.parcel_id)
+
+    def _require_possible(
+        self, correction: Correction, parcel: LockedParcel, *, but_the_last: bool
+    ) -> None:
+        if correction.happened_at < parcel.booked_at:
+            raise ValidationFailed("The parcel was not booked yet then.", code="before_the_booking")
+        last = self._chain.last_certain(correction.parcel_id, but_the_last=but_the_last)
+        if last is not None and correction.happened_at < last:
+            raise ValidationFailed(
+                "It changed hands after that, and both sides recorded it. If that record is wrong,"
+                " say so.",
+                code="before_the_last_handoff",
+            )
 
     def _move(
         self, parcel: LockedParcel, correction: Correction, person: UUID, now: datetime
@@ -162,12 +211,12 @@ class Correcting:
             raise Unauthenticated
         return actor.id
 
-    def _record(self, action: str, correction: Correction) -> None:
+    def _record(self, action: str, correction: Correction, **more: bool) -> None:
         self._audit.record(
             AuditRecord(
                 action,
                 Subject("custody_correction", correction.id),
-                correction.snapshot(),
+                {**correction.snapshot(), **more},
                 version=correction.version,
             )
         )

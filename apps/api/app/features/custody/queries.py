@@ -1,21 +1,28 @@
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.orm import Session
 
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus
+from app.features.custody.domain.objection import (
+    HOLDER_OBJECTS,
+    RECIPIENT_OBJECTS,
+    SELLER_DID_NOT_ASK,
+    Answer,
+)
 from app.features.custody.domain.outcome import UNKNOWN_PARCEL
 from app.features.custody.policy import CustodyPolicy
-from app.features.custody.ports import HolderNames, NamedHolder
+from app.features.custody.ports import HolderNames, KnownHolders, NamedHolder
 from app.features.custody.tables import (
     CustodyCorrectionRow,
     CustodyExceptionRow,
+    DeliveredByOurWordRow,
     DeviceEventOutcomeRow,
     DeviceEventRow,
     StrayEventRow,
@@ -83,6 +90,7 @@ class ExceptionDetail:
 class CorrectionDetail:
     correction: CustodyCorrectionRow
     holders: Sequence[NamedHolder]
+    taker_has_no_device: bool
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.correction, name)
@@ -167,12 +175,18 @@ class Colleague:
 
 class ExceptionQueries:
     def __init__(
-        self, session: Session, policy: CustodyPolicy, names: HolderNames, names_of: NamesOf
+        self,
+        session: Session,
+        policy: CustodyPolicy,
+        names: HolderNames,
+        holders: KnownHolders,
+        names_of: NamesOf,
     ) -> None:
         self._session = session
         self._names_of = names_of
         self._policy = policy
         self._names = names
+        self._holders = holders
 
     def page(self, actor: Actor, wanted: ExceptionFilter, request: PageRequest) -> Page[TaskCard]:
         self._policy.read_exceptions(actor)
@@ -298,7 +312,8 @@ class ExceptionQueries:
             Holder(found.from_kind, str(found.from_id)),  # type: ignore[arg-type]
             Holder(found.to_kind, str(found.to_id)),  # type: ignore[arg-type]
         ]
-        return CorrectionDetail(found, self._names.of(sides))
+        no_phone = not self._holders.has_a_phone(sides[1])
+        return CorrectionDetail(found, self._names.of(sides), no_phone)
 
     def _events(self, exception: CustodyExceptionRow) -> list[ReportedEvent]:
         event, outcome = DeviceEventRow, DeviceEventOutcomeRow
@@ -447,5 +462,167 @@ def is_arrival_in_doubt(session: Session, parcel_id: UUID) -> bool:
         row.parcel_id == parcel_id,
         row.kind == ExceptionKind.UNCONFIRMED.value,
         row.status != ExceptionStatus.RESOLVED.value,
+        row.detail.is_distinct_from(SELLER_DID_NOT_ASK),
     )
     return session.scalar(within(task, row, EVERYWHERE).limit(1)) is not None
+
+
+def parcel_of_exception(session: Session, exception_id: UUID) -> UUID | None:
+    row = CustodyExceptionRow
+    found: UUID | None = session.scalar(
+        within(select(row.parcel_id).where(row.id == exception_id), row, EVERYWHERE)
+    )
+    return found
+
+
+def parcel_of_correction(session: Session, correction_id: UUID) -> UUID | None:
+    row = CustodyCorrectionRow
+    found: UUID | None = session.scalar(
+        within(select(row.parcel_id).where(row.id == correction_id), row, EVERYWHERE)
+    )
+    return found
+
+
+NumberEnds = Callable[[Session, Collection[UUID]], Mapping[UUID, str]]
+
+
+@dataclass(frozen=True)
+class PutDown:
+    """What our staff wrote down about whoever reads it. Not who wrote it, nor why."""
+
+    id: UUID
+    parcel_id: UUID
+    parcel_ends_in: str
+    to_kind: str
+    to_id: UUID
+    happened_at: datetime
+    applied_at: datetime
+    objection: ExceptionStatus | None
+    answer: Answer | None
+
+
+@dataclass(frozen=True)
+class PutDowns:
+    items: Sequence[PutDown]
+    next_cursor: str | None
+
+
+def put_down_to(
+    session: Session, holders: Collection[Holder], ends_of: NumberEnds, request: PageRequest
+) -> PutDowns:
+    row, task = CustodyCorrectionRow, CustodyExceptionRow
+    theirs = or_(*(and_(row.to_kind == one.kind, row.to_id == UUID(one.id)) for one in holders))
+    statement = within(select(row).where(row.applied_at.is_not(None)), row, theirs)
+    page = fetch_page(session, statement, request, created_at=row.created_at, row_id=row.id)
+    objected = and_(
+        task.kind == ExceptionKind.UNCONFIRMED.value,
+        task.device_event_ids[1].in_([one.id for one in page.items]),
+    )
+    said = {
+        ids[0]: (ExceptionStatus(status), Answer(answer) if answer else None)
+        for ids, status, answer in session.execute(
+            within(select(task.device_event_ids, task.status, task.answer), task, objected)
+        )
+    }
+    ends = ends_of(session, [one.parcel_id for one in page.items])
+    items = [
+        PutDown(
+            one.id,
+            one.parcel_id,
+            ends[one.parcel_id],
+            one.to_kind,
+            one.to_id,
+            one.happened_at,
+            one.applied_at,
+            *said.get(one.id, (None, None)),
+        )
+        for one in page.items
+        if one.applied_at is not None
+    ]
+    return PutDowns(items, page.next_cursor)
+
+
+DENIALS = (HOLDER_OBJECTS, RECIPIENT_OBJECTS)
+
+
+def objection_is_open(session: Session, parcel_id: UUID) -> bool:
+    """Whether somebody says that they never had this parcel, and nobody has decided. Until then
+    no one is charged for it."""
+    row = CustodyExceptionRow
+    statement = select(row.id).where(
+        row.parcel_id == parcel_id,
+        row.kind == ExceptionKind.UNCONFIRMED.value,
+        row.detail.in_(DENIALS),
+        row.status != ExceptionStatus.RESOLVED.value,
+    )
+    return session.scalar(within(statement.limit(1), row, EVERYWHERE)) is not None
+
+
+def may_still_change(session: Session, parcel_id: UUID, now: datetime) -> bool:
+    """Whoever ends a claim or counts money as settled asks this. It is true while somebody
+    denies what our staff wrote, while the recipient still can, and while nobody has reached them
+    after the message about it did not arrive."""
+    word = our_word_on(session, parcel_id)
+    if objection_is_open(session, parcel_id) or (word is not None and word.is_open(now)):
+        return True
+    if word is None or word.undone_at is not None:
+        return False
+    row = CustodyExceptionRow
+    unheard = select(row.id).where(
+        row.parcel_id == parcel_id,
+        row.kind == ExceptionKind.MESSAGE_NOT_DELIVERED.value,
+        row.status != ExceptionStatus.RESOLVED.value,
+        row.created_at >= word.written_at,
+    )
+    return session.scalar(within(unheard.limit(1), row, EVERYWHERE)) is not None
+
+
+def nobody_answers_for(session: Session, parcel_id: UUID) -> bool:
+    """Somebody looked into a denial and nobody knows where the parcel is. It is looked for, and
+    our word alone charges nobody."""
+    row = CustodyExceptionRow
+    newest = (
+        select(row.answer)
+        .where(row.parcel_id == parcel_id, row.detail.in_(DENIALS), row.resolved_at.is_not(None))
+        .order_by(row.resolved_at.desc())
+        .limit(1)
+    )
+    answer: str | None = session.scalar(within(newest, row, EVERYWHERE))
+    return answer == Answer.NOT_FOUND.value
+
+
+@dataclass(frozen=True)
+class OurWordOn:
+    """A delivery that stands on our word, for its recipient and for whoever writes to them."""
+
+    id: UUID
+    written_at: datetime
+    object_until: datetime
+    objected_at: datetime | None
+    undone_at: datetime | None
+    answer: Answer | None
+
+    def is_open(self, now: datetime) -> bool:
+        return self.undone_at is None and self.objected_at is None and now < self.object_until
+
+
+def our_word_on(session: Session, parcel_id: UUID) -> OurWordOn | None:
+    row, task = DeliveredByOurWordRow, CustodyExceptionRow
+    newest = (
+        select(row).where(row.parcel_id == parcel_id).order_by(row.written_at.desc(), row.id.desc())
+    )
+    word = session.scalars(within(newest.limit(1), row, EVERYWHERE)).one_or_none()
+    if word is None:
+        return None
+    theirs = select(task.answer).where(
+        task.detail == RECIPIENT_OBJECTS, task.device_event_ids == [word.id]
+    )
+    answer = session.scalar(within(theirs, task, EVERYWHERE))
+    return OurWordOn(
+        word.id,
+        word.written_at,
+        word.object_until,
+        word.objected_at,
+        word.undone_at,
+        Answer(answer) if answer else None,
+    )

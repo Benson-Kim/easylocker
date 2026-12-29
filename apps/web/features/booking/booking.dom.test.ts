@@ -1097,7 +1097,9 @@ describe("saved recipients", () => {
   test("picking one fills the form", async () => {
     open(draftOf(emptyForm));
     await press(button("Pick a saved recipient"));
-    await press(await screen.findByRole("button", { name: /Achieng Odhiambo.*0712 000 111/ }));
+    await screen.findByRole("button", { name: "Show the number: Achieng Odhiambo" });
+    expect(document.body.textContent).not.toMatch(/111/);
+    await press(await screen.findByRole("button", { name: "Achieng Odhiambo" }));
     expect(field("Recipient’s name").value).toBe(saved.name);
     expect(field("Recipient’s phone number").value).toBe("0712 000 111");
     expect(field("Phone number again").value).toBe("0712 000 111");
@@ -1109,7 +1111,7 @@ describe("saved recipients", () => {
     await press(button(/^Next:/));
     expect(screen.getByText("Type the recipient’s name.")).toBeTruthy();
     await press(button("Pick a saved recipient"));
-    await press(await screen.findByRole("button", { name: /Achieng Odhiambo/ }));
+    await press(await screen.findByRole("button", { name: "Achieng Odhiambo" }));
     expect(screen.queryByText("Type the recipient’s name.")).toBeNull();
     expect(screen.queryByText(/needs? fixing/)).toBeNull();
     expect(field("Recipient’s name").getAttribute("aria-invalid")).toBeNull();
@@ -1124,7 +1126,7 @@ describe("saved recipients", () => {
     expect(await screen.findByText("Someone else changed this saved recipient")).toBeTruthy();
     const phone = () => screen.getByRole<HTMLInputElement>("textbox", { name: /s phone number$/ });
     expect(phone().value).toBe("0712 000 555");
-    await press(screen.getByRole("radio", { name: /0712 000 999/ }));
+    await press(screen.getByRole("radio", { name: /0712\s000\s999/ }));
     await press(button("Use these"));
     expect(phone().value).toBe("0712 000 999");
   });

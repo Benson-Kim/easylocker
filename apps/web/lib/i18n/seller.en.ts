@@ -266,7 +266,6 @@ export const sellerEn = {
   "label.loading": "Loading the label…",
   "label.error.title": "We could not load this label",
   "label.of": "Label of parcel {code}",
-  "label.phoneEnds": "Phone ends in {digits}",
   "label.paper": "Paper",
   "label.paper.a6": "Small label, A6",
   "label.paper.a6.hint": "For a label printer",

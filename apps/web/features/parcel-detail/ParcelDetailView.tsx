@@ -23,6 +23,7 @@ import { AsOf } from "../../components/AsOf";
 import { ButtonLink } from "../../components/ButtonLink";
 import { DetailList } from "../../components/DetailList";
 import { FailureState } from "../../components/FailureState";
+import { HiddenPhone } from "../../components/HiddenPhone";
 import { moveTo } from "../../components/moveTo";
 import { Notice } from "../../components/Notice";
 import { BackLink, PageHeader } from "../../components/PageHeader";
@@ -122,7 +123,17 @@ function RecipientSection({ screen }: { screen: ParcelScreen }) {
   };
   return (
     <Section title={t("parcel.recipient")}>
-      <DetailList items={hours ? [...screen.recipient, hours] : screen.recipient} />
+      <DetailList
+        items={[
+          { label: t("parcel.recipient.name"), value: screen.recipientName },
+          {
+            label: t("parcel.recipient.phone"),
+            value: <HiddenPhone phone={screen.recipientPhone} />,
+          },
+          ...screen.recipient,
+          ...(hours ? [hours] : []),
+        ]}
+      />
       {screen.placeStatus ? (
         <p>
           <StatusTag domain="location" code={screen.placeStatus} />
@@ -239,6 +250,29 @@ function Facts({ screen }: { screen: ParcelScreen }) {
   );
 }
 
+/** Why it comes back, so that a seller who never asked for that can say so. */
+function AskedBackNotice({
+  screen,
+  onDeny,
+}: {
+  screen: ParcelScreen;
+  onDeny: (() => void) | null;
+}) {
+  const { t } = useLanguage();
+  const { askedBack } = screen;
+  if (!askedBack) return null;
+  const isOurWord = askedBack.staffReason === "SELLER_ASKED";
+  return (
+    <Notice
+      tone={isOurWord ? "attention" : "neutral"}
+      Icon={RollbackOutlined}
+      title={t(`askedBack.${askedBack.staffReason ?? askedBack.by}`)}
+      body={t(isOurWord ? "askedBack.SELLER_ASKED.body" : "askedBack.follow")}
+      action={isOurWord && onDeny ? <Button onClick={onDeny}>{t("deny.open")}</Button> : undefined}
+    />
+  );
+}
+
 /** The server does not say whether the place is still kept, so this is offered at any time. */
 function PlaceSection({ place, name }: { place: ParcelDetailWorkflow["place"]; name: string }) {
   const { t } = useLanguage();
@@ -266,6 +300,7 @@ function PlaceSection({ place, name }: { place: ParcelDetailWorkflow["place"]; n
 
 export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
   const { state, screen, reload, online, staleAfter, done, place, dialog, links } = workflow;
+  const { canDeny } = workflow;
   const { t } = useLanguage();
   const opener = useRef<HTMLElement | null>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -342,6 +377,19 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
         </div>
       ) : null}
       <PaymentFacts screen={screen} href={links.payment} />
+      <AskedBackNotice
+        screen={screen}
+        onDeny={canDeny && done !== "deny" ? () => start("deny") : null}
+      />
+      {screen.isBackByOurWord && links.withMe ? (
+        <Notice
+          tone="attention"
+          Icon={RollbackOutlined}
+          title={t("byOurWord.title")}
+          body={t("byOurWord.body")}
+          action={<ButtonLink href={links.withMe}>{t("byOurWord.open")}</ButtonLink>}
+        />
+      ) : null}
       <Facts screen={screen} />
       <div className={styles.columns}>
         <div className={styles.column}>
@@ -367,6 +415,7 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
       </div>
       <ParcelActionDialog dialog={dialog} action="cancel" onClosed={returnFocus} />
       <ParcelActionDialog dialog={dialog} action="return" onClosed={returnFocus} />
+      <ParcelActionDialog dialog={dialog} action="deny" onClosed={returnFocus} />
     </div>
   );
 }

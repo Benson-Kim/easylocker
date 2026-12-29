@@ -1,6 +1,11 @@
 "use client";
 
-import { DisconnectOutlined, LockOutlined, ReloadOutlined } from "@ant-design/icons";
+import {
+  ClockCircleOutlined,
+  DisconnectOutlined,
+  LockOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
 import { Button } from "antd";
 
 import type { LoadFailure } from "../lib/api/failure";
@@ -8,6 +13,7 @@ import { useLanguage } from "../lib/i18n/LanguageProvider";
 import { roleLabel } from "../lib/navigation/roles";
 import { ErrorState } from "./ErrorState";
 import { StateMessage } from "./StateMessage";
+import { useWaitWords } from "./useWaitWords";
 
 export interface FailureStateProps {
   failure: LoadFailure;
@@ -19,17 +25,28 @@ export interface FailureStateProps {
 /** A page that could not be loaded, told apart by what the person can do about it. */
 export function FailureState({ failure, title, body, onRetry }: FailureStateProps) {
   const { t } = useLanguage();
-  if (failure.kind === "unreachable") {
+  const { isOver, when } = useWaitWords(failure.wait);
+  const again = (
+    <Button type="primary" icon={<ReloadOutlined aria-hidden />} onClick={onRetry}>
+      {t("action.tryAgain")}
+    </Button>
+  );
+  if (failure.wait) {
+    const about = failure.wait.isAboutParcels ? "manyParcels" : "tooMany";
     return (
       <StateMessage
-        Icon={DisconnectOutlined}
-        title={t("error.unreachable.title")}
-        actions={
-          <Button type="primary" icon={<ReloadOutlined aria-hidden />} onClick={onRetry}>
-            {t("action.tryAgain")}
-          </Button>
-        }
+        Icon={ClockCircleOutlined}
+        title={t(`error.${about}.title`)}
+        actions={isOver ? again : null}
       >
+        <p>{t(`error.${about}.body`)}</p>
+        <p>{when}</p>
+      </StateMessage>
+    );
+  }
+  if (failure.kind === "unreachable") {
+    return (
+      <StateMessage Icon={DisconnectOutlined} title={t("error.unreachable.title")} actions={again}>
         <p>{t("error.unreachable.body")}</p>
       </StateMessage>
     );

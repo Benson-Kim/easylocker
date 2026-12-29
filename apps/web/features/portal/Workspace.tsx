@@ -5,11 +5,19 @@ import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import type { ApiClient } from "../../lib/api/client";
 import { useClock } from "../../lib/clock/ClockProvider";
-import { type PageId, pages, TILL_PATH } from "../../lib/navigation/entries";
-import { canOpen } from "../../lib/navigation/menu";
+import {
+  closedPages,
+  FIND_PATH,
+  type PageId,
+  pages,
+  TILL_PATH,
+} from "../../lib/navigation/entries";
+import { canOpen, isOurStaff } from "../../lib/navigation/menu";
 import { useOnline } from "../../lib/useOnline";
 import { bookingAdapter } from "../booking/adapter";
 import type { DraftStore } from "../booking/drafts";
+import { FindBar } from "../find/FindBar";
+import { useWaiting } from "../approvals/useWaiting";
 import { useOutbox } from "../booking/useOutbox";
 import { parcelDetailAdapter } from "../parcel-detail/adapter";
 import { parcelListAdapter } from "../parcels/adapter";
@@ -67,6 +75,8 @@ export function Workspace(props: WorkspaceProps) {
   const parcelDetail = useMemo(() => parcelDetailAdapter(api), [api]);
   const recipients = useMemo(() => recipientsAdapter(api), [api]);
   const { permissions } = organisation;
+  const isStaff = isOurStaff(permissions);
+  const waiting = useWaiting({ api, permissions, personId, pathname });
   const seesTill = canOpen("organisation", permissions);
   const answersPayments = canOpen("payOnDelivery", permissions);
   const sellerHome = useMemo(
@@ -84,6 +94,7 @@ export function Workspace(props: WorkspaceProps) {
   const registration = useMemo(() => registrationAdapter(api), [api]);
   const outbox = useOutbox({ store, book: booking.book, owner, online });
   const [filters, setFilters] = useState(noFilters);
+  const [lookingFor, setLookingFor] = useState({ text: "", turn: 0 });
   const [recipientDone, setRecipientDone] = useState<RecipientDone | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState(current.asOf);
   const onSynced = useCallback(
@@ -95,6 +106,8 @@ export function Workspace(props: WorkspaceProps) {
   const { drafts, sending, sent, elsewhere } = outbox;
   const sync = syncState({ online, drafts, sending, sent, elsewhere, lastSyncedAt });
   const value: WorkspaceValue = {
+    api,
+    personId,
     organisation,
     parcelList,
     parcelDetail,
@@ -113,6 +126,7 @@ export function Workspace(props: WorkspaceProps) {
     filters,
     setFilters,
     onSynced,
+    lookingFor,
     collectionArea,
     recipientDone,
     setRecipientDone,
@@ -131,6 +145,20 @@ export function Workspace(props: WorkspaceProps) {
         sync={sync}
         holdings={outbox.holdings}
         currentPage={pageOf(pathname)}
+        closedPages={closedPages}
+        badges={waiting}
+        {...(isStaff
+          ? {
+              tools: (
+                <FindBar
+                  onFind={(text) => {
+                    setLookingFor(({ turn }) => ({ text, turn: turn + 1 }));
+                    router.push(FIND_PATH);
+                  }}
+                />
+              ),
+            }
+          : {})}
         onOpenRefused={() => {
           const refused = firstRefused(drafts);
           if (refused) router.push(draftHref(refused.id));

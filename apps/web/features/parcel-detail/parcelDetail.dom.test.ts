@@ -28,6 +28,8 @@ const handoff = (from: Party, to: Party, more: Partial<Handoff> = {}): Handoff =
   recordedAt: Date.parse("2026-12-23T07:01:00Z"),
   isUnconfirmed: false,
   isOnPaper: false,
+  isCorrection: false,
+  correctionId: null,
   ...more,
 });
 const parcel = (more: Partial<ParcelDetails> = {}): ParcelDetails => ({
@@ -70,6 +72,7 @@ const parcel = (more: Partial<ParcelDetails> = {}): ParcelDetails => ({
   canCancel: false,
   refundOnCancel: null,
   canRequestReturn: false,
+  askedBack: null,
   needsContentsCheck: false,
   isDroppedOff: false,
   collectedFrom: "Westlands",
@@ -81,6 +84,7 @@ const port = {
   cancel: vi.fn<ParcelDetailPort["cancel"]>(),
   requestReturn: vi.fn<ParcelDetailPort["requestReturn"]>(),
   keepPlace: vi.fn<ParcelDetailPort["keepPlace"]>(),
+  denyAsking: vi.fn<ParcelDetailPort["denyAsking"]>(),
 };
 const open = (online = true, canKeepPlace = true) =>
   showPage(createElement(ParcelDetail, { port, parcelId: "p1", online, canKeepPlace }));
@@ -101,7 +105,6 @@ describe("the parcel", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /4821/ })).toBeTruthy();
     for (const text of [
       "Achieng Odhiambo",
-      "0712 000 111",
       "Mega Plaza, Kisumu",
       "Monday: 08:00–18:00",
       "30 × 20 × 10.5 cm",
@@ -114,6 +117,9 @@ describe("the parcel", () => {
       expect(screen.getByText(text)).toBeTruthy();
     }
     expect(screen.getByText(/^As of/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/111/);
+    await press(screen.getByRole("button", { name: "Show the number" }));
+    expect(screen.getByText("0712 000 111")).toBeTruthy();
   });
 
   test("the timeline has the newest first, and names nobody outside the organisation", async () => {
@@ -317,7 +323,13 @@ describe("what the person may do", () => {
     port.load.mockResolvedValue(parcel({ status: "CANCELLED" }));
     await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
     expect(port.cancel).toHaveBeenCalledWith(
-      { parcelId: "p1", version: 3, reason: "NOT_PAID", note: "waited two days" },
+      {
+        parcelId: "p1",
+        version: 3,
+        reason: "NOT_PAID",
+        note: "waited two days",
+        willPayBack: false,
+      },
       expect.any(String),
     );
     const said = await screen.findByText("The parcel is cancelled");
@@ -381,6 +393,21 @@ describe("what the person may do", () => {
     expect(port.cancel.mock.calls[1]).toEqual(port.cancel.mock.calls[0]);
   });
 
+  test("a buyer who has paid: the seller promises the money back, and only then it goes on", async () => {
+    const owed = { amount: "2400.00", currency: "KES" };
+    port.cancel.mockRejectedValueOnce(refused(409, "pay_back_first", { details: { owed } }));
+    const dialog = await openCancel();
+    await press(dialog.getByRole("radio", { name: "I changed my mind" }));
+    await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
+    expect(await dialog.findByText(/^The recipient has paid you KES.2,400$/)).toBeTruthy();
+    expect(port.cancel.mock.calls[0]?.[0]).toMatchObject({ willPayBack: false });
+    port.cancel.mockRejectedValueOnce(lost());
+    await press(dialog.getByRole("button", { name: "I will send it back. Go on" }));
+    expect(port.cancel.mock.calls[1]?.[0]).toMatchObject({ willPayBack: true });
+    await press(await dialog.findByRole("button", { name: "Check again" }));
+    expect(port.cancel.mock.calls[2]).toEqual(port.cancel.mock.calls[1]);
+  });
+
   test("a return states its consequence and is sent once", async () => {
     port.load.mockResolvedValue(parcel({ canRequestReturn: true }));
     open();
@@ -391,6 +418,72 @@ describe("what the person may do", () => {
     expect(port.requestReturn).toHaveBeenCalledTimes(1);
     expect(await screen.findByText("The return is planned")).toBeTruthy();
     expect(button("Ask for a return")).toBeTruthy();
+  });
+});
+
+describe("a parcel that comes back", () => {
+  const openBack = (askedBack: ParcelDetails["askedBack"], canDeny = true) => {
+    port.load.mockResolvedValue(parcel({ status: "RETURNING", askedBack }));
+    showPage(
+      createElement(ParcelDetail, {
+        ...{ port, parcelId: "p1", online: true, canKeepPlace: true, canDeny },
+      }),
+    );
+  };
+  const ourWord = { by: "OUR_STAFF", staffReason: "SELLER_ASKED" } as const;
+  const deny = async () => {
+    await press(await screen.findByRole("button", { name: "Nobody of us asked for that" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Nobody asked for it" }));
+    return dialog;
+  };
+
+  test("a seller who never asked says so once", async () => {
+    port.denyAsking.mockResolvedValue({});
+    openBack(ourWord);
+    await deny();
+    expect(port.denyAsking).toHaveBeenCalledExactlyOnceWith({ parcelId: "p1" }, expect.any(String));
+    expect(await screen.findByText("You told us that nobody asked for it")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nobody of us asked for that" })).toBeNull();
+  });
+
+  test("a colleague of the seller who said it before is told so", async () => {
+    port.denyAsking.mockRejectedValue(refused(409, "already_said"));
+    openBack(ourWord);
+    const dialog = await deny();
+    expect(await dialog.findByText("Your shop told us already")).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: "Nobody asked for it" })).toBeNull();
+  });
+
+  test.each([
+    [{ by: "SELLER", staffReason: null }, "Your shop asked for this parcel back"],
+    [
+      { by: "OUR_STAFF", staffReason: "PLACE_CLOSES" },
+      "It comes back to you, because the place closes",
+    ],
+  ] as const)("another reason is only said", async (askedBack, words) => {
+    openBack(askedBack);
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nobody of us asked for that" })).toBeNull();
+  });
+
+  test("a seller who has it only by our word finds where to say that they never got it", async () => {
+    const back = { ...handoff(party("RIDER"), party("SELLER")), isCorrection: true };
+    port.load.mockResolvedValue(parcel({ status: "RETURNED", handoffs: [back] }));
+    const links = { withMe: "/with-me" };
+    showPage(
+      createElement(ParcelDetail, {
+        ...{ port, parcelId: "p1", online: true, canKeepPlace: true, links },
+      }),
+    );
+    const way = await screen.findByRole("link", { name: "I never got it" });
+    expect(way.getAttribute("href")).toBe("/with-me");
+  });
+
+  test("whoever may not ask for it back is not offered to deny it", async () => {
+    openBack(ourWord, false);
+    expect(await screen.findByText(/because your shop asked for it$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nobody of us asked for that" })).toBeNull();
   });
 });
 

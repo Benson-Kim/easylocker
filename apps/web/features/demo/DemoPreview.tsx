@@ -7,9 +7,11 @@ import { useMemo, useState } from "react";
 
 import { HrefProvider } from "../../components/RouteLink";
 import { ClockProvider } from "../../lib/clock/ClockProvider";
+import { closedPages, FIND_PATH } from "../../lib/navigation/entries";
 import { canOpen, menuFor } from "../../lib/navigation/menu";
 import { BookingConflict } from "../booking-edit/BookingConflict";
 import { noFilters } from "../parcels/model";
+import { FindBar } from "../find/FindBar";
 import { ParcelList } from "../parcels/ParcelList";
 import { PaymentStatus } from "../payment/PaymentStatus";
 import { AppShell } from "../shell/AppShell";
@@ -93,7 +95,7 @@ function DemoPage({ selection }: { selection: DemoSelection }) {
 /** One designed screen in one of its states, inside the shell unless nobody has signed in yet. */
 function ScreenPreview({ selection, id, state }: ScreenPreviewProps) {
   const router = useRouter();
-  const { Screen, states, menuPage, isPublic }: DemoScreen = demoScreens[id];
+  const { Screen, states, menuPage, isPublic, person }: DemoScreen = demoScreens[id];
   const sync = sampleSync[(states[state] as DemoState).sync ?? "settled"];
   const session = sampleSession(selection.person, selection.organisation);
   const go = (change: Partial<DemoSelection>) =>
@@ -111,6 +113,14 @@ function ScreenPreview({ selection, id, state }: ScreenPreviewProps) {
             session={session}
             sync={sync}
             currentPage={menuPage}
+            closedPages={person ? closedPages : []}
+            {...(person
+              ? {
+                  tools: (
+                    <FindBar onFind={() => router.push(resolveInPreview(selection, FIND_PATH))} />
+                  ),
+                }
+              : {})}
             onOpenRefused={() => router.push(resolveInPreview(selection, "/drafts"))}
             switchOrganisation={(organisation) => go({ organisation })}
             signOut={() => go({ screen: null, place: "signedOut" })}

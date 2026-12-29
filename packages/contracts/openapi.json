@@ -428,6 +428,20 @@
         "title": "AgreedTermsItem",
         "type": "object"
       },
+      "Answer": {
+        "enum": [
+          "record_found",
+          "seen_there",
+          "taker_described",
+          "found_elsewhere",
+          "our_mistake",
+          "not_found",
+          "your_shop_asked",
+          "nobody_asked"
+        ],
+        "title": "Answer",
+        "type": "string"
+      },
       "AnswerRequest": {
         "additionalProperties": false,
         "properties": {
@@ -443,6 +457,19 @@
         ],
         "title": "AnswerRequest",
         "type": "object"
+      },
+      "AppliedState": {
+        "enum": [
+          "received",
+          "applied",
+          "duplicate",
+          "pending",
+          "conflict",
+          "quarantined",
+          "resolved"
+        ],
+        "title": "AppliedState",
+        "type": "string"
       },
       "ApprovalItem": {
         "description": "Two people agreed once `status` is `approved`: `requested_by` and `decided_by`.",
@@ -2172,6 +2199,14 @@
             "type": "string"
           },
           "from_kind": {
+            "enum": [
+              "SELLER",
+              "RIDER",
+              "LOCATION",
+              "COMPARTMENT",
+              "RECIPIENT",
+              "OPERATOR"
+            ],
             "title": "From Kind",
             "type": "string"
           },
@@ -2201,12 +2236,25 @@
             "title": "Recipient Agrees",
             "type": "boolean"
           },
+          "taker_has_no_device": {
+            "description": "A warning: this rider has no work phone in use now, so they can neither show a code nor record what they do with the parcel.",
+            "title": "Taker Has No Device",
+            "type": "boolean"
+          },
           "to_id": {
             "format": "uuid",
             "title": "To Id",
             "type": "string"
           },
           "to_kind": {
+            "enum": [
+              "SELLER",
+              "RIDER",
+              "LOCATION",
+              "COMPARTMENT",
+              "RECIPIENT",
+              "OPERATOR"
+            ],
             "title": "To Kind",
             "type": "string"
           },
@@ -2236,7 +2284,8 @@
           "created_at",
           "applied_at",
           "applied_by",
-          "holders"
+          "holders",
+          "taker_has_no_device"
         ],
         "title": "CorrectionView",
         "type": "object"
@@ -2387,6 +2436,49 @@
           "reason"
         ],
         "title": "DecisionRequest",
+        "type": "object"
+      },
+      "DenialByCall": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "DenialByCall",
+        "type": "object"
+      },
+      "DeniedView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "objected_at": {
+            "format": "date-time",
+            "title": "Objected At",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "objected_at"
+        ],
+        "title": "DeniedView",
         "type": "object"
       },
       "DestinationCapabilities": {
@@ -3793,6 +3885,17 @@
       },
       "ExceptionItem": {
         "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Answer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What whoever objected was told."
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3997,6 +4100,7 @@
           "resolved_at",
           "due_at",
           "person_id",
+          "answer",
           "created_at"
         ],
         "title": "ExceptionItem",
@@ -4105,6 +4209,17 @@
       },
       "ExceptionView": {
         "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Answer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What whoever objected was told."
+          },
           "as_of": {
             "format": "date-time",
             "title": "As Of",
@@ -4338,6 +4453,7 @@
           "resolved_at",
           "due_at",
           "person_id",
+          "answer",
           "created_at",
           "events",
           "holders",
@@ -4640,6 +4756,16 @@
             "$ref": "#/components/schemas/PartyView"
           },
           "movement": {
+            "enum": [
+              "COLLECT",
+              "TRANSFER",
+              "DEPOSIT",
+              "HANDOVER",
+              "PUT_BACK",
+              "RETURN",
+              "RETURN_HANDOVER",
+              "TAKE_CUSTODY"
+            ],
             "title": "Movement",
             "type": "string"
           },
@@ -4701,8 +4827,7 @@
             "type": "array"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/OrganisationStatus"
           }
         },
         "required": [
@@ -4996,6 +5121,8 @@
           "not_sent",
           "other_collector",
           "number_will_change",
+          "we_wrote_you_have_it",
+          "what_we_found",
           "code_for_pick_up",
           "code_for_return",
           "code_for_hand_on",
@@ -5018,7 +5145,9 @@
           "many_parcels",
           "new_approver",
           "way_in_searched",
-          "many_phone_checks"
+          "many_phone_checks",
+          "made_answerable",
+          "what_we_found_for_you"
         ],
         "title": "Kind",
         "type": "string"
@@ -6157,6 +6286,17 @@
             ],
             "description": "We were asked to send the code to another phone. Until it is settled no code works. `is_stopped` once somebody said that it is not right."
           },
+          "our_word": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OurWordView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Our staff wrote down that the recipient has it, and no device recorded that. If it is not so they say it with `POST /my-parcel/not-received`."
+          },
           "place": {
             "anyOf": [
               {
@@ -6268,6 +6408,7 @@
           "expected_on",
           "is_late",
           "number_change",
+          "our_word",
           "accepted_at",
           "missed",
           "refusal",
@@ -6564,6 +6705,12 @@
       "NewCorrection": {
         "additionalProperties": false,
         "properties": {
+          "corrects_last_handoff": {
+            "default": false,
+            "description": "Send true when the newest hand-off on record is itself wrong. Only then may `happened_at` be before it.",
+            "title": "Corrects Last Handoff",
+            "type": "boolean"
+          },
           "evidence": {
             "description": "What you saw or heard, and from whom. No codes.",
             "maxLength": 1000,
@@ -7308,6 +7455,26 @@
         "title": "NextTermsItem",
         "type": "object"
       },
+      "NotAsked": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id"
+        ],
+        "title": "NotAsked",
+        "type": "object"
+      },
       "NotOffered": {
         "enum": [
           "no_rate",
@@ -7322,7 +7489,8 @@
       "NoteKind": {
         "enum": [
           "handed_over",
-          "put_down"
+          "put_down",
+          "said"
         ],
         "title": "NoteKind",
         "type": "string"
@@ -7656,6 +7824,30 @@
           "items"
         ],
         "title": "NumberChangeList",
+        "type": "object"
+      },
+      "ObjectionView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "correction_id": {
+            "format": "uuid",
+            "title": "Correction Id",
+            "type": "string"
+          },
+          "objection": {
+            "$ref": "#/components/schemas/ExceptionStatus"
+          }
+        },
+        "required": [
+          "as_of",
+          "correction_id",
+          "objection"
+        ],
+        "title": "ObjectionView",
         "type": "object"
       },
       "OccupancyView": {
@@ -8081,6 +8273,60 @@
           "updated_at"
         ],
         "title": "OrganisationView",
+        "type": "object"
+      },
+      "OurWordView": {
+        "properties": {
+          "denied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denied At"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "enum": [
+                  "record_found",
+                  "taker_described",
+                  "found_elsewhere",
+                  "our_mistake",
+                  "not_found"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What came out, once somebody has looked at it.",
+            "title": "Found"
+          },
+          "object_until": {
+            "description": "By when they can say that they never got it.",
+            "format": "date-time",
+            "title": "Object Until",
+            "type": "string"
+          },
+          "written_at": {
+            "format": "date-time",
+            "title": "Written At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "written_at",
+          "object_until",
+          "denied_at",
+          "found"
+        ],
+        "title": "OurWordView",
         "type": "object"
       },
       "Pairing": {
@@ -8620,6 +8866,40 @@
             ],
             "title": "Refused Goods Version"
           },
+          "return_asked_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SELLER",
+                  "OUR_STAFF"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who asked for the way back. Empty when nobody did, as after a refusal.",
+            "title": "Return Asked By"
+          },
+          "return_staff_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SELLER_ASKED",
+                  "SELLER_NOT_REACHED",
+                  "PLACE_CLOSES",
+                  "NOT_DELIVERABLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why our own staff sent it back. After `SELLER_ASKED` a seller who did not ask says so with `POST /parcels/{parcel_id}/return/not-asked`.",
+            "title": "Return Staff Reason"
+          },
           "returned_at": {
             "anyOf": [
               {
@@ -8736,7 +9016,9 @@
           "handoffs",
           "has_earlier_handoffs",
           "can_cancel",
-          "can_request_return"
+          "can_request_return",
+          "return_asked_by",
+          "return_staff_reason"
         ],
         "title": "ParcelView",
         "type": "object"
@@ -10649,6 +10931,121 @@
         "title": "PutDown",
         "type": "object"
       },
+      "PutDownPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PutDownView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "PutDownPage",
+        "type": "object"
+      },
+      "PutDownView": {
+        "description": "`objection` is empty while nobody said that this is wrong. `resolved` means that somebody\nwho had no part in it has looked at it.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Answer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What came out, once somebody has looked at it."
+          },
+          "applied_at": {
+            "format": "date-time",
+            "title": "Applied At",
+            "type": "string"
+          },
+          "happened_at": {
+            "format": "date-time",
+            "title": "Happened At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "objection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExceptionStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parcel_ends_in": {
+            "description": "The last five digits of its number, to hold against a label.",
+            "title": "Parcel Ends In",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "to_id": {
+            "format": "uuid",
+            "title": "To Id",
+            "type": "string"
+          },
+          "to_kind": {
+            "enum": [
+              "SELLER",
+              "RIDER",
+              "LOCATION",
+              "COMPARTMENT",
+              "RECIPIENT",
+              "OPERATOR"
+            ],
+            "title": "To Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "parcel_id",
+          "parcel_ends_in",
+          "to_kind",
+          "to_id",
+          "happened_at",
+          "applied_at",
+          "objection",
+          "answer"
+        ],
+        "title": "PutDownView",
+        "type": "object"
+      },
       "QuoteView": {
         "properties": {
           "as_of": {
@@ -11586,7 +11983,30 @@
           },
           "flags": {
             "items": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "enum": [
+                    "FLAG_DEVICE",
+                    "CLOCK_SUSPECT",
+                    "CONFIRMS_PAIR",
+                    "UNCONFIRMED",
+                    "KNOWN_RISK"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "AFTER_GAP",
+                    "STATED_TIME_SUSPECT",
+                    "CLAIM_NOT_COUNTED",
+                    "VISIT_NOT_COUNTED",
+                    "REFUSAL_NOT_COUNTED",
+                    "AFTER_CANCEL",
+                    "AS_CORRECTED"
+                  ],
+                  "type": "string"
+                }
+              ]
             },
             "title": "Flags",
             "type": "array"
@@ -11648,8 +12068,7 @@
             "title": "Sequence"
           },
           "state": {
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/AppliedState"
           }
         },
         "required": [
@@ -11718,6 +12137,17 @@
       "Resolution": {
         "additionalProperties": false,
         "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Answer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an objection, with `noted`: what whoever objected is told, by SMS and on their page. `our_mistake` and `found_elsewhere` are refused with `record_unchanged` until the record says so as well."
+          },
           "approval_id": {
             "anyOf": [
               {
@@ -16270,6 +16700,113 @@
         ]
       }
     },
+    "/account/corrections": {
+      "get": {
+        "description": "For a rider, or somebody who works at a shop or for a seller: the parcels that our staff\nwrote down as theirs, newest first.",
+        "operationId": "read_what_was_put_down_to_me_account_corrections_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutDownPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read What Was Put Down To Me",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
     "/account/emergency-contact": {
       "get": {
         "operationId": "read_emergency_contact_account_emergency_contact_get",
@@ -18178,6 +18715,106 @@
           }
         ],
         "summary": "Apply Correction",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
+    "/custody-corrections/{correction_id}/objection": {
+      "post": {
+        "description": "For whoever is written down as having the parcel. Somebody who had no part in the\ncorrection looks at it, and until then nobody is charged for the parcel. Refused with\n`already_said` the second time.",
+        "operationId": "say_it_was_never_with_me_custody_corrections__correction_id__objection_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "correction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Correction Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Say It Was Never With Me",
         "tags": [
           "custody"
         ]
@@ -24146,6 +24783,77 @@
         ]
       }
     },
+    "/my-parcel/not-received": {
+      "post": {
+        "description": "For `our_word`. Number and digits are enough to say it, because a person looks before\nanything changes. 409 `not_by_our_word`, `already_said`, `too_late_to_object`.",
+        "operationId": "i_never_got_it_my_parcel_not_received_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "I Never Got It",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
     "/my-parcel/number-change/stop": {
       "post": {
         "description": "Somebody else asked for the code of this parcel to go to another phone. Number and digits\nare enough to stop it, and then a person looks at it. 409 `no_number_change`.",
@@ -26725,6 +27433,116 @@
         ]
       }
     },
+    "/parcels/{parcel_id}/not-received": {
+      "post": {
+        "description": "For a recipient who calls: we wrote down that they have the parcel, and they do not. It\nchanges nothing but that somebody without a part in it looks. It is never too late to call,\nthough claims may have ended. 409 `not_by_our_word`, `already_said`.",
+        "operationId": "recipient_calls_and_never_got_it_parcels__parcel_id__not_received_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DenialByCall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeniedView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Recipient Calls And Never Got It",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
     "/parcels/{parcel_id}/place": {
       "post": {
         "description": "Takes the place at the pickup point or locker again after its reservation ran out.\nHarmless while it is still kept. Refused with `no_capacity` when the place is full.",
@@ -27421,6 +28239,106 @@
           }
         ],
         "summary": "Ask For Return",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/return/not-asked": {
+      "post": {
+        "description": "For the seller of a parcel that our staff sent back with `SELLER_ASKED`. Somebody else of\nsupport looks at it. Refused with `nobody_said_so` when that is not what was written, and with\n`already_said` the second time.",
+        "operationId": "say_that_nobody_asked_parcels__parcel_id__return_not_asked_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotAsked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Say That Nobody Asked",
         "tags": [
           "parcels"
         ]

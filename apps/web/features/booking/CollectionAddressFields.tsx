@@ -5,6 +5,7 @@ import { useId } from "react";
 
 import { Field } from "../../components/Field";
 import { ProblemText } from "../../components/ProblemText";
+import { placeLine } from "../../lib/format/place";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import styles from "./Booking.module.css";
 import type { BookingPort } from "./port";
@@ -83,7 +84,7 @@ export function CollectionAddressFields(props: CollectionAddressFieldsProps) {
   const editor = useCollectionAddress(workflow, port);
   const isLost = collection === undefined && known.hasFailed && online;
   const words = collection
-    ? [collection.area, collection.text, collection.landmark].filter(Boolean).join(", ")
+    ? placeLine(collection.area, collection.text, collection.landmark)
     : collection === null
       ? t(canSet ? "book.collection.none" : "book.collection.noneAskAdmin")
       : !online

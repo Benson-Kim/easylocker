@@ -24,7 +24,7 @@ from app.features.messages.commands.sending import Later, Sending, Settled
 from app.features.messages.commands.telling import Draft, Telling
 from app.features.messages.commands.watching import Watching
 from app.features.messages.domain.kinds import Kind, Language, Wish
-from app.features.messages.domain.message import About, MessageStatus, Report
+from app.features.messages.domain.message import EARLIER, About, MessageStatus, Report
 from app.features.messages.domain.numbers import ParcelNumber
 from app.features.messages.domain.opening_words import opening_words
 from app.features.messages.domain.quiet_hours import QuietHours
@@ -62,6 +62,7 @@ from app.shared.settings import MessageSettings
 from app.shared.uow import Transactions, UnitOfWork
 
 __all__ = [
+    "EARLIER",
     "NOT_NEEDED",
     "About",
     "Draft",

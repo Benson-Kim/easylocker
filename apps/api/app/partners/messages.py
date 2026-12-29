@@ -9,10 +9,16 @@ from types import MappingProxyType
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy.orm import Session
+
 from app.features.access_grants.domain.grant import GrantPurpose
 from app.features.access_grants.queries import bundle_holder, grant_to_tell, locked_since
 from app.features.access_grants.wiring import AccessGrantTools, delivering
 from app.features.capacity.wiring import capacity_commands
+from app.features.custody.domain.exception import CustodyException
+from app.features.custody.domain.objection import RECIPIENT_OBJECTS, SELLER_DID_NOT_ASK, Answer
+from app.features.custody.domain.our_word import DeliveredByOurWord
+from app.features.custody.queries import our_word_on
 from app.features.identity.ports import Codes
 from app.features.identity.queries import holders_of, organisation_names
 from app.features.identity.wiring import code_commands, phone_of
@@ -31,6 +37,7 @@ from app.features.messages.ports import (
 )
 from app.features.messages.queries import heard_by_recipients, was_sent_a_code, was_told
 from app.features.messages.wiring import (
+    EARLIER,
     About,
     Kind,
     MessagePartners,
@@ -39,10 +46,16 @@ from app.features.messages.wiring import (
     deliver,
     late_rules,
     opening_words,
+    quiet_hours,
     safe_name,
     telling,
 )
-from app.features.number_changes.queries import change_on_its_way, seller_to_ask
+from app.features.number_changes.queries import (
+    change_on_its_way,
+    last_change_of,
+    phone_before,
+    seller_to_ask,
+)
 from app.features.parcels.ports import (
     PlaceLost,
     PlaceNews,
@@ -66,11 +79,16 @@ from app.features.pay_on_delivery.ports import (
     SellerReminder,
 )
 from app.features.pay_on_delivery.queries import payments_of
-from app.features.settings.queries import PICKUP_MINIMUM_NOTICE_HOURS, SqlSettingValues
+from app.features.settings.queries import (
+    PICKUP_MINIMUM_NOTICE_HOURS,
+    RECIPIENTS_OBJECT_WITHIN_HOURS,
+    SqlSettingValues,
+)
 from app.shared.access import Permission
 from app.shared.consumers import PermanentFailure, Work
 from app.shared.errors import Unavailable
 from app.shared.logs import log_event
+from app.shared.open_hours import open_time_from
 from app.shared.secret import Secret
 from app.shared.uow import UnitOfWork
 
@@ -133,8 +151,11 @@ class WhatIsTrue:
         parcels = extra.pop("late", None) or ([parcel] if parcel else [])
         fields = {"help": contact_now(self._session, self._now).phone, **extra}
         if message.is_for_the_recipient and parcel is not None:
-            numbers = self._numbers(parcels, to_recipient=True)
             fields = {"shop": self._shop(parcel), **fields}
+            if EARLIER in message.fields:
+                before = phone_before(self._session, UUID(message.fields[EARLIER]))
+                return Standing(before, None, fields, numbers=self._numbers(parcels))
+            numbers = self._numbers(parcels, to_recipient=True)
             return Standing(parcel.phone, code, fields, reads_now_in=reads_now_in, numbers=numbers)
         phone = phone_of(self._uow, about.person_id) if about.person_id else None
         return Standing(phone, code, fields, numbers=self._numbers(parcels))
@@ -218,6 +239,9 @@ class WhatIsTrue:
         if kind is Kind.ASK_ABOUT_NUMBER:
             asked = seller_to_ask(self._session, UUID(message.fields["change"]))
             return {} if asked else None
+        if kind is Kind.WE_WROTE_YOU_HAVE_IT:
+            word = our_word_on(self._session, parcel.id)
+            return {"until": word.object_until} if word and word.is_open(self._now) else None
         if kind in {Kind.PLACE_OUT, Kind.PLACE_BACK}:
             return self._place(parcel) if parcel.is_there else None
         return {}
@@ -523,6 +547,123 @@ class QueuedNumberNotices:
             about = About(parcel_id, (), seller_id, person_id)
             key, fields = f"{kind.value}:{change_id}:{person_id}", {"change": str(change_id)}
             telling(self._uow).tell(Draft(key, kind, about, fields))
+
+
+FOUND_FOR_THE_RECIPIENT = {
+    Answer.RECORD_FOUND: {
+        "en": "a record shows that it was given out with your code.",
+        "sw": "rekodi inaonyesha kilitolewa kwa msimbo wako.",
+    },
+    Answer.TAKER_DESCRIBED: {
+        "en": "the shop could describe who took it. That was not you? Tell us.",
+        "sw": "duka limeeleza aliyekichukua. Si wewe? Tuambie.",
+    },
+    Answer.FOUND_ELSEWHERE: {
+        "en": "you were right, and we found it. You get a new code.",
+        "sw": "ulikuwa sahihi, tumekipata. Utapata msimbo mpya.",
+    },
+    Answer.OUR_MISTAKE: {
+        "en": "you were right, it was our mistake. You get a new code.",
+        "sw": "ulikuwa sahihi, kosa lilikuwa letu. Utapata msimbo mpya.",
+    },
+    Answer.NOT_FOUND: {
+        "en": "we do not know where it is, and look for it.",
+        "sw": "hatujui kiko wapi, na tunakitafuta.",
+    },
+}
+FOUND_FOR_OTHERS = {
+    Answer.RECORD_FOUND: {
+        "en": "a record of your phone or shop shows that you took it.",
+        "sw": "rekodi ya simu au duka lako inaonyesha ulikichukua.",
+    },
+    Answer.SEEN_THERE: {
+        "en": "it was seen with you after you wrote to us.",
+        "sw": "kilionekana kwako baada ya kutuambia.",
+    },
+    Answer.FOUND_ELSEWHERE: {
+        "en": "you were right, it was somewhere else.",
+        "sw": "ulikuwa sahihi, kilikuwa mahali pengine.",
+    },
+    Answer.OUR_MISTAKE: {
+        "en": "you were right, it was our mistake.",
+        "sw": "ulikuwa sahihi, kosa lilikuwa letu.",
+    },
+    Answer.NOT_FOUND: {
+        "en": "nobody knows where it is. We look for it, and you pay nothing for it.",
+        "sw": "hakuna anayejua kiko wapi. Tunakitafuta, na hulipi chochote.",
+    },
+    Answer.YOUR_SHOP_ASKED: {
+        "en": "somebody of your shop asked us to send it back.",
+        "sw": "mtu wa duka lako alituomba tukirudishe.",
+    },
+    Answer.NOBODY_ASKED: {
+        "en": "you were right, nobody asked for it. It was our mistake.",
+        "sw": "ulikuwa sahihi, hakuna aliyeomba. Kosa lilikuwa letu.",
+    },
+}
+
+
+class NewsOfOurWord:
+    """What our staff wrote down without a device, told to whoever it is about."""
+
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    def you_have_it(self, word: DeliveredByOurWord) -> None:
+        kind, about = Kind.WE_WROTE_YOU_HAVE_IT, About(parcel_id=word.parcel_id)
+        told = telling(self._uow)
+        told.tell(Draft(f"{kind.value}:{word.id}", kind, about))
+        change = last_change_of(self._uow.session, word.parcel_id)
+        if change is not None:
+            key = f"{kind.value}:{word.id}:{change}"
+            told.tell(Draft(key, kind, about, {EARLIER: str(change)}))
+
+    def what_we_found(self, task: CustodyException) -> None:
+        if task.answer is None or task.parcel_id is None:
+            return
+        if task.detail == RECIPIENT_OBJECTS:
+            self._tell(task, Kind.WHAT_WE_FOUND, None, FOUND_FOR_THE_RECIPIENT)
+        elif task.detail == SELLER_DID_NOT_ASK:
+            parcel = parcels_to_tell_about(self._uow.session, [task.parcel_id])[task.parcel_id]
+            theirs = _people_of(self._uow, parcel.seller_id, Permission.PARCELS_RETURN)
+            for person_id in theirs or NOBODY:
+                self._tell(task, Kind.WHAT_WE_FOUND_FOR_YOU, person_id, FOUND_FOR_OTHERS)
+        else:
+            self._tell(task, Kind.WHAT_WE_FOUND_FOR_YOU, task.person_id, FOUND_FOR_OTHERS)
+
+    def goes_on(self, parcel_id: UUID) -> None:
+        heard_late(self._uow, parcel_id)
+
+    def _tell(
+        self,
+        task: CustodyException,
+        kind: Kind,
+        person_id: UUID | None,
+        sentences: Mapping[Answer, Mapping[str, str]],
+    ) -> None:
+        if task.answer is None:
+            return
+        about = About(task.parcel_id, (), None, person_id)
+        fields = {"answer": sentences[task.answer]}
+        telling(self._uow).tell(Draft(f"{kind.value}:{task.id}:{person_id}", kind, about, fields))
+
+
+class TimeToObject:
+    """Only the hours count in which somebody answers the phone."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def until(self, now: datetime) -> datetime:
+        hours = SqlSettingValues(self._session).value(RECIPIENTS_OBJECT_WITHIN_HOURS, now)
+        desk = contact_now(self._session, now)
+        return open_time_from(
+            now,
+            hours * 60,
+            opens=desk.opens_hour,
+            closes=desk.closes_hour,
+            zone=quiet_hours(self._session, now).zone,
+        )
 
 
 class NotTakenYet(Unavailable):

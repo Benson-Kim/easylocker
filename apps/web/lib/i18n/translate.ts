@@ -24,6 +24,11 @@ export function addMessages(more: Record<Language, Partial<Record<MessageKey, st
   for (const language of LANGUAGES) Object.assign(catalogues[language], more[language]);
 }
 
+/** Whether there are words for a key that was put together from what the server said. */
+export function hasMessage(key: string): key is MessageKey {
+  return Object.hasOwn(catalogues.en, key);
+}
+
 export function isLanguage(value: unknown): value is Language {
   return LANGUAGES.some((language) => language === value);
 }

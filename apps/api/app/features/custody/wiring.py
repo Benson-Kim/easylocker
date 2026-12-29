@@ -16,6 +16,7 @@ from app.features.custody.adapters import (
     SqlExceptions,
     SqlOutcomes,
     SqlTaskNotes,
+    SqlWordsOfOurs,
 )
 from app.features.custody.commands.alerts import Alerts
 from app.features.custody.commands.applier import Applier, Tools
@@ -23,12 +24,15 @@ from app.features.custody.commands.correcting import Correcting
 from app.features.custody.commands.handing_over import HandingOver
 from app.features.custody.commands.intake import Placed, ReceiveBatch
 from app.features.custody.commands.movements import Movements
+from app.features.custody.commands.objecting import Objecting
+from app.features.custody.commands.our_word import OurWord
 from app.features.custody.commands.reviewers import ReviewersWhoLeft
 from app.features.custody.commands.support import SupportCommands
 from app.features.custody.domain.exception import ExceptionKind
 from app.features.custody.domain.log import Entry
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import (
+    Answering,
     ApplyFaultError,
     Colleagues,
     Compartments,
@@ -40,6 +44,8 @@ from app.features.custody.ports import (
     PaperCodes,
     Parcels,
     RulesInForce,
+    Telling,
+    TimeToObject,
     ToCall,
     TwoPeople,
     Watched,
@@ -47,10 +53,13 @@ from app.features.custody.ports import (
 )
 from app.features.custody.queries import (
     ExceptionQueries,
+    NumberEnds,
+    PutDowns,
     SyncQueries,
     open_tasks_about_parcels,
     open_tasks_about_people,
     parcels_to_recheck,
+    put_down_to,
     unconfirmed_since,
 )
 from app.features.devices.commands import Device
@@ -61,9 +70,12 @@ from app.shared.clock import Clock
 from app.shared.errors import NotFound
 from app.shared.jobs import Job, job_context
 from app.shared.logs import log_event
+from app.shared.pagination import PageRequest
 from app.shared.ports import AuditRecord, Subject
-from app.shared.standing import NamesOf, nobody_named
+from app.shared.standing import IsOwn, NamesOf, nobody_named
+from app.shared.uninvolved import Uninvolved
 from app.shared.uow import Transactions, UnitOfWork
+from easylocker_rules import Holder
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +101,12 @@ class CustodyPartners:
     watched: Callable[[Session, datetime], Watched]
     people: Callable[[UnitOfWork], WatchedPeople]
     colleagues: Callable[[Session], Colleagues]
+    is_own: IsOwn
+    answering: Callable[[UnitOfWork], Answering]
+    spoken_for: Callable[[Session, UUID], Sequence[Holder]]
+    number_ends: NumberEnds
+    time_to_object: Callable[[Session], TimeToObject]
+    telling: Callable[[UnitOfWork], Telling]
 
 
 @dataclass(frozen=True)
@@ -163,10 +181,20 @@ def applier(
             exceptions=SqlExceptions(session),
             faults=partners.faults(session),
             movements=_movements(uow, partners),
+            corrections=SqlCorrections(session),
             rules=rules or _rules(uow),
             savepoint=session.begin_nested,
             report_fault=_report_fault,
         ),
+    )
+
+
+def _our_word(uow: UnitOfWork, partners: CustodyPartners) -> OurWord:
+    return OurWord(
+        uow.context,
+        SqlWordsOfOurs(uow.session),
+        partners.time_to_object(uow.session),
+        partners.telling(uow),
     )
 
 
@@ -187,6 +215,12 @@ def support_commands(uow: UnitOfWork, partners: CustodyPartners) -> SupportComma
         partners.two_people(uow),
         uow.audit,
         CustodyPolicy(),
+        Uninvolved(partial(partners.is_own, session)),
+        partners.answering(uow),
+        SqlCorrections(session),
+        SqlWordsOfOurs(session),
+        _our_word(uow, partners),
+        partners.telling(uow),
     )
 
 
@@ -204,7 +238,33 @@ def correcting(uow: UnitOfWork, partners: CustodyPartners) -> Correcting:
         session.begin_nested,
         uow.audit,
         CustodyPolicy(),
+        Uninvolved(partial(partners.is_own, session)),
+        partners.answering(uow),
+        SqlWordsOfOurs(session),
+        _our_word(uow, partners),
     )
+
+
+def objecting(uow: UnitOfWork, partners: CustodyPartners) -> Objecting:
+    session = uow.session
+    return Objecting(
+        uow.context,
+        SqlCorrections(session),
+        SqlExceptions(session),
+        partners.answering(uow),
+        _rules(uow),
+        uow.audit,
+        SqlOutcomes(session),
+        SqlWordsOfOurs(session),
+        SqlTaskNotes(session),
+    )
+
+
+def put_down_to_me(
+    session: Session, partners: CustodyPartners, person_id: UUID, request: PageRequest
+) -> PutDowns:
+    holders = partners.spoken_for(session, person_id)
+    return put_down_to(session, holders, partners.number_ends, request)
 
 
 def reviewers_who_left(uow: UnitOfWork) -> ReviewersWhoLeft:
@@ -245,7 +305,13 @@ def whom_to_call(
 def exception_queries(
     session: Session, partners: CustodyPartners, now: datetime, names_of: NamesOf = nobody_named
 ) -> ExceptionQueries:
-    return ExceptionQueries(session, CustodyPolicy(), partners.names(session, now), names_of)
+    return ExceptionQueries(
+        session,
+        CustodyPolicy(),
+        partners.names(session, now),
+        partners.holders(session, now),
+        names_of,
+    )
 
 
 def handing_over(uow: UnitOfWork, partners: CustodyPartners) -> HandingOver:
@@ -256,6 +322,7 @@ def handing_over(uow: UnitOfWork, partners: CustodyPartners) -> HandingOver:
         partners.colleagues(uow.session),
         uow.audit,
         CustodyPolicy(),
+        support_commands(uow, partners).require_uninvolved,
     )
 
 

@@ -30,6 +30,7 @@ from app.features.buyers.policy import BuyerPolicy
 from app.features.buyers.ports import (
     ChoosesMessages,
     CodesAgain,
+    DeniesDeliveries,
     GivesMoreTime,
     RefusesParcels,
     StopsNumberChanges,
@@ -61,6 +62,7 @@ class BuyerPartners:
     chooses: Callable[[UnitOfWork], ChoosesMessages]
     more_time: Callable[[UnitOfWork], GivesMoreTime]
     number_changes: Callable[[UnitOfWork], StopsNumberChanges]
+    denies: Callable[[UnitOfWork], DeniesDeliveries]
     tell_staff_of_many_checks: Callable[[UnitOfWork], None]
 
 

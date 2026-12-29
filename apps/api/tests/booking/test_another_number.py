@@ -12,6 +12,7 @@ from devdb.identity import Person, done, refusal
 from devdb.post import Post
 
 from app.features.messages.domain.failure import Failure
+from device_sim.payloads import HolderRef
 
 OLD, NEW = "5678", "4321"
 NEW_NUMBER = "0722004321"
@@ -222,8 +223,14 @@ def test_nobody_decides_about_a_number_of_their_own(trip, numbers) -> None:
     change = numbers.written(theirs, first)
     done(numbers.step(numbers.seller, change, "seller-answer", agrees=True))
     person = trip.market.service.sign_in_again(person)
-    agreed = numbers.approval(first, person, change)
-    assert refusal(numbers.step(second, change, "start", approval_id=agreed)) == (403, "own_parcel")
+    ask = {"kind": "change_recipient_phone", "subject_id": change["id"], "reason": "Checked"}
+    assert refusal(person.send("POST", "/approvals", ask)) == (403, "own_parcel")
+    asked = done(first.send("POST", "/approvals", ask))
+    approve = f"/approvals/{asked['id']}/approve"
+    assert refusal(person.send("POST", approve, {"version": 1})) == (403, "own_parcel")
+    done(second.send("POST", approve, {"version": 1}))
+    refused = numbers.step(person, change, "start", approval_id=asked["id"])
+    assert refusal(refused) == (403, "own_parcel")
 
 
 def test_the_wait_is_not_one_persons_to_shorten(trip, numbers) -> None:
@@ -519,3 +526,29 @@ def test_a_message_to_a_number_that_is_not_there_is_nobodys_task(trip, numbers, 
         numbers.post.work()
     path = f"/custody-exceptions?parcel_id={waiting}&status=open"
     assert done(numbers.person().get(path))["items"] == []
+
+
+# Our staff write that the recipient has it
+
+
+def test_the_earlier_number_hears_it_too_when_we_write_that_they_have_it(
+    trip, desk, numbers, waiting
+) -> None:
+    numbers.started(waiting)
+    numbers.post.arrive()
+    numbers.post.after(minutes=121)
+    numbers.post.let_numbers_go_on()
+    numbers.post.clear()
+    has_it = HolderRef(kind="RECIPIENT", id=waiting)
+    done(desk.correct(waiting, has_it, recipient_agrees=True))
+    numbers.post.work()
+    for digits in (OLD, NEW):
+        [told] = numbers.post.to(digits)
+        assert "our staff wrote that you have parcel" in told
+    rows = numbers.post.rows(
+        numbers.person(),
+        f"/parcels/{waiting}/messages",
+        lambda row: row["kind"] == "we_wrote_you_have_it",
+    )
+    whose = {row["attempts"][0]["sent_to"] for row in rows}
+    assert whose == {"recipient", "earlier_recipient"}

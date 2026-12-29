@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 import type { MessageKey } from "../../../lib/i18n/translate";
 import type { PageId } from "../../../lib/navigation/entries";
 import type { Session } from "../../shell/model";
-import type { sampleSync } from "../sampleData";
+import type { PersonId, sampleSync } from "../sampleData";
 
 export interface DemoState {
   label: MessageKey;
@@ -19,6 +19,8 @@ export interface DemoScreenProps<State extends string = string> {
 export interface DemoScreen {
   label: MessageKey;
   menuPage: PageId;
+  /** Who opens it when nobody is named. A seller, unless it is a page of our own staff. */
+  person?: PersonId;
   /** The first one is shown when none is named. */
   states: Readonly<Record<string, DemoState>>;
   Screen: ComponentType<DemoScreenProps>;

@@ -3,7 +3,7 @@ from uuid import UUID
 
 from app.features.messages.commands.telling import send_due
 from app.features.messages.domain.failure import Unsent
-from app.features.messages.domain.kinds import NOBODYS_TASK, Kind
+from app.features.messages.domain.kinds import HAS_TO_ARRIVE, NOBODYS_TASK, Kind
 from app.features.messages.domain.message import MessageStatus, OutgoingMessage, Report
 from app.features.messages.events import HEARD_LATE, NOT_TOLD
 from app.features.messages.ports import RulesInForce
@@ -48,7 +48,8 @@ class Outcomes:
         message.give_up(now, because)
         if message.kind in NOBODYS_TASK:
             return
-        unsure = message.status is MessageStatus.UNKNOWN and not message.holds_a_code
+        matters = message.holds_a_code or message.kind in HAS_TO_ARRIVE
+        unsure = message.status is MessageStatus.UNKNOWN and not matters
         if message.about.parcel_id is None or unsure:
             return
         rules = self._rules.at(now)

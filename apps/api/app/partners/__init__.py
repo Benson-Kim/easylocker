@@ -13,20 +13,24 @@ from app.features.access_grants.wiring import (
 )
 from app.features.buyers.wiring import BuyerPartners
 from app.features.capacity.wiring import capacity_commands
-from app.features.custody.wiring import CustodyPartners
+from app.features.custody.wiring import CustodyPartners, objecting
 from app.features.devices.wiring import DeviceRegistry
 from app.features.identity.ports import Codes
 from app.features.identity.wiring import sign_in_codes, tell_staff_of_many_phone_checks
 from app.features.messages.ports import PhoneChecks
 from app.features.messages.wiring import MessagePartners
 from app.features.number_changes.wiring import NumberChangePartners
+from app.features.parcels.ports import Objections
+from app.features.parcels.queries import number_ends
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
+from app.partners.answering import PeopleWhoAnswer, holders_spoken_for
 from app.partners.booking import BookableQuotes
 from app.partners.buyers import (
     CodesForBuyers,
+    DeniedDeliveries,
     LivePhoneChecks,
     MessagesOfRecipients,
     MoreTimeForBuyers,
@@ -45,7 +49,14 @@ from app.partners.devices import (
     sender_of,
     speaks_for,
 )
-from app.partners.messages import NoPhoneChecks, ParcelStories, RecipientsOfParcels, WhatIsTrue
+from app.partners.messages import (
+    NewsOfOurWord,
+    NoPhoneChecks,
+    ParcelStories,
+    RecipientsOfParcels,
+    TimeToObject,
+    WhatIsTrue,
+)
 from app.partners.not_built import NoCompartments, NoPaperCodes
 from app.partners.numbers import (
     ApprovedNumbers,
@@ -66,6 +77,7 @@ from app.partners.organisations import (
     RegisteredSellers,
     RidersAndPlaces,
 )
+from app.partners.own_parcels import is_own_parcel
 from app.partners.payments import (
     AdministratorsOfSellers,
     AnswerersOfSellers,
@@ -88,6 +100,11 @@ from app.shared.keys import KeyRing
 from app.shared.settings import CodeSettings
 from app.shared.uow import UnitOfWork
 
+
+def _objections(uow: UnitOfWork) -> Objections:
+    return objecting(uow, CUSTODY_PARTNERS)
+
+
 PARCEL_PARTNERS = ParcelPartners(
     quotes=BookableQuotes,
     capacity=lambda uow: HeldPlaces(capacity_commands(uow)),
@@ -108,6 +125,8 @@ PARCEL_PARTNERS = ParcelPartners(
     arrivals=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     outages=OutagesOfPlaces,
     more_time=MoreTimeAtPlaces,
+    is_own=is_own_parcel,
+    objections=_objections,
 )
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)
@@ -136,6 +155,12 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         watched=WatchedParcels,
         people=WatchedRiders,
         colleagues=PeopleOfSupport,
+        is_own=is_own_parcel,
+        answering=PeopleWhoAnswer,
+        spoken_for=holders_spoken_for,
+        number_ends=number_ends,
+        time_to_object=TimeToObject,
+        telling=NewsOfOurWord,
     )
 
 
@@ -173,6 +198,7 @@ def buyer_partners(
         chooses=lambda uow: MessagesOfRecipients(uow, messages),
         more_time=lambda uow: MoreTimeForBuyers(uow, PARCEL_PARTNERS),
         number_changes=lambda uow: NumberChangesOfBuyers(uow, number_change_partners(tools)),
+        denies=lambda uow: DeniedDeliveries(uow, custody_partners(tools)),
         tell_staff_of_many_checks=tell_staff_of_many_phone_checks,
     )
 

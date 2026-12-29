@@ -13,7 +13,7 @@ import type { CancelReason, ParcelDetailPort } from "./port";
 const MINUTE = 60_000;
 const STALE_AFTER = 15 * MINUTE;
 
-export type ParcelAction = "cancel" | "return";
+export type ParcelAction = "cancel" | "return" | "deny";
 
 export interface ParcelLinks {
   another?: string;
@@ -21,6 +21,8 @@ export interface ParcelLinks {
   problem?: string;
   /** Where a payment on delivery is answered. */
   payment?: string;
+  /** Where somebody says that they never got what our staff wrote down as theirs. */
+  withMe?: string;
 }
 
 export interface ParcelDetailOptions {
@@ -29,6 +31,8 @@ export interface ParcelDetailOptions {
   online: boolean;
   /** Whether this person may take a place again. The server decides in the end. */
   canKeepPlace: boolean;
+  /** Whether this person may ask for a parcel back, and so may say that nobody did. */
+  canDeny?: boolean;
   /** Pages that can start from this parcel. One that is missing is not offered. */
   links?: ParcelLinks;
   startsAsking?: ParcelAction | null;
@@ -38,7 +42,7 @@ export interface ParcelDetailOptions {
 
 export function useParcelDetail(options: ParcelDetailOptions) {
   const { port, parcelId, online, canKeepPlace, links = {}, startsAsking = null } = options;
-  const { promisesRefund = false } = options;
+  const { promisesRefund = false, canDeny = false } = options;
   const messages = useLanguage();
   const format = useTimeFormat();
   const load = useCallback((signal: AbortSignal) => port.load(parcelId, signal), [port, parcelId]);
@@ -50,6 +54,8 @@ export function useParcelDetail(options: ParcelDetailOptions) {
   const [reason, setReason] = useState<CancelReason | null>(null);
   const [isReasonMissing, setIsReasonMissing] = useState(false);
   const [note, setNote] = useState("");
+  /** Stays for a repeat after a lost answer, so that the same is asked again. */
+  const [hasPromised, setHasPromised] = useState(false);
   const finish = (action: ParcelAction) => {
     setOpen(null);
     setDone(action);
@@ -57,8 +63,9 @@ export function useParcelDetail(options: ParcelDetailOptions) {
   };
   const cancel = useMutation(port.cancel, () => finish("cancel"));
   const giveBack = useMutation(port.requestReturn, () => finish("return"));
+  const deny = useMutation(port.denyAsking, () => finish("deny"));
 
-  const current = open === "return" ? giveBack : cancel;
+  const current = open === "return" ? giveBack : open === "deny" ? deny : cancel;
   const problem = actionProblem(current.state);
   const [keptUntil, setKeptUntil] = useState<number | null>(null);
   const keep = useMutation(port.keepPlace, (kept) => setKeptUntil(kept.keptUntil));
@@ -87,6 +94,7 @@ export function useParcelDetail(options: ParcelDetailOptions) {
     links,
     staleAfter: online ? STALE_AFTER : undefined,
     done,
+    canDeny,
     place: {
       isOffered: canKeepPlace,
       keptUntil:
@@ -108,7 +116,12 @@ export function useParcelDetail(options: ParcelDetailOptions) {
       problem,
       isBusy: current.state.kind === "running",
       /** False when the newest copy says the moment for this has passed. */
-      isStillPossible: open === "return" ? !!parcel?.canRequestReturn : !!parcel?.canCancel,
+      isStillPossible:
+        open === "deny"
+          ? parcel?.askedBack?.staffReason === "SELLER_ASKED" && problem?.kind !== "alreadySaid"
+          : open === "return"
+            ? !!parcel?.canRequestReturn
+            : !!parcel?.canCancel,
       /** The fee that comes back, in words. Null while nobody can promise it. */
       refund: promisesRefund && parcel?.refundOnCancel ? formatMoney(parcel.refundOnCancel) : null,
       reason,
@@ -122,9 +135,11 @@ export function useParcelDetail(options: ParcelDetailOptions) {
       start: (action: ParcelAction) => {
         cancel.reset();
         giveBack.reset();
+        deny.reset();
         setDone(null);
         setReason(null);
         setNote("");
+        setHasPromised(false);
         setIsReasonMissing(false);
         setOpen(action);
       },
@@ -132,9 +147,12 @@ export function useParcelDetail(options: ParcelDetailOptions) {
       confirm: () => {
         if (!parcel) return;
         const { id, version } = parcel;
-        if (open === "return") void giveBack.run({ parcelId: id, version });
+        const willPayBack = problem?.kind === "payBack" || hasPromised;
+        setHasPromised(willPayBack);
+        if (open === "return") void giveBack.run({ parcelId: id, version, willPayBack });
+        else if (open === "deny") void deny.run({ parcelId: id });
         else if (reason === null) setIsReasonMissing(true);
-        else void cancel.run({ parcelId: id, version, reason, note: note.trim() });
+        else void cancel.run({ parcelId: id, version, reason, note: note.trim(), willPayBack });
       },
     },
   };

@@ -33,6 +33,8 @@ export function answerFor<Value>(state: string, value: Value): Promise<Value> {
       return Promise.reject(refusal(503, "unavailable"));
     case "noPermission":
       return Promise.reject(noPermission());
+    case "manyParcels":
+      return Promise.reject(refusal(429, "too_many_parcels", { retryAt: DEMO_NOW + 25 * 60_000 }));
     case "unreachable":
       return Promise.reject(noAnswer());
     default:

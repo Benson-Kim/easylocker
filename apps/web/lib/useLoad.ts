@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { describeFailure, type LoadFailure } from "./api/failure";
+import { describeFailure, type LoadFailure, type Wait } from "./api/failure";
 import { useClock } from "./clock/ClockProvider";
 
 export type LoadState<Value> =
@@ -12,6 +12,8 @@ export type LoadState<Value> =
       value: Value;
       /** The last try to refresh did not reach the server, so the value is as old as it says. */
       isRefreshFailed?: boolean;
+      /** The last try came too soon after too many parcels. What is open stays open. */
+      wait?: Wait | null;
     }
   | { kind: "failed"; failure: LoadFailure };
 
@@ -45,8 +47,9 @@ export function useLoad<Value>(load: Load<Value>) {
       (error: unknown) =>
         settle((before) => {
           const failure = describeFailure(error, clock());
-          return before?.kind === "ready" && failure.kind === "unreachable"
-            ? { ...before, isRefreshFailed: true }
+          const isKept = failure.kind === "unreachable" || failure.wait?.isAboutParcels;
+          return before?.kind === "ready" && isKept
+            ? { ...before, isRefreshFailed: true, wait: failure.wait }
             : { kind: "failed", failure };
         }),
     );

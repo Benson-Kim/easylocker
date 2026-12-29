@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, any_, func, literal, not_, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Delete, Select, Update
@@ -17,6 +17,7 @@ from app.features.custody.domain.exception import (
 )
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
 from app.features.custody.domain.note import TaskNote
+from app.features.custody.domain.our_word import DeliveredByOurWord
 from app.features.custody.domain.outcome import EventOutcome
 from app.features.custody.ports import CustodyRules
 from app.features.custody.tables import (
@@ -24,6 +25,7 @@ from app.features.custody.tables import (
     CustodyCorrectionRow,
     CustodyEventRow,
     CustodyExceptionRow,
+    DeliveredByOurWordRow,
     DeviceEventOutcomeRow,
     DeviceEventRow,
     DeviceGapRow,
@@ -31,6 +33,7 @@ from app.features.custody.tables import (
     TaskNoteRow,
     to_correction,
     to_exception,
+    to_our_word,
     to_outcome,
     to_stored,
 )
@@ -357,6 +360,25 @@ class SqlChain:
         )
         self._session.flush()
 
+    def moved_since(self, parcel_id: UUID, moment: datetime) -> bool:
+        row = CustodyEventRow
+        statement = _handoffs(select(row.id), parcel_id).where(row.created_at > moment).limit(1)
+        return self._session.scalar(_all(statement, row)) is not None
+
+    def last_certain(self, parcel_id: UUID, *, but_the_last: bool) -> datetime | None:
+        row, outcome = CustodyEventRow, DeviceEventOutcomeRow
+        doubtful = or_(
+            outcome.awaiting_confirmation, literal("CLOCK_SUSPECT") == any_(outcome.flags)
+        )
+        certain = func.coalesce(not_(doubtful), true()).label("certain")
+        statement = (
+            _handoffs(select(row.occurred_at, certain), parcel_id)
+            .outerjoin(outcome, outcome.device_event_id == row.device_event_id)
+            .order_by(row.chain_order.desc())
+        )
+        found = self._session.execute(_all(_all(statement, row), outcome)).all()
+        return next((at for at, sure in found[1 if but_the_last else 0 :] if sure), None)
+
     def log_access(self, record: AccessRecord) -> None:
         self._session.add(
             AccessLogRow(
@@ -493,6 +515,13 @@ class SqlExceptions:
         )
 
 
+def _handoffs(statement: Select[Any], parcel_id: UUID) -> Select[Any]:
+    """Without the entries that only settle an event and leave the parcel where it is."""
+    row = CustodyEventRow
+    moved = or_(row.from_kind != row.to_kind, row.from_id != row.to_id)
+    return statement.where(row.parcel_id == parcel_id, moved)
+
+
 class SqlCorrections:
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -526,6 +555,13 @@ class SqlCorrections:
         ).one_or_none()
         return to_correction(row) if row else None
 
+    def last_made(self, parcel_id: UUID) -> Correction | None:
+        row = CustodyCorrectionRow
+        made = select(row).where(row.parcel_id == parcel_id, row.applied_at.is_not(None))
+        newest = made.order_by(row.applied_at.desc(), row.id).limit(1)
+        found = self._session.scalars(_all(newest, row)).one_or_none()
+        return to_correction(found) if found else None
+
     def save(self, correction: Correction, expected_version: int) -> None:
         update_versioned(
             self._session,
@@ -542,6 +578,63 @@ class SqlCorrections:
         )
 
 
+class SqlWordsOfOurs:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, word: DeliveredByOurWord) -> None:
+        self._session.add(
+            DeliveredByOurWordRow(
+                id=word.id,
+                version=word.version,
+                parcel_id=word.parcel_id,
+                cause_id=word.cause_id,
+                giver_kind=word.giver.kind,
+                giver_id=UUID(word.giver.id),
+                people=sorted(word.people),
+                written_at=word.written_at,
+                object_until=word.object_until,
+                created_at=word.written_at,
+                updated_at=word.updated_at,
+            )
+        )
+        self._session.flush()
+
+    def lock_latest(self, parcel_id: UUID) -> DeliveredByOurWord | None:
+        newest = _newest_word(select(DeliveredByOurWordRow), parcel_id).with_for_update()
+        found = self._session.scalars(newest.execution_options(populate_existing=True))
+        row = found.one_or_none()
+        return to_our_word(row) if row else None
+
+    def who_wrote(self, parcel_id: UUID) -> Collection[UUID]:
+        newest = _newest_word(select(DeliveredByOurWordRow.people), parcel_id)
+        return self._session.scalars(newest).one_or_none() or ()
+
+    def save(self, word: DeliveredByOurWord, expected_version: int) -> None:
+        update_versioned(
+            self._session,
+            DeliveredByOurWordRow,
+            word.id,
+            reach=EVERYWHERE,
+            expected_version=expected_version,
+            new_version=word.version,
+            values={
+                "objected_at": word.objected_at,
+                "objected": word.objected.value if word.objected else None,
+                "undone_at": word.undone_at,
+                "updated_at": word.updated_at,
+            },
+        )
+
+
+def _newest_word(statement: Select[Any], parcel_id: UUID) -> Select[Any]:
+    row = DeliveredByOurWordRow
+    theirs = statement.where(row.parcel_id == parcel_id)
+    newest = theirs.order_by(row.written_at.desc(), row.id.desc()).limit(1)
+    found: Select[Any] = _all(newest, row)
+    return found
+
+
 def _exception_values(exception: CustodyException) -> dict[str, Any]:
     return {
         "status": exception.status.value,
@@ -551,6 +644,7 @@ def _exception_values(exception: CustodyException) -> dict[str, Any]:
         "resolved_by": exception.resolved_by,
         "resolved_at": exception.resolved_at,
         "updated_at": exception.updated_at,
+        "answer": exception.answer.value if exception.answer else None,
     }
 
 

@@ -16,9 +16,11 @@ from app.features.buyers.domain.story import Happening, Spot
 from app.features.buyers.domain.waiting import DAYS_SHOWN, NEWS_IS_OLD_AFTER, Place, PlaceDay
 from app.features.buyers.ports import (
     Door,
+    Found,
     MoreTime,
     NoMoreTime,
     NumberChange,
+    OurWord,
     Payment,
     Preferences,
     RefusalReason,
@@ -27,7 +29,9 @@ from app.features.buyers.ports import (
 )
 from app.features.buyers.queries import named_collectors
 from app.features.buyers.wiring import live_phone_check
-from app.features.custody.queries import is_arrival_in_doubt
+from app.features.custody.domain.our_word import Said
+from app.features.custody.queries import is_arrival_in_doubt, our_word_on
+from app.features.custody.wiring import CustodyPartners, objecting
 from app.features.devices.queries import place_last_heard_of
 from app.features.identity.queries import holders_of, organisation_names
 from app.features.locations.queries import (
@@ -144,7 +148,15 @@ class ParcelsOfBuyers:
             refusal_reason=found.refusal_reason,
             news=[_happening(item, places) for item in found.news],
             has_earlier_news=found.has_earlier_news,
+            our_word=self._our_word(parcel_id),
         )
+
+    def _our_word(self, parcel_id: UUID) -> OurWord | None:
+        word = our_word_on(self._session, parcel_id)
+        if word is None:
+            return None
+        found = cast(Found, word.answer.value) if word.answer else None
+        return OurWord(word.written_at, word.object_until, word.objected_at, found)
 
     def phone_corrected_at(self, parcel_id: UUID) -> datetime | None:
         return phones_corrected_at(self._session, [parcel_id]).get(parcel_id)
@@ -258,6 +270,14 @@ class NumberChangesOfBuyers:
 
     def stop(self, parcel_id: UUID) -> bool:
         return self._changing.recipient_objects(parcel_id)
+
+
+class DeniedDeliveries:
+    def __init__(self, uow: UnitOfWork, partners: CustodyPartners) -> None:
+        self._objecting = objecting(uow, partners)
+
+    def never_got_it(self, parcel_id: UUID) -> None:
+        self._objecting.recipient_never_got_it(parcel_id, Said.ON_THE_PAGE)
 
 
 class RefusedParcels:

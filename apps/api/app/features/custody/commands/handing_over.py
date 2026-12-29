@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from uuid import UUID, uuid4
 
 from app.features.custody.domain.exception import CustodyException
@@ -22,6 +23,7 @@ class HandingOver:
         colleagues: Colleagues,
         audit: AuditTrail,
         policy: CustodyPolicy,
+        require_free_of: Callable[[CustodyException, UUID], None],
     ) -> None:
         self._context = context
         self._exceptions = exceptions
@@ -29,6 +31,7 @@ class HandingOver:
         self._colleagues = colleagues
         self._audit = audit
         self._policy = policy
+        self._require_free_of = require_free_of
 
     def permit(self) -> None:
         self._policy.resolve_exceptions(self._context.actor)
@@ -39,6 +42,7 @@ class HandingOver:
         found = self._locked(exception_id, version)
         if to not in self._colleagues.who_decide():
             raise NotFound("Nobody of support has this id.", code="colleague_not_found")
+        self._require_free_of(found, to)
         found.hand_over(to, self._context.now())
         self._saved(found, version, NoteKind.HANDED_OVER, note, to)
 

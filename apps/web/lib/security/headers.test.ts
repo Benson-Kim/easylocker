@@ -76,4 +76,15 @@ describe("proxy", () => {
     expect(respond("http://localhost/demo/preview").get("X-Frame-Options")).toBe("SAMEORIGIN");
     expect(respond("http://localhost/demonstration").get("X-Frame-Options")).toBe("DENY");
   });
+
+  test("pages for people with no account send no referrer, and one of them may ask for a position", () => {
+    const position = (url: string) => respond(url).get("Permissions-Policy");
+    for (const path of ["my-parcel", "my-parcel/code", "demo/my-parcel/address"]) {
+      expect(respond(`http://localhost/${path}`).get("Referrer-Policy")).toBe("no-referrer");
+    }
+    expect(respond("http://localhost/my-parcels").get("Referrer-Policy")).toBe("same-origin");
+    expect(position("http://localhost/my-parcel/address")).toContain("geolocation=(self)");
+    expect(position("http://localhost/my-parcel/code")).toContain("geolocation=()");
+    expect(position("http://localhost/home")).toContain("geolocation=()");
+  });
 });

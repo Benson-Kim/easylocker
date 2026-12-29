@@ -459,6 +459,24 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 Piece(" Msimbo wako umesimama.", 1),
             ],
         ),
+        Kind.WE_WROTE_YOU_HAVE_IT: _t(
+            [
+                "{shop}: our staff wrote that you have parcel {parcel}.",
+                Piece(" You do not? Call {help} before {until}.", only_with="help"),
+                Piece(" You do not? Tell the seller before {until}.", only_without="help"),
+                Piece(" Your parcel page works too.", 1),
+            ],
+            [
+                "{shop}: tumeandika kuwa una kifurushi {parcel}.",
+                Piece(" Huna? Piga {help} hadi {until}.", only_with="help"),
+                Piece(" Huna? Ambia muuzaji kabla ya {until}.", only_without="help"),
+                Piece(" Au tumia ukurasa wake.", 1),
+            ],
+        ),
+        Kind.WHAT_WE_FOUND: _t(
+            ["{shop}: about parcel {parcel}: {answer}", _HELP_EN],
+            ["{shop}: kuhusu kifurushi {parcel}: {answer}", _HELP_SW],
+        ),
         Kind.ASK_ABOUT_NUMBER: _t(
             [
                 "EasyLocker: is there another phone for the buyer of parcel {parcel}?",
@@ -727,6 +745,20 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 "EasyLocker: kurasa za wanunuzi zimeomba misimbo mingi ya kuthibitisha simu.",
                 " Haitumwi tena kwa sasa. Angalia inakotoka.",
             ],
+        ),
+        Kind.MADE_ANSWERABLE: _t(
+            [
+                "EasyLocker: we wrote down that you or your shop have a parcel. Never had it?",
+                " Say so in EasyLocker. You pay nothing until somebody has looked.",
+            ],
+            [
+                "EasyLocker: tumeandika kuwa wewe au duka lako mna kifurushi. Hamkuwa nacho?",
+                " Sema kwenye EasyLocker. Hulipi chochote hadi tuangalie.",
+            ],
+        ),
+        Kind.WHAT_WE_FOUND_FOR_YOU: _t(
+            ["EasyLocker: about parcel {parcel}: {answer}", _HELP_EN],
+            ["EasyLocker: kuhusu kifurushi {parcel}: {answer}", _HELP_SW],
         ),
         Kind.TILL_CHANGED: _t(
             [

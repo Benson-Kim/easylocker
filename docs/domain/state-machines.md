@@ -128,7 +128,15 @@ Three kinds are about a person (`person_id`):
 
 There are no planned routes yet. Until there are, a rider is expected to hand on what they took last within `riders.expected_hand_off_hours` (6). Two clocks start there. A rider who still has parcels `riders.call_after_minutes` (45) later, and whose phones were not heard of since, is called: somebody may be hurt or robbed, and that does not wait for the parcels. If nobody took the task up within `riders.call_within_minutes` (15), it is escalated. Support reads whom to call, in this order: the rider, the person they named for this and nothing else, the carrier, the public emergency number. Who read the numbers is written down. The parcels become tasks of their own `watch.late_hours` (4) after the expected hand-off, also when the rider is well.
 
-A custody correction moves `WRITTEN → APPLIED`, once, with the approval of a second person.
+A custody correction moves `WRITTEN → APPLIED`, once, with the approval of a second person, and only while the parcel did not change hands since it was written.
+
+Three tasks of the kind `unconfirmed` name no event of a device. They say that somebody denies what our staff wrote down, end with a note and an `answer` for whoever objected, and only by a person who had no part in it:
+
+- `HOLDER_OBJECTS`: a rider, a shop or a seller never had the parcel that a correction put down to them.
+- `SELLER_DID_NOT_ASK`: our staff sent a parcel back because its seller asked, and nobody of the seller did.
+- `RECIPIENT_OBJECTS`: the recipient never got what our staff wrote that they have.
+
+When a delivery on our word is undone, the parcel goes the way of `PUT_BACK` and is `resumed` in the same transaction: it is where it was before, with a new code. A delivery on our word is a record of its own (`delivery_by_our_word`): written, `objected` at most once, and `undone` at most once and only after an objection. It is final when `object_until` has passed without one.
 
 ## 5. Job
 

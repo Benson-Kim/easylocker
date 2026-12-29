@@ -1,3 +1,5 @@
+import type { NotAsked } from "@easylocker/contracts";
+
 import type { ApiClient } from "../../lib/api/client";
 import { moneyFromApi } from "../../lib/format/amount";
 import type { Money } from "../../lib/format/values";
@@ -60,6 +62,8 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
       recordedAt: Date.parse(handoff.recorded_at),
       isUnconfirmed: handoff.unconfirmed,
       isOnPaper: handoff.on_paper,
+      isCorrection: handoff.correction_id !== null,
+      correctionId: handoff.correction_id,
     })),
     hasEarlierHandoffs: answer.has_earlier_handoffs,
     pickupDeadline: instant(answer.pickup_deadline),
@@ -72,6 +76,10 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
     canCancel: answer.can_cancel,
     refundOnCancel: null,
     canRequestReturn: answer.can_request_return,
+    askedBack: answer.return_asked_by && {
+      by: answer.return_asked_by,
+      staffReason: answer.return_staff_reason,
+    },
     needsContentsCheck: answer.contents_check_required,
     isDroppedOff: answer.drop_off_location_id !== null,
     collectedFrom: answer.pickup_area,
@@ -81,11 +89,18 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
 export function parcelDetailAdapter(api: ApiClient): ParcelDetailPort {
   return {
     load: async (parcelId, signal) => parcelDetails(await api.parcel(parcelId, signal)),
-    cancel: ({ parcelId, version, reason, note }, key) =>
-      api.cancelParcel(parcelId, { version, reason, ...(note ? { note } : {}) }, key),
+    cancel: ({ parcelId, version, reason, note, willPayBack }, key) =>
+      api.cancelParcel(
+        parcelId,
+        { version, reason, ...(note ? { note } : {}), will_pay_back: willPayBack },
+        key,
+      ),
     keepPlace: async ({ parcelId }, key) => ({
       keptUntil: Date.parse((await api.keepPlace(parcelId, key)).kept_until),
     }),
-    requestReturn: ({ parcelId, version }, key) => api.requestReturn(parcelId, { version }, key),
+    requestReturn: ({ parcelId, version, willPayBack }, key) =>
+      api.requestReturn(parcelId, { version, will_pay_back: willPayBack }, key),
+    denyAsking: ({ parcelId }, key) =>
+      api.write<NotAsked>("POST", `/parcels/${encodeURIComponent(parcelId)}/return/not-asked`, key),
   };
 }

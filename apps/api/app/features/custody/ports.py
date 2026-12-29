@@ -9,6 +9,7 @@ from app.features.custody.domain.correction import Correction
 from app.features.custody.domain.exception import CustodyException, ExceptionKind
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
 from app.features.custody.domain.note import TaskNote
+from app.features.custody.domain.our_word import DeliveredByOurWord
 from app.features.custody.domain.outcome import EventOutcome
 from easylocker_rules import AppliedHandover, CustodyEvent, CustodySettings, Decision, Grant, Holder
 from easylocker_rules import Parcel as RuleParcel
@@ -67,6 +68,9 @@ class LockedParcel(Protocol):
 
     @property
     def holder(self) -> Holder: ...
+
+    @property
+    def booked_at(self) -> datetime: ...
 
     def for_rule(self) -> RuleParcel: ...
 
@@ -172,6 +176,53 @@ class HolderNames(Protocol):
 class KnownHolders(Protocol):
     def exists(self, holder: Holder) -> bool:
         """Whether there is such a rider or location. The parcel knows its own two people."""
+
+    def has_a_phone(self, holder: Holder) -> bool:
+        """False for a rider without a work phone in use, who can neither show nor record
+        anything."""
+
+
+class WordsOfOurs(Protocol):
+    """Deliveries that no device recorded, only our staff."""
+
+    def add(self, word: DeliveredByOurWord) -> None: ...
+
+    def lock_latest(self, parcel_id: UUID) -> DeliveredByOurWord | None: ...
+
+    def who_wrote(self, parcel_id: UUID) -> Collection[UUID]:
+        """Everybody with a part in the newest one. It locks nothing."""
+
+    def save(self, word: DeliveredByOurWord, expected_version: int) -> None: ...
+
+
+class TimeToObject(Protocol):
+    def until(self, now: datetime) -> datetime:
+        """Counted while our support answers, because calling is how most people object."""
+
+
+class Telling(Protocol):
+    """Joins the transaction and is sent after it."""
+
+    def you_have_it(self, word: DeliveredByOurWord) -> None:
+        """To the recipient, and to the number the parcel had before when that was changed."""
+
+    def what_we_found(self, task: CustodyException) -> None:
+        """To whoever objected."""
+
+    def goes_on(self, parcel_id: UUID) -> None:
+        """The parcel waits for its recipient again, who gets the shortest notice from now."""
+
+
+class Answering(Protocol):
+    """Who stands for a rider or a place, and who had a part in saying that they have a parcel."""
+
+    def of(self, holder: Holder) -> Collection[UUID]: ...
+
+    def tell(self, holder: Holder) -> None:
+        """Once the transaction commits."""
+
+    def agreed_to(self, correction_id: UUID) -> Collection[UUID]:
+        """Who asked for the approval of this correction, and who gave it."""
 
 
 class Watched(Protocol):
@@ -282,6 +333,13 @@ class Outcomes(Protocol):
 class Chain(Protocol):
     def add(self, link: ChainLink) -> None: ...
 
+    def moved_since(self, parcel_id: UUID, moment: datetime) -> bool:
+        """Whether a hand-off of this parcel was written down after that moment."""
+
+    def last_certain(self, parcel_id: UUID, *, but_the_last: bool) -> datetime | None:
+        """When it last changed hands by a record that both sides stand for and whose clock is
+        trusted. but_the_last leaves out the newest hand-off, which may be the one in question."""
+
     def log_access(self, record: AccessRecord) -> None: ...
 
 
@@ -324,6 +382,9 @@ class Corrections(Protocol):
     def add(self, correction: Correction) -> None: ...
 
     def lock(self, correction_id: UUID) -> Correction | None: ...
+
+    def last_made(self, parcel_id: UUID) -> Correction | None:
+        """The newest one that changed who has this parcel."""
 
     def save(self, correction: Correction, expected_version: int) -> None: ...
 

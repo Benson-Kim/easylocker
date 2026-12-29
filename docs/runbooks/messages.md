@@ -37,6 +37,9 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `not_sent`, `do_not_send` | The recipient; everybody who runs the seller's account | When the recipient refuses a parcel before it was sent |
 | `other_collector` | Recipient | Each time they let somebody else collect |
 | `number_will_change` | The number the parcel has until now | At once, also at night, when two people agreed to another one. Not a task when it reaches nobody |
+| `we_wrote_you_have_it` | Recipient, and the number the parcel had before a change | At once when our staff write that they have the parcel and no device recorded it. It has to arrive: also without a report it becomes a task, and somebody calls |
+| `what_we_found`, `what_we_found_for_you` | The recipient; whoever else said that we wrote something wrong | When somebody has looked. One of a few sentences in `app/partners/messages.py`, never typed |
+| `made_answerable` | The rider, everybody who works at the shop or books for the seller | When a parcel is put down to them. It names no parcel |
 | `ask_about_number` | Everybody who books for the seller | Our staff wrote down another number, and the seller has to say yes in EasyLocker |
 | `buyers_number_changes` | The same people | With `number_will_change` |
 | `sign_in_code`, `password_changed`, `email_not_accepted`, `till_changed` | The person | As it happens |

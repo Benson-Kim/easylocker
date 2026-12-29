@@ -213,7 +213,7 @@ export type OrganisationKind =
   | "site_host";
 
 /** NoteKind */
-export type NoteKind = "handed_over" | "put_down";
+export type NoteKind = "handed_over" | "put_down" | "said";
 
 /** NotOffered */
 export type NotOffered =
@@ -296,6 +296,8 @@ export type Kind =
   | "not_sent"
   | "other_collector"
   | "number_will_change"
+  | "we_wrote_you_have_it"
+  | "what_we_found"
   | "code_for_pick_up"
   | "code_for_return"
   | "code_for_hand_on"
@@ -318,7 +320,9 @@ export type Kind =
   | "many_parcels"
   | "new_approver"
   | "way_in_searched"
-  | "many_phone_checks";
+  | "many_phone_checks"
+  | "made_answerable"
+  | "what_we_found_for_you";
 
 /**
  * KeyProtection
@@ -511,6 +515,27 @@ export type ApprovalKind =
   | "accept_hand_over"
   | "correct_holder"
   | "change_recipient_phone";
+
+/** AppliedState */
+export type AppliedState =
+  | "received"
+  | "applied"
+  | "duplicate"
+  | "pending"
+  | "conflict"
+  | "quarantined"
+  | "resolved";
+
+/** Answer */
+export type Answer =
+  | "record_found"
+  | "seen_there"
+  | "taker_described"
+  | "found_elsewhere"
+  | "our_mistake"
+  | "not_found"
+  | "your_shop_asked"
+  | "nobody_asked";
 
 /** ActorKind */
 export type ActorKind =
@@ -1510,7 +1535,13 @@ export interface CorrectionView {
    */
   from_id: string;
   /** From Kind */
-  from_kind: string;
+  from_kind:
+    | "SELLER"
+    | "RIDER"
+    | "LOCATION"
+    | "COMPARTMENT"
+    | "RECIPIENT"
+    | "OPERATOR";
   /**
    * Happened At
    * @format date-time
@@ -1531,12 +1562,23 @@ export interface CorrectionView {
   /** Recipient Agrees */
   recipient_agrees: boolean;
   /**
+   * Taker Has No Device
+   * A warning: this rider has no work phone in use now, so they can neither show a code nor record what they do with the parcel.
+   */
+  taker_has_no_device: boolean;
+  /**
    * To Id
    * @format uuid
    */
   to_id: string;
   /** To Kind */
-  to_kind: string;
+  to_kind:
+    | "SELLER"
+    | "RIDER"
+    | "LOCATION"
+    | "COMPARTMENT"
+    | "RECIPIENT"
+    | "OPERATOR";
   /** Version */
   version: number;
   /**
@@ -1622,6 +1664,36 @@ export interface DecisionRequest {
    * @max 2147483646
    */
   version: number;
+}
+
+/** DenialByCall */
+export interface DenialByCall {
+  /**
+   * Note
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  note: string;
+}
+
+/** DeniedView */
+export interface DeniedView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Objected At
+   * @format date-time
+   */
+  objected_at: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
 }
 
 /** DestinationCapabilities */
@@ -2102,6 +2174,8 @@ export interface ErrorDetail {
 
 /** ExceptionItem */
 export interface ExceptionItem {
+  /** What whoever objected was told. */
+  answer: Answer | null;
   /**
    * Created At
    * @format date-time
@@ -2182,6 +2256,8 @@ export interface ExceptionStep {
 
 /** ExceptionView */
 export interface ExceptionView {
+  /** What whoever objected was told. */
+  answer: Answer | null;
   /**
    * As Of
    * @format date-time
@@ -2389,7 +2465,15 @@ export interface HandoffView {
   /** `person` is set only for someone of your own organisation. */
   from_party: PartyView;
   /** Movement */
-  movement: string;
+  movement:
+    | "COLLECT"
+    | "TRANSFER"
+    | "DEPOSIT"
+    | "HANDOVER"
+    | "PUT_BACK"
+    | "RETURN"
+    | "RETURN_HANDOVER"
+    | "TAKE_CUSTODY";
   /**
    * Occurred At
    * @format date-time
@@ -2423,8 +2507,7 @@ export interface HeldOrganisationView {
    * Every role the person holds there.
    */
   roles: Role[];
-  /** Status */
-  status: string;
+  status: OrganisationStatus;
 }
 
 /** HoldItem */
@@ -2965,6 +3048,8 @@ export interface MyParcelView {
   number: string;
   /** We were asked to send the code to another phone. Until it is settled no code works. `is_stopped` once somebody said that it is not right. */
   number_change: AppFeaturesBuyersRouterNumberChangeView | null;
+  /** Our staff wrote down that the recipient has it, and no device recorded that. If it is not so they say it with `POST /my-parcel/not-received`. */
+  our_word: OurWordView | null;
   /** Where it is collected. */
   place: WaitingPlaceView | null;
   /** It is not wanted, by what they or whoever holds it said. It says more than `status`. Their code works until the parcel leaves. */
@@ -3150,6 +3235,12 @@ export interface NewCollectionAddress {
 
 /** NewCorrection */
 export interface NewCorrection {
+  /**
+   * Corrects Last Handoff
+   * Send true when the newest hand-off on record is itself wrong. Only then may `happened_at` be before it.
+   * @default false
+   */
+  corrects_last_handoff?: boolean;
   /**
    * Evidence
    * What you saw or heard, and from whom. No codes.
@@ -3508,6 +3599,20 @@ export interface NextTermsItem {
   proposed_by: string;
 }
 
+/** NotAsked */
+export interface NotAsked {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+}
+
 /** NoteView */
 export interface NoteView {
   /** By Name */
@@ -3619,6 +3724,21 @@ export interface NumberChangeList {
    * Newest first, at most 50.
    */
   items: NumberChangeItem[];
+}
+
+/** ObjectionView */
+export interface ObjectionView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Correction Id
+   * @format uuid
+   */
+  correction_id: string;
+  objection: ExceptionStatus;
 }
 
 /** OccupancyView */
@@ -3793,6 +3913,34 @@ export interface OrganisationView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/** OurWordView */
+export interface OurWordView {
+  /** Denied At */
+  denied_at: string | null;
+  /**
+   * Found
+   * What came out, once somebody has looked at it.
+   */
+  found:
+    | "record_found"
+    | "taker_described"
+    | "found_elsewhere"
+    | "our_mistake"
+    | "not_found"
+    | null;
+  /**
+   * Object Until
+   * By when they can say that they never got it.
+   * @format date-time
+   */
+  object_until: string;
+  /**
+   * Written At
+   * @format date-time
+   */
+  written_at: string;
 }
 
 /** Pairing */
@@ -4040,6 +4188,21 @@ export interface ParcelView {
   refused_at: string | null;
   /** Refused Goods Version */
   refused_goods_version: number | null;
+  /**
+   * Return Asked By
+   * Who asked for the way back. Empty when nobody did, as after a refusal.
+   */
+  return_asked_by: "SELLER" | "OUR_STAFF" | null;
+  /**
+   * Return Staff Reason
+   * Why our own staff sent it back. After `SELLER_ASKED` a seller who did not ask says so with `POST /parcels/{parcel_id}/return/not-asked`.
+   */
+  return_staff_reason:
+    | "SELLER_ASKED"
+    | "SELLER_NOT_REACHED"
+    | "PLACE_CLOSES"
+    | "NOT_DELIVERABLE"
+    | null;
   /** Returned At */
   returned_at: string | null;
   /**
@@ -4788,6 +4951,68 @@ export interface PutDown {
   version: number;
 }
 
+/** PutDownPage */
+export interface PutDownPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: PutDownView[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/**
+ * PutDownView
+ * `objection` is empty while nobody said that this is wrong. `resolved` means that somebody
+ * who had no part in it has looked at it.
+ */
+export interface PutDownView {
+  /** What came out, once somebody has looked at it. */
+  answer: Answer | null;
+  /**
+   * Applied At
+   * @format date-time
+   */
+  applied_at: string;
+  /**
+   * Happened At
+   * @format date-time
+   */
+  happened_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  objection: ExceptionStatus | null;
+  /**
+   * Parcel Ends In
+   * The last five digits of its number, to hold against a label.
+   */
+  parcel_ends_in: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /**
+   * To Id
+   * @format uuid
+   */
+  to_id: string;
+  /** To Kind */
+  to_kind:
+    | "SELLER"
+    | "RIDER"
+    | "LOCATION"
+    | "COMPARTMENT"
+    | "RECIPIENT"
+    | "OPERATOR";
+}
+
 /** QuoteView */
 export interface QuoteView {
   /**
@@ -5214,7 +5439,20 @@ export interface ReportedEventView {
   /** Facts */
   facts: Record<string, any> | null;
   /** Flags */
-  flags: string[];
+  flags: (
+    | "FLAG_DEVICE"
+    | "CLOCK_SUSPECT"
+    | "CONFIRMS_PAIR"
+    | "UNCONFIRMED"
+    | "KNOWN_RISK"
+    | "AFTER_GAP"
+    | "STATED_TIME_SUSPECT"
+    | "CLAIM_NOT_COUNTED"
+    | "VISIT_NOT_COUNTED"
+    | "REFUSAL_NOT_COUNTED"
+    | "AFTER_CANCEL"
+    | "AS_CORRECTED"
+  )[];
   /**
    * Id
    * @format uuid
@@ -5236,8 +5474,7 @@ export interface ReportedEventView {
   received_at: string;
   /** Sequence */
   sequence: number | null;
-  /** State */
-  state: string;
+  state: AppliedState;
 }
 
 /** RequestVersion */
@@ -5257,6 +5494,8 @@ export interface ResendRequest {
 
 /** Resolution */
 export interface Resolution {
+  /** For an objection, with `noted`: what whoever objected is told, by SMS and on their page. `our_mistake` and `found_elsewhere` are refused with `record_unchanged` until the record says so as well. */
+  answer?: Answer | null;
   /**
    * Approval Id
    * For a hand-over without a code that was checked: the approval of this exception.
@@ -7148,6 +7387,38 @@ export namespace AccessGrants {
 
 export namespace Account {
   /**
+   * @description For a rider, or somebody who works at a shop or for a seller: the parcels that our staff wrote down as theirs, newest first.
+   * @tags custody
+   * @name ReadWhatWasPutDownToMeAccountCorrectionsGet
+   * @summary Read What Was Put Down To Me
+   * @request GET:/account/corrections
+   * @secure
+   */
+  export namespace ReadWhatWasPutDownToMeAccountCorrectionsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PutDownPage;
+  }
+
+  /**
    * No description
    * @tags account
    * @name ReadEmergencyContactAccountEmergencyContactGet
@@ -7728,6 +7999,41 @@ export namespace CustodyCorrections {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = CorrectionView;
+  }
+
+  /**
+   * @description For whoever is written down as having the parcel. Somebody who had no part in the correction looks at it, and until then nobody is charged for the parcel. Refused with `already_said` the second time.
+   * @tags custody
+   * @name SayItWasNeverWithMeCustodyCorrectionsCorrectionIdObjectionPost
+   * @summary Say It Was Never With Me
+   * @request POST:/custody-corrections/{correction_id}/objection
+   * @secure
+   */
+  export namespace SayItWasNeverWithMeCustodyCorrectionsCorrectionIdObjectionPost {
+    export type RequestParams = {
+      /**
+       * Correction Id
+       * @format uuid
+       */
+      correctionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ObjectionView;
   }
 }
 
@@ -9572,6 +9878,30 @@ export namespace MyParcel {
   }
 
   /**
+   * @description For `our_word`. Number and digits are enough to say it, because a person looks before anything changes. 409 `not_by_our_word`, `already_said`, `too_late_to_object`.
+   * @tags my-parcel
+   * @name INeverGotItMyParcelNotReceivedPost
+   * @summary I Never Got It
+   * @request POST:/my-parcel/not-received
+   * @secure
+   */
+  export namespace INeverGotItMyParcelNotReceivedPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
+  }
+
+  /**
    * @description Somebody else asked for the code of this parcel to go to another phone. Number and digits are enough to stop it, and then a person looks at it. 409 `no_number_change`.
    * @tags my-parcel
    * @name ThisWasNotMeMyParcelNumberChangeStopPost
@@ -10395,6 +10725,41 @@ export namespace Parcels {
   }
 
   /**
+   * @description For a recipient who calls: we wrote down that they have the parcel, and they do not. It changes nothing but that somebody without a part in it looks. It is never too late to call, though claims may have ended. 409 `not_by_our_word`, `already_said`.
+   * @tags custody
+   * @name RecipientCallsAndNeverGotItParcelsParcelIdNotReceivedPost
+   * @summary Recipient Calls And Never Got It
+   * @request POST:/parcels/{parcel_id}/not-received
+   * @secure
+   */
+  export namespace RecipientCallsAndNeverGotItParcelsParcelIdNotReceivedPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DenialByCall;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = DeniedView;
+  }
+
+  /**
    * @description Takes the place at the pickup point or locker again after its reservation ran out. Harmless while it is still kept. Refused with `no_capacity` when the place is full.
    * @tags parcels
    * @name KeepPlaceParcelsParcelIdPlacePost
@@ -10621,6 +10986,41 @@ export namespace Parcels {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ParcelStanding;
+  }
+
+  /**
+   * @description For the seller of a parcel that our staff sent back with `SELLER_ASKED`. Somebody else of support looks at it. Refused with `nobody_said_so` when that is not what was written, and with `already_said` the second time.
+   * @tags parcels
+   * @name SayThatNobodyAskedParcelsParcelIdReturnNotAskedPost
+   * @summary Say That Nobody Asked
+   * @request POST:/parcels/{parcel_id}/return/not-asked
+   * @secure
+   */
+  export namespace SayThatNobodyAskedParcelsParcelIdReturnNotAskedPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = NotAsked;
   }
 
   /**

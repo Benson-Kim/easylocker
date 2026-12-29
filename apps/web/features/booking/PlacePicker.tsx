@@ -12,6 +12,7 @@ import { PartFailed } from "../../components/PartFailed";
 import { ProblemText } from "../../components/ProblemText";
 import { formatSides, formatWeight } from "../../lib/format/parcel";
 import { openingHoursLines } from "../../lib/format/openingHours";
+import { placeLine } from "../../lib/format/place";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { MessageKey } from "../../lib/i18n/translate";
 import styles from "./Booking.module.css";
@@ -32,7 +33,7 @@ function PlaceWords({ place, isTooBig, showsFit }: PlaceWordsProps) {
   return (
     <span className={styles.optionWords}>
       <span className={styles.optionTitle}>{place.name}</span>
-      <span>{[place.area, place.address, place.landmark].filter(Boolean).join(", ")}</span>
+      <span>{placeLine(place.area, place.address, place.landmark)}</span>
       {hours.map((line) => (
         <span key={line.days} className={styles.quiet}>
           {t("hours.line", { ...line })}

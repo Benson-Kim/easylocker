@@ -1,5 +1,17 @@
+import type { callsEn } from "./calls.en";
 import type { demoEn } from "./demo.en";
+import type { demoStaffEn } from "./demoStaff.en";
 import { sellerEn } from "./seller.en";
+import type { invitedEn } from "./invited.en";
+import type { correctionsEn } from "./corrections.en";
+import type { deviceWordsEn } from "./deviceWords.en";
+import type { holdersEn } from "./holders.en";
+import type { objectionEn } from "./objection.en";
+import type { withMeEn } from "./withMe.en";
+import type { peopleEn } from "./people.en";
+import type { placeWordsEn } from "./placeWords.en";
+import type { settingNamesEn } from "./settingNames.en";
+import type { staffEn } from "./staff.en";
 
 export const en = {
   "app.name": "EasyLocker",
@@ -27,12 +39,22 @@ export const en = {
   "nav.invoices": "Invoices",
   "nav.statements": "Statements",
   "nav.contracts": "Contracts and rates",
-  "nav.users": "Users",
+  "nav.users": "People",
   "nav.compliance": "Compliance",
   "nav.audit": "Audit log",
   "nav.settings": "Settings",
+  "nav.approvals": "Approvals",
+  "nav.sellers": "Sellers",
+  "nav.devices": "Devices",
+  "nav.find": "Find a parcel",
+  "nav.waiting.one": "{count} waits for you",
+  "nav.waiting.other": "{count} wait for you",
+  "nav.waitingMany": "{count} or more wait for you",
+  "nav.nothing.title": "There is nothing for you to open yet",
+  "nav.nothing.body":
+    "The pages for your work are still being built. Ask a system administrator if you expected something here.",
 
-  "role.system_admin": "Admin",
+  "role.system_admin": "Administrator",
   "role.operations": "Operations",
   "role.support": "Support",
   "role.finance": "Finance",
@@ -315,6 +337,17 @@ export const en = {
 
   "error.unreachable.title": "We could not reach our system",
   "error.unreachable.body": "Check your network, then try again. Nothing has changed.",
+  "phone.show": "Show the number",
+  "phone.hide": "Hide the number",
+  "phone.hidden": "Hidden",
+  "error.manyParcels.title": "You have seen as many recipients as one person may for now",
+  "error.manyParcels.body":
+    "Each name in a list, each parcel you open and each number you look at counts. Your colleagues know. If somebody is waiting, ask a colleague to look for you. What you already have open still works.",
+  "error.tooMany.title": "Too many requests in a short time",
+  "error.tooMany.body": "Nothing is lost.",
+  "error.wait.until": "You can go on at {time}.",
+  "error.wait.untilDay": "You can go on on {date} at {time}.",
+  "error.wait.over": "You can go on now.",
   "error.noPermission.title": "You cannot see this",
   "error.noPermission.body":
     "Your account does not include this. Ask an administrator of your organisation to add it for you.",
@@ -333,6 +366,7 @@ export const en = {
   "service.NEXT_DAY": "Next day",
   "service.STANDARD": "Standard",
 
+  "hours.allDay": "All day",
   "hours.line": "{days}: {hours}",
 
   "price.line.collect": "Collection from you",
@@ -351,16 +385,21 @@ export const en = {
   "session.noOrganisation.title": "You are not in an organisation yet",
   "session.noOrganisation.body":
     "Ask an administrator of your organisation to invite you with this phone number or email.",
-  "session.noOrganisation.invited":
-    "You have an invitation. Open the message you received to accept it.",
+  "session.noOrganisation.invited": "You are invited.",
   "session.switchFailed.title": "We could not change the organisation",
   "session.signOutFailed.title": "We could not sign you out",
   "session.changeFailed.body": "Nothing has changed. Check your network, then try again.",
 
+  "home.nothing.title": "There is no page for your role yet",
+  "home.nothing.body":
+    "Money and reports are still being built. If you should see something else, ask whoever gave you this role.",
   "notReady.title": "{page} is not ready yet",
   "notReady.body": "This page is still being built.",
 
   "signIn.title": "Sign in",
+  "signIn.kept.title": "What you were typing is kept",
+  "signIn.kept.body":
+    "It comes back once you have signed in. If someone else signs in here, it is removed.",
   "signIn.method": "How to sign in",
   "signIn.method.password": "Email and password",
   "signIn.method.phone": "Phone and code",
@@ -454,6 +493,7 @@ export const en = {
   "parcel.payOnDelivery.none": "The recipient pays nothing.",
   "parcel.timeline": "Where it has been",
   "parcel.timeline.unconfirmed": "Unconfirmed. Only one side has reported this hand-off.",
+  "parcel.timeline.corrected": "Corrected later: two people of our support wrote this down.",
   "parcel.timeline.onPaper": "Signed for on paper.",
   "parcel.timeline.earlier": "There are earlier hand-offs that are not shown here.",
   "parcel.handoff": "From {from} to {to}",
@@ -520,6 +560,34 @@ export const en = {
   "return.confirm": "Bring it back",
   "return.done.title": "The return is planned",
   "return.done.body": "You can follow it on this page until it is back with you.",
+  "askedBack.follow": "The history on this page shows how far it is.",
+  "askedBack.SELLER": "Your shop asked for this parcel back",
+  "askedBack.SELLER_ASKED": "It comes back to you, because your shop asked for it",
+  "askedBack.SELLER_ASKED.body":
+    "That is what one of our staff wrote down. If nobody of your shop asked for it, tell us.",
+  "askedBack.SELLER_NOT_REACHED": "It comes back to you, because we could not reach you",
+  "askedBack.PLACE_CLOSES": "It comes back to you, because the place closes",
+  "askedBack.NOT_DELIVERABLE": "It comes back to you, because it cannot be delivered",
+  "askedBack.OUR_STAFF": "It comes back to you. Our staff decided that",
+  "byOurWord.title": "Our staff wrote down that you have this parcel back",
+  "byOurWord.body":
+    "No device recorded it. If you never got it, tell us. Somebody who had no part in it looks at that.",
+  "byOurWord.open": "I never got it",
+  "deny.open": "Nobody of us asked for that",
+  "deny.title": "Did nobody of your shop ask for this parcel back?",
+  "deny.consequence":
+    "Somebody of ours who had no part in it looks at who sent it back, and why. Ask your colleagues first. The parcel goes on back to you meanwhile. You can say this once.",
+  "deny.keep": "I ask my colleagues first",
+  "deny.confirm": "Nobody asked for it",
+  "deny.done.title": "You told us that nobody asked for it",
+  "deny.done.body": "Somebody of ours who had no part in it looks at this.",
+  "parcel.action.payBack.title": "The recipient has paid you {amount}",
+  "parcel.action.payBack.title.plain": "The recipient has paid you",
+  "parcel.action.payBack.body":
+    "We never had this money, so only you can send it back. It stands as owed to the recipient until then.",
+  "parcel.action.payBack.confirm": "I will send it back. Go on",
+  "parcel.action.alreadySaid.title": "Your shop told us already",
+  "parcel.action.alreadySaid.body": "Somebody of ours looks at it. Nothing else is needed.",
 
   "book.title": "Book a parcel",
   "book.step": "Step {step} of {total}",
@@ -757,6 +825,20 @@ export const en = {
 } as const;
 
 type OwnKey = keyof typeof en;
-/** The demo adds its own words when it is opened. Only its pages may use them. */
-export type MessageKey = OwnKey | keyof typeof demoEn;
+/** The demo and the staff pages add their own words when they are opened. Only they may use them. */
+export type MessageKey =
+  | OwnKey
+  | keyof typeof callsEn
+  | keyof typeof demoEn
+  | keyof typeof placeWordsEn
+  | keyof typeof settingNamesEn
+  | keyof typeof staffEn
+  | keyof typeof correctionsEn
+  | keyof typeof holdersEn
+  | keyof typeof withMeEn
+  | keyof typeof deviceWordsEn
+  | keyof typeof objectionEn
+  | keyof typeof peopleEn
+  | keyof typeof invitedEn
+  | keyof typeof demoStaffEn;
 export type Messages = Record<OwnKey, string>;

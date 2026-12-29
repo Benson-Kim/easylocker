@@ -13,7 +13,7 @@ const rider = party("RIDER", { organisation: "Mwendo Carriers" });
 const at = (place: string) => party("LOCATION", { place });
 
 function handoff(
-  movement: string,
+  movement: Handoff["movement"],
   from: Party,
   to: Party,
   occurredAt: number,
@@ -28,6 +28,8 @@ function handoff(
     recordedAt,
     isUnconfirmed: false,
     isOnPaper: false,
+    isCorrection: false,
+    correctionId: null,
     ...more,
   };
 }
@@ -87,6 +89,7 @@ export const inLocker: ParcelDetails = {
   canCancel: false,
   refundOnCancel: null,
   canRequestReturn: true,
+  askedBack: null,
   needsContentsCheck: false,
   isDroppedOff: false,
   collectedFrom: "River Road",

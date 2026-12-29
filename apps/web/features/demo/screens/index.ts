@@ -14,6 +14,24 @@ import { registrationScreen } from "./registration";
 import { registrationStatusScreen } from "./registrationStatus";
 import { returnsScreen } from "./returns";
 import { signInScreen } from "./signIn";
+import { approvalScreen, approvalsScreen } from "../staff/approvals";
+import { dashboardScreen } from "../staff/dashboard";
+import { deviceScreen, devicesScreen } from "../staff/devices";
+import { findScreen, staffParcelScreen } from "../staff/parcels";
+import {
+  placeAddScreen,
+  placeHoursScreen,
+  placeScreen,
+  placesScreen,
+  placeTermsScreen,
+} from "../staff/places";
+import { problemScreen, problemsScreen } from "../staff/problems";
+import { sellerScreen, sellersScreen } from "../staff/sellers";
+import { noticesScreen } from "../staff/notices";
+import { withMeScreen } from "../staff/withMe";
+import { correctHolderScreen, giveToRiderScreen } from "../staff/holders";
+import { askRoleScreen, peopleScreen, personScreen } from "../staff/people";
+import { settingScreen, settingsScreen } from "../staff/settings";
 import type { DemoScreen, DemoState } from "./types";
 
 export const demoScreens = {
@@ -33,6 +51,31 @@ export const demoScreens = {
   C7: notificationsScreen,
   D3: payOnDeliveryScreen,
   E1: organisationScreen,
+  problems: problemsScreen,
+  problem: problemScreen,
+  find: findScreen,
+  staffParcel: staffParcelScreen,
+  approvals: approvalsScreen,
+  approval: approvalScreen,
+  dashboard: dashboardScreen,
+  sellers: sellersScreen,
+  seller: sellerScreen,
+  places: placesScreen,
+  place: placeScreen,
+  placeHours: placeHoursScreen,
+  placeTerms: placeTermsScreen,
+  placeAdd: placeAddScreen,
+  devices: devicesScreen,
+  device: deviceScreen,
+  settings: settingsScreen,
+  setting: settingScreen,
+  correctHolder: correctHolderScreen,
+  giveToRider: giveToRiderScreen,
+  people: peopleScreen,
+  person: personScreen,
+  askRole: askRoleScreen,
+  notices: noticesScreen,
+  withMe: withMeScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;
@@ -53,9 +96,39 @@ interface Target {
   state?: string;
   /** The same address means another page to people who are not sellers. */
   isSellersOnly?: true;
+  /** Our own staff have a page of their own at an address that sellers use too. */
+  isStaffOnly?: true;
 }
 
 const addresses: readonly (readonly [RegExp, Target])[] = [
+  [/^\/problems$/, { id: "problems" }],
+  [/^\/find$/, { id: "find" }],
+  [/^\/places$/, { id: "places" }],
+  [/^\/places\/new$/, { id: "placeAdd" }],
+  [/^\/places\/[^/]+\/hours$/, { id: "placeHours" }],
+  [/^\/places\/[^/]+\/terms$/, { id: "placeTerms" }],
+  [/^\/places\/[^/]+$/, { id: "place" }],
+  [/^\/devices$/, { id: "devices" }],
+  [/^\/devices\/[^/]+$/, { id: "device" }],
+  [/^\/settings$/, { id: "settings" }],
+  [/^\/settings\/[^/]+$/, { id: "setting" }],
+  [/^\/notices$/, { id: "notices" }],
+  [/^\/users$/, { id: "people" }],
+  [/^\/users\/new$/, { id: "askRole" }],
+  [/^\/users\/[^/]+\/role$/, { id: "askRole", state: "changeRole" }],
+  [/^\/users\/[^/]+$/, { id: "person" }],
+  [/^\/sellers$/, { id: "sellers" }],
+  [/^\/sellers\/[^/]+$/, { id: "seller" }],
+  [/^\/dashboard$/, { id: "dashboard" }],
+  [/^\/parcels\/[^/]+\/correct$/, { id: "correctHolder", isStaffOnly: true }],
+  [/^\/parcels\/[^/]+\/rider$/, { id: "giveToRider", isStaffOnly: true }],
+  [/^\/parcels\/[^/]+$/, { id: "staffParcel", isStaffOnly: true }],
+  [/^\/approvals$/, { id: "approvals" }],
+  [/^\/approvals\/person\/[^/]+$/, { id: "approval", state: "forYouPerson" }],
+  [/^\/approvals\/setting\/[^/]+$/, { id: "approval", state: "forYouSetting" }],
+  [/^\/approvals\/opening\/[^/]+$/, { id: "approval", state: "forYouPlace" }],
+  [/^\/approvals\/[^/]+$/, { id: "approval" }],
+  [/^\/problems\/[^/]+$/, { id: "problem" }],
   [/^\/home$/, { id: "C1" }],
   [/^\/parcels$/, { id: "A2" }],
   [/^\/parcels\/[^/]+$/, { id: "A3" }],
@@ -78,7 +151,11 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
 ];
 
 /** The screen that answers an address of the app. Null when the demo has none for it. */
-export function screenAt(path: string): Target | null {
+export function screenAt(path: string, isStaff = false): Target | null {
   const [address = ""] = path.split("?");
-  return addresses.find(([pattern]) => pattern.test(address))?.[1] ?? null;
+  return (
+    addresses.find(
+      ([pattern, target]) => pattern.test(address) && (isStaff || !target.isStaffOnly),
+    )?.[1] ?? null
+  );
 }

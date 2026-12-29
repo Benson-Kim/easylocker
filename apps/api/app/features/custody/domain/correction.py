@@ -5,6 +5,7 @@ from types import MappingProxyType
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.features.custody.domain.our_word import DeliveredByOurWord
 from app.shared.errors import Conflict, StaleVersion, ValidationFailed
 from easylocker_rules import CustodyEvent, Holder
 from easylocker_rules.custody import HolderKind, MovementKind
@@ -16,8 +17,8 @@ CORRECTED_BETWEEN: Mapping[HolderKind, frozenset[HolderKind]] = MappingProxyType
         "LOCATION": frozenset({"SELLER", "RIDER", "LOCATION", "RECIPIENT"}),
     }
 )
-"""A delivery is not undone here. Goods in our own care change hands in their own way, and no locker
-is fitted yet."""
+"""A delivery is undone only when it stood on our word alone and its recipient denies it. Goods in
+our own care change hands in their own way, and no locker is fitted yet."""
 
 
 @dataclass
@@ -52,10 +53,13 @@ class Correction:
         now: datetime,
         *,
         recipient_agrees: bool,
+        undoes: DeliveredByOurWord | None = None,
     ) -> "Correction":
         if to_holder == from_holder:
             raise Conflict("The parcel is recorded there already.", code="holder_is_right")
-        if to_holder.kind not in CORRECTED_BETWEEN.get(from_holder.kind, ()):
+        if undoes is not None:
+            undoes.require_undoable(to_holder)
+        elif to_holder.kind not in CORRECTED_BETWEEN.get(from_holder.kind, ()):
             raise Conflict("This holder cannot be corrected here.", code="holder_not_correctable")
         if happened_at > now:
             raise ValidationFailed("That is in the future.", code="time_in_the_future")
@@ -78,7 +82,13 @@ class Correction:
         )
 
     @property
+    def undoes_a_delivery(self) -> bool:
+        return self.from_holder.kind == "RECIPIENT"
+
+    @property
     def movement(self) -> MovementKind:
+        if self.undoes_a_delivery:
+            return "PUT_BACK"
         if self.from_holder.kind == "SELLER":
             return "COLLECT"
         if self.to_holder.kind == "RECIPIENT":
@@ -98,19 +108,26 @@ class Correction:
             occurred_at_ms=int(self.happened_at.timestamp() * 1000),
         )
 
-    def apply(self, expected_version: int, holder: Holder, by: UUID, now: datetime) -> None:
+    def apply(
+        self, expected_version: int, holder: Holder, by: UUID, now: datetime, *, moved_on: bool
+    ) -> None:
+        """moved_on: it changed hands after this was written, even if it came back."""
         if self.version != expected_version:
             raise StaleVersion
         if self.applied_at is not None:
             raise Conflict("This correction was already made.", code="already_corrected")
-        if holder != self.from_holder:
+        if moved_on or holder != self.from_holder:
             raise Conflict(
-                "The parcel is with someone else now. Look again, and write a new correction.",
+                "The parcel changed hands after this was written. Look again, and write a new one.",
                 code="holder_moved_on",
             )
         self.applied_at, self.applied_by = now, by
         self.version += 1
         self.updated_at = now
+
+    def agrees_with(self, report: CustodyEvent) -> bool:
+        """The same two sides. A person gives the time as well as they can, so that may differ."""
+        return (report.from_holder, report.to_holder) == (self.from_holder, self.to_holder)
 
     def snapshot(self) -> dict[str, Any]:
         """What was typed stays on the record."""

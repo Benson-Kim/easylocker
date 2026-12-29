@@ -13,12 +13,12 @@ from app.features.identity.queries import phones_of_people, staff_hold, works_wi
 from app.features.messages.domain.message import MessageStatus
 from app.features.messages.queries import what_became_of
 from app.features.messages.wiring import quiet_hours
-from app.features.number_changes.domain.waking_time import waking_time_from
 from app.features.number_changes.ports import ChangingParcel, Heard
 from app.features.parcels.domain.transitions import ALLOWED_STATES
 from app.features.parcels.wiring import give_another_phone, held_for_its_number
 from app.features.settings.queries import RECIPIENTS_NUMBER_WAIT_MINUTES, SqlSettingValues
 from app.partners.messages import heard_late, number_will_change_key
+from app.shared.open_hours import open_time_from
 from app.shared.scope import Scope
 from app.shared.uow import UnitOfWork
 
@@ -99,6 +99,4 @@ class WaitOfNumbers:
     def until(self, now: datetime) -> datetime:
         minutes = SqlSettingValues(self._session).value(RECIPIENTS_NUMBER_WAIT_MINUTES, now)
         quiet = quiet_hours(self._session, now)
-        return waking_time_from(
-            now, minutes, wakes=quiet.ends, sleeps=quiet.starts, zone=quiet.zone
-        )
+        return open_time_from(now, minutes, opens=quiet.ends, closes=quiet.starts, zone=quiet.zone)

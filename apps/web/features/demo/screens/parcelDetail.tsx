@@ -16,6 +16,8 @@ const states = {
   booked: { label: "demo.state.booked" },
   cancelAsk: { label: "demo.state.cancelAsk" },
   returnAsk: { label: "demo.state.returnAsk" },
+  comesBack: { label: "demo.state.comesBack" },
+  denyAsk: { label: "demo.state.denyAsk" },
   unconfirmed: { label: "demo.state.unconfirmed" },
   claimed: { label: "demo.state.claimed" },
   edited: { label: "demo.state.edited" },
@@ -37,6 +39,10 @@ function sampleFor(state: State) {
   if (CAN_CANCEL.includes(state)) return booked;
   if (state === "unconfirmed") return unconfirmed;
   if (state === "claimed") return claimed;
+  if (state === "comesBack" || state === "denyAsk") {
+    const askedBack = { by: "OUR_STAFF", staffReason: "SELLER_ASKED" } as const;
+    return { ...inLocker, status: "RETURNING", canRequestReturn: false, askedBack } as const;
+  }
   if (state === "cancelled") return cancelled;
   return state === "stale" ? { ...inLocker, asOf: DEMO_NOW - 3 * HOUR } : inLocker;
 }
@@ -64,6 +70,7 @@ function sampleParcel(state: State): ParcelDetailPort {
       await write();
       parcel = { ...parcel, status: "RETURNING", canRequestReturn: false };
     },
+    denyAsking: write,
     keepPlace: async () => {
       await write();
       return { keptUntil: DEMO_NOW + 24 * HOUR };
@@ -71,7 +78,13 @@ function sampleParcel(state: State): ParcelDetailPort {
   };
 }
 
-const ASKS = ["cancelAsk", "edited", "unknown"];
+const asked: Partial<Record<State, "cancel" | "return" | "deny">> = {
+  cancelAsk: "cancel",
+  edited: "cancel",
+  unknown: "cancel",
+  returnAsk: "return",
+  denyAsk: "deny",
+};
 
 function Screen({ state, session, online }: DemoScreenProps<State>) {
   const port = useMemo(() => sampleParcel(state), [state]);
@@ -88,7 +101,8 @@ function Screen({ state, session, online }: DemoScreenProps<State>) {
       }}
       canKeepPlace={canOpen("book", currentOrganisation(session).permissions)}
       promisesRefund
-      startsAsking={ASKS.includes(state) ? "cancel" : state === "returnAsk" ? "return" : null}
+      canDeny
+      startsAsking={asked[state] ?? null}
     />
   );
 }

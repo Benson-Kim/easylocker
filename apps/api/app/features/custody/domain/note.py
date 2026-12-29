@@ -7,6 +7,8 @@ from uuid import UUID
 class NoteKind(str, Enum):
     HANDED_OVER = "handed_over"
     PUT_DOWN = "put_down"
+    SAID = "said"
+    """What somebody told us on the phone."""
 
 
 @dataclass(frozen=True)

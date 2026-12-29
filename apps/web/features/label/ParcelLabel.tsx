@@ -41,7 +41,6 @@ export function ParcelLabel({ words, paper, ref }: ParcelLabelProps) {
       <p className={styles.code}>{words.code}</p>
       <div className={styles.words}>
         <p className={styles.strong}>{words.recipient}</p>
-        <p>{words.phone}</p>
       </div>
       <div>
         <p className={styles.strong}>{words.kind}</p>

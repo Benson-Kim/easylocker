@@ -12,12 +12,17 @@ from app.features.custody.commands.support import CloseGap, ResolveException, Su
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
 from app.features.custody.domain.log import Ambiguous, Entry, to_ms
 from app.features.custody.domain.note import NoteKind
+from app.features.custody.domain.objection import Answer
+from app.features.custody.domain.our_word import Said
+from app.features.custody.domain.outcome import AppliedState, ServerFlag
 from app.features.custody.queries import ExceptionFilter, ExceptionOrder
 from app.features.custody.wiring import (
     CustodyPartners,
     correcting,
     exception_queries,
     handing_over,
+    objecting,
+    put_down_to_me,
     support_commands,
     sync,
     whom_to_call,
@@ -26,7 +31,7 @@ from app.features.devices.commands import Purpose
 from app.features.devices.queries import DeviceSignatures
 from app.shared.access import Permission
 from app.shared.errors import Unauthenticated, ValidationFailed
-from app.shared.http.access import requires, signed_by_a_device
+from app.shared.http.access import for_anyone_signed_in, requires, signed_by_a_device
 from app.shared.http.dependencies import CurrentKernel, Paging, RawBody, RequestModel
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
@@ -41,6 +46,7 @@ from app.shared.ports import Subject
 from app.shared.request_context import Actor
 from app.shared.uow import UnitOfWork
 from easylocker_rules import Holder
+from easylocker_rules.custody import HolderKind
 
 router = APIRouter(tags=["custody"])
 
@@ -261,6 +267,7 @@ class ExceptionItem(BaseModel):
         description="Whom it is about: hear them, fetch what they have, or find them. What they"
         " have by the record is in `GET /parcels?held_by_rider=`."
     )
+    answer: Answer | None = Field(description="What whoever objected was told.")
     created_at: datetime
 
 
@@ -271,9 +278,9 @@ class ReportedEventView(BaseModel):
     device_id: UUID
     sequence: int | None
     kind: str | None
-    state: str
+    state: AppliedState
     reason: str | None
-    flags: list[str]
+    flags: list[ServerFlag]
     occurred_at: datetime | None = Field(description="The device's clock, which may be wrong.")
     received_at: datetime
     facts: dict[str, Any] | None
@@ -432,6 +439,12 @@ class Resolution(ExceptionStep):
         description="For a hand-over without a code that was checked: the approval of this"
         " exception.",
     )
+    answer: Answer | None = Field(
+        default=None,
+        description="For an objection, with `noted`: what whoever objected is told, by SMS and on"
+        " their page. `our_mistake` and `found_elsewhere` are refused with `record_unchanged`"
+        " until the record says so as well.",
+    )
 
 
 @router.post(
@@ -526,7 +539,7 @@ def resolve_exception(
     (`accept_hand_over`), else `approval_needed`. Goods that were put back are `resumed` or
     `sent_back`."""
     command = ResolveException(
-        exception_id, sent.version, sent.ruling, sent.resolution, sent.approval_id
+        exception_id, sent.version, sent.ruling, sent.resolution, sent.approval_id, sent.answer
     )
     return _decide(exception_id, writes, partners, lambda it: it.resolve(command))
 
@@ -568,6 +581,11 @@ class NewCorrection(RequestModel):
         default=False,
         description="Needed when the recipient has it: you asked them, and they said yes.",
     )
+    corrects_last_handoff: bool = Field(
+        default=False,
+        description="Send true when the newest hand-off on record is itself wrong. Only then may"
+        " `happened_at` be before it.",
+    )
 
 
 class CorrectionApplied(RequestModel):
@@ -581,9 +599,9 @@ class CorrectionView(ReadView):
     id: UUID
     version: int
     parcel_id: UUID
-    from_kind: str
+    from_kind: HolderKind
     from_id: UUID
-    to_kind: str
+    to_kind: HolderKind
     to_id: UUID
     happened_at: datetime
     evidence: str
@@ -593,6 +611,10 @@ class CorrectionView(ReadView):
     applied_at: datetime | None
     applied_by: UUID | None
     holders: list[NamedHolderView]
+    taker_has_no_device: bool = Field(
+        description="A warning: this rider has no work phone in use now, so they can neither show"
+        " a code nor record what they do with the parcel."
+    )
 
 
 @router.post(
@@ -609,6 +631,7 @@ def write_correction(sent: NewCorrection, writes: SignedInWrites, partners: Part
         sent.happened_at,
         sent.evidence,
         sent.recipient_agrees,
+        sent.corrects_last_handoff,
     )
     return writes.run(
         lambda uow: exception_queries(
@@ -682,4 +705,101 @@ def read_whom_to_call(exception_id: UUID, reads: SignedInReads, partners: Partne
     The person they named is for this and nothing else. Who read it is written down."""
     return reads.run_recorded(
         lambda uow: {"calls": whom_to_call(uow, partners, exception_id)}, view=CallsView
+    )
+
+
+class PutDownView(BaseModel):
+    """`objection` is empty while nobody said that this is wrong. `resolved` means that somebody
+    who had no part in it has looked at it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    parcel_id: UUID
+    parcel_ends_in: str = Field(
+        description="The last five digits of its number, to hold against a label."
+    )
+    to_kind: HolderKind
+    to_id: UUID
+    happened_at: datetime
+    applied_at: datetime
+    objection: ExceptionStatus | None
+    answer: Answer | None = Field(description="What came out, once somebody has looked at it.")
+
+
+class PutDownPage(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[PutDownView]
+    next_cursor: str | None
+
+
+class ObjectionView(ReadView):
+    correction_id: UUID
+    objection: ExceptionStatus
+
+
+@router.get(
+    "/account/corrections", response_model=PutDownPage, dependencies=[for_anyone_signed_in()]
+)
+def read_what_was_put_down_to_me(reads: SignedInReads, paging: Paging, partners: Partners) -> Any:
+    """For a rider, or somebody who works at a shop or for a seller: the parcels that our staff
+    wrote down as theirs, newest first."""
+    person_id = reads.context.actor.id
+    if person_id is None:
+        raise Unauthenticated
+    return reads.run(
+        lambda session: put_down_to_me(session, partners, person_id, paging), view=PutDownPage
+    )
+
+
+@router.post(
+    "/custody-corrections/{correction_id}/objection",
+    response_model=ObjectionView,
+    dependencies=[for_anyone_signed_in()],
+)
+def say_it_was_never_with_me(
+    correction_id: UUID, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """For whoever is written down as having the parcel. Somebody who had no part in the
+    correction looks at it, and until then nobody is charged for the parcel. Refused with
+    `already_said` the second time."""
+
+    def work(uow: UnitOfWork) -> Any:
+        objecting(uow, partners).never_had_it(correction_id)
+        return {"correction_id": correction_id, "objection": ExceptionStatus.OPEN}
+
+    return writes.run(
+        work,
+        permit=lambda uow: objecting(uow, partners).permit(correction_id),
+        view=ObjectionView,
+    )
+
+
+class DenialByCall(RequestModel):
+    note: Reason
+
+
+class DeniedView(ReadView):
+    parcel_id: UUID
+    objected_at: datetime
+
+
+@router.post("/parcels/{parcel_id}/not-received", response_model=DeniedView, dependencies=RESOLVES)
+def recipient_calls_and_never_got_it(
+    parcel_id: UUID, sent: DenialByCall, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """For a recipient who calls: we wrote down that they have the parcel, and they do not. It
+    changes nothing but that somebody without a part in it looks. It is never too late to call,
+    though claims may have ended. 409 `not_by_our_word`, `already_said`."""
+
+    def work(uow: UnitOfWork) -> Any:
+        support_commands(uow, partners).permit_resolving()
+        objecting(uow, partners).recipient_never_got_it(parcel_id, Said.BY_CALLING, sent.note)
+        return {"parcel_id": parcel_id, "objected_at": uow.context.now()}
+
+    return writes.run(
+        work,
+        permit=lambda uow: support_commands(uow, partners).permit_resolving(),
+        view=DeniedView,
     )

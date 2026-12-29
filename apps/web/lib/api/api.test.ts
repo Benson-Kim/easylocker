@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 
 import { createApiClient } from "./client";
-import { ApiFailure, describeFailure } from "./failure";
+import { ApiFailure, describeFailure, manyParcels } from "./failure";
 import { intentAfter, intentFor } from "./intent";
 import { readProblem, unreachable } from "./problem";
 
@@ -58,15 +58,29 @@ describe("telling failures apart", () => {
       .kind;
 
   test("by what the person can do", () => {
-    expect([401, 403, 404, 409, 500].map((status) => kindOf(status))).toEqual([
+    expect([401, 403, 404, 409, 429, 500].map((status) => kindOf(status))).toEqual([
       "signedOut",
       "noPermission",
       "notFound",
       "refused",
+      "tooMany",
       "broken",
     ]);
     expect(describeFailure(new ApiFailure(unreachable(), NOW), NOW).kind).toBe("unreachable");
     expect(describeFailure(new Error("bug"), NOW).kind).toBe("broken");
+  });
+
+  test("and says when somebody who opened too many parcels can go on", () => {
+    const failure = (code: string) =>
+      new ApiFailure(
+        { ...unreachable(), recognised: true, status: 429, code, retryAt: NOW + 9 },
+        NOW,
+      );
+    expect(describeFailure(failure("too_many_parcels"), NOW).wait).toEqual({
+      ...{ until: NOW + 9, isAboutParcels: true },
+    });
+    expect(manyParcels(failure("too_many_parcels"))).toEqual({ until: NOW + 9 });
+    expect(manyParcels(failure("rate_limited"))).toBeNull();
   });
 });
 

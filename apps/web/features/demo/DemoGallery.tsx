@@ -3,11 +3,11 @@
 import "./messages";
 
 import { Select } from "antd";
-import { type ReactNode, useId } from "react";
 
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { LANGUAGES } from "../../lib/i18n/translate";
 import { roleList } from "../../lib/navigation/roles";
+import { Control } from "./Control";
 import styles from "./Demo.module.css";
 import { DemoHeader } from "./DemoHeader";
 import { PERSON_IDS, sampleSession } from "./sampleData";
@@ -132,15 +132,5 @@ export function DemoGallery() {
         </div>
       </div>
     </main>
-  );
-}
-
-function Control({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId();
-  return (
-    <div className={styles.control}>
-      <label htmlFor={id}>{label}</label>
-      {children(id)}
-    </div>
   );
 }

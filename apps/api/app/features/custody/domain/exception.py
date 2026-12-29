@@ -4,6 +4,7 @@ from enum import Enum
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.features.custody.domain.objection import ANSWERS, Answer
 from app.shared.errors import Conflict, ValidationFailed
 
 
@@ -101,6 +102,8 @@ class CustodyException:
     resolved_at: datetime | None = None
     due_at: datetime | None = None
     person_id: UUID | None = None
+    answer: Answer | None = None
+    """What whoever objected is told."""
 
     @classmethod
     def open(cls, kind: ExceptionKind, now: datetime, **about: Any) -> "CustodyException":
@@ -146,7 +149,23 @@ class CustodyException:
             )
         if self.kind is ExceptionKind.SEQUENCE_GAP:
             raise Conflict("Close the gap instead.", code="close_the_gap")
+        if self.is_objection:
+            raise Conflict("Say what whoever objected is told.", code="answer_needed")
         self._end(ruling, resolution, person, now)
+
+    def answer_objection(
+        self, answer: Answer, resolution: str, person: UUID, now: datetime
+    ) -> None:
+        self._require_unresolved()
+        if answer not in ANSWERS.get(self.detail or "", ()):
+            raise ValidationFailed("This is no answer to it.", code="answer_does_not_fit")
+        self.answer = answer
+        self._end(Ruling.NOTED, resolution, person, now)
+
+    @property
+    def is_objection(self) -> bool:
+        """It names what our staff wrote down, and no event of a device."""
+        return self.detail in ANSWERS
 
     def is_neglected(self, now: datetime) -> bool:
         return (

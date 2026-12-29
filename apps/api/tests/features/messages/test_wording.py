@@ -53,6 +53,10 @@ LONGEST = {
     "wish": WISHES[Wish.OTHER_COLLECTOR],
     "goods": {"en": "food supplements", "sw": "bidhaa za usafi"},
     "reason": {"en": "they do not want it now", "sw": "hakitaki tena"},
+    "answer": {
+        "en": "nobody knows where it is. We look for it, and you pay nothing for it.",
+        "sw": "hakuna anayejua kiko wapi. Tunakitafuta, na hulipi chochote.",
+    },
 }
 EVERY = [(kind, language) for kind in Kind for language in Language]
 

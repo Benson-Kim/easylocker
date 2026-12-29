@@ -27,6 +27,8 @@ from app.features.custody.domain.exception import (
 )
 from app.features.custody.domain.log import Entry, StoredEvent
 from app.features.custody.domain.note import NoteKind
+from app.features.custody.domain.objection import Answer
+from app.features.custody.domain.our_word import DeliveredByOurWord, Said
 from app.features.custody.domain.outcome import AppliedState, EventOutcome
 from app.shared.database import APPEND_ONLY, Base, Created, Identified, Updated, one_of
 from app.shared.tenancy import Guarded
@@ -262,12 +264,45 @@ class TaskNoteRow(Identified, Created, Guarded, Base):
     to_person: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
 
 
+class DeliveredByOurWordRow(Identified, Versioned, Guarded, Updated, Base):
+    """A delivery that no device recorded, and until when the recipient can deny it."""
+
+    __tablename__ = "delivery_by_our_word"
+    __table_args__ = (
+        one_of("giver_kind", *HOLDERS, name="giver_kind"),
+        one_of("objected", *(said.value for said in Said), name="objected"),
+        CheckConstraint(
+            "(objected_at IS NULL) = (objected IS NULL)"
+            " AND (undone_at IS NULL OR objected_at IS NOT NULL)"
+            " AND object_until >= written_at",
+            name="in_order",
+        ),
+        Index(None, "parcel_id", "written_at"),
+        Index("uq_delivery_by_our_word_cause_id", "cause_id", unique=True),
+    )
+
+    parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))
+    cause_id: Mapped[UUID]
+    giver_kind: Mapped[str] = mapped_column(Text)
+    giver_id: Mapped[UUID]
+    people: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))
+    written_at: Mapped[datetime]
+    object_until: Mapped[datetime]
+    objected_at: Mapped[datetime | None]
+    objected: Mapped[str | None] = mapped_column(Text)
+    undone_at: Mapped[datetime | None]
+
+
 class CustodyExceptionRow(Identified, Versioned, Guarded, Updated, Base):
     __tablename__ = "custody_exception"
     __table_args__ = (
         one_of("kind", *(kind.value for kind in ExceptionKind), name="kind"),
         one_of("status", *(status.value for status in ExceptionStatus), name="status"),
         one_of("ruling", *(ruling.value for ruling in Ruling), name="ruling"),
+        one_of("answer", *(answer.value for answer in Answer), name="answer"),
+        CheckConstraint(
+            "answer IS NULL OR (status = 'resolved' AND kind = 'unconfirmed')", name="answered"
+        ),
         CheckConstraint(
             "num_nonnulls(ruling, resolution, resolved_at)"
             " = CASE status WHEN 'resolved' THEN 3 ELSE 0 END"
@@ -327,6 +362,7 @@ class CustodyExceptionRow(Identified, Versioned, Guarded, Updated, Base):
     resolved_at: Mapped[datetime | None]
     due_at: Mapped[datetime | None]
     person_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    answer: Mapped[str | None] = mapped_column(Text)
 
 
 class AccessLogRow(Identified, Guarded, Base):
@@ -419,6 +455,24 @@ def to_exception(row: CustodyExceptionRow) -> CustodyException:
         resolved_at=row.resolved_at,
         due_at=row.due_at,
         person_id=row.person_id,
+        answer=Answer(row.answer) if row.answer else None,
+    )
+
+
+def to_our_word(row: DeliveredByOurWordRow) -> DeliveredByOurWord:
+    return DeliveredByOurWord(
+        id=row.id,
+        parcel_id=row.parcel_id,
+        cause_id=row.cause_id,
+        giver=Holder(row.giver_kind, str(row.giver_id)),  # type: ignore[arg-type]
+        people=frozenset(row.people),
+        written_at=row.written_at,
+        object_until=row.object_until,
+        updated_at=row.updated_at,
+        version=row.version,
+        objected_at=row.objected_at,
+        objected=Said(row.objected) if row.objected else None,
+        undone_at=row.undone_at,
     )
 
 

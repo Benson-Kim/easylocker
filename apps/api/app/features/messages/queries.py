@@ -12,10 +12,12 @@ from app.features.messages.domain.kinds import (
     CODES,
     COLLECTION_CODES,
     FOR_THE_RECIPIENT,
+    HAS_TO_ARRIVE,
     NOBODYS_TASK,
     Kind,
 )
 from app.features.messages.domain.message import (
+    EARLIER,
     GIVEN_WHOLE,
     WARNED,
     AttemptStatus,
@@ -39,6 +41,7 @@ SHOWN_TO_A_RECIPIENT = 20
 QUICK = timedelta(minutes=10)
 """How soon a message has to be there to count as delivered in time."""
 _CODES = [kind.value for kind in CODES - {Kind.PHONE_CHECK}]
+_NEEDED = [*_CODES, *(kind.value for kind in HAS_TO_ARRIVE)]
 _RECIPIENTS = [kind.value for kind in FOR_THE_RECIPIENT]
 
 
@@ -263,7 +266,8 @@ def _sent_to(
 ) -> SentTo:
     """In words. Digits of a phone beside a parcel number are half of the key to its page."""
     if message.kind in _RECIPIENTS:
-        is_earlier = corrected_at is not None and attempt.started_at < corrected_at
+        was_before = corrected_at is not None and attempt.started_at < corrected_at
+        is_earlier = was_before or EARLIER in message.fields
         return SentTo.EARLIER_RECIPIENT if is_earlier else SentTo.RECIPIENT
     return SentTo.SELLER if message.seller_id else SentTo.PERSON
 
@@ -292,7 +296,7 @@ def sent_to_recipient(
     statement = (
         select(row.kind, sent.label("sent_at"))
         .join(attempt, attempt.message_id == row.id)
-        .where(row.kind.in_(_RECIPIENTS), left, _started_since(since))
+        .where(row.kind.in_(_RECIPIENTS), left, _to_them(row), _started_since(since))
         .group_by(row.id, row.kind)
         .order_by(sent.desc(), row.id)
         .limit(SHOWN_TO_A_RECIPIENT)
@@ -354,6 +358,11 @@ def _started_since(since: datetime | None) -> ColumnElement[bool]:
     return true() if since is None else MessageAttemptRow.started_at >= since
 
 
+def _to_them(row: type[MessageRow]) -> ColumnElement[bool]:
+    given: ColumnElement[bool] = row.fields.has_key(EARLIER)
+    return ~given
+
+
 def was_told(session: Session, parcel_id: UUID) -> bool:
     return bool(sent_to_recipient(session, parcel_id))
 
@@ -367,22 +376,25 @@ def what_became_of(session: Session, key: str) -> MessageStatus | None:
 
 def reached_nobody(session: Session, parcel_id: UUID) -> bool:
     """Whether a message about this parcel failed and nothing later reached the same person. A
-    code that nobody knows about counts as failed, any other text does not."""
+    code that nobody knows about counts as failed, and so does what they can only deny when they
+    read it. Any other text does not."""
     failed, later = MessageRow, aliased(MessageRow)
     lost = or_(
         failed.status == MessageStatus.NOT_DELIVERED.value,
-        and_(failed.status == MessageStatus.UNKNOWN.value, failed.kind.in_(_CODES)),
+        and_(failed.status == MessageStatus.UNKNOWN.value, failed.kind.in_(_NEEDED)),
     )
     made_up_for = within(
         select(later.id).where(
             later.status == MessageStatus.DELIVERED.value,
             later.person_id.is_not_distinct_from(failed.person_id),
             later.created_at >= failed.created_at,
+            _to_them(later),
         ),
         later,
         later.parcel_id == failed.parcel_id,
     )
     still_needed = and_(
+        _to_them(failed),
         failed.unsent.is_distinct_from(Unsent.NOT_NEEDED.value),
         failed.kind.not_in([kind.value for kind in NOBODYS_TASK]),
     )

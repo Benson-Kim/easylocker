@@ -2,6 +2,11 @@ import type { Language } from "../i18n/translate";
 
 const NO_BREAK_SPACE = "\u00a0";
 
+/** Text that is read as one thing, such as a date, never splits over two lines. */
+export function unbroken(text: string): string {
+  return text.replaceAll(" ", NO_BREAK_SPACE);
+}
+
 export interface Money {
   /** Whole minor units, as the API sends them. */
   minor: number;
@@ -48,7 +53,7 @@ export function createTimeFormat(language: Language, timeZone: string): TimeForm
   const day = new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" });
   return {
     time: (at) => time.format(at),
-    date: (at) => date.format(at),
+    date: (at) => unbroken(date.format(at)),
     isSameDay: (a, b) => day.format(a) === day.format(b),
   };
 }

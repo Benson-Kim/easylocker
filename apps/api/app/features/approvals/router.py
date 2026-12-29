@@ -90,8 +90,10 @@ def ask(sent: NewApproval, writes: SignedInWrites) -> Any:
     """The person who asks is the first of the two. Someone else has to approve it."""
     command = AskApproval(sent.kind, sent.subject_id, sent.reason)
     return writes.run(
-        lambda uow: _stored(uow, approval_commands(uow).ask(command).id, writes.names_of),
-        permit=lambda uow: approval_commands(uow).permit_ask(sent.kind),
+        lambda uow: _stored(
+            uow, approval_commands(uow, writes.is_own).ask(command).id, writes.names_of
+        ),
+        permit=lambda uow: approval_commands(uow, writes.is_own).permit_ask(sent.kind),
         view=ApprovalView,
         status_code=201,
     )
@@ -135,8 +137,10 @@ def approve(approval_id: UUID, sent: ApprovalVersion, writes: SignedInWrites) ->
     """Refused for the person who asked."""
     command = ApprovalDecision(approval_id, sent.version)
     return writes.run(
-        lambda uow: _stored(uow, approval_commands(uow).approve(command).id, writes.names_of),
-        permit=lambda uow: approval_commands(uow).permit_decide(approval_id),
+        lambda uow: _stored(
+            uow, approval_commands(uow, writes.is_own).approve(command).id, writes.names_of
+        ),
+        permit=lambda uow: approval_commands(uow, writes.is_own).permit_decide(approval_id),
         view=ApprovalView,
         latest=_latest(writes, approval_id),
     )
@@ -150,8 +154,10 @@ def approve(approval_id: UUID, sent: ApprovalVersion, writes: SignedInWrites) ->
 def decline(approval_id: UUID, sent: ApprovalVersion, writes: SignedInWrites) -> Any:
     command = ApprovalDecision(approval_id, sent.version)
     return writes.run(
-        lambda uow: _stored(uow, approval_commands(uow).decline(command).id, writes.names_of),
-        permit=lambda uow: approval_commands(uow).permit_decide(approval_id),
+        lambda uow: _stored(
+            uow, approval_commands(uow, writes.is_own).decline(command).id, writes.names_of
+        ),
+        permit=lambda uow: approval_commands(uow, writes.is_own).permit_decide(approval_id),
         view=ApprovalView,
         latest=_latest(writes, approval_id),
     )

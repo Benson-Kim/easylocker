@@ -8,6 +8,13 @@ export interface PolicyOptions {
   allowSameOriginFraming: boolean;
 }
 
+export interface HeaderOptions extends PolicyOptions {
+  /** A page for people with no account. It tells no other site, and no page of ours, where they were. */
+  isPublicParcelPage?: boolean;
+  /** The one page that may ask the phone where it is. */
+  mayAskPosition?: boolean;
+}
+
 /**
  * `style-src-attr` stays open because Ant and React render `style` attributes on the server and
  * an attribute cannot carry a nonce. Style elements and every script need one.
@@ -34,21 +41,26 @@ export function contentSecurityPolicy(options: PolicyOptions): string {
   return directives.join("; ");
 }
 
-export function securityHeaders(options: PolicyOptions): Record<string, string> {
+export function securityHeaders(options: HeaderOptions): Record<string, string> {
   return {
     "Content-Security-Policy": contentSecurityPolicy(options),
     "X-Frame-Options": options.allowSameOriginFraming ? "SAMEORIGIN" : "DENY",
     ...staticSecurityHeaders,
+    ...(options.isPublicParcelPage ? { "Referrer-Policy": "no-referrer" } : {}),
+    ...(options.mayAskPosition ? { "Permissions-Policy": permissions("(self)") } : {}),
     ...(options.isHttps
       ? { "Strict-Transport-Security": "max-age=63072000; includeSubDomains" }
       : {}),
   };
 }
 
+const permissions = (geolocation: string) =>
+  `camera=(), microphone=(), geolocation=${geolocation}, payment=()`;
+
 export const staticSecurityHeaders = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "Permissions-Policy": permissions("()"),
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
 } as const;

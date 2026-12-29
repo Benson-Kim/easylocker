@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { type SyncState, unsentCount } from "../../components/syncNotices";
+import type { PageId } from "../../lib/navigation/entries";
 import { menuFor } from "../../lib/navigation/menu";
 import {
   currentOrganisation,
@@ -25,9 +26,11 @@ export interface ShellOptions {
   actions: ShellActions;
   holdings: () => Holdings;
   initialDialog?: ShellDialog | null;
+  closedPages: readonly PageId[];
 }
 
-export function useShell({ session, sync, actions, holdings, initialDialog = null }: ShellOptions) {
+export function useShell(options: ShellOptions) {
+  const { session, sync, actions, holdings, initialDialog = null, closedPages } = options;
   const [dialog, setDialog] = useState<ShellDialog | null>(initialDialog);
   const dialogNow = useRef(dialog);
   const opener = useRef<HTMLElement | null>(null);
@@ -49,7 +52,10 @@ export function useShell({ session, sync, actions, holdings, initialDialog = nul
   }, []);
 
   const organisation = currentOrganisation(session);
-  const menu = useMemo(() => menuFor(organisation.permissions), [organisation.permissions]);
+  const menu = useMemo(
+    () => menuFor(organisation.permissions, closedPages),
+    [organisation.permissions, closedPages],
+  );
   const unsent = unsentCount(sync);
   const [held, setHeld] = useState<Holdings>(nothingHeld);
 

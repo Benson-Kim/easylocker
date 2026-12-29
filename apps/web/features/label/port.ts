@@ -4,7 +4,7 @@ import type { ParcelSize } from "@easylocker/rules";
 export interface LabelParcel {
   asOf: number;
   trackingNumber: string;
-  recipient: { name: string; phone: string };
+  recipient: { name: string };
   destination: { kind: "DOOR" | "POINT" | "LOCKER"; words: string };
   size: ParcelSize;
   /** False once somebody has taken the parcel. */

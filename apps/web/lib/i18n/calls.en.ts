@@ -1,0 +1,43 @@
+/** What the problem pages say about people who have to be called. */
+export const callsEn = {
+  "calls.first": "Call these first",
+  "calls.first.body": "They stand in the lists below too.",
+  "calls.by": "Call by {when}",
+  "calls.late": "Should have been called by {when}",
+  "calls.more": "There are more.",
+  "calls.unread":
+    "We could not read which calls cannot wait. This does not mean that there are none.",
+  "calls.about.person": "A person",
+  "calls.due": "Decide by {when}",
+  "calls.whom": "Whom to call, in this order",
+  "calls.show": "Show the numbers",
+  "calls.why": "Go on to the next until somebody has heard of the rider.",
+  "calls.willBeRecorded": "Showing them is put on record with your name.",
+  "calls.recorded": "On record: you looked at these numbers.",
+  "calls.failed": "We could not get the numbers. Press again to try.",
+  "calls.gone": "The rider was heard of, or a colleague settled this. Refresh the page.",
+  "calls.who.RIDER": "The rider",
+  "calls.who.NAMED_PERSON": "The person they named",
+  "calls.who.CARRIER": "Whom they ride for",
+  "calls.who.EMERGENCY": "Emergency services",
+  "calls.noNumber": "No number on record. Go on to the next.",
+  "calls.parcels": "What they have by our record",
+  "calls.parcels.show": "List their parcels",
+  "calls.parcels.count": "Every parcel in the list counts as one you have opened.",
+  "calls.parcels.none": "None by our record.",
+  "calls.parcels.more": "There are more than these.",
+  "problem.objection.holder.title": "They say that they never had this parcel",
+  "problem.objection.holder.question": "Who is right?",
+  "problem.objection.holder.help":
+    "Two of our staff wrote down that this person or shop has the parcel. They say that they never had it. Nobody takes money from them for it until you have looked.",
+  "problem.objection.seller.title": "The seller says that they never asked for this back",
+  "problem.objection.seller.question": "Why did it go back?",
+  "problem.objection.seller.help":
+    "One of our staff sent the parcel back and wrote that its seller had asked. The seller says that nobody of theirs did.",
+  "problem.objection.part": "You had a part in this, so somebody else has to look at it.",
+  "problem.unlike.to": "A correction names somebody else as the one who got it",
+  "problem.unlike.from": "A correction says that somebody else had it",
+  "problem.unlike.body":
+    "Two of our staff wrote down who has this parcel before this record came. The two do not agree. Ask both sides before you decide which one counts.",
+  "calls.parcels.failed": "We could not get the list. Press again to try.",
+} as const;

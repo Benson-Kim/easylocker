@@ -3,8 +3,10 @@ import { cleanup, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { ApiClient } from "../../lib/api/client";
 import { createTranslator } from "../../lib/i18n/translate";
 import { button, lost, press, refused, setScreen, showPage } from "../../lib/testing/page";
+import { labelAdapter } from "./adapter";
 import { Label } from "./Label";
 import { labelWords } from "./model";
 import type { LabelParcel, LabelPort } from "./port";
@@ -18,7 +20,7 @@ vi.mock("next/navigation", () => ({
 const parcel = (more: Partial<LabelParcel> = {}): LabelParcel => ({
   asOf: Date.now(),
   trackingNumber: "4821709355128",
-  recipient: { name: "Achieng Odhiambo", phone: "+254712000419" },
+  recipient: { name: "Achieng Odhiambo" },
   destination: { kind: "LOCKER", words: "Kisumu Mega Plaza, Kisumu" },
   size: { lengthMm: 300, widthMm: 200, heightMm: 150, weightG: 2_500 },
   isWithSeller: true,
@@ -37,11 +39,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("a label gives away neither the phone number nor the four digits typed with a code", () => {
-  const words = labelWords(parcel(), createTranslator("en"));
+test("nothing on a label comes from the phone number, whose end opens the parcel", async () => {
+  const phone = "+254712000419";
+  const answer = {
+    ...{ as_of: "2026-12-24T08:00:00Z", tracking_number: "4821709355128", status: "BOOKED" },
+    recipient: { name: "Achieng Odhiambo", phone, email: null },
+    destination: { kind: "DOOR", name: null, location: null, address: { text: "Moi Avenue" } },
+    size: { length_mm: 300, width_mm: 200, height_mm: 100, weight_g: 1000 },
+  };
+  const api = { parcel: () => Promise.resolve(answer) } as unknown as ApiClient;
+  const shown = await labelAdapter(api).load("p", new AbortController().signal);
+  const words = labelWords(shown, createTranslator("en"));
   expect(words.scanned).toBe("4821709355128");
-  expect(words.phone).toBe("Phone ends in 419");
-  expect(JSON.stringify(words)).not.toMatch(/0419|712000/);
+  expect(JSON.stringify([shown, words])).not.toMatch(/phone|419/i);
 });
 
 test("shows what is printed, and prints it", async () => {

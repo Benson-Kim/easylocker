@@ -494,6 +494,15 @@ RECIPIENTS_NUMBER_WAIT_MINUTES = SettingKey(
     120,
     in_use=True,
 )
+RECIPIENTS_OBJECT_WITHIN_HOURS = SettingKey(
+    "recipients.object_within_hours",
+    "How long a recipient can say that they never got a parcel after our staff wrote down that"
+    " they have it. Only the hours in which support answers calls count. Until then the parcel is"
+    " not over for good.",
+    WholeNumber(4, 200),
+    24,
+    in_use=True,
+)
 RIDERS_EXPECTED_HAND_OFF_HOURS = SettingKey(
     "riders.expected_hand_off_hours",
     "By when a rider is expected to hand on what they took last. It stands in for a planned time"
@@ -738,6 +747,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     RIDERS_CALL_WITHIN_MINUTES,
     RIDERS_EMERGENCY_NUMBER,
     RECIPIENTS_NUMBER_WAIT_MINUTES,
+    RECIPIENTS_OBJECT_WITHIN_HOURS,
     RIDERS_EXPECTED_HAND_OFF_HOURS,
     WATCH_LATE_HOURS,
     WATCH_AT_HUB_HOURS,
