@@ -41,6 +41,8 @@ class PhoneCheck:
     sent_at: datetime | None = None
     was_held: bool = False
     """Too many were sent to everybody together."""
+    language: str | None = None
+    """Of the page it was asked from, because they read the two together."""
 
     def is_live(self, now: datetime, corrected_at: datetime | None) -> bool:
         if self.used_at is not None or self.wrong_tries >= MOST_WRONG or now >= self.expires_at:

@@ -4,6 +4,7 @@ who knows the number and the digits."""
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from uuid import UUID
 
 import pytest
 from devdb.identity import done, refusal
@@ -12,6 +13,7 @@ from devdb.written import without_random
 from sqlalchemy import event
 
 from app.features.buyers.commands import sending_checks
+from app.partners.buyers import collectors_for_the_counter
 from easylocker_rules import generate_tracking_number
 
 BUYER = "5678"
@@ -493,6 +495,68 @@ def test_a_reader_changes_no_preferences(trip, booked, browser) -> None:
     done(reader.open_link(link_for(trip, booked)))
     assert refusal(reader.send("GET", "/preferences")) == (403, "digits_needed")
     assert refusal(reader.send("GET", "/collector")) == (403, "digits_needed")
+
+
+def awaited(post, *parcels) -> dict[str, str]:
+    seen = {}
+
+    def look(uow, _) -> None:
+        named = collectors_for_the_counter(uow.session, [UUID(parcel) for parcel in parcels])
+        seen.update({str(parcel): collector.name for parcel, collector in named.items()})
+
+    post._with(look)
+    return seen
+
+
+def test_the_counter_can_ask_whom_to_expect(trip, post, waiting, holder) -> None:
+    other = trip.book()
+    assert awaited(post, waiting, other) == {}
+    opened = holder(waiting, "other_collector")
+    done(opened.send("POST", "/collector", {"name": "Mary Wanjiku"}))
+    assert awaited(post, waiting, other) == {waiting: "Mary Wanjiku"}
+    done(opened.send("POST", "/collector/remove", {}))
+    assert awaited(post, waiting, other) == {}
+
+
+def test_the_counter_expects_nobody_once_the_phone_was_corrected_or_it_goes_back(
+    trip, post, booked, waiting, holder
+) -> None:
+    for parcel in (booked, waiting):
+        opened = holder(parcel, "other_collector")
+        done(opened.send("POST", "/collector", {"name": "Mary Wanjiku"}))
+    assert set(awaited(post, booked, waiting)) == {booked, waiting}
+    trip.clock.advance(timedelta(minutes=1))
+    post.correct_phone(booked, "0722999111")
+    assert set(awaited(post, booked, waiting)) == {waiting}
+    done(holder(waiting).send("POST", "/refuse", {"reason": "NOT_ORDERED"}))
+    assert awaited(post, booked, waiting) == {}
+
+
+@pytest.mark.parametrize(
+    ("page_in", "expected"), [("sw", "kwenye ukurasa wetu"), ("en", "on our page"), (None, None)]
+)
+def test_the_code_speaks_the_language_of_the_page(
+    trip, post, waiting, buyer, page_in, expected
+) -> None:
+    """What they chose for messages is for messages. This one they read beside the page."""
+    opened = buyer(waiting)
+    chosen = "en" if page_in == "sw" else "sw"
+    done(opened.send("POST", "/preferences", {"language": chosen, "stopped": []}))
+    done(opened.send("POST", "/phone-checks", {"wish": "refuse", "language": page_in}))
+    post.work()
+    [text] = post.to(BUYER)
+    assert (expected or "kwenye ukurasa wetu") in text
+    assert done(opened.send("GET", "/preferences"))["language"] == chosen
+
+
+def test_the_code_past_a_lock_speaks_the_language_of_the_page(
+    post, browser, number, limits
+) -> None:
+    locked(browser, number)
+    asked = {"number": number, "language": "sw"}
+    done(browser("41.90.7.7").send("POST", "/phone-checks/locked-number", asked))
+    post.work()
+    assert "kwenye ukurasa wetu" in post.to(BUYER)[-1]
 
 
 def test_the_code_that_proves_a_phone_is_kept_nowhere(post, booked, buyer, query, caplog) -> None:

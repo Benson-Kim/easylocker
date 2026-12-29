@@ -1,9 +1,13 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
+from sqlalchemy import and_, select
+from sqlalchemy.orm import Session
+
 from app.features.buyers.domain.code_state import CodeState, UsedUp, state_of
+from app.features.buyers.domain.collector import Collector
 from app.features.buyers.domain.story import (
     Missed,
     Refusal,
@@ -21,6 +25,8 @@ from app.features.buyers.ports import (
     WhatBuyersSee,
     WhatTheySaid,
 )
+from app.features.buyers.tables import BuyerParcelRow
+from app.shared.tenancy import within
 
 
 @dataclass(frozen=True)
@@ -100,3 +106,21 @@ class BuyerQueries:
             self._seen.no_message_leaves_since(),
             self._now,
         )
+
+
+def named_collectors(
+    session: Session, parcel_ids: Collection[UUID], phones_corrected: Mapping[UUID, datetime]
+) -> dict[UUID, Collector]:
+    """Whom the recipients of these parcels let collect. A name from before the phone was corrected
+    was somebody else's wish. The caller leaves out what nobody collects any more."""
+    row = BuyerParcelRow
+    named = within(
+        select(row.parcel_id, row.collector_name, row.collector_at),
+        row,
+        and_(row.parcel_id.in_(parcel_ids), row.collector_name.is_not(None)),
+    )
+    return {
+        parcel_id: Collector(name, since)
+        for parcel_id, name, since in session.execute(named)
+        if said_since(since, phones_corrected.get(parcel_id))
+    }

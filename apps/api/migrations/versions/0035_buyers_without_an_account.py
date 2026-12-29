@@ -116,6 +116,7 @@ def upgrade() -> None:
         sa.Column("used_at", MOMENT, nullable=True),
         sa.Column("sent_at", MOMENT, nullable=True),
         sa.Column("was_held", sa.Boolean(), nullable=False),
+        sa.Column("language", sa.Text(), nullable=True),
         sa.Column("created_at", MOMENT, nullable=False),
         sa.Column("updated_at", MOMENT, nullable=False),
         sa.CheckConstraint(
@@ -124,6 +125,9 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "wish IN ('other_collector', 'other_place', 'refuse', 'see')",
             name=op.f("ck_buyer_phone_check_wish"),
+        ),
+        sa.CheckConstraint(
+            "language IN ('en', 'sw')", name=op.f("ck_buyer_phone_check_language")
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_buyer_phone_check")),
         sa.ForeignKeyConstraint(

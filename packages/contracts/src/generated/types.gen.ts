@@ -836,6 +836,8 @@ export interface ArmedParcel {
 
 /** AskedWish */
 export interface AskedWish {
+  /** Language */
+  language?: "en" | "sw" | null;
   /** Wish */
   wish: "other_collector" | "other_place" | "refuse";
 }
@@ -2474,6 +2476,8 @@ export interface LocationVersion {
 
 /** LockedNumber */
 export interface LockedNumber {
+  /** Language */
+  language?: "en" | "sw" | null;
   /**
    * Number
    * @minLength 1

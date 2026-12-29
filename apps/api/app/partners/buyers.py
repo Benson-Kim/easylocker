@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.features.access_grants.queries import locked_since, recipient_code
 from app.features.access_grants.wiring import AccessGrantTools, asking_again
 from app.features.buyers.domain.code_state import Code, LastMessage
+from app.features.buyers.domain.collector import Collector
 from app.features.buyers.domain.phone_check import Wish
 from app.features.buyers.domain.story import Happening, Spot
 from app.features.buyers.domain.waiting import DAYS_SHOWN, NEWS_IS_OLD_AFTER, Place, PlaceDay
@@ -21,6 +22,7 @@ from app.features.buyers.ports import (
     SeenParcel,
     SentMessage,
 )
+from app.features.buyers.queries import named_collectors
 from app.features.buyers.wiring import live_phone_check
 from app.features.custody.queries import is_arrival_in_doubt
 from app.features.devices.queries import place_last_heard_of
@@ -56,6 +58,7 @@ from app.features.messages.wiring import (
 from app.features.parcels.queries import (
     AddressCard,
     ParcelNews,
+    ParcelToTellAbout,
     RecipientParcel,
     parcel_for_its_recipient,
     parcels_to_tell_about,
@@ -80,6 +83,21 @@ PAYMENTS: dict[CodStatus, Payment] = {
     CodStatus.CONFIRMED: "settled",
     CodStatus.WAIVED: "settled",
 }
+
+
+def _is_for_the_counter(parcel: ParcelToTellAbout) -> bool:
+    is_going_there = parcel.is_with_the_seller or parcel.is_on_its_way or parcel.is_there
+    return parcel.destination_location_id is not None and is_going_there
+
+
+def collectors_for_the_counter(
+    session: Session, parcel_ids: Collection[UUID]
+) -> dict[UUID, Collector]:
+    """Whom to expect at the counter instead of the recipient, for the parcels where somebody was
+    named. The caller shows it only to the place that holds the parcel."""
+    parcels = parcels_to_tell_about(session, parcel_ids)
+    awaited = [parcel_id for parcel_id, parcel in parcels.items() if _is_for_the_counter(parcel)]
+    return named_collectors(session, awaited, phones_corrected_at(session, awaited))
 
 
 class ParcelsOfBuyers:
@@ -141,9 +159,7 @@ class ParcelsOfBuyers:
         return found.was_refused or was_refused_early(self._session, parcel_id)
 
     def can_be_collected(self, parcel_id: UUID) -> bool:
-        parcel = parcels_to_tell_about(self._session, [parcel_id])[parcel_id]
-        is_going_there = parcel.is_with_the_seller or parcel.is_on_its_way or parcel.is_there
-        return parcel.destination_location_id is not None and is_going_there
+        return _is_for_the_counter(parcels_to_tell_about(self._session, [parcel_id])[parcel_id])
 
     def sent(self, parcel_id: UUID) -> Sequence[SentMessage]:
         since = self.phone_corrected_at(parcel_id)
@@ -275,7 +291,10 @@ class LivePhoneChecks:
 
     def live(self, check_id: UUID) -> PhoneCheck | None:
         found = live_phone_check(self._uow, self._keys, check_id, self._corrected_at)
-        return PhoneCheck(*found) if found else None
+        if found is None:
+            return None
+        code, works_until, language = found
+        return PhoneCheck(code, works_until, Language(language) if language else None)
 
     def _corrected_at(self, parcel_id: UUID) -> datetime | None:
         return phones_corrected_at(self._uow.session, [parcel_id]).get(parcel_id)

@@ -172,6 +172,7 @@ class SentLink(RequestModel):
 
 class AskedWish(RequestModel):
     wish: Literal["other_collector", "other_place", "refuse"]
+    language: Literal["en", "sw"] | None = None
 
 
 CheckCode = Annotated[SecretStr, Field(min_length=6, max_length=6)]
@@ -183,6 +184,7 @@ class CheckAnswer(RequestModel):
 
 class LockedNumber(RequestModel):
     number: str = Field(min_length=1, max_length=LONGEST_PASTE)
+    language: Literal["en", "sw"] | None = None
 
 
 class LockedNumberAnswer(CheckAnswer):
@@ -596,7 +598,7 @@ def send_a_code_that_proves_the_phone(
     new one stops the one before it."""
 
     def work(uow: UnitOfWork) -> DoneView:
-        proving(uow, partners, keys).ask(opened, Wish(sent.wish), checks)
+        proving(uow, partners, keys).ask(opened, Wish(sent.wish), checks, sent.language)
         return DoneView()
 
     return writes.run(work, view=DoneView, whose=str(opened.visit.id))
@@ -644,7 +646,7 @@ def ask_for_the_way_in_past_a_lock(
     number = Secret(typed)
 
     def work(uow: UnitOfWork) -> CheckAskedView:
-        token = proving(uow, partners, keys).ask_to_see(number, checks, throttle)
+        token = proving(uow, partners, keys).ask_to_see(number, checks, throttle, sent.language)
         return CheckAskedView(check_token=token.reveal())
 
     return writes.run(work, view=CheckAskedView)

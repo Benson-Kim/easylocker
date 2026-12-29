@@ -135,9 +135,9 @@ def live_phone_check(
     keys: KeyRing,
     check_id: UUID,
     corrected_at: Callable[[UUID], datetime | None],
-) -> tuple[Secret, datetime] | None:
-    """The code of a check and until when it works. None when it does not, or when a newer one was
-    asked for."""
+) -> tuple[Secret, datetime, str | None] | None:
+    """The code of a check, until when it works and in which language. None when it does not work,
+    or when a newer one was asked for."""
     checks = SqlPhoneChecks(uow.session)
     check = checks.with_id(check_id)
     newest = checks.newest_of(check.parcel_id) if check and check.parcel_id else None
@@ -145,7 +145,7 @@ def live_phone_check(
         return None
     if not check.is_live(uow.context.now(), corrected_at(check.parcel_id)):
         return None
-    return KeyedCheckCodes(keys).of(check.id), check.expires_at
+    return KeyedCheckCodes(keys).of(check.id), check.expires_at, check.language
 
 
 def buyer_queries(session: Session, partners: BuyerPartners, now: datetime) -> BuyerQueries:
