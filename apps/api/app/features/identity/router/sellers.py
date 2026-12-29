@@ -101,7 +101,8 @@ def list_sellers(
     """Sellers waiting for a decision, unless another status is asked for. Oldest first."""
     actor = reads.context.actor
     return reads.run(
-        lambda db: identity.queries(db).sellers(actor, status, paging), view=SellerPage
+        lambda db: identity.queries(db, reads.context.now()).sellers(actor, status, paging),
+        view=SellerPage,
     )
 
 
@@ -109,12 +110,15 @@ def list_sellers(
 def read_seller(organisation_id: UUID, reads: SignedInReads, identity: CurrentIdentity) -> Any:
     actor = reads.context.actor
     return reads.run(
-        lambda db: identity.queries(db).seller(actor, organisation_id), view=SellerView
+        lambda db: identity.queries(db, reads.context.now()).seller(actor, organisation_id),
+        view=SellerView,
     )
 
 
 def _shown(uow: UnitOfWork, identity: Identity, organisation_id: UUID) -> Any:
-    return identity.queries(uow.session).seller(uow.context.actor, organisation_id)
+    return identity.queries(uow.session, uow.context.now()).seller(
+        uow.context.actor, organisation_id
+    )
 
 
 def _decide(
@@ -137,7 +141,7 @@ def _decide(
         view=SellerView,
         latest=Latest(
             Subject("organisation", organisation_id),
-            lambda db: identity.queries(db).seller(actor, organisation_id),
+            lambda db: identity.queries(db, writes.context.now()).seller(actor, organisation_id),
         ),
         reload=lambda uow, _: _shown(uow, identity, organisation_id),
     )
@@ -187,7 +191,9 @@ def _review(command: ReviewDocument, writes: Writes, identity: Identity) -> JSON
 
     def work(uow: UnitOfWork) -> Any:
         identity.seller_reviews(uow).review_document(command)
-        return identity.queries(uow.session).document(actor, seller_id, document_id)
+        return identity.queries(uow.session, uow.context.now()).document(
+            actor, seller_id, document_id
+        )
 
     return writes.run(
         work,
@@ -195,7 +201,9 @@ def _review(command: ReviewDocument, writes: Writes, identity: Identity) -> JSON
         view=DocumentView,
         latest=Latest(
             Subject("document", document_id),
-            lambda db: identity.queries(db).document(actor, seller_id, document_id),
+            lambda db: identity.queries(db, writes.context.now()).document(
+                actor, seller_id, document_id
+            ),
         ),
     )
 

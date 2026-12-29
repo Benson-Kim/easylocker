@@ -28,6 +28,7 @@ TWO_PEOPLE_DECIDE = (
     "approvals.",
     "custody.",
     "grants.",
+    "invitations.",
     "liability.",
     "locations.interim_activation",
     "pay_on_delivery.",
@@ -176,6 +177,13 @@ DELIVERY_REFUSED_GOES_BACK_MINUTES = SettingKey(
     " never refused it. Then its way back is planned.",
     WholeNumber(0, 1440),
     60,
+    in_use=True,
+)
+INVITATIONS_VALID_DAYS = SettingKey(
+    "invitations.valid_days",
+    "How many days an invited person has to accept. After that somebody has to ask again.",
+    WholeNumber(1, 60),
+    7,
     in_use=True,
 )
 LIABILITY_CAP_AMOUNT = SettingKey(
@@ -603,6 +611,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     GRANTS_SECOND_PERSON_ABOVE_VALUE,
     GRANTS_SOURCE_WRONG_TRIES,
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
+    INVITATIONS_VALID_DAYS,
     LIABILITY_CAP_AMOUNT,
     SettingKey(
         "locations.offline_after_minutes",

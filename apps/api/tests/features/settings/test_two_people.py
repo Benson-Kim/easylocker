@@ -21,6 +21,7 @@ NEW = {
     "watch.late_hours": 700,
     "custody.unconfirmed_alert_hours": 300,
     "riders.emergency_number": 112,
+    "invitations.valid_days": 30,
 }
 
 

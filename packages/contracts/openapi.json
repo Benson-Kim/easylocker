@@ -4402,6 +4402,19 @@
             "title": "Id",
             "type": "string"
           },
+          "invitation_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when an invited person can accept. In the past it has ended: ask again.",
+            "title": "Invitation Ends At"
+          },
           "phone": {
             "anyOf": [
               {
@@ -4437,7 +4450,8 @@
           "role",
           "status",
           "version",
-          "created_at"
+          "created_at",
+          "invitation_ends_at"
         ],
         "title": "MemberItem",
         "type": "object"
@@ -4507,6 +4521,19 @@
             "title": "Id",
             "type": "string"
           },
+          "invitation_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when an invited person can accept. In the past it has ended: ask again.",
+            "title": "Invitation Ends At"
+          },
           "phone": {
             "anyOf": [
               {
@@ -4543,7 +4570,8 @@
           "role",
           "status",
           "version",
-          "created_at"
+          "created_at",
+          "invitation_ends_at"
         ],
         "title": "MemberView",
         "type": "object"
@@ -11510,6 +11538,11 @@
       },
       "StaffNoticeItem": {
         "properties": {
+          "can_put_away": {
+            "description": "False for whoever took part in it: somebody else has to see it. Then it stays until there is a third person.",
+            "title": "Can Put Away",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -11522,7 +11555,7 @@
           },
           "kind": {
             "$ref": "#/components/schemas/StaffNoticeKind",
-            "description": "`emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs."
+            "description": "`emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels` and `many_parcels_in_a_day`: this person saw far more buyers in an hour, or in 24 hours, than the work needs. `new_approver`: two people gave this person the role of administrator or operations."
           },
           "person_id": {
             "format": "uuid",
@@ -11596,7 +11629,8 @@
           "created_at",
           "seen_by",
           "seen_by_name",
-          "seen_at"
+          "seen_at",
+          "can_put_away"
         ],
         "title": "StaffNoticeItem",
         "type": "object"
@@ -11660,6 +11694,11 @@
             "title": "As Of",
             "type": "string"
           },
+          "can_put_away": {
+            "description": "False for whoever took part in it: somebody else has to see it. Then it stays until there is a third person.",
+            "title": "Can Put Away",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -11672,7 +11711,7 @@
           },
           "kind": {
             "$ref": "#/components/schemas/StaffNoticeKind",
-            "description": "`emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs."
+            "description": "`emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels` and `many_parcels_in_a_day`: this person saw far more buyers in an hour, or in 24 hours, than the work needs. `new_approver`: two people gave this person the role of administrator or operations."
           },
           "person_id": {
             "format": "uuid",
@@ -11747,7 +11786,8 @@
           "created_at",
           "seen_by",
           "seen_by_name",
-          "seen_at"
+          "seen_at",
+          "can_put_away"
         ],
         "title": "StaffNoticeView",
         "type": "object"
@@ -12259,6 +12299,19 @@
       },
       "StaffRoleItem": {
         "properties": {
+          "invitation_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when an invited person can accept. In the past it has ended: ask again.",
+            "title": "Invitation Ends At"
+          },
           "member_id": {
             "format": "uuid",
             "title": "Member Id",
@@ -12286,7 +12339,8 @@
           "version",
           "role",
           "status",
-          "since"
+          "since",
+          "invitation_ends_at"
         ],
         "title": "StaffRoleItem",
         "type": "object"
@@ -27145,7 +27199,7 @@
     },
     "/staff-notices/{notice_id}/seen": {
       "post": {
-        "description": "Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first,\n`about_yourself` for the person it is about.",
+        "description": "Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first,\n`about_yourself` for whoever took part in it.",
         "operationId": "see_staff_notice_staff_notices__notice_id__seen_post",
         "parameters": [
           {

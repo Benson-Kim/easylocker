@@ -2115,6 +2115,11 @@ export interface MemberItem {
    * @format uuid
    */
   id: string;
+  /**
+   * Invitation Ends At
+   * Until when an invited person can accept. In the past it has ended: ask again.
+   */
+  invitation_ends_at: string | null;
   /** Phone */
   phone: string | null;
   /** In order of precedence: the first role a person holds is the one history records. */
@@ -2164,6 +2169,11 @@ export interface MemberView {
    * @format uuid
    */
   id: string;
+  /**
+   * Invitation Ends At
+   * Until when an invited person can accept. In the past it has ended: ask again.
+   */
+  invitation_ends_at: string | null;
   /** Phone */
   phone: string | null;
   /** In order of precedence: the first role a person holds is the one history records. */
@@ -5095,6 +5105,11 @@ export interface StaffHistoryView {
 /** StaffNoticeItem */
 export interface StaffNoticeItem {
   /**
+   * Can Put Away
+   * False for whoever took part in it: somebody else has to see it. Then it stays until there is a third person.
+   */
+  can_put_away: boolean;
+  /**
    * Created At
    * @format date-time
    */
@@ -5104,7 +5119,7 @@ export interface StaffNoticeItem {
    * @format uuid
    */
   id: string;
-  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs. */
+  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels` and `many_parcels_in_a_day`: this person saw far more buyers in an hour, or in 24 hours, than the work needs. `new_approver`: two people gave this person the role of administrator or operations. */
   kind: StaffNoticeKind;
   /**
    * Person Id
@@ -5154,6 +5169,11 @@ export interface StaffNoticeView {
    */
   as_of: string;
   /**
+   * Can Put Away
+   * False for whoever took part in it: somebody else has to see it. Then it stays until there is a third person.
+   */
+  can_put_away: boolean;
+  /**
    * Created At
    * @format date-time
    */
@@ -5163,7 +5183,7 @@ export interface StaffNoticeView {
    * @format uuid
    */
   id: string;
-  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs. */
+  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels` and `many_parcels_in_a_day`: this person saw far more buyers in an hour, or in 24 hours, than the work needs. `new_approver`: two people gave this person the role of administrator or operations. */
   kind: StaffNoticeKind;
   /**
    * Person Id
@@ -5375,6 +5395,11 @@ export interface StaffRequestView {
 
 /** StaffRoleItem */
 export interface StaffRoleItem {
+  /**
+   * Invitation Ends At
+   * Until when an invited person can accept. In the past it has ended: ask again.
+   */
+  invitation_ends_at: string | null;
   /**
    * Member Id
    * @format uuid
@@ -10158,7 +10183,7 @@ export namespace StaffNotices {
   }
 
   /**
-   * @description Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first, `about_yourself` for the person it is about.
+   * @description Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first, `about_yourself` for whoever took part in it.
    * @tags members
    * @name SeeStaffNoticeStaffNoticesNoticeIdSeenPost
    * @summary See Staff Notice

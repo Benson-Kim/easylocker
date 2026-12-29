@@ -1,3 +1,5 @@
+from collections import defaultdict
+from collections.abc import Collection, Mapping
 from datetime import date, datetime
 from typing import Any
 from uuid import UUID
@@ -10,10 +12,12 @@ from sqlalchemy import (
     LargeBinary,
     Text,
     UniqueConstraint,
+    select,
     text,
 )
 from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Session as Database
 
 from app.features.identity.domain.document import DocumentKind, ReviewStatus
 from app.features.identity.domain.login_code import MAX_ATTEMPTS
@@ -25,7 +29,7 @@ from app.features.identity.domain.staff_notice import StaffNoticeKind
 from app.features.identity.domain.staff_request import StaffRequestStatus
 from app.features.identity.domain.user import UserStatus
 from app.shared.database import APPEND_ONLY, REFERENCE, Base, Created, Identified, Updated, one_of
-from app.shared.tenancy import Guarded, OrganisationOwned
+from app.shared.tenancy import Guarded, OrganisationOwned, within
 from app.shared.versioning import Versioned
 
 UNCONSUMED = text("consumed_at IS NULL")
@@ -318,3 +322,22 @@ class LoginCodeRow(Identified, Guarded, Updated, Base):
     expires_at: Mapped[datetime]
     attempts: Mapped[int]
     consumed_at: Mapped[datetime | None]
+
+
+def took_part(
+    database: Database, requests: Collection[UUID | None]
+) -> Mapping[UUID | None, frozenset[UUID]]:
+    """For each request: who asked for the role, who agreed, and who got it."""
+    request, member = StaffRequestRow, MemberRow
+    wanted = request.id.in_([one for one in requests if one is not None])
+    statement = (
+        select(request.id, request.requested_by, request.decided_by, member.user_id)
+        .outerjoin(member, member.id == request.member_id)
+        .execution_options(populate_existing=True)
+    )
+    found: dict[UUID | None, frozenset[UUID]] = defaultdict(frozenset)
+    for request_id, *people in database.execute(
+        within(within(statement, request, wanted), member, wanted)
+    ):
+        found[request_id] = frozenset(one for one in people if one is not None)
+    return found
