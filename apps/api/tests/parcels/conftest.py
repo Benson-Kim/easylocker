@@ -390,7 +390,8 @@ ATTEMPTS = {
         FailedVisit("NOT_FOUND", w.now), VisitRules(3, HOUR), w.now
     ),
     "give_a_try_back": lambda w, p: p.give_a_try_back(w.now),
-    "refuse": lambda w, p: p.refuse("NOT_ORDERED", w.now),
+    "refuse": lambda w, p: p.refuse("NOT_ORDERED", w.now, by_an_earlier_rider=p.status == "AT_HUB"),
+    "answer_refusal": lambda w, p: p.uphold_refusal(w.now),
     "redirect": lambda w, p: p.redirect(
         w.redirect_offer(start=w.next_start(p)),
         RecipientConsent("c-1", w.now),

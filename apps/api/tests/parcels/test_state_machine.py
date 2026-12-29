@@ -40,12 +40,14 @@ COMMANDS = {
         "IN_TRANSIT": "IN_TRANSIT",
         "AT_HUB": "AT_HUB",
     },
-    "accept_redelivery": same("IN_TRANSIT", "AT_HUB"),
+    "accept_redelivery": {**same("IN_TRANSIT", "AT_HUB"), "EXPIRED": "AT_POINT"},
+    "answer_refusal": same("IN_TRANSIT", "AT_HUB", "EXPIRED"),
     "refuse": {
         "AT_POINT": "EXPIRED",
         "IN_LOCKER": "EXPIRED",
         "OUT_FOR_DELIVERY": "IN_TRANSIT",
         "IN_TRANSIT": "IN_TRANSIT",
+        "AT_HUB": "AT_HUB",
     },
     "redirect": same("IN_TRANSIT"),
     "open_dispute": dict.fromkeys(("AT_POINT", "IN_LOCKER", "OUT_FOR_DELIVERY"), "DISPUTED"),
@@ -118,13 +120,14 @@ def test_every_state_and_command(world, attempts, state, command):
             "record_failed_attempt": world.door_destination,
             "record_late_visit": world.door_destination,
             "refuse": world.door_destination
-            if state in ("OUT_FOR_DELIVERY", "IN_TRANSIT")
+            if state in ("OUT_FOR_DELIVERY", "IN_TRANSIT", "AT_HUB")
             else None,
             "DEPOSIT": world.locker_destination,
         }.get(command)
     special = {
         "attach_case": {"dispute": Dispute("PUT_BACK", None, world.now, "AT_POINT")},
         "accept_redelivery": {"door_refusal": DoorRefusal(world.now)},
+        "answer_refusal": {"door_refusal": DoorRefusal(world.now, "NOT_SAID", in_doubt=True)},
     }.get(command, {})
     if state != "DISPUTED":
         special.pop("dispute", None)

@@ -804,6 +804,7 @@ STATE_FOR = {
     "fail_leg": "READY",
     "start_final_leg": "IN_TRANSIT",
     "accept_redelivery": "IN_TRANSIT",
+    "answer_refusal": "IN_TRANSIT",
     "redirect": "IN_TRANSIT",
     "record_failed_attempt": "OUT_FOR_DELIVERY",
     "record_late_visit": "AT_HUB",

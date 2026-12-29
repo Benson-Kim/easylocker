@@ -17,7 +17,7 @@ from app.features.custody.ports import (
     ToldVisit,
 )
 from app.features.parcels.domain.custody_failures import StoreConflict, after_failure
-from app.features.parcels.domain.errors import ParcelError, RefusedError
+from app.features.parcels.domain.errors import AlreadyRefusedError, ParcelError, RefusedError
 from app.features.parcels.domain.facts import (
     AcceptedCustody,
     ApprovalReason,
@@ -280,7 +280,6 @@ class ParcelInHand:
             late = before.holder != Holder("RIDER", str(visit.rider_id))
             if visit.after_hand_on:
                 return Refused(counts=False)
-        was = before.door_refusal
         try:
             self._parcel.refuse(
                 reason,  # type: ignore[arg-type]
@@ -288,10 +287,10 @@ class ParcelInHand:
                 in_doubt=in_doubt,
                 by_an_earlier_rider=late,
             )
+        except AlreadyRefusedError:
+            return Refused(counts=True)
         except RefusedError:
             return Refused(counts=False)
-        if self._parcel.record.door_refusal is was:
-            return Refused(counts=True)
         self._record("parcel.refused", event_id)
         return Refused(counts=True, in_doubt=in_doubt)
 

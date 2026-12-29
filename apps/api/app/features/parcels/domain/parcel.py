@@ -7,6 +7,7 @@ from typing import Literal
 
 from app.features.parcels.domain import events
 from app.features.parcels.domain.errors import (
+    AlreadyRefusedError,
     CaseMismatchError,
     ContentsNotSeenError,
     DeadlineNotReachedError,
@@ -436,8 +437,8 @@ class Parcel:
         """The recipient saw it and does not want it. Whoever has it keeps it until it goes back.
         Nobody waits any longer, and it is no failed visit. While it is still there the recipient
         can change their mind: their code goes on working. The phone of a rider can say so after
-        the next one said that it took the parcel, which moves nothing. Saying it again changes
-        nothing either, so nobody talks a doubt away."""
+        the next one said that it took the parcel, which moves nothing. Saying it again is
+        refused, so nobody talks a doubt away."""
         self._require("refuse", now)
         require_member(reason, RefusalReason, "a reason to refuse")
         record = self._record
@@ -450,7 +451,7 @@ class Parcel:
         if not at_a_door and (not waited or by_an_earlier_rider):
             raise GuardRefusedError("nobody was offering the parcel to its recipient")
         if record.door_refusal is not None and record.door_refusal.reason is not None:
-            return
+            raise AlreadyRefusedError("the recipient refused it before")
         offered: ParcelState = "EXPIRED" if waited else "IN_TRANSIT"
         self._commit(
             now,
