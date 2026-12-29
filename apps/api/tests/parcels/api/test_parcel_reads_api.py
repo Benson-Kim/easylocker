@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import timedelta
+from typing import get_args
 from uuid import uuid4
 
 import pytest
@@ -12,6 +13,7 @@ from app.features.parcels.domain.values import ConfirmedPhone, RecipientSnapshot
 from app.features.parcels.fakes import CARRIER, POINT
 from app.features.parcels.ports import RiderCard
 from easylocker_rules import Holder
+from easylocker_rules.custody import ParcelState
 
 
 def numbers(seller, **params) -> list[str]:
@@ -133,7 +135,7 @@ def test_filters_narrow_and_combine(seller, shelf, clock) -> None:
     "params",
     [
         {"status": "SHIPPED"},
-        {"status": ["BOOKED"] * 18},
+        {"status": ["BOOKED"] * (len(get_args(ParcelState)) + 1)},
         {"destination_kind": "MOON"},
         {"booked_from": "2030-01-01T00:00:00"},
         {"booked_from": "yesterday"},

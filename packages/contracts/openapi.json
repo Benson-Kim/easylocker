@@ -833,6 +833,72 @@
         "title": "ArmedParcel",
         "type": "object"
       },
+      "AuthorityView": {
+        "properties": {
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "goods_list_reference": {
+            "title": "Goods List Reference",
+            "type": "string"
+          },
+          "may_tell": {
+            "title": "May Tell",
+            "type": "boolean"
+          },
+          "officer_name": {
+            "title": "Officer Name",
+            "type": "string"
+          },
+          "officer_number": {
+            "title": "Officer Number",
+            "type": "string"
+          },
+          "paper": {
+            "$ref": "#/components/schemas/PaperShown"
+          },
+          "paper_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Number"
+          },
+          "station": {
+            "title": "Station",
+            "type": "string"
+          },
+          "taken_against_our_will": {
+            "title": "Taken Against Our Will",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "officer_name",
+          "officer_number",
+          "station",
+          "paper",
+          "paper_number",
+          "confirmed_by",
+          "goods_list_reference",
+          "taken_against_our_will",
+          "may_tell"
+        ],
+        "title": "AuthorityView",
+        "type": "object"
+      },
       "BatchAnswer": {
         "properties": {
           "acknowledged_through": {
@@ -1035,7 +1101,8 @@
               "CANCELLED",
               "LOST",
               "DAMAGED",
-              "DISPOSED"
+              "DISPOSED",
+              "SEIZED"
             ],
             "title": "Status",
             "type": "string"
@@ -1701,7 +1768,31 @@
         "title": "DayExceptionModel",
         "type": "object"
       },
-      "Decision": {
+      "Decision-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "description": "What was seen or said. Only staff read it. No phone and no identity number.",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Note",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note"
+        ],
+        "title": "Decision",
+        "type": "object"
+      },
+      "Decision-Output": {
         "enum": [
           "approved",
           "rejected",
@@ -1724,7 +1815,7 @@
             "type": "string"
           },
           "decision": {
-            "$ref": "#/components/schemas/Decision"
+            "$ref": "#/components/schemas/Decision-Output"
           },
           "organisation_version": {
             "title": "Organisation Version",
@@ -3315,7 +3406,8 @@
           "phone_on_hold",
           "left_with_parcels",
           "rider_silent",
-          "released_in_fault"
+          "released_in_fault",
+          "released_on_hold"
         ],
         "title": "ExceptionKind",
         "type": "string"
@@ -3798,6 +3890,118 @@
         "title": "GrantStatus",
         "type": "string"
       },
+      "Grounds": {
+        "enum": [
+          "drugs",
+          "weapon",
+          "stolen",
+          "fake",
+          "wildlife",
+          "fraud",
+          "danger",
+          "asked_by_authority",
+          "other"
+        ],
+        "title": "Grounds",
+        "type": "string"
+      },
+      "HandOverRequest": {
+        "additionalProperties": false,
+        "description": "Nothing is given to somebody who only says who they are. Ask for a paper, call the station\non a number you looked up yourself, and make a list of the goods that both sides sign.",
+        "properties": {
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who at the station confirmed it when you called.",
+            "title": "Confirmed By"
+          },
+          "goods_list_reference": {
+            "description": "Where the signed list is kept. Never a link.",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Goods List Reference",
+            "type": "string"
+          },
+          "may_tell": {
+            "description": "Whether seller and recipient may know now. If not, they go on seeing a parcel that does not move, until somebody of operations says that they may.",
+            "title": "May Tell",
+            "type": "boolean"
+          },
+          "note": {
+            "description": "What was seen or said. Only staff read it. No phone and no identity number.",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Note",
+            "type": "string"
+          },
+          "officer_name": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Officer Name",
+            "type": "string"
+          },
+          "officer_number": {
+            "maxLength": 40,
+            "minLength": 2,
+            "title": "Officer Number",
+            "type": "string"
+          },
+          "paper": {
+            "$ref": "#/components/schemas/PaperShown"
+          },
+          "paper_number": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Number"
+          },
+          "station": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Station",
+            "type": "string"
+          },
+          "taken_against_our_will": {
+            "default": false,
+            "description": "They took it without a paper, or before anybody could ask. Nobody has to stop them. Write down what you know.",
+            "title": "Taken Against Our Will",
+            "type": "boolean"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note",
+          "officer_name",
+          "officer_number",
+          "station",
+          "paper",
+          "goods_list_reference",
+          "may_tell"
+        ],
+        "title": "HandOverRequest",
+        "type": "object"
+      },
       "HandoffView": {
         "description": "`unconfirmed` means only one side has reported it so far.",
         "properties": {
@@ -3893,49 +4097,6 @@
         "title": "HeldOrganisationView",
         "type": "object"
       },
-      "HoldItem": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "expires_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expires At"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/HoldKind"
-          },
-          "parcel_id": {
-            "format": "uuid",
-            "title": "Parcel Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "parcel_id",
-          "kind",
-          "expires_at",
-          "created_at"
-        ],
-        "title": "HoldItem",
-        "type": "object"
-      },
       "HoldKind": {
         "enum": [
           "reserved",
@@ -3945,21 +4106,73 @@
         "title": "HoldKind",
         "type": "string"
       },
-      "HoldPage": {
+      "HoldScope": {
+        "description": "PLACE is what lies there. EVERYTHING is every parcel of everybody.",
+        "enum": [
+          "parcel",
+          "seller",
+          "place",
+          "everything"
+        ],
+        "title": "HoldScope",
+        "type": "string"
+      },
+      "HoldState": {
+        "description": "WAITING needs a second person: for the hold, or to end it. OVERDUE was not looked at in\ntime.",
+        "enum": [
+          "open",
+          "waiting",
+          "overdue",
+          "over"
+        ],
+        "title": "HoldState",
+        "type": "string"
+      },
+      "HoldStatus": {
+        "description": "ASKED stops nothing yet. PLACED does, and still needs its second person. HANDED_OVER means\nthat an authority has the goods and that nobody has been told yet.",
+        "enum": [
+          "asked",
+          "placed",
+          "agreed",
+          "handed_over",
+          "declined",
+          "lifted",
+          "closed"
+        ],
+        "title": "HoldStatus",
+        "type": "string"
+      },
+      "HoldStep": {
+        "enum": [
+          "placed",
+          "agreed",
+          "declined",
+          "reviewed",
+          "asked_to_lift",
+          "asked_to_hand_over",
+          "taken_back",
+          "lifted",
+          "handed_over",
+          "told"
+        ],
+        "title": "HoldStep",
+        "type": "string"
+      },
+      "HoldView": {
         "properties": {
-          "as_of": {
-            "format": "date-time",
-            "title": "As Of",
-            "type": "string"
+          "agreed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreed By"
           },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/HoldItem"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
+          "agreed_by_name": {
             "anyOf": [
               {
                 "type": "string"
@@ -3968,15 +4181,208 @@
                 "type": "null"
               }
             ],
-            "title": "Next Cursor"
+            "title": "Agreed By Name"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "authority": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuthorityView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "description": "By when somebody has to agree, or to look again. Nothing ends by itself.",
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By"
+          },
+          "ended_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By Name"
+          },
+          "grounds": {
+            "$ref": "#/components/schemas/Grounds"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "in_force_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Force Since"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/NoteView"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "placed_by": {
+            "format": "uuid",
+            "title": "Placed By",
+            "type": "string"
+          },
+          "placed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed By Name"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/HoldScope"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HoldStatus",
+            "description": "`asked` stops nothing yet. `placed` stops one parcel and waits for its second person. `handed_over`: an authority has it, and nobody was told."
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A tracking number, or a name.",
+            "title": "Subject"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "way_out": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WayOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How somebody asked to end it, or how it ended."
+          },
+          "way_out_asked_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Way Out Asked By"
+          },
+          "way_out_asked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Way Out Asked By Name"
           }
         },
         "required": [
           "as_of",
-          "items",
-          "next_cursor"
+          "id",
+          "version",
+          "scope",
+          "subject_id",
+          "subject",
+          "grounds",
+          "status",
+          "placed_by",
+          "placed_by_name",
+          "created_at",
+          "in_force_since",
+          "agreed_by",
+          "agreed_by_name",
+          "due_at",
+          "way_out",
+          "way_out_asked_by",
+          "way_out_asked_by_name",
+          "ended_by",
+          "ended_by_name",
+          "ended_at",
+          "authority",
+          "notes"
         ],
-        "title": "HoldPage",
+        "title": "HoldView",
         "type": "object"
       },
       "HolderKind": {
@@ -5173,6 +5579,44 @@
         "title": "NewCorrection",
         "type": "object"
       },
+      "NewHold": {
+        "additionalProperties": false,
+        "properties": {
+          "grounds": {
+            "$ref": "#/components/schemas/Grounds"
+          },
+          "note": {
+            "description": "What was seen or said. Only staff read it. No phone and no identity number.",
+            "maxLength": 1000,
+            "minLength": 5,
+            "title": "Note",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/HoldScope"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The parcel, seller or place. Left out for `everything`.",
+            "title": "Subject Id"
+          }
+        },
+        "required": [
+          "scope",
+          "grounds",
+          "note"
+        ],
+        "title": "NewHold",
+        "type": "object"
+      },
       "NewLocation": {
         "additionalProperties": false,
         "description": "host_organisation_id is for staff who register a location for its host.",
@@ -6002,6 +6446,47 @@
         "title": "NotOffered",
         "type": "string"
       },
+      "NoteView": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "format": "uuid",
+            "title": "By",
+            "type": "string"
+          },
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "step": {
+            "$ref": "#/components/schemas/HoldStep"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "at",
+          "by",
+          "by_name",
+          "text"
+        ],
+        "title": "NoteView",
+        "type": "object"
+      },
       "OccupancyView": {
         "properties": {
           "as_of": {
@@ -6658,6 +7143,16 @@
         "title": "PaperPage",
         "type": "object"
       },
+      "PaperShown": {
+        "enum": [
+          "court_order",
+          "warrant",
+          "written_demand",
+          "none"
+        ],
+        "title": "PaperShown",
+        "type": "string"
+      },
       "PaperState": {
         "description": "As of today. ENDING is in force and ends within papers.tell_before_days, with nothing\nchecked that follows it. UNCONFIRMED was not looked up with its issuer for a while.",
         "enum": [
@@ -6969,7 +7464,8 @@
               "CANCELLED",
               "LOST",
               "DAMAGED",
-              "DISPOSED"
+              "DISPOSED",
+              "SEIZED"
             ],
             "title": "Status",
             "type": "string"
@@ -7095,7 +7591,8 @@
               "CANCELLED",
               "LOST",
               "DAMAGED",
-              "DISPOSED"
+              "DISPOSED",
+              "SEIZED"
             ],
             "title": "Status",
             "type": "string"
@@ -7282,6 +7779,11 @@
             ],
             "description": "As the quote said. Null on a parcel booked before this was kept."
           },
+          "on_hold": {
+            "description": "It does not move for now, and we do not say why. Its recipient loses no time by it. Our own staff find the reason at `/holds?parcel_id=`.",
+            "title": "On Hold",
+            "type": "boolean"
+          },
           "pay_on_delivery": {
             "title": "Pay On Delivery",
             "type": "string"
@@ -7440,7 +7942,8 @@
               "CANCELLED",
               "LOST",
               "DAMAGED",
-              "DISPOSED"
+              "DISPOSED",
+              "SEIZED"
             ],
             "title": "Status",
             "type": "string"
@@ -7497,7 +8000,8 @@
           "handoffs",
           "has_earlier_handoffs",
           "can_cancel",
-          "can_request_return"
+          "can_request_return",
+          "on_hold"
         ],
         "title": "ParcelView",
         "type": "object"
@@ -8726,6 +9230,8 @@
           "cases.read",
           "claims.read",
           "compliance.manage",
+          "holds.decide",
+          "holds.manage",
           "compliance.read",
           "contracts.read",
           "custody_exceptions.read",
@@ -13593,6 +14099,14 @@
         "title": "WaiverRequest",
         "type": "object"
       },
+      "WayOut": {
+        "enum": [
+          "lift",
+          "hand_over"
+        ],
+        "title": "WayOut",
+        "type": "string"
+      },
       "WeekdayHoursItem": {
         "properties": {
           "hours": {
@@ -13637,6 +14151,319 @@
           "weekday"
         ],
         "title": "WeekdayHoursModel",
+        "type": "object"
+      },
+      "app__features__capacity__router__HoldItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HoldKind"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "parcel_id",
+          "kind",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "HoldItem",
+        "type": "object"
+      },
+      "app__features__capacity__router__HoldPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/app__features__capacity__router__HoldItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "HoldPage",
+        "type": "object"
+      },
+      "app__features__holds__router__HoldItem": {
+        "properties": {
+          "agreed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreed By"
+          },
+          "agreed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreed By Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "description": "By when somebody has to agree, or to look again. Nothing ends by itself.",
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By"
+          },
+          "ended_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By Name"
+          },
+          "grounds": {
+            "$ref": "#/components/schemas/Grounds"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "in_force_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Force Since"
+          },
+          "placed_by": {
+            "format": "uuid",
+            "title": "Placed By",
+            "type": "string"
+          },
+          "placed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed By Name"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/HoldScope"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HoldStatus",
+            "description": "`asked` stops nothing yet. `placed` stops one parcel and waits for its second person. `handed_over`: an authority has it, and nobody was told."
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A tracking number, or a name.",
+            "title": "Subject"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "way_out": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WayOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How somebody asked to end it, or how it ended."
+          },
+          "way_out_asked_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Way Out Asked By"
+          },
+          "way_out_asked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Way Out Asked By Name"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "scope",
+          "subject_id",
+          "subject",
+          "grounds",
+          "status",
+          "placed_by",
+          "placed_by_name",
+          "created_at",
+          "in_force_since",
+          "agreed_by",
+          "agreed_by_name",
+          "due_at",
+          "way_out",
+          "way_out_asked_by",
+          "way_out_asked_by_name",
+          "ended_by",
+          "ended_by_name",
+          "ended_at"
+        ],
+        "title": "HoldItem",
+        "type": "object"
+      },
+      "app__features__holds__router__HoldPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/app__features__holds__router__HoldItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "HoldPage",
         "type": "object"
       },
       "app__features__locations__router__LocationView": {
@@ -19356,6 +20183,1243 @@
         ]
       }
     },
+    "/holds": {
+      "get": {
+        "description": "Newest first. `parcel_id` lists every hold that covers this parcel: its own, its seller's,\nthat of the place where it lies, and one on everything.",
+        "operationId": "list_holds_holds_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "parcel_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parcel Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/HoldState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/HoldScope"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject Id"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__features__holds__router__HoldPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Holds",
+        "tags": [
+          "holds"
+        ]
+      },
+      "post": {
+        "description": "One parcel stops at once, and somebody else agrees within hours. A seller, a place or\neverything stops only when somebody of operations agrees. Refused with `already_on_hold`, and\nwith `parcel_has_ended` when it has left us.",
+        "operationId": "place_hold_holds_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewHold"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Place Hold",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/holds/{hold_id}": {
+      "get": {
+        "operationId": "read_hold_holds__hold_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hold Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Hold",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/holds/{hold_id}/agree": {
+      "post": {
+        "description": "The second person. For more than one parcel somebody of operations, with a sign-in of the\nlast minutes (`proof_needed`).",
+        "operationId": "agree_to_hold_holds__hold_id__agree_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hold Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Agree To Hold",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/holds/{hold_id}/agree-way-out": {
+      "post": {
+        "description": "The second person, of operations and with a sign-in of the last minutes. It goes on, or the\nparcel is recorded as with an authority, exactly as it was asked for.",
+        "operationId": "agree_way_out_holds__hold_id__agree_way_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hold Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Agree Way Out",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/holds/{hold_id}/ask-to-hand-over": {
+      "post": {
+        "description": "One parcel goes to an authority. Refused without a paper and its number (`paper_needed`) and\nwhen nobody called the station (`station_not_asked`).",
+        "operationId": "ask_to_hand_over_holds__hold_id__ask_to_hand_over_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hold Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandOverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Ask To Hand Over",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/holds/{hold_id}/ask-to-lift": {
+      "post": {
+        "operationId": "ask_to_lift_holds__hold_id__ask_to_lift_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hold Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Ask To Lift",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/holds/{hold_id}/decline": {
+      "post": {
+        "description": "Before anybody agreed. Whoever stopped a parcel does not let it go again alone.",
+        "operationId": "decline_hold_holds__hold_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hold Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Decline Hold",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/holds/{hold_id}/review": {
+      "post": {
+        "description": "Somebody looked again and says why it has to stay. It is due again after\n`holds.review_every_hours`.",
+        "operationId": "review_hold_holds__hold_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hold Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Review Hold",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/holds/{hold_id}/take-back": {
+      "post": {
+        "description": "Nobody ends it for now. The hold stays.",
+        "operationId": "take_back_holds__hold_id__take_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hold Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Take Back",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
+    "/holds/{hold_id}/tell": {
+      "post": {
+        "description": "From now on seller and recipient see that an authority has the parcel.",
+        "operationId": "tell_holds__hold_id__tell_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hold_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hold Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Tell",
+        "tags": [
+          "holds"
+        ]
+      }
+    },
     "/invitations/{invitation_id}/accept": {
       "post": {
         "operationId": "accept_invitation_invitations__invitation_id__accept_post",
@@ -20588,7 +22652,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HoldPage"
+                  "$ref": "#/components/schemas/app__features__capacity__router__HoldPage"
                 }
               }
             },
@@ -22274,11 +24338,12 @@
                   "CANCELLED",
                   "LOST",
                   "DAMAGED",
-                  "DISPOSED"
+                  "DISPOSED",
+                  "SEIZED"
                 ],
                 "type": "string"
               },
-              "maxItems": 17,
+              "maxItems": 18,
               "title": "Status",
               "type": "array"
             }

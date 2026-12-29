@@ -22,13 +22,16 @@ from app.features.parcels.domain.errors import (
     MissingFactError,
     NoCapacityError,
     NoOpenLegError,
+    ParcelOnHoldError,
     PaymentOutstandingError,
     RecipientRefusedError,
     ReturnNotAllowedError,
     StaleDecisionError,
+    TimeOwedError,
 )
 from app.features.parcels.domain.events import EventMaker
 from app.features.parcels.domain.facts import (
+    MOVES,
     AcceptedCustody,
     ApprovedClaim,
     Arrival,
@@ -41,6 +44,7 @@ from app.features.parcels.domain.facts import (
     ExtensionTerms,
     FailedVisit,
     FeeSettlement,
+    HoldStanding,
     PaymentFacts,
     RecipientConsent,
     RedirectOffer,
@@ -69,7 +73,13 @@ from app.features.parcels.domain.record import (
     ParcelRecord,
     UnconfirmedHandoff,
 )
-from app.features.parcels.domain.transitions import ALLOWED_STATES, CommandName, require_allowed
+from app.features.parcels.domain.transitions import (
+    ALLOWED_STATES,
+    ALSO_ON_HOLD,
+    GIVES_IT_OUT,
+    CommandName,
+    require_allowed,
+)
 from app.features.parcels.domain.values import (
     ConfirmedPhone,
     DeclaredContents,
@@ -87,7 +97,7 @@ from easylocker_rules.custody import LegKind, MovementKind, ParcelState
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
-EndedState = Literal["CANCELLED", "DISPOSED", "LOST", "DAMAGED"]
+EndedState = Literal["CANCELLED", "DISPOSED", "LOST", "DAMAGED", "SEIZED"]
 
 _ON_THE_WAY: frozenset[ParcelState] = frozenset({"IN_TRANSIT", "AT_HUB"})
 
@@ -137,11 +147,15 @@ class Booking:
 
 
 class Parcel:
-    """State lives in one frozen record, so a refused command leaves nothing half changed."""
+    """State lives in one frozen record, so a refused command leaves nothing half changed.
 
-    def __init__(self, record: ParcelRecord) -> None:
+    hold says whether people stopped it. Whoever loads the parcel looks that up, so no command can
+    forget to ask."""
+
+    def __init__(self, record: ParcelRecord, hold: HoldStanding = MOVES) -> None:
         record.verify()
         self._record = record
+        self._hold = hold
         self._events: list[events.ParcelEvent] = []
 
     @classmethod
@@ -205,6 +219,10 @@ class Parcel:
     @property
     def holder(self) -> Holder:
         return self._record.holder
+
+    @property
+    def is_on_hold(self) -> bool:
+        return self._hold.on_hold
 
     @property
     def awaits_handover(self) -> bool:
@@ -452,6 +470,7 @@ class Parcel:
         record = self._record
         already_there = self._held_at == offer.destination.place
         require_aware(now)
+        self._require_no_hold("redirect")
         if record.status != "AT_HUB" or not already_there:
             self._require("redirect", now)
         if record.route.open_return_leg is not None:
@@ -593,6 +612,8 @@ class Parcel:
 
     def expire(self, check: ExpiryCheck, now: datetime) -> None:
         self._require("expire", now)
+        if self._hold.owes_time:
+            raise TimeOwedError("its recipient was not given the time of the hold back yet")
         if self.deadline_is_paused or check.answer_awaited:
             raise DeadlinePausedError("the recipient waits for an answer")
         paused = max(check.paused_for, self._record.deadline_paused)
@@ -658,7 +679,7 @@ class Parcel:
     def give_back_time(self, since: datetime, until: datetime, now: datetime) -> bool:
         """The place could not be relied on between these two moments. False when that cost the
         recipient nothing, because their time stood still anyway."""
-        self._require("extend_deadline", now)
+        self._require_waiting(now)
         until = min(until, self._record.deadline_paused_since or until)
         if until <= since:
             return False
@@ -670,7 +691,7 @@ class Parcel:
     def leave_time_to_collect(self, until: datetime, now: datetime) -> None:
         """The recipient has just heard that they can come. It never shortens their time, and does
         not count as one of their extensions."""
-        self._require("extend_deadline", now)
+        self._require_waiting(now)
         if self._pickup_deadline() + self._record.deadline_paused >= until:
             raise GuardRefusedError("the recipient has that much time already")
         after = replace(self._record, pickup_deadline=until, deadline_paused=timedelta(0))
@@ -736,6 +757,16 @@ class Parcel:
             ),
         )
 
+    def seize(self, hold_id: str, now: datetime) -> None:
+        """An authority has the goods. Only from a hold, where two people wrote down who took them
+        and on what paper."""
+        self._require("seize", now)
+        require_text(hold_id, "a hold")
+        if not self._hold.on_hold:
+            raise GuardRefusedError("only a parcel on hold is given to an authority")
+        after = replace(self._closed("SEIZED"), dispute=None)
+        self._commit(now, after, partial(events.ParcelSeized, hold_id=hold_id))
+
     def decide_claim(self, claim: ApprovedClaim, now: datetime) -> None:
         self._require("decide_claim", now)
         kind = events.ParcelLost if claim.kind == "LOST" else events.ParcelDamaged
@@ -781,6 +812,8 @@ class Parcel:
         if event.from_holder != self._record.holder:
             raise StaleDecisionError("the holder changed after the event was judged")
         require_allowed(self._record.status, accepted.movement)
+        if facts.decided_by_person and accepted.movement in GIVES_IT_OUT and self.is_on_hold:
+            raise ParcelOnHoldError("nobody lets a parcel on hold go")
         change = apply_movement(self._record, accepted, facts, now)
         after = change.after
         received: tuple[UnconfirmedHandoff, ...] = ()
@@ -860,6 +893,17 @@ class Parcel:
     def _require(self, command: CommandName, now: datetime) -> None:
         require_aware(now)
         require_allowed(self._record.status, command)
+        self._require_no_hold(command)
+
+    def _require_waiting(self, now: datetime) -> None:
+        """Time that is owed to the recipient is given during a hold too."""
+        require_aware(now)
+        require_allowed(self._record.status, "extend_deadline")
+
+    def _require_no_hold(self, command: CommandName) -> None:
+        """What a device reports is applied all the same: the record says where the parcel is."""
+        if self.is_on_hold and command not in ALSO_ON_HOLD:
+            raise ParcelOnHoldError(f"{command} waits until the hold ends")
 
     def _require_own(self, event: CustodyEvent) -> None:
         if event.parcel_id != self._record.id:

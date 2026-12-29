@@ -101,7 +101,8 @@ def test_random_walks_keep_every_promise(world, attempts):
         assert holder == parcel.holder
         visited.add(parcel.status)
 
-    assert visited == set(get_args(ParcelState))
+    only_out_of_a_hold = {"SEIZED"}
+    assert visited == set(get_args(ParcelState)) - only_out_of_a_hold
     assert moves > 500
     assert refused > 500
 

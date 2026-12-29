@@ -16,6 +16,7 @@ from app.features.parcels.queries import (
     changed_at,
     is_for_its_recipient,
     last_move_of,
+    on_hold_among,
     riders_overdue,
     standing_still,
 )
@@ -76,7 +77,10 @@ class WatchedParcels:
         self._limits |= dict.fromkeys(WITH_A_RIDER, late)
 
     def standing_still(self) -> Iterator[tuple[UUID, str]]:
-        return standing_still(self._session, self._limits, self._now)
+        """Not those on hold. Somebody has to look at the hold again, which is a task of its own."""
+        for parcel_id, status in standing_still(self._session, self._limits, self._now):
+            if not on_hold_among(self._session, [parcel_id]):
+                yield parcel_id, status
 
     def longest_in(self, status: str) -> timedelta:
         return self._limits[status]

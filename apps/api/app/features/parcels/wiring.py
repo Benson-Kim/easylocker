@@ -8,6 +8,8 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from app.features.holds.queries import counts_until
+from app.features.holds.wiring import LIFTED, HoldProgress, HoldScope
 from app.features.parcels.adapters import (
     RandomTrackingNumbers,
     SqlAddresses,
@@ -23,6 +25,7 @@ from app.features.parcels.commands.collection_address import CollectionAddressHa
 from app.features.parcels.commands.deadlines import Expiring, HeldParcel
 from app.features.parcels.commands.disclosure import DisclosureLog, Shown
 from app.features.parcels.commands.dispatching import DispatchHandler
+from app.features.parcels.commands.holding import HoldNews, ParcelsOnHold
 from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.commands.new_sellers import NewSellerLimits
 from app.features.parcels.commands.outages import (
@@ -76,7 +79,9 @@ from app.features.parcels.queries import (
     RecipientCard,
     RecipientQueries,
     SellerLimitQueries,
+    covered_by,
     overdue_for_collection,
+    parcel_as_held,
     refused_since,
     waiting_at,
 )
@@ -194,6 +199,28 @@ def place_outages(uow: UnitOfWork, partners: ParcelPartners) -> PlaceOutages:
         journal(uow),
         uow.outbox,
     )
+
+
+def tell_of_hold(uow: UnitOfWork, hold_id: UUID) -> bool:
+    """Some of the parcels it covers. False when all of them have heard."""
+    progress = HoldProgress(uow.session)
+    hold = progress.take(hold_id)
+    if hold is None or hold.in_force_since is None:
+        return False
+    covered = partial(covered_by, uow.session, HoldScope(hold.scope), hold.subject_id)
+    is_over = hold.status == LIFTED
+
+    def until(parcel_id: UUID) -> datetime | None:
+        held = parcel_as_held(uow.session, parcel_id)
+        return counts_until(uow.session, held, hold) if held else None
+
+    telling = ParcelsOnHold(uow.context, parcels(uow), journal(uow), uow.outbox, covered, until)
+    last = telling.tell_some(HoldNews(hold.in_force_since, is_over, hold.settled_through))
+    if last is not None:
+        progress.came_to(hold_id, last)
+    elif is_over:
+        progress.settle(hold_id, uow.context.now())
+    return last is not None
 
 
 def refused_parcel(uow: UnitOfWork, parcel_id: UUID) -> RefusedParcel | None:

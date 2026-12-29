@@ -50,6 +50,7 @@ COMMANDS = {
     "decide_claim_lost": dict.fromkeys(ACTIVE, "LOST"),
     "decide_claim_damaged": dict.fromkeys(ACTIVE, "DAMAGED"),
 }
+FROM_A_HOLD = {"seize": set(ACTIVE[2:])}
 MOVEMENTS = {
     "COLLECT": {"BOOKED": "IN_TRANSIT", "READY": "IN_TRANSIT"},
     "TRANSFER": {
@@ -87,7 +88,7 @@ def test_the_code_allows_exactly_the_documented_pairs():
     documented = {}
     for command, moves in {**COMMANDS, **MOVEMENTS}.items():
         documented.setdefault(ERROR_NAMES.get(command, command), set()).update(moves)
-    assert documented == ALLOWED_STATES
+    assert documented | FROM_A_HOLD == ALLOWED_STATES
     assert set().union(*HOLDERS_BY_STATE.values()) == set(get_args(HolderKind))
     assert set(HOLDERS_BY_STATE) == set(STATES)
 

@@ -229,3 +229,51 @@ def test_only_the_clock_reads_the_time() -> None:
     ]
     assert offenders == []
     assert clock_reads(CLOCK.read_text())
+
+
+def calls_in(path: Path) -> Iterator[tuple[str, ast.Call]]:
+    """Every call, with the function it is written in."""
+    for function in ast.walk(ast.parse(path.read_text())):
+        if isinstance(function, ast.FunctionDef):
+            for node in ast.walk(function):
+                if isinstance(node, ast.Call):
+                    yield function.name, node
+
+
+def named(node: ast.expr) -> str:
+    return str(getattr(node, "attr", getattr(node, "id", "")))
+
+
+def test_a_parcel_is_loaded_and_saved_in_one_place_that_asks_about_holds() -> None:
+    """Whoever else made a Parcel or wrote its row would move one that people stopped."""
+    parcels = APP / "features" / "parcels"
+    loads, writes = set(), set()
+    for path in running_code():
+        source = path.read_text()
+        makes = "app.features.parcels.domain.parcel import" in source
+        for function, call in calls_in(path):
+            if makes and named(call.func) == "Parcel":
+                loads.add((path, function, len(call.args)))
+            about = {named(argument) for argument in call.args}
+            if (
+                named(call.func) in {"update", "insert", "update_versioned"}
+                and "ParcelRow" in about
+            ):
+                writes.add(path)
+    assert loads == {(parcels / "adapters.py", "get_owned", 2)}
+    assert writes <= {parcels / "adapters.py"}
+
+
+def test_whoever_sends_a_code_asks_about_holds() -> None:
+    """`_send_once` is called only for a need that is told now, which none is during a hold. Before
+    you add another sender here, let it call require_no_hold."""
+    senders = {
+        function
+        for path in (APP / "features" / "access_grants" / "commands").glob("*.py")
+        for function, call in calls_in(path)
+        if named(call.func) == "send_code"
+    }
+    assert senders == {"_send_once", "_send_again"}
+    sending = APP / "features" / "access_grants" / "commands" / "sending.py"
+    asking = {name for name, call in calls_in(sending) if named(call.func) == "require_no_hold"}
+    assert asking == {"_send_again", "replace"}

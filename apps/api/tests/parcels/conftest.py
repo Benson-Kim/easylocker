@@ -220,7 +220,7 @@ class World:
         holder = {
             **dict.fromkeys(("BOOKED", "READY", "CANCELLED", "RETURNED"), self.seller),
             **dict.fromkeys(("IN_TRANSIT", "OUT_FOR_DELIVERY", "RETURNING"), self.rider),
-            **dict.fromkeys(("LOST", "DAMAGED"), self.rider),
+            **dict.fromkeys(("LOST", "DAMAGED", "SEIZED"), self.rider),
             **dict.fromkeys(("AT_POINT", "DISPUTED", "EXPIRED"), self.point),
             **dict.fromkeys(("IN_CUSTODY", "DISPOSED"), self.operator),
             "AT_HUB": self.hub,

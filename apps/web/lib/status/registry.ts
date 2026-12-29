@@ -86,6 +86,7 @@ const looks = {
     RETURNED: { tone: "neutral", Icon: ImportOutlined },
     IN_CUSTODY: { tone: "attention", Icon: PauseCircleOutlined },
     DISPOSED: { tone: "neutral", Icon: DeleteOutlined },
+    SEIZED: { tone: "neutral", Icon: ExportOutlined },
     CANCELLED: { tone: "neutral", Icon: StopOutlined },
     LOST: { tone: "failed", Icon: EyeInvisibleOutlined },
     DAMAGED: { tone: "failed", Icon: WarningOutlined },

@@ -4,6 +4,7 @@ from app.features.capacity import tables as capacity
 from app.features.compliance import tables as compliance
 from app.features.custody import tables as custody
 from app.features.devices import tables as devices
+from app.features.holds import tables as holds
 from app.features.identity import tables as identity
 from app.features.locations import tables as locations
 from app.features.parcels import tables as parcels
@@ -21,6 +22,7 @@ __all__ = [
     "compliance",
     "custody",
     "devices",
+    "holds",
     "idempotency",
     "identity",
     "locations",

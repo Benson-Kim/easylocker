@@ -273,6 +273,25 @@ forbidden_modules =
     app.features.pricing
     app.features.unlock_commands
 
+[importlinter:contract:holds-know-only-settings]
+name = Holds read settings, tell operations and know nothing about what they stop
+type = forbidden
+source_modules =
+    app.features.holds
+forbidden_modules =
+    app.features.access_grants
+    app.features.approvals
+    app.features.capacity
+    app.features.compliance
+    app.features.custody
+    app.features.devices
+    app.features.locations
+    app.features.parcels
+    app.features.pay_on_delivery
+    app.features.payments
+    app.features.pricing
+    app.features.unlock_commands
+
 [importlinter:contract:places-and-prices-know-no-parcel]
 name = Settings, locations, capacity and pricing do not import the features that use them
 type = forbidden

@@ -1,6 +1,6 @@
 import re
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal, TypeVar, cast
@@ -14,11 +14,14 @@ from sqlalchemy import (
     false,
     func,
     literal_column,
+    or_,
     select,
+    true,
     tuple_,
 )
 from sqlalchemy.orm import Session
 
+from app.features.holds.queries import Held, HeldStanding, HoldScope, standing_of, standings_of
 from app.features.parcels.domain.facts import PayOnDeliveryStatus
 from app.features.parcels.domain.legs import OPEN_LEG_STATUSES
 from app.features.parcels.domain.return_request import ReturnGrounds
@@ -43,6 +46,7 @@ from app.features.parcels.tables import (
     ParcelLegRow,
     ParcelRow,
     SavedRecipientRow,
+    as_held,
 )
 from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
@@ -147,6 +151,7 @@ class ParcelDetail:
     can_cancel: bool
     can_request_return: bool
     contact_withheld: bool
+    on_hold: bool
 
 
 @dataclass(frozen=True)
@@ -304,6 +309,7 @@ class ParcelQueries:
             _as_stored(within(select(ParcelLegRow), ParcelLegRow, ParcelLegRow.parcel_id == row.id))
         ).all()
         handoffs, has_earlier = self._handoffs(row, legs, actor.organisation_id)
+        on_hold = standing_of(self._session, as_held(row)).since is not None
         return ParcelDetail(
             row=row,
             pay_on_delivery_status=self._payments.of([row.id]).get(row.id)
@@ -314,10 +320,14 @@ class ParcelQueries:
             carriers=carriers_of(legs),
             handoffs=handoffs,
             has_earlier_handoffs=has_earlier,
-            can_cancel=self._policy.may_cancel(actor) and row.status in ALLOWED_STATES["cancel"],
+            can_cancel=self._policy.may_cancel(actor)
+            and not on_hold
+            and row.status in ALLOWED_STATES["cancel"],
             can_request_return=self._policy.may_request_return(actor)
+            and not on_hold
             and self._grounds(actor, row, legs, destination).reason() is not None,
             contact_withheld=scope.everything,
+            on_hold=on_hold,
         )
 
     def contact(self, actor: Actor, parcel_id: UUID) -> ContactCard:
@@ -657,6 +667,63 @@ def parcel_labels(
     ).where(row.id.in_(parcel_ids))
     found = session.execute(within(statement, row, scope))
     return {parcel_id: ParcelLabel(*label) for parcel_id, *label in found}
+
+
+def covered_by(
+    session: Session, scope: HoldScope, subject_id: UUID | None, after: UUID | None, limit: int
+) -> Sequence[UUID]:
+    """The parcels a hold covers that have not ended, in the order in which to lock them."""
+    row = ParcelRow
+    at_place = or_(
+        and_(row.holder_kind == "LOCATION", row.holder_id == subject_id),
+        and_(row.holder_kind == "COMPARTMENT", row.destination_location_id == subject_id),
+    )
+    covered = {
+        HoldScope.PARCEL: row.id == subject_id,
+        HoldScope.SELLER: row.organisation_id == subject_id,
+        HoldScope.PLACE: at_place,
+        HoldScope.EVERYTHING: true(),
+    }[scope]
+    statement = select(row.id).where(covered, row.status.not_in(TERMINAL_STATES))
+    if after is not None:
+        statement = statement.where(row.id > after)
+    statement = statement.order_by(row.id).limit(limit)
+    return session.scalars(within(statement, row, EVERY_PARCEL)).all()
+
+
+def hold_on(session: Session, parcel_id: UUID) -> HeldStanding | None:
+    """The one question about a hold, for whoever is about to move a parcel, to give out its code
+    or to tell somebody to come for it. None when it may go on. A `Parcel` loaded from
+    `ParcelRepository` was asked already and refuses by itself."""
+    found = parcel_as_held(session, parcel_id)
+    standing = standing_of(session, found) if found else None
+    return standing if standing and standing.since else None
+
+
+def on_hold_among(session: Session, parcel_ids: Collection[UUID]) -> frozenset[UUID]:
+    """Those that do not move because people stopped them."""
+    rows = session.scalars(
+        within(select(ParcelRow), ParcelRow, EVERY_PARCEL).where(ParcelRow.id.in_(parcel_ids))
+    ).all()
+    found = standings_of(session, [as_held(row) for row in rows])
+    return frozenset(parcel_id for parcel_id, one in found.items() if one.since is not None)
+
+
+def held_since(session: Session, parcel_id: UUID, giver: Holder) -> datetime | None:
+    """Since when this parcel should not leave whoever gives it out. Asked before it moves, and
+    with who gave it, because a hold can be on the place."""
+    found = parcel_as_held(session, parcel_id)
+    if found is None:
+        return None
+    place = UUID(giver.id) if giver.kind == "LOCATION" else None
+    return standing_of(session, replace(found, place_id=place)).since
+
+
+def parcel_as_held(session: Session, parcel_id: UUID) -> Held | None:
+    row = session.scalars(
+        within(select(ParcelRow), ParcelRow, EVERY_PARCEL).where(ParcelRow.id == parcel_id)
+    ).one_or_none()
+    return as_held(row) if row else None
 
 
 def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:

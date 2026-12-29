@@ -20,6 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.features.holds.queries import Held
 from app.features.parcels.domain.facts import CancelReason, DisputeReason, RefusalReason
 from app.features.parcels.domain.legs import OPEN_LEG_STATUSES, LegStatus
 from app.features.parcels.domain.quote import Service
@@ -275,6 +276,12 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     custody_approval: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     disposal_approval: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     returned_at: Mapped[datetime | None]
+
+
+def as_held(row: ParcelRow) -> Held:
+    """A locker's compartments lie at the parcel's destination."""
+    place = {"LOCATION": row.holder_id, "COMPARTMENT": row.destination_location_id}
+    return Held(row.id, row.organisation_id, place.get(row.holder_kind))
 
 
 class ParcelLegRow(Identified, Guarded, Updated, Base):

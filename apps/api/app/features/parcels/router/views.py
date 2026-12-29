@@ -207,6 +207,10 @@ class ParcelView(ReadView):
     has_earlier_handoffs: bool
     can_cancel: bool
     can_request_return: bool
+    on_hold: bool = Field(
+        description="It does not move for now, and we do not say why. Its recipient loses no time"
+        " by it. Our own staff find the reason at `/holds?parcel_id=`."
+    )
 
 
 class RecipientContact(ReadView):
@@ -300,6 +304,7 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
         "has_earlier_handoffs": detail.has_earlier_handoffs,
         "can_cancel": detail.can_cancel,
         "can_request_return": detail.can_request_return,
+        "on_hold": detail.on_hold,
     }
 
 

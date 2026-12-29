@@ -29,6 +29,7 @@ from app.partners.devices import (
     sender_of,
     speaks_for,
 )
+from app.partners.holding import HoldsNow
 from app.partners.not_built import NoCompartments, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
@@ -102,6 +103,7 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         two_people=ApprovedDecisions,
         holders=RidersAndPlaces,
         faults=FaultsOfPlaces,
+        holds=HoldsNow,
         names=NamesOfHolders,
         watched=WatchedParcels,
         people=WatchedRiders,

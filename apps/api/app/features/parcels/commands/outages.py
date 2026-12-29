@@ -67,7 +67,9 @@ class PlaceOutages:
 def news_for_recipient(
     parcels: ParcelRepository, locations: Locations, parcel_id: UUID, *, is_back: bool
 ) -> PlaceNews | None:
-    """None when it is no longer true, or when the parcel does not wait there any more."""
+    """None when it is no longer true, or when the parcel does not wait there any more. A parcel
+    on hold is told about in the same words as a place that is out of order: why it does not move is
+    nobody's business but ours."""
     parcel = parcels.get_for_custody(parcel_id)
     if parcel is None or parcel.status not in WAITING:
         return None
@@ -76,7 +78,7 @@ def news_for_recipient(
     card = locations.cards([place]).get(place) if place else None
     if card is None or record.pickup_deadline is None:
         return None
-    if is_back == (card.status in OUT_OF_ORDER):
+    if is_back == (card.status in OUT_OF_ORDER or parcel.is_on_hold):
         return None
     return PlaceNews(
         parcel_id=parcel_id,

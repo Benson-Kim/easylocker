@@ -46,6 +46,7 @@ ParcelState = Literal[
     "LOST",
     "DAMAGED",
     "DISPOSED",
+    "SEIZED",
 ]
 Outcome = Literal["APPLY", "DUPLICATE", "PENDING", "CONFLICT", "QUARANTINED"]
 Reason = Literal[
@@ -66,7 +67,7 @@ Reason = Literal[
 Flag = Literal["FLAG_DEVICE", "CLOCK_SUSPECT", "CONFIRMS_PAIR", "UNCONFIRMED", "KNOWN_RISK"]
 
 TERMINAL_STATES: frozenset[ParcelState] = frozenset(
-    {"DELIVERED", "RETURNED", "CANCELLED", "LOST", "DAMAGED", "DISPOSED"}
+    {"DELIVERED", "RETURNED", "CANCELLED", "LOST", "DAMAGED", "DISPOSED", "SEIZED"}
 )
 
 _CLOSED_TO_DELIVERY: frozenset[ParcelState] = frozenset(

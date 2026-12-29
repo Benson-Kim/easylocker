@@ -7,6 +7,7 @@ from app.features.parcels.fakes import FakePartners
 from app.features.parcels.wiring import ParcelPartners
 from app.partners import PARCEL_FACTS, PARCEL_PARTNERS
 from app.partners.custody import ParcelsForCustody
+from app.partners.holding import HoldsNow
 from app.partners.organisations import (
     ApprovedDecisions,
     NamesOfHolders,
@@ -55,6 +56,7 @@ def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
         two_people=ApprovedDecisions,
         holders=RidersAndPlaces,
         faults=FaultsOfPlaces,
+        holds=HoldsNow,
         names=NamesOfHolders,
         watched=WatchedParcels,
         people=WatchedRiders,

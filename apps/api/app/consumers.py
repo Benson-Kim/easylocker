@@ -2,6 +2,7 @@ from app.features.access_grants.consumers import access_grant_consumers
 from app.features.access_grants.events import CODE_LOCKED
 from app.features.custody.consumers import custody_consumers
 from app.features.devices.consumers import device_consumers
+from app.features.holds.consumers import hold_consumers
 from app.features.identity.consumers import notice_consumer, sign_in_code_consumer
 from app.features.identity.events import ROLE_ENDED
 from app.features.identity.queries import staff_hold
@@ -18,6 +19,7 @@ CONSUMERS = Consumers(
         notice_consumer(),
         *device_consumers(),
         *location_consumers(),
+        *hold_consumers(),
         *parcel_consumers(PARCEL_PARTNERS),
         *recipient_consumers(PARCEL_PARTNERS),
         *custody_consumers(

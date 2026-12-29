@@ -57,6 +57,17 @@ def _require_not_negative(duration: timedelta) -> None:
 
 
 @dataclass(frozen=True)
+class HoldStanding:
+    """owes_time: a hold is over, and what waited then was not given the time back yet."""
+
+    on_hold: bool = False
+    owes_time: bool = False
+
+
+MOVES = HoldStanding()
+
+
+@dataclass(frozen=True)
 class FeeSettlement:
     """The platform fee as provider-confirmed PAID, or as taken from the seller's fee balance."""
 

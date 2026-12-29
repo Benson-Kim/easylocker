@@ -3,6 +3,7 @@ from functools import lru_cache
 from uuid import UUID
 
 from app.features.capacity.events import RESERVATION_EXPIRED
+from app.features.holds.events import HOLD_CHANGED
 from app.features.locations.events import BACK_IN_SERVICE, OUT_OF_SERVICE
 from app.features.parcels.adapters import LoggedNotices
 from app.features.parcels.events import (
@@ -21,6 +22,7 @@ from app.features.parcels.wiring import (
     put_back_parcel,
     refused_parcel,
     sealed_parcel,
+    tell_of_hold,
     was_taken_in_after_all,
 )
 from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
@@ -83,6 +85,15 @@ def recipient_consumers(
         with work.unit_of_work() as uow:
             place_outages(uow, partners).ended(_place_of(message), outage_id)
 
+    def hold_changed(message: Message, work: Work) -> None:
+        """Some at a time, so that a big seller does not keep one transaction open."""
+        if message.subject is None:
+            raise PermanentFailure("the message names no hold")
+        more = True
+        while more:
+            with work.unit_of_work() as uow:
+                more = tell_of_hold(uow, message.subject.id)
+
     def tell_recipient(message: Message, work: Work) -> None:
         """Nothing is said that is no longer true."""
         sender, is_back = notices(), bool(message.payload["is_back"])
@@ -121,6 +132,7 @@ def recipient_consumers(
         telling("parcels.tell_sealed", PARCEL_SEALED, tell_of_seal),
         Consumer("parcels.place_out_of_service", (OUT_OF_SERVICE,), outage_began),
         Consumer("parcels.give_time_back", (BACK_IN_SERVICE,), outage_ended),
+        Consumer("parcels.hold_changed", (HOLD_CHANGED,), hold_changed),
         telling("parcels.tell_place_news", PLACE_NEWS, tell_recipient),
     ]
 

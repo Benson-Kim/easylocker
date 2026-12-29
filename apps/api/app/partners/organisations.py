@@ -12,6 +12,7 @@ from app.features.compliance.queries import (
     today_in_kenya,
 )
 from app.features.custody.ports import Evidence, NamedHolder
+from app.features.holds.queries import seller_is_on_hold
 from app.features.identity.queries import (
     organisation_names,
     organisation_status,
@@ -32,6 +33,9 @@ class RegisteredSellers:
         self._session = session
 
     def status(self, organisation_id: UUID) -> str | None:
+        """A seller whose parcels are on hold books nothing, and hears no reason."""
+        if seller_is_on_hold(self._session, organisation_id):
+            return None
         return organisation_status(self._session, organisation_id)
 
     def is_seller(self, organisation_id: UUID) -> bool:

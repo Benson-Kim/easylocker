@@ -14,6 +14,7 @@ from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.router import router as devices_router
 from app.features.devices.wiring import build_registry
+from app.features.holds.router import router as holds_router
 from app.features.identity.queries import staff_hold, staff_names
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
@@ -31,6 +32,7 @@ from app.partners import (
     custody_partners,
     supply_partners,
 )
+from app.partners.holding import HOLD_PARTNERS
 from app.partners.papers import PAPER_PARTNERS
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
@@ -56,6 +58,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     capacity_router,
     *COMPLIANCE_ROUTERS,
     pricing_router,
+    holds_router,
     *PARCEL_ROUTERS,
     pay_on_delivery_router,
     devices_router,
@@ -112,6 +115,7 @@ def create_app(
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
         app.state.paper_partners = PAPER_PARTNERS
+        app.state.hold_partners = HOLD_PARTNERS
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

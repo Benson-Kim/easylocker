@@ -18,6 +18,7 @@ const PARCEL_STATES = [
   "LOST",
   "DAMAGED",
   "DISPOSED",
+  "SEIZED",
 ] as const;
 const DEVICE_STATUSES = ["REGISTERED", "ACTIVE", "SUSPENDED", "REVOKED"] as const;
 const SEQUENCE_STATUSES = ["NEW", "SAME_EVENT", "DIFFERENT_EVENT"] as const;
@@ -198,6 +199,7 @@ const TERMINAL_STATES: ReadonlySet<ParcelState> = new Set([
   "LOST",
   "DAMAGED",
   "DISPOSED",
+  "SEIZED",
 ]);
 const CLOSED_TO_DELIVERY: ReadonlySet<ParcelState> = new Set([
   "BOOKED",

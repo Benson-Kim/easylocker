@@ -9,6 +9,7 @@ from app.features.parcels.domain.errors import (
     IllegalParcelTransitionError,
     InvalidParcelDataError,
     ParcelDoesNotFitError,
+    ParcelOnHoldError,
     PhoneNotConfirmedError,
     ProhibitedItemsNotAcceptedError,
     QuoteExpiredError,
@@ -35,6 +36,15 @@ def seller_not_active(status: str | None) -> Conflict:
         else "Your organisation cannot book parcels now. Contact support."
     )
     return Conflict(reason, code="seller_not_active", details={"status": status})
+
+
+def parcel_on_hold() -> Conflict:
+    """The same words to everybody, whatever the reason is."""
+    return Conflict(
+        "This parcel cannot move for now. We are looking at it and it goes on as soon as we are"
+        " done.",
+        code="parcel_on_hold",
+    )
 
 
 def seller_not_found() -> NotFound:
@@ -311,6 +321,8 @@ def _refusal(error: InvalidParcelDataError | RefusedError) -> AppError:
                 code="parcel_does_not_fit",
                 details={"problems": list(error.problems)},
             )
+        case ParcelOnHoldError():
+            return parcel_on_hold()
         case IllegalParcelTransitionError():
             return not_possible_in_this_state(error.state)
         case _:

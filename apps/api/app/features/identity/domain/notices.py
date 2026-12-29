@@ -13,6 +13,7 @@ class Notice(str, Enum):
     EMERGENCY_ADMIN = "emergency_admin"
     MANY_PARCELS = "many_parcels"
     NEW_APPROVER = "new_approver"
+    HOLD_OVERDUE = "hold_overdue"
 
     @property
     def text(self) -> str:
@@ -47,6 +48,10 @@ _TEXTS = {
     Notice.NEW_APPROVER: (
         "Two colleagues gave somebody the role of administrator or operations in EasyLocker. Look"
         " at the notices on the staff page, and ask them about it if you did not expect it."
+    ),
+    Notice.HOLD_OVERDUE: (
+        "A hold on parcels in EasyLocker waits for somebody. Nothing under it moves until people"
+        " decide. Look at the holds on the staff page."
     ),
     Notice.TILL_CHANGED: (
         "The till or Pochi number your buyers pay on delivery was set or changed in EasyLocker."

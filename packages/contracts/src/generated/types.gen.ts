@@ -1,3 +1,6 @@
+/** WayOut */
+export type WayOut = "lift" | "hand_over";
+
 /** WaiveReason */
 export type WaiveReason =
   | "PAID_ANOTHER_WAY"
@@ -127,6 +130,8 @@ export type Permission =
   | "cases.read"
   | "claims.read"
   | "compliance.manage"
+  | "holds.decide"
+  | "holds.manage"
   | "compliance.read"
   | "contracts.read"
   | "custody_exceptions.read"
@@ -201,6 +206,9 @@ export type PaperState =
   | "unconfirmed"
   | "over"
   | "ended_early";
+
+/** PaperShown */
+export type PaperShown = "court_order" | "warrant" | "written_demand" | "none";
 
 /** PaperKind */
 export type PaperKind =
@@ -292,8 +300,60 @@ export type HolderKind =
   | "location"
   | "technician";
 
+/** HoldStep */
+export type HoldStep =
+  | "placed"
+  | "agreed"
+  | "declined"
+  | "reviewed"
+  | "asked_to_lift"
+  | "asked_to_hand_over"
+  | "taken_back"
+  | "lifted"
+  | "handed_over"
+  | "told";
+
+/**
+ * HoldStatus
+ * ASKED stops nothing yet. PLACED does, and still needs its second person. HANDED_OVER means
+ * that an authority has the goods and that nobody has been told yet.
+ */
+export type HoldStatus =
+  | "asked"
+  | "placed"
+  | "agreed"
+  | "handed_over"
+  | "declined"
+  | "lifted"
+  | "closed";
+
+/**
+ * HoldState
+ * WAITING needs a second person: for the hold, or to end it. OVERDUE was not looked at in
+ * time.
+ */
+export type HoldState = "open" | "waiting" | "overdue" | "over";
+
+/**
+ * HoldScope
+ * PLACE is what lies there. EVERYTHING is every parcel of everybody.
+ */
+export type HoldScope = "parcel" | "seller" | "place" | "everything";
+
 /** HoldKind */
 export type HoldKind = "reserved" | "occupied" | "evidence";
+
+/** Grounds */
+export type Grounds =
+  | "drugs"
+  | "weapon"
+  | "stolen"
+  | "fake"
+  | "wildlife"
+  | "fraud"
+  | "danger"
+  | "asked_by_authority"
+  | "other";
 
 /** GrantStatus */
 export type GrantStatus =
@@ -343,7 +403,8 @@ export type ExceptionKind =
   | "phone_on_hold"
   | "left_with_parcels"
   | "rider_silent"
-  | "released_in_fault";
+  | "released_in_fault"
+  | "released_on_hold";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -368,7 +429,11 @@ export type DeviceKind =
 export type DestinationKind = "door" | "point" | "locker";
 
 /** Decision */
-export type Decision = "approved" | "rejected" | "suspended" | "reinstated";
+export type DecisionOutput =
+  | "approved"
+  | "rejected"
+  | "suspended"
+  | "reinstated";
 
 /**
  * ConfirmedBy
@@ -780,6 +845,27 @@ export interface ArmedParcel {
   tracking_number: string;
 }
 
+/** AuthorityView */
+export interface AuthorityView {
+  /** Confirmed By */
+  confirmed_by: string | null;
+  /** Goods List Reference */
+  goods_list_reference: string;
+  /** May Tell */
+  may_tell: boolean;
+  /** Officer Name */
+  officer_name: string;
+  /** Officer Number */
+  officer_number: string;
+  paper: PaperShown;
+  /** Paper Number */
+  paper_number: string | null;
+  /** Station */
+  station: string;
+  /** Taken Against Our Will */
+  taken_against_our_will: boolean;
+}
+
 /** BatchAnswer */
 export interface BatchAnswer {
   /**
@@ -885,7 +971,8 @@ export interface BookingReceipt {
     | "CANCELLED"
     | "LOST"
     | "DAMAGED"
-    | "DISPOSED";
+    | "DISPOSED"
+    | "SEIZED";
   /** Tracking Number */
   tracking_number: string;
   /** Version */
@@ -1213,6 +1300,23 @@ export interface DayExceptionModel {
   on_date: string;
 }
 
+/** Decision */
+export interface DecisionInput {
+  /**
+   * Note
+   * What was seen or said. Only staff read it. No phone and no identity number.
+   * @minLength 5
+   * @maxLength 1000
+   */
+  note: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** DecisionItem */
 export interface DecisionItem {
   /**
@@ -1225,7 +1329,7 @@ export interface DecisionItem {
    * @format uuid
    */
   decided_by: string;
-  decision: Decision;
+  decision: DecisionOutput;
   /** Organisation Version */
   organisation_version: number;
   /** Reason */
@@ -1929,6 +2033,71 @@ export interface GrantPage {
 }
 
 /**
+ * HandOverRequest
+ * Nothing is given to somebody who only says who they are. Ask for a paper, call the station
+ * on a number you looked up yourself, and make a list of the goods that both sides sign.
+ */
+export interface HandOverRequest {
+  /**
+   * Confirmed By
+   * Who at the station confirmed it when you called.
+   */
+  confirmed_by?: string | null;
+  /**
+   * Goods List Reference
+   * Where the signed list is kept. Never a link.
+   * @minLength 2
+   * @maxLength 200
+   */
+  goods_list_reference: string;
+  /**
+   * May Tell
+   * Whether seller and recipient may know now. If not, they go on seeing a parcel that does not move, until somebody of operations says that they may.
+   */
+  may_tell: boolean;
+  /**
+   * Note
+   * What was seen or said. Only staff read it. No phone and no identity number.
+   * @minLength 5
+   * @maxLength 1000
+   */
+  note: string;
+  /**
+   * Officer Name
+   * @minLength 2
+   * @maxLength 200
+   */
+  officer_name: string;
+  /**
+   * Officer Number
+   * @minLength 2
+   * @maxLength 40
+   */
+  officer_number: string;
+  paper: PaperShown;
+  /** Paper Number */
+  paper_number?: string | null;
+  /**
+   * Station
+   * @minLength 2
+   * @maxLength 200
+   */
+  station: string;
+  /**
+   * Taken Against Our Will
+   * They took it without a paper, or before anybody could ask. Nobody has to stop them. Write down what you know.
+   * @default false
+   */
+  taken_against_our_will?: boolean;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/**
  * HandoffView
  * `unconfirmed` means only one side has reported it so far.
  */
@@ -1979,39 +2148,71 @@ export interface HeldOrganisationView {
   status: string;
 }
 
-/** HoldItem */
-export interface HoldItem {
-  /**
-   * Created At
-   * @format date-time
-   */
-  created_at: string;
-  /** Expires At */
-  expires_at: string | null;
-  /**
-   * Id
-   * @format uuid
-   */
-  id: string;
-  kind: HoldKind;
-  /**
-   * Parcel Id
-   * @format uuid
-   */
-  parcel_id: string;
-}
-
-/** HoldPage */
-export interface HoldPage {
+/** HoldView */
+export interface HoldView {
+  /** Agreed By */
+  agreed_by: string | null;
+  /** Agreed By Name */
+  agreed_by_name: string | null;
   /**
    * As Of
    * @format date-time
    */
   as_of: string;
-  /** Items */
-  items: HoldItem[];
-  /** Next Cursor */
-  next_cursor: string | null;
+  authority: AuthorityView | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Due At
+   * By when somebody has to agree, or to look again. Nothing ends by itself.
+   * @format date-time
+   */
+  due_at: string;
+  /** Ended At */
+  ended_at: string | null;
+  /** Ended By */
+  ended_by: string | null;
+  /** Ended By Name */
+  ended_by_name: string | null;
+  grounds: Grounds;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** In Force Since */
+  in_force_since: string | null;
+  /** Notes */
+  notes: NoteView[];
+  /**
+   * Placed By
+   * @format uuid
+   */
+  placed_by: string;
+  /** Placed By Name */
+  placed_by_name: string | null;
+  /** PLACE is what lies there. EVERYTHING is every parcel of everybody. */
+  scope: HoldScope;
+  /** `asked` stops nothing yet. `placed` stops one parcel and waits for its second person. `handed_over`: an authority has it, and nobody was told. */
+  status: HoldStatus;
+  /**
+   * Subject
+   * A tracking number, or a name.
+   */
+  subject: string | null;
+  /** Subject Id */
+  subject_id: string | null;
+  /** Version */
+  version: number;
+  /** How somebody asked to end it, or how it ended. */
+  way_out: WayOut | null;
+  /** Way Out Asked By */
+  way_out_asked_by: string | null;
+  /** Way Out Asked By Name */
+  way_out_asked_by_name: string | null;
 }
 
 /** HolderSent */
@@ -2497,6 +2698,25 @@ export interface NewCorrection {
   to_holder: HolderSent;
 }
 
+/** NewHold */
+export interface NewHold {
+  grounds: Grounds;
+  /**
+   * Note
+   * What was seen or said. Only staff read it. No phone and no identity number.
+   * @minLength 5
+   * @maxLength 1000
+   */
+  note: string;
+  /** PLACE is what lies there. EVERYTHING is every parcel of everybody. */
+  scope: HoldScope;
+  /**
+   * Subject Id
+   * The parcel, seller or place. Left out for `everything`.
+   */
+  subject_id?: string | null;
+}
+
 /**
  * NewLocation
  * host_organisation_id is for staff who register a location for its host.
@@ -2890,6 +3110,25 @@ export interface NextTermsItem {
   proposed_by: string;
 }
 
+/** NoteView */
+export interface NoteView {
+  /**
+   * At
+   * @format date-time
+   */
+  at: string;
+  /**
+   * By
+   * @format uuid
+   */
+  by: string;
+  /** By Name */
+  by_name: string | null;
+  step: HoldStep;
+  /** Text */
+  text: string;
+}
+
 /** OccupancyView */
 export interface OccupancyView {
   /**
@@ -3268,7 +3507,8 @@ export interface ParcelItem {
     | "CANCELLED"
     | "LOST"
     | "DAMAGED"
-    | "DISPOSED";
+    | "DISPOSED"
+    | "SEIZED";
   /** Tracking Number */
   tracking_number: string;
   /** Version */
@@ -3339,7 +3579,8 @@ export interface ParcelStanding {
     | "CANCELLED"
     | "LOST"
     | "DAMAGED"
-    | "DISPOSED";
+    | "DISPOSED"
+    | "SEIZED";
   /** Tracking Number */
   tracking_number: string;
   /** Version */
@@ -3414,6 +3655,11 @@ export interface ParcelView {
   id: string;
   /** As the quote said. Null on a parcel booked before this was kept. */
   liability_cap: AppFeaturesParcelsRouterViewsLiabilityCap | null;
+  /**
+   * On Hold
+   * It does not move for now, and we do not say why. Its recipient loses no time by it. Our own staff find the reason at `/holds?parcel_id=`.
+   */
+  on_hold: boolean;
   /** Pay On Delivery */
   pay_on_delivery: string;
   /**
@@ -3487,7 +3733,8 @@ export interface ParcelView {
     | "CANCELLED"
     | "LOST"
     | "DAMAGED"
-    | "DISPOSED";
+    | "DISPOSED"
+    | "SEIZED";
   /** Tracking Number */
   tracking_number: string;
   /**
@@ -6025,6 +6272,113 @@ export interface WeekdayHoursModel {
   weekday: number;
 }
 
+/** HoldItem */
+export interface AppFeaturesCapacityRouterHoldItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Expires At */
+  expires_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: HoldKind;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+}
+
+/** HoldPage */
+export interface AppFeaturesCapacityRouterHoldPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: AppFeaturesCapacityRouterHoldItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** HoldItem */
+export interface AppFeaturesHoldsRouterHoldItem {
+  /** Agreed By */
+  agreed_by: string | null;
+  /** Agreed By Name */
+  agreed_by_name: string | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Due At
+   * By when somebody has to agree, or to look again. Nothing ends by itself.
+   * @format date-time
+   */
+  due_at: string;
+  /** Ended At */
+  ended_at: string | null;
+  /** Ended By */
+  ended_by: string | null;
+  /** Ended By Name */
+  ended_by_name: string | null;
+  grounds: Grounds;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** In Force Since */
+  in_force_since: string | null;
+  /**
+   * Placed By
+   * @format uuid
+   */
+  placed_by: string;
+  /** Placed By Name */
+  placed_by_name: string | null;
+  /** PLACE is what lies there. EVERYTHING is every parcel of everybody. */
+  scope: HoldScope;
+  /** `asked` stops nothing yet. `placed` stops one parcel and waits for its second person. `handed_over`: an authority has it, and nobody was told. */
+  status: HoldStatus;
+  /**
+   * Subject
+   * A tracking number, or a name.
+   */
+  subject: string | null;
+  /** Subject Id */
+  subject_id: string | null;
+  /** Version */
+  version: number;
+  /** How somebody asked to end it, or how it ended. */
+  way_out: WayOut | null;
+  /** Way Out Asked By */
+  way_out_asked_by: string | null;
+  /** Way Out Asked By Name */
+  way_out_asked_by_name: string | null;
+}
+
+/** HoldPage */
+export interface AppFeaturesHoldsRouterHoldPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: AppFeaturesHoldsRouterHoldItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
 /** LocationView */
 export interface AppFeaturesLocationsRouterLocationView {
   /** Address */
@@ -7793,6 +8147,385 @@ export namespace Health {
   }
 }
 
+export namespace Holds {
+  /**
+   * @description Newest first. `parcel_id` lists every hold that covers this parcel: its own, its seller's, that of the place where it lies, and one on everything.
+   * @tags holds
+   * @name ListHoldsHoldsGet
+   * @summary List Holds
+   * @request GET:/holds
+   * @secure
+   */
+  export namespace ListHoldsHoldsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Parcel Id */
+      parcel_id?: string | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+      /** State */
+      state?: HoldState | null;
+      /** Scope */
+      scope?: HoldScope | null;
+      /** Subject Id */
+      subject_id?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = AppFeaturesHoldsRouterHoldPage;
+  }
+
+  /**
+   * @description One parcel stops at once, and somebody else agrees within hours. A seller, a place or everything stops only when somebody of operations agrees. Refused with `already_on_hold`, and with `parcel_has_ended` when it has left us.
+   * @tags holds
+   * @name PlaceHoldHoldsPost
+   * @summary Place Hold
+   * @request POST:/holds
+   * @secure
+   */
+  export namespace PlaceHoldHoldsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewHold;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = HoldView;
+  }
+
+  /**
+   * No description
+   * @tags holds
+   * @name ReadHoldHoldsHoldIdGet
+   * @summary Read Hold
+   * @request GET:/holds/{hold_id}
+   * @secure
+   */
+  export namespace ReadHoldHoldsHoldIdGet {
+    export type RequestParams = {
+      /**
+       * Hold Id
+       * @format uuid
+       */
+      holdId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = HoldView;
+  }
+
+  /**
+   * @description The second person. For more than one parcel somebody of operations, with a sign-in of the last minutes (`proof_needed`).
+   * @tags holds
+   * @name AgreeToHoldHoldsHoldIdAgreePost
+   * @summary Agree To Hold
+   * @request POST:/holds/{hold_id}/agree
+   * @secure
+   */
+  export namespace AgreeToHoldHoldsHoldIdAgreePost {
+    export type RequestParams = {
+      /**
+       * Hold Id
+       * @format uuid
+       */
+      holdId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionInput;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = HoldView;
+  }
+
+  /**
+   * @description The second person, of operations and with a sign-in of the last minutes. It goes on, or the parcel is recorded as with an authority, exactly as it was asked for.
+   * @tags holds
+   * @name AgreeWayOutHoldsHoldIdAgreeWayOutPost
+   * @summary Agree Way Out
+   * @request POST:/holds/{hold_id}/agree-way-out
+   * @secure
+   */
+  export namespace AgreeWayOutHoldsHoldIdAgreeWayOutPost {
+    export type RequestParams = {
+      /**
+       * Hold Id
+       * @format uuid
+       */
+      holdId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionInput;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = HoldView;
+  }
+
+  /**
+   * @description One parcel goes to an authority. Refused without a paper and its number (`paper_needed`) and when nobody called the station (`station_not_asked`).
+   * @tags holds
+   * @name AskToHandOverHoldsHoldIdAskToHandOverPost
+   * @summary Ask To Hand Over
+   * @request POST:/holds/{hold_id}/ask-to-hand-over
+   * @secure
+   */
+  export namespace AskToHandOverHoldsHoldIdAskToHandOverPost {
+    export type RequestParams = {
+      /**
+       * Hold Id
+       * @format uuid
+       */
+      holdId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = HandOverRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = HoldView;
+  }
+
+  /**
+   * No description
+   * @tags holds
+   * @name AskToLiftHoldsHoldIdAskToLiftPost
+   * @summary Ask To Lift
+   * @request POST:/holds/{hold_id}/ask-to-lift
+   * @secure
+   */
+  export namespace AskToLiftHoldsHoldIdAskToLiftPost {
+    export type RequestParams = {
+      /**
+       * Hold Id
+       * @format uuid
+       */
+      holdId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionInput;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = HoldView;
+  }
+
+  /**
+   * @description Before anybody agreed. Whoever stopped a parcel does not let it go again alone.
+   * @tags holds
+   * @name DeclineHoldHoldsHoldIdDeclinePost
+   * @summary Decline Hold
+   * @request POST:/holds/{hold_id}/decline
+   * @secure
+   */
+  export namespace DeclineHoldHoldsHoldIdDeclinePost {
+    export type RequestParams = {
+      /**
+       * Hold Id
+       * @format uuid
+       */
+      holdId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionInput;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = HoldView;
+  }
+
+  /**
+   * @description Somebody looked again and says why it has to stay. It is due again after `holds.review_every_hours`.
+   * @tags holds
+   * @name ReviewHoldHoldsHoldIdReviewPost
+   * @summary Review Hold
+   * @request POST:/holds/{hold_id}/review
+   * @secure
+   */
+  export namespace ReviewHoldHoldsHoldIdReviewPost {
+    export type RequestParams = {
+      /**
+       * Hold Id
+       * @format uuid
+       */
+      holdId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionInput;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = HoldView;
+  }
+
+  /**
+   * @description Nobody ends it for now. The hold stays.
+   * @tags holds
+   * @name TakeBackHoldsHoldIdTakeBackPost
+   * @summary Take Back
+   * @request POST:/holds/{hold_id}/take-back
+   * @secure
+   */
+  export namespace TakeBackHoldsHoldIdTakeBackPost {
+    export type RequestParams = {
+      /**
+       * Hold Id
+       * @format uuid
+       */
+      holdId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionInput;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = HoldView;
+  }
+
+  /**
+   * @description From now on seller and recipient see that an authority has the parcel.
+   * @tags holds
+   * @name TellHoldsHoldIdTellPost
+   * @summary Tell
+   * @request POST:/holds/{hold_id}/tell
+   * @secure
+   */
+  export namespace TellHoldsHoldIdTellPost {
+    export type RequestParams = {
+      /**
+       * Hold Id
+       * @format uuid
+       */
+      holdId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = DecisionInput;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = HoldView;
+  }
+}
+
 export namespace Invitations {
   /**
    * No description
@@ -8184,7 +8917,7 @@ export namespace Locations {
        */
       "x-expected-organisation"?: string | null;
     };
-    export type ResponseBody = HoldPage;
+    export type ResponseBody = AppFeaturesCapacityRouterHoldPage;
   }
 
   /**
@@ -8719,7 +9452,7 @@ export namespace Parcels {
       search?: string | null;
       /**
        * Status
-       * @maxItems 17
+       * @maxItems 18
        * @default []
        */
       status?: (
@@ -8740,6 +9473,7 @@ export namespace Parcels {
         | "LOST"
         | "DAMAGED"
         | "DISPOSED"
+        | "SEIZED"
       )[];
       /**
        * Destination Kind

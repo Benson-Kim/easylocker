@@ -27,6 +27,7 @@ LegClosure = Literal[
     "DELIVERED",
     "IN_CUSTODY",
     "DISPOSED",
+    "SEIZED",
     "LOST",
     "DAMAGED",
 ]

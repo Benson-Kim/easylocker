@@ -18,6 +18,7 @@ from app.features.access_grants.wiring import EXPIRE_OVERDUE
 from app.features.custody.consumers import custody_consumers
 from app.features.custody.wiring import custody_jobs
 from app.features.devices.consumers import device_consumers
+from app.features.holds.consumers import hold_consumers
 from app.features.identity.consumers import notice_consumer
 from app.features.identity.events import ROLE_ENDED
 from app.features.identity.queries import staff_hold
@@ -189,6 +190,7 @@ class Road:
                 *parcel_consumers(service.app.state.parcel_partners, LoggedNotices),
                 *recipient_consumers(service.app.state.parcel_partners, LoggedNotices),
                 *device_consumers(),
+                *hold_consumers(),
                 notice_consumer(lambda: service.phone),
                 *custody_consumers(
                     service.app.state.custody_partners,

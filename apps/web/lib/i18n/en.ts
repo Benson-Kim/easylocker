@@ -267,6 +267,8 @@ export const en = {
   "status.parcel.IN_CUSTODY.meaning": "We could not return it and are keeping it safe.",
   "status.parcel.DISPOSED.label": "Disposed of",
   "status.parcel.DISPOSED.meaning": "Nobody claimed it in the time allowed, so we disposed of it.",
+  "status.parcel.SEIZED.label": "With an authority",
+  "status.parcel.SEIZED.meaning": "An authority took it from us. Contact support to hear more.",
   "status.parcel.CANCELLED.label": "Cancelled",
   "status.parcel.CANCELLED.meaning": "The booking was stopped before it moved.",
   "status.parcel.LOST.label": "Lost",

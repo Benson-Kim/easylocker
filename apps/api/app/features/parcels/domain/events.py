@@ -282,6 +282,11 @@ class ParcelDisposed(ParcelEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class ParcelSeized(ParcelEvent):
+    hold_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class ParcelLost(ParcelEvent):
     claim_id: str
 

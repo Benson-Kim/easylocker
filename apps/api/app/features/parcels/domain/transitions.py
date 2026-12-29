@@ -27,6 +27,7 @@ CommandName = Literal[
     "plan_return",
     "dispose",
     "decide_claim",
+    "seize",
 ]
 Command = CommandName | MovementKind
 
@@ -64,6 +65,7 @@ ALLOWED_STATES: Mapping[Command, frozenset[ParcelState]] = MappingProxyType(
         "plan_return": _ON_THE_WAY | {"EXPIRED", "RETURNING", "IN_CUSTODY"},
         "dispose": frozenset({"IN_CUSTODY"}),
         "decide_claim": _NOT_TERMINAL,
+        "seize": _NOT_TERMINAL - _NOT_COLLECTED,
         "COLLECT": _NOT_COLLECTED,
         "TRANSFER": _ON_THE_WAY
         | {"OUT_FOR_DELIVERY", "AT_POINT", "EXPIRED", "DISPUTED", "RETURNING"},
@@ -75,6 +77,23 @@ ALLOWED_STATES: Mapping[Command, frozenset[ParcelState]] = MappingProxyType(
         "TAKE_CUSTODY": frozenset({"EXPIRED", "RETURNING"}),
     }
 )
+
+
+ALSO_ON_HOLD: frozenset[CommandName] = frozenset(
+    {
+        "confirm_fee",
+        "correct_recipient_phone",
+        "record_failed_attempt",
+        "refuse",
+        "open_dispute",
+        "attach_case",
+        "pause_deadline",
+        "seize",
+    }
+)
+"""What was seen or said is written down. Nothing else happens to a parcel that is on hold."""
+
+GIVES_IT_OUT: frozenset[MovementKind] = frozenset({"HANDOVER", "RETURN_HANDOVER"})
 
 
 def require_allowed(state: ParcelState, command: Command) -> None:

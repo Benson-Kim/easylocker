@@ -29,6 +29,7 @@ TWO_PEOPLE_DECIDE = (
     "approvals.",
     "custody.",
     "grants.",
+    "holds.",
     "invitations.",
     "liability.",
     "locations.interim_activation",
@@ -179,6 +180,20 @@ DELIVERY_REFUSED_GOES_BACK_MINUTES = SettingKey(
     " never refused it. Then its way back is planned.",
     WholeNumber(0, 1440),
     60,
+    in_use=True,
+)
+HOLDS_AGREE_WITHIN_HOURS = SettingKey(
+    "holds.agree_within_hours",
+    "How soon a second person has to agree that one parcel is on hold, before operations are told.",
+    WholeNumber(1, 72),
+    4,
+    in_use=True,
+)
+HOLDS_REVIEW_EVERY_HOURS = SettingKey(
+    "holds.review_every_hours",
+    "How often somebody has to look at a hold again. It never ends by itself.",
+    WholeNumber(1, 24 * 7),
+    24,
     in_use=True,
 )
 INVITATIONS_VALID_DAYS = SettingKey(
@@ -656,6 +671,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     GRANTS_SECOND_PERSON_ABOVE_VALUE,
     GRANTS_SOURCE_WRONG_TRIES,
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
+    HOLDS_AGREE_WITHIN_HOURS,
+    HOLDS_REVIEW_EVERY_HOURS,
     INVITATIONS_VALID_DAYS,
     LIABILITY_CAP_AMOUNT,
     SettingKey(

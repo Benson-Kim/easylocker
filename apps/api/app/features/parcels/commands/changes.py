@@ -101,6 +101,8 @@ class RequestReturnHandler:
     def handle(self, command: RequestReturn) -> Parcel:
         scope = self._policy.request_return(self._context.actor)
         parcel = load_at_version(self._parcels, scope, command.parcel_id, command.version)
+        if parcel.is_on_hold:
+            raise refusals.parcel_on_hold()
         by_staff = scope.organisation_id is None
         if by_staff and command.staff_reason is None:
             raise refusals.staff_reason_needed()

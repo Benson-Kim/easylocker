@@ -154,6 +154,14 @@ class DeadlinePausedError(GuardRefusedError):
     """The recipient waits for somebody's answer, so their time to collect stands still."""
 
 
+class ParcelOnHoldError(GuardRefusedError):
+    """It does not move until people end the hold."""
+
+
+class TimeOwedError(GuardRefusedError):
+    """It was on hold, and its recipient was not given that time back yet."""
+
+
 class ExtensionRefusedError(GuardRefusedError):
     pass
 

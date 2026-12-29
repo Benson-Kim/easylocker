@@ -12,10 +12,11 @@ from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.features.holds.queries import standing_of
 from app.features.parcels.domain.address import Address, Pin
 from app.features.parcels.domain.collection_address import CollectionAddress
 from app.features.parcels.domain.events import ParcelEvent
-from app.features.parcels.domain.facts import DualApproval
+from app.features.parcels.domain.facts import DualApproval, HoldStanding
 from app.features.parcels.domain.legs import OPEN_LEG_STATUSES, Carrier, ParcelLeg, Route
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
@@ -59,6 +60,7 @@ from app.features.parcels.tables import (
     ParcelLegRow,
     ParcelRow,
     SavedRecipientRow,
+    as_held,
 )
 from app.shared.database import Base
 from app.shared.errors import StaleVersion
@@ -235,6 +237,11 @@ def leg_values(leg: ParcelLeg) -> dict[str, Any]:
     }
 
 
+def standing_in_hold(session: Session, row: ParcelRow) -> HoldStanding:
+    found = standing_of(session, as_held(row))
+    return HoldStanding(on_hold=found.since is not None, owes_time=found.owes_time)
+
+
 def to_record(row: ParcelRow, legs: Collection[ParcelLegRow]) -> ParcelRecord:
     """The stored text is checked by the columns' constraints, and by `Parcel` when it is built."""
     stored: Any = row
@@ -405,7 +412,7 @@ class SqlParcels:
         ).one_or_none()
         if row is None:
             return None
-        parcel = Parcel(to_record(row, self._legs_of(row)))
+        parcel = Parcel(to_record(row, self._legs_of(row)), standing_in_hold(self._session, row))
         self._known[parcel.id] = _loaded(scope, parcel.record)
         return parcel
 

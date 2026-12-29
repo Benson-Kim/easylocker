@@ -44,6 +44,7 @@ HOLDERS_BY_STATE: Mapping[ParcelState, frozenset[HolderKind]] = MappingProxyType
         "DELIVERED": frozenset({"RECIPIENT"}),
         "IN_CUSTODY": frozenset({"OPERATOR"}),
         "DISPOSED": frozenset({"OPERATOR"}),
+        "SEIZED": _IN_THE_FIELD | {"OPERATOR"},
         "LOST": _IN_THE_FIELD | {"SELLER", "OPERATOR"},
         "DAMAGED": _IN_THE_FIELD | {"SELLER", "OPERATOR"},
     }

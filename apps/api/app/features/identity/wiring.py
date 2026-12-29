@@ -330,6 +330,12 @@ def tell_terms_change(uow: UnitOfWork, host_id: UUID) -> int:
     return len(people)
 
 
+def tell_hold_overdue(uow: UnitOfWork) -> None:
+    for person_id in holders_of_staff_role(uow.session, [Role.OPERATIONS]):
+        payload = {"notice": Notice.HOLD_OVERDUE.value}
+        uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
+
+
 def tell_phone_on_hold(uow: UnitOfWork, user_id: UUID) -> None:
     payload = {"notice": Notice.PHONE_ON_HOLD.value}
     uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", user_id))
