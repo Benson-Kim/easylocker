@@ -785,6 +785,25 @@
         "title": "ArmedParcel",
         "type": "object"
       },
+      "AskedWish": {
+        "additionalProperties": false,
+        "properties": {
+          "wish": {
+            "enum": [
+              "other_collector",
+              "other_place",
+              "refuse"
+            ],
+            "title": "Wish",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wish"
+        ],
+        "title": "AskedWish",
+        "type": "object"
+      },
       "AttemptItem": {
         "properties": {
           "answered_at": {
@@ -1287,6 +1306,70 @@
         "title": "Channel",
         "type": "string"
       },
+      "CheckAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "format": "password",
+            "maxLength": 6,
+            "minLength": 6,
+            "title": "Code",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "CheckAnswer",
+        "type": "object"
+      },
+      "CheckAskedView": {
+        "properties": {
+          "check_token": {
+            "description": "Send it with the code. It says nothing about the number.",
+            "title": "Check Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check_token"
+        ],
+        "title": "CheckAskedView",
+        "type": "object"
+      },
+      "ChosenMessages": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "sw"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "stopped": {
+            "items": {
+              "enum": [
+                "coming",
+                "last_day",
+                "late"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Stopped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "language",
+          "stopped"
+        ],
+        "title": "ChosenMessages",
+        "type": "object"
+      },
       "Clash": {
         "description": "The record as it is now, for someone whose copy was out of date.",
         "properties": {
@@ -1625,6 +1708,86 @@
           "recipient_agreed"
         ],
         "title": "CollectionHere",
+        "type": "object"
+      },
+      "CollectorName": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "First and last, as on the ID.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CollectorName",
+        "type": "object"
+      },
+      "CollectorView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "can_be_named": {
+            "title": "Can Be Named",
+            "type": "boolean"
+          },
+          "code_was_replaced": {
+            "description": "With `removed_at`. When false the one who was named may still know the code.",
+            "title": "Code Was Replaced",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "required": [
+          "as_of",
+          "name",
+          "since",
+          "removed_at",
+          "code_was_replaced",
+          "can_be_named"
+        ],
+        "title": "CollectorView",
         "type": "object"
       },
       "ConfirmedBy": {
@@ -4477,6 +4640,8 @@
           "place_out",
           "place_back",
           "phone_check",
+          "not_sent",
+          "other_collector",
           "code_for_pick_up",
           "code_for_return",
           "code_for_hand_on",
@@ -4486,6 +4651,7 @@
           "money_to_pay_back",
           "place_lost",
           "refused_by_buyer",
+          "do_not_send",
           "sign_in_code",
           "password_changed",
           "email_not_accepted",
@@ -4494,7 +4660,8 @@
           "terms_will_change",
           "emergency_admin",
           "many_parcels",
-          "way_in_searched"
+          "way_in_searched",
+          "many_phone_checks"
         ],
         "title": "Kind",
         "type": "string"
@@ -4905,6 +5072,49 @@
           "version"
         ],
         "title": "LocationVersion",
+        "type": "object"
+      },
+      "LockedNumber": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "LockedNumber",
+        "type": "object"
+      },
+      "LockedNumberAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "check_token": {
+            "format": "password",
+            "maxLength": 100,
+            "minLength": 20,
+            "title": "Check Token",
+            "type": "string",
+            "writeOnly": true
+          },
+          "code": {
+            "format": "password",
+            "maxLength": 6,
+            "minLength": 6,
+            "title": "Code",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "code",
+          "check_token"
+        ],
+        "title": "LockedNumberAnswer",
         "type": "object"
       },
       "MemberItem": {
@@ -5458,7 +5668,18 @@
             ],
             "description": "Where it is collected."
           },
-          "refused_at": {
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefusalView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "It is not wanted, by what they or whoever holds it said. It says more than `status`. Their code works until the parcel leaves."
+          },
+          "refused_early_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -5468,8 +5689,8 @@
                 "type": "null"
               }
             ],
-            "description": "Whoever holds it wrote that the recipient does not want it. Their code still works.",
-            "title": "Refused At"
+            "description": "The recipient refused it here before it left the seller, so it is cancelled.",
+            "title": "Refused Early At"
           },
           "sealed_goods": {
             "anyOf": [
@@ -5548,7 +5769,8 @@
           "is_late",
           "accepted_at",
           "missed",
-          "refused_at",
+          "refusal",
+          "refused_early_at",
           "steps",
           "has_earlier_steps"
         ],
@@ -9154,6 +9376,58 @@
         "title": "PositionModel",
         "type": "object"
       },
+      "PreferencesView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "can_be_stopped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Can Be Stopped",
+            "type": "array"
+          },
+          "language": {
+            "enum": [
+              "en",
+              "sw"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "saved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved At"
+          },
+          "stopped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stopped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "language",
+          "stopped",
+          "can_be_stopped",
+          "saved_at"
+        ],
+        "title": "PreferencesView",
+        "type": "object"
+      },
       "PresentMember": {
         "additionalProperties": false,
         "properties": {
@@ -10119,6 +10393,44 @@
           "address"
         ],
         "title": "RecipientView",
+        "type": "object"
+      },
+      "RefusalView": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by_themselves": {
+            "description": "False when whoever holds the parcel wrote it.",
+            "title": "By Themselves",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "by_themselves"
+        ],
+        "title": "RefusalView",
+        "type": "object"
+      },
+      "RefusedBecause": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "enum": [
+              "NOT_ORDERED",
+              "CHANGED_MIND"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RefusedBecause",
         "type": "object"
       },
       "RefusedGoodsRequest": {
@@ -11301,6 +11613,25 @@
         "title": "SentEventResult",
         "type": "object"
       },
+      "SentItem": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ],
+        "title": "SentItem",
+        "type": "object"
+      },
       "SentLink": {
         "additionalProperties": false,
         "properties": {
@@ -11407,6 +11738,29 @@
           "expires_at"
         ],
         "title": "SentToSeller",
+        "type": "object"
+      },
+      "SentView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "description": "The newest 20 to the number the parcel has now.",
+            "items": {
+              "$ref": "#/components/schemas/SentItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "items"
+        ],
+        "title": "SentView",
         "type": "object"
       },
       "Service": {
@@ -13424,7 +13778,7 @@
         "type": "object"
       },
       "Standing": {
-        "description": "How well a browser has shown whose parcel it is, weakest first. Even `owner` knows only the\nnumber and the digits, which a housemate, a rider or a shop may know too. It never proves that\nsomebody holds the phone.",
+        "description": "How well a browser has shown whose parcel it is, weakest first. Even `owner` knows only the\nnumber and the digits, which a housemate, a rider or a shop may know too. Whether they hold the\nphone is `Visit.holds_the_phone`.",
         "enum": [
           "link",
           "reader",
@@ -13440,6 +13794,11 @@
             "title": "As Of",
             "type": "string"
           },
+          "holds_the_phone": {
+            "description": "They typed a code we sent to it, so they may decide about the parcel.",
+            "title": "Holds The Phone",
+            "type": "boolean"
+          },
           "standing": {
             "description": "`link` sees that a parcel exists, `reader` may read, `owner` gave the digits.",
             "enum": [
@@ -13454,7 +13813,8 @@
         },
         "required": [
           "as_of",
-          "standing"
+          "standing",
+          "holds_the_phone"
         ],
         "title": "StandingView",
         "type": "object"
@@ -13481,6 +13841,8 @@
               "WITH_RIDER",
               "TRIED",
               "REFUSED",
+              "REFUSAL_CHECKED",
+              "WANTED_AFTER_ALL",
               "HANDED_OVER",
               "REPORTED",
               "TIME_ENDED",
@@ -21292,6 +21654,212 @@
         ]
       }
     },
+    "/my-parcel/collector": {
+      "get": {
+        "operationId": "who_else_may_collect_my_parcel_collector_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectorView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Who Else May Collect",
+        "tags": [
+          "my-parcel"
+        ]
+      },
+      "post": {
+        "description": "409 `not_for_collecting` unless it waits at a shop or is on its way to one.",
+        "operationId": "let_somebody_else_collect_my_parcel_collector_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectorName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Let Somebody Else Collect",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/collector/remove": {
+      "post": {
+        "description": "The code is replaced when it was sent already.",
+        "operationId": "let_nobody_else_collect_my_parcel_collector_remove_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Let Nobody Else Collect",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
     "/my-parcel/digits": {
       "post": {
         "description": "Makes the visit that is open one of the owner.",
@@ -21581,6 +22149,63 @@
         ]
       }
     },
+    "/my-parcel/messages": {
+      "get": {
+        "description": "For \"is this SMS real?\". When and of what kind, never what it said.",
+        "operationId": "what_we_sent_my_parcel_messages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "What We Sent",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
     "/my-parcel/open": {
       "post": {
         "description": "429 `too_many_tries` comes after 5 wrong tries on a number in 15 minutes from one address, 6\nin a day, or 10 in a day from everywhere, whether or not the number exists. An address with\nmany wrong tries has one look at each number. A right try costs nothing, and neither does 422\n`invalid_number`.",
@@ -21714,6 +22339,540 @@
           }
         ],
         "summary": "See My Parcel",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/phone-checks": {
+      "post": {
+        "description": "To the phone on the parcel. The answer is the same when none is sent, after 3 in a day. A\nnew one stops the one before it.",
+        "operationId": "send_a_code_that_proves_the_phone_my_parcel_phone_checks_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskedWish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Send A Code That Proves The Phone",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/phone-checks/answer": {
+      "post": {
+        "description": "Good for this browser and this parcel for 14 days. 429 `too_many_tries` after 5.",
+        "operationId": "type_the_code_that_proves_the_phone_my_parcel_phone_checks_answer_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnteredView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Type The Code That Proves The Phone",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/phone-checks/locked-number": {
+      "post": {
+        "description": "For a number whose tries have run out. Only then is a code sent, and only when there is such\na parcel. The answer never says so.",
+        "operationId": "ask_for_the_way_in_past_a_lock_my_parcel_phone_checks_locked_number_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockedNumber"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckAskedView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Ask For The Way In Past A Lock",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/phone-checks/locked-number/answer": {
+      "post": {
+        "operationId": "get_in_past_a_lock_my_parcel_phone_checks_locked_number_answer_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockedNumberAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnteredView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Get In Past A Lock",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/preferences": {
+      "get": {
+        "operationId": "which_messages_i_want_my_parcel_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Which Messages I Want",
+        "tags": [
+          "my-parcel"
+        ]
+      },
+      "post": {
+        "description": "For every later message to the phone of this parcel. What somebody needs to get a parcel\ncannot be stopped.",
+        "operationId": "choose_my_messages_my_parcel_preferences_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChosenMessages"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Choose My Messages",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/refuse": {
+      "post": {
+        "description": "Before it leaves the seller it is cancelled, and at a shop it goes back. 409 on the road:\nthen they tell whoever brings it. Saying it twice is harmless.",
+        "operationId": "refuse_my_parcel_my_parcel_refuse_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefusedBecause"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Refuse My Parcel",
         "tags": [
           "my-parcel"
         ]

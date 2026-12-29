@@ -1,11 +1,26 @@
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
 from app.features.buyers.domain.code_state import CodeState, UsedUp, state_of
-from app.features.buyers.domain.story import Missed, Step, missed_visit, refused_at, steps_of
+from app.features.buyers.domain.story import (
+    Missed,
+    Refusal,
+    Step,
+    missed_visit,
+    refusal_of,
+    refused_early_at,
+    steps_of,
+)
 from app.features.buyers.domain.waiting import Wait, said_since, wait_of
-from app.features.buyers.ports import SeenParcel, WhatBuyersSee, WhatTheySaid
+from app.features.buyers.ports import (
+    Preferences,
+    SeenParcel,
+    SentMessage,
+    WhatBuyersSee,
+    WhatTheySaid,
+)
 
 
 @dataclass(frozen=True)
@@ -14,8 +29,18 @@ class ParcelPage:
     wait: Wait | None
     accepted_at: datetime | None
     missed: Missed | None
-    refused_at: datetime | None
+    refusal: Refusal | None
+    refused_early_at: datetime | None
     steps: list[Step]
+
+
+@dataclass(frozen=True)
+class CollectorPage:
+    name: str | None = field(repr=False)
+    since: datetime | None
+    removed_at: datetime | None
+    code_was_replaced: bool
+    can_be_named: bool
 
 
 class BuyerQueries:
@@ -36,11 +61,33 @@ class BuyerQueries:
             ),
             accepted_at=said.accepted_at if is_theirs else None,
             missed=None if parcel.goes_back else missed_visit(parcel.status, parcel.news),
-            refused_at=None
+            refusal=None
             if parcel.goes_back
-            else refused_at(parcel.status, parcel.refusal_reason, parcel.news),
+            else refusal_of(parcel.status, parcel.refusal_reason, parcel.news, said.refused_at),
+            refused_early_at=refused_early_at(parcel.news),
             steps=steps_of(parcel.news),
         )
+
+    def collector(self, parcel_id: UUID) -> CollectorPage:
+        """The name is the earlier one's business once the phone was corrected."""
+        said, corrected_at = self._said.of(parcel_id), self._seen.phone_corrected_at(parcel_id)
+        is_theirs = said_since(said.collector_at, corrected_at)
+        can_be_named = self._seen.can_be_collected(parcel_id)
+        gone_at = said.collector_gone_at if is_theirs else None
+        named = said.collector_name is not None and is_theirs and can_be_named
+        return CollectorPage(
+            name=said.collector_name if named else None,
+            since=said.collector_at if named else None,
+            removed_at=gone_at,
+            code_was_replaced=gone_at is not None and said.code_was_replaced,
+            can_be_named=can_be_named,
+        )
+
+    def sent(self, parcel_id: UUID) -> Sequence[SentMessage]:
+        return self._seen.sent(parcel_id)
+
+    def preferences(self, parcel_id: UUID) -> Preferences:
+        return self._seen.preferences(parcel_id)
 
     def code(self, parcel_id: UUID, used_up: UsedUp | None) -> CodeState:
         """Whoever asks learns what became of the message, and never the code."""

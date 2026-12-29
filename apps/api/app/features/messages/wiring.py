@@ -270,6 +270,14 @@ def show_sent_to_recipient(
     return sent_to_recipient(uow.session, parcel_id, since=since)
 
 
+def tell(uow: UnitOfWork, draft: Draft) -> None:
+    telling(uow).tell(draft)
+
+
+def usual_language(session: Session, now: datetime) -> Language:
+    return RulesFromSettings(SqlSettingValues(session)).at(now).language
+
+
 def tell_phone_check(uow: UnitOfWork, parcel_id: UUID, check_id: UUID, wish: Wish) -> None:
     """Sends the code of a check to the recipient's phone, once for each check. The code is asked
     for when the message leaves. The caller limits how often somebody may ask."""

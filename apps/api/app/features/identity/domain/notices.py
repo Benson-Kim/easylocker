@@ -13,3 +13,4 @@ class Notice(str, Enum):
     EMERGENCY_ADMIN = "emergency_admin"
     MANY_PARCELS = "many_parcels"
     WAY_IN_SEARCHED = "way_in_searched"
+    MANY_PHONE_CHECKS = "many_phone_checks"

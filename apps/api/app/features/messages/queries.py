@@ -20,11 +20,13 @@ from app.features.messages.policy import MessagePolicy
 from app.features.messages.tables import (
     MessageAttemptRow,
     MessageOutageRow,
+    MessagePreferenceRow,
     MessageRouteRow,
     MessageRow,
 )
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
+from app.shared.secret import Secret
 from app.shared.tenancy import within
 
 SHOWN_TO_A_RECIPIENT = 20
@@ -419,3 +421,20 @@ def last_code_message(session: Session, parcel_id: UUID, since: datetime) -> Cod
 def nothing_gets_out_since(session: Session) -> datetime | None:
     goes_on = MessageOutageRow.ended_at.is_(None)
     return session.scalar(select(MessageOutageRow.began_at).where(goes_on))
+
+
+@dataclass(frozen=True)
+class ChosenCard:
+    language: str
+    stopped: frozenset[str]
+    saved_at: datetime | None
+
+
+def chosen_for(session: Session, phone: Secret, otherwise: str) -> ChosenCard:
+    """`otherwise` is the language of those who chose none."""
+    row = MessagePreferenceRow
+    chosen = select(row.language, row.stopped, row.updated_at)
+    found = session.execute(within(chosen, row, row.phone == phone.reveal())).one_or_none()
+    if found is None:
+        return ChosenCard(otherwise, frozenset(), None)
+    return ChosenCard(found.language, frozenset(found.stopped), found.updated_at)

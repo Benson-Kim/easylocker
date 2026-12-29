@@ -242,7 +242,8 @@ def test_a_refusal_that_somebody_else_wrote_is_told(trip, read) -> None:
     refuse(trip.shop, parcel)
     page = read(parcel)
     assert (page["status"], kinds(page)[0]) == ("EXPIRED", "REFUSED")
-    assert moment(page["refused_at"]) <= trip.clock.now()
+    assert moment(page["refusal"]["at"]) <= trip.clock.now()
+    assert page["refusal"]["by_themselves"] is False
 
 
 def test_goods_that_stay_shut_are_named(trip, read) -> None:
@@ -281,7 +282,7 @@ def test_what_goes_back_is_waiting_for_nobody(trip, read) -> None:
     done(trip.ask_back(parcel))
     page = read(parcel)
     assert page["goes_back"] is True
-    assert (page["wait"], page["refused_at"], page["missed"]) == (None, None, None)
+    assert (page["wait"], page["refusal"], page["missed"]) == (None, None, None)
 
 
 def test_what_an_earlier_number_said_is_not_said_by_the_new_one(trip, buyer) -> None:
