@@ -382,9 +382,20 @@ def test_numbers_and_names_stay_in_the_file(market, files, query) -> None:
 
     trail = query("SELECT action, snapshot::text FROM audit_entry WHERE action LIKE 'compliance%'")
     assert ("compliance.paper_read") in {action for action, _ in trail}
+    trail += query("SELECT id::text, coalesce(response::text, '') FROM idempotency_record")
     assert not any("99887766" in kept or "Ouma" in kept for _, kept in trail)
     for person in (rider, market.seller(), market.service.join(market.admin, "support")):
         assert person.get(f"/compliance-papers/{paper['id']}").status_code == 403
+
+
+def test_a_repeated_request_gets_the_paper_again(market, files) -> None:
+    body, key = (
+        files.paper("organisation", market.admin.organisation_id, "courier_licence", "EasyLocker"),
+        str(uuid4()),
+    )
+    first, again = (files.first.send("POST", "/compliance-papers", body, key=key) for _ in range(2))
+    assert done(again) | {"as_of": 0} == done(first) | {"as_of": 0}
+    assert again.headers["Idempotency-Replayed"] == "true"
 
 
 def test_what_ends_soon_has_somebody_who_sees_to_it(market, files) -> None:

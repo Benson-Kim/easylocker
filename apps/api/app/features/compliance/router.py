@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Annotated, Any
 from uuid import UUID
@@ -26,7 +27,7 @@ from app.shared.http.access import requires
 from app.shared.http.dependencies import CurrentKernel, Paging, RequestModel
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
-from app.shared.http.writes import Latest, SignedInWrites, Writes
+from app.shared.http.writes import Latest, Replay, SignedInWrites, Writes, replays
 from app.shared.ports import Subject
 from app.shared.uow import UnitOfWork
 
@@ -217,7 +218,16 @@ def read_needs(subject_kind: SubjectKind, subject_id: UUID, reads: SignedInReads
     )
 
 
+def _again(uow: UnitOfWork, kept: Mapping[str, Any]) -> Any:
+    return paper_queries(uow.session).one(uow.context.actor, UUID(kept["id"]))
+
+
+KEPT = Replay.rebuilt(lambda paper: {"id": str(paper.id)}, _again)
+"""The number and the name on a paper are not kept with the answer."""
+
+
 @router.post("", status_code=201, response_model=PaperView, dependencies=KEEPS)
+@replays(KEPT)
 def add_paper(sent: NewPaper, writes: SignedInWrites, partners: Partners) -> Any:
     """It counts for nothing until somebody else has checked it. Refused with `other_name` when it
     is in another name than the subject's."""
@@ -231,6 +241,7 @@ def add_paper(sent: NewPaper, writes: SignedInWrites, partners: Partners) -> Any
 
 
 @router.post("/{paper_id}/check", response_model=PaperView, dependencies=KEEPS)
+@replays(KEPT)
 def check_paper(paper_id: UUID, sent: Looked, writes: SignedInWrites, partners: Partners) -> Any:
     """Never by whoever added it (`second_person_needed`). A courier licence is looked up with its
     issuer (`ask_the_issuer`). `number_used_elsewhere` when somebody else has a checked paper with
@@ -240,6 +251,7 @@ def check_paper(paper_id: UUID, sent: Looked, writes: SignedInWrites, partners: 
 
 
 @router.post("/{paper_id}/confirm", response_model=PaperView, dependencies=KEEPS)
+@replays(KEPT)
 def confirm_paper(paper_id: UUID, sent: Looked, writes: SignedInWrites, partners: Partners) -> Any:
     """Somebody looked it up again, and it is still in force."""
     step = PaperStep(paper_id, sent.version)
@@ -247,6 +259,7 @@ def confirm_paper(paper_id: UUID, sent: Looked, writes: SignedInWrites, partners
 
 
 @router.post("/{paper_id}/refuse", response_model=PaperView, dependencies=KEEPS)
+@replays(KEPT)
 def refuse_paper(paper_id: UUID, sent: Ended, writes: SignedInWrites, partners: Partners) -> Any:
     """One that waits. Whoever added it may take it back this way."""
     command = EndPaper(paper_id, sent.version, sent.reason)
@@ -254,6 +267,7 @@ def refuse_paper(paper_id: UUID, sent: Ended, writes: SignedInWrites, partners: 
 
 
 @router.post("/{paper_id}/withdraw", response_model=PaperView, dependencies=KEEPS)
+@replays(KEPT)
 def withdraw_paper(paper_id: UUID, sent: Ended, writes: SignedInWrites, partners: Partners) -> Any:
     """One that counted, and is no longer in force. One person is enough, and it stops at once.
     What is on its way goes on."""
@@ -262,6 +276,7 @@ def withdraw_paper(paper_id: UUID, sent: Ended, writes: SignedInWrites, partners
 
 
 @router.put("/{paper_id}/owner", response_model=PaperView, dependencies=KEEPS)
+@replays(KEPT)
 def give_paper_to(
     paper_id: UUID,
     sent: NewOwner,
