@@ -104,6 +104,23 @@ class Alerts:
             )
         )
 
+    def buyer_report(self, parcel_id: UUID, about: str, due_at: datetime) -> bool:
+        """Somebody without an account waits for a person to answer them."""
+        return self._exceptions.add(
+            CustodyException.open(
+                ExceptionKind.BUYER_REPORT,
+                self._context.now(),
+                parcel_id=parcel_id,
+                detail=about,
+                due_at=due_at,
+            )
+        )
+
+    def buyer_answered(self, parcel_id: UUID) -> None:
+        found = self._exceptions.open_about_parcel(parcel_id, ExceptionKind.BUYER_REPORT)
+        if found is not None:
+            self._settle(found)
+
     def standing_still(self, parcel_id: UUID, status: str) -> bool:
         """Raised again after the same time, when somebody looked and it still stands there."""
         now, kind = self._context.now(), ExceptionKind.STANDING_STILL

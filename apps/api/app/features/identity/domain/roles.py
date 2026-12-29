@@ -110,6 +110,7 @@ RULES = MappingProxyType(
         Role.SUPPORT: _staff(
             Permission.ACCESS_GRANTS_MANAGE,
             Permission.APPROVALS_DECIDE,
+            Permission.CASES_ANSWER,
             Permission.CASES_READ,
             Permission.CLAIMS_READ,
             Permission.CUSTODY_EXCEPTIONS_READ,

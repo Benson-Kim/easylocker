@@ -36,6 +36,9 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `way_in_searched`, `many_phone_checks` | Everyone in operations and the administrators | At once, also at night, at most once an hour. After the second no more of these codes leave until the hour is over |
 | `not_sent`, `do_not_send` | The recipient; everybody who runs the seller's account | When the recipient refuses a parcel before it was sent |
 | `other_collector` | Recipient | Each time they let somebody else collect |
+| `report_taken` | Recipient | They reported that something is wrong. The number of the report, and by when a person reads it |
+| `report_question`, `report_answered` | Recipient | Support asked or answered. What it says stands only on the page. Not sent any more once they reacted |
+| `reported_by_buyer` | Everybody who runs the seller's account | A buyer reported the goods, or paid and gets no answer. Never when a buyer was asked for more money |
 | `sign_in_code`, `password_changed`, `email_not_accepted`, `till_changed` | The person | As it happens |
 | `fee_returned` | | Has a text and no cause yet: refunds are not built |
 

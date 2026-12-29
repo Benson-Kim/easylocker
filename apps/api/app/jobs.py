@@ -3,12 +3,13 @@ from collections.abc import Sequence
 from app.features.access_grants.wiring import EXPIRE_OVERDUE
 from app.features.buyers.wiring import FORGET_VISITS
 from app.features.capacity.wiring import RELEASE_EXPIRED
+from app.features.cases.wiring import case_jobs
 from app.features.custody.wiring import custody_jobs
 from app.features.locations.wiring import START_NEW_TERMS
 from app.features.messages.wiring import message_jobs
 from app.features.parcels.wiring import parcel_jobs
 from app.features.pay_on_delivery.wiring import CHASE_ANSWERS, RECORD_MISSING
-from app.partners import CUSTODY_PARTNERS, MESSAGE_PARTNERS, PARCEL_PARTNERS
+from app.partners import CASE_PARTNERS, CUSTODY_PARTNERS, MESSAGE_PARTNERS, PARCEL_PARTNERS
 from app.shared.jobs import Job
 
 JOBS: Sequence[Job] = (
@@ -21,4 +22,5 @@ JOBS: Sequence[Job] = (
     *parcel_jobs(PARCEL_PARTNERS),
     *custody_jobs(CUSTODY_PARTNERS),
     *message_jobs(MESSAGE_PARTNERS),
+    *case_jobs(CASE_PARTNERS),
 )

@@ -14,6 +14,8 @@ from app.features.access_grants.queries import bundle_holder, grant_to_tell, loc
 from app.features.access_grants.wiring import AccessGrantTools, delivering
 from app.features.buyers.queries import named_collectors
 from app.features.capacity.wiring import capacity_commands
+from app.features.cases.domain.case import CaseStatus
+from app.features.cases.queries import still_waits_with
 from app.features.identity.ports import Codes
 from app.features.identity.queries import holders_of, organisation_names
 from app.features.identity.wiring import code_commands, phone_of
@@ -83,6 +85,11 @@ ENDED_IN_A_HAND = ("DELIVERED", "DISPUTED")
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 OUT_OF_ORDER = ("OFFLINE", "FAULT", "SUSPENDED")
 """No time runs out at a place in one of these states."""
+ABOUT_A_REPORT = {
+    Kind.REPORT_QUESTION: CaseStatus.WAITING_ON_CUSTOMER,
+    Kind.REPORT_ANSWERED: CaseStatus.RESOLVED,
+}
+"""Not sent any more once the buyer has answered on the page."""
 LAST_DAY_IS_NEAR = timedelta(hours=36)
 SOMEBODY = {"en": "your seller", "sw": "muuzaji wako"}
 NOBODY_NAMED: Mapping[str, Any] = {
@@ -233,6 +240,9 @@ class WhatIsTrue:
             return {} if locked_since(self._session, parcel.id) else None
         if kind in {Kind.PAYMENT_ASKED, Kind.PAYMENT_REMINDER, Kind.PAYMENT_WAITS}:
             return {} if paid is not None and paid.waits_for_answer else None
+        if kind in ABOUT_A_REPORT:
+            case_id = UUID(message.fields["case"])
+            return {} if still_waits_with(self._session, case_id, ABOUT_A_REPORT[kind]) else None
         if kind is Kind.PLACE_LOST:
             return self._place_lost(parcel)
         if kind is Kind.SEALED:

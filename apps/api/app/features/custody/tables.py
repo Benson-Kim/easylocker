@@ -262,7 +262,7 @@ class CustodyCorrectionRow(Identified, Versioned, Guarded, Updated, Base):
 ONE_AT_A_TIME = (
     "status <> 'resolved' AND kind IN"
     " ('code_locked', 'standing_still', 'message_not_delivered', 'not_found_at_shop',"
-    " 'shop_problem', 'refusal_in_doubt')"
+    " 'shop_problem', 'refusal_in_doubt', 'buyer_report')"
 )
 ABOUT_PEOPLE = (
     "status <> 'resolved' AND kind IN ('phone_on_hold', 'left_with_parcels', 'rider_silent')"

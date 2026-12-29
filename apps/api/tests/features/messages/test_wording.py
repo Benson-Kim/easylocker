@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from app.features.cases.wiring import Trouble
 from app.features.messages.domain.kinds import (
     CODES,
     COLLECTION_CODES,
@@ -28,6 +29,7 @@ from app.features.messages.domain.wording import (
     safe_name,
     septets,
 )
+from app.partners.cases import PROBLEMS
 from app.partners.messages import NOBODY_NAMED
 
 NAIROBI = ZoneInfo("Africa/Nairobi")
@@ -57,6 +59,8 @@ LONGEST = {
     "another": None,
     "unnamed": None,
     "goods": {"en": "food supplements", "sw": "bidhaa za usafi"},
+    "report": "MMMM NNNN",
+    "problem": PROBLEMS[Trouble.SELLER_IS_SILENT],
     "reason": {"en": "they do not want it now", "sw": "hakitaki tena"},
 }
 EVERY = [(kind, language) for kind in Kind for language in Language]

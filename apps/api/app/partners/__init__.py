@@ -13,6 +13,7 @@ from app.features.access_grants.wiring import (
 )
 from app.features.buyers.wiring import BuyerPartners
 from app.features.capacity.wiring import capacity_commands
+from app.features.cases.wiring import CasePartners
 from app.features.counter.wiring import CounterPeers
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.wiring import DeviceRegistry
@@ -36,6 +37,7 @@ from app.partners.buyers import (
     PaymentsToSellers,
     RefusedParcels,
 )
+from app.partners.cases import AroundCases
 from app.partners.counter import (
     CasesOfStaff,
     ParcelsOnTheList,
@@ -160,6 +162,13 @@ def counter_peers(custody: CustodyPartners) -> CounterPeers:
         parcels=ParcelsOnTheShelf,
         cases=lambda uow: CasesOfStaff(uow, custody),
     )
+
+
+def case_partners(custody: Callable[[], CustodyPartners]) -> CasePartners:
+    return CasePartners(around=lambda uow: AroundCases(uow, custody))
+
+
+CASE_PARTNERS = case_partners(lambda: CUSTODY_PARTNERS)
 
 
 def buyer_partners(

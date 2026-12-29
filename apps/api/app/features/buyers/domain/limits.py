@@ -52,3 +52,8 @@ REQUESTS = Limit("way_in.requests", 1200, timedelta(minutes=5))
 """From one address, whatever was sent. It protects the server, not the parcels."""
 
 LINKS_PER_PARCEL = Limit("way_in.links", 10, timedelta(days=1))
+
+REPORTS_PER_PARCEL = Limit("buyers.reports", 5, timedelta(days=1))
+WORDS_PER_PARCEL = Limit("buyers.report_words", 30, timedelta(days=1))
+PHOTOS_PER_PARCEL = Limit("buyers.photos", 30, timedelta(days=1))
+"""What a parcel's page may write. Each photo is up to 3 MB, and each report wakes somebody."""

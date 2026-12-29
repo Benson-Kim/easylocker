@@ -246,6 +246,7 @@ def test_only_tables_that_expire_grant_delete(fresh_database: Database) -> None:
         "buyer_visit",
         "buyer_link",
         "buyer_phone_check",
+        "case_photo",
     }
 
 

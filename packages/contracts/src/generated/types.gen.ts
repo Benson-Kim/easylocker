@@ -11,6 +11,13 @@ export type WaiveReason =
  */
 export type Unsent = "not_needed" | "stopped" | "nobody_to_tell";
 
+/** Trouble */
+export type Trouble =
+  | "seller_says_no"
+  | "seller_is_silent"
+  | "wrong_till"
+  | "asked_for_more";
+
 /**
  * Tries
  * What the visit did to the recipient's tries. The parcel decides it, never this feature.
@@ -143,6 +150,12 @@ export type ReplaceReason =
   | "not_working";
 
 /**
+ * ProvedBy
+ * The digits are known to more people than the recipient.
+ */
+export type ProvedBy = "digits" | "phone";
+
+/**
  * Permission
  * Everything a person can be allowed to do. A feature adds its own here, and identity says
  * which roles hold it. Clients receive these values and build their menus from them.
@@ -152,6 +165,7 @@ export type Permission =
   | "access_grants.resend_own"
   | "approvals.decide"
   | "audit.read"
+  | "cases.answer"
   | "cases.read"
   | "claims.read"
   | "compliance.read"
@@ -315,6 +329,9 @@ export type Kind =
   | "not_sent"
   | "other_collector"
   | "taken_by_another"
+  | "report_taken"
+  | "report_question"
+  | "report_answered"
   | "code_for_pick_up"
   | "code_for_return"
   | "code_for_hand_on"
@@ -325,6 +342,7 @@ export type Kind =
   | "place_lost"
   | "refused_by_buyer"
   | "do_not_send"
+  | "reported_by_buyer"
   | "sign_in_code"
   | "password_changed"
   | "email_not_accepted"
@@ -432,7 +450,17 @@ export type ExceptionKind =
   | "message_not_delivered"
   | "not_found_at_shop"
   | "shop_problem"
-  | "refusal_in_doubt";
+  | "refusal_in_doubt"
+  | "buyer_report";
+
+/** EntryKind */
+export type EntryKind =
+  | "opened"
+  | "added"
+  | "objected"
+  | "settled"
+  | "question"
+  | "answer";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -476,11 +504,32 @@ export type CodStatus =
   | "DISPUTED"
   | "WAIVED";
 
+/** ClosedBecause */
+export type ClosedBecause = "settled" | "silent" | "another_number";
+
 /**
  * Channel
  * How a message left us. A line in a log is none.
  */
 export type Channel = "sms" | "whatsapp" | "push";
+
+/** CaseStatus */
+export type CaseStatus =
+  | "open"
+  | "in_progress"
+  | "waiting_on_customer"
+  | "resolved"
+  | "closed";
+
+/** CaseKind */
+export type CaseKind =
+  | "not_received"
+  | "wrong_or_empty"
+  | "damaged"
+  | "not_ordered"
+  | "cannot_collect"
+  | "payment_query"
+  | "other";
 
 /** CardStatus */
 export type CardStatus = "draft" | "published" | "retired";
@@ -652,6 +701,21 @@ export interface ActivationRequestView {
    * The records that are missing.
    */
   waived: string[];
+}
+
+/** AddedWords */
+export interface AddedWords {
+  /**
+   * Photo Ids
+   * @maxItems 3
+   */
+  photo_ids?: string[];
+  /**
+   * Words
+   * @maxLength 1000
+   * @default ""
+   */
+  words?: string;
 }
 
 /** AddressItem */
@@ -949,6 +1013,15 @@ export interface BatchAnswer {
   server_time_ms: number;
 }
 
+/** BecameView */
+export interface BecameView {
+  /**
+   * Became
+   * `never` is a promise: it is refused however late it still arrives.
+   */
+  became: "done" | "never";
+}
+
 /**
  * BookingReceipt
  * Kept whole, so a repeated booking gets exactly the first answer. It has nothing personal
@@ -1117,6 +1190,162 @@ export interface CapabilitiesModel {
    * @default false
    */
   takes_counter_payment?: boolean;
+}
+
+/** CaseEntryView */
+export interface CaseEntryView {
+  /** Author Name */
+  author_name: string | null;
+  /**
+   * Body
+   * As they typed it. Show it as text and never as a link.
+   */
+  body: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Is Ours */
+  is_ours: boolean;
+  kind: EntryKind;
+  /** Photos */
+  photos: PhotoView[];
+}
+
+/**
+ * CaseItem
+ * Without what anybody wrote, so a list tells nothing private.
+ */
+export interface CaseItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Due At
+   * By when a person has to have read it.
+   */
+  due_at: string | null;
+  /**
+   * Has Objected
+   * They did not agree with an answer of ours.
+   */
+  has_objected: boolean;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: CaseKind;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Reference */
+  reference: string;
+  status: CaseStatus;
+  trouble: Trouble | null;
+  /**
+   * Updated At
+   * @format date-time
+   */
+  updated_at: string;
+  /** Version */
+  version: number;
+  /**
+   * Waits Until
+   * Then it goes on without the buyer.
+   */
+  waits_until: string | null;
+}
+
+/** CasePage */
+export interface CasePage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: CaseItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** CaseView */
+export interface CaseView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Closed At */
+  closed_at: string | null;
+  closed_because: ClosedBecause | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Due At
+   * By when a person has to have read it.
+   */
+  due_at: string | null;
+  /** Entries */
+  entries: CaseEntryView[];
+  /**
+   * Has Objected
+   * They did not agree with an answer of ours.
+   */
+  has_objected: boolean;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: CaseKind;
+  /**
+   * Mpesa Number
+   * Of the M-Pesa message, as the buyer typed it.
+   */
+  mpesa_number: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** `digits` are known to more people than the recipient, `phone` is a code we sent to it. */
+  proved_by: ProvedBy;
+  /**
+   * Reader Has Changed
+   * The parcel has another number since, so nobody reads what is written here.
+   */
+  reader_has_changed: boolean;
+  /** Reference */
+  reference: string;
+  /**
+   * Seller May See
+   * The buyer agreed that the seller sees all of it.
+   */
+  seller_may_see: boolean;
+  status: CaseStatus;
+  trouble: Trouble | null;
+  /**
+   * Updated At
+   * @format date-time
+   */
+  updated_at: string;
+  /** Version */
+  version: number;
+  /**
+   * Waits Until
+   * Then it goes on without the buyer.
+   */
+  waits_until: string | null;
 }
 
 /** CheckAnswer */
@@ -2578,6 +2807,15 @@ export interface InvitationView {
   role: Role;
 }
 
+/** KeptPhotoView */
+export interface KeptPhotoView {
+  /**
+   * Photo Id
+   * @format uuid
+   */
+  photo_id: string;
+}
+
 /** KeyModel */
 export interface KeyModel {
   /** Alg */
@@ -2587,6 +2825,34 @@ export interface KeyModel {
    * @pattern ^([0-9a-f]{64}|[0-9a-f]{130})$
    */
   publicKey: string;
+}
+
+/** KnownReportPage */
+export interface KnownReportPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** The newest that is not closed. */
+  report: KnownReportView | null;
+}
+
+/** KnownReportView */
+export interface KnownReportView {
+  /**
+   * At
+   * @format date-time
+   */
+  at: string;
+  /** Due At */
+  due_at: string | null;
+  /**
+   * Reference
+   * For the browser that sent it, and for whoever holds the phone.
+   */
+  reference: string | null;
+  status: CaseStatus;
 }
 
 /** LastDayOnThePage */
@@ -2749,6 +3015,17 @@ export interface LockedNumberAnswer {
    * @maxLength 6
    */
   code: string;
+}
+
+/** LostSending */
+export interface LostSending {
+  /**
+   * Key
+   * @minLength 16
+   * @maxLength 128
+   * @pattern ^[A-Za-z0-9_-]+$
+   */
+  key: string;
 }
 
 /** MemberItem */
@@ -3011,6 +3288,11 @@ export interface MyParcelView {
   /** Has Earlier Steps */
   has_earlier_steps: boolean;
   /**
+   * Has Report
+   * They said that something is wrong, and it is not closed. False too for whoever has not given the digits.
+   */
+  has_report: boolean;
+  /**
    * Is Code Locked
    * Too many wrong codes were typed. Nobody is given it before a person checked.
    */
@@ -3089,6 +3371,60 @@ export interface MyParcelView {
   steps: StepView[];
   /** While it waits at its place. */
   wait: WaitView | null;
+}
+
+/** MyReportView */
+export interface MyReportView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Closed At */
+  closed_at: string | null;
+  closed_because: ClosedBecause | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Due At
+   * By when a person has read it or answers. When that has passed, say so.
+   */
+  due_at: string | null;
+  /**
+   * Entries
+   * The oldest first.
+   */
+  entries: ReportEntryView[];
+  /** Has Objected */
+  has_objected: boolean;
+  kind: CaseKind;
+  /**
+   * Photos Gone At
+   * We deleted them then.
+   */
+  photos_gone_at: string | null;
+  /** Reference */
+  reference: string;
+  /**
+   * Seller Is Told
+   * That there is a report, and never what they wrote.
+   */
+  seller_is_told: boolean;
+  /**
+   * Seller May See
+   * Also what they wrote and their photos.
+   */
+  seller_may_see: boolean;
+  status: CaseStatus;
+  trouble: Trouble | null;
+  /**
+   * Waits Until
+   * Then it goes on without them.
+   */
+  waits_until: string | null;
 }
 
 /** NamedHolderView */
@@ -4389,6 +4725,40 @@ export interface PhoneRequest {
   number: string;
 }
 
+/** PhotoContentView */
+export interface PhotoContentView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Content
+   * Base64. We built the picture anew, without its position.
+   */
+  content: string;
+  /** Media Type */
+  media_type: "image/jpeg" | "image/png" | "image/webp";
+}
+
+/** PhotoView */
+export interface PhotoView {
+  /**
+   * Gone At
+   * It was deleted then.
+   */
+  gone_at: string | null;
+  /** Height */
+  height: number;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Width */
+  width: number;
+}
+
 /** PinRequest */
 export interface PinRequest {
   /**
@@ -5064,6 +5434,22 @@ export interface ReplaceRequest {
   version: number;
 }
 
+/** ReportEntryView */
+export interface ReportEntryView {
+  /**
+   * At
+   * @format date-time
+   */
+  at: string;
+  /** Is Ours */
+  is_ours: boolean;
+  kind: EntryKind;
+  /** Photos */
+  photos: number;
+  /** Words */
+  words: string;
+}
+
 /**
  * ReportNumberView
  * Staff have it. Nobody has decided anything yet.
@@ -5446,6 +5832,12 @@ export interface SellerLimitsView {
   version: number;
 }
 
+/** SellerMaySee */
+export interface SellerMaySee {
+  /** May See */
+  may_see: boolean;
+}
+
 /** SellerPage */
 export interface SellerPage {
   /**
@@ -5515,6 +5907,34 @@ export interface SellerView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/** SellersCaseView */
+export interface SellersCaseView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Closed At */
+  closed_at: string | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Entries */
+  entries: CaseEntryView[];
+  kind: CaseKind;
+  /** Reference */
+  reference: string;
+  /**
+   * Seller May See
+   * When false the buyer did not agree that you see what they wrote.
+   */
+  seller_may_see: boolean;
+  status: CaseStatus;
+  trouble: Trouble | null;
 }
 
 /** SentCode */
@@ -5596,6 +6016,42 @@ export interface SentPhone {
    * @maxLength 32
    */
   phone: string;
+}
+
+/** SentPhoto */
+export interface SentPhoto {
+  /**
+   * Photo
+   * Base64 of a JPEG, PNG or WebP of at most 3 MB.
+   * @minLength 1
+   * @maxLength 4194304
+   */
+  photo: string;
+}
+
+/** SentReport */
+export interface SentReport {
+  kind: CaseKind;
+  /** Mpesa Number */
+  mpesa_number?: string | null;
+  /**
+   * Photo Ids
+   * @maxItems 3
+   */
+  photo_ids?: string[];
+  /**
+   * Seller May See
+   * @default false
+   */
+  seller_may_see?: boolean;
+  /** With `payment_query`, and only then. */
+  trouble?: Trouble | null;
+  /**
+   * Words
+   * @maxLength 1000
+   * @default ""
+   */
+  words?: string;
 }
 
 /** SentToSeller */
@@ -7059,8 +7515,24 @@ export interface WhoeverView {
   id: string;
 }
 
+/** Words */
+export interface Words {
+  /**
+   * Text
+   * @minLength 1
+   * @maxLength 1000
+   */
+  text: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** CollectorView */
-export interface AppFeaturesBuyersRouterCollectorView {
+export interface AppFeaturesBuyersRouterParcelCollectorView {
   /**
    * As Of
    * @format date-time
@@ -7082,7 +7554,7 @@ export interface AppFeaturesBuyersRouterCollectorView {
 }
 
 /** PaymentView */
-export interface AppFeaturesBuyersRouterPaymentView {
+export interface AppFeaturesBuyersRouterParcelPaymentView {
   /** Amount */
   amount: string;
   /** Answered At */
@@ -7856,6 +8328,179 @@ export namespace Areas {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AreaList;
+  }
+}
+
+export namespace Cases {
+  /**
+   * @description The oldest first. `reference` is what the buyer reads out, with or without the space.
+   * @tags cases
+   * @name ListCasesCasesGet
+   * @summary List Cases
+   * @request GET:/cases
+   * @secure
+   */
+  export namespace ListCasesCasesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: CaseStatus | null;
+      /** Kind */
+      kind?: CaseKind | null;
+      /** Parcel Id */
+      parcel_id?: string | null;
+      /** Reference */
+      reference?: string | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CasePage;
+  }
+
+  /**
+   * @description It is written down who looked, and the buyer sees that a person has read it.
+   * @tags cases
+   * @name ReadCaseCasesCaseIdGet
+   * @summary Read Case
+   * @request GET:/cases/{case_id}
+   * @secure
+   */
+  export namespace ReadCaseCasesCaseIdGet {
+    export type RequestParams = {
+      /**
+       * Case Id
+       * @format uuid
+       */
+      caseId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CaseView;
+  }
+
+  /**
+   * @description After the buyer disagreed, 403 `second_person_needed` for whoever answered before.
+   * @tags cases
+   * @name AnswerTheBuyerCasesCaseIdAnswerPost
+   * @summary Answer The Buyer
+   * @request POST:/cases/{case_id}/answer
+   * @secure
+   */
+  export namespace AnswerTheBuyerCasesCaseIdAnswerPost {
+    export type RequestParams = {
+      /**
+       * Case Id
+       * @format uuid
+       */
+      caseId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Words;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CaseView;
+  }
+
+  /**
+   * @description Ask for it when somebody pressed on it, because it is written down who looked.
+   * @tags cases
+   * @name SeePhotoOfCaseCasesCaseIdPhotosPhotoIdGet
+   * @summary See Photo Of Case
+   * @request GET:/cases/{case_id}/photos/{photo_id}
+   * @secure
+   */
+  export namespace SeePhotoOfCaseCasesCaseIdPhotosPhotoIdGet {
+    export type RequestParams = {
+      /**
+       * Case Id
+       * @format uuid
+       */
+      caseId: string;
+      /**
+       * Photo Id
+       * @format uuid
+       */
+      photoId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PhotoContentView;
+  }
+
+  /**
+   * No description
+   * @tags cases
+   * @name AskTheBuyerCasesCaseIdQuestionPost
+   * @summary Ask The Buyer
+   * @request POST:/cases/{case_id}/question
+   * @secure
+   */
+  export namespace AskTheBuyerCasesCaseIdQuestionPost {
+    export type RequestParams = {
+      /**
+       * Case Id
+       * @format uuid
+       */
+      caseId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Words;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CaseView;
   }
 }
 
@@ -9730,7 +10375,7 @@ export namespace MyParcel {
     export type RequestQuery = {};
     export type RequestBody = never;
     export type RequestHeaders = {};
-    export type ResponseBody = AppFeaturesBuyersRouterCollectorView;
+    export type ResponseBody = AppFeaturesBuyersRouterParcelCollectorView;
   }
 
   /**
@@ -10002,7 +10647,7 @@ export namespace MyParcel {
     export type RequestQuery = {};
     export type RequestBody = never;
     export type RequestHeaders = {};
-    export type ResponseBody = AppFeaturesBuyersRouterPaymentView;
+    export type ResponseBody = AppFeaturesBuyersRouterParcelPaymentView;
   }
 
   /**
@@ -10125,6 +10770,30 @@ export namespace MyParcel {
   }
 
   /**
+   * @description Before the report that names it, which has an hour to come. The picture is built anew, and where, when and with what it was taken is left out. 422 `photo_kind`, `photo_large` or `photo_broken`.
+   * @tags my-parcel
+   * @name SendAPhotoMyParcelPhotosPost
+   * @summary Send A Photo
+   * @request POST:/my-parcel/photos
+   * @secure
+   */
+  export namespace SendAPhotoMyParcelPhotosPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = SentPhoto;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = KeptPhotoView;
+  }
+
+  /**
    * No description
    * @tags my-parcel
    * @name WhichMessagesIWantMyParcelPreferencesGet
@@ -10186,6 +10855,182 @@ export namespace MyParcel {
       "idempotency-key": string;
     };
     export type ResponseBody = DoneView;
+  }
+
+  /**
+   * @description The newest. 404 `no_report` too when only an earlier recipient wrote one.
+   * @tags my-parcel
+   * @name ReadMyReportMyParcelReportGet
+   * @summary Read My Report
+   * @request GET:/my-parcel/report
+   * @secure
+   */
+  export namespace ReadMyReportMyParcelReportGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = MyReportView;
+  }
+
+  /**
+   * @description The answer to a question of ours too. After an answer of ours it is ours again.
+   * @tags my-parcel
+   * @name AddToMyReportMyParcelReportAdditionsPost
+   * @summary Add To My Report
+   * @request POST:/my-parcel/report/additions
+   * @secure
+   */
+  export namespace AddToMyReportMyParcelReportAdditionsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = AddedWords;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
+  }
+
+  /**
+   * @description Somebody else of support answers then. 409 `nothing_answered` without an answer.
+   * @tags my-parcel
+   * @name IDoNotAgreeMyParcelReportDisagreePost
+   * @summary I Do Not Agree
+   * @request POST:/my-parcel/report/disagree
+   * @secure
+   */
+  export namespace IDoNotAgreeMyParcelReportDisagreePost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
+  }
+
+  /**
+   * @description What they wrote and their photos. It can be taken back at any time.
+   * @tags my-parcel
+   * @name LetTheSellerSeeMyParcelReportSellerMaySeePost
+   * @summary Let The Seller See
+   * @request POST:/my-parcel/report/seller-may-see
+   * @secure
+   */
+  export namespace LetTheSellerSeeMyParcelReportSellerMaySeePost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = SellerMaySee;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
+  }
+
+  /**
+   * No description
+   * @tags my-parcel
+   * @name ItIsSettledMyParcelReportSettlePost
+   * @summary It Is Settled
+   * @request POST:/my-parcel/report/settle
+   * @secure
+   */
+  export namespace ItIsSettledMyParcelReportSettlePost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
+  }
+
+  /**
+   * No description
+   * @tags my-parcel
+   * @name WhetherThereIsAReportMyParcelReportsGet
+   * @summary Whether There Is A Report
+   * @request GET:/my-parcel/reports
+   * @secure
+   */
+  export namespace WhetherThereIsAReportMyParcelReportsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = KnownReportPage;
+  }
+
+  /**
+   * @description 409 `report_open` while another one about this parcel is not closed. Reading it again needs the phone, because the number and the digits are known to the seller too.
+   * @tags my-parcel
+   * @name SayWhatIsWrongMyParcelReportsPost
+   * @summary Say What Is Wrong
+   * @request POST:/my-parcel/reports
+   * @secure
+   */
+  export namespace SayWhatIsWrongMyParcelReportsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = SentReport;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
+  }
+
+  /**
+   * @description For a report or an addition whose answer was lost, by the key it was sent with. Send this under a key of its own.
+   * @tags my-parcel
+   * @name WhatBecameOfMySendingMyParcelSendingsPost
+   * @summary What Became Of My Sending
+   * @request POST:/my-parcel/sendings
+   * @secure
+   */
+  export namespace WhatBecameOfMySendingMyParcelSendingsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = LostSending;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = BecameView;
   }
 }
 
@@ -10678,6 +11523,67 @@ export namespace Parcels {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ParcelStanding;
+  }
+
+  /**
+   * @description 404 `no_report` also when there is one that is not for the seller to answer.
+   * @tags cases
+   * @name ReadWhatTheBuyerReportedParcelsParcelIdCaseGet
+   * @summary Read What The Buyer Reported
+   * @request GET:/parcels/{parcel_id}/case
+   * @secure
+   */
+  export namespace ReadWhatTheBuyerReportedParcelsParcelIdCaseGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SellersCaseView;
+  }
+
+  /**
+   * @description Only while the buyer agrees that the seller sees it.
+   * @tags cases
+   * @name SeePhotoTheBuyerShowsParcelsParcelIdCasePhotosPhotoIdGet
+   * @summary See Photo The Buyer Shows
+   * @request GET:/parcels/{parcel_id}/case/photos/{photo_id}
+   * @secure
+   */
+  export namespace SeePhotoTheBuyerShowsParcelsParcelIdCasePhotosPhotoIdGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+      /**
+       * Photo Id
+       * @format uuid
+       */
+      photoId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PhotoContentView;
   }
 
   /**

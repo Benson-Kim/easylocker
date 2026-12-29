@@ -45,6 +45,7 @@ from app.features.buyers.wiring import (
     proving,
     way_in_throttle,
 )
+from app.features.cases.queries import CaseQueries
 from app.shared.access import Permission
 from app.shared.http.access import by_an_opened_parcel, open_to_everyone, requires
 from app.shared.http.client_address import CurrentAddress
@@ -66,7 +67,6 @@ LONGEST_PASTE = 600
 
 router = APIRouter(prefix="/my-parcel", tags=["my-parcel"])
 links_router = APIRouter(prefix="/parcels", tags=["my-parcel"])
-ROUTERS = (router, links_router)
 
 _bearer = HTTPBearer(
     auto_error=False,
@@ -429,6 +429,10 @@ class MyParcelView(ReadView):
     )
     steps: list[StepView] = Field(description="Newest first.")
     has_earlier_steps: bool
+    has_report: bool = Field(
+        description="They said that something is wrong, and it is not closed. False too for whoever"
+        " has not given the digits."
+    )
 
 
 class DoneView(BaseModel):
@@ -476,7 +480,7 @@ def _wait(wait: Wait) -> WaitView:
     return WaitView(until=wait.until, days_left=wait.days_left)
 
 
-def _page(page: ParcelPage) -> dict[str, Any]:
+def _page(page: ParcelPage, *, has_report: bool) -> dict[str, Any]:
     parcel = page.parcel
     named = (
         "number",
@@ -512,6 +516,7 @@ def _page(page: ParcelPage) -> dict[str, Any]:
             for step in page.steps
         ],
         "has_earlier_steps": parcel.has_earlier_news,
+        "has_report": has_report,
     }
 
 
@@ -631,15 +636,17 @@ def glimpse(reads: AnonymousReads, opened: Opened) -> Any:
 @router.get("/parcel", response_model=MyParcelView)
 def see_my_parcel(reads: AnonymousReads, opened: Readable, partners: Partners) -> Any:
     """403 `digits_needed` for a browser that opened a link after somebody else had."""
-    now = reads.context.now()
-    return reads.run(
-        lambda session: _page(
-            buyer_queries(session, partners, now).parcel(
-                opened.parcel.id, holds_the_phone=opened.visit.holds_the_phone(now)
-            )
-        ),
-        view=MyParcelView,
-    )
+    now, visit, parcel_id = reads.context.now(), opened.visit, opened.parcel.id
+
+    def load(session: Any) -> dict[str, Any]:
+        page = buyer_queries(session, partners, now).parcel(
+            parcel_id, holds_the_phone=visit.holds_the_phone(now)
+        )
+        is_owner = visit.standing is Standing.OWNER
+        case = CaseQueries(session).newest(parcel_id) if is_owner else None
+        return _page(page, has_report=case is not None and case.closed_at is None)
+
+    return reads.run(load, view=MyParcelView)
 
 
 @router.post("/accept", response_model=DoneView)

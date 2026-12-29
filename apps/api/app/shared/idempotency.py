@@ -16,6 +16,11 @@ from app.shared.request_hash import RequestHasher
 from app.shared.sensitive import refuse_sensitive
 
 RETENTION = timedelta(days=30)
+GIVEN_UP = {
+    "status_code": 409,
+    "refusal": "given_up",
+    "message": "Whoever sent this was told that it did not arrive.",
+}
 
 
 class IdempotencyRow(Identified, Updated, Base):
@@ -98,6 +103,27 @@ def run_once(
     row.expires_at = expiry(record, now)
     row.updated_at = now
     return Outcome(record, replayed=False)
+
+
+def give_up(session: Session, request: WriteRequest, now: datetime) -> bool:
+    """For a write whose answer was lost. True when it was done. Otherwise its key is taken now, so
+    that it is refused however late it arrives, and the same may be sent under another key. One
+    that is still running is waited for."""
+    row = _claim(session, request, now)
+    if row is None:
+        row = session.scalars(
+            select(IdempotencyRow)
+            .where(IdempotencyRow.key == request.key, IdempotencyRow.scope == request.scope)
+            .with_for_update()
+        ).one()
+        if row.expires_at > now and "refusal" not in row.response:
+            return True
+        row.request_hash = request.current_hash()
+        row.request_hash_key_version = request.hasher.current
+    row.response = GIVEN_UP
+    row.expires_at = now + RETENTION
+    row.updated_at = now
+    return False
 
 
 def _ensure_same_request(row: IdempotencyRow, request: WriteRequest) -> None:

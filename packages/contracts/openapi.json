@@ -260,6 +260,28 @@
         "title": "ActorKind",
         "type": "string"
       },
+      "AddedWords": {
+        "additionalProperties": false,
+        "properties": {
+          "photo_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Photo Ids",
+            "type": "array"
+          },
+          "words": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "title": "AddedWords",
+        "type": "object"
+      },
       "AddressItem": {
         "properties": {
           "area": {
@@ -1029,6 +1051,24 @@
         "title": "BatchAnswer",
         "type": "object"
       },
+      "BecameView": {
+        "properties": {
+          "became": {
+            "description": "`never` is a promise: it is refused however late it still arrives.",
+            "enum": [
+              "done",
+              "never"
+            ],
+            "title": "Became",
+            "type": "string"
+          }
+        },
+        "required": [
+          "became"
+        ],
+        "title": "BecameView",
+        "type": "object"
+      },
       "BookingReceipt": {
         "description": "Kept whole, so a repeated booking gets exactly the first answer. It has nothing personal\nin it for that reason.",
         "properties": {
@@ -1369,6 +1409,372 @@
         "title": "CardStatus",
         "type": "string"
       },
+      "CaseEntryView": {
+        "properties": {
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "body": {
+            "description": "As they typed it. Show it as text and never as a link.",
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "is_ours": {
+            "title": "Is Ours",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoView"
+            },
+            "title": "Photos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "is_ours",
+          "body",
+          "author_name",
+          "created_at",
+          "photos"
+        ],
+        "title": "CaseEntryView",
+        "type": "object"
+      },
+      "CaseItem": {
+        "description": "Without what anybody wrote, so a list tells nothing private.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By when a person has to have read it.",
+            "title": "Due At"
+          },
+          "has_objected": {
+            "description": "They did not agree with an answer of ours.",
+            "title": "Has Objected",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CaseKind"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CaseStatus"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "waits_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Then it goes on without the buyer.",
+            "title": "Waits Until"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "reference",
+          "parcel_id",
+          "kind",
+          "trouble",
+          "status",
+          "has_objected",
+          "created_at",
+          "updated_at",
+          "due_at",
+          "waits_until"
+        ],
+        "title": "CaseItem",
+        "type": "object"
+      },
+      "CaseKind": {
+        "enum": [
+          "not_received",
+          "wrong_or_empty",
+          "damaged",
+          "not_ordered",
+          "cannot_collect",
+          "payment_query",
+          "other"
+        ],
+        "title": "CaseKind",
+        "type": "string"
+      },
+      "CasePage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CaseItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "CasePage",
+        "type": "object"
+      },
+      "CaseStatus": {
+        "enum": [
+          "open",
+          "in_progress",
+          "waiting_on_customer",
+          "resolved",
+          "closed"
+        ],
+        "title": "CaseStatus",
+        "type": "string"
+      },
+      "CaseView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closed_because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClosedBecause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By when a person has to have read it.",
+            "title": "Due At"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/CaseEntryView"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "has_objected": {
+            "description": "They did not agree with an answer of ours.",
+            "title": "Has Objected",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CaseKind"
+          },
+          "mpesa_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the M-Pesa message, as the buyer typed it.",
+            "title": "Mpesa Number"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "proved_by": {
+            "$ref": "#/components/schemas/ProvedBy",
+            "description": "`digits` are known to more people than the recipient, `phone` is a code we sent to it."
+          },
+          "reader_has_changed": {
+            "description": "The parcel has another number since, so nobody reads what is written here.",
+            "title": "Reader Has Changed",
+            "type": "boolean"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "seller_may_see": {
+            "description": "The buyer agreed that the seller sees all of it.",
+            "title": "Seller May See",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CaseStatus"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "waits_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Then it goes on without the buyer.",
+            "title": "Waits Until"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "version",
+          "reference",
+          "parcel_id",
+          "kind",
+          "trouble",
+          "status",
+          "has_objected",
+          "created_at",
+          "updated_at",
+          "due_at",
+          "waits_until",
+          "mpesa_number",
+          "proved_by",
+          "seller_may_see",
+          "reader_has_changed",
+          "closed_at",
+          "closed_because",
+          "entries"
+        ],
+        "title": "CaseView",
+        "type": "object"
+      },
       "Channel": {
         "description": "How a message left us. A line in a log is none.",
         "enum": [
@@ -1592,6 +1998,15 @@
         ],
         "title": "CloseGapRequest",
         "type": "object"
+      },
+      "ClosedBecause": {
+        "enum": [
+          "settled",
+          "silent",
+          "another_number"
+        ],
+        "title": "ClosedBecause",
+        "type": "string"
       },
       "CodStatus": {
         "enum": [
@@ -3832,6 +4247,18 @@
         "title": "EnteredView",
         "type": "object"
       },
+      "EntryKind": {
+        "enum": [
+          "opened",
+          "added",
+          "objected",
+          "settled",
+          "question",
+          "answer"
+        ],
+        "title": "EntryKind",
+        "type": "string"
+      },
       "ErrorBody": {
         "properties": {
           "error": {
@@ -4147,7 +4574,8 @@
           "message_not_delivered",
           "not_found_at_shop",
           "shop_problem",
-          "refusal_in_doubt"
+          "refusal_in_doubt",
+          "buyer_report"
         ],
         "title": "ExceptionKind",
         "type": "string"
@@ -5041,6 +5469,20 @@
         "title": "InvitationView",
         "type": "object"
       },
+      "KeptPhotoView": {
+        "properties": {
+          "photo_id": {
+            "format": "uuid",
+            "title": "Photo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo_id"
+        ],
+        "title": "KeptPhotoView",
+        "type": "object"
+      },
       "KeyModel": {
         "additionalProperties": false,
         "properties": {
@@ -5106,6 +5548,9 @@
           "not_sent",
           "other_collector",
           "taken_by_another",
+          "report_taken",
+          "report_question",
+          "report_answered",
           "code_for_pick_up",
           "code_for_return",
           "code_for_hand_on",
@@ -5116,6 +5561,7 @@
           "place_lost",
           "refused_by_buyer",
           "do_not_send",
+          "reported_by_buyer",
           "sign_in_code",
           "password_changed",
           "email_not_accepted",
@@ -5130,6 +5576,76 @@
         ],
         "title": "Kind",
         "type": "string"
+      },
+      "KnownReportPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KnownReportView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest that is not closed."
+          }
+        },
+        "required": [
+          "as_of",
+          "report"
+        ],
+        "title": "KnownReportPage",
+        "type": "object"
+      },
+      "KnownReportView": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the browser that sent it, and for whoever holds the phone.",
+            "title": "Reference"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CaseStatus"
+          }
+        },
+        "required": [
+          "reference",
+          "at",
+          "status",
+          "due_at"
+        ],
+        "title": "KnownReportView",
+        "type": "object"
       },
       "Language": {
         "enum": [
@@ -5642,6 +6158,23 @@
           "check_token"
         ],
         "title": "LockedNumberAnswer",
+        "type": "object"
+      },
+      "LostSending": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 128,
+            "minLength": 16,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "LostSending",
         "type": "object"
       },
       "MemberItem": {
@@ -6293,6 +6826,11 @@
             "title": "Has Earlier Steps",
             "type": "boolean"
           },
+          "has_report": {
+            "description": "They said that something is wrong, and it is not closed. False too for whoever has not given the digits.",
+            "title": "Has Report",
+            "type": "boolean"
+          },
           "is_code_locked": {
             "description": "Too many wrong codes were typed. Nobody is given it before a person checked.",
             "title": "Is Code Locked",
@@ -6486,9 +7024,146 @@
           "refusal_in_doubt",
           "object_until",
           "steps",
-          "has_earlier_steps"
+          "has_earlier_steps",
+          "has_report"
         ],
         "title": "MyParcelView",
+        "type": "object"
+      },
+      "MyReportView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closed_because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClosedBecause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By when a person has read it or answers. When that has passed, say so.",
+            "title": "Due At"
+          },
+          "entries": {
+            "description": "The oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/ReportEntryView"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "has_objected": {
+            "title": "Has Objected",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CaseKind"
+          },
+          "photos_gone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "We deleted them then.",
+            "title": "Photos Gone At"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "seller_is_told": {
+            "description": "That there is a report, and never what they wrote.",
+            "title": "Seller Is Told",
+            "type": "boolean"
+          },
+          "seller_may_see": {
+            "description": "Also what they wrote and their photos.",
+            "title": "Seller May See",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CaseStatus"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waits_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Then it goes on without them.",
+            "title": "Waits Until"
+          }
+        },
+        "required": [
+          "as_of",
+          "reference",
+          "kind",
+          "trouble",
+          "status",
+          "due_at",
+          "waits_until",
+          "has_objected",
+          "seller_is_told",
+          "seller_may_see",
+          "photos_gone_at",
+          "created_at",
+          "closed_at",
+          "closed_because",
+          "entries"
+        ],
+        "title": "MyReportView",
         "type": "object"
       },
       "NamedHolderView": {
@@ -9505,6 +10180,7 @@
           "access_grants.resend_own",
           "approvals.decide",
           "audit.read",
+          "cases.answer",
           "cases.read",
           "claims.read",
           "compliance.read",
@@ -9635,6 +10311,74 @@
           "confirmation"
         ],
         "title": "PhoneRequest",
+        "type": "object"
+      },
+      "PhotoContentView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "content": {
+            "description": "Base64. We built the picture anew, without its position.",
+            "title": "Content",
+            "type": "string"
+          },
+          "media_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Media Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "media_type",
+          "content"
+        ],
+        "title": "PhotoContentView",
+        "type": "object"
+      },
+      "PhotoView": {
+        "properties": {
+          "gone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "It was deleted then.",
+            "title": "Gone At"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "width",
+          "height",
+          "gone_at"
+        ],
+        "title": "PhotoView",
         "type": "object"
       },
       "PinRequest": {
@@ -9964,6 +10708,15 @@
         ],
         "title": "PriceView",
         "type": "object"
+      },
+      "ProvedBy": {
+        "description": "The digits are known to more people than the recipient.",
+        "enum": [
+          "digits",
+          "phone"
+        ],
+        "title": "ProvedBy",
+        "type": "string"
       },
       "Publication": {
         "additionalProperties": false,
@@ -11064,6 +11817,39 @@
         "title": "ReplaceRequest",
         "type": "object"
       },
+      "ReportEntryView": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "is_ours": {
+            "title": "Is Ours",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "photos": {
+            "title": "Photos",
+            "type": "integer"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "is_ours",
+          "words",
+          "at",
+          "photos"
+        ],
+        "title": "ReportEntryView",
+        "type": "object"
+      },
       "ReportNumberView": {
         "description": "Staff have it. Nobody has decided anything yet.",
         "properties": {
@@ -11922,6 +12708,20 @@
         "title": "SellerLimitsView",
         "type": "object"
       },
+      "SellerMaySee": {
+        "additionalProperties": false,
+        "properties": {
+          "may_see": {
+            "title": "May See",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "may_see"
+        ],
+        "title": "SellerMaySee",
+        "type": "object"
+      },
       "SellerPage": {
         "properties": {
           "as_of": {
@@ -12085,6 +12885,77 @@
         "title": "SellerView",
         "type": "object"
       },
+      "SellersCaseView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/CaseEntryView"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CaseKind"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "seller_may_see": {
+            "description": "When false the buyer did not agree that you see what they wrote.",
+            "title": "Seller May See",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CaseStatus"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "as_of",
+          "reference",
+          "kind",
+          "trouble",
+          "status",
+          "created_at",
+          "closed_at",
+          "seller_may_see",
+          "entries"
+        ],
+        "title": "SellersCaseView",
+        "type": "object"
+      },
       "SentCode": {
         "additionalProperties": false,
         "properties": {
@@ -12245,6 +13116,79 @@
           "phone"
         ],
         "title": "SentPhone",
+        "type": "object"
+      },
+      "SentPhoto": {
+        "additionalProperties": false,
+        "properties": {
+          "photo": {
+            "description": "Base64 of a JPEG, PNG or WebP of at most 3 MB.",
+            "maxLength": 4194304,
+            "minLength": 1,
+            "title": "Photo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo"
+        ],
+        "title": "SentPhoto",
+        "type": "object"
+      },
+      "SentReport": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CaseKind"
+          },
+          "mpesa_number": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z0-9]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mpesa Number"
+          },
+          "photo_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Photo Ids",
+            "type": "array"
+          },
+          "seller_may_see": {
+            "default": false,
+            "title": "Seller May See",
+            "type": "boolean"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `payment_query`, and only then."
+          },
+          "words": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "SentReport",
         "type": "object"
       },
       "SentTo": {
@@ -14864,6 +15808,16 @@
         "title": "Tries",
         "type": "string"
       },
+      "Trouble": {
+        "enum": [
+          "seller_says_no",
+          "seller_is_silent",
+          "wrong_till",
+          "asked_for_more"
+        ],
+        "title": "Trouble",
+        "type": "string"
+      },
       "Unsent": {
         "description": "Why nothing was sent, or nothing more.",
         "enum": [
@@ -15751,7 +16705,30 @@
         "title": "WhoeverView",
         "type": "object"
       },
-      "app__features__buyers__router__CollectorView": {
+      "Words": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "text"
+        ],
+        "title": "Words",
+        "type": "object"
+      },
+      "app__features__buyers__router__parcel__CollectorView": {
         "properties": {
           "as_of": {
             "format": "date-time",
@@ -15814,7 +16791,7 @@
         "title": "CollectorView",
         "type": "object"
       },
-      "app__features__buyers__router__PaymentView": {
+      "app__features__buyers__router__parcel__PaymentView": {
         "properties": {
           "amount": {
             "title": "Amount",
@@ -18291,6 +19268,584 @@
         "summary": "List Areas",
         "tags": [
           "locations"
+        ]
+      }
+    },
+    "/cases": {
+      "get": {
+        "description": "The oldest first. `reference` is what the buyer reads out, with or without the space.",
+        "operationId": "list_cases_cases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CaseStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CaseKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parcel_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parcel Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reference",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Cases",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/cases/{case_id}": {
+      "get": {
+        "description": "It is written down who looked, and the buyer sees that a person has read it.",
+        "operationId": "read_case_cases__case_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Case",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/cases/{case_id}/answer": {
+      "post": {
+        "description": "After the buyer disagreed, 403 `second_person_needed` for whoever answered before.",
+        "operationId": "answer_the_buyer_cases__case_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Words"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Answer The Buyer",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/cases/{case_id}/photos/{photo_id}": {
+      "get": {
+        "description": "Ask for it when somebody pressed on it, because it is written down who looked.",
+        "operationId": "see_photo_of_case_cases__case_id__photos__photo_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoContentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "See Photo Of Case",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/cases/{case_id}/question": {
+      "post": {
+        "operationId": "ask_the_buyer_cases__case_id__question_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Words"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Ask The Buyer",
+        "tags": [
+          "cases"
         ]
       }
     },
@@ -24289,7 +25844,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__features__buyers__router__CollectorView"
+                  "$ref": "#/components/schemas/app__features__buyers__router__parcel__CollectorView"
                 }
               }
             },
@@ -25186,7 +26741,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__features__buyers__router__PaymentView"
+                  "$ref": "#/components/schemas/app__features__buyers__router__parcel__PaymentView"
                 }
               }
             },
@@ -25623,6 +27178,87 @@
         ]
       }
     },
+    "/my-parcel/photos": {
+      "post": {
+        "description": "Before the report that names it, which has an hour to come. The picture is built anew, and\nwhere, when and with what it was taken is left out. 422 `photo_kind`, `photo_large` or\n`photo_broken`.",
+        "operationId": "send_a_photo_my_parcel_photos_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentPhoto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeptPhotoView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Send A Photo",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
     "/my-parcel/preferences": {
       "get": {
         "operationId": "which_messages_i_want_my_parcel_preferences_get",
@@ -25834,6 +27470,582 @@
           }
         ],
         "summary": "Refuse My Parcel",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/report": {
+      "get": {
+        "description": "The newest. 404 `no_report` too when only an earlier recipient wrote one.",
+        "operationId": "read_my_report_my_parcel_report_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Read My Report",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/report/additions": {
+      "post": {
+        "description": "The answer to a question of ours too. After an answer of ours it is ours again.",
+        "operationId": "add_to_my_report_my_parcel_report_additions_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddedWords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Add To My Report",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/report/disagree": {
+      "post": {
+        "description": "Somebody else of support answers then. 409 `nothing_answered` without an answer.",
+        "operationId": "i_do_not_agree_my_parcel_report_disagree_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "I Do Not Agree",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/report/seller-may-see": {
+      "post": {
+        "description": "What they wrote and their photos. It can be taken back at any time.",
+        "operationId": "let_the_seller_see_my_parcel_report_seller_may_see_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerMaySee"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Let The Seller See",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/report/settle": {
+      "post": {
+        "operationId": "it_is_settled_my_parcel_report_settle_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "It Is Settled",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/reports": {
+      "get": {
+        "operationId": "whether_there_is_a_report_my_parcel_reports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnownReportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Whether There Is A Report",
+        "tags": [
+          "my-parcel"
+        ]
+      },
+      "post": {
+        "description": "409 `report_open` while another one about this parcel is not closed. Reading it again needs\nthe phone, because the number and the digits are known to the seller too.",
+        "operationId": "say_what_is_wrong_my_parcel_reports_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Say What Is Wrong",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/sendings": {
+      "post": {
+        "description": "For a report or an addition whose answer was lost, by the key it was sent with. Send this\nunder a key of its own.",
+        "operationId": "what_became_of_my_sending_my_parcel_sendings_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LostSending"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BecameView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "What Became Of My Sending",
         "tags": [
           "my-parcel"
         ]
@@ -27345,6 +29557,192 @@
         "summary": "Cancel",
         "tags": [
           "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/case": {
+      "get": {
+        "description": "404 `no_report` also when there is one that is not for the seller to answer.",
+        "operationId": "read_what_the_buyer_reported_parcels__parcel_id__case_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellersCaseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read What The Buyer Reported",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/case/photos/{photo_id}": {
+      "get": {
+        "description": "Only while the buyer agrees that the seller sees it.",
+        "operationId": "see_photo_the_buyer_shows_parcels__parcel_id__case_photos__photo_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoContentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "See Photo The Buyer Shows",
+        "tags": [
+          "cases"
         ]
       }
     },

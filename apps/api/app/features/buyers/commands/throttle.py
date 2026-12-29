@@ -13,9 +13,12 @@ from app.features.buyers.domain.limits import (
     LINKS_PER_PARCEL,
     ONE_LOOK,
     OPENER_TRIES,
+    PHOTOS_PER_PARCEL,
+    REPORTS_PER_PARCEL,
     REQUESTS,
     TRIES_FROM_ONE_PLACE,
     TRIES_PER_NUMBER,
+    WORDS_PER_PARCEL,
     WRONG_FROM_AN_ADDRESS,
     WRONG_IN_A_FLOOD,
 )
@@ -125,6 +128,20 @@ class CollectorThrottle:
 
     def count(self, parcel_id: UUID) -> None:
         count_attempt(self._limiter, CHANGES_OF_COLLECTOR, str(parcel_id))
+
+
+class ReportThrottle:
+    def __init__(self, limiter: RateLimiter) -> None:
+        self._limiter = limiter
+
+    def report(self, parcel_id: UUID) -> None:
+        count_attempt(self._limiter, REPORTS_PER_PARCEL, str(parcel_id))
+
+    def words(self, parcel_id: UUID) -> None:
+        count_attempt(self._limiter, WORDS_PER_PARCEL, str(parcel_id))
+
+    def photo(self, parcel_id: UUID) -> None:
+        count_attempt(self._limiter, PHOTOS_PER_PARCEL, str(parcel_id))
 
 
 class WayInThrottle:
