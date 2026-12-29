@@ -1,6 +1,7 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from enum import Enum
 from typing import Any
 from uuid import UUID
 
@@ -11,7 +12,9 @@ from sqlalchemy.orm import Session
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus
 from app.features.custody.domain.outcome import UNKNOWN_PARCEL
 from app.features.custody.policy import CustodyPolicy
+from app.features.custody.ports import HolderNames, NamedHolder
 from app.features.custody.tables import (
+    CustodyCorrectionRow,
     CustodyExceptionRow,
     DeviceEventOutcomeRow,
     DeviceEventRow,
@@ -22,10 +25,17 @@ from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.tenancy import within
+from easylocker_rules import Holder
+from easylocker_rules.errors import InvalidRuleInputError
 
 EVERYWHERE = Scope.all_organisations()
 KEPT_BACK = frozenset({"paper_code"})
 """A code printed on paper still works until its parcel is keyed in."""
+
+
+class ExceptionOrder(str, Enum):
+    NEWEST = "newest"
+    OLDEST = "oldest"
 
 
 @dataclass(frozen=True)
@@ -34,6 +44,7 @@ class ExceptionFilter:
     kind: ExceptionKind | None = None
     device_id: UUID | None = None
     parcel_id: UUID | None = None
+    order: ExceptionOrder = ExceptionOrder.NEWEST
 
 
 @dataclass(frozen=True)
@@ -56,15 +67,44 @@ class ReportedEvent:
 class ExceptionDetail:
     exception: CustodyExceptionRow
     events: Sequence[ReportedEvent]
+    holders: Sequence[NamedHolder]
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.exception, name)
 
 
+@dataclass(frozen=True)
+class CorrectionDetail:
+    correction: CustodyCorrectionRow
+    holders: Sequence[NamedHolder]
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.correction, name)
+
+
+def _holders_in(events: Sequence[ReportedEvent]) -> list[Holder]:
+    """What a device said may be anything, so only what looks like a holder is taken."""
+    found = []
+    for event in events:
+        for side in ("from_holder", "to_holder"):
+            said = (event.facts or {}).get(side)
+            if not isinstance(said, Mapping):
+                continue
+            try:
+                holder = Holder(said["kind"], said["id"])
+                holder.require_known_kind()
+                UUID(holder.id)
+            except (InvalidRuleInputError, KeyError, TypeError, ValueError, AttributeError):
+                continue
+            found.append(holder)
+    return found
+
+
 class ExceptionQueries:
-    def __init__(self, session: Session, policy: CustodyPolicy) -> None:
+    def __init__(self, session: Session, policy: CustodyPolicy, names: HolderNames) -> None:
         self._session = session
         self._policy = policy
+        self._names = names
 
     def page(
         self, actor: Actor, wanted: ExceptionFilter, request: PageRequest
@@ -81,7 +121,12 @@ class ExceptionQueries:
         if wanted.parcel_id:
             statement = statement.where(row.parcel_id == wanted.parcel_id)
         return fetch_page(
-            self._session, statement, request, created_at=row.created_at, row_id=row.id
+            self._session,
+            statement,
+            request,
+            created_at=row.created_at,
+            row_id=row.id,
+            oldest_first=wanted.order is ExceptionOrder.OLDEST,
         )
 
     def one(self, actor: Actor, exception_id: UUID) -> ExceptionDetail:
@@ -94,7 +139,24 @@ class ExceptionQueries:
         ).one_or_none()
         if found is None:
             raise NotFound("Exception not found.")
-        return ExceptionDetail(found, [*self._events(found), *self._strays(found)])
+        events = [*self._events(found), *self._strays(found)]
+        return ExceptionDetail(found, events, self._names.of(_holders_in(events)))
+
+    def correction(self, actor: Actor, correction_id: UUID) -> CorrectionDetail:
+        self._policy.read_exceptions(actor)
+        row = CustodyCorrectionRow
+        found: CustodyCorrectionRow | None = self._session.scalars(
+            within(select(row).where(row.id == correction_id), row, EVERYWHERE).execution_options(
+                populate_existing=True
+            )
+        ).one_or_none()
+        if found is None:
+            raise NotFound("Correction not found.")
+        sides = [
+            Holder(found.from_kind, str(found.from_id)),  # type: ignore[arg-type]
+            Holder(found.to_kind, str(found.to_id)),  # type: ignore[arg-type]
+        ]
+        return CorrectionDetail(found, self._names.of(sides))
 
     def _events(self, exception: CustodyExceptionRow) -> list[ReportedEvent]:
         event, outcome = DeviceEventRow, DeviceEventOutcomeRow
@@ -208,3 +270,22 @@ def unconfirmed_since(session: Session, before: datetime, limit: int) -> list[UU
         .limit(limit)
     )
     return list(session.scalars(within(statement, row, EVERYWHERE)))
+
+
+def open_tasks_about_people(session: Session, after: UUID | None, limit: int) -> list[UUID]:
+    row = CustodyExceptionRow
+    kinds = (ExceptionKind.LEFT_WITH_PARCELS.value, ExceptionKind.RIDER_SILENT.value)
+    statement = select(row.id).where(row.status != "resolved", row.kind.in_(kinds))
+    if after is not None:
+        statement = statement.where(row.id > after)
+    return list(session.scalars(within(statement.order_by(row.id).limit(limit), row, EVERYWHERE)))
+
+
+def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -> list[UUID]:
+    """Those that end by themselves, in the order of their ids."""
+    row = CustodyExceptionRow
+    kinds = (ExceptionKind.CODE_LOCKED.value, ExceptionKind.STANDING_STILL.value)
+    statement = select(row.id).where(row.status != "resolved", row.kind.in_(kinds))
+    if after is not None:
+        statement = statement.where(row.id > after)
+    return list(session.scalars(within(statement.order_by(row.id).limit(limit), row, EVERYWHERE)))

@@ -248,7 +248,7 @@ class AccessGrant:
             raise InvalidGrantError("only an offline grant is sent to devices")
         if not self._is_live(now):
             raise GrantNotLiveError("this grant can no longer be sent to a device")
-        self.acknowledged_by_device.setdefault(device_id, False)
+        self.acknowledged_by_device[device_id] = False
         if self.status is GrantStatus.ISSUED:
             self.status = GrantStatus.PUSHED
 

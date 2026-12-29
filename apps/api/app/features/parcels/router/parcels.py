@@ -1,4 +1,4 @@
-from typing import Annotated, Any, get_args
+from typing import Annotated, Any, Literal, get_args
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -6,10 +6,13 @@ from pydantic import AwareDatetime, Field, model_validator
 
 from app.features.parcels.commands.booking import BookParcel
 from app.features.parcels.commands.changes import CancelParcel, RequestReturn
+from app.features.parcels.commands.dispatching import GiveToRider
+from app.features.parcels.commands.redirecting import CollectHere
 from app.features.parcels.commands.throttle import BookingThrottle
-from app.features.parcels.domain.facts import CancelReason
+from app.features.parcels.domain.facts import CancelReason, StaffReason
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.refused_goods import RefusedGoods, RefusedGoodsAnswer
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.values import Destination, DestinationKind
 from app.features.parcels.queries import ParcelFilter
 from app.features.parcels.router.fields import (
@@ -31,6 +34,7 @@ from app.features.parcels.router.views import (
     ParcelStanding,
     ParcelView,
     PlaceView,
+    RecipientContact,
     booking_receipt,
     parcel_answer,
 )
@@ -39,15 +43,19 @@ from app.features.parcels.wiring import (
     book_parcel,
     booking_throttle,
     cancel_parcel,
+    collect_here,
+    dispatch,
     parcel_queries,
     request_return,
     secure_place,
+    show_contact,
     show_parcel,
     show_parcels,
 )
 from app.shared.access import Permission
 from app.shared.http.access import requires
 from app.shared.http.dependencies import CurrentKernel, Paging, RequestModel
+from app.shared.http.looks import COUNTED_NUMBER, COUNTED_PARCEL, CountedNames
 from app.shared.http.reads import SignedInReads
 from app.shared.http.writes import Latest, SignedInWrites, Writes
 from app.shared.ports import Subject
@@ -123,6 +131,11 @@ class NewBooking(RequestModel):
     )
     accepts_prohibited_items_rule: Annotated[bool, Field(strict=True)]
     pay_on_delivery: Amount
+    sealed_goods: SealedGoods | None = Field(
+        default=None,
+        description="Only for goods that nobody can use once they were opened. The recipient is"
+        " told now that they cannot look inside before they pay. Everybody else can.",
+    )
 
     def command(self) -> BookParcel:
         return BookParcel(
@@ -143,17 +156,44 @@ class NewBooking(RequestModel):
                 self.refused_goods.list_version, self.refused_goods.contains
             ),
             drop_off_location_id=self.drop_off_location_id,
+            sealed_goods=self.sealed_goods,
         )
+
+
+WillPayBack = Annotated[
+    bool,
+    Field(
+        description="The seller promises to send the recipient's money back. Needed when they have"
+        " it: the platform never does, so it cannot pay it back."
+    ),
+]
 
 
 class Cancellation(RequestModel):
     version: Version
     reason: CancelReason
     note: Note = ""
+    will_pay_back: WillPayBack = False
 
 
 class ReturnRequest(RequestModel):
     version: Version
+    will_pay_back: WillPayBack = False
+    staff_reason: StaffReason | None = Field(
+        default=None, description="Why our own staff send it back. They have to give one."
+    )
+
+
+class CollectionHere(RequestModel):
+    version: Version
+    recipient_agreed: Literal[True] = Field(
+        description="You asked the recipient on the number we have, and they said yes."
+    )
+
+
+class RiderChoice(RequestModel):
+    version: Version
+    rider_id: UUID = Field(description="The person's id. They must ride for an active carrier.")
 
 
 def parcel_filter(
@@ -163,6 +203,9 @@ def parcel_filter(
     booked_from: Annotated[AwareDatetime | None, Query()] = None,
     booked_before: Annotated[AwareDatetime | None, Query()] = None,
     needs_attention: Annotated[bool, Query()] = False,
+    held_by_rider: Annotated[
+        UUID | None, Query(description="What this rider has now, by the record.")
+    ] = None,
 ) -> ParcelFilter:
     return ParcelFilter(
         (search or "").strip() or None,
@@ -171,6 +214,7 @@ def parcel_filter(
         booked_from,
         booked_before,
         needs_attention,
+        held_by_rider,
     )
 
 
@@ -179,33 +223,56 @@ def _takes_pay_on_delivery(uow: UnitOfWork, partners: ParcelPartners) -> bool:
     return queries.takes_pay_on_delivery(uow.context.actor)
 
 
-@router.get("", response_model=ParcelPage, dependencies=[requires(Permission.PARCELS_READ)])
+@router.get(
+    "",
+    response_model=ParcelPage,
+    dependencies=[requires(Permission.PARCELS_READ)],
+)
 def list_parcels(
     reads: SignedInReads,
     partners: Partners,
     paging: Paging,
     wanted: Annotated[ParcelFilter, Depends(parcel_filter)],
+    names: CountedNames,
 ) -> Any:
     """Newest first. `search` takes a tracking number, a phone number, its last four digits, or
-    words of the recipient's name."""
+    words of the recipient's name. Our own staff get at most 25 to a page, and each name counts:
+    `too_many_parcels` says when they may go on."""
 
     def found(uow: UnitOfWork) -> dict[str, Any]:
-        page = show_parcels(uow, partners, wanted, paging)
+        page = show_parcels(uow, partners, wanted, names.page(paging))
+        names.count([item.id for item in page.items], wanted.search)
         return {
             "items": page.items,
             "next_cursor": page.next_cursor,
             "pay_on_delivery_available": _takes_pay_on_delivery(uow, partners),
         }
 
-    return reads.run_recorded(found, view=ParcelPage)
+    with names:
+        return reads.run_recorded(found, view=ParcelPage)
 
 
 @router.get(
-    "/{parcel_id}", response_model=ParcelView, dependencies=[requires(Permission.PARCELS_READ)]
+    "/{parcel_id}",
+    response_model=ParcelView,
+    dependencies=[requires(Permission.PARCELS_READ), COUNTED_PARCEL],
 )
 def read_parcel(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
     return reads.run_recorded(
         lambda uow: parcel_answer(show_parcel(uow, partners, parcel_id)), view=ParcelView
+    )
+
+
+@router.get(
+    "/{parcel_id}/recipient-contact",
+    response_model=RecipientContact,
+    dependencies=[requires(Permission.PARCELS_READ), COUNTED_NUMBER],
+)
+def read_recipient_contact(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
+    """Ask for it only when somebody wants to call or write. For our own staff each one is written
+    down with who saw it and when, and counts: `too_many_parcels` says when they may go on."""
+    return reads.run_recorded(
+        lambda uow: show_contact(uow, partners, parcel_id), view=RecipientContact
     )
 
 
@@ -225,7 +292,8 @@ def book(
     """Refused with `price_changed` when the price moved: `details` then holds the new quote_id
     and option_id, and the amounts before and after. Refused with `recipient_must_prepay` when
     the recipient may not pay on delivery, and with `pay_on_delivery_paused` once a seller was
-    told that too often. Refused with `till_needed` when the seller has no till on file yet.
+    told that too often. Refused with `till_needed` when the seller has no
+    till or Pochi number on file yet.
 
     A new seller also hears `daily_parcel_limit`, `declared_value_too_high` and
     `staffed_point_needed`. `details` then holds the limit. `contents_refused` names the
@@ -264,11 +332,12 @@ def _standing(uow: UnitOfWork, partners: ParcelPartners, parcel: Parcel) -> dict
     dependencies=[requires(Permission.PARCELS_CANCEL)],
 )
 def cancel(parcel_id: UUID, sent: Cancellation, writes: SignedInWrites, partners: Partners) -> Any:
-    """Only before collection."""
-    command = CancelParcel(parcel_id, sent.version, sent.reason, sent.note)
+    """Only before collection. Refused with `pay_back_first` when the recipient has paid already and
+    `will_pay_back` is not set. `details.owed` then holds the amount."""
+    command = CancelParcel(parcel_id, sent.version, sent.reason, sent.note, sent.will_pay_back)
     return writes.run(
-        lambda uow: _standing(uow, partners, cancel_parcel(uow).handle(command)),
-        permit=lambda uow: cancel_parcel(uow).permit(parcel_id),
+        lambda uow: _standing(uow, partners, cancel_parcel(uow, partners).handle(command)),
+        permit=lambda uow: cancel_parcel(uow, partners).permit(parcel_id),
         view=ParcelStanding,
         latest=_latest(writes, partners, parcel_id),
     )
@@ -282,11 +351,59 @@ def cancel(parcel_id: UUID, sent: Cancellation, writes: SignedInWrites, partners
 def ask_for_return(
     parcel_id: UUID, sent: ReturnRequest, writes: SignedInWrites, partners: Partners
 ) -> Any:
-    """The server decides from its own facts whether a return is possible, and why."""
-    command = RequestReturn(parcel_id, sent.version)
+    """The server decides from its own facts whether a return is possible, and why. A seller hears
+    `answer_payment_first` while the recipient says that they paid and nobody answered, and
+    `pay_back_first` when the money came and `will_pay_back` is not set. Our own staff give
+    `staff_reason`, and hear `answer_awaited` while the seller is still being asked."""
+    command = RequestReturn(
+        parcel_id,
+        sent.version,
+        sent.will_pay_back,
+        sent.staff_reason,
+    )
     return writes.run(
         lambda uow: _standing(uow, partners, request_return(uow, partners).handle(command)),
         permit=lambda uow: request_return(uow, partners).permit(parcel_id),
+        view=ParcelStanding,
+        latest=_latest(writes, partners, parcel_id),
+    )
+
+
+@router.post(
+    "/{parcel_id}/collect-here",
+    response_model=ParcelStanding,
+    dependencies=[requires(Permission.PARCELS_REDIRECT)],
+)
+def let_recipient_collect_here(
+    parcel_id: UUID, sent: CollectionHere, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """For support. The parcel is at a shop that is not its destination, for example because nobody
+    was at the door. The recipient agreed to collect it there, and gets a new code. Refused with
+    `not_at_a_point` when nobody can collect where it is."""
+    command = CollectHere(parcel_id, sent.version)
+    return writes.run(
+        lambda uow: _standing(uow, partners, collect_here(uow, partners).handle(command)),
+        permit=lambda uow: collect_here(uow, partners).permit(parcel_id),
+        view=ParcelStanding,
+        latest=_latest(writes, partners, parcel_id),
+    )
+
+
+@router.post(
+    "/{parcel_id}/rider",
+    response_model=ParcelStanding,
+    dependencies=[requires(Permission.PARCELS_DISPATCH)],
+)
+def give_to_rider(
+    parcel_id: UUID, sent: RiderChoice, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """Says who fetches or carries the parcel on the next part of its way. Their phone then gets
+    the code they have to check there. Refused with `no_leg_to_give` when a rider is already on
+    the last part, or none is left."""
+    command = GiveToRider(parcel_id, sent.version, sent.rider_id)
+    return writes.run(
+        lambda uow: _standing(uow, partners, dispatch(uow, partners).handle(command)),
+        permit=lambda uow: dispatch(uow, partners).permit(parcel_id),
         view=ParcelStanding,
         latest=_latest(writes, partners, parcel_id),
     )

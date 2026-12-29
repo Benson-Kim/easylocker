@@ -1,10 +1,12 @@
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
 from app.features.identity.domain.organisation import Decision
-from app.features.identity.domain.roles import OrganisationKind
+from app.features.identity.domain.roles import OrganisationKind, Role
+from app.features.identity.domain.staff import clash
 from app.shared.access import Permission
-from app.shared.errors import Forbidden, Unauthenticated, ValidationFailed
+from app.shared.errors import Conflict, Forbidden, Unauthenticated, ValidationFailed
 from app.shared.request_context import Actor, ActorKind
 from app.shared.scope import Scope
 
@@ -76,6 +78,39 @@ class IdentityPolicy:
         if person_is_staff and kind is not OrganisationKind.OPERATOR:
             raise _staff_stay_outside()
 
+    def become_staff(self, belongs_to: Sequence[str]) -> None:
+        """Whoever sells, carries or hosts would decide about their own parcels and money. The
+        names may be shown: only the person and administrators, who read every organisation, get
+        this far."""
+        if belongs_to:
+            raise Conflict(
+                "Platform staff cannot belong to another organisation. This person must be removed"
+                f" from these first: {', '.join(belongs_to)}.",
+                code="leave_other_organisations_first",
+            )
+
+    def give_for(self, actor: Actor, person_id: UUID) -> None:
+        """Nobody gives themselves a role with the platform, whoever else agrees."""
+        if actor.id == person_id:
+            raise Forbidden(
+                "You cannot give yourself a role. Ask a colleague.", code="not_for_yourself"
+            )
+
+    def keep_apart(self, held: Collection[Role], wanted: Role) -> None:
+        other = clash(held, wanted)
+        if other is not None:
+            raise Conflict(
+                f"One person cannot be both {other.value} and {wanted.value}. Take away"
+                f" {other.value} first, or choose somebody else.",
+                code="roles_kept_apart",
+            )
+
+    def approve_staff(self, actor: Actor) -> Scope:
+        return actor.scope_for(Permission.STAFF_APPROVE)
+
+    def review_staff(self, actor: Actor) -> Scope:
+        return actor.scope_for(Permission.STAFF_MANAGE)
+
     def registers_for_others(self, actor: Actor) -> bool:
         """Staff register a seller without joining it. Anyone else becomes its administrator."""
         return Permission.ORGANISATIONS_REGISTER in actor.access.permissions
@@ -87,5 +122,7 @@ class IdentityPolicy:
 
 def _staff_stay_outside() -> Forbidden:
     return Forbidden(
-        "Platform staff cannot belong to another organisation.", code="staff_stay_outside"
+        "Platform staff cannot belong to another organisation. A system administrator must take"
+        " away the staff role first.",
+        code="staff_stay_outside",
     )

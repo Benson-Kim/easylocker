@@ -48,7 +48,7 @@ Data mapping notes: `client_code` → `organisation.code`; `cnp_cui` → encrypt
 | Availability query with locking | Kept | `capacity_hold` | `ReserveCapacity` | P14, P33 |
 | Reservation timeout | Changed: reserved at booking, runs out only while the seller has the parcel, kept from the collection until the arrival (H21) | `capacity_hold.expires_at` | `ReleaseExpiredHolds` | P14 |
 | Courier app scan | Kept | `device_event`, `custody_event` | `COLLECT`, `DEPOSIT`, `TRANSFER` events | P20, P22 |
-| Temporary access code and expiry | Kept | `access_grant` | `IssueGrant` | P17 |
+| Temporary access code and expiry | Kept; each device is sent the codes it has to check ahead of time | `access_grant`, `grant_batch` | `IssueGrant`, `Supplying` | P17, P18 |
 | Placement confirmation with photo | Changed: needs door events; photo or occupancy by capability (H29) | `custody_event`, `parcel_photo` | apply `DEPOSIT` | P33 |
 | Atomic parcel and compartment status update | Kept: one transaction in the custody applier | — | `CustodyApplier.apply` | P18 |
 | Multi-channel notification service | Kept | `notification` | outbox subscribers | P24 |
@@ -65,7 +65,7 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 | IoT unlock with manual override | Kept, with override rules (H23) | `unlock_command`, `override` | `Unlock`, `ManualRelease` | P32, P36 |
 | Pickup confirmation and evidence | Kept | `custody_event`, `access_log` | — | P21, P34 |
 | Scheduled expiry job | Kept, on `pickup_deadline` (H09), which a device clock cannot shorten below the shortest notice | `parcel`, `setting` | `ExpireParcels` | P35 |
-| Automated return task | Kept | `parcel_leg` (return), `job` | `PlanReturn` | P35 |
+| Automated return task | Kept. A seller's request plans one leg back at the rate card's price | `parcel_leg` (return), `job` | `RequestReturn`, `PlanReturn` | P16, P35 |
 | Taking unclaimed goods into our care | Two people of operations approve in their own sessions | `approval`, `parcel` | `AskApproval`, apply `TAKE_CUSTODY` | P18, P35 |
 | Multi-stage expiry notifications | Kept | `notification`, `setting` | reminders | P35 |
 | Lost, damaged, cancelled workflows | Kept, through a decided claim | `case`, `claim` | `DecideClaim`, `CancelParcel` | P16, P37 |
@@ -77,7 +77,7 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 |---|---|---|---|---|
 | Courier onboarding and profile | Kept, four engagement kinds (ADR 0010) | `rider_profile`, `compliance_record` | `OnboardRider` | P12, P46 |
 | `salary` field | **Dropped** (H14, ADR 0010): payroll stays outside the platform | — | — | — |
-| Parcel assignment dashboard | Kept | `job` | `OfferJob`, `AssignJob` | P22, P47 |
+| Parcel assignment dashboard | Kept. Until jobs exist operations name the rider of the next leg | `job`, `parcel_leg` | `OfferJob`, `AssignJob`, `GiveToRider` | P22, P47 |
 | Vehicle registration and maintenance scheduling | Kept | `vehicle`, `maintenance_ticket` | `RegisterVehicle` | P46 |
 | Service reminders from last service date | Kept | `vehicle.last_service_date` | reminder job | P46 |
 | Start and end usage logging | Kept | `vehicle_usage` | `StartUsage`, `EndUsage` | P46 |
@@ -89,7 +89,7 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 | README work item | Status | Entity | Command | Prompt |
 |---|---|---|---|---|
 | Payment gateway for contactless and card | Changed: M-Pesa first (ADR 0001, 0013); card behind the same port, **deferred** | `payment`, `payment_event` | `PaymentGateway` port | P28 |
-| `refundable_value` handling | Changed (ADR 0003): paid to the seller's own till, recorded, never held | `cod_record`, `seller_profile` | `Expecting`, `Claiming`, `Answering`, `Chasing`, `TillCommands` | P29 |
+| `refundable_value` handling | Changed (ADR 0003): paid to the seller's own till or Pochi number, recorded, never held | `cod_record`, `seller_profile` | `Expecting`, `Claiming`, `Answering`, `Chasing`, `PayeeCommands` | P29 |
 | Payment status reconciliation job | Kept: status query for `UNKNOWN` | `payment` | `ResolveUnknownPayments` | P28 |
 | Monthly lease invoices | Kept | `invoice`, `invoice_line` | `RunInvoices` | P38 |
 | Late penalties and reminders | Kept; formulas are settings | `setting` | `ApplyPenalties` | P38 |

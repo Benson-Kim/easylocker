@@ -3,6 +3,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+from devdb.written import without_random
 
 from app.features.parcels import queries
 from app.features.parcels.domain.events import CustodyChanged, EventHeader
@@ -167,7 +168,7 @@ def test_a_list_item_names_the_destination_and_leaves_the_phone_out(seller) -> N
 
     assert item["destination"] == {"kind": "POINT", "name": "Mama Njeri Shop"}
     assert item["pay_on_delivery"] == "500.00"
-    assert "5678" not in str({key: item[key] for key in item if key not in ("id", "created_at")})
+    assert "5678" not in without_random(str(item))
     assert address["text"] == "Third floor, Moi Avenue"
 
 
@@ -180,6 +181,7 @@ def test_detail_shows_the_price_and_the_destination(seller) -> None:
         "name": "Achieng Otieno",
         "phone": "+254712345678",
         "email": "achieng@example.org",
+        "contact_withheld": False,
     }
     location = shown["destination"]["location"]
     assert (location["id"], location["name"]) == (POINT, "Mama Njeri Shop")

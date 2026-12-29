@@ -26,7 +26,7 @@ from app.features.locations.domain.schedule import (
     Schedule,
     WeekdayHours,
 )
-from app.features.locations.domain.terms import AgreedTerms, PointTerms
+from app.features.locations.domain.terms import AgreedTerms, NextTerms, PointTerms
 from app.features.locations.domain.values import (
     Capabilities,
     LocationDetails,
@@ -134,6 +134,37 @@ class ActivationRequestRow(Identified, Versioned, OrganisationOwned, Updated, Ba
     decided_at: Mapped[datetime | None]
 
 
+class OutageRow(Identified, Guarded, Base):
+    """A time when nobody could rely on collecting there. time_returned_at is set once the parcels
+    that waited there had it added to theirs."""
+
+    __tablename__ = "location_outage"
+    __table_args__ = (
+        CheckConstraint("ended_at >= started_at", name="ended"),
+        CheckConstraint("fault_until >= fault_from", name="fault"),
+        CheckConstraint("time_returned_at IS NULL OR ended_at IS NOT NULL", name="returned"),
+        Index(
+            "uq_location_outage_open",
+            "location_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        Index(
+            "ix_location_outage_owed",
+            "location_id",
+            postgresql_where=text("time_returned_at IS NULL"),
+        ),
+    )
+
+    location_id: Mapped[UUID] = mapped_column(ForeignKey("location.id"))
+    started_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    people_told: Mapped[bool]
+    time_returned_at: Mapped[datetime | None]
+    fault_from: Mapped[datetime | None]
+    fault_until: Mapped[datetime | None]
+
+
 class OpeningHoursRow(Identified, Created, Base):
     """One schedule_version of a location is its whole week. Only the location's current version
     counts."""
@@ -178,6 +209,21 @@ class PointTermsRow(Identified, Versioned, Guarded, Updated, Base):
         CheckConstraint("commission_per_parcel >= 0", name="commission"),
         CheckConstraint("max_parcels >= 1", name="max_parcels"),
         CheckConstraint("max_hold_days >= 1", name="max_hold_days"),
+        CheckConstraint(
+            "num_nulls(next_commission, next_max_parcels, next_max_hold_days, next_effective_from,"
+            " next_proposed_by) IN (0, 5)",
+            name="next_complete",
+        ),
+        CheckConstraint(
+            "next_commission >= 0 AND next_max_parcels >= 1 AND next_max_hold_days >= 1",
+            name="next_amounts",
+        ),
+        CheckConstraint("next_approved_by <> next_proposed_by", name="next_two_people"),
+        Index(
+            "ix_point_terms_next",
+            "next_effective_from",
+            postgresql_where=text("next_approved_by IS NOT NULL"),
+        ),
         UniqueConstraint("location_id"),
     )
 
@@ -187,6 +233,12 @@ class PointTermsRow(Identified, Versioned, Guarded, Updated, Base):
     max_parcels: Mapped[int]
     max_hold_days: Mapped[int]
     effective_from: Mapped[date]
+    next_commission: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    next_max_parcels: Mapped[int | None]
+    next_max_hold_days: Mapped[int | None]
+    next_effective_from: Mapped[date | None]
+    next_proposed_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    next_approved_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
 
 
 def details_columns(details: LocationDetails) -> dict[str, Any]:
@@ -268,6 +320,37 @@ def terms_columns(agreed: AgreedTerms) -> dict[str, Any]:
     }
 
 
+def next_columns(terms: PointTerms) -> dict[str, Any]:
+    wanted = terms.next
+    agreed = wanted.agreed if wanted else None
+    return {
+        "next_commission": agreed.commission.amount if agreed else None,
+        "next_max_parcels": agreed.max_parcels if agreed else None,
+        "next_max_hold_days": agreed.max_hold_days if agreed else None,
+        "next_effective_from": agreed.effective_from if agreed else None,
+        "next_proposed_by": wanted.proposed_by if wanted else None,
+        "next_approved_by": wanted.approved_by if wanted else None,
+    }
+
+
+def _next(row: PointTermsRow) -> NextTerms | None:
+    if (
+        row.next_commission is None
+        or row.next_max_parcels is None
+        or row.next_max_hold_days is None
+        or row.next_effective_from is None
+        or row.next_proposed_by is None
+    ):
+        return None
+    agreed = AgreedTerms(
+        Money(row.next_commission, row.currency),
+        row.next_max_parcels,
+        row.next_max_hold_days,
+        row.next_effective_from,
+    )
+    return NextTerms(agreed, row.next_proposed_by, row.next_approved_by)
+
+
 def to_terms(row: PointTermsRow) -> PointTerms:
     return PointTerms(
         id=row.id,
@@ -281,6 +364,7 @@ def to_terms(row: PointTermsRow) -> PointTerms:
         version=row.version,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        next=_next(row),
     )
 
 

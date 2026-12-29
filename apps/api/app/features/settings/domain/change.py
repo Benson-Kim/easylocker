@@ -24,6 +24,7 @@ class SettingChange:
     changed_by: UUID
     created_at: datetime
     reason: str | None = field(default=None, repr=False)
+    approved_by: UUID | None = None
 
     @classmethod
     def after(
@@ -38,6 +39,7 @@ class SettingChange:
         changed_by: UUID,
         now: datetime,
         reason: str | None = None,
+        approved_by: UUID | None = None,
     ) -> "SettingChange":
         if expected_revision != latest_revision:
             raise StaleVersion
@@ -52,4 +54,15 @@ class SettingChange:
             )
         starts = effective_from or now
         revision = latest_revision + 1
-        return cls(uuid4(), key.name, scope, value, starts, revision, changed_by, now, reason)
+        return cls(
+            uuid4(),
+            key.name,
+            scope,
+            value,
+            starts,
+            revision,
+            changed_by,
+            now,
+            reason,
+            approved_by,
+        )

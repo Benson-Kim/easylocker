@@ -8,7 +8,7 @@ from uuid import UUID
 
 from app.features.identity.domain.contact import COUNTRIES, email_address, phone_number
 from app.features.identity.domain.roles import OrganisationKind
-from app.shared.errors import Conflict, StaleVersion, ValidationFailed
+from app.shared.errors import Conflict, Forbidden, StaleVersion, ValidationFailed
 
 EDITABLE = frozenset({"name", "phone", "email", "address", "tax_id"})
 
@@ -71,6 +71,7 @@ class Organisation:
     version: int
     created_at: datetime
     updated_at: datetime
+    registered_by: UUID | None = None
 
     @classmethod
     def register(
@@ -87,6 +88,7 @@ class Organisation:
         email: str | None = None,
         address: str | None = None,
         tax_id: SealedTaxId | None = None,
+        registered_by: UUID | None = None,
     ) -> "Organisation":
         """Starts pending, unverified and without limits of its own, whoever registers it."""
         if country not in COUNTRIES:
@@ -108,6 +110,7 @@ class Organisation:
             version=1,
             created_at=now,
             updated_at=now,
+            registered_by=registered_by,
         )
 
     def open_for_business(self, now: datetime) -> None:
@@ -117,11 +120,17 @@ class Organisation:
         self.status = OrganisationStatus.ACTIVE
         self.updated_at = now
 
-    def decide(self, decision: Decision, expected_version: int, now: datetime) -> None:
+    def decide(self, decision: Decision, expected_version: int, by: UUID, now: datetime) -> None:
         """What the operations team decides about a seller. An active one holds its tax number
-        alone. A rejected or suspended one does not, so that the business can register again."""
+        alone. A rejected or suspended one does not, so that the business can register again.
+        Whoever registered it does not also let it in."""
         if self.version != expected_version:
             raise StaleVersion
+        if by == self.registered_by and MOVES[decision][1] is OrganisationStatus.ACTIVE:
+            raise Forbidden(
+                "You registered this seller, so a colleague has to approve it.",
+                code="registered_by_you",
+            )
         needed, following = MOVES[decision]
         if self.status is not needed:
             raise Conflict(

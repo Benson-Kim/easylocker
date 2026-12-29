@@ -34,6 +34,8 @@ Each card offers its most exact matching rule, and the cheapest card wins. A rul
 
 If any leg has no rate, the option is left out with a reason. It is never priced as if the leg were free.
 
+The same goes for the way back (`no_way_back`): there must be a `return` rate from each area of the route to the area of the seller. It is not part of the price. It only keeps a parcel from being sold a trip it cannot come home from.
+
 ## The booking port
 
 `ParcelQuotes.chosen(option_id)` (SQL: `SqlParcelQuotes`; fake: `InMemoryQuotes`) prices the same request again. It returns the option as it is now, whether it still stands, and the total that was quoted. An expired option is returned with its end time, and the parcel refuses it.
@@ -53,7 +55,7 @@ A quote is not stored. The option id carries the request that was priced, its en
 ## Limits on purpose
 
 - `point_handling` is not a rule on a card, although `model.md` lists it. The point terms already hold that price, and two sources could disagree.
-- `return` rules can be entered and are not used by quotes. The return flow will read them.
+- What a return will cost is not shown with a quote. It is priced on the day it is planned.
 - Every rate in force for the areas is read to price one parcel. That is fine for tens of carriers. Move the choice into SQL if it becomes hundreds.
 - Zones on a rate card are not checked against the fixed list of areas. A mistyped zone prices nothing.
 - Weight only. Size decides whether a parcel fits, not what it costs.

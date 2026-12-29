@@ -183,7 +183,7 @@ class DestinationQueries:
                 landmark=row.landmark,
                 position=row.position,
                 timezone=row.timezone,
-                capabilities=row.capabilities,
+                capabilities={**row.capabilities, "inspection_allowed": True},
                 max_parcel=row.max_parcel,
                 open_now=is_open_in(schedules[row.id], row.timezone, now),
                 schedule=schedules[row.id],

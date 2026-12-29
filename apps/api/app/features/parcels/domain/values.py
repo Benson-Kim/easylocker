@@ -11,6 +11,7 @@ from app.features.parcels.domain.errors import (
 )
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.refused_goods import RefusedGoodsAnswer
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from easylocker_rules import (
     InvalidRuleInputError,
     ParcelSize,
@@ -110,10 +111,14 @@ class DeclaredContents:
     prohibited_items_accepted_at: datetime
     refused_goods_version: int | None = None
     """The list the seller answered. None on a parcel booked before there was one."""
+    sealed_goods: SealedGoods | None = None
+    """Why the recipient may not open it before they paid. None for almost everything."""
 
     def __post_init__(self) -> None:
         require_text(self.description, "the contents description")
         require_aware(self.prohibited_items_accepted_at)
+        if self.sealed_goods is not None:
+            require_member(self.sealed_goods, SealedGoods, "a kind of sealed goods")
 
     @classmethod
     def declare(
@@ -124,11 +129,12 @@ class DeclaredContents:
         accepts_prohibited_items_rule: bool,
         refused_goods: RefusedGoodsAnswer,
         now: datetime,
+        sealed_goods: SealedGoods | None = None,
     ) -> "DeclaredContents":
         if accepts_prohibited_items_rule is not True:
             raise ProhibitedItemsNotAcceptedError("the prohibited-items rule was not accepted")
         refused_goods.require_none()
-        return cls(description, declared_value, now, refused_goods.list_version)
+        return cls(description, declared_value, now, refused_goods.list_version, sealed_goods)
 
 
 @dataclass(frozen=True)

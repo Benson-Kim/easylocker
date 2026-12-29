@@ -21,6 +21,7 @@ from app.features.parcels.domain.facts import (
 from app.features.parcels.domain.legs import Carrier
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.record import Dispute
+from app.features.parcels.domain.return_request import ReturnGrounds
 from app.features.parcels.domain.values import ConfirmedPhone, Destination, Place
 from easylocker_rules import CustodyEvent, Decision, Holder
 
@@ -438,7 +439,7 @@ def test_a_leg_named_by_the_event_is_the_one_that_ends_here(world):
 def test_a_refused_parcel_does_not_go_out_again(world):
     parcel = Parcel(world.record("IN_TRANSIT", world.door_destination, "assigned"))
     parcel.start_final_leg(world.now)
-    parcel.record_failed_attempt("REFUSED", world.now)
+    world.visit(parcel, "REFUSED")
     parcel.pull_events()
     later = world.now + HOUR
     refuses(parcel, errors.RecipientRefusedError, lambda: parcel.start_final_leg(later))
@@ -454,9 +455,92 @@ def test_a_refused_parcel_does_not_go_out_again(world):
     parcel.start_final_leg(later)
 
 
+def test_a_refusal_is_not_forgotten_when_nobody_opens_the_next_day(world):
+    parcel = Parcel(world.record("IN_TRANSIT", world.door_destination, "assigned"))
+    world.visit(parcel, "REFUSED")
+    world.visit(parcel, "NOT_ANSWERING", world.now + 24 * HOUR)
+    assert parcel.record.door_refusal is not None
+
+
+@pytest.mark.parametrize(
+    ("reason", "paid", "tries", "excused"),
+    [
+        ("NOT_ANSWERING", False, 1, 0),
+        ("CLOSED", True, 1, 0),
+        ("REFUSED", False, 1, 0),
+        ("UNSAFE", False, 0, 1),
+        ("PAYMENT_NOT_ANSWERED", True, 0, 1),
+        ("PAYMENT_NOT_ANSWERED", False, 1, 0),
+    ],
+)
+def test_only_what_the_recipient_did_uses_up_a_try(world, reason, paid, tries, excused):
+    parcel = Parcel(world.record("IN_TRANSIT", world.door_destination, "assigned"))
+    world.visit(parcel, reason, paid_by_word=paid)
+
+    assert (parcel.record.failed_attempts, parcel.record.uncounted_visits) == (tries, excused)
+    [event] = made(parcel, events.DeliveryAttemptFailed)
+    assert (event.reason, event.uses_up_a_try) == (reason, bool(tries))
+
+
+def test_one_doorstep_is_one_visit_however_often_it_is_recorded(world):
+    parcel = Parcel(world.record("IN_TRANSIT", world.door_destination, "assigned"))
+    for minutes in (0, 5, 10, 239):
+        world.visit(parcel, "NOT_ANSWERING", world.now + timedelta(minutes=minutes))
+    assert parcel.record.failed_attempts == 1
+    world.visit(parcel, "NOT_ANSWERING", world.now + 4 * HOUR)
+    assert parcel.record.failed_attempts == 2
+
+
+def test_nobody_visits_a_door_with_a_parcel_that_goes_elsewhere(world):
+    for parcel in (
+        Parcel(world.record("IN_TRANSIT", world.point_destination, "assigned")),
+        Parcel(world.record("IN_TRANSIT", world.door_destination, "return")),
+    ):
+        refuses(parcel, errors.GuardRefusedError, lambda p=parcel: world.visit(p, "CLOSED"))
+
+
+def test_a_door_that_was_never_safe_to_try_needs_our_staff(world):
+    parcel = Parcel(world.record("IN_TRANSIT", world.door_destination, uncounted_visits=2))
+    refuses(
+        parcel,
+        errors.ReturnNotAllowedError,
+        lambda: parcel.plan_return(world.return_leg(), "NOT_DELIVERABLE", 3, world.now),
+    )
+    known = ReturnGrounds("IN_TRANSIT", False, False, 0, 3, False, uncounted_visits=3)
+    assert known.reason() is None
+    assert replace(known, by_our_staff=True).reason() == "NOT_DELIVERABLE"
+
+
+def test_a_parcel_that_goes_back_does_not_wait_for_its_recipient(world):
+    parcel = Parcel(world.record("IN_TRANSIT", route="return"))
+    parcel.pull_events()
+    world.move(parcel, "TRANSFER", world.point)
+    assert parcel.status == "RETURNING"
+    assert parcel.record.pickup_deadline is None
+    assert made(parcel, events.ParcelAtPoint) == []
+
+
+def test_a_parcel_left_at_a_shop_near_the_door_can_be_collected_there(world):
+    parcel = Parcel(world.record("AT_HUB", world.door_destination, holder=world.hub))
+    here = Destination("POINT", location_id=world.hub.id)
+    offer = world.redirect_offer(here, start=here.place)
+    consent = RecipientConsent("consent-1", world.now)
+
+    parcel.redirect(offer, consent, world.now, world.arrival())
+
+    assert parcel.status == "AT_POINT"
+    assert parcel.record.destination == here
+    elsewhere = Parcel(world.record("AT_HUB", world.door_destination, holder=world.hub))
+    refuses(
+        elsewhere,
+        errors.IllegalParcelTransitionError,
+        lambda: elsewhere.redirect(world.redirect_offer(), consent, world.now, world.arrival()),
+    )
+
+
 def test_a_redirect_clears_the_refusal(world):
     parcel = Parcel(world.record("OUT_FOR_DELIVERY", route="assigned"))
-    parcel.record_failed_attempt("REFUSED", world.now)
+    world.visit(parcel, "REFUSED")
     other_door = Destination("DOOR", address_id="address-2")
     consent = RecipientConsent("consent-1", world.now)
     stale = RecipientConsent("consent-0", world.now - HOUR)
@@ -645,7 +729,7 @@ def test_unknown_names_are_refused(world):
     for parcel, action in (
         (waiting, lambda: waiting.open_dispute("case-1", "Achieng", world.now)),
         (waiting, lambda: waiting.open_dispute("case-1", "PUT_BACK", world.now)),
-        (out, lambda: out.record_failed_attempt("RAIN", world.now)),
+        (out, lambda: world.visit(out, "RAIN")),
         (ready, lambda: ready.cancel("", world.now)),
         (ready, lambda: ready.fail_leg("leg-final", "BORED", "leg-new", world.now)),
     ):
@@ -700,6 +784,7 @@ STATE_FOR = {
     "accept_redelivery": "IN_TRANSIT",
     "redirect": "IN_TRANSIT",
     "record_failed_attempt": "OUT_FOR_DELIVERY",
+    "refuse": "AT_POINT",
     "open_dispute": "AT_POINT",
     "extend_deadline": "AT_POINT",
     "expire": "AT_POINT",
@@ -836,17 +921,26 @@ def test_every_event_is_versioned_and_frozen():
 
 
 def test_a_stored_parcel_does_not_depend_on_the_quote_it_came_from(world):
-    record = world.booked().record
+    booked = world.booked().record
+    capped = replace(booked.price, liability_cap=world.money(5000))
+    record = replace(booked, price=capped)
     assert {field.name for field in fields(record.price)} == {
         "quote_id",
         "total",
         "platform_fee",
         "lines",
+        "liability_cap",
     }
     assert not any("ChosenOption" in str(field.type) for field in fields(record))
     rebuilt = replace(
         record,
-        price=type(record.price)("quote-1", world.money(250), world.money(50), record.price.lines),
+        price=type(record.price)(
+            "quote-1",
+            world.money(250),
+            world.money(50),
+            record.price.lines,
+            world.money(5000),
+        ),
     )
     assert Parcel(rebuilt).record == record
 

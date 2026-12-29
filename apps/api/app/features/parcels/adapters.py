@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import psycopg
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,7 +16,7 @@ from app.features.parcels.domain.address import Address, Pin
 from app.features.parcels.domain.collection_address import CollectionAddress
 from app.features.parcels.domain.events import ParcelEvent
 from app.features.parcels.domain.facts import DualApproval
-from app.features.parcels.domain.legs import Carrier, ParcelLeg, Route
+from app.features.parcels.domain.legs import OPEN_LEG_STATUSES, Carrier, ParcelLeg, Route
 from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import Price, PriceLine, RuleVersion
@@ -44,7 +44,11 @@ from app.features.parcels.domain.values import (
 from app.features.parcels.ports import (
     PhoneAlreadySavedError,
     PlaceLost,
+    PlaceNews,
+    PutBackParcel,
     QuoteAlreadyBookedError,
+    RefusedParcel,
+    SealedParcel,
     Sellers,
     TrackingNumberTakenError,
 )
@@ -65,7 +69,7 @@ from app.shared.sensitive import refuse_sensitive
 from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
 from easylocker_rules import Holder
-from easylocker_rules.custody import ParcelState
+from easylocker_rules.custody import TERMINAL_STATES, ParcelState
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +87,13 @@ def _optional(value: str | None) -> UUID | None:
 
 def _text(value: UUID | None) -> str | None:
     return str(value) if value is not None else None
+
+
+def _refusal(row: ParcelRow) -> DoorRefusal | None:
+    """The previous release clears the time and leaves the reason."""
+    if row.door_refused_at is None:
+        return None
+    return DoorRefusal(row.door_refused_at, row.refusal_reason)  # type: ignore[arg-type]
 
 
 def _constraint(error: IntegrityError) -> str | None:
@@ -132,6 +143,7 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "declared_value": declared.amount if declared else None,
         "prohibited_ack_at": contents.prohibited_items_accepted_at,
         "refused_goods_version": contents.refused_goods_version,
+        "sealed_goods": contents.sealed_goods,
         "pickup_area": record.acceptance.pickup_area,
         "drop_off_location_id": _optional(record.acceptance.drop_off_location_id),
         "contents_check_required": record.acceptance.contents_check_required,
@@ -141,6 +153,7 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "destination_address_id": _optional(record.destination.address_id),
         "quote_id": UUID(price.quote_id),
         "price_total": price.total.amount,
+        "liability_cap": price.liability_cap.amount if price.liability_cap else None,
         "platform_fee": price.platform_fee.amount,
         "currency": price.total.currency,
         "price_breakdown": [_line_values(line) for line in price.lines],
@@ -150,7 +163,10 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "holder_id": UUID(record.holder.id),
         "unconfirmed_handoffs": [_handoff_values(item) for item in record.unconfirmed],
         "failed_attempts": record.failed_attempts,
+        "uncounted_visits": record.uncounted_visits,
+        "last_visit_at": record.last_visit_at,
         "door_refused_at": record.door_refusal.refused_at if record.door_refusal else None,
+        "refusal_reason": record.door_refusal.reason if record.door_refusal else None,
         "redirect_consent_at": record.redirect_consent_at,
         "cancel_reason": cancellation.reason if cancellation else None,
         "cancel_note": cancellation.note if cancellation else None,
@@ -240,6 +256,7 @@ def to_record(row: ParcelRow, legs: Collection[ParcelLegRow]) -> ParcelRecord:
             money(row.declared_value) if row.declared_value is not None else None,
             row.prohibited_ack_at,
             row.refused_goods_version,
+            row.sealed_goods,  # type: ignore[arg-type]
         ),
         acceptance=Acceptance(
             row.pickup_area, _text(row.drop_off_location_id), row.contents_check_required
@@ -258,6 +275,7 @@ def to_record(row: ParcelRow, legs: Collection[ParcelLegRow]) -> ParcelRecord:
                 )
                 for line in row.price_breakdown
             ),
+            money(row.liability_cap) if row.liability_cap is not None else None,
         ),
         destination=Destination(
             stored.destination_kind,
@@ -278,7 +296,9 @@ def to_record(row: ParcelRow, legs: Collection[ParcelLegRow]) -> ParcelRecord:
             for item in row.unconfirmed_handoffs
         ),
         failed_attempts=row.failed_attempts,
-        door_refusal=DoorRefusal(row.door_refused_at) if row.door_refused_at else None,
+        uncounted_visits=row.uncounted_visits,
+        last_visit_at=row.last_visit_at,
+        door_refusal=_refusal(row),
         cancellation=Cancellation(stored.cancel_reason, row.cancel_note or "")
         if row.cancel_reason
         else None,
@@ -390,6 +410,26 @@ class SqlParcels:
     def is_owned(self, scope: Scope, parcel_id: UUID) -> bool:
         found = select(ParcelRow.id).where(ParcelRow.id == parcel_id)
         return self._session.scalar(within(found, ParcelRow, scope)) is not None
+
+    def concerning(self, holder: Holder, after: UUID | None, limit: int) -> list[ParcelRecord]:
+        party = UUID(holder.id)
+        expects = ParcelRow.destination_location_id == party
+        if holder.kind == "RIDER":
+            theirs = and_(
+                ParcelLegRow.rider_id == party, ParcelLegRow.status.in_(OPEN_LEG_STATUSES)
+            )
+            expects = ParcelRow.id.in_(within(select(ParcelLegRow.parcel_id), ParcelLegRow, theirs))
+        has = and_(ParcelRow.holder_kind == holder.kind, ParcelRow.holder_id == party)
+        goes_on = ParcelRow.status.not_in(TERMINAL_STATES)
+        page = within(select(ParcelRow), ParcelRow, and_(goes_on, or_(has, expects)))
+        if after is not None:
+            page = page.where(ParcelRow.id > after)
+        rows = self._session.scalars(page.order_by(ParcelRow.id).limit(limit)).all()
+        mine = ParcelLegRow.parcel_id.in_([row.id for row in rows])
+        legs: dict[UUID, list[ParcelLegRow]] = {row.id: [] for row in rows}
+        for leg in self._session.scalars(within(select(ParcelLegRow), ParcelLegRow, mine)):
+            legs[leg.parcel_id].append(leg)
+        return [to_record(row, legs[row.id]) for row in rows]
 
     def hold_bookings_of(self, seller_id: UUID) -> None:
         key = func.hashtextextended(f"parcels.bookings:{seller_id}", 0)
@@ -711,5 +751,43 @@ class LoggedNotices:
             "seller_notice.place_lost",
             message_id=str(message_id),
             seller_id=str(notice.seller_id),
+            parcel_id=str(notice.parcel_id),
+        )
+
+    def place_news(self, news: PlaceNews, *, message_id: UUID, timeout: timedelta) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "recipient_notice.place_news",
+            message_id=str(message_id),
+            parcel_id=str(news.parcel_id),
+            is_back=news.collect_by is not None,
+        )
+
+    def refused(self, notice: RefusedParcel, *, message_id: UUID, timeout: timedelta) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "parcel_notice.refused",
+            message_id=str(message_id),
+            seller_id=str(notice.seller_id),
+            parcel_id=str(notice.parcel_id),
+        )
+
+    def sealed(self, notice: SealedParcel, *, message_id: UUID, timeout: timedelta) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "recipient_notice.sealed",
+            message_id=str(message_id),
+            parcel_id=str(notice.parcel_id),
+        )
+
+    def put_back(self, notice: PutBackParcel, *, message_id: UUID, timeout: timedelta) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "recipient_notice.put_back",
+            message_id=str(message_id),
             parcel_id=str(notice.parcel_id),
         )

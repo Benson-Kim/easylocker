@@ -11,6 +11,7 @@ from app.shared.request_context import Actor, RequestContext
 from app.shared.request_hash import RequestHasher
 from app.shared.secret import Secret
 from app.shared.settings import Settings
+from app.shared.standing import NamesOf, StillHold, nobody_known, nobody_named
 from app.shared.uow import Transactions
 
 Result = TypeVar("Result")
@@ -29,6 +30,8 @@ class Kernel:
     clock: Clock
     hasher: RequestHasher
     authenticate: Authenticate
+    still_hold: StillHold = nobody_known
+    names_of: NamesOf = nobody_named
 
     def read(self, load: Callable[[Session], Result]) -> Result:
         """One short read whose connection is free again when it returns. Authentication uses it

@@ -4,6 +4,8 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from devdb.limits import NoLimits
+from devdb.written import without_random
 
 from app.features.access_grants.commands.throttle import SENDS_PER_PARCEL, SENDS_PER_PERSON
 from app.features.parcels.domain.money import Money
@@ -22,6 +24,9 @@ class SmallLimits:
 
     def wait_left(self, limit, who):
         return None
+
+    def see(self, limits, who, what):
+        return NoLimits().see(limits, who, what)
 
 
 @pytest.fixture
@@ -59,8 +64,9 @@ def test_support_sees_the_standing_of_codes_and_never_a_code(waiting, codes, sta
         "recipient",
         "issued",
     )
-    for secret in (codes.code_of(row), row.verifier.hex(), "5678"):
-        assert secret not in response.text
+    assert row.verifier.hex() not in response.text
+    for secret in (codes.code_of(row), "5678"):
+        assert secret not in without_random(response.text)
     assert query("SELECT actor_kind FROM audit_entry WHERE action = 'access_grants.listed'") == [
         ("person",)
     ]
@@ -83,7 +89,7 @@ def test_same_code_on_resend(waiting, codes, staff, inbox, query) -> None:
 
     first, *others = set(inbox.codes)
     assert (first, others) == (codes.code_of(row), [])
-    assert first not in response.text
+    assert first not in without_random(response.text)
     resent = query(
         "SELECT actor_id::text, snapshot->>'reason' FROM audit_entry"
         " WHERE action = 'access_grant.resent'"
@@ -252,9 +258,12 @@ def test_the_value_that_takes_two_people_is_a_setting(
     waiting, codes, staff, people, replaced, guessed
 ) -> None:
     last = guessed(waiting)
-    body = {"version": 0, "value": "2999.00"}
-    changed = people("operations").send("PUT", "/settings/grants.second_person_above_value", body)
-    assert changed.status_code == 200, changed.text
+    name = "grants.second_person_above_value"
+    body = {"name": name, "version": 0, "value": "2999.00", "reason": "Too many go out"}
+    asked = people("operations").send("POST", "/setting-requests", body)
+    path = f"/setting-requests/{asked.json()['id']}/approve"
+    agreed = people("operations").send("POST", path, {"version": 1})
+    assert agreed.status_code == 200, agreed.text
 
     answer = replaced(staff("support"), last, person_checked=True)
     assert refusal(answer) == (409, "second_person_needed")
@@ -287,7 +296,7 @@ def test_a_seller_has_the_collect_code_sent_to_themselves(ready, seller, codes, 
     codes.deliver()
 
     assert set(response.json()) == {"parcel_id", "expires_at"}
-    assert codes.code_of(row) not in response.text
+    assert codes.code_of(row) not in without_random(response.text)
     assert set(inbox.codes) == {codes.code_of(row)}
     assert {str(message.holder.id) for _, message in inbox.messages} == {seller.organisation_id}
 
@@ -307,7 +316,7 @@ def test_a_seller_never_reaches_the_recipients_code(waiting, seller, codes, inbo
     codes.deliver()
 
     assert [response.status_code for response in asked] == [409, 403, 403, 403]
-    assert all(code not in response.text for response in asked + shown)
+    assert all(code not in without_random(response.text) for response in asked + shown)
     assert len(inbox.messages) == sent
     assert codes.live(waiting, "handover").id == row.id
 

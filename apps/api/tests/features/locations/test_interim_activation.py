@@ -12,7 +12,6 @@ from sqlalchemy import text
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of
 from app.shared.access import Permission
 
-INTERIM = "/settings/locations.interim_activation"
 WHY = "Contract signed on paper, records to follow"
 
 
@@ -41,8 +40,7 @@ def refusal(answer: Any) -> tuple[int, str]:
 
 
 def switch(places: Places, on: bool, version: int = 0) -> None:
-    answer = places.operations().send("PUT", INTERIM, {"version": version, "value": on})
-    assert answer.status_code == 200, answer.text
+    places.agree_on("locations.interim_activation", on, version)
 
 
 def set_status(places: Places, path: str, status: str) -> None:

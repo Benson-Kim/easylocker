@@ -37,7 +37,7 @@ class ReviewDocument:
 
 class SellerReviews:
     """What the operations team decides about sellers. Nobody decides about a business they
-    belong to."""
+    belong to, or lets in one that they registered."""
 
     def __init__(
         self,
@@ -69,7 +69,7 @@ class SellerReviews:
         scope = self._policy.decide_on_sellers(self._context.actor, command.decision)
         reviewer, now = self._reviewer(command.organisation_id), self._context.now()
         seller = self._locked_seller(scope, command.organisation_id)
-        seller.decide(command.decision, command.version, now)
+        seller.decide(command.decision, command.version, reviewer, now)
         if not self._organisations.save_unless_tax_id_held(scope, seller, command.version):
             raise Conflict(
                 "Another active seller already has this tax number. Compare the two before you"

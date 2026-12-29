@@ -35,7 +35,11 @@ interface Shown {
 }
 
 async function step<Answer>(name: string, body: object = {}): Promise<Answer> {
-  const answer = await fetch(`${steps}/${name}`, { method: "POST", body: JSON.stringify(body) });
+  const answer = await fetch(`${steps}/${name}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   const said: unknown = await answer.json();
   if (!answer.ok) throw new Error(`${name}: ${JSON.stringify(said)}`);
   return said as Answer;
@@ -138,9 +142,7 @@ const setAside = async () => {
   return rows.filter(([, state]) => state === "quarantined");
 };
 
-const isMissing = server === undefined || steps === undefined;
-
-test.skipIf(isMissing)(
+test(
   "a real server keeps every visit as this app told it, in time and late",
   { timeout: 110_000 },
   async () => {
@@ -191,7 +193,7 @@ test.skipIf(isMissing)(
   },
 );
 
-test.skipIf(isMissing)(
+test(
   "a rider reads on the phone what a real server has of a visit and whether it counts",
   { timeout: 110_000 },
   async () => {
@@ -227,7 +229,7 @@ test.skipIf(isMissing)(
   },
 );
 
-test.skipIf(isMissing)(
+test(
   "danger is heard by any server, also by one that cannot read a whole stop",
   { timeout: 110_000 },
   async () => {
@@ -244,7 +246,7 @@ test.skipIf(isMissing)(
   },
 );
 
-test.skipIf(isMissing)(
+test(
   "a real server hears a refusal at the door as one, pays the visit and costs the buyer no try",
   { timeout: 110_000 },
   async () => {
@@ -272,7 +274,7 @@ test.skipIf(isMissing)(
   },
 );
 
-test.skipIf(isMissing)(
+test(
   "a real shop finds a parcel by its shelf, and says when it is missing and when it turned up",
   { timeout: 110_000 },
   async () => {

@@ -13,16 +13,23 @@ from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.router import router as devices_router
 from app.features.devices.wiring import build_registry
+from app.features.identity.queries import staff_hold, staff_names
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
 from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
 from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.router import router as pay_on_delivery_router
-from app.features.pay_on_delivery.wiring import TillPartners
+from app.features.pay_on_delivery.wiring import PayeePartners
 from app.features.pricing.router import router as pricing_router
-from app.features.settings.router import router as settings_router
-from app.partners import CUSTODY_PARTNERS, PARCEL_PARTNERS, TILL_PARTNERS
+from app.features.settings.router import ROUTERS as SETTING_ROUTERS
+from app.partners import (
+    COUNTER_PARTNERS,
+    PARCEL_PARTNERS,
+    PAYEE_PARTNERS,
+    custody_partners,
+    supply_partners,
+)
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -35,13 +42,14 @@ from app.shared.limits import RateLimiter
 from app.shared.logs import configure_logging, log_event
 from app.shared.rate_limits import build_rate_limiter
 from app.shared.settings import Settings, get_settings
+from app.shared.standing import StillHold
 from app.shared.uow import Transactions
 
 logger = logging.getLogger(__name__)
 
 FEATURE_ROUTERS: Sequence[APIRouter] = (
     identity_router,
-    settings_router,
+    *SETTING_ROUTERS,
     *LOCATION_ROUTERS,
     capacity_router,
     pricing_router,
@@ -62,8 +70,9 @@ def create_app(
     consumers: Consumers = CONSUMERS,
     partners: ParcelPartners | None = None,
     custody: CustodyPartners | None = None,
-    tills: TillPartners = TILL_PARTNERS,
+    payees: PayeePartners = PAYEE_PARTNERS,
     authenticate: Authenticate | None = None,
+    still_hold: StillHold = staff_hold,
     rate_limiter: RateLimiter | None = None,
 ) -> FastAPI:
     @asynccontextmanager
@@ -76,8 +85,13 @@ def create_app(
         limiter = rate_limiter or build_rate_limiter(active, time)
         identity = build_identity(active, limiter)
         app.state.identity = identity
-        app.state.devices = build_registry(active)
+        registry = build_registry(active)
+        app.state.devices = registry
+        app.state.supply_partners = supply_partners(registry, active.platform_signing_secret)
         app.state.rate_limiter = limiter
+        app.state.look_counter = lambda: app.state.identity.looks(
+            transactions, app.state.rate_limiter
+        )
         app.state.kernel = Kernel(
             settings=active,
             engine=engine,
@@ -85,11 +99,15 @@ def create_app(
             clock=time,
             hasher=active.request_hasher,
             authenticate=authenticate or identity.authenticator(transactions, time),
+            still_hold=still_hold,
+            names_of=staff_names,
         )
-        app.state.access_grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring))
+        grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring), still_hold=still_hold)
+        app.state.access_grant_tools = grant_tools
         app.state.parcel_partners = partners or PARCEL_PARTNERS
-        app.state.custody_partners = custody or CUSTODY_PARTNERS
-        app.state.till_partners = tills
+        app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
+        app.state.payee_partners = payees
+        app.state.counter_partners = COUNTER_PARTNERS
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

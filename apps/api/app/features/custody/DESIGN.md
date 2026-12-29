@@ -29,6 +29,16 @@ A fault of ours never becomes an exception. `ApplyFaultError` leaves the event `
 
 Accepting a refused event applies it through the parcel now, spends no grant and writes `CORRECTIVE`. The parcel is told that a person decided (`decided_by_person`), so that a first parcel nobody saw at a staffed point can still be put right. Rejecting writes `CORRECTIVE` with the same holder on both sides. Neither edits an earlier row. Nobody decides about a device they use or paired. A gap can be closed once its alert is due, with the exact numbers the person saw.
 
+Goods that were put back end with `resumed` or `sent_back`, through the dispute of the parcel. The exception is its case. The rest is in `custody.md`, section 7.
+
+`POST /custody-corrections` writes down who has a parcel when no event can say it. The approval names the correction and not the parcel, so the second person agrees to one holder and one time. `parcel.delivered_by_device_id` then holds the id of the correction, because no device did it. Nobody can put such a delivery back by device.
+
+## Tasks about parcels
+
+`code_locked` comes from the topic that the application passes in, because codes belong to a feature custody does not know. `standing_still` comes from the job `custody.watch_parcels`. It looks at `parcel.updated_at`, so anything a person or a device did to the parcel counts as something happening. It reads every parcel in a watched state once a minute, over `parcel (status, created_at, id)`. Give it a column of its own when that is too much.
+
+A server of the release before this one does not know the new kinds and rulings of an exception, and fails on a list that holds one. Change all API servers before you start the new worker.
+
 ## Ports
 
 | Port | Answered today by | Needs |
@@ -36,11 +46,16 @@ Accepting a refused event applies it through the parcel now, spends no grant and
 | `Parcels` | `app/partners/custody.py`, over the real aggregate, real places and real people | Nothing |
 | Its payment facts | `KnownPayments`: a fee is owed while the parcel is `BOOKED`. What is paid on delivery is what the seller answered | The fee from the payment tables. It is read once for each event in the applier's transaction |
 | Its payment claims | Pay on delivery | Nothing |
-| `Grants` | `NoGrants`: no code was ever issued | `for_event` locks the grant and sets `sent_to_device` and `locked_at_ms`. `consume` runs in the same transaction, never refuses, and revokes the replacement of a replaced grant. `revoke_all_on` may be repeated |
+| `Grants` | Access grants, in the applier's transaction | Nothing. `for_event` locks the grant. `consume` never refuses and revokes the replacement of a replaced grant. `reject` counts a wrong code once for its number. `revoke_all_on` may be repeated |
+| `TwoPeople` | Approvals. Both people must still be of support when it is used | Nothing |
+| `KnownHolders` | Riders of active organisations, and locations | Nothing |
+| `Watched` | Parcels, codes and the settings `watch.*` | Nothing |
 | `PaperCodes` | `NoPaperCodes`: no manifest was printed | A manifest line with this code, hand-over and parcel |
 | `Compartments` | `NoCompartments`: no locker is fitted | The compartments of a locker, the location of each, and which parcel one is reserved for |
 
-The answers are the same in every environment. They are true today, so an event that uses a code is `BAD_GRANT`, and a parcel whose fee is owed cannot be collected (`WRONG_STATE`). The fakes in `fakes.py` are for tests.
+The answers are the same in every environment. A parcel whose fee is owed cannot be collected (`WRONG_STATE`). The fakes in `fakes.py` are for tests.
+
+A device that is revoked, or whose key was lost, loses its codes through the outbox (`device.revoked`, `device.key_lost`), so a moment after the person's request.
 
 ## A recipient says they paid
 
@@ -79,5 +94,4 @@ I01 to I07, I09, I41, I65 and I66, each by the test that `docs/domain/invariants
 
 ## Left for later
 
-- `ATTEMPT_FAILED` is stored and changes nothing.
 - The dispute window is a constant of 30 minutes.

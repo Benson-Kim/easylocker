@@ -51,7 +51,9 @@ def test_the_recipient_alone_receives_the_hand_over_code(parcel, codes, inbox) -
     assert message.code.reveal() == codes.code_of(codes.live(record, "handover"))
 
 
-def test_the_bound_rider_receives_the_deposit_code(parcel, codes, inbox) -> None:
+def test_the_bound_rider_receives_the_deposit_code_and_the_recipient_none_yet(
+    parcel, codes, inbox
+) -> None:
     record = parcel(
         "OUT_FOR_DELIVERY",
         route="assigned",
@@ -63,9 +65,21 @@ def test_the_bound_rider_receives_the_deposit_code(parcel, codes, inbox) -> None
 
     held = {message.purpose.value: message.holder for _, message in inbox.messages}
     rider = record.route.open_legs[0].carrier.rider_id
-    assert set(held) == {"deposit", "handover"}
+    assert set(held) == {"deposit"}
+    assert codes.live(record, "handover")
     assert (held["deposit"].kind.value, str(held["deposit"].id)) == ("rider", rider)
     assert str(codes.live(record, "deposit").bound_rider_id) == rider
+
+
+def test_the_recipient_of_a_locker_hears_once_the_parcel_is_in_it(parcel, codes, inbox) -> None:
+    locker = Destination("LOCKER", location_id="locker-1")
+    record = parcel("IN_LOCKER", destination=locker)
+    for _ in range(2):
+        codes.follow(record)
+    codes.deliver()
+
+    [(_, message)] = inbox.messages
+    assert (message.purpose.value, message.holder.kind.value) == ("handover", "recipient")
 
 
 def test_the_seller_receives_the_return_code(parcel, codes, inbox) -> None:

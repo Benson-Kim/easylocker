@@ -1,5 +1,5 @@
 from collections.abc import Callable, Collection, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from typing import Any, TypeVar
 from uuid import UUID, uuid4
@@ -13,7 +13,7 @@ from app.consumers import CONSUMERS
 from app.features.identity.tables import OrganisationRow, UserRow
 from app.features.locations.commands import LocationStep
 from app.features.locations.fakes import NothingMissing
-from app.features.locations.wiring import location_commands
+from app.features.locations.wiring import START_NEW_TERMS, location_commands
 from app.features.parcels.tables import ParcelRow
 from app.main import create_app
 from app.shared.access import Access, Permission
@@ -25,6 +25,7 @@ from app.shared.uow import Transactions, UnitOfWork
 from devdb.callers import Caller, settings_for, stub_sign_in
 from devdb.clock import FrozenClock
 from devdb.fixtures import Database
+from devdb.standing import ALWAYS_FRESH, everybody_stays
 
 T = TypeVar("T")
 
@@ -69,7 +70,8 @@ class Places:
         user, organisation = UUID(caller.user_id), UUID(caller.organisation_id)
         self._enrol(user, organisation, known=organisation_id is not None)
         access = Access(own=frozenset(own), everywhere=frozenset(everywhere))
-        self.directory.people[user] = Actor.person(user, organisation, access=access)
+        person = Actor.person(user, organisation, access=access)
+        self.directory.people[user] = replace(person, signed_in_at=ALWAYS_FRESH)
         return caller
 
     def _enrol(self, user: UUID, organisation: UUID, *, known: bool) -> None:
@@ -111,6 +113,27 @@ class Places:
 
     def operations(self) -> Caller:
         return self.person(everywhere=frozenset(Permission))
+
+    def agree_on(self, name: str, value: Any, version: int = 0, **more: Any) -> Any:
+        """A setting that takes two people."""
+        first, second = self.operations(), self.operations()
+        body = {"name": name, "value": value, "version": version, "reason": "For a test", **more}
+        asked = done(first.send("POST", "/setting-requests", body))
+        path = f"/setting-requests/{asked['id']}/approve"
+        return done(second.send("POST", path, {"version": 1}))
+
+    def new_terms(self, location: str, **changes: Any) -> None:
+        """Proposed, approved and started today, for a location in service."""
+        first, second = self.operations(), self.operations()
+        notice = "points.terms_notice_days"
+        if done(first.get(f"/settings/{notice}"))["value"]:
+            self.agree_on(notice, 0)
+        path, today = f"/locations/{location}/terms", self.clock.now().date().isoformat()
+        version = done(first.get(path))["version"]
+        done(first.send("PUT", path, terms_of(version, **changes, effective_from=today)))
+        done(second.send("POST", f"{path}/approve", {"version": version + 1}))
+        started = START_NEW_TERMS.run(self.transactions, self.clock)
+        assert started == 1  # noqa: S101
 
     def run(self, work: Callable[[UnitOfWork], T]) -> T:
         context = RequestContext(Actor.system(), uuid4().hex, self.clock)
@@ -235,7 +258,12 @@ def rule(leg_kind: str, price: str, **changes: Any) -> dict[str, Any]:
 
 def places_on(database: Database, clock: FrozenClock) -> Iterator[Places]:
     directory = Directory()
-    app = create_app(settings_for(database), clock, authenticate=directory.authenticate)
+    app = create_app(
+        settings_for(database),
+        clock,
+        authenticate=directory.authenticate,
+        still_hold=everybody_stays,
+    )
     engine = build_engine(database.app_url, pool_size=20, max_overflow=0)
     sessions: sessionmaker[Any] = build_sessions(engine)
     with TestClient(app) as client:

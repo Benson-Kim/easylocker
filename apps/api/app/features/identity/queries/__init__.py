@@ -1,10 +1,10 @@
-from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, TypeVar
 from uuid import UUID
 
-from sqlalchemy import Select, and_, func, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session as Database
 
 from app.features.identity.domain.membership import MemberStatus
@@ -13,12 +13,14 @@ from app.features.identity.domain.organisation import (
     Organisation,
     OrganisationStatus,
 )
-from app.features.identity.domain.roles import OrganisationKind, Role, access_of, in_order
+from app.features.identity.domain.roles import RULES, OrganisationKind, Role, access_of, in_order
 from app.features.identity.domain.session import Method
 from app.features.identity.domain.session_length import length_for
-from app.features.identity.domain.staff import roles_in_force
+from app.features.identity.domain.staff import STAFF_ROLES, roles_in_force
+from app.features.identity.domain.user import UserStatus
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Organisations, TaxIds, Tokens
+from app.features.identity.queries.invitations import Invitations
 from app.features.identity.tables import (
     DocumentRow,
     MemberRow,
@@ -35,6 +37,7 @@ from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.secret import Secret
 from app.shared.tenancy import Reach, within
+from easylocker_rules import normalise_phone
 
 MOST_SHOWN = 50
 Owned = TypeVar("Owned", DocumentRow, OrganisationDecisionRow)
@@ -114,6 +117,7 @@ class MemberDetails:
     status: str
     version: int
     created_at: datetime
+    invitation_ends_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -135,8 +139,10 @@ class IdentityQueries:
         tax_ids: TaxIds,
         tokens: Tokens,
         policy: IdentityPolicy,
+        invitations: Invitations,
     ) -> None:
         self._database = database
+        self._invitations = invitations
         self._organisations = organisations
         self._tax_ids = tax_ids
         self._tokens = tokens
@@ -181,7 +187,13 @@ class IdentityQueries:
             .join(RoleRow, RoleRow.id == MemberRow.role_id)
             .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
             .where(
-                MemberRow.status != MemberStatus.REMOVED.value,
+                or_(
+                    MemberRow.status == MemberStatus.ACTIVE.value,
+                    and_(
+                        MemberRow.status == MemberStatus.INVITED.value,
+                        MemberRow.updated_at > self._invitations.given_after,
+                    ),
+                ),
                 OrganisationRow.status != OrganisationStatus.CLOSED.value,
             )
             .order_by(OrganisationRow.name, OrganisationRow.id)
@@ -356,6 +368,7 @@ class IdentityQueries:
                     status=row.status,
                     version=row.version,
                     created_at=row.created_at,
+                    invitation_ends_at=self._invitations.end_of(row),
                 )
             )
         return described
@@ -377,32 +390,65 @@ def organisation_names(database: Database, organisations: Collection[UUID]) -> d
     return {found: name for found, name in database.execute(statement)}
 
 
-def all_hold(
-    database: Database,
-    user_ids: Collection[UUID],
-    organisation_id: UUID,
-    permission: Permission,
-) -> bool:
-    """Whether every one of these people has the permission now, through a role they hold in this
-    organisation. For work that goes on after they signed in and out again."""
-    members = (
-        select(MemberRow.user_id, RoleRow.key, OrganisationRow.kind)
+def staff_hold(database: Database, people: Collection[UUID], permission: Permission) -> bool:
+    """Whether every one of these people is staff of the platform now and has the permission. For
+    work that goes on after they signed in and out again."""
+    roles = [role.value for role in STAFF_ROLES if permission in RULES[role].permissions]
+    here = and_(MemberRow.user_id.in_(people), MemberRow.status == MemberStatus.ACTIVE.value)
+    statement = (
+        select(func.count(func.distinct(MemberRow.user_id)))
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .join(UserRow, UserRow.id == MemberRow.user_id)
+        .where(RoleRow.key.in_(roles), UserRow.status != UserStatus.DISABLED.value)
+    )
+    held: int | None = database.scalar(within(within(statement, MemberRow, here), UserRow, here))
+    return held == len(set(people))
+
+
+def staff_names(database: Database, people: Collection[UUID]) -> Mapping[UUID, str]:
+    """For their colleagues, also of somebody who has left."""
+    wanted = UserRow.id.in_(people)
+    found = database.execute(within(select(UserRow.id, UserRow.full_name), UserRow, wanted))
+    return {person_id: name for person_id, name in found}
+
+
+def holders_of_staff_role(database: Database, roles: Collection[Role]) -> list[UUID]:
+    statement = (
+        select(MemberRow.user_id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .where(RoleRow.key.in_([role.value for role in roles]))
+        .distinct()
+    )
+    active = MemberRow.status == MemberStatus.ACTIVE.value
+    return list(database.scalars(within(statement, MemberRow, active)))
+
+
+def holders_of(database: Database, organisation_id: UUID, permission: Permission) -> list[UUID]:
+    """The people who have the permission through a role in this organisation now, the longest
+    membership first."""
+    roles = [role.value for role in Role if permission in RULES[role].permissions]
+    statement = (
+        select(MemberRow.user_id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .where(RoleRow.key.in_(roles), MemberRow.status == MemberStatus.ACTIVE.value)
+        .order_by(MemberRow.created_at, MemberRow.id)
+    )
+    found = database.scalars(within(statement, MemberRow, Scope.organisation(organisation_id)))
+    return list(dict.fromkeys(found))
+
+
+def rides_for(database: Database, user_id: UUID) -> list[UUID]:
+    """The active organisations where this person is a rider now, the longest membership first."""
+    statement = (
+        select(MemberRow.organisation_id)
         .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
         .join(RoleRow, RoleRow.id == MemberRow.role_id)
-        .where(
-            MemberRow.user_id.in_(user_ids),
-            MemberRow.status == MemberStatus.ACTIVE.value,
-            OrganisationRow.status != OrganisationStatus.CLOSED.value,
-        )
+        .where(RoleRow.key == Role.RIDER.value, MemberRow.status == MemberStatus.ACTIVE.value)
+        .order_by(MemberRow.created_at, MemberRow.id)
     )
-    mine = within(members, OrganisationRow, OrganisationRow.id == organisation_id)
-    held = database.execute(within(mine, MemberRow, Scope.organisation(organisation_id)))
-    holders = {
-        user_id
-        for user_id, role, kind in held
-        if permission in access_of([Role(role)], OrganisationKind(kind)).permissions
-    }
-    return holders == set(user_ids)
+    active = OrganisationRow.status == OrganisationStatus.ACTIVE.value
+    mine = within(statement, OrganisationRow, active)
+    return list(database.scalars(within(mine, MemberRow, MemberRow.user_id == user_id)))
 
 
 def organisation_status(database: Database, organisation_id: UUID) -> str | None:
@@ -445,3 +491,50 @@ def seller_standing(database: Database, organisation_id: UUID) -> SellerStanding
     newest = select(func.max(OrganisationDecisionRow.created_at))
     since = database.scalar(within(newest, OrganisationDecisionRow, allowed))
     return SellerStanding(since if status == OrganisationStatus.ACTIVE.value else None)
+
+
+@dataclass(frozen=True)
+class ContactCard:
+    name: str = field(repr=False)
+    phone: str | None = field(repr=False)
+
+
+def person_card(database: Database, user_id: UUID) -> ContactCard | None:
+    found = database.execute(
+        within(select(UserRow.full_name, UserRow.phone), UserRow, UserRow.id == user_id)
+    ).one_or_none()
+    return ContactCard(found.full_name, found.phone) if found else None
+
+
+def organisation_card(database: Database, organisation_id: UUID) -> ContactCard | None:
+    row = OrganisationRow
+    found = database.execute(
+        within(select(row.name, row.phone), row, row.id == organisation_id)
+    ).one_or_none()
+    return ContactCard(found.name, found.phone) if found else None
+
+
+def rider_with_phone(
+    database: Database, organisation_id: UUID, phone: str
+) -> tuple[UUID, str] | None:
+    """Only a rider who works for this organisation now."""
+    number = normalise_phone(phone, "KE")
+    if number is None:
+        return None
+    mine = within(select(UserRow.id, UserRow.full_name), UserRow, UserRow.phone == number)
+    found = database.execute(mine).one_or_none()
+    if found is None:
+        return None
+    riders = (
+        select(MemberRow.id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .where(
+            RoleRow.key == Role.RIDER.value,
+            MemberRow.status == MemberStatus.ACTIVE.value,
+            MemberRow.user_id == found.id,
+        )
+    )
+    works_here = within(riders, MemberRow, Scope.organisation(organisation_id))
+    if database.scalar(works_here.limit(1)) is None:
+        return None
+    return found.id, found.full_name

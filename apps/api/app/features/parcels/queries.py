@@ -1,17 +1,28 @@
 import re
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal, TypeVar, cast
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, bindparam, false, func, literal_column, select
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    bindparam,
+    false,
+    func,
+    literal_column,
+    select,
+    tuple_,
+)
 from sqlalchemy.orm import Session
 
 from app.features.parcels.domain.facts import PayOnDeliveryStatus
 from app.features.parcels.domain.legs import OPEN_LEG_STATUSES
 from app.features.parcels.domain.return_request import ReturnGrounds
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.transitions import ALLOWED_STATES
 from app.features.parcels.domain.values import DestinationKind
 from app.features.parcels.policy import ParcelPolicy
@@ -39,7 +50,7 @@ from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.secret import Secret
 from app.shared.tenancy import within
-from easylocker_rules import normalise_phone, parse_tracking_number
+from easylocker_rules import Holder, normalise_phone, parse_tracking_number
 from easylocker_rules.custody import TERMINAL_STATES, ParcelState
 
 Entity = TypeVar("Entity", bound=tuple[Any, ...])
@@ -58,6 +69,7 @@ class ParcelFilter:
     booked_from: datetime | None = None
     booked_before: datetime | None = None
     needs_attention: bool = False
+    held_by_rider: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -114,6 +126,7 @@ class Handoff:
     recorded_at: datetime
     unconfirmed: bool
     on_paper: bool
+    correction_id: UUID | None
 
 
 @dataclass(frozen=True)
@@ -126,6 +139,15 @@ class ParcelDetail:
     has_earlier_handoffs: bool
     can_cancel: bool
     can_request_return: bool
+    contact_withheld: bool
+
+
+@dataclass(frozen=True)
+class ContactCard:
+    parcel_id: UUID
+    organisation_id: UUID
+    phone: str = field(repr=False)
+    email: str | None = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -198,6 +220,10 @@ def _filtered(
         statement = statement.where(ParcelRow.created_at >= wanted.booked_from)
     if wanted.booked_before:
         statement = statement.where(ParcelRow.created_at < wanted.booked_before)
+    if wanted.held_by_rider:
+        statement = statement.where(
+            ParcelRow.holder_kind == "RIDER", ParcelRow.holder_id == wanted.held_by_rider
+        )
     if wanted.needs_attention:
         statement = statement.where(_needs_attention())
     return statement
@@ -282,8 +308,18 @@ class ParcelQueries:
             has_earlier_handoffs=has_earlier,
             can_cancel=self._policy.may_cancel(actor) and row.status in ALLOWED_STATES["cancel"],
             can_request_return=self._policy.may_request_return(actor)
-            and self._grounds(row, legs, destination).reason() is not None,
+            and self._grounds(actor, row, legs, destination).reason() is not None,
+            contact_withheld=scope.everything,
         )
+
+    def contact(self, actor: Actor, parcel_id: UUID) -> ContactCard:
+        """How to reach the recipient, as the seller typed it at booking."""
+        row, scope = ParcelRow, self._policy.read_parcels(actor)
+        wanted = select(row.id, row.organisation_id, row.recipient_phone, row.recipient_email)
+        found = self._session.execute(within(wanted.where(row.id == parcel_id), row, scope)).first()
+        if found is None:
+            raise NotFound("Parcel not found.")
+        return ContactCard(*found)
 
     def takes_pay_on_delivery(self, actor: Actor) -> bool:
         """Whether the organisation this person acts for can book with pay on delivery."""
@@ -291,7 +327,11 @@ class ParcelQueries:
         return seller_id is not None and self._payments.is_available(seller_id)
 
     def _grounds(
-        self, row: ParcelRow, legs: Sequence[ParcelLegRow], destination: DestinationCard
+        self,
+        actor: Actor,
+        row: ParcelRow,
+        legs: Sequence[ParcelLegRow],
+        destination: DestinationCard,
     ) -> ReturnGrounds:
         location = destination.location
         return ReturnGrounds(
@@ -303,6 +343,8 @@ class ParcelQueries:
             failed_attempts=row.failed_attempts,
             attempt_limit=self._attempt_limit,
             destination_unavailable=location is not None and not location.accepts_parcels,
+            uncounted_visits=row.uncounted_visits,
+            by_our_staff=self._policy.request_return(actor).everything,
         )
 
     def _destinations(
@@ -349,10 +391,18 @@ class ParcelQueries:
                 recorded_at=event.created_at,
                 unconfirmed=_ends(event.data) in waiting,
                 on_paper=event.data["manual"],
+                correction_id=_correction_behind(event),
             )
             for event in events
         ]
         return handoffs, len(newest) > MAX_HANDOFFS
+
+
+def _correction_behind(event: ParcelEventRow) -> UUID | None:
+    """No device reported a correction, so the correction is both its cause and its hand-over.
+    What a device reports has two ids for these."""
+    cause = event.cause_id
+    return cause if cause is not None and event.data["handover_id"] == str(cause) else None
 
 
 def _ends(handoff: Mapping[str, Any]) -> tuple[Any, ...]:
@@ -452,6 +502,108 @@ def parcels_going_on() -> Select[tuple[UUID]]:
     return within(select(ParcelRow.id).where(running), ParcelRow, EVERY_PARCEL)
 
 
+def parcels_ended_without_delivery() -> Select[tuple[UUID]]:
+    """As parcels_going_on, for those that ended and never reached their recipient."""
+    ended = ParcelRow.status.in_(sorted(TERMINAL_STATES - {"DELIVERED"}))
+    return within(select(ParcelRow.id).where(ended), ParcelRow, EVERY_PARCEL)
+
+
+DUE_AT_ONCE = 200
+
+
+def _with_riders() -> ColumnElement[bool]:
+    return and_(ParcelRow.holder_kind == "RIDER", ParcelRow.status.not_in(sorted(TERMINAL_STATES)))
+
+
+def riders_overdue(session: Session, moment: datetime) -> Mapping[UUID, datetime]:
+    """Riders who have parcels and took or handed on the last of them before this moment, with
+    when that was."""
+    row, last = ParcelRow, func.max(ParcelRow.updated_at)
+    statement = select(row.holder_id, last).where(_with_riders()).group_by(row.holder_id)
+    found = session.execute(within(statement.having(last <= moment), row, EVERY_PARCEL))
+    return {rider_id: moved_at for rider_id, moved_at in found}
+
+
+def last_move_of(session: Session, rider_id: UUID) -> datetime | None:
+    """None when they have nothing."""
+    statement = select(func.max(ParcelRow.updated_at)).where(
+        _with_riders(), ParcelRow.holder_id == rider_id
+    )
+    found: datetime | None = session.scalar(within(statement, ParcelRow, EVERY_PARCEL))
+    return found
+
+
+def carries_for(session: Session, rider_id: UUID, organisation_id: UUID) -> bool:
+    """A parcel counts for this carrier unless the rider's open leg names another one."""
+    leg = ParcelLegRow
+    for_another = and_(
+        leg.parcel_id == ParcelRow.id,
+        leg.rider_id == rider_id,
+        leg.status.in_(OPEN_LEG_STATUSES),
+        leg.carrier_organisation_id != organisation_id,
+    )
+    statement = select(ParcelRow.id).where(
+        _with_riders(),
+        ParcelRow.holder_id == rider_id,
+        ~within(select(leg.id), leg, for_another).exists(),
+    )
+    return session.scalar(within(statement.limit(1), ParcelRow, EVERY_PARCEL)) is not None
+
+
+def standing_still(
+    session: Session, limits: Mapping[str, timedelta], now: datetime
+) -> Iterator[tuple[UUID, str]]:
+    """Parcels to which nothing has happened for longer than their state allows, with that state,
+    in the order they were booked."""
+    row = ParcelRow
+    for status, limit in limits.items():
+        after = None
+        while True:
+            statement = select(row.created_at, row.id).where(
+                row.status == status, row.updated_at <= now - limit
+            )
+            if after is not None:
+                statement = statement.where(tuple_(row.created_at, row.id) > tuple_(*after))
+            statement = statement.order_by(row.created_at, row.id).limit(DUE_AT_ONCE)
+            found = session.execute(within(statement, row, EVERY_PARCEL)).all()
+            yield from ((parcel_id, status) for _, parcel_id in found)
+            if len(found) < DUE_AT_ONCE:
+                break
+            after = found[-1]
+
+
+def changed_at(session: Session, parcel_id: UUID) -> datetime | None:
+    statement = select(ParcelRow.updated_at).where(ParcelRow.id == parcel_id)
+    found: datetime | None = session.scalar(within(statement, ParcelRow, EVERY_PARCEL))
+    return found
+
+
+def is_for_its_recipient(session: Session, parcel_id: UUID) -> bool:
+    """It has not ended, is not in dispute, and does not go back."""
+    states = sorted(ALLOWED_STATES["HANDOVER"])
+    statement = select(ParcelRow.id).where(ParcelRow.id == parcel_id, ParcelRow.status.in_(states))
+    return session.scalar(within(statement, ParcelRow, EVERY_PARCEL)) is not None
+
+
+def overdue_for_collection(session: Session, now: datetime) -> Iterator[UUID]:
+    """Parcels whose last day to collect is over and does not stand still, longest over first."""
+    row, after = ParcelRow, None
+    while True:
+        statement = select(row.pickup_deadline, row.id).where(
+            row.status.in_(("AT_POINT", "IN_LOCKER")),
+            row.pickup_deadline <= now,
+            row.deadline_paused_since.is_(None),
+        )
+        if after is not None:
+            statement = statement.where(tuple_(row.pickup_deadline, row.id) > tuple_(*after))
+        statement = statement.order_by(row.pickup_deadline, row.id).limit(DUE_AT_ONCE)
+        found = session.execute(within(statement, row, EVERY_PARCEL)).all()
+        yield from (parcel_id for _, parcel_id in found)
+        if len(found) < DUE_AT_ONCE:
+            return
+        after = found[-1]
+
+
 def select_paid_on_delivery(
     booked_since: datetime, *, unless: Callable[[ColumnElement[UUID]], ColumnElement[bool]]
 ) -> Select[tuple[UUID, UUID, Decimal, str]]:
@@ -486,6 +638,51 @@ def parcel_labels(
     ).where(row.id.in_(parcel_ids))
     found = session.execute(within(statement, row, scope))
     return {parcel_id: ParcelLabel(*label) for parcel_id, *label in found}
+
+
+def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:
+    """Refused with a reason, and nobody has planned the way back."""
+    row, leg = ParcelRow, ParcelLegRow
+    going_back = and_(
+        leg.parcel_id == row.id, leg.kind == "RETURN", leg.status.in_(OPEN_LEG_STATUSES)
+    )
+    statement = select(row.id).where(
+        row.refusal_reason.is_not(None),
+        row.door_refused_at <= moment,
+        row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED"]),
+        ~within(select(leg.id), leg, going_back).exists(),
+    )
+    statement = statement.order_by(row.door_refused_at, row.id).limit(DUE_AT_ONCE)
+    return session.scalars(within(statement, row, EVERY_PARCEL)).all()
+
+
+def sealed_goods_of(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, SealedGoods]:
+    """For whoever holds them, who must not let these be opened before they are paid."""
+    row = ParcelRow
+    statement = select(row.id, row.sealed_goods).where(
+        row.id.in_(parcel_ids), row.sealed_goods.is_not(None)
+    )
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return {parcel_id: goods for parcel_id, goods in found}
+
+
+def waiting_at(session: Session, location_id: UUID) -> Sequence[UUID]:
+    """Parcels whose recipients have to collect them there, in the order in which to lock them."""
+    row = ParcelRow
+    statement = select(row.id).where(
+        row.destination_location_id == location_id, row.status.in_(["AT_POINT", "IN_LOCKER"])
+    )
+    return session.scalars(within(statement.order_by(row.id), row, EVERY_PARCEL)).all()
+
+
+def handing_over_to_recipient(session: Session, parcel_id: UUID) -> Holder | None:
+    """Who has the parcel, while they may give it to its recipient."""
+    row = ParcelRow
+    wanted = select(row.holder_kind, row.holder_id).where(
+        row.id == parcel_id, row.status.in_(["AT_POINT", "OUT_FOR_DELIVERY"])
+    )
+    found = session.execute(within(wanted, row, EVERY_PARCEL)).one_or_none()
+    return Holder(found.holder_kind, str(found.holder_id)) if found else None
 
 
 def recipient_contact(session: Session, parcel_id: UUID) -> tuple[str, Secret] | None:

@@ -4,16 +4,15 @@ seller answers. Never does the parcel go on the buyer's word."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from threading import Barrier
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from devdb.identity import done, moment, refusal
+from devdb.written import logged, without_random
 
-from app.features.pay_on_delivery.adapters import LoggedPaymentNotices, SqlCodRecords
+from app.features.pay_on_delivery.adapters import LoggedPaymentNotices
 from app.features.pay_on_delivery.consumers import NoPaymentNotices, notices_from_settings
-from app.features.pay_on_delivery.domain.record import AnswerTimes
 from app.features.pay_on_delivery.ports import RecipientUpdate, SellerReminder
-from app.features.pay_on_delivery.wiring import chasing
 
 REFUSED = ("CONFLICT", "WRONG_STATE")
 APPLIED = ("APPLIED", None)
@@ -315,9 +314,7 @@ def test_the_times_are_settings(counter) -> None:
         ("wait_or_leave_minutes", 2),
         ("support_after_hours", 1),
     ):
-        staff = counter.market.service.sign_in_again(counter.market.operations)
-        body = {"version": 0, "value": value}
-        done(staff.send("PUT", f"/settings/pay_on_delivery.{name}", body))
+        counter.market.set(f"pay_on_delivery.{name}", value)
     claimed(counter)
 
     assert [counter.after(minutes=wait) for wait in (1, 1, 57, 1)] == [1, 1, 0, 1]
@@ -340,22 +337,132 @@ def test_a_parcel_that_comes_back_while_the_answer_is_overdue_loses_no_time(coun
     assert deadline(counter, parcel) == (ends + timedelta(hours=2), None)
 
 
-def test_a_parcel_that_ended_is_chased_no_more(counter, query) -> None:
+def test_a_claim_outlives_its_parcel_until_support_settles_it(counter, query) -> None:
+    """Silence must not pay. Nobody is told to wait any more, and the matter stays open."""
     parcel = claimed(counter)
     query(
         "UPDATE parcel SET status = 'RETURNED', holder_kind = 'SELLER',"
         " holder_id = seller_organisation_id RETURNING 1"
     )
 
-    assert counter.after(hours=25) == 0
-    times = AnswerTimes(timedelta(0), timedelta(0), timedelta(0))
+    assert counter.after(minutes=25) == 1
 
-    def look(uow):
-        due = SqlCodRecords(uow.session).due(times, counter.clock.now(), 10)
-        return due, chasing(uow).chase(UUID(parcel), times)
+    sent = counter.messages()
+    assert [side for side, _ in sent] == ["seller", "recipient"]
+    assert {notice.status.value for _, notice in sent} == {"CLAIMED_PAID"}
+    [open_matter] = done(counter.seller.get("/pay-on-delivery"))["items"]
+    assert open_matter["parcel_id"] == parcel
+    assert counter.after(hours=24) == 1
+    queue = done(counter.staff("support").get("/pay-on-delivery?with_support=true"))["items"]
+    assert [item["parcel_id"] for item in queue] == [parcel]
 
-    assert counter.crew.world.run(look) == ([], 0)
-    assert done(counter.seller.get("/pay-on-delivery"))["items"] == []
+
+def test_money_that_comes_after_a_no_can_still_be_confirmed(counter) -> None:
+    parcel = claimed(counter)
+    done(counter.answer(parcel, "dispute"))
+
+    done(counter.answer(parcel, "confirm"))
+
+    assert counter.send(counter.releasing(parcel)) == [APPLIED]
+    shown = counter.payment(parcel)
+    assert shown["status"] == "CONFIRMED"
+    assert shown["disputed_at"] is not None
+
+
+def test_a_buyer_who_paid_again_is_heard_again_and_the_seller_is_asked_again(counter) -> None:
+    parcel = claimed(counter)
+    counter.after(minutes=15)
+    done(counter.answer(parcel, "dispute"))
+    counter.messages()
+
+    assert counter.send(counter.claiming(parcel)) == [APPLIED]
+
+    again = counter.payment(parcel)
+    assert (again["status"], again["claims"]) == ("CLAIMED_PAID", 2)
+    assert (counter.after(minutes=5), counter.after(minutes=10)) == (1, 1)
+    assert len(counter.messages()) == 2
+    assert deadline(counter, parcel)[1] is not None
+
+
+def test_saying_it_over_and_over_does_not_hold_the_shelf(counter) -> None:
+    parcel = claimed(counter)
+    for _ in range(2):
+        done(counter.answer(parcel, "dispute"))
+        assert counter.send(counter.claiming(parcel)) == [APPLIED]
+    done(counter.answer(parcel, "dispute"))
+
+    assert counter.send(counter.claiming(parcel)) == [APPLIED]
+
+    assert counter.payment(parcel)["status"] == "DISPUTED"
+    assert counter.after(days=4) == 0
+    assert counter.expire() == 1
+    done(counter.answer(parcel, "confirm"))
+
+
+def test_a_seller_who_is_never_reached_does_not_hold_the_parcel_for_ever(counter) -> None:
+    parcel = claimed(counter)
+    ends, _ = deadline(counter, parcel)
+    counter.after(hours=24)
+    counter.after(days=6, hours=23)
+    counter.seller = counter.market.service.sign_in_again(counter.seller)
+    assert counter.expire() == 0
+    assert deadline(counter, parcel)[1] is not None
+    counter.messages()
+
+    assert counter.after(hours=1) == 1
+
+    [notice] = counter.messages()
+    assert (notice.wait_is_over, notice.status.value) == (True, "CLAIMED_PAID")
+    goes_on_until, paused_since = deadline(counter, parcel)
+    assert paused_since is None
+    assert goes_on_until == ends + timedelta(days=7)
+    assert counter.send(counter.releasing(parcel)) == [REFUSED]
+    counter.clock.advance(goes_on_until - counter.clock.now())
+    assert counter.expire() == 1
+    assert status_of(counter, parcel) == "EXPIRED"
+    support = counter.staff("support")
+    queue = done(support.get("/pay-on-delivery?with_support=true"))["items"]
+    assert [item["parcel_id"] for item in queue] == [parcel]
+
+
+def test_time_does_not_run_out_between_the_claim_and_the_answer(counter) -> None:
+    parcel = counter.waiting()
+    ends, _ = deadline(counter, parcel)
+    counter.clock.advance(ends - counter.clock.now() - timedelta(minutes=5))
+    assert counter.send(counter.claiming(parcel)) == [APPLIED]
+    counter.after(minutes=6)
+
+    assert counter.expire() == 0
+
+    done(counter.answer(parcel, "confirm"))
+    assert counter.expire() == 0
+    left = deadline(counter, parcel)[0] - counter.clock.now()
+    assert left == timedelta(hours=24)
+
+
+def test_a_no_leaves_the_last_day_where_it_was(counter) -> None:
+    parcel = counter.waiting()
+    ends, _ = deadline(counter, parcel)
+    counter.clock.advance(ends - counter.clock.now() - timedelta(minutes=5))
+    counter.send(counter.claiming(parcel))
+    counter.after(minutes=6)
+    done(counter.answer(parcel, "dispute"))
+
+    assert deadline(counter, parcel) == (ends, None)
+    assert counter.expire() == 1
+
+
+def test_a_parcel_nobody_fetched_expires_and_can_still_be_handed_over(counter) -> None:
+    parcel = counter.waiting("0")
+    ends, _ = deadline(counter, parcel)
+    counter.clock.advance(ends - counter.clock.now() - timedelta(minutes=1))
+    assert counter.expire() == 0
+    counter.clock.advance(timedelta(minutes=1))
+
+    assert (counter.expire(), counter.expire()) == (1, 0)
+
+    assert status_of(counter, parcel) == "EXPIRED"
+    assert counter.send(counter.releasing(parcel)) == [APPLIED]
 
 
 def test_two_workers_and_the_seller_at_once_do_each_step_once(counter, query) -> None:
@@ -419,13 +526,13 @@ def test_no_phone_till_or_amount_reaches_the_log_or_the_outbox(counter, query, c
             else LoggedPaymentNotices().update_recipient
         )
         send(notice, message_id=uuid4(), timeout=timedelta(seconds=1))
-    written = str([vars(record) for record in caplog.records])
+    written = logged(caplog.records)
     kept = str(query("SELECT payload FROM outbox")) + str(query("SELECT snapshot FROM audit_entry"))
 
     assert len(notices) == 2
     assert parcel in written
     for text in (written, kept, repr(notices)):
-        assert "55501" not in text
+        assert "55501" not in without_random(text)
         assert "712345678" not in text
 
 

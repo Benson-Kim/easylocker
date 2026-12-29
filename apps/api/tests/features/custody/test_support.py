@@ -245,3 +245,33 @@ def test_a_first_parcel_taken_past_its_staffed_point_waits_for_a_person(crew, su
 
     assert decide(support, found, "accepted").status_code == 200
     assert crew.world.holder_of(parcel) == ("IN_TRANSIT", "RIDER", rider.holder.id)
+
+
+def test_a_wrong_code_on_a_phone_counts_and_any_other_refusal_does_not(crew):
+    phone, grant = crew.phone(), str(uuid4())
+    refused = [("WRONG_CODE", grant), ("LOCKED", grant), ("EXPIRED", grant), ("WRONG_CODE", None)]
+    for reason, named in refused:
+        phone.device.record_unchecked("CODE_REJECTED", {"reason": reason, "grant_id": named})
+    events = phone.device.log.events
+    crew.send(phone, *events)
+    crew.send(phone, *events)
+
+    counted = crew.world.partners.grants.wrong_codes
+    assert counted == [(UUID(grant), UUID(phone.id), events[0].sequence)]
+
+
+def test_a_revoked_phone_loses_every_code_it_was_sent(crew):
+    phone, other = crew.phone(), crew.phone()
+    now, grants = crew.now_ms(), crew.world.partners.grants
+    codes = [
+        Grant(str(uuid4()), str(uuid4()), None, "HANDOVER", now, now + 1000, 1000) for _ in range(2)
+    ]
+    for code, unit in zip(codes, (phone, other), strict=True):
+        grants.issue(code, UUID(unit.id))
+    boss = crew.world.caller("operations")
+    lost = {"version": 1, "reason": "REPORTED_LOST", "after_sequence": None}
+    assert boss.send("POST", f"/devices/{phone.id}/revoke", lost).status_code == 200
+
+    crew.world.deliver()
+
+    assert [grants.known[code.id].revoked for code in codes] == [True, False]

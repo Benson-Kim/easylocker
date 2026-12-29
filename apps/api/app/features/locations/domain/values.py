@@ -43,7 +43,12 @@ class Capabilities:
     takes_counter_payment: bool = False
     checks_id: bool = False
     has_printer: bool = False
-    inspection_allowed: bool = False
+    inspection_allowed: bool = True
+
+    def __post_init__(self) -> None:
+        """Everybody may look inside before they pay. No host can switch it off, and what an
+        earlier release stored or sends does not count."""
+        object.__setattr__(self, "inspection_allowed", True)
 
 
 @dataclass(frozen=True)

@@ -46,6 +46,31 @@ class RevocationReason(str, Enum):
     PAIRING_REJECTED = "PAIRING_REJECTED"
 
 
+class SuspensionReason(str, Enum):
+    """Why a device is on hold. LEFT is what the server writes when its person's work ended."""
+
+    LOST = "LOST"
+    STOLEN = "STOLEN"
+    THEFT = "THEFT"
+    WRONG_RECORDS = "WRONG_RECORDS"
+    COMPLAINT = "COMPLAINT"
+    SAFETY = "SAFETY"
+    OTHER = "OTHER"
+    LEFT = "LEFT"
+
+
+IN_WRONG_HANDS = frozenset(
+    {
+        SuspensionReason.LOST,
+        SuspensionReason.STOLEN,
+        SuspensionReason.THEFT,
+        SuspensionReason.LEFT,
+    }
+)
+"""The codes on it stop working too."""
+
+TAKES_TWO_TO_LIFT = frozenset({SuspensionReason.STOLEN, SuspensionReason.THEFT})
+
 CHOSEN_REASONS = frozenset(
     {RevocationReason.REPORTED_LOST, RevocationReason.RETIRED, RevocationReason.COMPROMISED}
 )
@@ -58,6 +83,9 @@ class Purpose(str, Enum):
 
     PAIR = "pair"
     SYNC = "sync"
+    GRANTS = "grants"
+    PAY_TO = "pay-to"
+    HAND_ON = "hand-on"
 
 
 def request_message(purpose: Purpose, body: bytes) -> bytes:
@@ -122,6 +150,16 @@ class Revocation:
 
 
 @dataclass(frozen=True)
+class Suspension:
+    """by is None when the server did it. What a person typed goes no further than this record."""
+
+    at: datetime
+    reason: SuspensionReason
+    note: str = field(repr=False)
+    by: UUID | None
+
+
+@dataclass(frozen=True)
 class LostEvents:
     """What a phone wrote and the server never received. Without numbers the phone could not say."""
 
@@ -147,6 +185,7 @@ class Device:
     approved_by: UUID | None = None
     approved_at: datetime | None = None
     revocation: Revocation | None = None
+    suspension: Suspension | None = None
     last_contact_at: datetime | None = None
     battery_pct: int | None = None
     flagged_at: datetime | None = None
@@ -201,15 +240,26 @@ class Device:
         self.approved_by, self.approved_at = approver_id, now
         self._saved(now)
 
-    def suspend(self, now: datetime) -> None:
+    def turn_down(self, now: datetime) -> None:
+        """Its person's work ended before anybody approved it."""
+        self._require(DeviceStatus.REGISTERED)
+        self._revoke(RevocationReason.PAIRING_REJECTED, None, now, self.log.last_sequence)
+
+    def suspend(self, suspension: Suspension, now: datetime) -> None:
+        """What it recorded before and sends later is kept for a person to look at."""
         self._require(DeviceStatus.ACTIVE)
         self.status = DeviceStatus.SUSPENDED
+        self.suspension = suspension
         self._saved(now)
 
     def reactivate(self, approver_id: UUID, now: datetime) -> None:
         self.require_second_person(approver_id)
         self._require(DeviceStatus.SUSPENDED)
+        held = self.suspension
+        if held and held.reason in TAKES_TWO_TO_LIFT and held.by == approver_id:
+            raise Forbidden("Someone else has to lift this hold.", code="second_person_needed")
         self.status = DeviceStatus.ACTIVE
+        self.suspension = None
         self._saved(now)
 
     def revoke(
@@ -249,7 +299,7 @@ class Device:
         if self.status is DeviceStatus.REVOKED:
             raise Conflict("The old device is already retired.", code="old_device_retired")
 
-    def _revoke(self, reason: RevocationReason, by: UUID, now: datetime, point: int) -> None:
+    def _revoke(self, reason: RevocationReason, by: UUID | None, now: datetime, point: int) -> None:
         if self.status is DeviceStatus.REVOKED:
             raise Conflict("This device is already revoked.", code="device_revoked")
         self.status = DeviceStatus.REVOKED
@@ -284,6 +334,7 @@ class Device:
             "kind": self.kind.value,
             "status": self.status.value,
             "last_sequence": self.log.last_sequence,
+            "suspension_reason": self.suspension.reason.value if self.suspension else None,
             "revocation_reason": self.revocation.reason.value if self.revocation else None,
             "revoked_at_sequence": self.revocation.after_sequence if self.revocation else None,
             "replaces_device_id": str(self.replaces.device_id) if self.replaces else None,

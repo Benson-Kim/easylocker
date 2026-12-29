@@ -24,7 +24,7 @@ from app.shared.errors import (
 )
 from app.shared.failures import database_facts
 from app.shared.http.batches import Apply, Event, EventOutcome, EventResult, Quarantine, outcome_of
-from app.shared.http.dependencies import CurrentContext, CurrentKernel
+from app.shared.http.dependencies import CurrentContext, CurrentKernel, ExpectedOrganisation
 from app.shared.http.errors import (
     Clash,
     SavedBy,
@@ -150,6 +150,7 @@ class _KeyedWrites:
         self, kernel: Kernel, context: RequestContext, request: WriteRequest, replay: Replay
     ) -> None:
         self._kernel = kernel
+        self.names_of = kernel.names_of
         self.context = context
         self._request = request
         self._replay = replay
@@ -349,6 +350,7 @@ async def signed_in_writes(
     context: CurrentContext,
     kernel: CurrentKernel,
     idempotency_key: IdempotencyKey,
+    x_expected_organisation: ExpectedOrganisation = None,
 ) -> Writes:
     scope = person_scope(context.actor)
     sent = await _write_request(request, kernel, idempotency_key, scope)

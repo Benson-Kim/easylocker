@@ -23,7 +23,8 @@ class Phones:
     def __init__(self, world: DeviceWorld) -> None:
         self.world = world
         self.entropy = SeededEntropy("pairing")
-        self.rider = world.caller("rider", CARRIER)
+        works = {"member_of": CARRIER, "role": "rider", "kind": "carrier"}
+        self.rider = world.caller("rider", CARRIER, world.person(**works))
         self.dispatcher = world.caller("carrier_dispatcher", CARRIER)
 
     def key(self, alg: str = "ed25519") -> SigningKey:

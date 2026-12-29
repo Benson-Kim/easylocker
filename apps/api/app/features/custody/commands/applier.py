@@ -2,6 +2,7 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from types import MappingProxyType
 from uuid import UUID
 
 from app.features.custody.commands.intake import links_to
@@ -11,7 +12,10 @@ from app.features.custody.domain.exception import CustodyException, ExceptionKin
 from app.features.custody.domain.log import Held, StoredEvent, from_ms, to_ms
 from app.features.custody.domain.outcome import AppliedState, EventOutcome, ServerFlag
 from app.features.custody.domain.payloads import (
+    ATTEMPT_FAILED,
+    HEARD_BY_THE_HOLDER,
     PAYMENT_CLAIMED,
+    RECIPIENT_REFUSED,
     CustodyReport,
     Observation,
     read_payload,
@@ -22,6 +26,7 @@ from app.features.custody.ports import (
     CustodyRules,
     EventLog,
     Exceptions,
+    Faults,
     LockedParcel,
     Outcomes,
     Parcels,
@@ -42,6 +47,13 @@ from easylocker_rules import Device as RuleDevice
 from easylocker_rules.custody import TERMINAL_STATES
 
 KnownDevices = Callable[[UUID], Device]
+NOT_COUNTED: Mapping[str, ServerFlag] = MappingProxyType(
+    {
+        PAYMENT_CLAIMED: "CLAIM_NOT_COUNTED",
+        ATTEMPT_FAILED: "VISIT_NOT_COUNTED",
+        RECIPIENT_REFUSED: "REFUSAL_NOT_COUNTED",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -55,6 +67,7 @@ class Tools:
     outcomes: Outcomes
     chain: Chain
     exceptions: Exceptions
+    faults: Faults
     movements: Movements
     rules: RulesInForce
     savepoint: Callable[[], AbstractContextManager[object]]
@@ -120,8 +133,8 @@ class Applier:
             decision = judge_envelope(receipt, _standing(stored)) or Decision("APPLY")
             if decision.outcome != "QUARANTINED":
                 waiting = replace(waiting, effective_at=effective_at)
-            if decision.outcome == "APPLY" and payload.kind == PAYMENT_CLAIMED:
-                self._hear_claim(device, stored, payload, waiting)
+            if decision.outcome == "APPLY" and payload.kind in HEARD_BY_THE_HOLDER:
+                self._hear(device, stored, payload, waiting)
                 return waiting.effective_at
             self._finish(device, stored, waiting, decision, None, now)
             if decision.outcome == "APPLY":
@@ -167,6 +180,14 @@ class Applier:
     ) -> bool:
         """Whether the parcel moved."""
         now, detail = self._context.now(), None
+        after_cancel = (
+            parcel is not None
+            and decision.reason == "AFTER_TERMINAL"
+            and parcel.collected_after_cancel(decision.movement)
+        )
+        if after_cancel:
+            decision = replace(decision, outcome="APPLY", reason=None)
+            waiting = replace(waiting, own_flags=(*waiting.own_flags, "AFTER_CANCEL"))
         if decision.outcome == "APPLY":
             if parcel is None or waiting.effective_at is None:
                 raise ApplyFaultError("an applied event has a parcel and a usable time")
@@ -180,7 +201,42 @@ class Applier:
         self._finish(
             device, stored, waiting, decision, detail, now, parcel_known=parcel is not None
         )
-        return decision.outcome == "APPLY"
+        applied = decision.outcome == "APPLY"
+        if applied and after_cancel:
+            self._give_to_support(ExceptionKind.COLLECTED_AFTER_CANCEL, stored, waiting, now)
+        elif applied and decision.movement == "PUT_BACK":
+            self._give_to_support(ExceptionKind.PUT_BACK, stored, waiting, now)
+        elif applied and self._left_a_faulty_place(report, waiting):
+            self._give_to_support(ExceptionKind.RELEASED_IN_FAULT, stored, waiting, now)
+        return applied
+
+    def _left_a_faulty_place(self, report: CustodyReport, waiting: EventOutcome) -> bool:
+        """The record says where the parcel is, so it stands. The place should have given nothing
+        out, so somebody makes sure that the right person has it. Taking parcels to another place
+        is what is meant to happen then."""
+        giver, taker, moment = (
+            report.event.from_holder,
+            report.event.to_holder,
+            waiting.effective_at,
+        )
+        if taker.kind not in ("RECIPIENT", "SELLER") or moment is None:
+            return False
+        return self._tools.faults.was_in_fault(giver, moment)
+
+    def _give_to_support(
+        self, kind: ExceptionKind, stored: StoredEvent, waiting: EventOutcome, now: datetime
+    ) -> None:
+        """The movement stands. Somebody has to decide what becomes of the goods, by a day."""
+        self._tools.exceptions.add(
+            CustodyException.open(
+                kind,
+                now,
+                parcel_id=waiting.parcel_id,
+                device_id=stored.device_id,
+                device_event_ids=(stored.id,),
+                due_at=now + self._tools.rules.at(now).decide_within,
+            )
+        )
 
     def _finish(
         self,
@@ -212,13 +268,17 @@ class Applier:
 
     def _recheck(self, parcel_id: UUID, parcel: LockedParcel | None, rules: CustodyRules) -> int:
         """In the order the server received them, from the start again after each one that moves
-        the parcel, until none changes. A fault of ours leaves that one waiting and stops nothing
-        else."""
+        the parcel, until none changes. Those that waited in vain and that nobody decided about
+        have their turn too: the hand-off they waited for may be the one that just came. A fault
+        of ours leaves that one waiting and stops nothing else."""
         settled = 0
         moved = True
         while moved:
             moved = False
-            for stored, outcome in self._tools.outcomes.waiting(parcel_id):
+            for stored, outcome in (
+                *self._tools.outcomes.waiting(parcel_id),
+                *self._tools.outcomes.waited_in_vain(parcel_id),
+            ):
                 try:
                     with self._tools.savepoint():
                         after = self._rejudge(stored, outcome, parcel, rules)
@@ -243,13 +303,13 @@ class Applier:
         event = stored.entry.event
         report = read_payload(event.kind, event.payload, event.occurred_at_ms) if event else None
         device = self._tools.known_devices(stored.device_id)
-        if isinstance(report, Observation) and report.kind == PAYMENT_CLAIMED:
+        if isinstance(report, Observation) and report.kind in HEARD_BY_THE_HOLDER:
             window = timedelta(milliseconds=rules.rule.pending_window_ms)
             is_over = self._context.now() >= stored.received_at + window
-            settled = self._settle_claim(device, stored, outcome, parcel, is_over=is_over)
+            settled = self._settle_heard(device, stored, report, outcome, parcel, is_over=is_over)
             return False if settled else None
         if not isinstance(report, CustodyReport):
-            raise ApplyFaultError("only hand-offs and claims wait")
+            raise ApplyFaultError("only hand-offs, claims and visits wait")
         previous = outcome.previous_effective_at
         receipt = Receipt(
             sequence=stored.sequence,
@@ -260,10 +320,16 @@ class Applier:
             previous_effective_at_ms=to_ms(previous) if previous else None,
         )
         context = self._tools.movements.context(device, stored, report, parcel, rules.rule)
-        decision = rejudge_pending_event(report.event, receipt, context, to_ms(self._context.now()))
+        now = self._context.now()
+        decision = rejudge_pending_event(report.event, receipt, context, to_ms(now))
+        if outcome.state is AppliedState.CONFLICT:
+            if decision.outcome not in ("APPLY", "DUPLICATE"):
+                return None
+            self._tools.movements.settle_open(stored.id, now)
+            return self._carry_out(device, stored, report, outcome.reopened(), decision, parcel)
         if decision.outcome == "PENDING":
             self._tools.outcomes.save(
-                outcome.decided(decision, self._context.now(), parcel_known=parcel is not None)
+                outcome.decided(decision, now, parcel_known=parcel is not None)
             )
             return None
         return self._carry_out(device, stored, report, outcome, decision, parcel)
@@ -312,34 +378,48 @@ class Applier:
                 flags.append("STATED_TIME_SUSPECT")
         return tuple(flags)
 
-    def _hear_claim(
-        self, device: Device, stored: StoredEvent, claim: Observation, waiting: EventOutcome
+    def _hear(
+        self, device: Device, stored: StoredEvent, heard: Observation, waiting: EventOutcome
     ) -> None:
-        parcel_id = UUID(claim.fields["parcel_id"])
+        parcel_id = UUID(heard.fields["parcel_id"])
         self._tools.outcomes.lock_parcel(parcel_id)
         parcel = self._tools.parcels.lock(parcel_id)
         waiting = replace(waiting, parcel_id=parcel_id)
-        self._settle_claim(device, stored, waiting, parcel, is_over=False)
+        self._settle_heard(device, stored, heard, waiting, parcel, is_over=False)
 
-    def _settle_claim(
+    def _settle_heard(
         self,
         device: Device,
         stored: StoredEvent,
+        heard: Observation,
         waiting: EventOutcome,
         parcel: LockedParcel | None,
         *,
         is_over: bool,
     ) -> bool:
-        """Only what was said to the holder of the parcel counts. A claim can arrive before the
-        hand-off that made this device the holder, so it waits for that as a hand-off would. When
-        it waited in vain nobody has to look at it: the seller can answer without it."""
+        """Only what was said to the holder of the parcel counts, and only their visits. Either can
+        arrive before the hand-off that made this device the holder, so it waits for that as a
+        hand-off would. When it waited in vain nobody has to look at it: the seller can answer
+        without a claim, and a rider who never had the parcel visited nobody and offered it to
+        nobody."""
+        is_claim = heard.kind == PAYMENT_CLAIMED
+        in_vain = NOT_COUNTED[heard.kind]
         ended = parcel is not None and parcel.for_rule().state in TERMINAL_STATES
         counts = parcel is not None and not ended and _speaks_for(device, parcel.holder)
         decision = Decision("APPLY")
-        if parcel is not None and counts:
-            parcel.payment_claimed(stored.id)
+        at = waiting.effective_at or stored.received_at
+        if parcel is not None and counts and is_claim:
+            parcel.payment_claimed(stored.id, at)
+        elif parcel is not None and counts:
+            reason = heard.fields["reason"]
+            if heard.kind == RECIPIENT_REFUSED:
+                happened = parcel.refused(reason, stored.id)
+            else:
+                happened = parcel.visit_failed(reason, at, stored.id)
+            if not happened:
+                waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))
         elif ended or is_over:
-            waiting = replace(waiting, own_flags=(*waiting.own_flags, "CLAIM_NOT_COUNTED"))
+            waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))
         else:
             decision = Decision("PENDING")
         self._tools.outcomes.save(
@@ -355,6 +435,8 @@ class Applier:
             device.report_battery(fields["battery_pct"])
         elif seen.kind in ("CODE_REJECTED", "TAMPER"):
             self._tools.chain.log_access(_refused_access(device, stored, seen, effective_at))
+            if fields["reason"] == "WRONG_CODE" and fields["grant_id"]:
+                self._tools.movements.wrong_code(device, stored, UUID(fields["grant_id"]))
         elif seen.kind == "CONTENTS_UNKNOWN":
             self._tools.exceptions.add(
                 CustodyException.open(

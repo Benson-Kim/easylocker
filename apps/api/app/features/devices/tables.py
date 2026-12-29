@@ -24,6 +24,8 @@ from app.features.devices.domain import (
     Replacement,
     Revocation,
     RevocationReason,
+    Suspension,
+    SuspensionReason,
 )
 from app.shared.database import Base, Identified, Updated, one_of
 from app.shared.tenancy import OrganisationOwned
@@ -44,6 +46,7 @@ class DeviceRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         one_of("claimed_protection", *(item.value for item in KeyProtection), name="claimed"),
         one_of("verified_protection", *(item.value for item in KeyProtection), name="verified"),
         one_of("revocation_reason", *(item.value for item in RevocationReason), name="reason"),
+        one_of("suspension_reason", *(item.value for item in SuspensionReason), name="on_hold"),
         CheckConstraint("num_nonnulls(user_id, location_id) = 1", name="owner"),
         CheckConstraint(
             "octet_length(public_key) = CASE algorithm WHEN 'ed25519' THEN 32 ELSE 65 END",
@@ -111,6 +114,10 @@ class DeviceRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     revocation_reason: Mapped[str | None] = mapped_column(Text)
     revoked_at_sequence: Mapped[int | None] = mapped_column(BigInteger)
     revoked_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    suspended_at: Mapped[datetime | None]
+    suspension_reason: Mapped[str | None] = mapped_column(Text)
+    suspension_note: Mapped[str | None] = mapped_column(Text)
+    suspended_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
     replaces_device_id: Mapped[UUID | None] = mapped_column(ForeignKey("device.id"))
     replaced_last_sequence: Mapped[int | None] = mapped_column(BigInteger)
     approved_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
@@ -121,6 +128,14 @@ class DeviceRow(Identified, Versioned, OrganisationOwned, Updated, Base):
 
 def to_key(row: DeviceRow) -> PublicKey:
     return PublicKey(row.algorithm, row.public_key)  # type: ignore[arg-type]
+
+
+def _suspension(row: DeviceRow) -> Suspension | None:
+    """None on a phone that the previous release put on hold."""
+    if row.suspended_at is None or row.suspension_reason is None:
+        return None
+    reason = SuspensionReason(row.suspension_reason)
+    return Suspension(row.suspended_at, reason, row.suspension_note or "", row.suspended_by)
 
 
 def to_device(row: DeviceRow) -> Device:
@@ -158,4 +173,5 @@ def to_device(row: DeviceRow) -> Device:
         battery_pct=row.battery_pct,
         flagged_at=row.flagged_at,
         flag_reason=row.flag_reason,
+        suspension=_suspension(row),
     )

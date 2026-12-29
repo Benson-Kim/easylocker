@@ -84,9 +84,9 @@ def test_the_narrowest_scope_wins(places: Places) -> None:
 
 
 def test_a_platform_setting_cannot_differ_by_organisation(places: Places) -> None:
-    body = change("UGX", organisation_id=str(uuid4()))
+    body = change(20, organisation_id=str(uuid4()))
 
-    answer = places.operations().send("PUT", "/settings/pricing.currency", body)
+    answer = places.operations().send("PUT", "/settings/pricing.quote_valid_minutes", body)
 
     assert (answer.status_code, answer.json()["error"]["code"]) == (422, "scope_not_allowed")
 
@@ -122,15 +122,29 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
     windows = {name for name in REGISTRY if name.startswith("pickup.")} - {
         "pickup.expiry_grace_minutes"
     }
-    assert used == custody | windows | grants | {
+    watch = {name for name in REGISTRY if name.startswith("watch.")}
+    paying = {name for name in REGISTRY if name.startswith("pay_on_delivery.")}
+    riders = {name for name in REGISTRY if name.startswith("riders.")}
+    assert used == custody | windows | grants | paying | watch | riders | {
         HOURS,
         "bookings.per_person_per_minute",
         "bookings.per_seller_per_minute",
         "bookings.prepay_refusals_per_day",
         "approvals.valid_hours",
-        "pay_on_delivery.remind_seller_minutes",
-        "pay_on_delivery.support_after_hours",
-        "pay_on_delivery.wait_or_leave_minutes",
+        "staff.day_looks_at_most",
+        "staff.day_looks_told_after",
+        "invitations.valid_days",
+        "staff.fresh_minutes",
+        "staff.idle_minutes",
+        "staff.looks_at_most",
+        "staff.looks_told_after",
+        "delivery.attempt_limit",
+        "delivery.refused_goes_back_minutes",
+        "delivery.hours_between_attempts",
+        "delivery.left_early_counts",
+        "devices.hear_within_hours",
+        "points.terms_notice_days",
+        "liability.cap_amount",
         "locations.interim_activation",
         "pricing.currency",
         "pricing.quote_valid_minutes",

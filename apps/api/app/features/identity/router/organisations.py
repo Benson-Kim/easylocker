@@ -121,7 +121,7 @@ def register_seller(sent: NewSeller, writes: SignedInWrites, identity: CurrentId
     )
 
     def shown(uow: UnitOfWork, organisation_id: UUID) -> Any:
-        queries = identity.queries(uow.session)
+        queries = identity.queries(uow.session, uow.context.now())
         return queries.organisation_registered_by(uow.context.actor, organisation_id)
 
     def work(uow: UnitOfWork) -> Any:
@@ -146,7 +146,7 @@ def read_organisation(
 ) -> Any:
     actor = reads.context.actor
     return reads.run(
-        lambda db: identity.queries(db).organisation(actor, organisation_id),
+        lambda db: identity.queries(db, reads.context.now()).organisation(actor, organisation_id),
         view=OrganisationView,
     )
 
@@ -167,7 +167,7 @@ def change_organisation(
     command = sent.to_command(organisation_id)
 
     def shown(uow: UnitOfWork) -> Any:
-        return identity.queries(uow.session).organisation(actor, organisation_id)
+        return identity.queries(uow.session, uow.context.now()).organisation(actor, organisation_id)
 
     def work(uow: UnitOfWork) -> Any:
         identity.organisations(uow).revise(command)
@@ -179,7 +179,9 @@ def change_organisation(
         view=OrganisationView,
         latest=Latest(
             Subject("organisation", organisation_id),
-            lambda db: identity.queries(db).organisation(actor, organisation_id),
+            lambda db: identity.queries(db, writes.context.now()).organisation(
+                actor, organisation_id
+            ),
         ),
         reload=lambda uow, _: shown(uow),
     )

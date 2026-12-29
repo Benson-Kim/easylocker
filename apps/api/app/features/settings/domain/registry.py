@@ -24,6 +24,23 @@ T = TypeVar("T")
 PLATFORM_ONLY = frozenset({ScopeKind.PLATFORM})
 PER_ORGANISATION = frozenset({ScopeKind.PLATFORM, ScopeKind.ORGANISATION})
 DOWN_TO_LOCATION = frozenset(ScopeKind)
+TWO_PEOPLE_DECIDE = (
+    "approvals.",
+    "custody.",
+    "grants.",
+    "invitations.",
+    "liability.",
+    "locations.interim_activation",
+    "pay_on_delivery.",
+    "payment.",
+    "points.",
+    "pricing.currency",
+    "riders.",
+    "sellers.max_declared_value",
+    "sellers.staffed_first_parcels",
+    "staff.",
+    "watch.",
+)
 
 
 @dataclass(frozen=True)
@@ -37,6 +54,14 @@ class SettingKey(Generic[T]):
 
     def __post_init__(self) -> None:
         self.rule.parse(self.default)
+
+    @property
+    def needs_two(self) -> bool:
+        """These say when a second person is needed, how hard a code is to guess, who may come in
+        and how much they see. Others move money or say how much is paid for a lost parcel, and
+        when somebody looks for a parcel or a rider that is not heard of. Whoever could change one
+        alone could take something and see to it that nobody asks."""
+        return self.name.startswith(TWO_PEOPLE_DECIDE)
 
     def parse(self, raw: Any) -> T:
         return self.rule.parse(raw)
@@ -88,6 +113,14 @@ CUSTODY_CLOCK_SKEW_MINUTES = SettingKey(
     10,
     in_use=True,
 )
+CUSTODY_DECIDE_WITHIN_HOURS = SettingKey(
+    "custody.decide_within_hours",
+    "How long support has to decide what becomes of goods that were put back at the counter, or"
+    " taken in just after their seller cancelled.",
+    WholeNumber(1, 24 * 14),
+    24,
+    in_use=True,
+)
 CUSTODY_GAP_ALERT_HOURS = SettingKey(
     "custody.gap_alert_hours",
     "How long a missing device event may stay missing before a ticket is raised.",
@@ -114,6 +147,51 @@ CUSTODY_UNCONFIRMED_ALERT_HOURS = SettingKey(
     "How long a hand-off may be recorded by one side only.",
     WholeNumber(1, 24 * 14),
     24,
+    in_use=True,
+)
+DELIVERY_ATTEMPT_LIMIT = SettingKey(
+    "delivery.attempt_limit",
+    "How many failed visits to a door use up the recipient's tries. The parcel can then go back.",
+    WholeNumber(1, 10),
+    3,
+    in_use=True,
+)
+DELIVERY_LEFT_EARLY_COUNTS = SettingKey(
+    "delivery.left_early_counts",
+    "Whether a visit that the rider broke off, for rain or for want of time, uses up a try of the"
+    " recipient.",
+    Switch(),
+    False,
+    in_use=True,
+)
+DELIVERY_HOURS_BETWEEN_ATTEMPTS = SettingKey(
+    "delivery.hours_between_attempts",
+    "Failed visits less than this apart count as one.",
+    WholeNumber(0, 72),
+    4,
+    in_use=True,
+)
+DELIVERY_REFUSED_GOES_BACK_MINUTES = SettingKey(
+    "delivery.refused_goes_back_minutes",
+    "How long a refused parcel stays where it is, in case the recipient changes their mind or"
+    " never refused it. Then its way back is planned.",
+    WholeNumber(0, 1440),
+    60,
+    in_use=True,
+)
+INVITATIONS_VALID_DAYS = SettingKey(
+    "invitations.valid_days",
+    "How many days an invited person has to accept. After that somebody has to ask again.",
+    WholeNumber(1, 60),
+    7,
+    in_use=True,
+)
+LIABILITY_CAP_AMOUNT = SettingKey(
+    "liability.cap_amount",
+    "The most paid for one lost or damaged parcel, in the quote currency. A parcel keeps the limit"
+    " its quote named.",
+    Amount(),
+    "5000.00",
     in_use=True,
 )
 LOCATIONS_INTERIM_ACTIVATION = SettingKey(
@@ -208,6 +286,37 @@ PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS = SettingKey(
     24,
     in_use=True,
 )
+PAY_ON_DELIVERY_GIVE_UP_AFTER_DAYS = SettingKey(
+    "pay_on_delivery.give_up_after_days",
+    "How long support tries to reach a seller who does not answer. After that the time to collect"
+    " goes on, and the parcel can go back.",
+    WholeNumber(1, 60),
+    7,
+    in_use=True,
+)
+PAY_ON_DELIVERY_MAX_CLAIMS = SettingKey(
+    "pay_on_delivery.max_claims",
+    "How often a recipient can say that they paid for one parcel. After the last time the seller"
+    " can still confirm it.",
+    WholeNumber(1, 20),
+    3,
+    in_use=True,
+)
+PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS = SettingKey(
+    "pay_on_delivery.collect_after_answer_hours",
+    "The least time a recipient has to collect once the seller confirmed or waived the payment.",
+    WholeNumber(1, 24 * 7),
+    24,
+    in_use=True,
+)
+PAY_ON_DELIVERY_SETTLE_AFTER_HOURS = SettingKey(
+    "pay_on_delivery.settle_after_hours",
+    "How long a seller has to pay back money for a parcel that ended without a delivery before"
+    " support takes it over.",
+    WholeNumber(1, 24 * 14),
+    24,
+    in_use=True,
+)
 PRICING_CURRENCY = SettingKey(
     "pricing.currency",
     "The currency every quote is made in.",
@@ -221,6 +330,12 @@ PRICING_QUOTE_VALID_MINUTES = SettingKey(
     WholeNumber(1, 24 * 60),
     30,
     in_use=True,
+)
+PICKUP_EXPIRY_GRACE_MINUTES = SettingKey(
+    "pickup.expiry_grace_minutes",
+    "How long a started handover holds off the pickup deadline.",
+    WholeNumber(0, 120),
+    15,
 )
 PICKUP_LOCKER_WINDOW_HOURS = SettingKey(
     "pickup.locker_window_hours",
@@ -247,6 +362,51 @@ PICKUP_STAFFED_WINDOW_HOURS = SettingKey(
     in_use=True,
 )
 
+STAFF_FRESH_MINUTES = SettingKey(
+    "staff.fresh_minutes",
+    "How long ago staff may have signed in to add colleagues, change their roles or change a"
+    " setting that takes two people.",
+    WholeNumber(1, 60),
+    15,
+    in_use=True,
+)
+STAFF_IDLE_MINUTES = SettingKey(
+    "staff.idle_minutes",
+    "How long staff stay signed in without doing anything.",
+    WholeNumber(5, 12 * 60),
+    60,
+    in_use=True,
+)
+STAFF_LOOKS_TOLD_AFTER = SettingKey(
+    "staff.looks_told_after",
+    "How many buyers one person of the staff sees in an hour before their colleagues are told: each"
+    " name on a list, each parcel opened and each phone number shown.",
+    WholeNumber(20, 5000),
+    200,
+    in_use=True,
+)
+STAFF_LOOKS_AT_MOST = SettingKey(
+    "staff.looks_at_most",
+    "The most buyers one person of the staff may see in an hour. A parcel they have open already"
+    " goes on.",
+    WholeNumber(50, 10_000),
+    400,
+    in_use=True,
+)
+STAFF_DAY_LOOKS_TOLD_AFTER = SettingKey(
+    "staff.day_looks_told_after",
+    "How many buyers one person of the staff sees in 24 hours before their colleagues are told.",
+    WholeNumber(20, 20_000),
+    600,
+    in_use=True,
+)
+STAFF_DAY_LOOKS_AT_MOST = SettingKey(
+    "staff.day_looks_at_most",
+    "The most buyers one person of the staff may see in 24 hours.",
+    WholeNumber(50, 40_000),
+    1200,
+    in_use=True,
+)
 SELLERS_MAX_DECLARED_VALUE = SettingKey(
     "sellers.max_declared_value",
     "The most a seller may declare one parcel to be worth, in the quote currency.",
@@ -272,6 +432,116 @@ SELLERS_STAFFED_FIRST_PARCELS = SettingKey(
     PER_ORGANISATION,
     in_use=True,
 )
+GRANTS_HAND_ON_MINUTES = SettingKey(
+    "grants.hand_on_minutes",
+    "How long a rider's code to take parcels over from a colleague works.",
+    WholeNumber(5, 24 * 60),
+    120,
+    in_use=True,
+)
+GRANTS_LOCKED_ANSWER_MINUTES = SettingKey(
+    "grants.locked_answer_minutes",
+    "How long support has to call a recipient whose code was locked by wrong tries.",
+    WholeNumber(5, 24 * 60),
+    60,
+    in_use=True,
+)
+GRANTS_LOCKED_HOLDS_HOURS = SettingKey(
+    "grants.locked_holds_hours",
+    "The longest that a locked code keeps the time to collect from running out.",
+    WholeNumber(1, 24 * 14),
+    72,
+    in_use=True,
+)
+POINTS_TERMS_NOTICE_DAYS = SettingKey(
+    "points.terms_notice_days",
+    "How long before a shop hears of new terms that are worse for it.",
+    WholeNumber(0, 365),
+    30,
+    in_use=True,
+)
+RIDERS_EXPECTED_HAND_OFF_HOURS = SettingKey(
+    "riders.expected_hand_off_hours",
+    "By when a rider is expected to hand on what they took last. It stands in for a planned time"
+    " until routes are planned.",
+    WholeNumber(1, 72),
+    6,
+    in_use=True,
+)
+RIDERS_CALL_AFTER_MINUTES = SettingKey(
+    "riders.call_after_minutes",
+    "How long after the last expected hand-off a rider who has not been heard of is called.",
+    WholeNumber(5, 24 * 60),
+    45,
+    in_use=True,
+)
+RIDERS_CALL_WITHIN_MINUTES = SettingKey(
+    "riders.call_within_minutes",
+    "How long somebody has to take up a silent rider before it is escalated.",
+    WholeNumber(1, 24 * 60),
+    15,
+    in_use=True,
+)
+RIDERS_EMERGENCY_NUMBER = SettingKey(
+    "riders.emergency_number",
+    "The public emergency number to call last for a silent rider.",
+    WholeNumber(100, 999_999),
+    999,
+    in_use=True,
+)
+DEVICES_HEAR_WITHIN_HOURS = SettingKey(
+    "devices.hear_within_hours",
+    "How soon a person whose phone was put on hold has to be heard.",
+    WholeNumber(1, 24 * 7),
+    24,
+    in_use=True,
+)
+WATCH_LATE_HOURS = SettingKey(
+    "watch.late_hours",
+    "How long after the expected hand-off a parcel with a rider becomes a task.",
+    WholeNumber(0, 24 * 30),
+    4,
+    in_use=True,
+)
+WATCH_AT_HUB_HOURS = SettingKey(
+    "watch.at_hub_hours",
+    "How long nothing may happen to a parcel at a hub, or at a shop that is not its destination"
+    " before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    24,
+    in_use=True,
+)
+WATCH_EXPIRED_HOURS = SettingKey(
+    "watch.expired_hours",
+    "How long nothing may happen to a parcel at a place after its time to collect ran out"
+    " before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    72,
+    in_use=True,
+)
+WATCH_RETURNING_HOURS = SettingKey(
+    "watch.returning_hours",
+    "How long nothing may happen to a parcel on its way back to the seller"
+    " before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    72,
+    in_use=True,
+)
+WATCH_DISPUTED_HOURS = SettingKey(
+    "watch.disputed_hours",
+    "How long nothing may happen to a parcel in dispute before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    24,
+    in_use=True,
+)
+WATCH_IN_CUSTODY_HOURS = SettingKey(
+    "watch.in_custody_hours",
+    "How long nothing may happen to a parcel in the platform's own care"
+    " before somebody gets it as a task.",
+    WholeNumber(1, 24 * 90),
+    720,
+    in_use=True,
+)
 
 _KEYS: tuple[SettingKey[Any], ...] = (
     APPROVALS_VALID_HOURS,
@@ -279,16 +549,31 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     BOOKINGS_PER_SELLER_PER_MINUTE,
     BOOKINGS_PREPAY_REFUSALS_PER_DAY,
     CAPACITY_RESERVATION_HOURS,
+    DELIVERY_ATTEMPT_LIMIT,
+    DELIVERY_LEFT_EARLY_COUNTS,
+    DELIVERY_REFUSED_GOES_BACK_MINUTES,
+    DELIVERY_HOURS_BETWEEN_ATTEMPTS,
     LOCATIONS_INTERIM_ACTIVATION,
     SELLERS_MAX_DECLARED_VALUE,
     SELLERS_PARCELS_PER_DAY,
     SELLERS_STAFFED_FIRST_PARCELS,
+    STAFF_FRESH_MINUTES,
+    STAFF_IDLE_MINUTES,
+    STAFF_DAY_LOOKS_AT_MOST,
+    STAFF_DAY_LOOKS_TOLD_AFTER,
+    STAFF_LOOKS_AT_MOST,
+    STAFF_LOOKS_TOLD_AFTER,
+    PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS,
+    PAY_ON_DELIVERY_GIVE_UP_AFTER_DAYS,
+    PAY_ON_DELIVERY_MAX_CLAIMS,
     PAY_ON_DELIVERY_REMIND_SELLER_MINUTES,
+    PAY_ON_DELIVERY_SETTLE_AFTER_HOURS,
     PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS,
     PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES,
     PRICING_CURRENCY,
     PRICING_QUOTE_VALID_MINUTES,
     CUSTODY_CLOCK_SKEW_MINUTES,
+    CUSTODY_DECIDE_WITHIN_HOURS,
     CUSTODY_GAP_ALERT_HOURS,
     CUSTODY_PAPER_MAX_AGE_DAYS,
     CUSTODY_PENDING_WINDOW_HOURS,
@@ -303,6 +588,21 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         6,
     ),
     GRANTS_LOCATION_WRONG_TRIES,
+    GRANTS_HAND_ON_MINUTES,
+    GRANTS_LOCKED_ANSWER_MINUTES,
+    GRANTS_LOCKED_HOLDS_HOURS,
+    DEVICES_HEAR_WITHIN_HOURS,
+    POINTS_TERMS_NOTICE_DAYS,
+    RIDERS_CALL_AFTER_MINUTES,
+    RIDERS_CALL_WITHIN_MINUTES,
+    RIDERS_EMERGENCY_NUMBER,
+    RIDERS_EXPECTED_HAND_OFF_HOURS,
+    WATCH_LATE_HOURS,
+    WATCH_AT_HUB_HOURS,
+    WATCH_EXPIRED_HOURS,
+    WATCH_RETURNING_HOURS,
+    WATCH_DISPUTED_HOURS,
+    WATCH_IN_CUSTODY_HOURS,
     GRANTS_MAX_CODES,
     GRANTS_MAX_TRIES,
     GRANTS_OFFLINE_CAP_HOURS,
@@ -311,12 +611,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     GRANTS_SECOND_PERSON_ABOVE_VALUE,
     GRANTS_SOURCE_WRONG_TRIES,
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
-    SettingKey(
-        "liability.cap_amount",
-        "The most paid for one lost or damaged parcel, in the quote currency.",
-        Amount(),
-        "5000.00",
-    ),
+    INVITATIONS_VALID_DAYS,
+    LIABILITY_CAP_AMOUNT,
     SettingKey(
         "locations.offline_after_minutes",
         "How long after its last contact a location is shown as offline.",
@@ -336,12 +632,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         WholeNumber(1, 24 * 7),
         24,
     ),
-    SettingKey(
-        "pickup.expiry_grace_minutes",
-        "How long a started handover holds off the pickup deadline.",
-        WholeNumber(0, 120),
-        15,
-    ),
+    PICKUP_EXPIRY_GRACE_MINUTES,
 )
 
 
