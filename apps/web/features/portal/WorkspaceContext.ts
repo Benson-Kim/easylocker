@@ -10,6 +10,7 @@ import type { ParcelDetailPort } from "../parcel-detail/port";
 import type { ParcelFilters, ParcelListPort } from "../parcels/port";
 import type { RecipientsPort } from "../recipients/port";
 import type { RecipientDone } from "../recipients/useRecipientList";
+import type { BuyerLinkPort } from "../buyer-link/port";
 import type { LabelPort } from "../label/port";
 import type { RegistrationPort } from "../registration/port";
 import type { OrganisationPort } from "../organisation/port";
@@ -45,6 +46,7 @@ export interface Workspace {
   /** Where this person sets the till. Null when they may not. */
   tillHref: string | null;
   label: LabelPort;
+  buyerLink: BuyerLinkPort;
   registration: RegistrationPort;
   outbox: Outbox;
   online: boolean;

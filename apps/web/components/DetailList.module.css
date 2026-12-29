@@ -39,3 +39,9 @@
   border-top: var(--el-measure-edge) solid var(--el-color-divider);
   font-weight: var(--el-font-bold);
 }
+
+@media print {
+  .private {
+    display: none;
+  }
+}

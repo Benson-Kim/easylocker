@@ -1,0 +1,33 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-md);
+  max-width: var(--el-measure-aside-width);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--el-space-sm);
+}
+
+.message {
+  padding: var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-control-border);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+  overflow-wrap: anywhere;
+}
+
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  margin: 0;
+  padding-inline-start: var(--el-space-md);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}

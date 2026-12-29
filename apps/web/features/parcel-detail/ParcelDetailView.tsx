@@ -5,6 +5,7 @@ import {
   DisconnectOutlined,
   EyeOutlined,
   FlagOutlined,
+  LinkOutlined,
   HourglassOutlined,
   MessageOutlined,
   PauseCircleOutlined,
@@ -72,9 +73,11 @@ interface ActionsSectionProps {
 
 function ActionsSection({ screen, links, onStart }: ActionsSectionProps) {
   const { t } = useLanguage();
-  const { canCancel, canRequestReturn, canPrintLabel } = screen;
+  const { canCancel, canRequestReturn, canPrintLabel, isOver } = screen;
   const label = canPrintLabel ? links.label : undefined;
-  if (!canCancel && !canRequestReturn && !label && !links.problem && !links.another) return null;
+  const buyer = isOver ? undefined : links.buyer;
+  if (!canCancel && !canRequestReturn && !label && !buyer && !links.problem && !links.another)
+    return null;
   return (
     <Section title={t("parcel.actions")}>
       <div className={styles.actions}>
@@ -86,6 +89,11 @@ function ActionsSection({ screen, links, onStart }: ActionsSectionProps) {
         {label ? (
           <ButtonLink icon={<PrinterOutlined aria-hidden />} href={label}>
             {t("parcel.actions.label")}
+          </ButtonLink>
+        ) : null}
+        {buyer ? (
+          <ButtonLink icon={<LinkOutlined aria-hidden />} href={buyer}>
+            {t("parcel.actions.buyerLink")}
           </ButtonLink>
         ) : null}
         {links.problem ? (
@@ -108,7 +116,13 @@ function ActionsSection({ screen, links, onStart }: ActionsSectionProps) {
   );
 }
 
-function RecipientSection({ screen }: { screen: ParcelScreen }) {
+function RecipientSection({
+  screen,
+  warnsOfPictures,
+}: {
+  screen: ParcelScreen;
+  warnsOfPictures: boolean;
+}) {
   const { t } = useLanguage();
   const hours = screen.hours.length > 0 && {
     label: t("parcel.hours"),
@@ -123,6 +137,7 @@ function RecipientSection({ screen }: { screen: ParcelScreen }) {
   return (
     <Section title={t("parcel.recipient")}>
       <DetailList items={hours ? [...screen.recipient, hours] : screen.recipient} />
+      {warnsOfPictures ? <p className={styles.quiet}>{t("parcel.noPicture")}</p> : null}
       {screen.placeStatus ? (
         <p>
           <StatusTag domain="location" code={screen.placeStatus} />
@@ -353,7 +368,7 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
           </Section>
         </div>
         <div className={styles.column}>
-          <RecipientSection screen={screen} />
+          <RecipientSection screen={screen} warnsOfPictures={links.buyer !== undefined} />
           {screen.placeToKeep && place.isOffered ? (
             <PlaceSection place={place} name={screen.placeToKeep} />
           ) : null}

@@ -109,6 +109,7 @@ export const demoSw: Record<keyof typeof demoEn, string> = {
   "demo.state.tooOld": "Hakuna jibu, na ni kuchelewa kuuliza",
   "demo.state.deleteDraftAsk": "Kabla ya kufuta",
   "demo.screen.C4": "C4 Lebo",
+  "demo.screen.C4link": "C4 Kiungo cha mnunuzi",
   "demo.screen.C5": "C5 Vinavyorudi",
   "demo.state.withReasons": "Pamoja na sababu na mahali (bado hazitumwi)",
   "demo.state.gone": "Tayari kimechukuliwa",

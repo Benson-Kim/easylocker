@@ -99,7 +99,7 @@ function recipientItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
   const where = parts.filter(Boolean).join(", ");
   return [
     { label: t("parcel.recipient.name"), value: recipient.name },
-    { label: t("parcel.recipient.phone"), value: formatPhone(recipient.phone) },
+    { label: t("parcel.recipient.phone"), value: formatPhone(recipient.phone), isPrivate: true },
     ...(recipient.email ? [{ label: t("parcel.recipient.email"), value: recipient.email }] : []),
     { label: t(destinationLabels[destination.kind]), value: where || "–" },
   ];
@@ -165,6 +165,7 @@ export interface ParcelScreen {
   placeToKeep: string | null;
   /** A label is of no use once somebody has taken the parcel. */
   canPrintLabel: boolean;
+  isOver: boolean;
 }
 
 const UNSETTLED = new Set(["EXPECTED", "CLAIMED_PAID", "DISPUTED"]);
@@ -176,6 +177,10 @@ function claimOn({ status, payOnDelivery, payOnDeliveryStatus, recipient }: Parc
 }
 
 const WITH_SELLER = new Set(["BOOKED", "READY"]);
+/** Nothing is left to follow. The buyer's own page tells them the same. */
+const OVER = ["DELIVERED", "RETURNED", "CANCELLED", "LOST", "DAMAGED", "DISPOSED"];
+export const isOver = ({ status }: Pick<ParcelDetails, "status">) => OVER.includes(status);
+
 const isStillWithSeller = ({ status }: ParcelDetails) => WITH_SELLER.has(status);
 
 export function parcelScreen(
@@ -218,6 +223,7 @@ export function parcelScreen(
     needsContentsCheck: parcel.needsContentsCheck && isStillWithSeller(parcel),
     placeToKeep: place && isStillWithSeller(parcel) ? parcel.destination.name : null,
     canPrintLabel: isStillWithSeller(parcel),
+    isOver: isOver(parcel),
   };
 }
 

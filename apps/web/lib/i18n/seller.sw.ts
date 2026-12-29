@@ -268,6 +268,38 @@ export const sellerSw: Record<keyof typeof sellerEn, string> = {
   "returns.toDo.RETURNING": "Uwe tayari kukipokea.",
   "returns.toDo.IN_CUSTODY": "Piga simu kwa wasaidizi ili ukipate. Tunakihifadhi salama.",
   "returns.toDo.RETURNED": "Hakuna. Kiko kwako tena.",
+  "parcel.actions.buyerLink": "Mtumie mnunuzi kiungo",
+  "parcel.noPicture":
+    "Usitume picha ya ukurasa huu. Kwa nambari ya kifurushi na nambari hii ya simu, wengine wanaweza kufungua kifurushi. Mtumie mnunuzi kiungo.",
+  "buyerLink.title": "Kiungo cha mnunuzi",
+  "buyerLink.loading": "Tunapakia kifurushi…",
+  "buyerLink.error.title": "Hatukuweza kupakia kifurushi hiki",
+  "buyerLink.back": "Kifurushi",
+  "buyerLink.offline": "Kiungo kinaweza kutengenezwa ukiwa na mtandao tu.",
+  "buyerLink.shows":
+    "Mnunuzi ataona kifurushi kiko wapi, kinaweza kuchukuliwa hadi lini na kiasi cha kulipa.",
+  "buyerLink.first":
+    "Ni mtu wa kwanza kukifungua tu anayeweza kusoma hayo. Wanaofuata wataona tu kwamba kuna kifurushi.",
+  "buyerLink.digits":
+    "Hakuna anayeweza kubadilisha chochote kwa kiungo pekee. Kwanza tunauliza tarakimu za mwisho za simu ya mnunuzi.",
+  "buyerLink.only.title": "Mtumie mnunuzi tu",
+  "buyerLink.only.body":
+    "Tumia mazungumzo ambako aliagiza. Usikiweke kwenye kikundi au status, la sivyo mtu mwingine atakifungua kwanza.",
+  "buyerLink.picture":
+    "Usitume picha za kurasa zetu. Picha yenye nambari ya kifurushi na simu ya mnunuzi inawaruhusu wengine kufungua kifurushi. Ukurasa huu hauonyeshi yoyote kati yazo.",
+  "buyerLink.make": "Tengeneza kiungo",
+  "buyerLink.made": "Tuma ujumbe huu mwenyewe",
+  "buyerLink.message": "Unaweza kufuatilia kifurushi chako hapa: {link}",
+  "buyerLink.share": "Shiriki",
+  "buyerLink.once":
+    "Kinafanya kazi hadi {date}. Hatukihifadhi: ukiondoka kwenye ukurasa huu, utahitaji kingine.",
+  "buyerLink.another": "Tengeneza kingine",
+  "buyerLink.failed.title": "Hakuna kiungo kilichotengenezwa",
+  "buyerLink.failed.body": "Angalia mtandao wako, kisha ujaribu tena.",
+  "buyerLink.tooMany.title": "Umetengeneza viungo vingi vya kifurushi hiki",
+  "buyerLink.tooMany.body": "Ulivyotuma bado vinafanya kazi.",
+  "buyerLink.over.title": "Kifurushi hiki hakihitaji kiungo tena",
+  "buyerLink.over.body": "Kilikabidhiwa, kilirudi kwako au kilifutwa.",
   "label.title": "Lebo",
   "label.loading": "Tunapakia lebo…",
   "label.error.title": "Hatukuweza kupakia lebo hii",

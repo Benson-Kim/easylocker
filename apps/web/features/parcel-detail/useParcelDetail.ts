@@ -19,6 +19,8 @@ export type ParcelAction = "cancel" | "return";
 export interface ParcelLinks {
   another?: string;
   label?: string;
+  /** Where a link for the buyer is made. */
+  buyer?: string;
   problem?: string;
   /** Where a payment on delivery is answered. */
   payment?: string;

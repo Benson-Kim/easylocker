@@ -365,7 +365,7 @@ describe("the session", () => {
     open(createElement(OtherPage, { page: "notifications" }));
     expect(await screen.findByText("Notifications is not ready yet")).toBeTruthy();
     cleanup();
-    open(createElement(ParcelPage, { parcelId }));
+    open(createElement(ParcelPage, { parcelId, hasBuyerPages: true }));
     expect(await screen.findByText("Achieng Odhiambo")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Book another like this" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Report a problem" })).toBeNull();

@@ -196,6 +196,12 @@ export function createApiClient({ fetch: send, clock, shown }: ClientTools) {
     bookParcel: (body: Parcels.BookParcelsPost.RequestBody, key: string) =>
       write<Parcels.BookParcelsPost.ResponseBody>("POST", "/parcels", key, body),
 
+    makeBuyerLink: (parcelId: string, key: string) =>
+      write<Parcels.MakeALinkForTheBuyerParcelsParcelIdBuyerLinksPost.ResponseBody>(
+        "POST",
+        `/parcels/${id(parcelId)}/buyer-links`,
+        key,
+      ),
     keepPlace: (parcelId: string, key: string) =>
       write<Parcels.KeepPlaceParcelsParcelIdPlacePost.ResponseBody>(
         "POST",

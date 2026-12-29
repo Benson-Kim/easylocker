@@ -262,6 +262,38 @@ export const sellerEn = {
   "returns.toDo.RETURNING": "Be ready to receive it.",
   "returns.toDo.IN_CUSTODY": "Call support to get it back. We are keeping it safe.",
   "returns.toDo.RETURNED": "Nothing. It is back with you.",
+  "parcel.actions.buyerLink": "Send the buyer a link",
+  "parcel.noPicture":
+    "Do not send a picture of this page. With the parcel number and this phone number, others can open the parcel. Send the buyer a link.",
+  "buyerLink.title": "A link for the buyer",
+  "buyerLink.loading": "Loading the parcel…",
+  "buyerLink.error.title": "We could not load this parcel",
+  "buyerLink.back": "The parcel",
+  "buyerLink.offline": "A link can only be made with a network.",
+  "buyerLink.shows":
+    "The buyer sees where the parcel is, until when it can be collected and what is to be paid.",
+  "buyerLink.first":
+    "Only the first person who opens it can read that. Anyone after them sees only that there is a parcel.",
+  "buyerLink.digits":
+    "Nobody can change anything with the link alone. We ask for the last digits of the buyer’s phone first.",
+  "buyerLink.only.title": "Send it to the buyer only",
+  "buyerLink.only.body":
+    "Use the chat in which they ordered. Do not put it into a group or a status, or somebody else opens it first.",
+  "buyerLink.picture":
+    "Do not send pictures of our pages. A picture with the parcel number and the buyer’s phone lets others open the parcel. This page shows neither.",
+  "buyerLink.make": "Make the link",
+  "buyerLink.made": "Send this message yourself",
+  "buyerLink.message": "You can follow your parcel here: {link}",
+  "buyerLink.share": "Share",
+  "buyerLink.once":
+    "It works until {date}. We do not keep it: when you leave this page, you need another one.",
+  "buyerLink.another": "Make another link",
+  "buyerLink.failed.title": "No link was made",
+  "buyerLink.failed.body": "Check your network, then try again.",
+  "buyerLink.tooMany.title": "You made many links for this parcel",
+  "buyerLink.tooMany.body": "The ones you sent still work.",
+  "buyerLink.over.title": "This parcel needs no link any more",
+  "buyerLink.over.body": "It was handed over, came back to you or was cancelled.",
   "label.title": "Label",
   "label.loading": "Loading the label…",
   "label.error.title": "We could not load this label",

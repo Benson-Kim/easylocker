@@ -30,6 +30,7 @@ export function likeHref(parcelId: string): string {
   return `/book?${new URLSearchParams({ like: parcelId })}`;
 }
 
+export const buyerLinkHref = (parcelId: string) => `/parcels/${encodeURIComponent(parcelId)}/link`;
 export const labelHref = (parcelId: string) => `/parcels/${encodeURIComponent(parcelId)}/label`;
 
 const shown = (value: number, unitsPerOne: number) => String(value / unitsPerOne);

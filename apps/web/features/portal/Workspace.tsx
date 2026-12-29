@@ -18,6 +18,7 @@ import { noFilters } from "../parcels/model";
 import { recipientsAdapter } from "../recipients/adapter";
 import type { RecipientDone } from "../recipients/useRecipientList";
 import { labelAdapter } from "../label/adapter";
+import { buyerLinkAdapter } from "../buyer-link/adapter";
 import { organisationAdapter } from "../organisation/adapter";
 import { payOnDeliveryAdapter } from "../pay-on-delivery/adapter";
 import { registrationAdapter } from "../registration/adapter";
@@ -83,6 +84,7 @@ export function Workspace(props: WorkspaceProps) {
   const organisationDetails = useMemo(() => organisationAdapter(api), [api]);
   const returns = useMemo(() => returnsAdapter(api), [api]);
   const label = useMemo(() => labelAdapter(api), [api]);
+  const buyerLink = useMemo(() => buyerLinkAdapter(api), [api]);
   const registration = useMemo(() => registrationAdapter(api), [api]);
   const team = useMemo(() => teamAdapter(api, organisationId), [api, organisationId]);
   const account = useMemo(() => accountAdapter(api), [api]);
@@ -123,6 +125,7 @@ export function Workspace(props: WorkspaceProps) {
     onSignedOutEverywhere,
     tillHref: seesTill ? TILL_PATH : null,
     label,
+    buyerLink,
     registration,
     outbox,
     online,

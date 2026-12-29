@@ -5,6 +5,7 @@ import { casesScreen } from "./cases";
 import { draftsScreen } from "./drafts";
 import { firstHomeScreen } from "./firstHome";
 import { homeScreen } from "./home";
+import { buyerLinkScreen } from "./buyerLink";
 import { labelScreen } from "./label";
 import { notificationChoicesScreen } from "./notificationChoices";
 import { notificationsScreen } from "./notifications";
@@ -34,6 +35,7 @@ export const demoScreens = {
   C2: draftsScreen,
   C3: recipientsScreen,
   C4: labelScreen,
+  C4link: buyerLinkScreen,
   C5: returnsScreen,
   C6: casesScreen,
   C7: notificationsScreen,
@@ -73,6 +75,7 @@ const addresses: readonly (readonly [RegExp, Target])[] = [
   [/^\/parcels\/[^/]+$/, { id: "A3" }],
   [/^\/book$/, { id: "A4" }],
   [/^\/parcels\/[^/]+\/label$/, { id: "C4" }],
+  [/^\/parcels\/[^/]+\/link$/, { id: "C4link" }],
   [/^\/returns$/, { id: "C5" }],
   [/^\/registration$/, { id: "B1status" }],
   [/^\/sign-in$/, { id: "A1" }],

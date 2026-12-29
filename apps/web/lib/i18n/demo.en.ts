@@ -107,6 +107,7 @@ export const demoEn = {
   "demo.state.tooOld": "No answer, and too late to ask",
   "demo.state.deleteDraftAsk": "Before deleting",
   "demo.screen.C4": "C4 Label",
+  "demo.screen.C4link": "C4 Link for the buyer",
   "demo.screen.C5": "C5 Returns",
   "demo.state.withReasons": "With reasons and places (not sent yet)",
   "demo.state.gone": "Already collected",

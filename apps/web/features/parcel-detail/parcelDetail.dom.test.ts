@@ -180,6 +180,26 @@ describe("the parcel", () => {
     expect(screen.queryByRole("link", { name: "Print or share the label" })).toBeNull();
   });
 
+  test("a link for the buyer is offered until the parcel ended, and a picture is warned of", async () => {
+    const show = (status: string, links: { buyer?: string }) => {
+      port.load.mockResolvedValue(parcel({ status }));
+      const options = { port, parcelId: "p1", online: true, canKeepPlace: true, links };
+      showPage(createElement(ParcelDetail, options));
+      return screen.findByText("Achieng Odhiambo");
+    };
+    const offered = () => screen.queryByRole("link", { name: "Send the buyer a link" });
+    await show("IN_TRANSIT", { buyer: "/parcels/p1/link" });
+    expect(offered()?.getAttribute("href")).toBe("/parcels/p1/link");
+    expect(screen.getByText(/Do not send a picture of this page/)).toBeTruthy();
+    cleanup();
+    await show("DELIVERED", { buyer: "/parcels/p1/link" });
+    expect(offered()).toBeNull();
+    cleanup();
+    await show("IN_TRANSIT", {});
+    expect(offered()).toBeNull();
+    expect(screen.queryByText(/Do not send a picture/)).toBeNull();
+  });
+
   test("an address is written once, although the server also names it", async () => {
     const destination = {
       kind: "DOOR" as const,
