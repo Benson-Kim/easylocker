@@ -184,6 +184,10 @@ const backByOurWord = ({ handoffs }: ParcelDetails) => {
   return last !== undefined && last.isCorrection && last.to.kind === "SELLER";
 };
 
+const NOT_WAITING = new Set(["EXPIRED", "RETURNING"]);
+/** Its recipient can collect it no more, so the last day says nothing. */
+const goesBack = ({ status }: ParcelDetails) => NOT_WAITING.has(status) || hasEnded(status);
+
 const WITH_SELLER = new Set(["BOOKED", "READY"]);
 const isStillWithSeller = ({ status }: ParcelDetails) => WITH_SELLER.has(status);
 
@@ -215,7 +219,10 @@ export function parcelScreen(
     timeline: timelineOf(parcel, words, format),
     hasEarlierHandoffs: parcel.hasEarlierHandoffs,
     hasUnconfirmed: parcel.handoffs.some(({ isUnconfirmed }) => isUnconfirmed),
-    deadline: parcel.pickupDeadline ? moment(parcel.pickupDeadline, words, format) : null,
+    deadline:
+      parcel.pickupDeadline && !goesBack(parcel)
+        ? moment(parcel.pickupDeadline, words, format)
+        : null,
     failedAttempts:
       parcel.failedAttempts > 0
         ? words.plural("parcel.failedAttempts", parcel.failedAttempts)

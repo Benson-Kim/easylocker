@@ -149,6 +149,13 @@ describe("somebody says that what we wrote down is wrong", () => {
     expect(calls.settle.mock.calls[0]?.[0]).toMatchObject({ ruling: "noted" });
   });
 
+  test("a parcel that has ended leads to no page that refuses", async () => {
+    const parcel = { ...denied.parcel, status: "RETURNED" } as ProblemDetails["parcel"];
+    await open({ ...objected, parcel });
+    expect(await screen.findByText(/^Call whoever objects.*the parcel is missing/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Someone else has it" })).toBeNull();
+  });
+
   test("nobody who had a part in it decides", async () => {
     await open({ ...objected, wrote: { ...wrote, people: [{ id: ME, name: null }] } });
     expect(screen.getByText(/^You had a part in this/)).toBeTruthy();

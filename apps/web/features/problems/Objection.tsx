@@ -12,8 +12,10 @@ import { useStaff } from "../../components/staff/StaffContext";
 import { momentWords } from "../../components/staff/words";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import "../../lib/i18n/holders";
+import "../../lib/i18n/objection";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { approvalHref, correctHref, personHref } from "../../lib/navigation/staffPaths";
+import { hasEnded } from "../../lib/status/parcelStates";
 import { sideWords } from "../holders/model";
 import type { ProblemDetails, WhatWeWrote } from "./port";
 
@@ -82,7 +84,8 @@ function WhoSentItBack({ problem }: { problem: ProblemDetails }) {
 export function Objection({ problem }: { problem: ProblemDetails }) {
   const { t } = useLanguage();
   const { may } = useStaff();
-  const { objection, wrote, parcelId, settled } = problem;
+  const { objection, wrote, parcelId, parcel, settled } = problem;
+  const isOver = objection === "holder" && parcel !== null && hasEnded(parcel.status);
   if (!objection) return null;
   return (
     <>
@@ -100,9 +103,9 @@ export function Objection({ problem }: { problem: ProblemDetails }) {
           tone="attention"
           Icon={WarningOutlined}
           title={t("problem.objection.do")}
-          body={t(`problem.objection.${objection}.do`)}
+          body={t(isOver ? "problem.objection.holder.ended" : `problem.objection.${objection}.do`)}
           action={
-            objection === "holder" && parcelId && may("custody_exceptions.resolve") ? (
+            objection === "holder" && !isOver && parcelId && may("custody_exceptions.resolve") ? (
               <ButtonLink href={correctHref(parcelId)}>{t("holder.open")}</ButtonLink>
             ) : undefined
           }

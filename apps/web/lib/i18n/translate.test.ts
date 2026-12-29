@@ -15,6 +15,8 @@ import { holdersEn } from "./holders.en";
 import { holdersSw } from "./holders.sw";
 import { invitedEn } from "./invited.en";
 import { invitedSw } from "./invited.sw";
+import { objectionEn } from "./objection.en";
+import { objectionSw } from "./objection.sw";
 import { peopleEn } from "./people.en";
 import { peopleSw } from "./people.sw";
 import { placeWordsEn } from "./placeWords.en";
@@ -36,6 +38,7 @@ const en = {
   ...placeWordsEn,
   ...holdersEn,
   ...withMeEn,
+  ...objectionEn,
   ...correctionsEn,
   ...invitedEn,
   ...demoEn,
@@ -50,6 +53,7 @@ const sw = {
   ...placeWordsSw,
   ...holdersSw,
   ...withMeSw,
+  ...objectionSw,
   ...correctionsSw,
   ...invitedSw,
   ...demoSw,

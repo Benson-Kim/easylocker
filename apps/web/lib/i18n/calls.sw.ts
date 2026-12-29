@@ -32,28 +32,10 @@ export const callsSw: Record<keyof typeof callsEn, string> = {
   "problem.objection.holder.question": "Nani yuko sahihi?",
   "problem.objection.holder.help":
     "Wafanyakazi wetu wawili waliandika kwamba mtu huyu au duka hili lina kifurushi. Wao wanasema hawakuwahi kuwa nacho. Hakuna anayewatoza pesa kwa ajili yake hadi uangalie.",
-  "problem.objection.holder.wrote": "Wafanyakazi wetu wawili waliandika nini",
-  "problem.objection.holder.do":
-    "Mpigie anayepinga, kisha aliyekuwa nacho kabla. Kama rekodi si sahihi, andika ni nani hasa aliye nacho. Mwenzako lazima akubali hilo pia. Kisha funga hili kwa ulichogundua.",
   "problem.objection.seller.title": "Muuzaji anasema hakuomba hiki kirudishwe",
   "problem.objection.seller.question": "Kwa nini kilirudishwa?",
   "problem.objection.seller.help":
     "Mfanyakazi wetu mmoja alikirudisha kifurushi na kuandika kwamba muuzaji aliomba. Muuzaji anasema hakuna mtu wake aliyeomba.",
-  "problem.objection.seller.wrote": "Mfanyakazi wetu aliandika nini",
-  "problem.objection.seller.do":
-    "Muulize mwenzako ni nani aliyemwomba, na kwa njia gani. Kisha mpigie muuzaji kwa nambari tuliyo nayo. Kifurushi hakigeuki. Funga hili kwa ulichogundua, na lipeleke juu kama hakuna anayeweza kulieleza.",
-  "problem.objection.before": "Aliyekuwa nacho kabla",
-  "problem.objection.since": "Aliye nacho kwa neno letu",
-  "problem.objection.at": "Kilifika hapo",
-  "problem.objection.evidence": "Msingi wake",
-  "problem.objection.who": "Imeandikwa na kukubaliwa na",
-  "problem.objection.open": "Fungua walichokubali",
-  "problem.objection.unread":
-    "Hatukuweza kusoma kilichoandikwa. Fungua kifurushi, au onyesha ukurasa upya.",
-  "problem.objection.reason": "Sababu iliyotolewa",
-  "problem.objection.sentBy": "Kilirudishwa na",
-  "problem.objection.person": "Fungua mtu huyu",
-  "problem.objection.do": "La kufanya",
   "problem.objection.part": "Ulihusika na hili, kwa hiyo mtu mwingine lazima aliangalie.",
   "problem.unlike.to": "Marekebisho yanamtaja mwingine kuwa ndiye aliyekipokea",
   "problem.unlike.from": "Marekebisho yanasema mwingine ndiye aliyekuwa nacho",

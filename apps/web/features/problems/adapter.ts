@@ -1,7 +1,6 @@
 import { manyParcels, type Wait } from "../../lib/api/failure";
 import type { ApiClient } from "../../lib/api/client";
 import { type StaffApi, staffApi } from "../../lib/api/staffApi";
-import { ridersOf } from "../holders/riders";
 import { parcelDetails } from "../parcel-detail/adapter";
 import { needsTwoPeople } from "./model";
 import {
@@ -151,7 +150,10 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
     ].flatMap(({ kind, id }) => (kind === "RIDER" ? [id] : []));
     const riders = await beside(
       riderIds.length > 0,
-      () => ridersOf(api, reader.organisationId, signal),
+      async () => {
+        const { ridersOf } = await import("../holders/riders");
+        return ridersOf(api, reader.organisationId, signal);
+      },
       signal,
     );
     const people = [
