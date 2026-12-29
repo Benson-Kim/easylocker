@@ -174,6 +174,7 @@ export function RightParcel(props: {
   readonly onNotOrdered: () => void;
   readonly onDamaged: () => void;
   readonly onBack: () => void;
+  readonly children?: ReactNode;
 }) {
   const { t } = useText();
   const name = firstName(props.delivery.person) ?? t("door.theBuyer");
@@ -198,6 +199,7 @@ export function RightParcel(props: {
     >
       <Notice tone="done" icon="right" title={t("right.title")} isAnnounced />
       <BigFact label={t("scan.ending")} value={ending(props.delivery.number)} />
+      {props.children}
       <Notice
         tone={props.isSealed ? "attention" : "neutral"}
         icon={props.isSealed ? "lock" : "eye"}

@@ -10,6 +10,28 @@ import type { Collector, ShopProblem } from "../../work/shopPorts";
 import { type Delivery, ending } from "../handover";
 import { shelfWords } from "./counter";
 
+/** On every page where a parcel is first in the hand, because one that was scanned skips the shelf. */
+export function WhoElse(props: {
+  readonly named: Collector | null | undefined;
+  readonly onSomeoneElse: () => void;
+}) {
+  const { t } = useText();
+  return (
+    <>
+      {props.named && (
+        <Notice
+          tone="neutral"
+          icon="person"
+          title={t("out.named.fetch", { name: props.named.name })}
+        >
+          {t("out.named.fetch.line")}
+        </Notice>
+      )}
+      <Button kind="link" label={t("out.someoneElse")} onPress={props.onSomeoneElse} />
+    </>
+  );
+}
+
 export function FetchIt(props: {
   readonly title?: string;
   readonly delivery: Delivery;
@@ -55,19 +77,8 @@ export function FetchIt(props: {
         </Words>
       )}
       {props.pays && <Notice tone="attention" icon="wallet" title={t("door.payFirst")} />}
-      {props.named && (
-        <Notice
-          tone="neutral"
-          icon="person"
-          title={t("out.named.fetch", { name: props.named.name })}
-        >
-          {t("out.named.fetch.line")}
-        </Notice>
-      )}
       <Words>{t("out.hand")}</Words>
-      {props.onSomeoneElse && (
-        <Button kind="link" label={t("out.someoneElse")} onPress={props.onSomeoneElse} />
-      )}
+      {props.onSomeoneElse && <WhoElse named={props.named} onSomeoneElse={props.onSomeoneElse} />}
     </Screen>
   );
 }
