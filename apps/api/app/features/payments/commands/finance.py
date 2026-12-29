@@ -7,9 +7,9 @@ from app.features.payments.domain.charging import transfer_for
 from app.features.payments.domain.errors import NothingHeldError, PaymentError
 from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.payment import Payment
-from app.features.payments.domain.terms import PaymentSubject, SubjectKind
+from app.features.payments.domain.terms import Direction, PaymentSubject, SubjectKind
 from app.features.payments.policy import PaymentPolicy
-from app.features.payments.ports import Cases, Payments, ReceivedMoney
+from app.features.payments.ports import Cases, Payments, ReceivedMoney, RefundOrders
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import RequestContext
 from app.shared.uninvolved import Uninvolved
@@ -27,6 +27,7 @@ class FinanceDesk:
         payments: Payments,
         received: ReceivedMoney,
         cases: Cases,
+        orders: RefundOrders,
         audit: AuditTrail,
         uninvolved: Uninvolved,
     ) -> None:
@@ -36,6 +37,7 @@ class FinanceDesk:
         self._payments = payments
         self._received = received
         self._cases = cases
+        self._orders = orders
         self._audit = audit
         self._uninvolved = uninvolved
 
@@ -49,7 +51,8 @@ class FinanceDesk:
         money = self._received.lock(received_id)
         if money is None:
             raise refusals.not_found()
-        if money.payment_id is not None or money.ended_at is not None:
+        is_taken = money.payment_id is not None or money.ended_at is not None
+        if is_taken or self._orders.is_returning(received_id):
             raise refusals.has_an_owner()
         if money.listed_at is None:
             raise refusals.not_listed_yet()
@@ -93,7 +96,9 @@ class FinanceDesk:
         if payment_id is None:
             raise refusals.not_found()
         held = self._held(self._payments.subject_of(payment_id))
-        payment = next(one for one in held.payments if one.id == payment_id)
+        payment = held.find(payment_id)
+        if payment is None or payment.terms.direction is Direction.OUT:
+            raise refusals.nothing_to_ask()
         return held, payment
 
     def _held(self, subject: PaymentSubject | None) -> HeldBill:

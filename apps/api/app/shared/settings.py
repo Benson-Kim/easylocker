@@ -74,6 +74,10 @@ class PaymentSettings(DatabaseSettings):
     mpesa_consumer_key: SecretStr | None = None
     mpesa_consumer_secret: SecretStr | None = None
     mpesa_passkey: SecretStr | None = None
+    mpesa_initiator: str | None = Field(default=None, max_length=100)
+    mpesa_security_credential: SecretStr | None = Field(
+        default=None, description="With the initiator, for refunds. Without them people do those."
+    )
 
     @field_validator("payment_reports_from", mode="before")
     @classmethod

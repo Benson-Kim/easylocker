@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from uuid import UUID
 
 from app.features.payments.domain.bill import BillStatus, FeeBill
 from app.features.payments.domain.charging import flag_double_payments
@@ -10,7 +11,7 @@ from app.features.payments.domain.events import (
     StatusQueryDue,
 )
 from app.features.payments.domain.payment import Payment, PaymentStatus
-from app.features.payments.domain.terms import PaymentSubject, SubjectKind
+from app.features.payments.domain.terms import Direction, PaymentSubject, SubjectKind
 from app.features.payments.events import FEE_SETTLED, QUERY_DUE
 from app.features.payments.ports import Bills, Cases, Payments
 from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
@@ -19,6 +20,15 @@ from app.shared.scope import Scope
 
 ANSWERED_BY_NOW = (FinanceCaseReason.UNRESOLVED, FinanceCaseReason.CONTRADICTED)
 """Cases that end by themselves once the provider has said how it ended."""
+
+
+GONE_WITH_THE_MONEY = (
+    FinanceCaseReason.AMOUNT_NOT_CONFIRMED,
+    FinanceCaseReason.PAID_AFTER_CLOSING,
+    FinanceCaseReason.PAID_TWICE,
+    FinanceCaseReason.PAID_FOR_NOTHING,
+)
+"""Cases about money that somebody has to give back or use."""
 
 
 class HeldBill:
@@ -42,13 +52,26 @@ class HeldBill:
         self._outbox = outbox
         self._audit = audit
         self.bill = bill
-        self.payments: list[Payment] = list(
-            payments.of(PaymentSubject(SubjectKind.FEE_BILL, bill.id))
-        )
+        everything = payments.of(PaymentSubject(SubjectKind.FEE_BILL, bill.id))
+        self.payments = [one for one in everything if one.terms.direction is Direction.IN]
+        self.refunds = [one for one in everything if one.terms.direction is Direction.OUT]
+
+    def find(self, payment_id: UUID | None) -> Payment | None:
+        """A payment or a refund."""
+        both = [*self.payments, *self.refunds]
+        return next((one for one in both if one.id == payment_id), None)
 
     def add(self, payment: Payment) -> None:
         self._payments.add(payment, self.bill.seller_id)
         self.payments.append(payment)
+
+    def add_refund(self, refund: Payment, original: Payment) -> None:
+        """The amount counts as gone from now on."""
+        held = original.refunds[refund.id].returns_held_money
+        self._payments.add(refund, self.bill.seller_id, returns_held_money=held)
+        self.refunds.append(refund)
+        self._payments.save(original)
+        self._note("payment.refund_begun", refund, original_id=str(original.id))
 
     def saved(self, payment: Payment, events: Sequence[PaymentDomainEvent]) -> None:
         """Stores the payment and does what follows from the events."""
@@ -91,6 +114,9 @@ class HeldBill:
     def _settled(self, payment: Payment) -> None:
         self._cases.close(payment.id, ANSWERED_BY_NOW, self._context.now())
         self._note("payment.settled", payment, because=_name(payment.failed_because))
+        if payment.terms.direction is Direction.OUT:
+            self._refund_settled(payment)
+            return
         if payment.status is not PaymentStatus.PAID:
             return
         if self.bill.status is BillStatus.PAID:
@@ -106,6 +132,19 @@ class HeldBill:
                 )
         else:
             self._raise(payment, payment.note_paid_for_nothing())
+
+    def _refund_settled(self, refund: Payment) -> None:
+        original = self.find(refund.terms.refund_of)
+        if original is None:
+            return
+        events = original.note_refund(refund).events
+        self._raise(original, events)
+        is_gone = (
+            original.status is PaymentStatus.REFUNDED
+            or original.refunds[refund.id].returns_held_money
+        )
+        if refund.status is PaymentStatus.PAID and is_gone:
+            self._cases.close(original.id, GONE_WITH_THE_MONEY, self._context.now())
 
     def _flag_doubles(self) -> None:
         by_id = {payment.id: payment for payment in self.payments}

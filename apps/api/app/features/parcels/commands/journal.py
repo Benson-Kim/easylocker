@@ -6,6 +6,7 @@ from app.features.parcels.domain.events import (
     ParcelCancelled,
     ParcelDisputed,
     ParcelEvent,
+    ParcelRefusedBeforeDispatch,
     RecipientRefusedParcel,
 )
 from app.features.parcels.domain.parcel import Parcel
@@ -22,6 +23,7 @@ from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject, Topic
 ANNOUNCED: Mapping[type[ParcelEvent], Topic] = MappingProxyType(
     {
         ParcelCancelled: PARCEL_CANCELLED,
+        ParcelRefusedBeforeDispatch: PARCEL_CANCELLED,
         RecipientRefusedParcel: PARCEL_REFUSED,
         ParcelDisputed: PARCEL_DISPUTED,
     }

@@ -511,7 +511,7 @@ def test_a_parcel_that_was_cancelled_drops_out(till, seller, book, query) -> Non
     assert till.bill(seller, new["id"])["state"] == "paid"
 
 
-def test_money_for_a_parcel_that_was_cancelled_meanwhile_is_a_case(
+def test_money_for_a_parcel_that_was_cancelled_meanwhile_goes_back(
     till, seller, book, query
 ) -> None:
     kept, dropped = book(), book()
@@ -521,7 +521,9 @@ def test_money_for_a_parcel_that_was_cancelled_meanwhile_is_a_case(
     done(seller.send("POST", f"/parcels/{dropped}/cancel", cancel))
     till.pass_time(3)
     assert sorted(query(STATUS)) == [("CANCELLED",), ("READY",)]
-    assert query(CASES) == [("paid_for_nothing",)]
+    assert query(CASES) == []
+    refunds = query("SELECT reason, way, standing, amount::text, parcel_id::text FROM refund_order")
+    assert refunds == [("cancelled", "by_hand", "due", PRICE, dropped)]
 
 
 def test_money_for_a_bill_that_was_given_up(till, seller, book, query) -> None:

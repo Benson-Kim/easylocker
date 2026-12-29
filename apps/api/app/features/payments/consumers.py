@@ -2,13 +2,22 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from app.features.payments.events import FEE_SETTLED, PROMPT_DUE, QUERY_DUE, SWEEP_DUE
+from app.features.parcels.events import PARCEL_CANCELLED
+from app.features.payments.events import (
+    FEE_SETTLED,
+    PROMPT_DUE,
+    QUERY_DUE,
+    REFUND_DUE,
+    SWEEP_DUE,
+)
 from app.features.payments.ports import PaymentProvider
 from app.features.payments.wiring import (
     ConfirmFee,
     ask_provider,
     fee_settled,
+    refund_cancelled,
     send_prompt,
+    send_refund,
     sweep_list,
 )
 from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
@@ -30,7 +39,14 @@ def payment_consumers(
     def settled(message: Message, work: Work) -> None:
         payment_id = UUID(message.payload["payment_id"])
         with work.unit_of_work() as uow:
-            fee_settled(uow, _subject(message), payment_id, confirm)
+            fee_settled(uow, _subject(message), payment_id, confirm, can_send=provider().can_refund)
+
+    def cancelled(message: Message, work: Work) -> None:
+        with work.unit_of_work() as uow:
+            refund_cancelled(uow, _subject(message), can_send=provider().can_refund)
+
+    def refund(message: Message, work: Work) -> None:
+        send_refund(work, provider(), _subject(message))
 
     def sweep(message: Message, work: Work) -> None:
         since = datetime.fromisoformat(message.payload["since"])
@@ -62,7 +78,16 @@ def payment_consumers(
             timeout=FOR_ONE_PAYMENT,
             prepare=provider,
         ),
-        Consumer("payments.fee_settled", (FEE_SETTLED,), settled),
+        Consumer(
+            "payments.refund",
+            (REFUND_DUE,),
+            refund,
+            lane=Lane.PAYMENT,
+            timeout=FOR_ONE_PAYMENT,
+            prepare=provider,
+        ),
+        Consumer("payments.fee_settled", (FEE_SETTLED,), settled, prepare=provider),
+        Consumer("payments.refund_cancelled", (PARCEL_CANCELLED,), cancelled, prepare=provider),
     ]
 
 

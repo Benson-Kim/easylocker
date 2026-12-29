@@ -54,6 +54,12 @@ def provider_from(
             consumer_secret=_secret(settings.mpesa_consumer_secret),
             passkey=_secret(settings.mpesa_passkey),
             report_url=_report_url(settings),
+            initiator=settings.mpesa_initiator,
+            security_credential=(
+                _secret(settings.mpesa_security_credential)
+                if settings.mpesa_security_credential
+                else None
+            ),
         ),
         clock,
     )

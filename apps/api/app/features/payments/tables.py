@@ -1,3 +1,4 @@
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -11,17 +12,19 @@ from sqlalchemy import (
     Numeric,
     Text,
     UniqueConstraint,
+    select,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.features.payments.domain.bill import BillStatus, TakenAs
 from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.evidence import Evidence
 from app.features.payments.domain.money import Money
-from app.features.payments.domain.payment import Payment, PaymentStatus
+from app.features.payments.domain.payment import Payment, PaymentStatus, RefundLine
 from app.features.payments.domain.provider import Because, Verdict
+from app.features.payments.domain.refund import RefundOrder, RefundReason, RefundStanding, RefundWay
 from app.features.payments.domain.terms import (
     Direction,
     PaymentKind,
@@ -31,7 +34,8 @@ from app.features.payments.domain.terms import (
     SubjectKind,
 )
 from app.shared.database import APPEND_ONLY, Base, Created, Identified, Updated, one_of
-from app.shared.tenancy import OrganisationOwned
+from app.shared.scope import Scope
+from app.shared.tenancy import OrganisationOwned, within
 from app.shared.versioning import Versioned
 
 AMOUNT = Numeric(12, 2)
@@ -153,6 +157,7 @@ class PaymentRow(Identified, Versioned, OrganisationOwned, Updated, Base):
             postgresql_where=text("confirmed_receipt IS NOT NULL"),
         ),
         Index(None, "subject_kind", "subject_id"),
+        Index(None, "refund_of_id"),
         Index("ix_payment_query_due", "next_query_at", postgresql_where=text("query_due")),
         Index("ix_payment_open", "created_at", "id", postgresql_where=text(OPEN)),
     )
@@ -192,6 +197,8 @@ class PaymentRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     queries_asked: Mapped[int]
     next_query_at: Mapped[datetime | None]
     cases_raised: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    returns_held_money: Mapped[bool]
+    """Of a refund: what goes back never paid the bill."""
 
 
 class PaymentQueryRow(Identified, Updated, Base):
@@ -289,6 +296,59 @@ class ProviderSweepRow(Identified, Updated, Base):
     new_lines: Mapped[int | None]
 
 
+class RefundOrderRow(Identified, Updated, Base):
+    """Who wanted money to go back and who agreed. For a payment it has the id of the refund's own
+    row in `payment`."""
+
+    __tablename__ = "refund_order"
+    __table_args__ = (
+        one_of("reason", *(reason.value for reason in RefundReason), name="reason"),
+        one_of("way", *(way.value for way in RefundWay), name="way"),
+        one_of("standing", *(standing.value for standing in RefundStanding), name="standing"),
+        CheckConstraint("amount > 0", name="amount"),
+        CheckConstraint("num_nonnulls(payment_id, received_money_id) = 1", name="of_one_thing"),
+        CheckConstraint("asked_by_id <> decided_by_id OR standing = 'declined'", name="two_people"),
+        CheckConstraint("(standing = 'done') = (receipt IS NOT NULL)", name="done_with_a_receipt"),
+        CheckConstraint(
+            "asked_by_id IS NOT NULL OR reason = 'cancelled'", name="the_system_returns_cancelled"
+        ),
+        Index(None, "payment_id"),
+        Index(None, "parcel_id"),
+        Index(
+            "uq_refund_order_received_money",
+            "received_money_id",
+            unique=True,
+            postgresql_where=text(
+                "received_money_id IS NOT NULL AND standing NOT IN ('declined', 'failed')"
+            ),
+        ),
+        Index(
+            "uq_refund_order_receipt",
+            "receipt",
+            unique=True,
+            postgresql_where=text("receipt IS NOT NULL"),
+        ),
+        Index(
+            "ix_refund_order_open", "created_at", "id", postgresql_where=text("ended_at IS NULL")
+        ),
+    )
+
+    payment_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment.id"))
+    received_money_id: Mapped[UUID | None] = mapped_column(ForeignKey("received_money.id"))
+    parcel_id: Mapped[UUID | None] = mapped_column(ForeignKey("parcel.id"))
+    amount: Mapped[Decimal] = mapped_column(AMOUNT)
+    currency: Mapped[str] = mapped_column(CHAR(3))
+    reason: Mapped[str] = mapped_column(Text)
+    way: Mapped[str] = mapped_column(Text)
+    standing: Mapped[str] = mapped_column(Text)
+    asked_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    decided_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    decided_at: Mapped[datetime | None]
+    returned_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    receipt: Mapped[str | None] = mapped_column(Text)
+    ended_at: Mapped[datetime | None]
+
+
 class FinanceCaseRow(Identified, Updated, Base):
     """Something about a payment that a person of finance has to settle by `due_at`."""
 
@@ -372,6 +432,7 @@ def payment_of(
     row: PaymentRow,
     asked: frozenset[UUID] = frozenset(),
     heard: frozenset[str] = frozenset(),
+    refunds: Sequence[PaymentRow] = (),
 ) -> Payment:
     """Without what was asked and heard it is good for reading only."""
     return Payment(
@@ -399,4 +460,42 @@ def payment_of(
         open_query_ids=asked,
         seen_event_ids=heard,
         cases_raised=frozenset(FinanceCaseReason(reason) for reason in row.cases_raised),
+        refunds={refund.id: _refund_line(refund) for refund in refunds},
+    )
+
+
+def _refund_line(row: PaymentRow) -> RefundLine:
+    refund = payment_of(row)
+    return RefundLine(
+        row.idempotency_key, refund.terms.money, refund.as_refund_state(), row.returns_held_money
+    )
+
+
+def refunds_of(session: Session, payment_ids: Collection[UUID]) -> Mapping[UUID, list[PaymentRow]]:
+    row = PaymentRow
+    statement = select(row).where(row.refund_of_id.in_(payment_ids)).order_by(row.created_at)
+    found: dict[UUID, list[PaymentRow]] = {}
+    for refund in session.scalars(within(statement, row, Scope.all_organisations())):
+        if refund.refund_of_id is not None:
+            found.setdefault(refund.refund_of_id, []).append(refund)
+    return found
+
+
+def order_of(row: RefundOrderRow) -> RefundOrder:
+    return RefundOrder(
+        id=row.id,
+        money=Money(row.amount, row.currency),
+        reason=RefundReason(row.reason),
+        way=RefundWay(row.way),
+        created_at=row.created_at,
+        payment_id=row.payment_id,
+        received_id=row.received_money_id,
+        parcel_id=row.parcel_id,
+        asked_by=row.asked_by_id,
+        standing=RefundStanding(row.standing),
+        decided_by=row.decided_by_id,
+        decided_at=row.decided_at,
+        returned_by=row.returned_by_id,
+        receipt=row.receipt,
+        ended_at=row.ended_at,
     )

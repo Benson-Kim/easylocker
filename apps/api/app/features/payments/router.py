@@ -1,4 +1,5 @@
 import hmac
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from decimal import Decimal
 from functools import partial
@@ -10,23 +11,31 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.features.payments.domain.bill import MOST_LINES
 from app.features.payments.domain.events import FinanceCaseReason
+from app.features.payments.domain.money import Money
 from app.features.payments.domain.progress import BillState
 from app.features.payments.domain.provider import Because
+from app.features.payments.domain.refund import RefundReason, RefundStanding, RefundWay
 from app.features.payments.domain.terms import PaymentMethod
-from app.features.payments.queries import NextStep
+from app.features.payments.queries import NextStep, RefundStep
 from app.features.payments.wiring import (
     AskForFees,
+    GiveBackForParcel,
     PaymentDesk,
     PaymentProvider,
+    RefundDesk,
+    Returned,
     UnreadableReport,
     asking_for_fees,
     fee_queries,
     finance_desk,
     finance_queries,
     hear_prompt,
+    hear_refund,
     hear_transfer,
     prompt_throttle,
+    refund_desk,
     show_nobodys_money,
+    show_payer,
 )
 from app.shared.access import Permission
 from app.shared.errors import NotFound, TooLarge, Unavailable, ValidationFailed
@@ -122,6 +131,16 @@ class PayByHand(BaseModel):
     amount: Decimal = Field(description="Exactly this. Another amount goes to a person first.")
 
 
+class GivenBackItem(BaseModel):
+    """Money that goes back to the number that paid."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    amount: Decimal
+    at: datetime | None = Field(description="Null as long as it is on its way.")
+    receipt: str | None
+
+
 class BillItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -145,6 +164,7 @@ class BillItem(BaseModel):
     paid_at: datetime | None
     created_at: datetime
     parcels: list[ParcelOnBill]
+    given_back: list[GivenBackItem]
 
 
 class BillView(BillItem, ReadView):
@@ -303,7 +323,7 @@ def reporting_provider(
     include_in_schema=False,
 )
 def take_report(
-    kind: Literal["prompt", "transfer"],
+    kind: Literal["prompt", "transfer", "refund"],
     intake: Annotated[EventIntake, Depends(event_intake_from(reporting_provider))],
     desk: Desk,
     body: RawBody,
@@ -314,6 +334,8 @@ def take_report(
     try:
         if kind == "prompt":
             intake.apply(partial(hear_prompt, event=provider.read_prompt_report(body)))
+        elif kind == "refund":
+            intake.apply(partial(hear_refund, event=provider.read_refund_report(body)))
         else:
             intake.apply(partial(hear_transfer, transfer=provider.read_transfer_report(body)))
     except UnreadableReport:
@@ -391,6 +413,8 @@ class FinanceSummaryView(ReadView):
     late_cases: int
     nobodys_count: int
     nobodys_total: Decimal
+    open_refunds: int
+    late_refunds: int
     list_known_until: datetime | None = Field(
         description="How far we read M-Pesa's own list. When it stands still, money can have come"
         " that nobody knows of."
@@ -492,3 +516,186 @@ def accept_late_money(case_id: UUID, writes: SignedInWrites) -> Any:
     return writes.run(
         accept, permit=lambda uow: finance_desk(uow, writes.is_own).permit(), view=Settled
     )
+
+
+class RefundItem(BaseModel):
+    """`by_hand`: a person returns it in M-Pesa's own portal, by the receipt in `paid_receipt`, and
+    then records the receipt of that. `provider`: M-Pesa was asked for it and answers by itself."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    reason: RefundReason
+    way: RefundWay
+    standing: RefundStanding
+    amount: Decimal
+    currency: str
+    created_at: datetime
+    due_at: datetime
+    is_late: bool
+    ended_at: datetime | None
+    asked_by_id: UUID | None = Field(description="Null when the system asked.")
+    asked_by_name: str | None
+    decided_by_id: UUID | None
+    decided_by_name: str | None
+    seller_id: UUID | None
+    bill_id: UUID | None
+    parcel_id: UUID | None
+    tracking_number: str | None
+    paid_amount: Decimal = Field(description="The whole payment, which can be more than `amount`.")
+    paid_receipt: str | None
+    receipt: str | None
+    steps: list[RefundStep]
+
+
+class RefundPage(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[RefundItem]
+    next_cursor: str | None
+
+
+class PayerView(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    refund_id: UUID
+    phone: str | None = Field(
+        description="The number that paid. Null for a payment by hand: M-Pesa tells us only a part"
+        " of it, so that one can only be reversed."
+    )
+
+
+class RefundAsked(BaseModel):
+    """Load the list again for how it stands."""
+
+    id: UUID
+    standing: RefundStanding
+
+
+@finance_router.get(
+    "/refunds", response_model=RefundPage, dependencies=[requires(Permission.PAYMENTS_READ)]
+)
+def list_refunds(reads: SignedInReads, paging: Paging, is_open: bool = True) -> Any:
+    """Money that goes back, the oldest first. Closed ones have the newest first."""
+    now, actor = reads.context.now(), reads.context.actor
+    return reads.run(
+        lambda session: finance_queries(session, now).refunds(
+            actor, paging, reads.names_of, is_open=is_open
+        ),
+        view=RefundPage,
+    )
+
+
+@finance_router.get(
+    "/refunds/{refund_id}/payer",
+    response_model=PayerView,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def show_the_payer(refund_id: UUID, reads: SignedInReads) -> Any:
+    """For a refund that cannot be a reversal. It goes to this number and to no other. Reading it
+    leaves a record."""
+    return reads.run_recorded(lambda uow: show_payer(uow, refund_id), view=PayerView)
+
+
+def _asks(writes: SignedInWrites, desk: PaymentDesk, ask: Callable[[RefundDesk], Any]) -> Any:
+    def run(uow: UnitOfWork) -> Any:
+        order = ask(refund_desk(uow, desk, writes.is_own))
+        return {"id": order.id, "standing": order.standing}
+
+    return writes.run(
+        run,
+        permit=lambda uow: refund_desk(uow, desk, writes.is_own).permit(),
+        view=RefundAsked,
+        status_code=201,
+    )
+
+
+def _does(
+    writes: SignedInWrites, desk: PaymentDesk, refund_id: UUID, do: Callable[[RefundDesk], None]
+) -> Any:
+    def run(uow: UnitOfWork) -> Any:
+        do(refund_desk(uow, desk, writes.is_own))
+        return {"id": refund_id}
+
+    return writes.run(
+        run, permit=lambda uow: refund_desk(uow, desk, writes.is_own).permit(), view=Settled
+    )
+
+
+@finance_router.post(
+    "/cases/{case_id}/give-back",
+    status_code=201,
+    response_model=RefundAsked,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def give_back_for_case(case_id: UUID, writes: SignedInWrites, desk: Desk) -> Any:
+    """All of a payment that is of no use: it came twice, too late, or as another amount."""
+    return _asks(writes, desk, lambda refunds: refunds.for_case(case_id))
+
+
+@finance_router.post(
+    "/received/{received_id}/give-back",
+    status_code=201,
+    response_model=RefundAsked,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def give_back_received(received_id: UUID, writes: SignedInWrites, desk: Desk) -> Any:
+    """Money that fits no bill. Only once M-Pesa's own list has it."""
+    return _asks(writes, desk, lambda refunds: refunds.for_received(received_id))
+
+
+class GiveBack(RequestModel):
+    amount: Decimal = Field(max_digits=12, decimal_places=2, gt=0)
+    currency: str = Field(default="KES", pattern=r"^[A-Z]{3}$")
+
+
+@finance_router.post(
+    "/parcels/{parcel_id}/give-back",
+    status_code=201,
+    response_model=RefundAsked,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def give_back_for_parcel(
+    parcel_id: UUID, body: GiveBack, writes: SignedInWrites, desk: Desk
+) -> Any:
+    """Our service failed after the parcel had left. All or a part of what was paid for it.
+    `cancel_it_first`: it has not left, and cancelling returns the money by itself."""
+    wanted = GiveBackForParcel(parcel_id, Money(body.amount, body.currency))
+    return _asks(writes, desk, lambda refunds: refunds.for_parcel(wanted))
+
+
+@finance_router.post(
+    "/refunds/{refund_id}/approve",
+    response_model=Settled,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def approve_refund(refund_id: UUID, writes: SignedInWrites, desk: Desk) -> Any:
+    """By somebody else than the one who asked."""
+    return _does(writes, desk, refund_id, lambda refunds: refunds.approve(refund_id))
+
+
+@finance_router.post(
+    "/refunds/{refund_id}/decline",
+    response_model=Settled,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def decline_refund(refund_id: UUID, writes: SignedInWrites, desk: Desk) -> Any:
+    return _does(writes, desk, refund_id, lambda refunds: refunds.decline(refund_id))
+
+
+class RecordReturn(RequestModel):
+    receipt: str = Field(
+        pattern=r"^[A-Z0-9]{8,14}$",
+        description="The receipt that M-Pesa made for the return, not the one of the payment.",
+    )
+
+
+@finance_router.post(
+    "/refunds/{refund_id}/returned",
+    response_model=Settled,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def record_return(refund_id: UUID, body: RecordReturn, writes: SignedInWrites, desk: Desk) -> Any:
+    """Somebody returned it in M-Pesa's portal."""
+    done = Returned(refund_id, body.receipt)
+    return _does(writes, desk, refund_id, lambda refunds: refunds.returned(done))

@@ -109,6 +109,31 @@ export type ReplaceReason =
   | "not_working";
 
 /**
+ * RefundWay
+ * `by_hand`: a person returns it in the provider's own portal and writes down the receipt.
+ */
+export type RefundWay = "provider" | "by_hand";
+
+/** RefundStep */
+export type RefundStep = "approve" | "decline" | "record";
+
+/** RefundStanding */
+export type RefundStanding =
+  | "waits_for_second"
+  | "due"
+  | "done"
+  | "declined"
+  | "failed";
+
+/** RefundReason */
+export type RefundReason =
+  | "cancelled"
+  | "paid_twice"
+  | "came_for_nothing"
+  | "fits_no_bill"
+  | "service_failed";
+
+/**
  * Permission
  * Everything a person can be allowed to do. A feature adds its own here, and identity says
  * which roles hold it. Clients receive these values and build their menus from them.
@@ -210,9 +235,13 @@ export type NotOffered =
 
 /**
  * NextStep
- * What finance can do about a case, besides giving money back.
+ * What finance can do about a case.
  */
-export type NextStep = "ask_again" | "accept";
+export type NextStep =
+  | "ask_again"
+  | "accept"
+  | "give_back"
+  | "look_in_the_portal";
 
 /** MemberStatus */
 export type MemberStatus = "invited" | "active" | "removed";
@@ -845,6 +874,8 @@ export interface BillItem {
   created_at: string;
   /** Currency */
   currency: string;
+  /** Given Back */
+  given_back: GivenBackItem[];
   /**
    * Id
    * @format uuid
@@ -905,6 +936,8 @@ export interface BillView {
   created_at: string;
   /** Currency */
   currency: string;
+  /** Given Back */
+  given_back: GivenBackItem[];
   /**
    * Id
    * @format uuid
@@ -2054,6 +2087,8 @@ export interface FinanceSummaryView {
   as_of: string;
   /** Late Cases */
   late_cases: number;
+  /** Late Refunds */
+  late_refunds: number;
   /**
    * List Has A Gap
    * Some of the list was never read. Compare with the statement in the portal.
@@ -2070,6 +2105,8 @@ export interface FinanceSummaryView {
   nobodys_total: string;
   /** Open Cases */
   open_cases: number;
+  /** Open Refunds */
+  open_refunds: number;
 }
 
 /** GapClosed */
@@ -2088,6 +2125,34 @@ export interface GapClosed {
   first_missing: number;
   /** Last Missing */
   last_missing: number;
+}
+
+/** GiveBack */
+export interface GiveBack {
+  /** Amount */
+  amount: number | string;
+  /**
+   * Currency
+   * @default "KES"
+   * @pattern ^[A-Z]{3}$
+   */
+  currency?: string;
+}
+
+/**
+ * GivenBackItem
+ * Money that goes back to the number that paid.
+ */
+export interface GivenBackItem {
+  /** Amount */
+  amount: string;
+  /**
+   * At
+   * Null as long as it is on its way.
+   */
+  at: string | null;
+  /** Receipt */
+  receipt: string | null;
 }
 
 /**
@@ -3632,6 +3697,25 @@ export interface PayeeShown {
   registered_name: string | null;
 }
 
+/** PayerView */
+export interface PayerView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Phone
+   * The number that paid. Null for a payment by hand: M-Pesa tells us only a part of it, so that one can only be reversed.
+   */
+  phone: string | null;
+  /**
+   * Refund Id
+   * @format uuid
+   */
+  refund_id: string;
+}
+
 /**
  * PaymentAnswered
  * Kept whole for a repeat, so it has nothing personal in it.
@@ -4624,6 +4708,107 @@ export interface RecipientView {
   phone: string;
   /** Version */
   version: number;
+}
+
+/** RecordReturn */
+export interface RecordReturn {
+  /**
+   * Receipt
+   * The receipt that M-Pesa made for the return, not the one of the payment.
+   * @pattern ^[A-Z0-9]{8,14}$
+   */
+  receipt: string;
+}
+
+/**
+ * RefundAsked
+ * Load the list again for how it stands.
+ */
+export interface RefundAsked {
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  standing: RefundStanding;
+}
+
+/**
+ * RefundItem
+ * `by_hand`: a person returns it in M-Pesa's own portal, by the receipt in `paid_receipt`, and
+ * then records the receipt of that. `provider`: M-Pesa was asked for it and answers by itself.
+ */
+export interface RefundItem {
+  /** Amount */
+  amount: string;
+  /**
+   * Asked By Id
+   * Null when the system asked.
+   */
+  asked_by_id: string | null;
+  /** Asked By Name */
+  asked_by_name: string | null;
+  /** Bill Id */
+  bill_id: string | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /** Decided By Id */
+  decided_by_id: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
+  /**
+   * Due At
+   * @format date-time
+   */
+  due_at: string;
+  /** Ended At */
+  ended_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Is Late */
+  is_late: boolean;
+  /**
+   * Paid Amount
+   * The whole payment, which can be more than `amount`.
+   */
+  paid_amount: string;
+  /** Paid Receipt */
+  paid_receipt: string | null;
+  /** Parcel Id */
+  parcel_id: string | null;
+  reason: RefundReason;
+  /** Receipt */
+  receipt: string | null;
+  /** Seller Id */
+  seller_id: string | null;
+  standing: RefundStanding;
+  /** Steps */
+  steps: RefundStep[];
+  /** Tracking Number */
+  tracking_number: string | null;
+  /** `by_hand`: a person returns it in the provider's own portal and writes down the receipt. */
+  way: RefundWay;
+}
+
+/** RefundPage */
+export interface RefundPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: RefundItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
 }
 
 /**
@@ -7928,6 +8113,76 @@ export namespace Finance {
   }
 
   /**
+   * @description All of a payment that is of no use: it came twice, too late, or as another amount.
+   * @tags finance
+   * @name GiveBackForCaseFinanceCasesCaseIdGiveBackPost
+   * @summary Give Back For Case
+   * @request POST:/finance/cases/{case_id}/give-back
+   * @secure
+   */
+  export namespace GiveBackForCaseFinanceCasesCaseIdGiveBackPost {
+    export type RequestParams = {
+      /**
+       * Case Id
+       * @format uuid
+       */
+      caseId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = RefundAsked;
+  }
+
+  /**
+   * @description Our service failed after the parcel had left. All or a part of what was paid for it. `cancel_it_first`: it has not left, and cancelling returns the money by itself.
+   * @tags finance
+   * @name GiveBackForParcelFinanceParcelsParcelIdGiveBackPost
+   * @summary Give Back For Parcel
+   * @request POST:/finance/parcels/{parcel_id}/give-back
+   * @secure
+   */
+  export namespace GiveBackForParcelFinanceParcelsParcelIdGiveBackPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = GiveBack;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = RefundAsked;
+  }
+
+  /**
    * @description Money that came in and names no bill. Reading it leaves a record.
    * @tags finance
    * @name ListNobodysMoneyFinanceReceivedGet
@@ -7977,6 +8232,211 @@ export namespace Finance {
     };
     export type RequestQuery = {};
     export type RequestBody = AssignMoney;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = Settled;
+  }
+
+  /**
+   * @description Money that fits no bill. Only once M-Pesa's own list has it.
+   * @tags finance
+   * @name GiveBackReceivedFinanceReceivedReceivedIdGiveBackPost
+   * @summary Give Back Received
+   * @request POST:/finance/received/{received_id}/give-back
+   * @secure
+   */
+  export namespace GiveBackReceivedFinanceReceivedReceivedIdGiveBackPost {
+    export type RequestParams = {
+      /**
+       * Received Id
+       * @format uuid
+       */
+      receivedId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = RefundAsked;
+  }
+
+  /**
+   * @description Money that goes back, the oldest first. Closed ones have the newest first.
+   * @tags finance
+   * @name ListRefundsFinanceRefundsGet
+   * @summary List Refunds
+   * @request GET:/finance/refunds
+   * @secure
+   */
+  export namespace ListRefundsFinanceRefundsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Is Open
+       * @default true
+       */
+      is_open?: boolean;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = RefundPage;
+  }
+
+  /**
+   * @description By somebody else than the one who asked.
+   * @tags finance
+   * @name ApproveRefundFinanceRefundsRefundIdApprovePost
+   * @summary Approve Refund
+   * @request POST:/finance/refunds/{refund_id}/approve
+   * @secure
+   */
+  export namespace ApproveRefundFinanceRefundsRefundIdApprovePost {
+    export type RequestParams = {
+      /**
+       * Refund Id
+       * @format uuid
+       */
+      refundId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = Settled;
+  }
+
+  /**
+   * No description
+   * @tags finance
+   * @name DeclineRefundFinanceRefundsRefundIdDeclinePost
+   * @summary Decline Refund
+   * @request POST:/finance/refunds/{refund_id}/decline
+   * @secure
+   */
+  export namespace DeclineRefundFinanceRefundsRefundIdDeclinePost {
+    export type RequestParams = {
+      /**
+       * Refund Id
+       * @format uuid
+       */
+      refundId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = Settled;
+  }
+
+  /**
+   * @description For a refund that cannot be a reversal. It goes to this number and to no other. Reading it leaves a record.
+   * @tags finance
+   * @name ShowThePayerFinanceRefundsRefundIdPayerGet
+   * @summary Show The Payer
+   * @request GET:/finance/refunds/{refund_id}/payer
+   * @secure
+   */
+  export namespace ShowThePayerFinanceRefundsRefundIdPayerGet {
+    export type RequestParams = {
+      /**
+       * Refund Id
+       * @format uuid
+       */
+      refundId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PayerView;
+  }
+
+  /**
+   * @description Somebody returned it in M-Pesa's portal.
+   * @tags finance
+   * @name RecordReturnFinanceRefundsRefundIdReturnedPost
+   * @summary Record Return
+   * @request POST:/finance/refunds/{refund_id}/returned
+   * @secure
+   */
+  export namespace RecordReturnFinanceRefundsRefundIdReturnedPost {
+    export type RequestParams = {
+      /**
+       * Refund Id
+       * @format uuid
+       */
+      refundId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RecordReturn;
     export type RequestHeaders = {
       /**
        * Idempotency-Key

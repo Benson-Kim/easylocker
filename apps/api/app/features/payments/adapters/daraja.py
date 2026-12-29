@@ -82,6 +82,10 @@ ENDED: Mapping[str, tuple[Verdict, Because]] = MappingProxyType(
 )
 """How a prompt ended. A code that is not here is no answer: it never frees a payer to be asked
 again."""
+NOT_REVERSED = frozenset({"1", "11", "21", "2001", "2006", "2028", "8006", "R000002"})
+"""No money left our account. R000001 is not here: it says that the payment was reversed before,
+and then a person has to find out by whom."""
+NO_REFUND_BEGAN = ("400.", "401.", "404.")
 REFUSED_BEFORE_ANYTHING = ("400.", "401.", "404.", "500.001.1001", "500.003.")
 
 
@@ -95,6 +99,9 @@ class DarajaAccount:
     consumer_secret: Secret
     passkey: Secret
     report_url: Secret
+    initiator: str | None = None
+    security_credential: Secret | None = None
+    """Both are needed to send money back, and neither to take it."""
 
 
 class Daraja:
@@ -133,9 +140,40 @@ class Daraja:
             return PromptRefused(Because.NOT_SAID if is_ours else Because.PROVIDER_DOWN)
         return PromptUnanswered()
 
+    @property
+    def can_refund(self) -> bool:
+        return self._account.initiator is not None and self._account.security_credential is not None
+
     def request_refund(self, request: RefundRequest) -> PromptReply:
-        """Not connected yet. Nothing is sent."""
-        return PromptRefused(Because.NOT_SAID)
+        """A reversal of the whole payment. It goes to whoever paid: the receipt says who."""
+        account = self._account
+        if account.initiator is None or account.security_credential is None:
+            return PromptRefused(Because.NOT_SAID)
+        report_url = f"{account.report_url.reveal()}/refund"
+        content = {
+            "Initiator": account.initiator,
+            "SecurityCredential": account.security_credential.reveal(),
+            "CommandID": "TransactionReversal",
+            "TransactionID": request.original_receipt,
+            "Amount": int(request.money.amount),
+            "ReceiverParty": account.shortcode,
+            "RecieverIdentifierType": "11",
+            "ResultURL": report_url,
+            "QueueTimeOutURL": report_url,
+            "Remarks": SENT_AS,
+            "Occasion": SENT_AS,
+        }
+        reply = self._post("/mpesa/reversal/v1/request", content)
+        if isinstance(reply, NeverLeft):
+            return PromptRefused(Because.PROVIDER_DOWN)
+        if not isinstance(reply, Replied):
+            return PromptUnanswered()
+        reference = _text(reply.body, "OriginatorConversationID")
+        if _text(reply.body, "ResponseCode") == OK and reference:
+            return PromptAccepted(reference)
+        if _text(reply.body, "errorCode").startswith(NO_REFUND_BEGAN):
+            return PromptRefused(Because.NOT_SAID)
+        return PromptUnanswered()
 
     def query_status(self, query: StatusQuery) -> StatusAnswer | QueryAsked:
         if query.direction is Direction.OUT:
@@ -184,6 +222,28 @@ class Daraja:
         amount = _money(facts.get("Amount", ""))
         receipt = facts.get("MpesaReceiptNumber") or None
         return ProviderEvent(NAME, reference, Verdict.PAID, now, amount, receipt)
+
+    def read_refund_report(self, body: bytes) -> ProviderEvent:
+        """A code that we do not know decides nothing: a person looks in the portal."""
+        found = _object(read_object(body).get("Result"))
+        reference = _text(found, "OriginatorConversationID")
+        code = _text(found, "ResultCode")
+        if not reference or not code:
+            raise UnreadableReport
+        now = self._clock.now()
+        if code != OK:
+            verdict = Verdict.FAILED if code in NOT_REVERSED else Verdict.UNDECIDED
+            return ProviderEvent(NAME, reference, verdict, now)
+        items = _object(found.get("ResultParameters")).get("ResultParameter")
+        facts = {
+            _text(item, "Key"): _text(item, "Value")
+            for item in (items if isinstance(items, list) else [])
+            if isinstance(item, dict)
+        }
+        receipt = _text(found, "TransactionID") or None
+        return ProviderEvent(
+            NAME, reference, Verdict.PAID, now, _money(facts.get("Amount", "")), receipt
+        )
 
     def read_transfer_report(self, body: bytes) -> Transfer:
         found = read_object(body)

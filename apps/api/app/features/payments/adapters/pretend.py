@@ -53,8 +53,13 @@ class PretendTill:
             return PromptUnanswered()
         return PromptAccepted(f"{uuid4().hex}-{ending}")
 
+    @property
+    def can_refund(self) -> bool:
+        """Nobody would ever say how it ended, so a person returns it."""
+        return False
+
     def request_refund(self, request: RefundRequest) -> PromptReply:
-        return PromptAccepted(uuid4().hex)
+        return PromptRefused(Because.NOT_SAID)
 
     def query_status(self, query: StatusQuery) -> StatusAnswer | QueryAsked:
         now, reference = self._clock.now(), query.prompt_reference or ""
@@ -82,6 +87,9 @@ class PretendTill:
         return ()
 
     def read_prompt_report(self, body: bytes) -> ProviderEvent:
+        raise UnreadableReport
+
+    def read_refund_report(self, body: bytes) -> ProviderEvent:
         raise UnreadableReport
 
     def read_transfer_report(self, body: bytes) -> Transfer:

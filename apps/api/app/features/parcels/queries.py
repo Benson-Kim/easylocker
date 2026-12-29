@@ -11,6 +11,7 @@ from sqlalchemy import (
     Select,
     and_,
     bindparam,
+    exists,
     false,
     func,
     literal_column,
@@ -644,6 +645,13 @@ def parcel_labels(
     ).where(row.id.in_(parcel_ids))
     found = session.execute(within(statement, row, scope))
     return {parcel_id: ParcelLabel(*label) for parcel_id, *label in found}
+
+
+def waits_to_leave(session: Session, parcel_id: UUID) -> bool:
+    """Nobody has collected it, so it can still be cancelled."""
+    row = ParcelRow
+    statement = select(row.id).where(row.id == parcel_id, row.status.in_(["BOOKED", "READY"]))
+    return session.scalar(select(exists(within(statement, row, EVERY_PARCEL)))) is True
 
 
 def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:

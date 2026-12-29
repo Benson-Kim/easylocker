@@ -23,3 +23,4 @@
 | [0019](0019-points-before-lockers.md) | Launch: staffed points first, lockers wait for an anchor customer |
 | [0023](0023-taking-our-fee.md) | Taking our fee: one bill, one prompt at a time, and only M-Pesa's own answer settles |
 | [0024](0024-the-seller-pays-the-whole-price.md) | The seller pays the whole price before a parcel travels, and whose money it is stays open |
+| [0025](0025-giving-money-back.md) | Money goes back the way it came, once, and by two people above a limit |

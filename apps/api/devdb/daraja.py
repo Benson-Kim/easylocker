@@ -47,12 +47,24 @@ class Line:
 
 
 @dataclass
+class Reversal:
+    reference: str
+    original: str
+    amount: str
+    receipt: str
+    says: str
+
+
+@dataclass
 class PretendDaraja:
     now: Callable[[], datetime]
     fates: list[Fate] = field(default_factory=list)
     prompts: list[Prompt] = field(default_factory=list)
     by_hand: list[Line] = field(default_factory=list)
     asked: list[str] = field(default_factory=list)
+    reversals: list[Reversal] = field(default_factory=list)
+    reversal_fates: list[str] = field(default_factory=list)
+    """What becomes of each: a result code, `refused` or `lost`."""
     is_down: bool = False
     list_is_down: bool = False
     query_is_down: bool = False
@@ -74,6 +86,8 @@ class PretendDaraja:
             return self._prompt(body, request)
         if path == "/mpesa/stkpushquery/v1/query":
             return self._query(body, request)
+        if path == "/mpesa/reversal/v1/request":
+            return self._reverse(body, request)
         if path == "/pulltransactions/v1/query":
             return self._list(body, request)
         return httpx2.Response(404, json={"errorCode": "404.001.01", "errorMessage": "Not found"})
@@ -88,6 +102,41 @@ class PretendDaraja:
     def callback(self, prompt: Prompt | None = None) -> bytes:
         prompt = prompt or self.prompts[-1]
         return callback(prompt.reference, prompt.fate.ends, prompt.amount, prompt.receipt)
+
+    def reversal_result(self, reversal: Reversal | None = None) -> bytes:
+        return reversal_result(reversal or self.reversals[-1])
+
+    def _reverse(self, body: Mapping[str, Any], request: httpx2.Request) -> httpx2.Response:
+        """The same payment is never reversed twice. Only a whole one is tried here."""
+        fate = self.reversal_fates.pop(0) if self.reversal_fates else PAID
+        if fate == "refused":
+            told = {"errorCode": "400.002.02", "errorMessage": "Bad Request"}
+            return httpx2.Response(400, json=told)
+        original, known = str(body["TransactionID"]), {line.receipt for line in self._lines()}
+        done = {one.original for one in self.reversals if one.says == PAID}
+        says = "R000001" if original in done else fate
+        if original not in known:
+            says = "R000002"
+        number = next(self._numbers)
+        reversal = Reversal(
+            f"7619-{number}-1",
+            original,
+            str(body["Amount"]),
+            self._receipt(),
+            PAID if fate == "lost" else says,
+        )
+        self.reversals.append(reversal)
+        if fate == "lost":
+            raise httpx2.ReadTimeout("nothing came back", request=request)
+        return httpx2.Response(
+            200,
+            json={
+                "OriginatorConversationID": reversal.reference,
+                "ConversationID": f"AG_20260105_{number:020d}",
+                "ResponseCode": "0",
+                "ResponseDescription": "Accept the service request successfully.",
+            },
+        )
 
     def second_word(self, prompt: Prompt | None = None) -> bytes:
         """A paid prompt is also confirmed like a payment by hand, under the same receipt."""
@@ -194,6 +243,27 @@ def callback(reference: str, code: str, amount: str = "0", receipt: str = "") ->
             ]
         }
     return json.dumps({"Body": {"stkCallback": found}}).encode()
+
+
+def reversal_result(reversal: Reversal) -> bytes:
+    code: int | str = int(reversal.says) if reversal.says.isdecimal() else reversal.says
+    found: dict[str, Any] = {
+        "ResultType": 0,
+        "ResultCode": code,
+        "ResultDesc": "whatever it says today",
+        "OriginatorConversationID": reversal.reference,
+        "ConversationID": "AG_20260105_00001",
+        "TransactionID": reversal.receipt,
+    }
+    if reversal.says == PAID:
+        found["ResultParameters"] = {
+            "ResultParameter": [
+                {"Key": "Amount", "Value": f"{reversal.amount}.00"},
+                {"Key": "OriginalTransactionID", "Value": reversal.original},
+                {"Key": "CreditPartyPublicName", "Value": "254712000999 - WANJIKU"},
+            ]
+        }
+    return json.dumps({"Result": found}).encode()
 
 
 def confirmation(receipt: str, account: str, amount: str) -> bytes:

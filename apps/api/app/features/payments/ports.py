@@ -1,6 +1,7 @@
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
@@ -15,6 +16,7 @@ from app.features.payments.domain.provider import (
     StatusAnswer,
 )
 from app.features.payments.domain.query_budget import QueryBudget
+from app.features.payments.domain.refund import RefundOrder
 from app.features.payments.domain.terms import Direction, PaymentMethod, PaymentSubject
 from app.shared.scope import Scope
 
@@ -31,6 +33,8 @@ class PromptRequest:
 
 @dataclass(frozen=True)
 class RefundRequest:
+    """Goes to whoever sent the money: the receipt says who, and we do not."""
+
     payment_id: UUID
     idempotency_key: str
     money: Money
@@ -72,6 +76,10 @@ class PaymentGateway(Protocol):
     """
 
     def request_prompt(self, request: PromptRequest) -> PromptReply: ...
+
+    @property
+    def can_refund(self) -> bool:
+        """Whether it returns a whole payment without a person."""
 
     def request_refund(self, request: RefundRequest) -> PromptReply: ...
 
@@ -123,6 +131,9 @@ class PaymentProvider(PaymentGateway, Protocol):
     def read_prompt_report(self, body: bytes) -> ProviderEvent:
         """Raises UnreadableReport."""
 
+    def read_refund_report(self, body: bytes) -> ProviderEvent:
+        """Raises UnreadableReport."""
+
     def read_transfer_report(self, body: bytes) -> Transfer:
         """Raises UnreadableReport."""
 
@@ -130,7 +141,9 @@ class PaymentProvider(PaymentGateway, Protocol):
 class Payments(Protocol):
     """Remembers the version of each payment it loaded, and refuses to save over a newer one."""
 
-    def add(self, payment: Payment, seller_id: UUID) -> None: ...
+    def add(
+        self, payment: Payment, seller_id: UUID, *, returns_held_money: bool = False
+    ) -> None: ...
 
     def save(self, payment: Payment) -> None: ...
 
@@ -230,6 +243,9 @@ class Bills(Protocol):
     def open_with(self, parcel_ids: Collection[UUID]) -> Sequence[FeeBill]:
         """Open bills that hold any of these parcels, locked."""
 
+    def paid_with(self, parcel_id: UUID) -> UUID | None:
+        """The bill that this parcel was paid on."""
+
     def are_free(self, bill: FeeBill) -> bool:
         """Whether no other bill holds a parcel of this one."""
 
@@ -265,6 +281,36 @@ class Cases(Protocol):
         self, payment_id: UUID, reasons: Collection[FinanceCaseReason], now: datetime
     ) -> None:
         """Nobody has to look any more, because the provider answered after all."""
+
+
+class RefundOrders(Protocol):
+    def add(self, order: RefundOrder) -> None: ...
+
+    def save(self, order: RefundOrder) -> None: ...
+
+    def lock(self, order_id: UUID) -> RefundOrder | None:
+        """The refund's own payment has the same id. Lock the bill first."""
+
+    def is_returning(self, received_id: UUID) -> bool: ...
+
+    def alone(self, payment_id: UUID | None, received_id: UUID | None) -> Money | None:
+        """What people have sent back of this so far without a second person."""
+
+    def for_parcel(self, parcel_id: UUID) -> Money | None:
+        """What went back for this parcel, or is about to."""
+
+    def is_receipt_known(self, receipt: str) -> bool:
+        """As money that came in, or as another refund."""
+
+
+class ParcelStandings(Protocol):
+    def waits_to_leave(self, parcel_id: UUID) -> bool:
+        """It can still be cancelled."""
+
+
+class RefundLimits(Protocol):
+    def alone_up_to(self, moment: datetime) -> Decimal:
+        """What one person of finance may send back without a second."""
 
 
 @dataclass(frozen=True)

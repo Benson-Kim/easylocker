@@ -15,7 +15,7 @@ Collects the price of a delivery from the seller (ADR 0024). Decisions and what 
 
 The bill is always locked before its payments. No transaction is open during a call.
 
-What is in `domain` came first and covers more than is used: refunds are not connected yet.
+What is in `domain` came first and covers more than is used.
 
 ## Aggregate
 
@@ -47,7 +47,7 @@ What is in `domain` came first and covers more than is used: refunds are not con
 | I31 | Only an answer to a query begun here settles. Finance can accept only money a provider confirmed | Route matrix test |
 | I33 | `ensure_allows_another_charge`; `begin_prompt` works once | Unique `release_entitlement.payment_id`; partial unique index for open prompts per subject |
 | I34 | `PaymentKind` has no pay-on-delivery value | Column check |
-| I35 | Held plus paid refunds never exceed the money received | Row lock on the original; constraint trigger |
+| I35 | Held plus paid refunds never exceed the money received | Built: the bill's lock and a trigger |
 | I37 | A property test follows late, held, returned and refunded money | Reconciliation with statements |
 
 ## Choices where the documents differ or are silent
@@ -58,6 +58,8 @@ What is in `domain` came first and covers more than is used: refunds are not con
 - **Receipts.** The first one of each source is kept and a confirmed one wins. A different one raises `RECEIPT_CONFLICT`. A refund needs a receipt.
 - **Paid after closing.** The status does not move. The money is held, blocks new charges for the subject, and waits for finance to accept or return it.
 - **PayBill.** Each transfer that comes is a payment of its own (`note_transfer`), under its receipt. A transfer that fits a prompt whose receipt we never heard is that prompt's money, because M-Pesa reports a paid prompt in both ways.
+- **A refund's result is an answer.** `apply_refund_result` settles, although it comes as a callback: it names our request by an id that M-Pesa gave us in the reply to it and that nobody else has seen. No query can find out more yet, so a refund without a result waits for a person.
+- **A return by hand** is a person's word with a receipt (`note_returned_by_hand`), kept as reported and not as confirmed. The daily match has to check it.
 - **The list settles.** `apply_listed` is an answer to one question about everything that came in since a moment. It goes the same way as any other answer.
 - **A receipt named for the wrong bill.** A callback can claim a real receipt for another bill. The list says what the payer typed, and the money moves there. The first payment finds nothing under its account and expires.
 - **A no against a receipt** keeps the payment unknown (`CONTRADICTED`), unless the provider was asked for that very receipt and does not know it (`denies_report`).
@@ -74,7 +76,7 @@ What is in `domain` came first and covers more than is used: refunds are not con
 - Lock the original before its refund, always in that order.
 - After any payment becomes `PAID`, run `flag_double_payments` under the subject lock.
 
-## Paying what a claim decides (after refunds, not built)
+## Paying what a claim decides (not built)
 
 Claims decide and never move money. Payments move it and never decide. What has to hold here:
 
@@ -86,4 +88,4 @@ Claims decide and never move money. Payments move it and never decide. What has 
 
 ## Left for later
 
-Refunds, the daily match, statements, entitlements. Fixtures recorded from the real sandbox.
+The daily match, statements, entitlements. Fixtures recorded from the real sandbox.

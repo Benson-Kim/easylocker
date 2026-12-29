@@ -5,11 +5,11 @@ from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, case, exists, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.features.parcels.queries import unpaid_fees
+from app.features.parcels.queries import unpaid_fees, waits_to_leave
 from app.features.payments.domain.bill import (
     BillLine,
     BillPart,
@@ -25,6 +25,7 @@ from app.features.payments.domain.payment import (
 from app.features.payments.domain.provider import ProviderEvent, Verdict
 from app.features.payments.domain.query_budget import QueryBudget
 from app.features.payments.domain.reference import read_reference
+from app.features.payments.domain.refund import RefundOrder, RefundStanding
 from app.features.payments.domain.terms import (
     PaymentSubject,
     SubjectKind,
@@ -48,13 +49,17 @@ from app.features.payments.tables import (
     PaymentRow,
     ProviderSweepRow,
     ReceivedMoneyRow,
+    RefundOrderRow,
     money_of,
+    order_of,
     payment_of,
+    refunds_of,
     state_values,
     terms_values,
 )
 from app.features.settings.queries import (
     PAYMENT_CALLBACK_WAIT_SECONDS,
+    PAYMENT_REFUND_ALONE_UP_TO,
     PAYMENT_UNKNOWN_DEADLINE_HOURS,
     SqlSettingValues,
 )
@@ -96,7 +101,7 @@ class SqlPayments:
         self._now = now
         self._loaded: dict[UUID, tuple[int, frozenset[UUID]]] = {}
 
-    def add(self, payment: Payment, seller_id: UUID) -> None:
+    def add(self, payment: Payment, seller_id: UUID, *, returns_held_money: bool = False) -> None:
         self._session.add(
             PaymentRow(
                 id=payment.id,
@@ -104,6 +109,7 @@ class SqlPayments:
                 version=1,
                 created_at=payment.created_at,
                 updated_at=self._now,
+                returns_held_money=returns_held_money,
                 **terms_values(payment.terms),
                 **state_values(payment),
             )
@@ -177,9 +183,11 @@ class SqlPayments:
             .with_for_update()
             .execution_options(**WHOLE_ROW)
         )
-        return [self._payment(row) for row in self._session.scalars(statement)]
+        rows = self._session.scalars(statement).all()
+        refunds = refunds_of(self._session, [row.id for row in rows])
+        return [self._payment(row, refunds.get(row.id, ())) for row in rows]
 
-    def _payment(self, row: PaymentRow) -> Payment:
+    def _payment(self, row: PaymentRow, refunds: Sequence[PaymentRow]) -> Payment:
         queries = select(PaymentQueryRow.id).where(
             PaymentQueryRow.payment_id == row.id, PaymentQueryRow.answered_at.is_(None)
         )
@@ -188,7 +196,7 @@ class SqlPayments:
         )
         asked = frozenset(self._session.scalars(queries))
         self._loaded[row.id] = (row.version, asked)
-        return payment_of(row, asked, frozenset(self._session.scalars(heard)))
+        return payment_of(row, asked, frozenset(self._session.scalars(heard)), refunds)
 
     def store_event(self, payment_id: UUID | None, event: ProviderEvent, typed: str | None) -> None:
         self._session.execute(
@@ -330,6 +338,16 @@ class SqlBills:
         return self._locked(
             EVERYONE, FeeBillRow.id.in_(holding), FeeBillRow.status == BillStatus.OPEN.value
         )
+
+    def paid_with(self, parcel_id: UUID) -> UUID | None:
+        line, bill = FeeBillLineRow, FeeBillRow
+        statement = (
+            select(bill.id)
+            .join(line, line.fee_bill_id == bill.id)
+            .where(line.parcel_id == parcel_id, bill.status == BillStatus.PAID.value)
+        )
+        scoped = within(within(statement, line, EVERYONE), bill, EVERYONE)
+        return self._session.scalars(scoped).one_or_none()
 
     def are_free(self, bill: FeeBill) -> bool:
         lines = FeeBillLineRow
@@ -611,6 +629,120 @@ class SqlSweeps:
             .values(**values)
             .execution_options(synchronize_session=False)
         )
+
+
+class SqlRefundOrders:
+    def __init__(self, session: Session, now: datetime) -> None:
+        self._session = session
+        self._now = now
+
+    def add(self, order: RefundOrder) -> None:
+        self._session.execute(
+            insert(RefundOrderRow).values(
+                id=order.id,
+                payment_id=order.payment_id,
+                received_money_id=order.received_id,
+                parcel_id=order.parcel_id,
+                amount=order.money.amount,
+                currency=order.money.currency,
+                reason=order.reason.value,
+                way=order.way.value,
+                asked_by_id=order.asked_by,
+                created_at=order.created_at,
+                updated_at=self._now,
+                **_how_far(order),
+            )
+        )
+
+    def save(self, order: RefundOrder) -> None:
+        self._session.execute(
+            update(RefundOrderRow)
+            .where(RefundOrderRow.id == order.id)
+            .values(**_how_far(order), updated_at=self._now)
+            .execution_options(synchronize_session=False)
+        )
+
+    def lock(self, order_id: UUID) -> RefundOrder | None:
+        row = self._session.scalars(
+            select(RefundOrderRow)
+            .where(RefundOrderRow.id == order_id)
+            .with_for_update()
+            .execution_options(**WHOLE_ROW)
+        ).one_or_none()
+        return order_of(row) if row else None
+
+    def is_returning(self, received_id: UUID) -> bool:
+        row = RefundOrderRow
+        found = select(row.id).where(
+            row.received_money_id == received_id, row.standing.in_(_COUNTS), row.ended_at.is_(None)
+        )
+        return self._session.scalar(select(exists(found))) is True
+
+    def alone(self, payment_id: UUID | None, received_id: UUID | None) -> Money | None:
+        row = RefundOrderRow
+        of_it = row.payment_id == payment_id if payment_id else row.received_money_id == received_id
+        return self._sum(of_it, row.asked_by_id.is_not(None), row.decided_by_id.is_(None))
+
+    def for_parcel(self, parcel_id: UUID) -> Money | None:
+        return self._sum(RefundOrderRow.parcel_id == parcel_id)
+
+    def _sum(self, *conditions: ColumnElement[bool]) -> Money | None:
+        row = RefundOrderRow
+        statement = (
+            select(func.sum(row.amount), row.currency)
+            .where(row.standing.in_(_COUNTS), *conditions)
+            .group_by(row.currency)
+        )
+        found = self._session.execute(statement).one_or_none()
+        return Money(*found) if found else None
+
+    def is_receipt_known(self, receipt: str) -> bool:
+        came = select(ReceivedMoneyRow.id).where(ReceivedMoneyRow.receipt == receipt)
+        paid = within(
+            select(PaymentRow.id).where(
+                or_(PaymentRow.confirmed_receipt == receipt, PaymentRow.reported_receipt == receipt)
+            ),
+            PaymentRow,
+            EVERYONE,
+        )
+        went = select(RefundOrderRow.id).where(RefundOrderRow.receipt == receipt)
+        known = or_(exists(came), exists(paid), exists(went))
+        return self._session.scalar(select(known)) is True
+
+
+_COUNTS = [
+    standing.value
+    for standing in RefundStanding
+    if standing not in (RefundStanding.DECLINED, RefundStanding.FAILED)
+]
+
+
+def _how_far(order: RefundOrder) -> dict[str, Any]:
+    return {
+        "standing": order.standing.value,
+        "decided_by_id": order.decided_by,
+        "decided_at": order.decided_at,
+        "returned_by_id": order.returned_by,
+        "receipt": order.receipt,
+        "ended_at": order.ended_at,
+    }
+
+
+class ParcelsWaiting:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def waits_to_leave(self, parcel_id: UUID) -> bool:
+        return waits_to_leave(self._session, parcel_id)
+
+
+class RefundLimitFromSettings:
+    def __init__(self, values: SqlSettingValues) -> None:
+        self._values = values
+
+    def alone_up_to(self, moment: datetime) -> Decimal:
+        found: Decimal = self._values.value(PAYMENT_REFUND_ALONE_UP_TO, at=moment)
+        return found
 
 
 class TimesFromSettings:

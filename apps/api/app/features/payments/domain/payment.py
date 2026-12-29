@@ -68,6 +68,7 @@ class RefundState(str, Enum):
     RELEASED = "released"
 
 
+SILENT_FOR = timedelta(hours=1)
 _OPEN = frozenset({PaymentStatus.PENDING, PaymentStatus.UNKNOWN})
 _CLOSED_UNPAID = frozenset({PaymentStatus.FAILED, PaymentStatus.CANCELLED, PaymentStatus.EXPIRED})
 _REFUNDABLE = frozenset({PaymentStatus.PAID, PaymentStatus.PARTIALLY_REFUNDED})
@@ -294,6 +295,40 @@ class Payment:
             )
         )
 
+    def apply_refund_result(self, query_id: UUID, event: ProviderEvent) -> Outcome:
+        """The provider answers our own request to send money back. It names that request by an id
+        that only the two of us have seen, so this is an answer and no hint."""
+        if self.terms.direction is not Direction.OUT or self.prompt_reference is None:
+            raise InvalidPaymentError("no refund was asked for")
+        self.seen_event_ids |= {event.event_id}
+        self.open_query_ids |= {query_id}
+        return self.apply_status_answer(
+            StatusAnswer(
+                query_id,
+                self.id,
+                event.provider,
+                event.verdict,
+                event.received_at,
+                event.prompt_reference,
+                event.amount,
+                event.receipt,
+                Because.NOT_SAID,
+            )
+        )
+
+    def note_returned_by_hand(self, receipt: str, now: datetime) -> Outcome:
+        """A person returned it in the provider's portal. Their word is kept as a report."""
+        if self.terms.direction is not Direction.OUT or not self.is_open:
+            raise InvalidPaymentError("nothing is to be returned here")
+        self.evidence = self.evidence.with_report(self.terms.money, self.terms.money, receipt)
+        return self._settle(PaymentStatus.PAID, now)
+
+    def withdraw_refund(self, now: datetime) -> Outcome:
+        """It was declined before anything left."""
+        if self.terms.direction is not Direction.OUT or self.prompt_sent_at is not None:
+            raise InvalidPaymentError("this refund may have left")
+        return self._settle(PaymentStatus.CANCELLED, now)
+
     def stop_waiting(self, now: datetime, callback_wait: timedelta) -> Outcome:
         """Waiting starts with our prompt, or with the first word of a payer's own transfer."""
         since = self.prompt_sent_at or self.first_heard_at
@@ -370,7 +405,7 @@ class Payment:
             raise NotRefundableError("this refund does not belong to the payment")
         if line.state is RefundState.PAID:
             return Outcome(Disposition.IGNORED)
-        self.refunds[refund.id] = replace(line, state=refund._as_refund_state())
+        self.refunds[refund.id] = replace(line, state=refund.as_refund_state())
         if refund.status is not PaymentStatus.PAID:
             return Outcome(Disposition.RECORDED)
         events: Events = ()
@@ -496,7 +531,7 @@ class Payment:
         self.paid_but_unsettled = False
         self.held_money = None
 
-    def _as_refund_state(self) -> RefundState:
+    def as_refund_state(self) -> RefundState:
         if self.status is PaymentStatus.PAID:
             return RefundState.PAID
         money_may_have_left = self.is_open or self.paid_but_unsettled
@@ -538,3 +573,10 @@ class Payment:
         self.settled_at = now
         self.query_due = False
         return Outcome(Disposition.MOVED, (PaymentSettled(self.id, status.value),))
+
+
+def has_gone_silent(refund: Payment, now: datetime) -> bool:
+    """The provider took it and nobody knows how it ended. Then a person looks."""
+    sent_at = refund.prompt_sent_at
+    is_unknown = refund.status is PaymentStatus.UNKNOWN
+    return is_unknown and sent_at is not None and has_passed(sent_at, SILENT_FOR, now)

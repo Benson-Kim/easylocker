@@ -203,6 +203,8 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **received_money** — every payment that came in, by its receipt: `provider text`, `receipt text` (**U** together), `amount num`, `currency`, `typed_account text`, `happened_at ts?`, `listed_at ts?` (when M-Pesa's own list had it; empty means only a callback said so), `looked_at ts?`, `payment_id → I?`, `ended_at ts?`, `ended_by_id →?` (the person of finance who placed it).
 
+**refund_order** — who wanted money to go back and who agreed; for a payment it has the id of the refund's own `payment`. `payment_id → I?` or `received_money_id →?` (exactly one; partial **U** on the second while it is not declined or failed), `parcel_id → I?`, `amount num`, `currency`, `reason text` (cancelled, paid_twice, came_for_nothing, fits_no_bill, service_failed), `way text` (provider, by_hand), `standing text`, `asked_by_id →?` (empty: the system, only for cancelled), `decided_by_id →?` (never the same person, unless declined), `decided_at ts?`, `returned_by_id →?`, `receipt text?` (partial **U**), `ended_at ts?`. Trigger on `payment`: refunds never exceed what came, and go to the number that paid.
+
 **provider_sweep** — one reading of the list: `provider text`, `since ts`, `lines int?`, `new_lines int?`, `finished_at ts?`, `failed_at ts?`. **I** `(provider, created_at)`.
 
 **finance_case** — `payment_id →`, `reason text` (**U** together), `due_at ts`, `closed_at ts?`. Until the support cases can hold one.

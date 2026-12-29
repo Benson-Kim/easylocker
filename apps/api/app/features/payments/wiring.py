@@ -12,10 +12,13 @@ from sqlalchemy.orm import Session
 from app.features.payments.adapters.chosen import NoMoneyCanComeError, provider_from
 from app.features.payments.adapters.storage import (
     FeesOfParcels,
+    ParcelsWaiting,
+    RefundLimitFromSettings,
     SqlBills,
     SqlCases,
     SqlPayments,
     SqlReceivedMoney,
+    SqlRefundOrders,
     SqlSweeps,
     TimesFromSettings,
 )
@@ -24,10 +27,15 @@ from app.features.payments.commands.checking import Checking
 from app.features.payments.commands.finance import FinanceDesk
 from app.features.payments.commands.hearing import Hearing
 from app.features.payments.commands.prompting import Prompting
+from app.features.payments.commands.refunding import (
+    GiveBackForParcel,
+    RefundDesk,
+    Refunding,
+    Returned,
+)
 from app.features.payments.commands.settling import Settling
 from app.features.payments.commands.sweeping import Sweeping
 from app.features.payments.commands.throttle import PromptThrottle
-from app.features.payments.commands.unneeded import Unneeded
 from app.features.payments.domain.provider import ProviderEvent, StatusAnswer
 from app.features.payments.events import QUERY_DUE, SWEEP_DUE
 from app.features.payments.policy import PaymentPolicy
@@ -41,6 +49,7 @@ from app.features.payments.ports import (
 from app.features.payments.queries import (
     FeeQueries,
     FinanceQueries,
+    PayerCard,
     ReceivedCard,
     paid_for,
     unasked_payments,
@@ -62,9 +71,12 @@ from app.shared.uow import Transactions, UnitOfWork
 
 __all__ = [
     "AskForFees",
+    "GiveBackForParcel",
     "NoMoneyCanComeError",
     "PaymentDesk",
     "PaymentProvider",
+    "RefundDesk",
+    "Returned",
     "UnreadableReport",
     "paid_for",
     "provider_from",
@@ -215,6 +227,7 @@ def finance_desk(uow: UnitOfWork, is_own: IsOwn) -> FinanceDesk:
         payments,
         SqlReceivedMoney(uow.session, uow.context.now()),
         SqlCases(uow.session),
+        SqlRefundOrders(uow.session, uow.context.now()),
         uow.audit,
         Uninvolved(partial(is_own, uow.session)),
     )
@@ -265,9 +278,83 @@ ConfirmFee = Callable[[UnitOfWork, UUID, UUID], bool]
 """Lets a parcel travel. False when it was cancelled by then."""
 
 
-def fee_settled(uow: UnitOfWork, parcel_id: UUID, payment_id: UUID, confirm: ConfirmFee) -> None:
+def _refunding(uow: UnitOfWork, *, can_send: bool) -> Refunding:
+    payments, bills = _payments(uow), _bills(uow)
+    return Refunding(
+        uow.context,
+        _settling(uow, payments, bills),
+        payments,
+        bills,
+        SqlCases(uow.session),
+        SqlRefundOrders(uow.session, uow.context.now()),
+        uow.outbox,
+        uow.audit,
+        can_send=can_send,
+    )
+
+
+def refund_desk(uow: UnitOfWork, desk: PaymentDesk, is_own: IsOwn) -> RefundDesk:
+    payments, bills, now = _payments(uow), _bills(uow), uow.context.now()
+    cases, orders = SqlCases(uow.session), SqlRefundOrders(uow.session, now)
+    settling = _settling(uow, payments, bills)
+    can_send = desk.provider is not None and desk.provider.can_refund
+    return RefundDesk(
+        uow.context,
+        PaymentPolicy(),
+        Refunding(
+            uow.context,
+            settling,
+            payments,
+            bills,
+            cases,
+            orders,
+            uow.outbox,
+            uow.audit,
+            can_send=can_send,
+        ),
+        settling,
+        payments,
+        bills,
+        cases,
+        orders,
+        SqlReceivedMoney(uow.session, now),
+        ParcelsWaiting(uow.session),
+        RefundLimitFromSettings(SqlSettingValues(uow.session)),
+        Uninvolved(partial(is_own, uow.session)),
+    )
+
+
+def fee_settled(
+    uow: UnitOfWork, parcel_id: UUID, payment_id: UUID, confirm: ConfirmFee, *, can_send: bool
+) -> None:
     if not confirm(uow, parcel_id, payment_id):
-        Unneeded(uow.context, SqlCases(uow.session), uow.audit).note(payment_id, parcel_id)
+        refund_cancelled(uow, parcel_id, can_send=can_send)
+
+
+def refund_cancelled(uow: UnitOfWork, parcel_id: UUID, *, can_send: bool) -> None:
+    """Comes again when the receipt is not known yet, which the list brings within the hour."""
+    _refunding(uow, can_send=can_send).for_cancelled(parcel_id)
+
+
+def hear_refund(uow: UnitOfWork, event: ProviderEvent) -> bool:
+    return _refunding(uow, can_send=False).result_came(event)
+
+
+def send_refund(work: Work, provider: PaymentProvider, refund_id: UUID) -> None:
+    with work.unit_of_work() as uow:
+        request = _refunding(uow, can_send=provider.can_refund).begin_sending(refund_id)
+    if request is None:
+        return
+    reply = provider.request_refund(request)
+    with work.unit_of_work() as uow:
+        _refunding(uow, can_send=provider.can_refund).finish_sending(refund_id, reply)
+    log_event(
+        logger,
+        logging.INFO,
+        "payment.refund_sent",
+        payment_id=str(refund_id),
+        reply=type(reply).__name__,
+    )
 
 
 def fee_queries(session: Session, desk: PaymentDesk) -> FeeQueries:
@@ -286,6 +373,13 @@ def show_nobodys_money(uow: UnitOfWork, paging: PageRequest) -> Page[ReceivedCar
         facts = {"records": [str(item.id) for item in page.items]}
         uow.audit.record(AuditRecord("received_money.listed", Subject("user", actor.id), facts))
     return page
+
+
+def show_payer(uow: UnitOfWork, order_id: UUID) -> PayerCard:
+    """A whole number is seen by one person at a time, and that leaves a record."""
+    card = finance_queries(uow.session, uow.context.now()).payer_of(uow.context.actor, order_id)
+    uow.audit.record(AuditRecord("refund.payer_read", Subject("refund_order", order_id), {}))
+    return card
 
 
 def watch_payments(transactions: Transactions, clock: Clock) -> int:

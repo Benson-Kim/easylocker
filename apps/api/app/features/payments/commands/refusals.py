@@ -2,7 +2,7 @@ from collections.abc import Collection
 from uuid import UUID
 
 from app.features.payments.domain.money import Money
-from app.shared.errors import Conflict, NotFound, ValidationFailed
+from app.shared.errors import Conflict, Forbidden, NotFound, ValidationFailed
 
 
 def nothing_due(parcel_ids: Collection[UUID]) -> Conflict:
@@ -94,6 +94,59 @@ def bill_was_paid() -> Conflict:
 
 def nothing_to_ask() -> Conflict:
     return Conflict("The provider has answered. Load it again.", code="nothing_to_ask")
+
+
+def nothing_to_give_back() -> Conflict:
+    return Conflict("There is no money here to give back.", code="nothing_to_give_back")
+
+
+def more_than_is_left(left: Money) -> Conflict:
+    return Conflict(
+        "That is more than what was paid and is still here.",
+        code="more_than_is_left",
+        details={"left": str(left.amount), "currency": left.currency},
+    )
+
+
+def cancel_it_first() -> Conflict:
+    return Conflict(
+        "This parcel has not travelled. Cancel it, and its money goes back by itself.",
+        code="cancel_it_first",
+    )
+
+
+def receipt_not_known() -> Conflict:
+    return Conflict(
+        "M-Pesa's receipt of this payment is not known yet. Try again in an hour.",
+        code="receipt_not_known",
+    )
+
+
+def somebody_else_agrees() -> Forbidden:
+    return Forbidden("A second person has to agree, not the one who asked.", code="same_person")
+
+
+def second_person_first() -> Conflict:
+    return Conflict(
+        "A second person has to agree before this money goes back.", code="second_person_first"
+    )
+
+
+def already_settled() -> Conflict:
+    return Conflict("Somebody settled this already. Load it again.", code="already_settled")
+
+
+def provider_returns_it() -> Conflict:
+    return Conflict(
+        "M-Pesa is returning this. Do not return it a second time.", code="provider_returns_it"
+    )
+
+
+def receipt_of_something_else() -> Conflict:
+    return Conflict(
+        "This is the receipt of another payment. Give the one that M-Pesa made for the reversal.",
+        code="receipt_of_something_else",
+    )
 
 
 def not_a_phone() -> ValidationFailed:

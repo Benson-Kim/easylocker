@@ -52,5 +52,6 @@ The owner said "take the best decisions" on 2026-12-25, and accepted rows 16 to 
 | 46 | Doors for customers | Only after pickup points work | One thing at a time |
 | 47 | What a seller pays us | The whole quoted price before the parcel travels, not only our own fee. Whose money the parts for the carrier and the shop are is open: a lawyer and an accountant settle it, and the contract says it (ADR 0024). *Proposed 2026-12-29* | Otherwise nobody is asked for most of the price, and riders and shops go unpaid |
 | 48 | A switch that lets bookings travel unpaid | Exists, two people, normally on "pay first" (`payment.sellers_pay_first`). *Proposed 2026-12-29* | Without a payment account a test could not start |
+| 49 | How refunds are counted against row 35 | For each payment, all that one person sent back of it together. No limit for a day. *Proposed 2026-12-29* | A refund only reaches whoever paid, so many small ones cannot go to a stranger |
 
 Still the owner's alone: questions for a lawyer (courier licence and locker drops, data protection impact assessment 60 days before storing learned locations, crypto), who reviews the Swahili, first sellers and sites, and access to the Safaricom and tax authority checks.

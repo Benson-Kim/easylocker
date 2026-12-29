@@ -54,3 +54,15 @@ class RefundTooLargeError(PaymentError):
 
 class BillNotOpenError(PaymentError):
     code = "bill_not_open"
+
+
+class SamePersonError(PaymentError):
+    code = "same_person"
+
+
+class RefundSettledError(PaymentError):
+    code = "refund_settled"
+
+
+class NotReturnableYetError(PaymentError):
+    code = "not_returnable_yet"

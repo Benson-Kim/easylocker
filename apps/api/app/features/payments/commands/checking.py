@@ -88,7 +88,7 @@ class Checking:
         held = self._settling.hold(self._payments.subject_of(payment_id))
         if held is None:
             return None
-        payment = next((one for one in held.payments if one.id == payment_id), None)
+        payment = held.find(payment_id)
         return (held, payment) if payment else None
 
 

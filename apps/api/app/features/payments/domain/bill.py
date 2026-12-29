@@ -72,6 +72,9 @@ class FeeBill:
     def total(self) -> Money:
         return reduce(Money.plus, (line.money for line in self.lines))
 
+    def line_of(self, parcel_id: UUID) -> BillLine | None:
+        return next((line for line in self.lines if line.parcel_id == parcel_id), None)
+
     @property
     def parcel_ids(self) -> list[UUID]:
         return [line.parcel_id for line in self.lines]

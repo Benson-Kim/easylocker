@@ -24,7 +24,7 @@ PAYER = "0712000999"
 
 
 class Till:
-    def __init__(self, service: Service) -> None:
+    def __init__(self, service: Service, *, can_refund: bool = True) -> None:
         self.service = service
         self.daraja = PretendDaraja(service.clock.now)
         account = DarajaAccount(
@@ -34,6 +34,8 @@ class Till:
             Secret("a-secret"),
             Secret("a-passkey"),
             Secret(f"https://api.example.test/payment-reports/{REPORT_SECRET}"),
+            initiator="an-initiator" if can_refund else None,
+            security_credential=Secret("a-credential") if can_refund else None,
         )
         self.provider = Daraja(self.daraja.client(), account, service.clock)
         self.desk = PaymentDesk(self.provider, REPORT_SECRET, (), PAYBILL, CARRIAGE_TERMS)

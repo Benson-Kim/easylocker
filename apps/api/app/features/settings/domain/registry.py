@@ -414,6 +414,14 @@ PAYMENT_CALLBACK_WAIT_SECONDS = SettingKey(
     90,
     in_use=True,
 )
+PAYMENT_REFUND_ALONE_UP_TO = SettingKey(
+    "payment.refund_alone_up_to",
+    "The most that one person of finance may send back of one payment, in the quote currency. Above"
+    " it a second person agrees.",
+    Amount(),
+    "1000.00",
+    in_use=True,
+)
 PAYMENT_SELLERS_PAY_FIRST = SettingKey(
     "payment.sellers_pay_first",
     "Whether a seller pays the price before a new booking travels. Off, new bookings cost nothing:"
@@ -643,6 +651,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         DOWN_TO_LOCATION,
     ),
     PAYMENT_CALLBACK_WAIT_SECONDS,
+    PAYMENT_REFUND_ALONE_UP_TO,
     PAYMENT_SELLERS_PAY_FIRST,
     PAYMENT_UNKNOWN_DEADLINE_HOURS,
     PICKUP_EXPIRY_GRACE_MINUTES,

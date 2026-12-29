@@ -19,6 +19,32 @@ depends_on = None
 MOMENT = sa.DateTime(timezone=True)
 AMOUNT = sa.Numeric(precision=12, scale=2)
 
+NEVER_MORE_THAN_CAME = """
+CREATE FUNCTION refund_never_more_than_came() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    original payment%ROWTYPE;
+    returned numeric;
+BEGIN
+    SELECT * INTO original FROM payment WHERE id = NEW.refund_of_id FOR UPDATE;
+    SELECT coalesce(sum(amount), 0) INTO returned FROM payment
+    WHERE refund_of_id = NEW.refund_of_id AND status NOT IN ('failed', 'cancelled', 'expired');
+    IF original.direction <> 'in' OR original.currency <> NEW.currency
+        OR returned > coalesce(original.confirmed_amount, original.amount)
+    THEN
+        RAISE EXCEPTION 'more would go back than came' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.payer_phone IS DISTINCT FROM original.payer_phone THEN
+        RAISE EXCEPTION 'a refund goes to the number that paid' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END $$
+"""
+CHECKED_FOR_EACH_REFUND = """
+CREATE TRIGGER refund_never_more_than_came AFTER INSERT OR UPDATE OF amount, payer_phone, refund_of_id
+ON payment FOR EACH ROW WHEN (NEW.direction = 'out')
+EXECUTE FUNCTION refund_never_more_than_came()
+"""
+
 
 def upgrade() -> None:
     op.add_column("parcel", sa.Column("asked", AMOUNT, nullable=True))
@@ -80,6 +106,7 @@ def upgrade() -> None:
     sa.Column('queries_asked', sa.Integer(), nullable=False),
     sa.Column('next_query_at', MOMENT, nullable=True),
     sa.Column('cases_raised', postgresql.ARRAY(sa.Text()), nullable=False),
+    sa.Column('returns_held_money', sa.Boolean(), nullable=False),
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('version', sa.Integer(), nullable=False),
     sa.Column('updated_at', MOMENT, nullable=False),
@@ -101,6 +128,7 @@ def upgrade() -> None:
     )
     op.create_index('ix_payment_open', 'payment', ['created_at', 'id'], unique=False, postgresql_where=sa.text("status IN ('pending', 'unknown')"))
     op.create_index('ix_payment_query_due', 'payment', ['next_query_at'], unique=False, postgresql_where=sa.text('query_due'))
+    op.create_index(op.f('ix_payment_refund_of_id'), 'payment', ['refund_of_id'], unique=False)
     op.create_index(op.f('ix_payment_subject_kind_subject_id'), 'payment', ['subject_kind', 'subject_id'], unique=False)
     op.create_index('uq_payment_confirmed_receipt', 'payment', ['provider', 'direction', 'confirmed_receipt'], unique=True, postgresql_where=sa.text('confirmed_receipt IS NOT NULL'))
     op.create_index('uq_payment_one_prompt', 'payment', ['subject_kind', 'subject_id'], unique=True, postgresql_where=sa.text("direction = 'in' AND method = 'mpesa_stk' AND (status IN ('pending', 'unknown') OR paid_but_unsettled)"))
@@ -242,13 +270,57 @@ def upgrade() -> None:
     op.create_index('ix_received_money_nobodys', 'received_money', ['created_at', 'id'], unique=False, postgresql_where=sa.text('payment_id IS NULL AND ended_at IS NULL'))
     op.create_index(op.f('ix_received_money_payment_id'), 'received_money', ['payment_id'], unique=False)
     op.create_index('ix_received_money_to_place', 'received_money', ['created_at', 'id'], unique=False, postgresql_where=sa.text('listed_at IS NOT NULL AND looked_at IS NULL'))
-    for table in ("fee_bill", "fee_bill_line", "payment", "payment_query", "finance_case", "received_money", "provider_sweep"):
+    op.create_table('refund_order',
+    sa.Column('payment_id', sa.Uuid(), nullable=True),
+    sa.Column('received_money_id', sa.Uuid(), nullable=True),
+    sa.Column('parcel_id', sa.Uuid(), nullable=True),
+    sa.Column('amount', AMOUNT, nullable=False),
+    sa.Column('currency', sa.CHAR(length=3), nullable=False),
+    sa.Column('reason', sa.Text(), nullable=False),
+    sa.Column('way', sa.Text(), nullable=False),
+    sa.Column('standing', sa.Text(), nullable=False),
+    sa.Column('asked_by_id', sa.Uuid(), nullable=True),
+    sa.Column('decided_by_id', sa.Uuid(), nullable=True),
+    sa.Column('decided_at', MOMENT, nullable=True),
+    sa.Column('returned_by_id', sa.Uuid(), nullable=True),
+    sa.Column('receipt', sa.Text(), nullable=True),
+    sa.Column('ended_at', MOMENT, nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('updated_at', MOMENT, nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.CheckConstraint("(standing = 'done') = (receipt IS NOT NULL)", name=op.f('ck_refund_order_done_with_a_receipt')),
+    sa.CheckConstraint("asked_by_id <> decided_by_id OR standing = 'declined'", name=op.f('ck_refund_order_two_people')),
+    sa.CheckConstraint("asked_by_id IS NOT NULL OR reason = 'cancelled'", name=op.f('ck_refund_order_the_system_returns_cancelled')),
+    sa.CheckConstraint("reason IN ('cancelled', 'paid_twice', 'came_for_nothing', 'fits_no_bill', 'service_failed')", name=op.f('ck_refund_order_reason')),
+    sa.CheckConstraint("standing IN ('waits_for_second', 'due', 'done', 'declined', 'failed')", name=op.f('ck_refund_order_standing')),
+    sa.CheckConstraint("way IN ('provider', 'by_hand')", name=op.f('ck_refund_order_way')),
+    sa.CheckConstraint('amount > 0', name=op.f('ck_refund_order_amount')),
+    sa.CheckConstraint('num_nonnulls(payment_id, received_money_id) = 1', name=op.f('ck_refund_order_of_one_thing')),
+    sa.ForeignKeyConstraint(['asked_by_id'], ['user.id'], name=op.f('fk_refund_order_asked_by_id_user')),
+    sa.ForeignKeyConstraint(['decided_by_id'], ['user.id'], name=op.f('fk_refund_order_decided_by_id_user')),
+    sa.ForeignKeyConstraint(['parcel_id'], ['parcel.id'], name=op.f('fk_refund_order_parcel_id_parcel')),
+    sa.ForeignKeyConstraint(['payment_id'], ['payment.id'], name=op.f('fk_refund_order_payment_id_payment')),
+    sa.ForeignKeyConstraint(['received_money_id'], ['received_money.id'], name=op.f('fk_refund_order_received_money_id_received_money')),
+    sa.ForeignKeyConstraint(['returned_by_id'], ['user.id'], name=op.f('fk_refund_order_returned_by_id_user')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_refund_order'))
+    )
+    op.create_index('ix_refund_order_open', 'refund_order', ['created_at', 'id'], unique=False, postgresql_where=sa.text('ended_at IS NULL'))
+    op.create_index(op.f('ix_refund_order_parcel_id'), 'refund_order', ['parcel_id'], unique=False)
+    op.create_index(op.f('ix_refund_order_payment_id'), 'refund_order', ['payment_id'], unique=False)
+    op.create_index('uq_refund_order_receipt', 'refund_order', ['receipt'], unique=True, postgresql_where=sa.text('receipt IS NOT NULL'))
+    op.create_index('uq_refund_order_received_money', 'refund_order', ['received_money_id'], unique=True, postgresql_where=sa.text("received_money_id IS NOT NULL AND standing NOT IN ('declined', 'failed')"))
+    for table in ("fee_bill", "fee_bill_line", "payment", "payment_query", "finance_case", "received_money", "provider_sweep", "refund_order"):
         allow_insert_update(table)
     make_append_only("payment_event")
     make_append_only("fee_bill_part")
+    op.execute(NEVER_MORE_THAN_CAME)
+    op.execute(CHECKED_FOR_EACH_REFUND)
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER refund_never_more_than_came ON payment")
+    op.execute("DROP FUNCTION refund_never_more_than_came()")
+    op.drop_table("refund_order")
     op.drop_table("received_money")
     op.drop_table("provider_sweep")
     op.drop_table("fee_bill_part")
