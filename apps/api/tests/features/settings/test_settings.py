@@ -145,6 +145,8 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
         "devices.hear_within_hours",
         "points.terms_notice_days",
         "liability.cap_amount",
+        "payment.callback_wait_seconds",
+        "payment.unknown_deadline_hours",
         "locations.interim_activation",
         "pricing.currency",
         "pricing.quote_valid_minutes",

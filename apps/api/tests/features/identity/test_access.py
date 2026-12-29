@@ -10,7 +10,7 @@ from fastapi.routing import APIRoute
 from app.features.identity.domain.roles import RULES, OrganisationKind, Role, access_of
 from app.main import FEATURE_ROUTERS
 from app.shared.access import Permission
-from app.shared.http.access import DEVICE, PUBLIC, SIGNED_IN, access_rule
+from app.shared.http.access import DEVICE, PROVIDER, PUBLIC, SIGNED_IN, access_rule
 
 ROUTES = {
     "POST /sign-in/password": PUBLIC,
@@ -128,6 +128,12 @@ ROUTES = {
     "POST /device-grants": DEVICE,
     "POST /device-hand-ons": DEVICE,
     "POST /pay-on-delivery/pay-to": DEVICE,
+    "POST /payment-reports/{secret}/{kind}": PROVIDER,
+    "GET /fees/due": "fees.read",
+    "GET /fee-bills": "fees.read",
+    "GET /fee-bills/{bill_id}": "fees.read",
+    "POST /fee-bills": "fees.pay",
+    "POST /fee-bills/{bill_id}/prompts": "fees.pay",
     "POST /locations/{location_id}/terms/approve": "point_terms.manage",
     "POST /locations/{location_id}/terms/withdraw": "point_terms.manage",
     "GET /custody-exceptions/{exception_id}/calls": "custody_exceptions.resolve",
@@ -156,7 +162,8 @@ ROUTES = {
 }
 """Who may call each route. A new route is added here, so its rule is a decision someone made."""
 
-GUARDED = [route for route, rule in ROUTES.items() if rule not in {PUBLIC, SIGNED_IN, DEVICE}]
+NOT_FOR_A_ROLE = {PUBLIC, SIGNED_IN, DEVICE, PROVIDER}
+GUARDED = [route for route, rule in ROUTES.items() if rule not in NOT_FOR_A_ROLE]
 
 
 def rules_of(dependant: Dependant) -> Iterator[str]:
@@ -203,7 +210,8 @@ def test_nobody_gets_in_without_signing_in(service, admin) -> None:
         method, path = path_for(route, admin)
         for token in (None, "x" * 43):
             response = service.send(method, path, {} if method != "GET" else None, token=token)
-            assert response.status_code == 401, route
+            hidden = 404 if ROUTES[route] == PROVIDER else 401
+            assert response.status_code == hidden, route
 
 
 @pytest.fixture

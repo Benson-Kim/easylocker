@@ -1,7 +1,7 @@
 """Our fee for a booking: bills, payments, what a provider said about them, and what finance has to
 look at
 
-Revision ID: 0043
+Revision ID: 0050
 Revises: 0034
 """
 
@@ -11,7 +11,7 @@ from sqlalchemy.dialects import postgresql
 
 from app.shared.table_access import allow_insert_update, make_append_only
 
-revision = "0043"
+revision = "0050"
 down_revision = "0034"
 branch_labels = None
 depends_on = None

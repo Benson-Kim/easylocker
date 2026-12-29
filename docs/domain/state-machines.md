@@ -182,12 +182,17 @@ A locker parcel is not dispatched until its deposit and pickup grants are `ARMED
 | `PENDING` | No callback within `payment.callback_wait_seconds` | `UNKNOWN` |
 | `PENDING` | The provider did not answer our request | `UNKNOWN` |
 | `UNKNOWN` | Status query answers | `PAID`, `FAILED`, `CANCELLED` or `EXPIRED` |
+| `PENDING`, `UNKNOWN` | A status query says no, and a callback had named a receipt | `UNKNOWN`, opens a finance case. Ends when the provider is asked for that receipt and has it, or does not know it an hour later |
 | `UNKNOWN` | Unresolved at `payment.unknown_deadline_hours` | stays `UNKNOWN`, opens a finance case |
 | `UNKNOWN` | Finance returned the held money | `FAILED` |
 | `FAILED`, `CANCELLED`, `EXPIRED` | Finance accepts money the provider confirmed late | `PAID` |
 | `PAID` | Refund payment(s) reach `PAID` | `PARTIALLY_REFUNDED`, `REFUNDED` |
 
 A provider callback never settles a payment by itself. It is stored as evidence (amount, currency, provider receipt) and triggers an immediate status query; only the query's answer moves the state, and a query that disagrees with the callback's amount leaves the payment `UNKNOWN` with a finance case. Queries run within a budget per payment and per provider. No client or device call moves a payment. A late provider event for a settled payment is recorded and ignored.
+
+**Late money**: a closed payment that the provider confirms with the right amount becomes `PAID` by itself while its bill still waits for exactly this money. Any other waits for finance.
+
+**Bill of fees** (`fee_bill`): our fee for 1 to 50 parcels of one seller. `OPEN → PAID` when a payment for it settles; `OPEN → CLOSED` when the seller chooses its parcels for another bill and nothing is underway; `CLOSED → PAID` when money comes after all and no other bill holds its parcels. A parcel is on one open or paid bill at a time. When a bill is paid each of its parcels gets `confirm_fee`; one that was cancelled by then becomes a finance case.
 
 ## 9. Pay-on-delivery record
 

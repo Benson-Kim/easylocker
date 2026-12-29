@@ -895,6 +895,309 @@
         "title": "BatchAnswer",
         "type": "object"
       },
+      "Because": {
+        "description": "Why no money moved, as far as it helps whoever pays.",
+        "enum": [
+          "not_enough_money",
+          "wrong_pin",
+          "over_a_limit",
+          "phone_not_reached",
+          "not_answered",
+          "cancelled_by_payer",
+          "too_soon_again",
+          "provider_down",
+          "not_said"
+        ],
+        "title": "Because",
+        "type": "string"
+      },
+      "BillItem": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At"
+          },
+          "because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Because"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last prompt brought nothing."
+          },
+          "by_hand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayByHand"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How to pay without a prompt. Null as long as a prompt may still be answered."
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "may_ask_again": {
+            "title": "May Ask Again",
+            "type": "boolean"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "parcels": {
+            "items": {
+              "$ref": "#/components/schemas/ParcelOnBill"
+            },
+            "title": "Parcels",
+            "type": "array"
+          },
+          "phone_ends_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last two digits of the number asked.",
+            "title": "Phone Ends In"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BillState",
+            "description": "`asking`: the prompt is about to leave. `on_the_phone`: it is out. `checking`: nobody knows yet, and we ask M-Pesa. `not_paid`: it ended without money, see `because`. `with_finance`: a person of ours looks at it. While it is one of the first three, say that nobody should pay a second time."
+          }
+        },
+        "required": [
+          "id",
+          "seller_id",
+          "amount",
+          "currency",
+          "state",
+          "because",
+          "may_ask_again",
+          "by_hand",
+          "phone_ends_in",
+          "asked_at",
+          "paid_at",
+          "created_at",
+          "parcels"
+        ],
+        "title": "BillItem",
+        "type": "object"
+      },
+      "BillPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BillItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "BillPage",
+        "type": "object"
+      },
+      "BillState": {
+        "enum": [
+          "asking",
+          "on_the_phone",
+          "checking",
+          "not_paid",
+          "with_finance",
+          "paid",
+          "closed"
+        ],
+        "title": "BillState",
+        "type": "string"
+      },
+      "BillView": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At"
+          },
+          "because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Because"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last prompt brought nothing."
+          },
+          "by_hand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayByHand"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How to pay without a prompt. Null as long as a prompt may still be answered."
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "may_ask_again": {
+            "title": "May Ask Again",
+            "type": "boolean"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "parcels": {
+            "items": {
+              "$ref": "#/components/schemas/ParcelOnBill"
+            },
+            "title": "Parcels",
+            "type": "array"
+          },
+          "phone_ends_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last two digits of the number asked.",
+            "title": "Phone Ends In"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BillState",
+            "description": "`asking`: the prompt is about to leave. `on_the_phone`: it is out. `checking`: nobody knows yet, and we ask M-Pesa. `not_paid`: it ended without money, see `because`. `with_finance`: a person of ours looks at it. While it is one of the first three, say that nobody should pay a second time."
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "seller_id",
+          "amount",
+          "currency",
+          "state",
+          "because",
+          "may_ask_again",
+          "by_hand",
+          "phone_ends_in",
+          "asked_at",
+          "paid_at",
+          "created_at",
+          "parcels"
+        ],
+        "title": "BillView",
+        "type": "object"
+      },
       "BookingReceipt": {
         "description": "Kept whole, so a repeated booking gets exactly the first answer. It has nothing personal\nin it for that reason.",
         "properties": {
@@ -2869,6 +3172,104 @@
         "title": "DocumentView",
         "type": "object"
       },
+      "DueItem": {
+        "description": "A parcel that waits for its fee. It does not travel before.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest payment that was asked for it."
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "recipient_name": {
+            "title": "Recipient Name",
+            "type": "string"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tracking_number",
+          "recipient_name",
+          "amount",
+          "currency",
+          "created_at",
+          "bill"
+        ],
+        "title": "DueItem",
+        "type": "object"
+      },
+      "DuePage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "count": {
+            "description": "All that wait, not only those on this page.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DueItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor",
+          "count",
+          "total"
+        ],
+        "title": "DuePage",
+        "type": "object"
+      },
       "EmergencyContact": {
         "additionalProperties": false,
         "properties": {
@@ -4819,6 +5220,47 @@
         "title": "NewApproval",
         "type": "object"
       },
+      "NewBill": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_total": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "The sum that the page showed. Refused with `total_changed` when it is another one by now.",
+            "title": "Expected Total"
+          },
+          "parcel_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Parcel Ids",
+            "type": "array"
+          },
+          "phone": {
+            "description": "The M-Pesa number that pays. The prompt goes there. It need not be the number of the person who asks.",
+            "maxLength": 30,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "parcel_ids",
+          "expected_total"
+        ],
+        "title": "NewBill",
+        "type": "object"
+      },
       "NewBooking": {
         "additionalProperties": false,
         "properties": {
@@ -6306,6 +6748,30 @@
         "title": "ParcelItem",
         "type": "object"
       },
+      "ParcelOnBill": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parcel_id",
+          "tracking_number",
+          "amount"
+        ],
+        "title": "ParcelOnBill",
+        "type": "object"
+      },
       "ParcelPage": {
         "properties": {
           "as_of": {
@@ -6893,6 +7359,48 @@
           "person"
         ],
         "title": "PartyView",
+        "type": "object"
+      },
+      "PayByHand": {
+        "description": "For M-Pesa, Lipa na M-Pesa, Pay Bill.",
+        "properties": {
+          "account": {
+            "description": "What to type as the account number. Only digits.",
+            "title": "Account",
+            "type": "string"
+          },
+          "amount": {
+            "description": "Exactly this. Another amount goes to a person first.",
+            "title": "Amount",
+            "type": "string"
+          },
+          "paybill": {
+            "title": "Paybill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paybill",
+          "account",
+          "amount"
+        ],
+        "title": "PayByHand",
+        "type": "object"
+      },
+      "PayFrom": {
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "description": "The M-Pesa number that pays. The prompt goes there. It need not be the number of the person who asks.",
+            "maxLength": 30,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "title": "PayFrom",
         "type": "object"
       },
       "PayeeInFull": {
@@ -8070,6 +8578,8 @@
           "devices.manage",
           "devices.pair",
           "devices.read",
+          "fees.pay",
+          "fees.read",
           "invoices.read",
           "locations.activate",
           "locations.maintain",
@@ -17805,6 +18315,515 @@
         "summary": "Suspend Device",
         "tags": [
           "devices"
+        ]
+      }
+    },
+    "/fee-bills": {
+      "get": {
+        "operationId": "list_bills_fee_bills_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Bills",
+        "tags": [
+          "fees"
+        ]
+      },
+      "post": {
+        "description": "Asks for the fee of one parcel or of up to 50 together, with a prompt on a phone.\n\n`payment_underway` names the bill in `details.bill_id` that already holds one of the parcels:\nshow that one. `nothing_due` names the parcels that need no payment now.",
+        "operationId": "ask_for_fees_fee_bills_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBill"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Ask For Fees",
+        "tags": [
+          "fees"
+        ]
+      }
+    },
+    "/fee-bills/{bill_id}": {
+      "get": {
+        "description": "Ask every few seconds while somebody waits for the prompt.",
+        "operationId": "show_bill_fee_bills__bill_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Show Bill",
+        "tags": [
+          "fees"
+        ]
+      }
+    },
+    "/fee-bills/{bill_id}/prompts": {
+      "post": {
+        "description": "Another prompt for a bill that was `not_paid`, to the same phone or to another.",
+        "operationId": "ask_again_fee_bills__bill_id__prompts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayFrom"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Ask Again",
+        "tags": [
+          "fees"
+        ]
+      }
+    },
+    "/fees/due": {
+      "get": {
+        "description": "The seller's parcels that wait for our fee, the oldest first.",
+        "operationId": "list_due_fees_due_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Due",
+        "tags": [
+          "fees"
         ]
       }
     },

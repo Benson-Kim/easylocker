@@ -166,6 +166,7 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 Payment, grant and unlock columns added by the domain work, to be folded into the entries above when their tables are built:
 
+- Built with `fee_bill`: `payment`, `payment_query` and `payment_event` as below. `subject_kind` gains `fee_bill`; `failed_because text?`; partial **U** for one prompt underway per subject; partial **U** `(provider, direction, confirmed_receipt)`. `payment_event` keeps what was read of a callback, with `typed_account text?`, and not the raw message, which holds phone numbers and names.
 - **payment**: `subject_kind` gains `storage_extension`. `provider_reference` becomes `prompt_reference text?` (**U** with provider). Adds `account_reference text?`, `prompt_sent_at ts?`, `first_heard_at ts?`, `settled_at ts?`, `reported_amount num?`, `reported_currency text?`, `confirmed_amount num?`, `confirmed_currency text?`, `reported_receipt text?`, `confirmed_receipt text?`, `paid_but_unsettled bool`, `held_amount num?`, `held_currency text?`, `returns_held_money bool` (on refunds), `query_due bool`, `queries_asked int`, `next_query_at ts?` **I**.
 - **payment_query** (new): `payment_id →`, `provider text`, `asked_at ts` **I**, `answered_at ts?`. Its id is the query id.
 - **payment_event**: `provider_event_id` is the prompt reference plus a hash of verdict, amount and receipt, because M-Pesa sends no id.
@@ -197,6 +198,10 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 **payment** **v** — `subject_kind text` (parcel, invoice, fee_topup), `subject_id uuid I`, `direction text` (in, out), `kind text` (platform_fee, storage_extension, subscription, site_rent, penalty, refund), `amount num`, `currency`, `method text` (mpesa_stk, mpesa_paybill, airtel_money, bank_transfer, pesalink, crypto, card), `status text`, `provider text`, `provider_reference text?` (**U** with provider), `idempotency_key text U`, `payer_phone text?`, `refund_of →?`, `unknown_since ts?`. Check: `amount > 0`. No kind for pay-on-delivery exists.
 
 **payment_event** **A** — `payment_id →?`, `provider text`, `provider_event_id text` (**U** with provider), `raw json`, `received_at ts`, `applied bool`.
+
+**fee_bill** — `seller_organisation_id →`, `reference text U` (10 digits, the last one a check digit; what a payer types at our PayBill), `amount num`, `currency`, `status text` (open, paid, closed), `asked_by_id →?`, `paid_by_payment_id → U?`, `ended_at ts?`. **fee_bill_line** — `fee_bill_id →`, `parcel_id →` (**U** together), `amount num`, `is_held bool`; partial **U** `(parcel_id) where is_held`.
+
+**finance_case** — `payment_id →`, `reason text` (**U** together), `due_at ts`, `closed_at ts?`. Until the support cases can hold one.
 
 **release_entitlement** — `parcel_id →`, `payment_id → U`, `valid_until ts`, `used_at ts?`, `pushed_to_device_at ts?`.
 

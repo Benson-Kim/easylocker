@@ -18,8 +18,7 @@ from app.features.payments.domain.progress import BillState, Progress, progress_
 from app.features.payments.domain.provider import Because
 from app.features.payments.domain.terms import SubjectKind
 from app.features.payments.policy import PaymentPolicy
-from app.features.payments.rows import payment_of
-from app.features.payments.tables import FeeBillLineRow, FeeBillRow, PaymentRow
+from app.features.payments.tables import FeeBillLineRow, FeeBillRow, PaymentRow, payment_of
 from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor

@@ -22,7 +22,6 @@ from app.features.payments.domain.terms import (
     SubjectKind,
 )
 from app.features.payments.ports import DueFee, PaymentTimes
-from app.features.payments.rows import money_of, payment_of, state_values, terms_values
 from app.features.payments.tables import (
     FeeBillLineRow,
     FeeBillRow,
@@ -30,6 +29,10 @@ from app.features.payments.tables import (
     PaymentEventRow,
     PaymentQueryRow,
     PaymentRow,
+    money_of,
+    payment_of,
+    state_values,
+    terms_values,
 )
 from app.features.settings.queries import (
     PAYMENT_CALLBACK_WAIT_SECONDS,
@@ -235,7 +238,7 @@ class SqlBills:
                 amount=bill.total.amount,
                 currency=bill.total.currency,
                 asked_by_id=bill.asked_by,
-                status=bill.status.value,
+                **_how_it_stands(bill),
                 **written,
             )
             .on_conflict_do_nothing(index_elements=["reference"])
@@ -262,12 +265,7 @@ class SqlBills:
         bills, lines = FeeBillRow, FeeBillLineRow
         self._session.execute(
             within(update(bills).where(bills.id == bill.id), bills, EVERYONE)
-            .values(
-                status=bill.status.value,
-                paid_by_payment_id=bill.paid_by,
-                ended_at=bill.ended_at,
-                updated_at=self._now,
-            )
+            .values(**_how_it_stands(bill), updated_at=self._now)
             .execution_options(synchronize_session=False)
         )
         self._session.execute(
@@ -369,6 +367,14 @@ class TimesFromSettings:
             timedelta(hours=value(PAYMENT_UNKNOWN_DEADLINE_HOURS)),
             QUERIES,
         )
+
+
+def _how_it_stands(bill: FeeBill) -> dict[str, Any]:
+    return {
+        "status": bill.status.value,
+        "paid_by_payment_id": bill.paid_by,
+        "ended_at": bill.ended_at,
+    }
 
 
 def _bill(row: FeeBillRow, lines: Sequence[FeeBillLineRow]) -> FeeBill:

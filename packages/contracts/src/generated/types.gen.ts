@@ -130,6 +130,8 @@ export type Permission =
   | "devices.manage"
   | "devices.pair"
   | "devices.read"
+  | "fees.pay"
+  | "fees.read"
   | "invoices.read"
   | "locations.activate"
   | "locations.maintain"
@@ -356,6 +358,31 @@ export type CardStatus = "draft" | "published" | "retired";
 
 /** CardKind */
 export type CardKind = "party" | "platform";
+
+/** BillState */
+export type BillState =
+  | "asking"
+  | "on_the_phone"
+  | "checking"
+  | "not_paid"
+  | "with_finance"
+  | "paid"
+  | "closed";
+
+/**
+ * Because
+ * Why no money moved, as far as it helps whoever pays.
+ */
+export type Because =
+  | "not_enough_money"
+  | "wrong_pin"
+  | "over_a_limit"
+  | "phone_not_reached"
+  | "not_answered"
+  | "cancelled_by_payer"
+  | "too_soon_again"
+  | "provider_down"
+  | "not_said";
 
 /** ApprovalStatus */
 export type ApprovalStatus =
@@ -765,6 +792,108 @@ export interface BatchAnswer {
   results: SentEventResult[];
   /** Server Time Ms */
   server_time_ms: number;
+}
+
+/** BillItem */
+export interface BillItem {
+  /** Amount */
+  amount: string;
+  /** Asked At */
+  asked_at: string | null;
+  /** Why the last prompt brought nothing. */
+  because: Because | null;
+  /** How to pay without a prompt. Null as long as a prompt may still be answered. */
+  by_hand: PayByHand | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** May Ask Again */
+  may_ask_again: boolean;
+  /** Paid At */
+  paid_at: string | null;
+  /** Parcels */
+  parcels: ParcelOnBill[];
+  /**
+   * Phone Ends In
+   * The last two digits of the number asked.
+   */
+  phone_ends_in: string | null;
+  /**
+   * Seller Id
+   * @format uuid
+   */
+  seller_id: string;
+  /** `asking`: the prompt is about to leave. `on_the_phone`: it is out. `checking`: nobody knows yet, and we ask M-Pesa. `not_paid`: it ended without money, see `because`. `with_finance`: a person of ours looks at it. While it is one of the first three, say that nobody should pay a second time. */
+  state: BillState;
+}
+
+/** BillPage */
+export interface BillPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: BillItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** BillView */
+export interface BillView {
+  /** Amount */
+  amount: string;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Asked At */
+  asked_at: string | null;
+  /** Why the last prompt brought nothing. */
+  because: Because | null;
+  /** How to pay without a prompt. Null as long as a prompt may still be answered. */
+  by_hand: PayByHand | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** May Ask Again */
+  may_ask_again: boolean;
+  /** Paid At */
+  paid_at: string | null;
+  /** Parcels */
+  parcels: ParcelOnBill[];
+  /**
+   * Phone Ends In
+   * The last two digits of the number asked.
+   */
+  phone_ends_in: string | null;
+  /**
+   * Seller Id
+   * @format uuid
+   */
+  seller_id: string;
+  /** `asking`: the prompt is about to leave. `on_the_phone`: it is out. `checking`: nobody knows yet, and we ask M-Pesa. `not_paid`: it ended without money, see `because`. `with_finance`: a person of ours looks at it. While it is one of the first three, say that nobody should pay a second time. */
+  state: BillState;
 }
 
 /**
@@ -1551,6 +1680,53 @@ export interface DocumentView {
   version: number;
 }
 
+/**
+ * DueItem
+ * A parcel that waits for its fee. It does not travel before.
+ */
+export interface DueItem {
+  /** Amount */
+  amount: string;
+  /** The newest payment that was asked for it. */
+  bill: BillItem | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Recipient Name */
+  recipient_name: string;
+  /** Tracking Number */
+  tracking_number: string;
+}
+
+/** DuePage */
+export interface DuePage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Count
+   * All that wait, not only those on this page.
+   */
+  count: number;
+  /** Items */
+  items: DueItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+  /** Total */
+  total: string;
+}
+
 /** EmergencyContact */
 export interface EmergencyContact {
   /**
@@ -2272,6 +2448,27 @@ export interface NewApproval {
   subject_id: string;
 }
 
+/** NewBill */
+export interface NewBill {
+  /**
+   * Expected Total
+   * The sum that the page showed. Refused with `total_changed` when it is another one by now.
+   */
+  expected_total: number | string;
+  /**
+   * Parcel Ids
+   * @maxItems 50
+   * @minItems 1
+   */
+  parcel_ids: string[];
+  /**
+   * Phone
+   * The M-Pesa number that pays. The prompt goes there. It need not be the number of the person who asks.
+   * @maxLength 30
+   */
+  phone: string;
+}
+
 /** NewBooking */
 export interface NewBooking {
   /** Accepts Prohibited Items Rule */
@@ -2952,6 +3149,19 @@ export interface ParcelItem {
   version: number;
 }
 
+/** ParcelOnBill */
+export interface ParcelOnBill {
+  /** Amount */
+  amount: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Tracking Number */
+  tracking_number: string;
+}
+
 /** ParcelPage */
 export interface ParcelPage {
   /**
@@ -3205,6 +3415,35 @@ export interface PartyView {
   person: string | null;
   /** Place */
   place: string | null;
+}
+
+/**
+ * PayByHand
+ * For M-Pesa, Lipa na M-Pesa, Pay Bill.
+ */
+export interface PayByHand {
+  /**
+   * Account
+   * What to type as the account number. Only digits.
+   */
+  account: string;
+  /**
+   * Amount
+   * Exactly this. Another amount goes to a person first.
+   */
+  amount: string;
+  /** Paybill */
+  paybill: string;
+}
+
+/** PayFrom */
+export interface PayFrom {
+  /**
+   * Phone
+   * The M-Pesa number that pays. The prompt goes there. It need not be the number of the person who asks.
+   * @maxLength 30
+   */
+  phone: string;
 }
 
 /** PayeeInFull */
@@ -7218,6 +7457,166 @@ export namespace Devices {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DeviceView;
+  }
+}
+
+export namespace FeeBills {
+  /**
+   * No description
+   * @tags fees
+   * @name ListBillsFeeBillsGet
+   * @summary List Bills
+   * @request GET:/fee-bills
+   * @secure
+   */
+  export namespace ListBillsFeeBillsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = BillPage;
+  }
+
+  /**
+   * @description Asks for the fee of one parcel or of up to 50 together, with a prompt on a phone. `payment_underway` names the bill in `details.bill_id` that already holds one of the parcels: show that one. `nothing_due` names the parcels that need no payment now.
+   * @tags fees
+   * @name AskForFeesFeeBillsPost
+   * @summary Ask For Fees
+   * @request POST:/fee-bills
+   * @secure
+   */
+  export namespace AskForFeesFeeBillsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewBill;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = BillView;
+  }
+
+  /**
+   * @description Ask every few seconds while somebody waits for the prompt.
+   * @tags fees
+   * @name ShowBillFeeBillsBillIdGet
+   * @summary Show Bill
+   * @request GET:/fee-bills/{bill_id}
+   * @secure
+   */
+  export namespace ShowBillFeeBillsBillIdGet {
+    export type RequestParams = {
+      /**
+       * Bill Id
+       * @format uuid
+       */
+      billId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = BillView;
+  }
+
+  /**
+   * @description Another prompt for a bill that was `not_paid`, to the same phone or to another.
+   * @tags fees
+   * @name AskAgainFeeBillsBillIdPromptsPost
+   * @summary Ask Again
+   * @request POST:/fee-bills/{bill_id}/prompts
+   * @secure
+   */
+  export namespace AskAgainFeeBillsBillIdPromptsPost {
+    export type RequestParams = {
+      /**
+       * Bill Id
+       * @format uuid
+       */
+      billId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = PayFrom;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = BillView;
+  }
+}
+
+export namespace Fees {
+  /**
+   * @description The seller's parcels that wait for our fee, the oldest first.
+   * @tags fees
+   * @name ListDueFeesDueGet
+   * @summary List Due
+   * @request GET:/fees/due
+   * @secure
+   */
+  export namespace ListDueFeesDueGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = DuePage;
   }
 }
 

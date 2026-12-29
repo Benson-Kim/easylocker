@@ -1,6 +1,21 @@
 # Payments: domain design
 
-Collects the platform's own fee and returns it. Pure domain, a gateway port and a scripted fake. No storage, routes, commands or real provider yet.
+Collects the platform's own fee. Decisions and what is only assumed of M-Pesa: ADR 0023. How to run it: `docs/runbooks/payments.md`.
+
+## How it fits together
+
+| Step | Where |
+|---|---|
+| The seller chooses parcels and a phone | `AskingForFees`: a `FeeBill`, a `Payment`, `payments.prompt_due` |
+| The worker sends the prompt | `Prompting`, two transactions around one call |
+| M-Pesa reports, or nobody does | `Hearing` keeps it and asks; `watch_payments` ends the waiting |
+| The worker asks M-Pesa | `Checking`; only its answer settles |
+| Everything that follows | `HeldBill.saved`: the bill, late and double money, cases, `payments.fee_settled` for each parcel |
+| The parcel may travel | `partners/payments.confirm_fee` |
+
+The bill is always locked before its payments. No transaction is open during a call.
+
+What is in `domain` came first and covers more than is used: refunds are not connected yet.
 
 ## Aggregate
 
@@ -42,7 +57,8 @@ Collects the platform's own fee and returns it. Pure domain, a gateway port and 
 - **A disputed amount can still end in `FAILED`** when the query says no money moved. A callback alone is not proof of payment. Once a query has said "paid", no later answer closes the payment as unpaid.
 - **Receipts.** The first one of each source is kept and a confirmed one wins. A different one raises `RECEIPT_CONFLICT`. A refund needs a receipt.
 - **Paid after closing.** The status does not move. The money is held, blocks new charges for the subject, and waits for finance to accept or return it.
-- **PayBill** is a second payment beside a stuck prompt, not a second attempt on the first. It has its own account reference, waits without a deadline until something is heard, and is not offered once a callback claims the prompt was paid. Two prompts, or two PayBill intents, never coexist.
+- **PayBill.** Each transfer that comes is a payment of its own (`note_transfer`), under its receipt. A transfer that fits a prompt whose receipt we never heard is that prompt's money, because M-Pesa reports a paid prompt in both ways.
+- **A no against a receipt** keeps the payment unknown (`CONTRADICTED`), unless the provider was asked for that very receipt and does not know it (`denies_report`).
 - **Storage extensions** are each their own subject, so each is paid once.
 - **Unsettled refunds** keep their amount held. A failed refund that later proves paid is counted again and may raise `OVER_REFUNDED`.
 - **Whole units only** for M-Pesa collections. Cents are refused, never rounded.
@@ -58,30 +74,4 @@ Collects the platform's own fee and returns it. Pure domain, a gateway port and 
 
 ## Left for later
 
-Several transfers on one PayBill intent. The M-Pesa mapping, with recorded fixtures. Callback source checks, entitlements and statements.
-
-## Repository, for the command layer
-
-```python
-class Payments(Protocol):
-    def lock_subject(self, subject: PaymentSubject) -> None: ...
-    def earlier_for(self, subject: PaymentSubject, idempotency_key: str) -> Sequence[Stored]: ...
-    def add(self, payment: Payment) -> None: ...
-    def find_locked(self, payment_id: UUID) -> Stored | None: ...
-    def find_locked_by_prompt(self, provider: str, reference: str) -> Stored | None: ...
-    def find_locked_by_account(self, provider: str, account_reference: str) -> Stored | None: ...
-    def find_locked_by_query(self, query_id: UUID) -> Stored | None: ...
-    def save(self, payment: Payment, expected_version: int) -> None: ...
-    def store_event(self, payment_id: UUID | None, event: ProviderEvent, raw: bytes) -> None: ...
-    def unmatched_events(self, provider: str, reference: str) -> Sequence[ProviderEvent]: ...
-    def due_for_query(self, now: datetime, limit: int) -> Sequence[UUID]: ...
-    def recent_queries(self, provider: str, since: datetime) -> Sequence[datetime]: ...
-    def waiting_since(
-        self, status: PaymentStatus, before: datetime, limit: int
-    ) -> Sequence[UUID]: ...
-```
-
-- `Stored` is the aggregate with its version.
-- `lock_subject` is an advisory lock on (kind, id), because subjects live in several tables. A key held by another subject is outside it: map that unique violation to `IdempotencyKeyReusedError`.
-- The aggregate decides what is a duplicate, and `seen_event_ids` is read from `payment_event`. Call `apply_event` first, then `store_event`; the unique index is the backstop.
-- `due_for_query` selects on `query_due` and `next_query_at`. The count in `recent_queries` and the new query are written under one lock per provider.
+The list for finance, refunds, the daily match, statements, entitlements. Fixtures recorded from the real sandbox.

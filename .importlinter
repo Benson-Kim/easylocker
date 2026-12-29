@@ -244,6 +244,23 @@ forbidden_modules =
     app.features.pricing
     app.features.unlock_commands
 
+[importlinter:contract:payments-build-on-parcels-and-settings]
+name = Payments read what is due on parcels and settings, and never touch what buyers pay sellers
+type = forbidden
+source_modules =
+    app.features.payments
+forbidden_modules =
+    app.features.pay_on_delivery
+    app.features.access_grants
+    app.features.approvals
+    app.features.capacity
+    app.features.custody
+    app.features.devices
+    app.features.identity
+    app.features.locations
+    app.features.pricing
+    app.features.unlock_commands
+
 [importlinter:contract:places-and-prices-build-on-each-other]
 name = Pricing builds on capacity, capacity on locations, locations on settings
 type = layers

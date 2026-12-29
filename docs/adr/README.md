@@ -21,3 +21,4 @@
 | [0017](0017-unclaimed-goods.md) | H61 Unclaimed goods: hold, then dispose on legal advice |
 | [0018](0018-payment-methods.md) | Payment methods: M-Pesa, Airtel Money, bank or PesaLink, crypto |
 | [0019](0019-points-before-lockers.md) | Launch: staffed points first, lockers wait for an anchor customer |
+| [0023](0023-taking-our-fee.md) | Taking our fee: one bill, one prompt at a time, and only M-Pesa's own answer settles |
